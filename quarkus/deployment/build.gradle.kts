@@ -47,7 +47,7 @@ tasks.jacocoTestReport {
     }
 }
 
-val quarkusVersion = "3.40.1.2"
+val quarkusVersion = "4.0.1"
 
 dependencies {
     api(project(":quarkus"))

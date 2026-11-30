@@ -1,7 +1,7 @@
 plugins {
     java
     jacoco
-    id("io.quarkus") version "4.0.0"
+    id("io.quarkus") version "4.0.1"
 }
 
 description = "telescope-quarkus tests — Quarkus applications that exercise the extension's build steps and runtime"
@@ -21,7 +21,7 @@ java {
 }
 
 dependencies {
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:3.40.1.2"))
+    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
     implementation(project(":quarkus"))
     implementation("io.quarkus:quarkus-arc")
     implementation("io.quarkus:quarkus-rest-jackson")

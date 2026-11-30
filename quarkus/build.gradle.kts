@@ -181,7 +181,7 @@ tasks.withType<Javadoc>().configureEach {
     }
 }
 
-val quarkusVersion = "3.40.1.2"
+val quarkusVersion = "4.0.1"
 
 dependencies {
     api(project(":core"))

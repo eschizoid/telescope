@@ -1,6 +1,6 @@
 plugins {
     java
-    id("io.quarkus") version "4.0.0"
+    id("io.quarkus") version "4.0.1"
 }
 
 description = "telescope demo — the order service on Quarkus 3, through the Quarkus starter"
@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:3.40.1.2"))
+    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
     implementation(project(":examples:demo:domain"))
     implementation(project(":quarkus"))
     // Writes the @TelescopeMapper and @TelescopeTransformer interfaces as CDI beans.
