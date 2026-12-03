@@ -209,14 +209,19 @@ val moduleSmokeFullRun by tasks.registering(JavaExec::class) {
 
 tasks.named("check") { dependsOn(moduleSmokeRun, moduleSmokeFullRun) }
 
-// A consumer that depends on the starter alone: the README's entities and edit mappers, compiled with the processor
-// against the class path the starter's published dependencies give a consumer. Compiling them is the check that the
-// generated identifiers and the back-reference need no row there, which takes telescope-jpa at compile time.
+// A consumer that depends on the starter alone: the README's entities, edit mappers and PATCH controller, compiled with
+// the processor against the class path the starter's published dependencies give a consumer. Compiling them is the
+// check that the generated identifiers and the back-reference need no row there, which takes telescope-jpa at compile
+// time, and that the controller compiles as the README writes it, with Lombok's constructor.
 val consumer by sourceSets.creating
 
 dependencies {
     "consumerImplementation"(project(path))
     "consumerCompileOnly"(libs.jakartaPersistenceApi)
+    "consumerCompileOnly"(libs.lombok)
+    "consumerCompileOnly"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
+    "consumerCompileOnly"("org.springframework:spring-web")
+    "consumerAnnotationProcessor"(libs.lombok)
     "consumerAnnotationProcessor"(project(":codegen"))
 }
 

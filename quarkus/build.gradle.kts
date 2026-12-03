@@ -262,8 +262,10 @@ signing {
 // against the class path the starter's published dependencies give a consumer. Compiling them is the check that the
 // generated identifiers and the back-reference need no row there, which takes telescope-jpa at compile time.
 val consumer by sourceSets.creating {
-    // The same sources as the Spring starter's consumer, so both starters are held to one hero.
+    // The same sources as the Spring starter's consumer, so both starters are held to one hero; the
+    // README's controller is a Spring MVC one, which only the Spring starter's consumer compiles.
     java.srcDir(rootProject.file("spring-boot-starter/src/consumer/java"))
+    java.exclude("**/OrderController.java")
 }
 
 dependencies {

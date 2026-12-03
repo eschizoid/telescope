@@ -7,11 +7,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.processing.RoundEnvironment;
 import javax.annotation.processing.SupportedAnnotationTypes;
@@ -102,6 +104,22 @@ public final class TelescopeMapperProcessor extends AbstractTelescopeProcessor {
    */
   private final Map<String, String> carried = new LinkedHashMap<>();
 
+  /**
+   * The declared type of each {@code @Bridge} field, by the same key, as {@code
+   * io.github.eschizoid.telescope.conversion.EditMapper}: where the field's bridge takes services,
+   * the bean converts through the field's bean the starter binds, where there is one.
+   */
+  private final Map<String, String> fieldKinds = new LinkedHashMap<>();
+
+  /**
+   * The {@code @TelescopeMapper} interfaces, by qualified name, whose field bridge is not written
+   * yet: whether it takes services is decided only as it is written, so the bean waits for it.
+   */
+  private final Set<String> awaitingBridge = new LinkedHashSet<>();
+
+  private static final String SPRING_AUTOWIRED = "org.springframework.beans.factory.annotation.Autowired";
+  private static final String CDI_INSTANCE = "jakarta.enterprise.inject.Instance";
+
   /** Public constructor for processor discovery. */
   public TelescopeMapperProcessor() {
     super();
@@ -115,7 +133,15 @@ public final class TelescopeMapperProcessor extends AbstractTelescopeProcessor {
       recordCarried(round);
     }
     final var mapper = elements.getTypeElement(MAPPER);
-    if (mapper != null) for (final var element : round.getElementsAnnotatedWith(mapper)) generateMapper(element);
+    final var retried = List.copyOf(awaitingBridge);
+    awaitingBridge.clear();
+    for (final var name : retried) {
+      final var element = elements.getTypeElement(name);
+      if (element != null) generateMapper(element, round.processingOver());
+    }
+    if (mapper != null) for (final var element : round.getElementsAnnotatedWith(mapper)) {
+      generateMapper(element, round.processingOver());
+    }
     final var transform = elements.getTypeElement(TRANSFORM);
     if (transform != null) for (final var element : round.getElementsAnnotatedWith(transform)) generatePath(element);
     return false;
@@ -151,7 +177,7 @@ public final class TelescopeMapperProcessor extends AbstractTelescopeProcessor {
     return source.getQualifiedName() + " -> " + target.getQualifiedName();
   }
 
-  private void generateMapper(final Element element) {
+  private void generateMapper(final Element element, final boolean last) {
     final var container = container(element, "@TelescopeMapper");
     if (container == null) return;
     final var blueprint = interfaceType(element, "@TelescopeMapper");
@@ -314,6 +340,28 @@ public final class TelescopeMapperProcessor extends AbstractTelescopeProcessor {
     // The container builds the bean through this constructor, so CDI needs it marked.
     final var injects = projection != null || !declaredTransformers.isEmpty();
     if (container == Container.CDI && injects) refs.add(CDI_INJECT);
+    // A bridge taking services converts through the bean the starter binds for the field. Whether
+    // it takes any is read from the bridge as written, so the bean waits for a field's bridge until
+    // the final round, where a bridge still unwritten is taken to need none.
+    final var fieldKind = useBridge
+      ? fieldKinds.get(pair((TypeElement) from.asElement(), (TypeElement) to.asElement()))
+      : null;
+    final var bridgeElement = fieldKind == null ? null : processingEnv.getElementUtils().getTypeElement(bridgeClass);
+    if (fieldKind != null && bridgeElement == null && !last) {
+      awaitingBridge.add(blueprint.getQualifiedName().toString());
+      return;
+    }
+    final var servedKind = bridgeElement != null && takesServices(bridgeElement) ? fieldKind : null;
+    if (servedKind != null) {
+      refs.add(servedKind);
+      if (container == Container.SPRING) {
+        refs.add(SPRING_AUTOWIRED);
+      } else {
+        refs.add(CDI_INSTANCE);
+        refs.add(CDI_INJECT);
+        refs.add(POST_CONSTRUCT);
+      }
+    }
     final var allTypes = new ArrayList<TypeMirror>(List.of(from, to));
     allTypes.addAll(declaredTransformers);
     final var taken = new HashSet<String>();
@@ -420,9 +468,30 @@ public final class TelescopeMapperProcessor extends AbstractTelescopeProcessor {
         out.println("  }");
       }
       final var mapped = useBridge ? bridgeName : "mapping";
+      // Where the bridge takes services, the field's bean the starter binds converts, and the
+      // bridge's own form without them, which refuses naming the row, stands where there is
+      // none.
+      final Function<String, String> forward;
+      if (servedKind == null) {
+        forward = value -> mapped + ".forward(" + value + ")";
+      } else if (container == Container.SPRING) {
+        out.println("  @" + names.ref(SPRING_AUTOWIRED) + "(required = false)");
+        out.println("  private " + names.ref(servedKind) + pair + " bound;");
+        forward = value -> "(bound != null ? bound.forward(" + value + ") : " + mapped + ".forward(" + value + "))";
+      } else {
+        // Resolved once, on the bean instance: the container calls the callback on it alone.
+        out.println("  @" + names.ref(CDI_INJECT));
+        out.println("  " + names.ref(CDI_INSTANCE) + "<" + names.ref(servedKind) + pair + "> fieldBean;");
+        out.println("  private " + names.ref(servedKind) + pair + " bound;");
+        out.println("  @" + names.ref(POST_CONSTRUCT));
+        out.println("  void bindFieldBean() {");
+        out.println("    bound = fieldBean.isResolvable() ? fieldBean.get() : null;");
+        out.println("  }");
+        forward = value -> "(bound != null ? bound.forward(" + value + ") : " + mapped + ".forward(" + value + "))";
+      }
       out.println("  @Override public " + target + " " + method.getSimpleName() + "(final " + model + " input) {");
       if (projection == null && declaredTransformers.isEmpty()) {
-        out.println("    return " + mapped + ".forward(input);");
+        out.println("    return " + forward.apply("input") + ";");
       } else {
         out.println("    if (input == null) return null;");
         out.println("    final " + list + "<" + focus + "> current = transformers;");
@@ -434,10 +503,10 @@ public final class TelescopeMapperProcessor extends AbstractTelescopeProcessor {
               " cannot map while it is being constructed; a TelescopeCustomizer may only register transformers\");"
           );
         }
-        out.println("    if (current.isEmpty()) return " + mapped + ".forward(input);");
+        out.println("    if (current.isEmpty()) return " + forward.apply("input") + ";");
         out.println("    " + model + " value = input;");
         out.println("    for (int i = 0, n = current.size(); i < n; i++) value = current.get(i).apply(value);");
-        out.println("    return " + mapped + ".forward(value);");
+        out.println("    return " + forward.apply("value") + ";");
       }
       out.println("  }");
       if (projection != null) {
@@ -554,6 +623,24 @@ public final class TelescopeMapperProcessor extends AbstractTelescopeProcessor {
     final var pkg = processingEnv.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
     final var name = FieldRows.bridgeSimpleName(source, target);
     carried.putIfAbsent(pair(source, target), pkg.isEmpty() ? name : pkg + "." + name);
+    if (field.asType() instanceof DeclaredType declared && declared.asElement() instanceof TypeElement kind) {
+      fieldKinds.putIfAbsent(pair(source, target), kind.getQualifiedName().toString());
+    }
+  }
+
+  /**
+   * Whether {@code bridge}, a generated field bridge, takes services: the telescope processor
+   * threads the services a bridge's rows, and the bridges it calls, call through its methods, and
+   * its {@code BridgeFn} then answers which it needs.
+   */
+  private static boolean takesServices(final TypeElement bridge) {
+    for (final var nested : ElementFilter.typesIn(bridge.getEnclosedElements())) {
+      if (!nested.getSimpleName().contentEquals("Fn")) continue;
+      for (final var method : ElementFilter.methodsIn(nested.getEnclosedElements())) {
+        if (method.getSimpleName().contentEquals("serviceNeeds")) return true;
+      }
+    }
+    return false;
   }
 
   private String sourceAnchoredName(final TypeElement source, final DeclaredType to, final boolean multiTarget) {

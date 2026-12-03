@@ -13,6 +13,7 @@ import io.github.eschizoid.telescope.codegen.ctorbox.CityRuntime;
 import io.github.eschizoid.telescope.codegen.ctorbox.GuardedDst;
 import io.github.eschizoid.telescope.codegen.ctorpair.BaggedSrc;
 import io.github.eschizoid.telescope.codegen.ctorpair.GuardedSrc;
+import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -27,6 +28,7 @@ import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.net.URLConnection;
 import java.net.URLStreamHandler;
 import java.nio.charset.StandardCharsets;
@@ -72,6 +74,7 @@ import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -2377,454 +2380,479 @@ class CrossPathCorpusTest {
    * another such class, for a list, a set, a map and the sorted families, with scalar and record
    * elements, and with fixed arguments that are themselves parameterized.
    */
-  private static final List<FixedPairing> FIXED_PAIRINGS = List.of(
-    new FixedPairing(
-      "StrList -> List",
-      "%1$sStrList",
-      "java.util.List<String>",
-      "str",
-      "[b, a] in java.util.ArrayList"
-    ),
-    new FixedPairing("List -> StrList", "java.util.List<String>", "%1$sStrList", "str", "[b, a] in %2$sStrList"),
-    new FixedPairing(
-      "LeafList -> List",
-      "%1$sLeafList",
-      "java.util.List<%1$sLeafDto>",
-      "leaf",
-      DTOS + " in java.util.ArrayList"
-    ),
-    new FixedPairing(
-      "List -> LeafDtoList",
-      "java.util.List<%1$sLeaf>",
-      "%1$sLeafDtoList",
-      "leaf",
-      DTOS + " in %2$sLeafDtoList"
-    ),
-    new FixedPairing(
-      "StrList -> ArrayList",
-      "%1$sStrList",
-      "java.util.ArrayList<String>",
-      "str",
-      "[b, a] in java.util.ArrayList"
-    ),
-    new FixedPairing(
-      "LeafList -> LinkedList",
-      "%1$sLeafList",
-      "java.util.LinkedList<%1$sLeafDto>",
-      "leaf",
-      DTOS + " in java.util.LinkedList"
-    ),
-    new FixedPairing("StrList -> Tagged", "%1$sStrList", "%1$sTagged<Long, String>", "str", "[b, a] in %2$sTagged"),
-    new FixedPairing("Tagged -> StrList", "%1$sTagged<String, String>", "%1$sStrList", "str", "[b, a] in %2$sStrList"),
-    new FixedPairing(
-      "LeafList -> Tagged",
-      "%1$sLeafList",
-      "%1$sTagged<Long, %1$sLeafDto>",
-      "leaf",
-      DTOS + " in %2$sTagged"
-    ),
-    new FixedPairing(
-      "Tagged -> LeafDtoList",
-      "%1$sTagged<String, %1$sLeaf>",
-      "%1$sLeafDtoList",
-      "leaf",
-      DTOS + " in %2$sLeafDtoList"
-    ),
-    new FixedPairing("StrList -> StrList2", "%1$sStrList", "%1$sStrList2", "str", "[b, a] in %2$sStrList2"),
-    new FixedPairing(
-      "LeafList -> LeafDtoList",
-      "%1$sLeafList",
-      "%1$sLeafDtoList",
-      "leaf",
-      DTOS + " in %2$sLeafDtoList"
-    ),
-    new FixedPairing(
-      "StrSet -> Set",
-      "%1$sStrSet",
-      "java.util.Set<String>",
-      "str",
-      "[b, a] in java.util.LinkedHashSet"
-    ),
-    new FixedPairing(
-      "Set -> LeafDtoSet",
-      "java.util.Set<%1$sLeaf>",
-      "%1$sLeafDtoSet",
-      "leaf",
-      DTOS + " in %2$sLeafDtoSet"
-    ),
-    new FixedPairing(
-      "LeafSet -> Set",
-      "%1$sLeafSet",
-      "java.util.Set<%1$sLeafDto>",
-      "leaf",
-      DTOS + " in java.util.LinkedHashSet"
-    ),
-    new FixedPairing(
-      "LeafSet -> LinkedHashSet",
-      "%1$sLeafSet",
-      "java.util.LinkedHashSet<%1$sLeafDto>",
-      "leaf",
-      DTOS + " in java.util.LinkedHashSet"
-    ),
-    new FixedPairing("LeafSet -> GSet", "%1$sLeafSet", "%1$sGSet<Long, %1$sLeafDto>", "leaf", DTOS + " in %2$sGSet"),
-    new FixedPairing(
-      "GSet -> LeafDtoSet",
-      "%1$sGSet<String, %1$sLeaf>",
-      "%1$sLeafDtoSet",
-      "leaf",
-      DTOS + " in %2$sLeafDtoSet"
-    ),
-    new FixedPairing("StrSet -> StrSet2", "%1$sStrSet", "%1$sStrSet2", "str", "[b, a] in %2$sStrSet2"),
-    new FixedPairing("LeafSet -> LeafDtoSet", "%1$sLeafSet", "%1$sLeafDtoSet", "leaf", DTOS + " in %2$sLeafDtoSet"),
-    new FixedPairing(
-      "StrMap -> Map",
-      "%1$sStrMap",
-      "java.util.Map<String, String>",
-      "str",
-      "{k1=b, k2=a} in java.util.LinkedHashMap"
-    ),
-    new FixedPairing(
-      "Map -> LeafDtoMap",
-      "java.util.Map<String, %1$sLeaf>",
-      "%1$sLeafDtoMap",
-      "leaf",
-      DTO_MAP + " in %2$sLeafDtoMap"
-    ),
-    new FixedPairing(
-      "LeafMap -> Map",
-      "%1$sLeafMap",
-      "java.util.Map<String, %1$sLeafDto>",
-      "leaf",
-      DTO_MAP + " in java.util.LinkedHashMap"
-    ),
-    new FixedPairing(
-      "LeafMap -> LinkedHashMap",
-      "%1$sLeafMap",
-      "java.util.LinkedHashMap<String, %1$sLeafDto>",
-      "leaf",
-      DTO_MAP + " in java.util.LinkedHashMap"
-    ),
-    new FixedPairing("LeafMap -> GMap", "%1$sLeafMap", "%1$sGMap<Long, %1$sLeafDto>", "leaf", DTO_MAP + " in %2$sGMap"),
-    new FixedPairing(
-      "GMap -> LeafDtoMap",
-      "%1$sGMap<Long, %1$sLeaf>",
-      "%1$sLeafDtoMap",
-      "leaf",
-      DTO_MAP + " in %2$sLeafDtoMap"
-    ),
-    new FixedPairing("StrMap -> StrMap2", "%1$sStrMap", "%1$sStrMap2", "str", "{k1=b, k2=a} in %2$sStrMap2"),
-    new FixedPairing("LeafMap -> LeafDtoMap", "%1$sLeafMap", "%1$sLeafDtoMap", "leaf", DTO_MAP + " in %2$sLeafDtoMap"),
-    new FixedPairing(
-      "StrTree -> SortedSet",
-      "%1$sStrTree",
-      "java.util.SortedSet<String>",
-      "str",
-      "[a, b] in java.util.TreeSet"
-    ),
-    new FixedPairing(
-      "SortedSet -> StrTree",
-      "java.util.SortedSet<String>",
-      "%1$sStrTree",
-      "str",
-      "[a, b] in %2$sStrTree"
-    ),
-    new FixedPairing("StrTree -> StrTree2", "%1$sStrTree", "%1$sStrTree2", "str", "[a, b] in %2$sStrTree2"),
-    new FixedPairing(
-      "LeafTree -> SortedSet",
-      "%1$sLeafTree",
-      "java.util.SortedSet<%1$sLeafDto>",
-      "leaf",
-      SORTED_DTOS + " in java.util.TreeSet"
-    ),
-    new FixedPairing(
-      "LeafTree -> LeafDtoTree",
-      "%1$sLeafTree",
-      "%1$sLeafDtoTree",
-      "leaf",
-      SORTED_DTOS + " in %2$sLeafDtoTree"
-    ),
-    new FixedPairing(
-      "LeafTreeMap -> SortedMap",
-      "%1$sLeafTreeMap",
-      "java.util.SortedMap<String, %1$sLeafDto>",
-      "leaf",
-      DTO_MAP + " in java.util.TreeMap"
-    ),
-    new FixedPairing(
-      "SortedMap -> LeafDtoTreeMap",
-      "java.util.SortedMap<String, %1$sLeaf>",
-      "%1$sLeafDtoTreeMap",
-      "leaf",
-      DTO_MAP + " in %2$sLeafDtoTreeMap"
-    ),
-    new FixedPairing(
-      "LeafTreeMap -> LeafDtoTreeMap",
-      "%1$sLeafTreeMap",
-      "%1$sLeafDtoTreeMap",
-      "leaf",
-      DTO_MAP + " in %2$sLeafDtoTreeMap"
-    ),
-    new FixedPairing(
-      "Groups -> List of lists",
-      "%1$sGroups",
-      "java.util.List<java.util.List<%1$sLeafDto>>",
-      "leafList",
-      "[[%1$sLeafDto[v=b]], [%1$sLeafDto[v=a]]] in java.util.ArrayList"
-    ),
-    new FixedPairing(
-      "MapOfLists -> Map of lists",
-      "%1$sMapOfLists",
-      "java.util.Map<String, java.util.List<%1$sLeafDto>>",
-      "leafList",
-      "{k1=[%1$sLeafDto[v=b]], k2=[%1$sLeafDto[v=a]]} in java.util.LinkedHashMap"
-    ),
-    // The optionals hold the same element on both sides, so this row asks only whether the
-    // element type is found. Converting a record inside an optional that is itself a
-    // container's element is a separate question, which the two paths answer differently.
-    new FixedPairing(
-      "OptList -> List of optionals",
-      "%1$sOptList",
-      "java.util.List<java.util.Optional<%1$sLeaf>>",
-      "leafOpt",
-      "[Optional[%1$sLeaf[v=b]], Optional[%1$sLeaf[v=a]]] in java.util.ArrayList"
-    ),
-    new FixedPairing(
-      "WildMap -> Map of wildcard lists",
-      "%1$sWildMap",
-      "java.util.Map<String, java.util.List<?>>",
-      "strList",
-      "{k1=[b], k2=[a]} in java.util.LinkedHashMap"
-    ),
-    // A generic class used raw names no element type, so nothing shows its elements are of
-    // the
-    // type the other side fixes, and neither a copy nor a conversion can be planned.
-    new FixedPairing(
-      "raw Gen -> LeafDtoList",
-      "%1$sGen",
-      "%1$sLeafDtoList",
-      "leaf",
-      REFUSED + "a generic container used raw"
-    ),
-    new FixedPairing("raw Gen -> StrList", "%1$sGen", "%1$sStrList", "str", REFUSED + "a generic container used raw"),
-    new FixedPairing(
-      "LeafList -> raw Gen",
-      "%1$sLeafList",
-      "%1$sGen",
-      "leaf",
-      REFUSED + "a generic container used raw"
-    ),
-    // A raw use against another raw use, or against a side holding Object, has
-    // nothing its elements could fail to fit, so both paths copy them into the
-    // class the target allocates. The sorted rows carry a reversing comparator,
-    // which the copy has to hand to the target.
-    new FixedPairing("raw Gen -> ObjectList", "%1$sGen", "%1$sObjectList", "str", "[b, a] in %2$sObjectList"),
-    new FixedPairing("ObjectList -> raw Gen", "%1$sObjectList", "%1$sGen", "str", "[b, a] in %2$sGen"),
-    new FixedPairing(
-      "raw HashMap -> ObjectMap",
-      "java.util.HashMap",
-      "%1$sObjectMap",
-      "str",
-      "{k1=b, k2=a} in %2$sObjectMap"
-    ),
-    new FixedPairing("raw Gen -> raw Gen2", "%1$sGen", "%1$sGen2", "str", "[b, a] in %2$sGen2"),
-    new FixedPairing(
-      "raw ArrayList -> raw LinkedList",
-      "java.util.ArrayList",
-      "java.util.LinkedList",
-      "str",
-      "[b, a] in java.util.LinkedList"
-    ),
-    new FixedPairing(
-      "raw TreeSet -> raw ConcurrentSkipListSet",
-      "java.util.TreeSet",
-      "java.util.concurrent.ConcurrentSkipListSet",
-      "strReversed",
-      "[b, a] in java.util.concurrent.ConcurrentSkipListSet"
-    ),
-    new FixedPairing(
-      "raw ConcurrentSkipListSet -> raw TreeSet",
-      "java.util.concurrent.ConcurrentSkipListSet",
-      "java.util.TreeSet",
-      "strReversed",
-      "[b, a] in java.util.TreeSet"
-    ),
-    new FixedPairing(
-      "raw TreeMap -> raw ConcurrentSkipListMap",
-      "java.util.TreeMap",
-      "java.util.concurrent.ConcurrentSkipListMap",
-      "strReversed",
-      "{k2=a, k1=b} in java.util.concurrent.ConcurrentSkipListMap"
-    ),
-    // One side raw, the other a sorted subtype fixing Object: the comparator is
-    // read without a type argument, since a raw source cannot be tested against
-    // one, and handed to the subtype.
-    new FixedPairing(
-      "raw TreeSet -> ObjectTree",
-      "java.util.TreeSet",
-      "%1$sObjectTree",
-      "strReversed",
-      "[b, a] in %2$sObjectTree"
-    ),
-    new FixedPairing(
-      "ObjectTree -> raw TreeSet",
-      "%1$sObjectTree",
-      "java.util.TreeSet",
-      "strReversed",
-      "[b, a] in java.util.TreeSet"
-    ),
-    new FixedPairing(
-      "raw TreeMap -> ObjectTreeMap",
-      "java.util.TreeMap",
-      "%1$sObjectTreeMap",
-      "strReversed",
-      "{k2=a, k1=b} in %2$sObjectTreeMap"
-    ),
-    // An interface used raw is built as its family's default implementation, on both paths.
-    new FixedPairing(
-      "raw List -> raw ArrayList",
-      "java.util.List",
-      "java.util.ArrayList",
-      "str",
-      "[b, a] in java.util.ArrayList"
-    ),
-    new FixedPairing(
-      "raw Set -> raw LinkedHashSet",
-      "java.util.Set",
-      "java.util.LinkedHashSet",
-      "str",
-      "[b, a] in java.util.LinkedHashSet"
-    ),
-    new FixedPairing(
-      "raw Deque -> raw ArrayDeque",
-      "java.util.Deque",
-      "java.util.ArrayDeque",
-      "str",
-      "[b, a] in java.util.ArrayDeque"
-    ),
-    new FixedPairing(
-      "raw ArrayDeque -> raw Deque",
-      "java.util.ArrayDeque",
-      "java.util.Deque",
-      "str",
-      "[b, a] in java.util.ArrayDeque"
-    ),
-    new FixedPairing(
-      "raw SortedSet -> raw TreeSet",
-      "java.util.SortedSet",
-      "java.util.TreeSet",
-      "strReversed",
-      "[b, a] in java.util.TreeSet"
-    ),
-    new FixedPairing(
-      "raw TreeMap -> raw SortedMap",
-      "java.util.TreeMap",
-      "java.util.SortedMap",
-      "strReversed",
-      "{k2=a, k1=b} in java.util.TreeMap"
-    ),
-    // An abstract class the allocation table names no default for cannot be built
-    // by a copy, and two containers are never rebuilt as beans, so both paths
-    // refuse the pair by name.
-    new FixedPairing(
-      "raw AbstractList -> raw ArrayList",
-      "java.util.AbstractList",
-      "java.util.ArrayList",
-      "str",
-      REFUSED + "incompatible source/target shapes — java.util.AbstractList vs java.util.ArrayList"
-    ),
-    // Two interfaces used raw, each built as its default, carrying the source's comparator.
-    new FixedPairing(
-      "raw SortedSet -> raw NavigableSet",
-      "java.util.SortedSet",
-      "java.util.NavigableSet",
-      "strReversed",
-      "[b, a] in java.util.TreeSet"
-    ),
-    new FixedPairing(
-      "raw ArrayList -> raw AbstractList",
-      "java.util.ArrayList",
-      "java.util.AbstractList",
-      "str",
-      REFUSED + "incompatible source/target shapes — java.util.ArrayList vs java.util.AbstractList"
-    ),
-    // A sorted generic class used raw whose comparator constructor is not public
-    // cannot be told the source's order, so a source carrying one is refused at
-    // conversion.
-    new FixedPairing(
-      "raw TreeSet -> raw sorted subtype with no public comparator constructor",
-      "java.util.TreeSet",
-      "%1$sGTree",
-      "strReversed",
-      REFUSED + "declares no public constructor taking a Comparator"
-    ),
-    // A container whose elements are raw uses copies each element as a nested container does.
-    new FixedPairing(
-      "List of raw Gen -> List of ObjectList",
-      "java.util.List<%1$sGen>",
-      "java.util.List<%1$sObjectList>",
-      "genList",
-      "[[b], [a]] in java.util.ArrayList"
-    ),
-    new FixedPairing(
-      "Set of raw Gen -> Set of ObjectList",
-      "java.util.Set<%1$sGen>",
-      "java.util.Set<%1$sObjectList>",
-      "genList",
-      "[[b], [a]] in java.util.LinkedHashSet"
-    ),
-    new FixedPairing(
-      "Map of ObjectList -> Map of raw Gen",
-      "java.util.Map<String, %1$sObjectList>",
-      "java.util.Map<String, %1$sGen>",
-      "objectList",
-      "{k1=[b], k2=[a]} in java.util.LinkedHashMap"
-    ),
-    new FixedPairing(
-      "Map of raw Gen -> Map of raw Gen2",
-      "java.util.Map<String, %1$sGen>",
-      "java.util.Map<String, %1$sGen2>",
-      "genList",
-      "{k1=[b], k2=[a]} in java.util.LinkedHashMap"
-    ),
-    // A map keyed by a parameterized type: the key is the same type on both sides, so the
-    // keys
-    // carry across and the values convert.
-    new FixedPairing(
-      "ListKeyLeafMap -> ListKeyLeafDtoMap",
-      "%1$sListKeyLeafMap",
-      "%1$sListKeyLeafDtoMap",
-      "leafListKey",
-      LIST_KEYED_DTOS + " in %2$sListKeyLeafDtoMap"
-    ),
-    new FixedPairing(
-      "ListKeyLeafMap -> Map",
-      "%1$sListKeyLeafMap",
-      "java.util.Map<java.util.List<String>, %1$sLeafDto>",
-      "leafListKey",
-      LIST_KEYED_DTOS + " in java.util.LinkedHashMap"
-    ),
-    new FixedPairing(
-      "Map -> Map, both keyed by a list",
-      "java.util.Map<java.util.List<String>, %1$sLeaf>",
-      "java.util.Map<java.util.List<String>, %1$sLeafDto>",
-      "leafListKey",
-      LIST_KEYED_DTOS + " in java.util.LinkedHashMap"
-    ),
-    new FixedPairing(
-      "Map -> Map, both keyed by a wildcard list",
-      "java.util.Map<java.util.List<?>, %1$sLeaf>",
-      "java.util.Map<java.util.List<?>, %1$sLeafDto>",
-      "leafListKey",
-      LIST_KEYED_DTOS + " in java.util.LinkedHashMap"
-    ),
-    new FixedPairing(
-      "Map -> Map, keyed by different lists",
-      "java.util.Map<java.util.List<String>, %1$sLeaf>",
-      "java.util.Map<java.util.List<Integer>, %1$sLeafDto>",
-      "leafListKey",
-      REFUSED + "incompatible Map key types"
-    )
-  );
+  private static final List<FixedPairing> FIXED_PAIRINGS = fixedPairings();
+
+  /**
+   * {@link #FIXED_PAIRINGS}, built here so the class initializer stays small enough to instrument.
+   */
+  private static List<FixedPairing> fixedPairings() {
+    return List.of(
+      new FixedPairing(
+        "StrList -> List",
+        "%1$sStrList",
+        "java.util.List<String>",
+        "str",
+        "[b, a] in java.util.ArrayList"
+      ),
+      new FixedPairing("List -> StrList", "java.util.List<String>", "%1$sStrList", "str", "[b, a] in %2$sStrList"),
+      new FixedPairing(
+        "LeafList -> List",
+        "%1$sLeafList",
+        "java.util.List<%1$sLeafDto>",
+        "leaf",
+        DTOS + " in java.util.ArrayList"
+      ),
+      new FixedPairing(
+        "List -> LeafDtoList",
+        "java.util.List<%1$sLeaf>",
+        "%1$sLeafDtoList",
+        "leaf",
+        DTOS + " in %2$sLeafDtoList"
+      ),
+      new FixedPairing(
+        "StrList -> ArrayList",
+        "%1$sStrList",
+        "java.util.ArrayList<String>",
+        "str",
+        "[b, a] in java.util.ArrayList"
+      ),
+      new FixedPairing(
+        "LeafList -> LinkedList",
+        "%1$sLeafList",
+        "java.util.LinkedList<%1$sLeafDto>",
+        "leaf",
+        DTOS + " in java.util.LinkedList"
+      ),
+      new FixedPairing("StrList -> Tagged", "%1$sStrList", "%1$sTagged<Long, String>", "str", "[b, a] in %2$sTagged"),
+      new FixedPairing(
+        "Tagged -> StrList",
+        "%1$sTagged<String, String>",
+        "%1$sStrList",
+        "str",
+        "[b, a] in %2$sStrList"
+      ),
+      new FixedPairing(
+        "LeafList -> Tagged",
+        "%1$sLeafList",
+        "%1$sTagged<Long, %1$sLeafDto>",
+        "leaf",
+        DTOS + " in %2$sTagged"
+      ),
+      new FixedPairing(
+        "Tagged -> LeafDtoList",
+        "%1$sTagged<String, %1$sLeaf>",
+        "%1$sLeafDtoList",
+        "leaf",
+        DTOS + " in %2$sLeafDtoList"
+      ),
+      new FixedPairing("StrList -> StrList2", "%1$sStrList", "%1$sStrList2", "str", "[b, a] in %2$sStrList2"),
+      new FixedPairing(
+        "LeafList -> LeafDtoList",
+        "%1$sLeafList",
+        "%1$sLeafDtoList",
+        "leaf",
+        DTOS + " in %2$sLeafDtoList"
+      ),
+      new FixedPairing(
+        "StrSet -> Set",
+        "%1$sStrSet",
+        "java.util.Set<String>",
+        "str",
+        "[b, a] in java.util.LinkedHashSet"
+      ),
+      new FixedPairing(
+        "Set -> LeafDtoSet",
+        "java.util.Set<%1$sLeaf>",
+        "%1$sLeafDtoSet",
+        "leaf",
+        DTOS + " in %2$sLeafDtoSet"
+      ),
+      new FixedPairing(
+        "LeafSet -> Set",
+        "%1$sLeafSet",
+        "java.util.Set<%1$sLeafDto>",
+        "leaf",
+        DTOS + " in java.util.LinkedHashSet"
+      ),
+      new FixedPairing(
+        "LeafSet -> LinkedHashSet",
+        "%1$sLeafSet",
+        "java.util.LinkedHashSet<%1$sLeafDto>",
+        "leaf",
+        DTOS + " in java.util.LinkedHashSet"
+      ),
+      new FixedPairing("LeafSet -> GSet", "%1$sLeafSet", "%1$sGSet<Long, %1$sLeafDto>", "leaf", DTOS + " in %2$sGSet"),
+      new FixedPairing(
+        "GSet -> LeafDtoSet",
+        "%1$sGSet<String, %1$sLeaf>",
+        "%1$sLeafDtoSet",
+        "leaf",
+        DTOS + " in %2$sLeafDtoSet"
+      ),
+      new FixedPairing("StrSet -> StrSet2", "%1$sStrSet", "%1$sStrSet2", "str", "[b, a] in %2$sStrSet2"),
+      new FixedPairing("LeafSet -> LeafDtoSet", "%1$sLeafSet", "%1$sLeafDtoSet", "leaf", DTOS + " in %2$sLeafDtoSet"),
+      new FixedPairing(
+        "StrMap -> Map",
+        "%1$sStrMap",
+        "java.util.Map<String, String>",
+        "str",
+        "{k1=b, k2=a} in java.util.LinkedHashMap"
+      ),
+      new FixedPairing(
+        "Map -> LeafDtoMap",
+        "java.util.Map<String, %1$sLeaf>",
+        "%1$sLeafDtoMap",
+        "leaf",
+        DTO_MAP + " in %2$sLeafDtoMap"
+      ),
+      new FixedPairing(
+        "LeafMap -> Map",
+        "%1$sLeafMap",
+        "java.util.Map<String, %1$sLeafDto>",
+        "leaf",
+        DTO_MAP + " in java.util.LinkedHashMap"
+      ),
+      new FixedPairing(
+        "LeafMap -> LinkedHashMap",
+        "%1$sLeafMap",
+        "java.util.LinkedHashMap<String, %1$sLeafDto>",
+        "leaf",
+        DTO_MAP + " in java.util.LinkedHashMap"
+      ),
+      new FixedPairing(
+        "LeafMap -> GMap",
+        "%1$sLeafMap",
+        "%1$sGMap<Long, %1$sLeafDto>",
+        "leaf",
+        DTO_MAP + " in %2$sGMap"
+      ),
+      new FixedPairing(
+        "GMap -> LeafDtoMap",
+        "%1$sGMap<Long, %1$sLeaf>",
+        "%1$sLeafDtoMap",
+        "leaf",
+        DTO_MAP + " in %2$sLeafDtoMap"
+      ),
+      new FixedPairing("StrMap -> StrMap2", "%1$sStrMap", "%1$sStrMap2", "str", "{k1=b, k2=a} in %2$sStrMap2"),
+      new FixedPairing(
+        "LeafMap -> LeafDtoMap",
+        "%1$sLeafMap",
+        "%1$sLeafDtoMap",
+        "leaf",
+        DTO_MAP + " in %2$sLeafDtoMap"
+      ),
+      new FixedPairing(
+        "StrTree -> SortedSet",
+        "%1$sStrTree",
+        "java.util.SortedSet<String>",
+        "str",
+        "[a, b] in java.util.TreeSet"
+      ),
+      new FixedPairing(
+        "SortedSet -> StrTree",
+        "java.util.SortedSet<String>",
+        "%1$sStrTree",
+        "str",
+        "[a, b] in %2$sStrTree"
+      ),
+      new FixedPairing("StrTree -> StrTree2", "%1$sStrTree", "%1$sStrTree2", "str", "[a, b] in %2$sStrTree2"),
+      new FixedPairing(
+        "LeafTree -> SortedSet",
+        "%1$sLeafTree",
+        "java.util.SortedSet<%1$sLeafDto>",
+        "leaf",
+        SORTED_DTOS + " in java.util.TreeSet"
+      ),
+      new FixedPairing(
+        "LeafTree -> LeafDtoTree",
+        "%1$sLeafTree",
+        "%1$sLeafDtoTree",
+        "leaf",
+        SORTED_DTOS + " in %2$sLeafDtoTree"
+      ),
+      new FixedPairing(
+        "LeafTreeMap -> SortedMap",
+        "%1$sLeafTreeMap",
+        "java.util.SortedMap<String, %1$sLeafDto>",
+        "leaf",
+        DTO_MAP + " in java.util.TreeMap"
+      ),
+      new FixedPairing(
+        "SortedMap -> LeafDtoTreeMap",
+        "java.util.SortedMap<String, %1$sLeaf>",
+        "%1$sLeafDtoTreeMap",
+        "leaf",
+        DTO_MAP + " in %2$sLeafDtoTreeMap"
+      ),
+      new FixedPairing(
+        "LeafTreeMap -> LeafDtoTreeMap",
+        "%1$sLeafTreeMap",
+        "%1$sLeafDtoTreeMap",
+        "leaf",
+        DTO_MAP + " in %2$sLeafDtoTreeMap"
+      ),
+      new FixedPairing(
+        "Groups -> List of lists",
+        "%1$sGroups",
+        "java.util.List<java.util.List<%1$sLeafDto>>",
+        "leafList",
+        "[[%1$sLeafDto[v=b]], [%1$sLeafDto[v=a]]] in java.util.ArrayList"
+      ),
+      new FixedPairing(
+        "MapOfLists -> Map of lists",
+        "%1$sMapOfLists",
+        "java.util.Map<String, java.util.List<%1$sLeafDto>>",
+        "leafList",
+        "{k1=[%1$sLeafDto[v=b]], k2=[%1$sLeafDto[v=a]]} in java.util.LinkedHashMap"
+      ),
+      // The optionals hold the same element on both sides, so this row asks only whether the
+      // element type is found. Converting a record inside an optional that is itself a
+      // container's element is a separate question, which the two paths answer differently.
+      new FixedPairing(
+        "OptList -> List of optionals",
+        "%1$sOptList",
+        "java.util.List<java.util.Optional<%1$sLeaf>>",
+        "leafOpt",
+        "[Optional[%1$sLeaf[v=b]], Optional[%1$sLeaf[v=a]]] in java.util.ArrayList"
+      ),
+      new FixedPairing(
+        "WildMap -> Map of wildcard lists",
+        "%1$sWildMap",
+        "java.util.Map<String, java.util.List<?>>",
+        "strList",
+        "{k1=[b], k2=[a]} in java.util.LinkedHashMap"
+      ),
+      // A generic class used raw names no element type, so nothing shows its elements are of
+      // the
+      // type the other side fixes, and neither a copy nor a conversion can be planned.
+      new FixedPairing(
+        "raw Gen -> LeafDtoList",
+        "%1$sGen",
+        "%1$sLeafDtoList",
+        "leaf",
+        REFUSED + "a generic container used raw"
+      ),
+      new FixedPairing("raw Gen -> StrList", "%1$sGen", "%1$sStrList", "str", REFUSED + "a generic container used raw"),
+      new FixedPairing(
+        "LeafList -> raw Gen",
+        "%1$sLeafList",
+        "%1$sGen",
+        "leaf",
+        REFUSED + "a generic container used raw"
+      ),
+      // A raw use against another raw use, or against a side holding Object, has
+      // nothing its elements could fail to fit, so both paths copy them into the
+      // class the target allocates. The sorted rows carry a reversing comparator,
+      // which the copy has to hand to the target.
+      new FixedPairing("raw Gen -> ObjectList", "%1$sGen", "%1$sObjectList", "str", "[b, a] in %2$sObjectList"),
+      new FixedPairing("ObjectList -> raw Gen", "%1$sObjectList", "%1$sGen", "str", "[b, a] in %2$sGen"),
+      new FixedPairing(
+        "raw HashMap -> ObjectMap",
+        "java.util.HashMap",
+        "%1$sObjectMap",
+        "str",
+        "{k1=b, k2=a} in %2$sObjectMap"
+      ),
+      new FixedPairing("raw Gen -> raw Gen2", "%1$sGen", "%1$sGen2", "str", "[b, a] in %2$sGen2"),
+      new FixedPairing(
+        "raw ArrayList -> raw LinkedList",
+        "java.util.ArrayList",
+        "java.util.LinkedList",
+        "str",
+        "[b, a] in java.util.LinkedList"
+      ),
+      new FixedPairing(
+        "raw TreeSet -> raw ConcurrentSkipListSet",
+        "java.util.TreeSet",
+        "java.util.concurrent.ConcurrentSkipListSet",
+        "strReversed",
+        "[b, a] in java.util.concurrent.ConcurrentSkipListSet"
+      ),
+      new FixedPairing(
+        "raw ConcurrentSkipListSet -> raw TreeSet",
+        "java.util.concurrent.ConcurrentSkipListSet",
+        "java.util.TreeSet",
+        "strReversed",
+        "[b, a] in java.util.TreeSet"
+      ),
+      new FixedPairing(
+        "raw TreeMap -> raw ConcurrentSkipListMap",
+        "java.util.TreeMap",
+        "java.util.concurrent.ConcurrentSkipListMap",
+        "strReversed",
+        "{k2=a, k1=b} in java.util.concurrent.ConcurrentSkipListMap"
+      ),
+      // One side raw, the other a sorted subtype fixing Object: the comparator is
+      // read without a type argument, since a raw source cannot be tested against
+      // one, and handed to the subtype.
+      new FixedPairing(
+        "raw TreeSet -> ObjectTree",
+        "java.util.TreeSet",
+        "%1$sObjectTree",
+        "strReversed",
+        "[b, a] in %2$sObjectTree"
+      ),
+      new FixedPairing(
+        "ObjectTree -> raw TreeSet",
+        "%1$sObjectTree",
+        "java.util.TreeSet",
+        "strReversed",
+        "[b, a] in java.util.TreeSet"
+      ),
+      new FixedPairing(
+        "raw TreeMap -> ObjectTreeMap",
+        "java.util.TreeMap",
+        "%1$sObjectTreeMap",
+        "strReversed",
+        "{k2=a, k1=b} in %2$sObjectTreeMap"
+      ),
+      // An interface used raw is built as its family's default implementation, on both paths.
+      new FixedPairing(
+        "raw List -> raw ArrayList",
+        "java.util.List",
+        "java.util.ArrayList",
+        "str",
+        "[b, a] in java.util.ArrayList"
+      ),
+      new FixedPairing(
+        "raw Set -> raw LinkedHashSet",
+        "java.util.Set",
+        "java.util.LinkedHashSet",
+        "str",
+        "[b, a] in java.util.LinkedHashSet"
+      ),
+      new FixedPairing(
+        "raw Deque -> raw ArrayDeque",
+        "java.util.Deque",
+        "java.util.ArrayDeque",
+        "str",
+        "[b, a] in java.util.ArrayDeque"
+      ),
+      new FixedPairing(
+        "raw ArrayDeque -> raw Deque",
+        "java.util.ArrayDeque",
+        "java.util.Deque",
+        "str",
+        "[b, a] in java.util.ArrayDeque"
+      ),
+      new FixedPairing(
+        "raw SortedSet -> raw TreeSet",
+        "java.util.SortedSet",
+        "java.util.TreeSet",
+        "strReversed",
+        "[b, a] in java.util.TreeSet"
+      ),
+      new FixedPairing(
+        "raw TreeMap -> raw SortedMap",
+        "java.util.TreeMap",
+        "java.util.SortedMap",
+        "strReversed",
+        "{k2=a, k1=b} in java.util.TreeMap"
+      ),
+      // An abstract class the allocation table names no default for cannot be built
+      // by a copy, and two containers are never rebuilt as beans, so both paths
+      // refuse the pair by name.
+      new FixedPairing(
+        "raw AbstractList -> raw ArrayList",
+        "java.util.AbstractList",
+        "java.util.ArrayList",
+        "str",
+        REFUSED + "incompatible source/target shapes — java.util.AbstractList vs java.util.ArrayList"
+      ),
+      // Two interfaces used raw, each built as its default, carrying the source's comparator.
+      new FixedPairing(
+        "raw SortedSet -> raw NavigableSet",
+        "java.util.SortedSet",
+        "java.util.NavigableSet",
+        "strReversed",
+        "[b, a] in java.util.TreeSet"
+      ),
+      new FixedPairing(
+        "raw ArrayList -> raw AbstractList",
+        "java.util.ArrayList",
+        "java.util.AbstractList",
+        "str",
+        REFUSED + "incompatible source/target shapes — java.util.ArrayList vs java.util.AbstractList"
+      ),
+      // A sorted generic class used raw whose comparator constructor is not public
+      // cannot be told the source's order, so a source carrying one is refused at
+      // conversion.
+      new FixedPairing(
+        "raw TreeSet -> raw sorted subtype with no public comparator constructor",
+        "java.util.TreeSet",
+        "%1$sGTree",
+        "strReversed",
+        REFUSED + "declares no public constructor taking a Comparator"
+      ),
+      // A container whose elements are raw uses copies each element as a nested container does.
+      new FixedPairing(
+        "List of raw Gen -> List of ObjectList",
+        "java.util.List<%1$sGen>",
+        "java.util.List<%1$sObjectList>",
+        "genList",
+        "[[b], [a]] in java.util.ArrayList"
+      ),
+      new FixedPairing(
+        "Set of raw Gen -> Set of ObjectList",
+        "java.util.Set<%1$sGen>",
+        "java.util.Set<%1$sObjectList>",
+        "genList",
+        "[[b], [a]] in java.util.LinkedHashSet"
+      ),
+      new FixedPairing(
+        "Map of ObjectList -> Map of raw Gen",
+        "java.util.Map<String, %1$sObjectList>",
+        "java.util.Map<String, %1$sGen>",
+        "objectList",
+        "{k1=[b], k2=[a]} in java.util.LinkedHashMap"
+      ),
+      new FixedPairing(
+        "Map of raw Gen -> Map of raw Gen2",
+        "java.util.Map<String, %1$sGen>",
+        "java.util.Map<String, %1$sGen2>",
+        "genList",
+        "{k1=[b], k2=[a]} in java.util.LinkedHashMap"
+      ),
+      // A map keyed by a parameterized type: the key is the same type on both sides, so the
+      // keys
+      // carry across and the values convert.
+      new FixedPairing(
+        "ListKeyLeafMap -> ListKeyLeafDtoMap",
+        "%1$sListKeyLeafMap",
+        "%1$sListKeyLeafDtoMap",
+        "leafListKey",
+        LIST_KEYED_DTOS + " in %2$sListKeyLeafDtoMap"
+      ),
+      new FixedPairing(
+        "ListKeyLeafMap -> Map",
+        "%1$sListKeyLeafMap",
+        "java.util.Map<java.util.List<String>, %1$sLeafDto>",
+        "leafListKey",
+        LIST_KEYED_DTOS + " in java.util.LinkedHashMap"
+      ),
+      new FixedPairing(
+        "Map -> Map, both keyed by a list",
+        "java.util.Map<java.util.List<String>, %1$sLeaf>",
+        "java.util.Map<java.util.List<String>, %1$sLeafDto>",
+        "leafListKey",
+        LIST_KEYED_DTOS + " in java.util.LinkedHashMap"
+      ),
+      new FixedPairing(
+        "Map -> Map, both keyed by a wildcard list",
+        "java.util.Map<java.util.List<?>, %1$sLeaf>",
+        "java.util.Map<java.util.List<?>, %1$sLeafDto>",
+        "leafListKey",
+        LIST_KEYED_DTOS + " in java.util.LinkedHashMap"
+      ),
+      new FixedPairing(
+        "Map -> Map, keyed by different lists",
+        "java.util.Map<java.util.List<String>, %1$sLeaf>",
+        "java.util.Map<java.util.List<Integer>, %1$sLeafDto>",
+        "leafListKey",
+        REFUSED + "incompatible Map key types"
+      )
+    );
+  }
 
   @Test
   @DisplayName("a class declaring no type parameters converts the same way on both paths, whatever it is paired with")
@@ -3880,36 +3908,55 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<Cycle> CYCLES = List.of(
-    new Cycle(
-      "an object that refers to itself",
-      List.of(
-        BRIDGE_TO_TGT + bean("%1$sSrc", loop("%1$sSrc"), "String name", "%1$sSrc manager"),
-        bean("%1$sTgt", loop("%1$sTgt"), "String name", "%1$sTgt manager")
+  private static final List<Cycle> CYCLES = cycles();
+
+  /** {@link #CYCLES}, built here so the class initializer stays small enough to instrument. */
+  private static List<Cycle> cycles() {
+    return List.of(
+      new Cycle(
+        "an object that refers to itself",
+        List.of(
+          BRIDGE_TO_TGT + bean("%1$sSrc", loop("%1$sSrc"), "String name", "%1$sSrc manager"),
+          bean("%1$sTgt", loop("%1$sTgt"), "String name", "%1$sTgt manager")
+        ),
+        "#0(manager=null, name=\"self\")",
+        "#0(manager=null, name=\"self\")",
+        "#0(manager=#1(manager=null, name=\"self\"), name=\"self\")"
       ),
-      "#0(manager=null, name=\"self\")",
-      "#0(manager=null, name=\"self\")",
-      "#0(manager=#1(manager=null, name=\"self\"), name=\"self\")"
-    ),
-    new Cycle(
-      "two objects of one type that refer to each other",
-      List.of(
-        BRIDGE_TO_TGT + bean("%1$sSrc", pair("%1$sSrc"), "String name", "%1$sSrc manager"),
-        bean("%1$sTgt", pair("%1$sTgt"), "String name", "%1$sTgt manager")
+      new Cycle(
+        "two objects of one type that refer to each other",
+        List.of(
+          BRIDGE_TO_TGT + bean("%1$sSrc", pair("%1$sSrc"), "String name", "%1$sSrc manager"),
+          bean("%1$sTgt", pair("%1$sTgt"), "String name", "%1$sTgt manager")
+        ),
+        "#0(manager=#1(manager=null, name=\"bob\"), name=\"alice\")",
+        "#0(manager=#1(manager=null, name=\"bob\"), name=\"alice\")",
+        "#0(manager=#1(manager=#2(manager=null, name=\"alice\"), name=\"bob\"), name=\"alice\")"
       ),
-      "#0(manager=#1(manager=null, name=\"bob\"), name=\"alice\")",
-      "#0(manager=#1(manager=null, name=\"bob\"), name=\"alice\")",
-      "#0(manager=#1(manager=#2(manager=null, name=\"alice\"), name=\"bob\"), name=\"alice\")"
-    ),
-    new Cycle(
-      "two objects of two types that refer to each other",
-      List.of(
-        BRIDGE_TO_TGT +
+      new Cycle(
+        "two objects of two types that refer to each other",
+        List.of(
+          BRIDGE_TO_TGT +
+            bean(
+              "%1$sSrc",
+              "  public static %1$sSrc sample() {\n" +
+                "    final var person = new %1$sSrc();\n" +
+                "    final var desk = new %1$sDesk();\n" +
+                "    person.setName(\"person\");\n" +
+                "    desk.setLabel(\"desk\");\n" +
+                "    person.setDesk(desk);\n" +
+                "    desk.setOwner(person);\n" +
+                "    return person;\n" +
+                "  }\n",
+              "String name",
+              "%1$sDesk desk"
+            ),
+          bean("%1$sDesk", "", "String label", "%1$sSrc owner"),
           bean(
-            "%1$sSrc",
-            "  public static %1$sSrc sample() {\n" +
-              "    final var person = new %1$sSrc();\n" +
-              "    final var desk = new %1$sDesk();\n" +
+            "%1$sTgt",
+            "  public static %1$sTgt sample() {\n" +
+              "    final var person = new %1$sTgt();\n" +
+              "    final var desk = new %1$sDeskDto();\n" +
               "    person.setName(\"person\");\n" +
               "    desk.setLabel(\"desk\");\n" +
               "    person.setDesk(desk);\n" +
@@ -3917,175 +3964,175 @@ class CrossPathCorpusTest {
               "    return person;\n" +
               "  }\n",
             "String name",
-            "%1$sDesk desk"
+            "%1$sDeskDto desk"
           ),
-        bean("%1$sDesk", "", "String label", "%1$sSrc owner"),
-        bean(
-          "%1$sTgt",
-          "  public static %1$sTgt sample() {\n" +
-            "    final var person = new %1$sTgt();\n" +
-            "    final var desk = new %1$sDeskDto();\n" +
-            "    person.setName(\"person\");\n" +
-            "    desk.setLabel(\"desk\");\n" +
-            "    person.setDesk(desk);\n" +
-            "    desk.setOwner(person);\n" +
-            "    return person;\n" +
-            "  }\n",
-          "String name",
-          "%1$sDeskDto desk"
+          bean("%1$sDeskDto", "", "String label", "%1$sTgt owner")
         ),
-        bean("%1$sDeskDto", "", "String label", "%1$sTgt owner")
+        "#0(desk=#1(label=\"desk\", owner=null), name=\"person\")",
+        "#0(desk=#1(label=\"desk\", owner=null), name=\"person\")",
+        "#0(desk=#1(label=\"desk\", owner=#2(desk=null, name=\"person\")), name=\"person\")"
       ),
-      "#0(desk=#1(label=\"desk\", owner=null), name=\"person\")",
-      "#0(desk=#1(label=\"desk\", owner=null), name=\"person\")",
-      "#0(desk=#1(label=\"desk\", owner=#2(desk=null, name=\"person\")), name=\"person\")"
-    ),
-    new Cycle(
-      "a record that holds itself in a list",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, java.util.List<%1$sSrc> children) {\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    final var children = new java.util.ArrayList<%1$sSrc>();\n" +
-          "    final var root = new %1$sSrc(\"root\", children);\n" +
-          "    children.add(new %1$sSrc(\"child\", java.util.List.of(root)));\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n",
-        "public record %1$sTgt(String name, java.util.List<%1$sTgt> children) {\n" +
-          "  public static %1$sTgt sample() {\n" +
-          "    final var children = new java.util.ArrayList<%1$sTgt>();\n" +
-          "    final var root = new %1$sTgt(\"root\", children);\n" +
-          "    children.add(root);\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n"
-      ),
-      "#0(name=\"root\", children=[#1(name=\"child\", children=[null])])",
-      "#0(name=\"root\", children=[null])",
-      "#0(name=\"root\", children=[#1(name=\"root\", children=[null])])"
-    ),
-    new Cycle(
-      "a record that holds itself in a list of lists",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, java.util.List<java.util.List<%1$sSrc>> grid) {\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    final var row = new java.util.ArrayList<%1$sSrc>();\n" +
-          "    final var root = new %1$sSrc(\"root\", java.util.List.of(row));\n" +
-          "    row.add(root);\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n",
-        "public record %1$sTgt(String name, java.util.List<java.util.List<%1$sTgt>> grid) {\n" +
-          "  public static %1$sTgt sample() {\n" +
-          "    final var row = new java.util.ArrayList<%1$sTgt>();\n" +
-          "    final var root = new %1$sTgt(\"root\", java.util.List.of(row));\n" +
-          "    row.add(root);\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n"
-      ),
-      "#0(name=\"root\", grid=[[null]])",
-      "#0(name=\"root\", grid=[[null]])",
-      "#0(name=\"root\", grid=[[#1(name=\"root\", grid=[[null]])]])"
-    ),
-    new Cycle(
-      "a record that holds itself in a container class of its own",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, %1$sKids kids) {\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    final var kids = new %1$sKids();\n" +
-          "    final var root = new %1$sSrc(\"root\", kids);\n" +
-          "    kids.add(root);\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n",
-        "public class %1$sKids extends java.util.ArrayList<%1$sSrc> {\n" +
-          "  private static final long serialVersionUID = 1L;\n" +
-          "}\n",
-        "public record %1$sTgt(String name, %1$sKidsDto kids) {\n" +
-          "  public static %1$sTgt sample() {\n" +
-          "    final var kids = new %1$sKidsDto();\n" +
-          "    final var root = new %1$sTgt(\"root\", kids);\n" +
-          "    kids.add(root);\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n",
-        "public class %1$sKidsDto extends java.util.ArrayList<%1$sTgt> {\n" +
-          "  private static final long serialVersionUID = 1L;\n" +
-          "}\n"
-      ),
-      "#0(name=\"root\", kids=[null])",
-      "#0(name=\"root\", kids=[null])",
-      "#0(name=\"root\", kids=[#1(name=\"root\", kids=[null])])"
-    ),
-    new Cycle(
-      "a record that holds itself as a map value",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, java.util.Map<String, %1$sSrc> kids) {\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    final var kids = new java.util.LinkedHashMap<String, %1$sSrc>();\n" +
-          "    final var root = new %1$sSrc(\"root\", kids);\n" +
-          "    kids.put(\"child\", new %1$sSrc(\"child\", java.util.Map.of(\"up\", root)));\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n",
-        "public record %1$sTgt(String name, java.util.Map<String, %1$sTgt> kids) {\n" +
-          "  public static %1$sTgt sample() {\n" +
-          "    final var kids = new java.util.LinkedHashMap<String, %1$sTgt>();\n" +
-          "    final var root = new %1$sTgt(\"root\", kids);\n" +
-          "    kids.put(\"self\", root);\n" +
-          "    return root;\n" +
-          "  }\n" +
-          "}\n"
-      ),
-      "#0(name=\"root\", kids={child=#1(name=\"child\", kids={up=null})})",
-      "#0(name=\"root\", kids={self=null})",
-      "#0(name=\"root\", kids={self=#1(name=\"root\", kids={self=null})})"
-    ),
-    new Cycle(
-      "an object that refers to itself through an Optional",
-      List.of(
-        BRIDGE_TO_TGT +
-          bean(
-            "%1$sSrc",
+      new Cycle(
+        "a record that holds itself in a list",
+        List.of(
+          BRIDGE_TO_TGT +
+            "public record %1$sSrc(String name, java.util.List<%1$sSrc> children) {\n" +
             "  public static %1$sSrc sample() {\n" +
-              "    final var self = new %1$sSrc();\n" +
+            "    final var children = new java.util.ArrayList<%1$sSrc>();\n" +
+            "    final var root = new %1$sSrc(\"root\", children);\n" +
+            "    children.add(new %1$sSrc(\"child\", java.util.List.of(root)));\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n",
+          "public record %1$sTgt(String name, java.util.List<%1$sTgt> children) {\n" +
+            "  public static %1$sTgt sample() {\n" +
+            "    final var children = new java.util.ArrayList<%1$sTgt>();\n" +
+            "    final var root = new %1$sTgt(\"root\", children);\n" +
+            "    children.add(root);\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n"
+        ),
+        "#0(name=\"root\", children=[#1(name=\"child\", children=[null])])",
+        "#0(name=\"root\", children=[null])",
+        "#0(name=\"root\", children=[#1(name=\"root\", children=[null])])"
+      ),
+      new Cycle(
+        "a record that holds itself in a list of lists",
+        List.of(
+          BRIDGE_TO_TGT +
+            "public record %1$sSrc(String name, java.util.List<java.util.List<%1$sSrc>> grid) {\n" +
+            "  public static %1$sSrc sample() {\n" +
+            "    final var row = new java.util.ArrayList<%1$sSrc>();\n" +
+            "    final var root = new %1$sSrc(\"root\", java.util.List.of(row));\n" +
+            "    row.add(root);\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n",
+          "public record %1$sTgt(String name, java.util.List<java.util.List<%1$sTgt>> grid) {\n" +
+            "  public static %1$sTgt sample() {\n" +
+            "    final var row = new java.util.ArrayList<%1$sTgt>();\n" +
+            "    final var root = new %1$sTgt(\"root\", java.util.List.of(row));\n" +
+            "    row.add(root);\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n"
+        ),
+        "#0(name=\"root\", grid=[[null]])",
+        "#0(name=\"root\", grid=[[null]])",
+        "#0(name=\"root\", grid=[[#1(name=\"root\", grid=[[null]])]])"
+      ),
+      new Cycle(
+        "a record that holds itself in a container class of its own",
+        List.of(
+          BRIDGE_TO_TGT +
+            "public record %1$sSrc(String name, %1$sKids kids) {\n" +
+            "  public static %1$sSrc sample() {\n" +
+            "    final var kids = new %1$sKids();\n" +
+            "    final var root = new %1$sSrc(\"root\", kids);\n" +
+            "    kids.add(root);\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n",
+          "public class %1$sKids extends java.util.ArrayList<%1$sSrc> {\n" +
+            "  private static final long serialVersionUID = 1L;\n" +
+            "}\n",
+          "public record %1$sTgt(String name, %1$sKidsDto kids) {\n" +
+            "  public static %1$sTgt sample() {\n" +
+            "    final var kids = new %1$sKidsDto();\n" +
+            "    final var root = new %1$sTgt(\"root\", kids);\n" +
+            "    kids.add(root);\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n",
+          "public class %1$sKidsDto extends java.util.ArrayList<%1$sTgt> {\n" +
+            "  private static final long serialVersionUID = 1L;\n" +
+            "}\n"
+        ),
+        "#0(name=\"root\", kids=[null])",
+        "#0(name=\"root\", kids=[null])",
+        "#0(name=\"root\", kids=[#1(name=\"root\", kids=[null])])"
+      ),
+      new Cycle(
+        "a record that holds itself as a map value",
+        List.of(
+          BRIDGE_TO_TGT +
+            "public record %1$sSrc(String name, java.util.Map<String, %1$sSrc> kids) {\n" +
+            "  public static %1$sSrc sample() {\n" +
+            "    final var kids = new java.util.LinkedHashMap<String, %1$sSrc>();\n" +
+            "    final var root = new %1$sSrc(\"root\", kids);\n" +
+            "    kids.put(\"child\", new %1$sSrc(\"child\", java.util.Map.of(\"up\", root)));\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n",
+          "public record %1$sTgt(String name, java.util.Map<String, %1$sTgt> kids) {\n" +
+            "  public static %1$sTgt sample() {\n" +
+            "    final var kids = new java.util.LinkedHashMap<String, %1$sTgt>();\n" +
+            "    final var root = new %1$sTgt(\"root\", kids);\n" +
+            "    kids.put(\"self\", root);\n" +
+            "    return root;\n" +
+            "  }\n" +
+            "}\n"
+        ),
+        "#0(name=\"root\", kids={child=#1(name=\"child\", kids={up=null})})",
+        "#0(name=\"root\", kids={self=null})",
+        "#0(name=\"root\", kids={self=#1(name=\"root\", kids={self=null})})"
+      ),
+      new Cycle(
+        "an object that refers to itself through an Optional",
+        List.of(
+          BRIDGE_TO_TGT +
+            bean(
+              "%1$sSrc",
+              "  public static %1$sSrc sample() {\n" +
+                "    final var self = new %1$sSrc();\n" +
+                "    self.setName(\"self\");\n" +
+                "    self.setManager(java.util.Optional.of(self));\n" +
+                "    return self;\n" +
+                "  }\n",
+              "String name",
+              "java.util.Optional<%1$sSrc> manager"
+            ),
+          bean(
+            "%1$sTgt",
+            "  public static %1$sTgt sample() {\n" +
+              "    final var self = new %1$sTgt();\n" +
               "    self.setName(\"self\");\n" +
               "    self.setManager(java.util.Optional.of(self));\n" +
               "    return self;\n" +
               "  }\n",
             "String name",
-            "java.util.Optional<%1$sSrc> manager"
-          ),
-        bean(
-          "%1$sTgt",
-          "  public static %1$sTgt sample() {\n" +
-            "    final var self = new %1$sTgt();\n" +
-            "    self.setName(\"self\");\n" +
-            "    self.setManager(java.util.Optional.of(self));\n" +
-            "    return self;\n" +
-            "  }\n",
-          "String name",
-          "java.util.Optional<%1$sTgt> manager"
-        )
+            "java.util.Optional<%1$sTgt> manager"
+          )
+        ),
+        "#0(manager=empty, name=\"self\")",
+        "#0(manager=empty, name=\"self\")",
+        "#0(manager=of #1(manager=empty, name=\"self\"), name=\"self\")"
       ),
-      "#0(manager=empty, name=\"self\")",
-      "#0(manager=empty, name=\"self\")",
-      "#0(manager=of #1(manager=empty, name=\"self\"), name=\"self\")"
-    ),
-    new Cycle(
-      "one object reached twice along separate branches",
-      List.of(
-        BRIDGE_TO_TGT +
+      new Cycle(
+        "one object reached twice along separate branches",
+        List.of(
+          BRIDGE_TO_TGT +
+            bean(
+              "%1$sSrc",
+              "  public static %1$sSrc sample() {\n" +
+                "    final var lead = new %1$sSrc();\n" +
+                "    final var shared = new %1$sSrc();\n" +
+                "    lead.setName(\"lead\");\n" +
+                "    shared.setName(\"shared\");\n" +
+                "    lead.setManager(shared);\n" +
+                "    lead.setMentor(shared);\n" +
+                "    return lead;\n" +
+                "  }\n",
+              "String name",
+              "%1$sSrc manager",
+              "%1$sSrc mentor"
+            ),
           bean(
-            "%1$sSrc",
-            "  public static %1$sSrc sample() {\n" +
-              "    final var lead = new %1$sSrc();\n" +
-              "    final var shared = new %1$sSrc();\n" +
+            "%1$sTgt",
+            "  public static %1$sTgt sample() {\n" +
+              "    final var lead = new %1$sTgt();\n" +
+              "    final var shared = new %1$sTgt();\n" +
               "    lead.setName(\"lead\");\n" +
               "    shared.setName(\"shared\");\n" +
               "    lead.setManager(shared);\n" +
@@ -4093,123 +4140,109 @@ class CrossPathCorpusTest {
               "    return lead;\n" +
               "  }\n",
             "String name",
-            "%1$sSrc manager",
-            "%1$sSrc mentor"
-          ),
-        bean(
-          "%1$sTgt",
-          "  public static %1$sTgt sample() {\n" +
-            "    final var lead = new %1$sTgt();\n" +
-            "    final var shared = new %1$sTgt();\n" +
-            "    lead.setName(\"lead\");\n" +
-            "    shared.setName(\"shared\");\n" +
-            "    lead.setManager(shared);\n" +
-            "    lead.setMentor(shared);\n" +
-            "    return lead;\n" +
-            "  }\n",
-          "String name",
-          "%1$sTgt manager",
-          "%1$sTgt mentor"
-        )
+            "%1$sTgt manager",
+            "%1$sTgt mentor"
+          )
+        ),
+        "#0(manager=#1(manager=null, mentor=null, name=\"shared\"), mentor=#2(manager=null, mentor=null, name=\"shared\"), name=\"lead\")",
+        "#0(manager=#1(manager=null, mentor=null, name=\"shared\"), mentor=#2(manager=null, mentor=null, name=\"shared\"), name=\"lead\")",
+        "#0(manager=#1(manager=null, mentor=null, name=\"shared\"), mentor=#2(manager=null, mentor=null, name=\"shared\"), name=\"lead\")"
       ),
-      "#0(manager=#1(manager=null, mentor=null, name=\"shared\"), mentor=#2(manager=null, mentor=null, name=\"shared\"), name=\"lead\")",
-      "#0(manager=#1(manager=null, mentor=null, name=\"shared\"), mentor=#2(manager=null, mentor=null, name=\"shared\"), name=\"lead\")",
-      "#0(manager=#1(manager=null, mentor=null, name=\"shared\"), mentor=#2(manager=null, mentor=null, name=\"shared\"), name=\"lead\")"
-    ),
-    new Cycle(
-      "a subclass that refers to itself through a property typed by its superclass",
-      List.of(
-        // A superclass is defined before the classes that extend or hold it.
-        bean("%1$sNode", "", "String n", "%1$sNode next"),
-        "public class %1$sSub extends %1$sNode {}\n",
-        bean("%1$sNodeDto", "", "String n", "%1$sNodeDto next"),
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(%1$sSub s) {\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    final var sub = new %1$sSub();\n" +
-          "    sub.setN(\"s\");\n" +
-          "    sub.setNext(sub);\n" +
-          "    return new %1$sSrc(sub);\n" +
-          "  }\n" +
-          "}\n",
-        "public record %1$sTgt(%1$sNodeDto s) {\n" +
-          "  public static %1$sTgt sample() {\n" +
-          "    final var node = new %1$sNodeDto();\n" +
-          "    node.setN(\"t\");\n" +
-          "    node.setNext(node);\n" +
-          "    return new %1$sTgt(node);\n" +
-          "  }\n" +
-          "}\n"
+      new Cycle(
+        "a subclass that refers to itself through a property typed by its superclass",
+        List.of(
+          // A superclass is defined before the classes that extend or hold it.
+          bean("%1$sNode", "", "String n", "%1$sNode next"),
+          "public class %1$sSub extends %1$sNode {}\n",
+          bean("%1$sNodeDto", "", "String n", "%1$sNodeDto next"),
+          BRIDGE_TO_TGT +
+            "public record %1$sSrc(%1$sSub s) {\n" +
+            "  public static %1$sSrc sample() {\n" +
+            "    final var sub = new %1$sSub();\n" +
+            "    sub.setN(\"s\");\n" +
+            "    sub.setNext(sub);\n" +
+            "    return new %1$sSrc(sub);\n" +
+            "  }\n" +
+            "}\n",
+          "public record %1$sTgt(%1$sNodeDto s) {\n" +
+            "  public static %1$sTgt sample() {\n" +
+            "    final var node = new %1$sNodeDto();\n" +
+            "    node.setN(\"t\");\n" +
+            "    node.setNext(node);\n" +
+            "    return new %1$sTgt(node);\n" +
+            "  }\n" +
+            "}\n"
+        ),
+        "#0(s=#1(n=\"s\", next=#2(n=\"s\", next=null)))",
+        "#0(s=#1(n=\"t\", next=#2(n=\"t\", next=null)))",
+        "#0(s=#1(n=\"t\", next=#2(n=\"t\", next=null)))"
       ),
-      "#0(s=#1(n=\"s\", next=#2(n=\"s\", next=null)))",
-      "#0(s=#1(n=\"t\", next=#2(n=\"t\", next=null)))",
-      "#0(s=#1(n=\"t\", next=#2(n=\"t\", next=null)))"
-    ),
-    new Cycle(
-      "a nested pair on the cycle whose own bridge renames the property leading back",
-      List.of(
-        BRIDGE_TO_TGT + bean("%1$sSrc", group("%1$sSrc", "%1$sGroup", "%1$sHolder", "Node"), "%1$sGroup g"),
-        bean("%1$sGroup", "", "%1$sHolder node"),
-        fieldBridge("%1$sGroup", "%1$sGroupDto", "to(%1$sGroup::getNode, %1$sGroupDto::getChild)"),
-        bean("%1$sHolder", "", "%1$sSrc back"),
-        bean("%1$sTgt", group("%1$sTgt", "%1$sGroupDto", "%1$sHolderDto", "Child"), "%1$sGroupDto g"),
-        bean("%1$sGroupDto", "", "%1$sHolderDto child"),
-        bean("%1$sHolderDto", "", "%1$sTgt back")
+      new Cycle(
+        "a nested pair on the cycle whose own bridge renames the property leading back",
+        List.of(
+          BRIDGE_TO_TGT + bean("%1$sSrc", group("%1$sSrc", "%1$sGroup", "%1$sHolder", "Node"), "%1$sGroup g"),
+          bean("%1$sGroup", "", "%1$sHolder node"),
+          fieldBridge("%1$sGroup", "%1$sGroupDto", "to(%1$sGroup::getNode, %1$sGroupDto::getChild)"),
+          bean("%1$sHolder", "", "%1$sSrc back"),
+          bean("%1$sTgt", group("%1$sTgt", "%1$sGroupDto", "%1$sHolderDto", "Child"), "%1$sGroupDto g"),
+          bean("%1$sGroupDto", "", "%1$sHolderDto child"),
+          bean("%1$sHolderDto", "", "%1$sTgt back")
+        ),
+        "#0(g=#1(child=#2(back=null)))",
+        "#0(g=#1(node=#2(back=null)))",
+        "#0(g=#1(node=#2(back=#3(g=null))))"
       ),
-      "#0(g=#1(child=#2(back=null)))",
-      "#0(g=#1(node=#2(back=null)))",
-      "#0(g=#1(node=#2(back=#3(g=null))))"
-    ),
-    new Cycle(
-      "a nested pair on the cycle whose own bridge fills a constant",
-      List.of(
-        BRIDGE_TO_TGT + bean("%1$sSrc", held("%1$sSrc", "%1$sHolder"), "%1$sHolder h"),
-        bean("%1$sHolder", "", "%1$sSrc back"),
-        fieldBridge("%1$sHolder", "%1$sHolderDto", "constant(%1$sHolderDto::getTag, \"k\")"),
-        bean("%1$sTgt", held("%1$sTgt", "%1$sHolderDto"), "%1$sHolderDto h"),
-        bean("%1$sHolderDto", "", "String tag", "%1$sTgt back")
+      new Cycle(
+        "a nested pair on the cycle whose own bridge fills a constant",
+        List.of(
+          BRIDGE_TO_TGT + bean("%1$sSrc", held("%1$sSrc", "%1$sHolder"), "%1$sHolder h"),
+          bean("%1$sHolder", "", "%1$sSrc back"),
+          fieldBridge("%1$sHolder", "%1$sHolderDto", "constant(%1$sHolderDto::getTag, \"k\")"),
+          bean("%1$sTgt", held("%1$sTgt", "%1$sHolderDto"), "%1$sHolderDto h"),
+          bean("%1$sHolderDto", "", "String tag", "%1$sTgt back")
+        ),
+        "#0(h=#1(back=null, tag=\"k\"))",
+        "#0(h=#1(back=null))",
+        "#0(h=#1(back=#2(h=null)))"
       ),
-      "#0(h=#1(back=null, tag=\"k\"))",
-      "#0(h=#1(back=null))",
-      "#0(h=#1(back=#2(h=null)))"
-    ),
-    new Cycle(
-      "a nested pair on the cycle whose own bridge computes a value",
-      List.of(
-        BRIDGE_TO_TGT + bean("%1$sSrc", held("%1$sSrc", "%1$sHolder"), "%1$sHolder h"),
-        bean("%1$sHolder", "", "%1$sSrc back"),
-        fieldBridge("%1$sHolder", "%1$sHolderDto", "compute(%1$sHolderDto::getTag, %1$sTagFn.INSTANCE)"),
-        "public class %1$sTagFn implements java.util.function.Supplier<String> {\n" +
-          "  public static final %1$sTagFn INSTANCE = new %1$sTagFn();\n" +
-          "  public String get() { return \"c\"; }\n" +
-          "}\n",
-        bean("%1$sTgt", held("%1$sTgt", "%1$sHolderDto"), "%1$sHolderDto h"),
-        bean("%1$sHolderDto", "", "String tag", "%1$sTgt back")
+      new Cycle(
+        "a nested pair on the cycle whose own bridge computes a value",
+        List.of(
+          BRIDGE_TO_TGT + bean("%1$sSrc", held("%1$sSrc", "%1$sHolder"), "%1$sHolder h"),
+          bean("%1$sHolder", "", "%1$sSrc back"),
+          fieldBridge("%1$sHolder", "%1$sHolderDto", "compute(%1$sHolderDto::getTag, %1$sTagFn.INSTANCE)"),
+          "public class %1$sTagFn implements java.util.function.Supplier<String> {\n" +
+            "  public static final %1$sTagFn INSTANCE = new %1$sTagFn();\n" +
+            "  public String get() { return \"c\"; }\n" +
+            "}\n",
+          bean("%1$sTgt", held("%1$sTgt", "%1$sHolderDto"), "%1$sHolderDto h"),
+          bean("%1$sHolderDto", "", "String tag", "%1$sTgt back")
+        ),
+        "#0(h=#1(back=null, tag=\"c\"))",
+        "#0(h=#1(back=null))",
+        "#0(h=#1(back=#2(h=null)))"
       ),
-      "#0(h=#1(back=null, tag=\"c\"))",
-      "#0(h=#1(back=null))",
-      "#0(h=#1(back=#2(h=null)))"
-    ),
-    new Cycle(
-      "a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
-      List.of(
-        BRIDGE_TO_TGT + bean("%1$sSrc", walkedBetween("%1$sSrc", "%1$sA", "%1$sMid"), "%1$sA a"),
-        bean("%1$sA", "", "%1$sMid m"),
-        bean("%1$sMid", "", "String label", "%1$sA back"),
-        fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::getLabel, %1$sMidDto::getLabel, %1$sUpFn.class)"),
-        "public class %1$sUpFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
-          "  public String forward(final String s) { return s == null ? null : s.toUpperCase(); }\n" +
-          "  public String backward(final String s) { return s == null ? null : s.toLowerCase(); }\n" +
-          "}\n",
-        bean("%1$sTgt", walkedBetween("%1$sTgt", "%1$sADto", "%1$sMidDto"), "%1$sADto a"),
-        bean("%1$sADto", "", "%1$sMidDto m"),
-        bean("%1$sMidDto", "", "String label", "%1$sADto back")
-      ),
-      "#0(a=#1(m=#2(back=null, label=\"M\")))",
-      "#0(a=#1(m=#2(back=null, label=\"m\")))",
-      "#0(a=#1(m=#2(back=null, label=\"m\")))"
-    )
-  );
+      new Cycle(
+        "a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
+        List.of(
+          BRIDGE_TO_TGT + bean("%1$sSrc", walkedBetween("%1$sSrc", "%1$sA", "%1$sMid"), "%1$sA a"),
+          bean("%1$sA", "", "%1$sMid m"),
+          bean("%1$sMid", "", "String label", "%1$sA back"),
+          fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::getLabel, %1$sMidDto::getLabel, %1$sUpFn.class)"),
+          "public class %1$sUpFn implements io.github.eschizoid.telescope.conversion.BridgeFn<String, String> {\n" +
+            "  public String forward(final String s) { return s == null ? null : s.toUpperCase(); }\n" +
+            "  public String backward(final String s) { return s == null ? null : s.toLowerCase(); }\n" +
+            "}\n",
+          bean("%1$sTgt", walkedBetween("%1$sTgt", "%1$sADto", "%1$sMidDto"), "%1$sADto a"),
+          bean("%1$sADto", "", "%1$sMidDto m"),
+          bean("%1$sMidDto", "", "String label", "%1$sADto back")
+        ),
+        "#0(a=#1(m=#2(back=null, label=\"M\")))",
+        "#0(a=#1(m=#2(back=null, label=\"m\")))",
+        "#0(a=#1(m=#2(back=null, label=\"m\")))"
+      )
+    );
+  }
 
   /**
    * A {@code sample()} building {@code type} whose {@code g}, a {@code groupType}, holds a {@code
@@ -6441,474 +6474,482 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<ResultRow> RESULT_ROWS = List.of(
-    // A forward-only mapper never calls a via class's backward, so a backward no value of the
-    // target's property can be handed is no reason to refuse it on either path.
-    new ResultRow(
-      "a forward-only via row whose class's backward takes a Comparable the target never is",
-      List.of(
-        sampled("%1$sSrc", "String a", "new %1$sSrc(\"x\")"),
-        "public record %1$sTgt(Integer a) {}\n",
-        "public class %1$sHw {\n" +
-          "  public static Integer forward(final String s) { return 7; }\n" +
-          "  public static String backward(final Comparable<Long> c) { return \"b\"; }\n}\n",
-        plainField(
-          true,
-          "io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::a, %1$sHw.class)"
-        ),
-        plainRuntime(
-          true,
-          "io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::a, %1$sHw.class)"
-        )
-      ),
-      "#0(a=7)"
-    ),
-    // A property paired under two names is named by both in a refusal of its value, and of an
-    // element's, with the element's index after the target's name.
-    new ResultRow(
-      "a renamed list whose element is no number, named by both names and the element's index",
-      List.of(
-        sampled("%1$sSrc", "java.util.List<String> x", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
-        "public record %1$sTgt(java.util.List<Integer> y) {}\n",
-        plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)"),
-        plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)")
-      ),
-      REFUSED + "IllegalArgumentException: 'x → y[1]' got \"x\", not an Integer"
-    ),
-    new ResultRow(
-      "a renamed list of lists whose element is no number, named by both names and both indexes",
-      List.of(
-        sampled(
-          "%1$sSrc",
-          "java.util.List<java.util.List<String>> x",
-          "new %1$sSrc(java.util.List.of(java.util.List.of(\"1\", \"x\")))"
-        ),
-        "public record %1$sTgt(java.util.List<java.util.List<Integer>> y) {}\n",
-        plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)"),
-        plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)")
-      ),
-      REFUSED + "IllegalArgumentException: 'x → y[0][1]' got \"x\", not an Integer"
-    ),
-    new ResultRow(
-      "a renamed scalar that is no number, named by both names",
-      List.of(
-        sampled("%1$sSrc", "String x", "new %1$sSrc(\"x\")"),
-        "public record %1$sTgt(Integer y) {}\n",
-        plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)"),
-        plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)")
-      ),
-      REFUSED + "IllegalArgumentException: 'x → y' got \"x\", not an Integer"
-    ),
-    new ResultRow(
-      "a String property with one setter, a transform returning Object that holds a String",
-      resultRow(valueBean("%1$sTgt", "String", "\"q\""), "Object", "a"),
-      "#0(value=\"x\")"
-    ),
-    new ResultRow(
-      "a String property with one setter, a transform returning Object that holds an Integer",
-      resultRow(valueBean("%1$sTgt", "String", "\"q\""), "Object", "a.length()"),
-      resultRefusal("java.lang.Integer", "java.lang.String")
-    ),
-    new ResultRow(
-      "a CharSequence property, a transform returning Object that holds a String",
-      resultRow(valueBean("%1$sTgt", "CharSequence", "\"q\""), "Object", "a"),
-      "#0(value=\"x\")"
-    ),
-    new ResultRow(
-      "a CharSequence property, a transform returning Object that holds an Integer",
-      resultRow(valueBean("%1$sTgt", "CharSequence", "\"q\""), "Object", "a.length()"),
-      resultRefusal("java.lang.Integer", "java.lang.CharSequence")
-    ),
-    new ResultRow(
-      "an int property, a transform returning Number that holds an Integer",
-      resultRow(valueBean("%1$sTgt", "int", "0"), "Number", "a.length()"),
-      "#0(value=1)"
-    ),
-    new ResultRow(
-      "an int property, a transform returning Number that holds a Double",
-      resultRow(valueBean("%1$sTgt", "int", "0"), "Number", "1.5"),
-      resultRefusal("java.lang.Double", "java.lang.Integer")
-    ),
-    new ResultRow(
-      "an int property, a transform returning Number that is null",
-      resultRow(valueBean("%1$sTgt", "int", "0"), "Number", "null"),
-      "#0(value=0)"
-    ),
-    new ResultRow(
-      "an int property, a transform returning Object that holds an Integer",
-      resultRow(valueBean("%1$sTgt", "int", "0"), "Object", "a.length()"),
-      "#0(value=1)"
-    ),
-    new ResultRow(
-      "a String property with a variable-arity overload, a transform returning Object that holds a String",
-      resultRow(VARARGS_TARGET, "Object", "a"),
-      "#0(value=\"String:x\")"
-    ),
-    new ResultRow(
-      "a String property with a variable-arity overload, a transform returning Object that holds an Integer",
-      resultRow(VARARGS_TARGET, "Object", "a.length()"),
-      resultRefusal("java.lang.Integer", "java.lang.String")
-    ),
-    new ResultRow(
-      "a String property a builder writes, with an overload for Object, a transform returning Object",
-      resultRow(BUILT_TARGET, "Object", "a"),
-      "#0(value=\"String:x\")"
-    ),
-    new ResultRow(
-      "a String property a builder writes, a transform returning Object that holds an Integer",
-      resultRow(BUILT_TARGET, "Object", "a.length()"),
-      resultRefusal("java.lang.Integer", "java.lang.String")
-    ),
-    new ResultRow(
-      "a CharSequence property a builder writes, with an overload for String that sorts after it",
-      resultRow(BUILT_CHARSEQUENCE_TARGET, "Object", "a"),
-      "#0(value=\"CharSequence:x\")"
-    ),
-    new ResultRow(
-      "a List<String> property, a transform returning List<String>",
-      typedResultRow(
-        false,
-        "java.util.List<String>",
-        "java.util.List<String>",
-        "java.util.List<String>",
-        "java.util.List.of(a)"
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<String> property, a forward-only transform returning List<String>",
-      typedResultRow(
-        true,
-        "java.util.List<String>",
-        "java.util.List<String>",
-        "java.util.List<String>",
-        "java.util.List.of(a)"
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<? extends CharSequence> property, a forward-only transform returning List<String>",
-      typedResultRow(
-        true,
-        "java.util.List<? extends CharSequence>",
-        "java.util.List<String>",
-        "java.util.List<? extends CharSequence>",
-        "java.util.List.of(a)"
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<String> property, a forward-only transform returning ArrayList<String>",
-      typedResultRow(
-        true,
-        "java.util.List<String>",
-        "java.util.ArrayList<String>",
-        "java.util.List<String>",
-        "new java.util.ArrayList<>(java.util.List.of(a))"
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<? extends CharSequence> property, a forward-only transform returning List<? extends String>",
-      typedResultRow(
-        true,
-        "java.util.List<? extends CharSequence>",
-        "java.util.List<? extends String>",
-        "java.util.List<? extends CharSequence>",
-        "java.util.List.of(a)"
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<String> property, a transform returning Collection<String> that holds a list",
-      typedResultRow(
-        false,
-        "java.util.List<String>",
-        "java.util.Collection<String>",
-        "java.util.Collection<String>",
-        "java.util.List.of(a)"
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<String> property with a setter for Object besides it, a transform returning List<String>",
-      typedResultRow(
-        true,
-        "java.util.List<String>",
-        "java.util.List<String>",
-        "java.util.List<String>",
-        "java.util.List.of(a)"
-      )
-        .stream()
-        .map(declaration -> declaration.startsWith("public class %1$sTgt") ? OVERLOADED_LIST_TARGET : declaration)
-        .toList(),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<String> property, a transform returning a class that extends ArrayList<String>",
-      fixedSubclassRow("java.util.List<String>", "%1$sStrList", "new %1$sStrList(a)", FIXING_SUBCLASS),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a P<String> property, a transform returning a class that extends P<String>",
-      fixedSubclassRow("%1$sP<String>", "%1$sQ", "new %1$sQ(a)", FIXING_SUBCLASS),
-      "#0(value=#1(held=\"x\"))"
-    ),
-    new ResultRow(
-      "an I<String> property, a transform returning a class that implements I<String>",
-      fixedSubclassRow("%1$sI<String>", "%1$sQ", "new %1$sQ(a)", FIXING_SUBCLASS),
-      "#0(value=#1(held=\"x\"))"
-    ),
-    new ResultRow(
-      "a List<String> property, a transform returning a list class nested in Outer<String>",
-      fixedSubclassRow(
-        "java.util.List<String>",
-        "%1$sOuter<String>.In",
-        "new %1$sOuter<String>().new In(a)",
-        NESTED_LISTS
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a List<String> property, a transform returning a list class nested two levels in Outer2<String>",
-      fixedSubclassRow(
-        "java.util.List<String>",
-        "%1$sOuter2<String>.Mid.In",
-        "new %1$sOuter2<String>().new Mid().new In(a)",
-        NESTED_LISTS
-      ),
-      "#0(value=[\"x\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward infers a list of a variable bounded by CharSequence, into a List<String> property",
-      viaListRow(
-        "<T extends CharSequence> java.util.List<T>",
-        "(java.util.List<T>) (java.util.List<?>) java.util.List.of(c.name())"
-      )
-        .stream()
-        .map(declaration ->
-          declaration.startsWith("public class %1$sChMap")
-            ? "@SuppressWarnings(\"unchecked\")\n" + declaration
-            : declaration
-        )
-        .toList(),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a String property passed to a constructor, a transform returning Object that holds a String",
-      resultRow(CONSTRUCTED_TARGET, "Object", "a"),
-      "#0(value=\"x\")"
-    ),
-    new ResultRow(
-      "a String property passed to a constructor, a transform returning Object that holds an Integer",
-      resultRow(CONSTRUCTED_TARGET, "Object", "a.length()"),
-      resultRefusal("java.lang.Integer", "java.lang.String")
-    ),
-    new ResultRow(
-      "an Object property a builder writes, a transform returning String, written through the overload for Object",
-      List.of(
-        valueBean("%1$sSrc", "String", "\"x\""),
-        transformedField(true, "getValue", "%1$sSrc, %1$sTgt, String, Object"),
-        BUILT_OBJECT_TARGET,
-        transformFn("String", "String", "a", "b"),
-        runtimeRow(true, "getValue", "String", "Object")
-      ),
-      "#0(value=\"Object:x\")"
-    ),
-    new ResultRow(
-      "a via row whose forward infers a list of a variable bounded by an interface, into a List<String> property",
-      viaListRow(
-        "<T extends Comparable<T>> java.util.List<T>",
-        "(java.util.List<T>) (java.util.List<?>) java.util.List.of(c.name())"
-      )
-        .stream()
-        .map(declaration ->
-          declaration.startsWith("public class %1$sChMap")
-            ? "@SuppressWarnings(\"unchecked\")\n" + declaration
-            : declaration
-        )
-        .toList(),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns its own variable, handed an ArrayList<String>, into a List<String> property",
-      viaOwnRow(
-        "java.util.ArrayList<String>",
-        "new java.util.ArrayList<>(java.util.List.of(\"a\"))",
-        "java.util.List<String>",
-        "  public static <T> T forward(final T t) { return t; }\n",
-        "new java.util.ArrayList<>(d)"
-      ),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns a list of its own variable, handed a String, into a List<String> property",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "java.util.List<String>",
-        "  public static <T> java.util.List<T> forward(final T t) { return java.util.List.of(t); }\n",
-        "d.get(0)"
-      ),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns a list of its own variable, handed a String, into a List<CharSequence>",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "java.util.List<CharSequence>",
-        "  public static <T> java.util.List<T> forward(final T t) { return java.util.List.of(t); }\n",
-        "String.valueOf(d.get(0))"
-      ),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns a variable bounded by the final class String, into a String property",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "String",
-        "  @SuppressWarnings(\"unchecked\")\n" +
-          "  public static <T extends String> T forward(final String s) { return (T) (\"<\" + s + \">\"); }\n",
-        "d"
-      ),
-      "#0(child=\"<a>\")"
-    ),
-    new ResultRow(
-      "a via row whose forward returns a variable bounded by a list of the argument's, into a List<CharSequence>",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "java.util.List<CharSequence>",
-        "  @SuppressWarnings(\"unchecked\")\n" +
-          "  public static <T, U extends java.util.List<T>> U forward(final T t) {" +
-          " return (U) new java.util.ArrayList<T>(java.util.List.of(t)); }\n",
-        "String.valueOf(d.get(0))"
-      ),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns a variable bounded by a list of the argument's, into a Collection<CharSequence>",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "java.util.Collection<CharSequence>",
-        "  @SuppressWarnings(\"unchecked\")\n" +
-          "  public static <T, U extends java.util.List<T>> U forward(final T t) {" +
-          " return (U) new java.util.ArrayList<T>(java.util.List.of(t)); }\n",
-        "String.valueOf(d.iterator().next())"
-      ),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns a variable bounded by a list of the argument's, into an ArrayList<String>",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "java.util.ArrayList<String>",
-        "  @SuppressWarnings(\"unchecked\")\n" +
-          "  public static <T, U extends java.util.List<T>> U forward(final T t) {" +
-          " return (U) new java.util.ArrayList<T>(java.util.List.of(t)); }\n",
-        "d.get(0)"
-      ),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns a variable bounded by a list of a wildcard, into a List<String> property",
-      viaListRow("<T, U extends java.util.List<? extends T>> U", "(U) (java.util.List<?>) java.util.List.of(c.name())")
-        .stream()
-        .map(declaration ->
-          declaration.startsWith("public class %1$sChMap")
-            ? "@SuppressWarnings(\"unchecked\")\n" + declaration
-            : declaration
-        )
-        .toList(),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns its own variable and whose backward a variable bounded by CharSequence",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "CharSequence",
-        "  public static <T> T forward(final T t) { return t; }\n",
-        "d.toString()"
-      )
-        .stream()
-        .map(declaration ->
-          declaration.replace(
-            "  public static String backward(final CharSequence d) { return d.toString(); }",
-            "  @SuppressWarnings(\"unchecked\")\n" +
-              "  public static <T extends CharSequence> T backward(final CharSequence d) { return (T) d.toString(); }"
+  private static final List<ResultRow> RESULT_ROWS = resultRows();
+
+  /** {@link #RESULT_ROWS}, built here so the class initializer stays small enough to instrument. */
+  private static List<ResultRow> resultRows() {
+    return List.of(
+      // A forward-only mapper never calls a via class's backward, so a backward no value of the
+      // target's property can be handed is no reason to refuse it on either path.
+      new ResultRow(
+        "a forward-only via row whose class's backward takes a Comparable the target never is",
+        List.of(
+          sampled("%1$sSrc", "String a", "new %1$sSrc(\"x\")"),
+          "public record %1$sTgt(Integer a) {}\n",
+          "public class %1$sHw {\n" +
+            "  public static Integer forward(final String s) { return 7; }\n" +
+            "  public static String backward(final Comparable<Long> c) { return \"b\"; }\n}\n",
+          plainField(
+            true,
+            "io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::a, %1$sHw.class)"
+          ),
+          plainRuntime(
+            true,
+            "io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::a, %1$sHw.class)"
           )
-        )
-        .toList(),
-      "#0(child=\"a\")"
-    ),
-    new ResultRow(
-      "a via row with two forwards inferring from the argument, the one with the narrower bound into a List<String>",
-      viaOwnRow(
-        "String",
-        "\"a\"",
-        "java.util.List<String>",
-        "  public static <T> T forward(final T t) { return t; }\n" +
-          "  public static <T extends CharSequence> java.util.List<T> forward(final T t) { return java.util.List.of(t); }\n",
-        "d.get(0)"
+        ),
+        "#0(a=7)"
       ),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose overloaded forward infers a list of a variable bounded by CharSequence, into a List<String>",
-      viaListRow(
-        "<T extends CharSequence> java.util.List<T>",
-        "(java.util.List<T>) (java.util.List<?>) java.util.List.of(c.name())"
-      )
-        .stream()
-        .map(declaration ->
-          declaration.startsWith("public class %1$sChMap")
-            ? "@SuppressWarnings(\"unchecked\")\n" +
-              declaration.replace(
-                "  public static %1$sCh backward",
-                "  public static java.util.List<Integer> forward(final Integer i) { return java.util.List.of(i); }\n" +
-                  "  public static %1$sCh backward"
-              )
-            : declaration
+      // A property paired under two names is named by both in a refusal of its value, and of an
+      // element's, with the element's index after the target's name.
+      new ResultRow(
+        "a renamed list whose element is no number, named by both names and the element's index",
+        List.of(
+          sampled("%1$sSrc", "java.util.List<String> x", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
+          "public record %1$sTgt(java.util.List<Integer> y) {}\n",
+          plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)"),
+          plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)")
+        ),
+        REFUSED + "IllegalArgumentException: 'x → y[1]' got \"x\", not an Integer"
+      ),
+      new ResultRow(
+        "a renamed list of lists whose element is no number, named by both names and both indexes",
+        List.of(
+          sampled(
+            "%1$sSrc",
+            "java.util.List<java.util.List<String>> x",
+            "new %1$sSrc(java.util.List.of(java.util.List.of(\"1\", \"x\")))"
+          ),
+          "public record %1$sTgt(java.util.List<java.util.List<Integer>> y) {}\n",
+          plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)"),
+          plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)")
+        ),
+        REFUSED + "IllegalArgumentException: 'x → y[0][1]' got \"x\", not an Integer"
+      ),
+      new ResultRow(
+        "a renamed scalar that is no number, named by both names",
+        List.of(
+          sampled("%1$sSrc", "String x", "new %1$sSrc(\"x\")"),
+          "public record %1$sTgt(Integer y) {}\n",
+          plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)"),
+          plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.to(%1$sSrc::x, %1$sTgt::y)")
+        ),
+        REFUSED + "IllegalArgumentException: 'x → y' got \"x\", not an Integer"
+      ),
+      new ResultRow(
+        "a String property with one setter, a transform returning Object that holds a String",
+        resultRow(valueBean("%1$sTgt", "String", "\"q\""), "Object", "a"),
+        "#0(value=\"x\")"
+      ),
+      new ResultRow(
+        "a String property with one setter, a transform returning Object that holds an Integer",
+        resultRow(valueBean("%1$sTgt", "String", "\"q\""), "Object", "a.length()"),
+        resultRefusal("java.lang.Integer", "java.lang.String")
+      ),
+      new ResultRow(
+        "a CharSequence property, a transform returning Object that holds a String",
+        resultRow(valueBean("%1$sTgt", "CharSequence", "\"q\""), "Object", "a"),
+        "#0(value=\"x\")"
+      ),
+      new ResultRow(
+        "a CharSequence property, a transform returning Object that holds an Integer",
+        resultRow(valueBean("%1$sTgt", "CharSequence", "\"q\""), "Object", "a.length()"),
+        resultRefusal("java.lang.Integer", "java.lang.CharSequence")
+      ),
+      new ResultRow(
+        "an int property, a transform returning Number that holds an Integer",
+        resultRow(valueBean("%1$sTgt", "int", "0"), "Number", "a.length()"),
+        "#0(value=1)"
+      ),
+      new ResultRow(
+        "an int property, a transform returning Number that holds a Double",
+        resultRow(valueBean("%1$sTgt", "int", "0"), "Number", "1.5"),
+        resultRefusal("java.lang.Double", "java.lang.Integer")
+      ),
+      new ResultRow(
+        "an int property, a transform returning Number that is null",
+        resultRow(valueBean("%1$sTgt", "int", "0"), "Number", "null"),
+        "#0(value=0)"
+      ),
+      new ResultRow(
+        "an int property, a transform returning Object that holds an Integer",
+        resultRow(valueBean("%1$sTgt", "int", "0"), "Object", "a.length()"),
+        "#0(value=1)"
+      ),
+      new ResultRow(
+        "a String property with a variable-arity overload, a transform returning Object that holds a String",
+        resultRow(VARARGS_TARGET, "Object", "a"),
+        "#0(value=\"String:x\")"
+      ),
+      new ResultRow(
+        "a String property with a variable-arity overload, a transform returning Object that holds an Integer",
+        resultRow(VARARGS_TARGET, "Object", "a.length()"),
+        resultRefusal("java.lang.Integer", "java.lang.String")
+      ),
+      new ResultRow(
+        "a String property a builder writes, with an overload for Object, a transform returning Object",
+        resultRow(BUILT_TARGET, "Object", "a"),
+        "#0(value=\"String:x\")"
+      ),
+      new ResultRow(
+        "a String property a builder writes, a transform returning Object that holds an Integer",
+        resultRow(BUILT_TARGET, "Object", "a.length()"),
+        resultRefusal("java.lang.Integer", "java.lang.String")
+      ),
+      new ResultRow(
+        "a CharSequence property a builder writes, with an overload for String that sorts after it",
+        resultRow(BUILT_CHARSEQUENCE_TARGET, "Object", "a"),
+        "#0(value=\"CharSequence:x\")"
+      ),
+      new ResultRow(
+        "a List<String> property, a transform returning List<String>",
+        typedResultRow(
+          false,
+          "java.util.List<String>",
+          "java.util.List<String>",
+          "java.util.List<String>",
+          "java.util.List.of(a)"
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<String> property, a forward-only transform returning List<String>",
+        typedResultRow(
+          true,
+          "java.util.List<String>",
+          "java.util.List<String>",
+          "java.util.List<String>",
+          "java.util.List.of(a)"
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<? extends CharSequence> property, a forward-only transform returning List<String>",
+        typedResultRow(
+          true,
+          "java.util.List<? extends CharSequence>",
+          "java.util.List<String>",
+          "java.util.List<? extends CharSequence>",
+          "java.util.List.of(a)"
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<String> property, a forward-only transform returning ArrayList<String>",
+        typedResultRow(
+          true,
+          "java.util.List<String>",
+          "java.util.ArrayList<String>",
+          "java.util.List<String>",
+          "new java.util.ArrayList<>(java.util.List.of(a))"
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<? extends CharSequence> property, a forward-only transform returning List<? extends String>",
+        typedResultRow(
+          true,
+          "java.util.List<? extends CharSequence>",
+          "java.util.List<? extends String>",
+          "java.util.List<? extends CharSequence>",
+          "java.util.List.of(a)"
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<String> property, a transform returning Collection<String> that holds a list",
+        typedResultRow(
+          false,
+          "java.util.List<String>",
+          "java.util.Collection<String>",
+          "java.util.Collection<String>",
+          "java.util.List.of(a)"
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<String> property with a setter for Object besides it, a transform returning List<String>",
+        typedResultRow(
+          true,
+          "java.util.List<String>",
+          "java.util.List<String>",
+          "java.util.List<String>",
+          "java.util.List.of(a)"
         )
-        .toList(),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a via row whose forward returns ArrayList<String>, into a List<String> property",
-      viaListRow("java.util.ArrayList<String>", "new java.util.ArrayList<>(java.util.List.of(c.name()))"),
-      "#0(child=[\"a\"])"
-    ),
-    new ResultRow(
-      "a record's int component, a transform returning Number that holds an Integer",
-      recordResultRow("int", "Number", "a.length()"),
-      "#0(value=1)"
-    ),
-    new ResultRow(
-      "a record's int component, a transform returning Number that is null",
-      recordResultRow("int", "Number", "null"),
-      "#0(value=0)"
-    ),
-    new ResultRow(
-      "a record's int component, a transform returning Number that holds a Double",
-      recordResultRow("int", "Number", "1.5"),
-      resultRefusal("java.lang.Double", "java.lang.Integer")
-    ),
-    new ResultRow(
-      "a via row whose forward returns Object holding the child's class, into setters for it and for Object",
-      viaResultRow("new %1$sChDto(c.name())"),
-      "#0(child=#1(name=\"Dto:a\"))"
-    ),
-    new ResultRow(
-      "a via row whose forward returns Object holding a String, into setters for the child and for Object",
-      viaResultRow("c.name()"),
-      resultRefusal("child", "java.lang.String", "%3$sChDto")
-    )
-  );
+          .stream()
+          .map(declaration -> declaration.startsWith("public class %1$sTgt") ? OVERLOADED_LIST_TARGET : declaration)
+          .toList(),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<String> property, a transform returning a class that extends ArrayList<String>",
+        fixedSubclassRow("java.util.List<String>", "%1$sStrList", "new %1$sStrList(a)", FIXING_SUBCLASS),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a P<String> property, a transform returning a class that extends P<String>",
+        fixedSubclassRow("%1$sP<String>", "%1$sQ", "new %1$sQ(a)", FIXING_SUBCLASS),
+        "#0(value=#1(held=\"x\"))"
+      ),
+      new ResultRow(
+        "an I<String> property, a transform returning a class that implements I<String>",
+        fixedSubclassRow("%1$sI<String>", "%1$sQ", "new %1$sQ(a)", FIXING_SUBCLASS),
+        "#0(value=#1(held=\"x\"))"
+      ),
+      new ResultRow(
+        "a List<String> property, a transform returning a list class nested in Outer<String>",
+        fixedSubclassRow(
+          "java.util.List<String>",
+          "%1$sOuter<String>.In",
+          "new %1$sOuter<String>().new In(a)",
+          NESTED_LISTS
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a List<String> property, a transform returning a list class nested two levels in Outer2<String>",
+        fixedSubclassRow(
+          "java.util.List<String>",
+          "%1$sOuter2<String>.Mid.In",
+          "new %1$sOuter2<String>().new Mid().new In(a)",
+          NESTED_LISTS
+        ),
+        "#0(value=[\"x\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward infers a list of a variable bounded by CharSequence, into a List<String> property",
+        viaListRow(
+          "<T extends CharSequence> java.util.List<T>",
+          "(java.util.List<T>) (java.util.List<?>) java.util.List.of(c.name())"
+        )
+          .stream()
+          .map(declaration ->
+            declaration.startsWith("public class %1$sChMap")
+              ? "@SuppressWarnings(\"unchecked\")\n" + declaration
+              : declaration
+          )
+          .toList(),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a String property passed to a constructor, a transform returning Object that holds a String",
+        resultRow(CONSTRUCTED_TARGET, "Object", "a"),
+        "#0(value=\"x\")"
+      ),
+      new ResultRow(
+        "a String property passed to a constructor, a transform returning Object that holds an Integer",
+        resultRow(CONSTRUCTED_TARGET, "Object", "a.length()"),
+        resultRefusal("java.lang.Integer", "java.lang.String")
+      ),
+      new ResultRow(
+        "an Object property a builder writes, a transform returning String, written through the overload for Object",
+        List.of(
+          valueBean("%1$sSrc", "String", "\"x\""),
+          transformedField(true, "getValue", "%1$sSrc, %1$sTgt, String, Object"),
+          BUILT_OBJECT_TARGET,
+          transformFn("String", "String", "a", "b"),
+          runtimeRow(true, "getValue", "String", "Object")
+        ),
+        "#0(value=\"Object:x\")"
+      ),
+      new ResultRow(
+        "a via row whose forward infers a list of a variable bounded by an interface, into a List<String> property",
+        viaListRow(
+          "<T extends Comparable<T>> java.util.List<T>",
+          "(java.util.List<T>) (java.util.List<?>) java.util.List.of(c.name())"
+        )
+          .stream()
+          .map(declaration ->
+            declaration.startsWith("public class %1$sChMap")
+              ? "@SuppressWarnings(\"unchecked\")\n" + declaration
+              : declaration
+          )
+          .toList(),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns its own variable, handed an ArrayList<String>, into a List<String> property",
+        viaOwnRow(
+          "java.util.ArrayList<String>",
+          "new java.util.ArrayList<>(java.util.List.of(\"a\"))",
+          "java.util.List<String>",
+          "  public static <T> T forward(final T t) { return t; }\n",
+          "new java.util.ArrayList<>(d)"
+        ),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns a list of its own variable, handed a String, into a List<String> property",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "java.util.List<String>",
+          "  public static <T> java.util.List<T> forward(final T t) { return java.util.List.of(t); }\n",
+          "d.get(0)"
+        ),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns a list of its own variable, handed a String, into a List<CharSequence>",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "java.util.List<CharSequence>",
+          "  public static <T> java.util.List<T> forward(final T t) { return java.util.List.of(t); }\n",
+          "String.valueOf(d.get(0))"
+        ),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns a variable bounded by the final class String, into a String property",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "String",
+          "  @SuppressWarnings(\"unchecked\")\n" +
+            "  public static <T extends String> T forward(final String s) { return (T) (\"<\" + s + \">\"); }\n",
+          "d"
+        ),
+        "#0(child=\"<a>\")"
+      ),
+      new ResultRow(
+        "a via row whose forward returns a variable bounded by a list of the argument's, into a List<CharSequence>",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "java.util.List<CharSequence>",
+          "  @SuppressWarnings(\"unchecked\")\n" +
+            "  public static <T, U extends java.util.List<T>> U forward(final T t) {" +
+            " return (U) new java.util.ArrayList<T>(java.util.List.of(t)); }\n",
+          "String.valueOf(d.get(0))"
+        ),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns a variable bounded by a list of the argument's, into a Collection<CharSequence>",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "java.util.Collection<CharSequence>",
+          "  @SuppressWarnings(\"unchecked\")\n" +
+            "  public static <T, U extends java.util.List<T>> U forward(final T t) {" +
+            " return (U) new java.util.ArrayList<T>(java.util.List.of(t)); }\n",
+          "String.valueOf(d.iterator().next())"
+        ),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns a variable bounded by a list of the argument's, into an ArrayList<String>",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "java.util.ArrayList<String>",
+          "  @SuppressWarnings(\"unchecked\")\n" +
+            "  public static <T, U extends java.util.List<T>> U forward(final T t) {" +
+            " return (U) new java.util.ArrayList<T>(java.util.List.of(t)); }\n",
+          "d.get(0)"
+        ),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns a variable bounded by a list of a wildcard, into a List<String> property",
+        viaListRow(
+          "<T, U extends java.util.List<? extends T>> U",
+          "(U) (java.util.List<?>) java.util.List.of(c.name())"
+        )
+          .stream()
+          .map(declaration ->
+            declaration.startsWith("public class %1$sChMap")
+              ? "@SuppressWarnings(\"unchecked\")\n" + declaration
+              : declaration
+          )
+          .toList(),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns its own variable and whose backward a variable bounded by CharSequence",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "CharSequence",
+          "  public static <T> T forward(final T t) { return t; }\n",
+          "d.toString()"
+        )
+          .stream()
+          .map(declaration ->
+            declaration.replace(
+              "  public static String backward(final CharSequence d) { return d.toString(); }",
+              "  @SuppressWarnings(\"unchecked\")\n" +
+                "  public static <T extends CharSequence> T backward(final CharSequence d) { return (T) d.toString(); }"
+            )
+          )
+          .toList(),
+        "#0(child=\"a\")"
+      ),
+      new ResultRow(
+        "a via row with two forwards inferring from the argument, the one with the narrower bound into a List<String>",
+        viaOwnRow(
+          "String",
+          "\"a\"",
+          "java.util.List<String>",
+          "  public static <T> T forward(final T t) { return t; }\n" +
+            "  public static <T extends CharSequence> java.util.List<T> forward(final T t) { return java.util.List.of(t); }\n",
+          "d.get(0)"
+        ),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose overloaded forward infers a list of a variable bounded by CharSequence, into a List<String>",
+        viaListRow(
+          "<T extends CharSequence> java.util.List<T>",
+          "(java.util.List<T>) (java.util.List<?>) java.util.List.of(c.name())"
+        )
+          .stream()
+          .map(declaration ->
+            declaration.startsWith("public class %1$sChMap")
+              ? "@SuppressWarnings(\"unchecked\")\n" +
+                declaration.replace(
+                  "  public static %1$sCh backward",
+                  "  public static java.util.List<Integer> forward(final Integer i) { return java.util.List.of(i); }\n" +
+                    "  public static %1$sCh backward"
+                )
+              : declaration
+          )
+          .toList(),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a via row whose forward returns ArrayList<String>, into a List<String> property",
+        viaListRow("java.util.ArrayList<String>", "new java.util.ArrayList<>(java.util.List.of(c.name()))"),
+        "#0(child=[\"a\"])"
+      ),
+      new ResultRow(
+        "a record's int component, a transform returning Number that holds an Integer",
+        recordResultRow("int", "Number", "a.length()"),
+        "#0(value=1)"
+      ),
+      new ResultRow(
+        "a record's int component, a transform returning Number that is null",
+        recordResultRow("int", "Number", "null"),
+        "#0(value=0)"
+      ),
+      new ResultRow(
+        "a record's int component, a transform returning Number that holds a Double",
+        recordResultRow("int", "Number", "1.5"),
+        resultRefusal("java.lang.Double", "java.lang.Integer")
+      ),
+      new ResultRow(
+        "a via row whose forward returns Object holding the child's class, into setters for it and for Object",
+        viaResultRow("new %1$sChDto(c.name())"),
+        "#0(child=#1(name=\"Dto:a\"))"
+      ),
+      new ResultRow(
+        "a via row whose forward returns Object holding a String, into setters for the child and for Object",
+        viaResultRow("c.name()"),
+        resultRefusal("child", "java.lang.String", "%3$sChDto")
+      )
+    );
+  }
 
   @Test
   @DisplayName(
@@ -9171,408 +9212,413 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<EnumCell> ENUM_CELLS = List.of(
-    new EnumCell(
-      "two enums with the same constants",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sEa status, %1$sEa tier", "new %1$sSrc(%1$sEa.B, %1$sEa.A)"),
-        sampled("%1$sTgt", "%1$sEb status, %1$sEb tier", "new %1$sTgt(%1$sEb.C, null)"),
-        enumOf("%1$sEa", "A, B, C"),
-        enumOf("%1$sEb", "A, B, C")
+  private static final List<EnumCell> ENUM_CELLS = enumCells();
+
+  /** {@link #ENUM_CELLS}, built here so the class initializer stays small enough to instrument. */
+  private static List<EnumCell> enumCells() {
+    return List.of(
+      new EnumCell(
+        "two enums with the same constants",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sEa status, %1$sEa tier", "new %1$sSrc(%1$sEa.B, %1$sEa.A)"),
+          sampled("%1$sTgt", "%1$sEb status, %1$sEb tier", "new %1$sTgt(%1$sEb.C, null)"),
+          enumOf("%1$sEa", "A, B, C"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        "#0(status=Eb.B, tier=Eb.A)",
+        "#0(status=Ea.C, tier=null)",
+        "#0(status=Ea.C, tier=Ea.A)"
       ),
-      "#0(status=Eb.B, tier=Eb.A)",
-      "#0(status=Ea.C, tier=null)",
-      "#0(status=Ea.C, tier=Ea.A)"
-    ),
-    new EnumCell(
-      "two enums with the same constants on a bean",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
+      new EnumCell(
+        "two enums with the same constants on a bean",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            bean(
+              "%1$sSrc",
+              "  public static %1$sSrc sample() {\n" +
+                "    final var s = new %1$sSrc();\n" +
+                "    s.setStatus(%1$sEa.B);\n" +
+                "    return s;\n" +
+                "  }\n",
+              "%1$sEa status"
+            ),
           bean(
-            "%1$sSrc",
-            "  public static %1$sSrc sample() {\n" +
-              "    final var s = new %1$sSrc();\n" +
-              "    s.setStatus(%1$sEa.B);\n" +
-              "    return s;\n" +
+            "%1$sTgt",
+            "  public static %1$sTgt sample() {\n" +
+              "    final var t = new %1$sTgt();\n" +
+              "    t.setStatus(%1$sEb.A);\n" +
+              "    return t;\n" +
               "  }\n",
-            "%1$sEa status"
+            "%1$sEb status"
           ),
-        bean(
-          "%1$sTgt",
-          "  public static %1$sTgt sample() {\n" +
-            "    final var t = new %1$sTgt();\n" +
-            "    t.setStatus(%1$sEb.A);\n" +
-            "    return t;\n" +
-            "  }\n",
-          "%1$sEb status"
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B")
         ),
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B")
+        "#0(status=Eb.B)",
+        "#0(status=Ea.A)",
+        "#0(status=Ea.A)"
       ),
-      "#0(status=Eb.B)",
-      "#0(status=Ea.A)",
-      "#0(status=Ea.A)"
-    ),
-    new EnumCell(
-      "enums in a list, a null among them",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
-          sampled(
-            "%1$sSrc",
-            "java.util.List<%1$sEa> items",
-            "new %1$sSrc(java.util.Arrays.asList(%1$sEa.C, null, %1$sEa.A))"
-          ),
-        sampled("%1$sTgt", "java.util.List<%1$sEb> items", "new %1$sTgt(java.util.List.of(%1$sEb.B))"),
-        enumOf("%1$sEa", "A, B, C"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      "#0(items=[Eb.C, null, Eb.A])",
-      "#0(items=[Ea.B])",
-      "#0(items=[Ea.B])"
-    ),
-    new EnumCell(
-      "enums in a set",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
-          sampled(
-            "%1$sSrc",
-            "java.util.Set<%1$sEa> items",
-            "new %1$sSrc(new java.util.LinkedHashSet<>(java.util.List.of(%1$sEa.C, %1$sEa.A)))"
-          ),
-        sampled(
-          "%1$sTgt",
-          "java.util.Set<%1$sEb> items",
-          "new %1$sTgt(new java.util.LinkedHashSet<>(java.util.List.of(%1$sEb.B, %1$sEb.A)))"
+      new EnumCell(
+        "enums in a list, a null among them",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            sampled(
+              "%1$sSrc",
+              "java.util.List<%1$sEa> items",
+              "new %1$sSrc(java.util.Arrays.asList(%1$sEa.C, null, %1$sEa.A))"
+            ),
+          sampled("%1$sTgt", "java.util.List<%1$sEb> items", "new %1$sTgt(java.util.List.of(%1$sEb.B))"),
+          enumOf("%1$sEa", "A, B, C"),
+          enumOf("%1$sEb", "A, B, C")
         ),
-        enumOf("%1$sEa", "A, B, C"),
-        enumOf("%1$sEb", "A, B, C")
+        "#0(items=[Eb.C, null, Eb.A])",
+        "#0(items=[Ea.B])",
+        "#0(items=[Ea.B])"
       ),
-      "#0(items=[Eb.C, Eb.A])",
-      "#0(items=[Ea.B, Ea.A])",
-      "#0(items=[Ea.B, Ea.A])"
-    ),
-    new EnumCell(
-      "enums as map values",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
+      new EnumCell(
+        "enums in a set",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            sampled(
+              "%1$sSrc",
+              "java.util.Set<%1$sEa> items",
+              "new %1$sSrc(new java.util.LinkedHashSet<>(java.util.List.of(%1$sEa.C, %1$sEa.A)))"
+            ),
           sampled(
-            "%1$sSrc",
-            "java.util.Map<String, %1$sEa> items",
-            "new %1$sSrc(new java.util.LinkedHashMap<>(java.util.Map.of(\"x\", %1$sEa.B)))"
+            "%1$sTgt",
+            "java.util.Set<%1$sEb> items",
+            "new %1$sTgt(new java.util.LinkedHashSet<>(java.util.List.of(%1$sEb.B, %1$sEb.A)))"
           ),
-        sampled(
-          "%1$sTgt",
-          "java.util.Map<String, %1$sEb> items",
-          "new %1$sTgt(new java.util.LinkedHashMap<>(java.util.Map.of(\"y\", %1$sEb.C)))"
+          enumOf("%1$sEa", "A, B, C"),
+          enumOf("%1$sEb", "A, B, C")
         ),
-        enumOf("%1$sEa", "A, B, C"),
-        enumOf("%1$sEb", "A, B, C")
+        "#0(items=[Eb.C, Eb.A])",
+        "#0(items=[Ea.B, Ea.A])",
+        "#0(items=[Ea.B, Ea.A])"
       ),
-      "#0(items={x=Eb.B})",
-      "#0(items={y=Ea.C})",
-      "#0(items={y=Ea.C})"
-    ),
-    new EnumCell(
-      "an enum in an Optional, and an Optional against a nullable enum",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
+      new EnumCell(
+        "enums as map values",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            sampled(
+              "%1$sSrc",
+              "java.util.Map<String, %1$sEa> items",
+              "new %1$sSrc(new java.util.LinkedHashMap<>(java.util.Map.of(\"x\", %1$sEa.B)))"
+            ),
           sampled(
-            "%1$sSrc",
-            "java.util.Optional<%1$sEa> pick, java.util.Optional<%1$sEa> held",
-            "new %1$sSrc(java.util.Optional.of(%1$sEa.B), java.util.Optional.of(%1$sEa.A))"
+            "%1$sTgt",
+            "java.util.Map<String, %1$sEb> items",
+            "new %1$sTgt(new java.util.LinkedHashMap<>(java.util.Map.of(\"y\", %1$sEb.C)))"
           ),
-        sampled(
-          "%1$sTgt",
-          "java.util.Optional<%1$sEb> pick, %1$sEb held",
-          "new %1$sTgt(java.util.Optional.empty(), %1$sEb.B)"
+          enumOf("%1$sEa", "A, B, C"),
+          enumOf("%1$sEb", "A, B, C")
         ),
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B")
+        "#0(items={x=Eb.B})",
+        "#0(items={y=Ea.C})",
+        "#0(items={y=Ea.C})"
       ),
-      "#0(pick=of Eb.B, held=Eb.A)",
-      "#0(pick=empty, held=of Ea.B)",
-      "#0(pick=empty, held=of Ea.B)"
-    ),
-    new EnumCell(
-      "enums under a type-use annotation, as a field and as list elements",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
+      new EnumCell(
+        "an enum in an Optional, and an Optional against a nullable enum",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            sampled(
+              "%1$sSrc",
+              "java.util.Optional<%1$sEa> pick, java.util.Optional<%1$sEa> held",
+              "new %1$sSrc(java.util.Optional.of(%1$sEa.B), java.util.Optional.of(%1$sEa.A))"
+            ),
           sampled(
-            "%1$sSrc",
-            "@%1$sTu %1$sEa status, java.util.List<@%1$sTu %1$sEa> items",
-            "new %1$sSrc(%1$sEa.B, java.util.List.of(%1$sEa.A))"
+            "%1$sTgt",
+            "java.util.Optional<%1$sEb> pick, %1$sEb held",
+            "new %1$sTgt(java.util.Optional.empty(), %1$sEb.B)"
           ),
-        sampled(
-          "%1$sTgt",
-          "@%1$sTu %1$sEb status, java.util.List<@%1$sTu %1$sEb> items",
-          "new %1$sTgt(%1$sEb.A, java.util.List.of(%1$sEb.B))"
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B")
         ),
-        "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\npublic @interface %1$sTu {}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B")
+        "#0(pick=of Eb.B, held=Eb.A)",
+        "#0(pick=empty, held=of Ea.B)",
+        "#0(pick=empty, held=of Ea.B)"
       ),
-      "#0(status=Eb.B, items=[Eb.A])",
-      "#0(status=Ea.A, items=[Ea.B])",
-      "#0(status=Ea.A, items=[Ea.B])"
-    ),
-    new EnumCell(
-      "enums in an EnumSet, which no rebuild can build",
-      Directions.BOTH,
-      List.of(
-        // The enums come first: a cell's classes are defined in the order they are
-        // declared here,
-        // and a record holding an EnumSet of an enum is not defined ahead of that enum.
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B"),
-        BRIDGE_TO_TGT +
-          sampled("%1$sSrc", "java.util.EnumSet<%1$sEa> items", "new %1$sSrc(java.util.EnumSet.of(%1$sEa.A))"),
-        sampled("%1$sTgt", "java.util.EnumSet<%1$sEb> items", "new %1$sTgt(java.util.EnumSet.of(%1$sEb.A))")
-      ),
-      REFUSED + "java.util.EnumSet has no instance of its own",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a target enum with a constant the source lacks, below a sub-pair a lenient bridge shares, both ways",
-      Directions.BOTH,
-      List.of(
-        "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sOtherDto.class, lenient = true)\n" +
-          "public record %1$sOther(%1$sInner inner) {}\n",
-        "public record %1$sOtherDto(%1$sInnerDto inner) {}\n",
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sInner inner", "new %1$sSrc(new %1$sInner(%1$sEa.A))"),
-        sampled("%1$sTgt", "%1$sInnerDto inner", "new %1$sTgt(new %1$sInnerDto(%1$sEb.C))"),
-        "public record %1$sInner(%1$sEa status) {}\n",
-        "public record %1$sInnerDto(%1$sEb status) {}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      REFUSED + "%1$sEa has no constant named C, which the backward direction needs",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a target enum with a constant the source lacks, in a list below a sub-pair a lenient bridge shares, both ways",
-      Directions.BOTH,
-      List.of(
-        "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sOtherDto.class, lenient = true)\n" +
-          "public record %1$sOther(%1$sInner inner) {}\n",
-        "public record %1$sOtherDto(%1$sInnerDto inner) {}\n",
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "java.util.List<%1$sInner> items", "new %1$sSrc(java.util.List.of())"),
-        sampled("%1$sTgt", "java.util.List<%1$sInnerDto> items", "new %1$sTgt(java.util.List.of())"),
-        "public record %1$sInner(%1$sEa status) {}\n",
-        "public record %1$sInnerDto(%1$sEb status) {}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      REFUSED + "%1$sEa has no constant named C, which the backward direction needs",
-      null,
-      null
-    ),
-    new EnumCell(
-      "an enum pair below a sub-pair whose own bridge converts it with a transform, under a strict parent",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
+      new EnumCell(
+        "enums under a type-use annotation, as a field and as list elements",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            sampled(
+              "%1$sSrc",
+              "@%1$sTu %1$sEa status, java.util.List<@%1$sTu %1$sEa> items",
+              "new %1$sSrc(%1$sEa.B, java.util.List.of(%1$sEa.A))"
+            ),
           sampled(
-            "%1$sSrc",
-            "%1$sInner inner, java.util.List<%1$sInner> items",
-            "new %1$sSrc(new %1$sInner(%1$sEa.A), java.util.List.of(new %1$sInner(%1$sEa.B)))"
+            "%1$sTgt",
+            "@%1$sTu %1$sEb status, java.util.List<@%1$sTu %1$sEb> items",
+            "new %1$sTgt(%1$sEb.A, java.util.List.of(%1$sEb.B))"
           ),
-        sampled(
-          "%1$sTgt",
-          "%1$sInnerDto inner, java.util.List<%1$sInnerDto> items",
-          "new %1$sTgt(new %1$sInnerDto(%1$sEb.C), java.util.List.of(new %1$sInnerDto(%1$sEb.C)))"
+          "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\npublic @interface %1$sTu {}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B")
         ),
-        "public record %1$sInner(%1$sEa status) {}\n",
-        fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
-        "public record %1$sInnerDto(%1$sEb status) {}\n",
-        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
-          "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
-          "  public %1$sEa backward(final %1$sEb b) {\n" +
-          "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
-          "  }\n" +
-          "}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
+        "#0(status=Eb.B, items=[Eb.A])",
+        "#0(status=Ea.A, items=[Ea.B])",
+        "#0(status=Ea.A, items=[Ea.B])"
       ),
-      "#0(inner=#1(status=Eb.A), items=[#2(status=Eb.B)])",
-      "#0(inner=#1(status=Ea.A), items=[#2(status=Ea.A)])",
-      "#0(inner=#1(status=Ea.A), items=[#2(status=Ea.A)])"
-    ),
-    new EnumCell(
-      "an enum pair below a sub-pair whose own lenient bridge converts it forward only, under a strict parent",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sInner i", "new %1$sSrc(new %1$sInner(%1$sEa.A))"),
-        sampled("%1$sTgt", "%1$sInnerDto i", "new %1$sTgt(new %1$sInnerDto(%1$sEb.C))"),
-        "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sInnerDto.class, lenient = true)\n" +
+      new EnumCell(
+        "enums in an EnumSet, which no rebuild can build",
+        Directions.BOTH,
+        List.of(
+          // The enums come first: a cell's classes are defined in the order they are
+          // declared here,
+          // and a record holding an EnumSet of an enum is not defined ahead of that enum.
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B"),
+          BRIDGE_TO_TGT +
+            sampled("%1$sSrc", "java.util.EnumSet<%1$sEa> items", "new %1$sSrc(java.util.EnumSet.of(%1$sEa.A))"),
+          sampled("%1$sTgt", "java.util.EnumSet<%1$sEb> items", "new %1$sTgt(java.util.EnumSet.of(%1$sEb.A))")
+        ),
+        REFUSED + "java.util.EnumSet has no instance of its own",
+        null,
+        null
+      ),
+      new EnumCell(
+        "a target enum with a constant the source lacks, below a sub-pair a lenient bridge shares, both ways",
+        Directions.BOTH,
+        List.of(
+          "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sOtherDto.class, lenient = true)\n" +
+            "public record %1$sOther(%1$sInner inner) {}\n",
+          "public record %1$sOtherDto(%1$sInnerDto inner) {}\n",
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sInner inner", "new %1$sSrc(new %1$sInner(%1$sEa.A))"),
+          sampled("%1$sTgt", "%1$sInnerDto inner", "new %1$sTgt(new %1$sInnerDto(%1$sEb.C))"),
           "public record %1$sInner(%1$sEa status) {}\n",
-        "public record %1$sInnerDto(%1$sEb status) {}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      "#0(i=#1(status=Eb.A))",
-      "#0(i=#1(status=null))",
-      "#0(i=#1(status=null))"
-    ),
-    new EnumCell(
-      "an enum pair two levels below a sub-pair a lenient bridge shares, where the lower pair's own bridge converts it",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sMid x", "new %1$sSrc(new %1$sMid(new %1$sInner(%1$sEa.A)))"),
-        sampled("%1$sTgt", "%1$sMidDto x", "new %1$sTgt(new %1$sMidDto(new %1$sInnerDto(%1$sEb.C)))"),
-        "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sOtherDto.class, lenient = true)\n" +
-          "public record %1$sOther(%1$sMid x) {}\n",
-        "public record %1$sOtherDto(%1$sMidDto x) {}\n",
-        "public record %1$sMid(%1$sInner i) {}\n",
-        "public record %1$sMidDto(%1$sInnerDto i) {}\n",
-        "public record %1$sInner(%1$sEa status) {}\n",
-        fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
-        "public record %1$sInnerDto(%1$sEb status) {}\n",
-        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
-          "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
-          "  public %1$sEa backward(final %1$sEb b) {\n" +
-          "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
-          "  }\n" +
-          "}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      "#0(x=#1(i=#2(status=Eb.A)))",
-      "#0(x=#1(i=#2(status=Ea.A)))",
-      "#0(x=#1(i=#2(status=Ea.A)))"
-    ),
-    new EnumCell(
-      "an enum pair below a sub-pair whose source declares a bridge to two targets, one with a transform",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sInner i", "new %1$sSrc(new %1$sInner(%1$sEa.A))"),
-        sampled("%1$sTgt", "%1$sInnerDto i", "new %1$sTgt(new %1$sInnerDto(%1$sEb.C))"),
-        "@io.github.eschizoid.telescope.annotations.Bridge(%1$sOtherDto.class)\n" +
-          "public record %1$sInner(%1$sEa status) {}\n",
-        fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
-        "public record %1$sInnerDto(%1$sEb status) {}\n",
-        "public record %1$sOtherDto(%1$sEa status) {}\n",
-        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
-          "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
-          "  public %1$sEa backward(final %1$sEb b) {\n" +
-          "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
-          "  }\n" +
-          "}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      "#0(i=#1(status=Eb.A))",
-      "#0(i=#1(status=Ea.A))",
-      "#0(i=#1(status=Ea.A))"
-    ),
-    new EnumCell(
-      "an enum pair below a sub-pair whose own bridge transforms it, where the sub-pair reaches back to the parent",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sMid m", "new %1$sSrc(new %1$sMid(%1$sEa.A, java.util.List.of()))"),
-        sampled("%1$sTgt", "%1$sMidDto m", "new %1$sTgt(new %1$sMidDto(%1$sEb.C, java.util.List.of()))"),
-        "public record %1$sMid(%1$sEa status, java.util.List<%1$sSrc> back) {}\n",
-        fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::status, %1$sMidDto::status, %1$sFn.class)"),
-        "public record %1$sMidDto(%1$sEb status, java.util.List<%1$sTgt> back) {}\n",
-        "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
-          "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
-          "  public %1$sEa backward(final %1$sEb b) {\n" +
-          "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
-          "  }\n" +
-          "}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      "#0(m=#1(status=Eb.A, back=[]))",
-      "#0(m=#1(status=Ea.A, back=[]))",
-      "#0(m=#1(status=Ea.A, back=[]))"
-    ),
-    new EnumCell(
-      "a target enum with a constant the source lacks, both ways",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sEa status", "new %1$sSrc(%1$sEa.A)"),
-        sampled("%1$sTgt", "%1$sEb status", "new %1$sTgt(%1$sEb.C)"),
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
-      ),
-      REFUSED + "%1$sEa has no constant named C, which the backward direction needs",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a target enum with a constant the source lacks, inside a list, both ways",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "java.util.List<%1$sEa> items", "new %1$sSrc(java.util.List.of())"),
-        sampled("%1$sTgt", "java.util.List<%1$sEb> items", "new %1$sTgt(java.util.List.of())"),
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C, D")
-      ),
-      REFUSED + "%1$sEa has no constant named C, D, which the backward direction needs",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a target enum with a constant the source lacks, forward only",
-      Directions.FORWARD,
-      List.of(
-        LENIENT_BRIDGE_TO_TGT +
-          sampled(
-            "%1$sSrc",
-            "%1$sEa status, java.util.List<%1$sEa> items, %1$sInner inner",
-            "new %1$sSrc(%1$sEa.B, java.util.List.of(%1$sEa.A), new %1$sInner(%1$sEa.A))"
-          ),
-        sampled(
-          "%1$sTgt",
-          "%1$sEb status, java.util.List<%1$sEb> items, %1$sInnerDto inner",
-          "new %1$sTgt(%1$sEb.C, java.util.List.of(), null)"
+          "public record %1$sInnerDto(%1$sEb status) {}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
         ),
-        "public record %1$sInner(%1$sEa status) {}\n",
-        "public record %1$sInnerDto(%1$sEb status) {}\n",
-        enumOf("%1$sEa", "A, B"),
-        enumOf("%1$sEb", "A, B, C")
+        REFUSED + "%1$sEa has no constant named C, which the backward direction needs",
+        null,
+        null
       ),
-      "#0(status=Eb.B, items=[Eb.A], inner=#1(status=Eb.A))",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a source enum with a constant the target lacks, both ways",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sEa status", "new %1$sSrc(%1$sEa.A)"),
-        sampled("%1$sTgt", "%1$sEb status", "new %1$sTgt(%1$sEb.A)"),
-        enumOf("%1$sEa", "A, B, C"),
-        enumOf("%1$sEb", "A, C")
+      new EnumCell(
+        "a target enum with a constant the source lacks, in a list below a sub-pair a lenient bridge shares, both ways",
+        Directions.BOTH,
+        List.of(
+          "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sOtherDto.class, lenient = true)\n" +
+            "public record %1$sOther(%1$sInner inner) {}\n",
+          "public record %1$sOtherDto(%1$sInnerDto inner) {}\n",
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "java.util.List<%1$sInner> items", "new %1$sSrc(java.util.List.of())"),
+          sampled("%1$sTgt", "java.util.List<%1$sInnerDto> items", "new %1$sTgt(java.util.List.of())"),
+          "public record %1$sInner(%1$sEa status) {}\n",
+          "public record %1$sInnerDto(%1$sEb status) {}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        REFUSED + "%1$sEa has no constant named C, which the backward direction needs",
+        null,
+        null
       ),
-      REFUSED + "%1$sEb has no constant named B",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a source enum with a constant the target lacks, in an Optional, forward only",
-      Directions.FORWARD,
-      List.of(
-        LENIENT_BRIDGE_TO_TGT +
-          sampled("%1$sSrc", "java.util.Optional<%1$sEa> pick", "new %1$sSrc(java.util.Optional.empty())"),
-        sampled("%1$sTgt", "java.util.Optional<%1$sEb> pick", "new %1$sTgt(java.util.Optional.empty())"),
-        enumOf("%1$sEa", "A, B, C"),
-        enumOf("%1$sEb", "A")
+      new EnumCell(
+        "an enum pair below a sub-pair whose own bridge converts it with a transform, under a strict parent",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            sampled(
+              "%1$sSrc",
+              "%1$sInner inner, java.util.List<%1$sInner> items",
+              "new %1$sSrc(new %1$sInner(%1$sEa.A), java.util.List.of(new %1$sInner(%1$sEa.B)))"
+            ),
+          sampled(
+            "%1$sTgt",
+            "%1$sInnerDto inner, java.util.List<%1$sInnerDto> items",
+            "new %1$sTgt(new %1$sInnerDto(%1$sEb.C), java.util.List.of(new %1$sInnerDto(%1$sEb.C)))"
+          ),
+          "public record %1$sInner(%1$sEa status) {}\n",
+          fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
+          "public record %1$sInnerDto(%1$sEb status) {}\n",
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+            "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
+            "  public %1$sEa backward(final %1$sEb b) {\n" +
+            "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
+            "  }\n" +
+            "}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        "#0(inner=#1(status=Eb.A), items=[#2(status=Eb.B)])",
+        "#0(inner=#1(status=Ea.A), items=[#2(status=Ea.A)])",
+        "#0(inner=#1(status=Ea.A), items=[#2(status=Ea.A)])"
       ),
-      REFUSED + "%1$sEb has no constant named B, C",
-      null,
-      null
-    )
-  );
+      new EnumCell(
+        "an enum pair below a sub-pair whose own lenient bridge converts it forward only, under a strict parent",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sInner i", "new %1$sSrc(new %1$sInner(%1$sEa.A))"),
+          sampled("%1$sTgt", "%1$sInnerDto i", "new %1$sTgt(new %1$sInnerDto(%1$sEb.C))"),
+          "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sInnerDto.class, lenient = true)\n" +
+            "public record %1$sInner(%1$sEa status) {}\n",
+          "public record %1$sInnerDto(%1$sEb status) {}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        "#0(i=#1(status=Eb.A))",
+        "#0(i=#1(status=null))",
+        "#0(i=#1(status=null))"
+      ),
+      new EnumCell(
+        "an enum pair two levels below a sub-pair a lenient bridge shares, where the lower pair's own bridge converts it",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sMid x", "new %1$sSrc(new %1$sMid(new %1$sInner(%1$sEa.A)))"),
+          sampled("%1$sTgt", "%1$sMidDto x", "new %1$sTgt(new %1$sMidDto(new %1$sInnerDto(%1$sEb.C)))"),
+          "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sOtherDto.class, lenient = true)\n" +
+            "public record %1$sOther(%1$sMid x) {}\n",
+          "public record %1$sOtherDto(%1$sMidDto x) {}\n",
+          "public record %1$sMid(%1$sInner i) {}\n",
+          "public record %1$sMidDto(%1$sInnerDto i) {}\n",
+          "public record %1$sInner(%1$sEa status) {}\n",
+          fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
+          "public record %1$sInnerDto(%1$sEb status) {}\n",
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+            "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
+            "  public %1$sEa backward(final %1$sEb b) {\n" +
+            "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
+            "  }\n" +
+            "}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        "#0(x=#1(i=#2(status=Eb.A)))",
+        "#0(x=#1(i=#2(status=Ea.A)))",
+        "#0(x=#1(i=#2(status=Ea.A)))"
+      ),
+      new EnumCell(
+        "an enum pair below a sub-pair whose source declares a bridge to two targets, one with a transform",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sInner i", "new %1$sSrc(new %1$sInner(%1$sEa.A))"),
+          sampled("%1$sTgt", "%1$sInnerDto i", "new %1$sTgt(new %1$sInnerDto(%1$sEb.C))"),
+          "@io.github.eschizoid.telescope.annotations.Bridge(%1$sOtherDto.class)\n" +
+            "public record %1$sInner(%1$sEa status) {}\n",
+          fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::status, %1$sInnerDto::status, %1$sFn.class)"),
+          "public record %1$sInnerDto(%1$sEb status) {}\n",
+          "public record %1$sOtherDto(%1$sEa status) {}\n",
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+            "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
+            "  public %1$sEa backward(final %1$sEb b) {\n" +
+            "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
+            "  }\n" +
+            "}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        "#0(i=#1(status=Eb.A))",
+        "#0(i=#1(status=Ea.A))",
+        "#0(i=#1(status=Ea.A))"
+      ),
+      new EnumCell(
+        "an enum pair below a sub-pair whose own bridge transforms it, where the sub-pair reaches back to the parent",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sMid m", "new %1$sSrc(new %1$sMid(%1$sEa.A, java.util.List.of()))"),
+          sampled("%1$sTgt", "%1$sMidDto m", "new %1$sTgt(new %1$sMidDto(%1$sEb.C, java.util.List.of()))"),
+          "public record %1$sMid(%1$sEa status, java.util.List<%1$sSrc> back) {}\n",
+          fieldBridge("%1$sMid", "%1$sMidDto", "to(%1$sMid::status, %1$sMidDto::status, %1$sFn.class)"),
+          "public record %1$sMidDto(%1$sEb status, java.util.List<%1$sTgt> back) {}\n",
+          "public class %1$sFn implements io.github.eschizoid.telescope.conversion.BridgeFn<%1$sEa, %1$sEb> {\n" +
+            "  public %1$sEb forward(final %1$sEa a) { return a == null ? null : %1$sEb.valueOf(a.name()); }\n" +
+            "  public %1$sEa backward(final %1$sEb b) {\n" +
+            "    return b == null ? null : b == %1$sEb.C ? %1$sEa.A : %1$sEa.valueOf(b.name());\n" +
+            "  }\n" +
+            "}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        "#0(m=#1(status=Eb.A, back=[]))",
+        "#0(m=#1(status=Ea.A, back=[]))",
+        "#0(m=#1(status=Ea.A, back=[]))"
+      ),
+      new EnumCell(
+        "a target enum with a constant the source lacks, both ways",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sEa status", "new %1$sSrc(%1$sEa.A)"),
+          sampled("%1$sTgt", "%1$sEb status", "new %1$sTgt(%1$sEb.C)"),
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        REFUSED + "%1$sEa has no constant named C, which the backward direction needs",
+        null,
+        null
+      ),
+      new EnumCell(
+        "a target enum with a constant the source lacks, inside a list, both ways",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "java.util.List<%1$sEa> items", "new %1$sSrc(java.util.List.of())"),
+          sampled("%1$sTgt", "java.util.List<%1$sEb> items", "new %1$sTgt(java.util.List.of())"),
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C, D")
+        ),
+        REFUSED + "%1$sEa has no constant named C, D, which the backward direction needs",
+        null,
+        null
+      ),
+      new EnumCell(
+        "a target enum with a constant the source lacks, forward only",
+        Directions.FORWARD,
+        List.of(
+          LENIENT_BRIDGE_TO_TGT +
+            sampled(
+              "%1$sSrc",
+              "%1$sEa status, java.util.List<%1$sEa> items, %1$sInner inner",
+              "new %1$sSrc(%1$sEa.B, java.util.List.of(%1$sEa.A), new %1$sInner(%1$sEa.A))"
+            ),
+          sampled(
+            "%1$sTgt",
+            "%1$sEb status, java.util.List<%1$sEb> items, %1$sInnerDto inner",
+            "new %1$sTgt(%1$sEb.C, java.util.List.of(), null)"
+          ),
+          "public record %1$sInner(%1$sEa status) {}\n",
+          "public record %1$sInnerDto(%1$sEb status) {}\n",
+          enumOf("%1$sEa", "A, B"),
+          enumOf("%1$sEb", "A, B, C")
+        ),
+        "#0(status=Eb.B, items=[Eb.A], inner=#1(status=Eb.A))",
+        null,
+        null
+      ),
+      new EnumCell(
+        "a source enum with a constant the target lacks, both ways",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT + sampled("%1$sSrc", "%1$sEa status", "new %1$sSrc(%1$sEa.A)"),
+          sampled("%1$sTgt", "%1$sEb status", "new %1$sTgt(%1$sEb.A)"),
+          enumOf("%1$sEa", "A, B, C"),
+          enumOf("%1$sEb", "A, C")
+        ),
+        REFUSED + "%1$sEb has no constant named B",
+        null,
+        null
+      ),
+      new EnumCell(
+        "a source enum with a constant the target lacks, in an Optional, forward only",
+        Directions.FORWARD,
+        List.of(
+          LENIENT_BRIDGE_TO_TGT +
+            sampled("%1$sSrc", "java.util.Optional<%1$sEa> pick", "new %1$sSrc(java.util.Optional.empty())"),
+          sampled("%1$sTgt", "java.util.Optional<%1$sEb> pick", "new %1$sTgt(java.util.Optional.empty())"),
+          enumOf("%1$sEa", "A, B, C"),
+          enumOf("%1$sEb", "A")
+        ),
+        REFUSED + "%1$sEb has no constant named B, C",
+        null,
+        null
+      )
+    );
+  }
 
   /**
    * Enum cells where the runtime owes a refusal, by the words it has to contain, while the
@@ -9593,478 +9639,497 @@ class CrossPathCorpusTest {
    * shared spec makes for narrowing, for widening on a mapper that converts back, and for text
    * against a date, and the value failures a {@code String} that names no value gives.
    */
-  private static final List<EnumCell> BUILT_IN_CELLS = List.of(
-    new EnumCell(
-      "a String into each number, both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "String i, String l, String s, String b, String f, String d, String bi, String bd",
-          "new %1$sSrc(\"1\", \"-2\", \"3\", \"4\", \"1.5\", \"2.25\", \"12345678901234567890\", \"0.10\")"
-        ),
-        sampled(
-          "%1$sTgt",
-          "int i, Long l, short s, Byte b, float f, Double d, java.math.BigInteger bi, java.math.BigDecimal bd",
-          "new %1$sTgt(5, 6L, (short) 7, (byte) 8, 0.5f, 1.25, java.math.BigInteger.TEN, new java.math.BigDecimal(\"3.50\"))"
-        )
-      ),
-      "#0(i=1, l=-2, s=3, b=4, f=1.5, d=2.25, bi=12345678901234567890, bd=0.10)",
-      "#0(i=\"5\", l=\"6\", s=\"7\", b=\"8\", f=\"0.5\", d=\"1.25\", bi=\"10\", bd=\"3.50\")",
-      "#0(i=\"5\", l=\"6\", s=\"7\", b=\"8\", f=\"0.5\", d=\"1.25\", bi=\"10\", bd=\"3.50\")"
-    ),
-    new EnumCell(
-      "a String into an enum and a boolean, both ways, a null among them",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "String status, String paid, String flag", "new %1$sSrc(\"CLOSED\", \"TRUE\", null)"),
-        sampled(
-          "%1$sTgt",
-          "%1$sStatus status, boolean paid, Boolean flag",
-          "new %1$sTgt(%1$sStatus.OPEN, false, null)"
-        ),
-        enumOf("%1$sStatus", "OPEN, CLOSED")
-      ),
-      "#0(status=Status.CLOSED, paid=true, flag=null)",
-      "#0(status=\"OPEN\", paid=\"false\", flag=null)",
-      "#0(status=\"OPEN\", paid=\"false\", flag=null)"
-    ),
-    new EnumCell(
-      "a number and an enum into a String, both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "int n, java.math.BigDecimal amount, %1$sStatus status",
-          "new %1$sSrc(7, new java.math.BigDecimal(\"1.50\"), %1$sStatus.OPEN)"
-        ),
-        sampled("%1$sTgt", "String n, String amount, String status", "new %1$sTgt(\"8\", \"2\", \"CLOSED\")"),
-        enumOf("%1$sStatus", "OPEN, CLOSED")
-      ),
-      "#0(n=\"7\", amount=\"1.50\", status=\"OPEN\")",
-      "#0(n=8, amount=2, status=Status.CLOSED)",
-      "#0(n=8, amount=2, status=Status.CLOSED)"
-    ),
-    new EnumCell(
-      "a String into a long on a bean, both ways",
-      Directions.BOTH,
-      List.of(
-        BRIDGE_TO_TGT +
-          bean(
-            "%1$sSrc",
-            "  public static %1$sSrc sample() {\n" +
-              "    final var s = new %1$sSrc();\n" +
-              "    s.setId(\"42\");\n" +
-              "    return s;\n" +
-              "  }\n",
-            "String id"
+  private static final List<EnumCell> BUILT_IN_CELLS = builtInCells();
+
+  /**
+   * {@link #BUILT_IN_CELLS}, built here so the class initializer stays small enough to instrument.
+   */
+  private static List<EnumCell> builtInCells() {
+    return List.of(
+      new EnumCell(
+        "a String into each number, both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "String i, String l, String s, String b, String f, String d, String bi, String bd",
+            "new %1$sSrc(\"1\", \"-2\", \"3\", \"4\", \"1.5\", \"2.25\", \"12345678901234567890\", \"0.10\")"
           ),
-        bean(
-          "%1$sTgt",
-          "  public static %1$sTgt sample() {\n" +
-            "    final var t = new %1$sTgt();\n" +
-            "    t.setId(9L);\n" +
-            "    return t;\n" +
-            "  }\n",
-          "long id"
-        )
-      ),
-      "#0(id=42)",
-      "#0(id=\"9\")",
-      "#0(id=\"9\")"
-    ),
-    new EnumCell(
-      "a list of Strings into a set of numbers, and a set of Strings into a list of enums, both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.List<String> tags, java.util.Set<String> codes",
-          "new %1$sSrc(java.util.Arrays.asList(\"3\", \"1\", \"3\"), new java.util.LinkedHashSet<>(java.util.List.of(\"B\", \"A\")))"
+          sampled(
+            "%1$sTgt",
+            "int i, Long l, short s, Byte b, float f, Double d, java.math.BigInteger bi, java.math.BigDecimal bd",
+            "new %1$sTgt(5, 6L, (short) 7, (byte) 8, 0.5f, 1.25, java.math.BigInteger.TEN, new java.math.BigDecimal(\"3.50\"))"
+          )
         ),
-        sampled(
-          "%1$sTgt",
-          "java.util.Set<Long> tags, java.util.List<%1$sCode> codes",
-          "new %1$sTgt(new java.util.LinkedHashSet<>(java.util.List.of(5L, 4L)), java.util.List.of(%1$sCode.A, %1$sCode.A))"
+        "#0(i=1, l=-2, s=3, b=4, f=1.5, d=2.25, bi=12345678901234567890, bd=0.10)",
+        "#0(i=\"5\", l=\"6\", s=\"7\", b=\"8\", f=\"0.5\", d=\"1.25\", bi=\"10\", bd=\"3.50\")",
+        "#0(i=\"5\", l=\"6\", s=\"7\", b=\"8\", f=\"0.5\", d=\"1.25\", bi=\"10\", bd=\"3.50\")"
+      ),
+      new EnumCell(
+        "a String into an enum and a boolean, both ways, a null among them",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "String status, String paid, String flag",
+            "new %1$sSrc(\"CLOSED\", \"TRUE\", null)"
+          ),
+          sampled(
+            "%1$sTgt",
+            "%1$sStatus status, boolean paid, Boolean flag",
+            "new %1$sTgt(%1$sStatus.OPEN, false, null)"
+          ),
+          enumOf("%1$sStatus", "OPEN, CLOSED")
         ),
-        enumOf("%1$sCode", "A, B")
+        "#0(status=Status.CLOSED, paid=true, flag=null)",
+        "#0(status=\"OPEN\", paid=\"false\", flag=null)",
+        "#0(status=\"OPEN\", paid=\"false\", flag=null)"
       ),
-      "#0(tags=[3, 1], codes=[Code.B, Code.A])",
-      "#0(tags=[\"5\", \"4\"], codes=[\"A\"])",
-      "#0(tags=[\"5\", \"4\"], codes=[\"A\"])"
-    ),
-    new EnumCell(
-      "a set into a list and a list into a sorted set, elements passing through, both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.Set<String> tags, java.util.List<String> sorted",
-          "new %1$sSrc(new java.util.LinkedHashSet<>(java.util.List.of(\"b\", \"a\")), java.util.List.of(\"b\", \"a\", \"b\"))"
+      new EnumCell(
+        "a number and an enum into a String, both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "int n, java.math.BigDecimal amount, %1$sStatus status",
+            "new %1$sSrc(7, new java.math.BigDecimal(\"1.50\"), %1$sStatus.OPEN)"
+          ),
+          sampled("%1$sTgt", "String n, String amount, String status", "new %1$sTgt(\"8\", \"2\", \"CLOSED\")"),
+          enumOf("%1$sStatus", "OPEN, CLOSED")
         ),
-        sampled(
-          "%1$sTgt",
-          "java.util.List<String> tags, java.util.TreeSet<String> sorted",
-          "new %1$sTgt(java.util.List.of(\"x\", \"x\"), new java.util.TreeSet<>(java.util.Set.of(\"z\", \"y\")))"
-        )
+        "#0(n=\"7\", amount=\"1.50\", status=\"OPEN\")",
+        "#0(n=8, amount=2, status=Status.CLOSED)",
+        "#0(n=8, amount=2, status=Status.CLOSED)"
       ),
-      "#0(tags=[\"b\", \"a\"], sorted=[\"a\", \"b\"])",
-      "#0(tags=[\"x\"], sorted=[\"y\", \"z\"])",
-      "#0(tags=[\"x\"], sorted=[\"y\", \"z\"])"
-    ),
-    new EnumCell(
-      "a list of records into a set of records, through a sub-bridge, both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.List<%1$sLeaf> leaves",
-          "new %1$sSrc(java.util.List.of(new %1$sLeaf(\"a\"), new %1$sLeaf(\"a\")))"
+      new EnumCell(
+        "a String into a long on a bean, both ways",
+        Directions.BOTH,
+        List.of(
+          BRIDGE_TO_TGT +
+            bean(
+              "%1$sSrc",
+              "  public static %1$sSrc sample() {\n" +
+                "    final var s = new %1$sSrc();\n" +
+                "    s.setId(\"42\");\n" +
+                "    return s;\n" +
+                "  }\n",
+              "String id"
+            ),
+          bean(
+            "%1$sTgt",
+            "  public static %1$sTgt sample() {\n" +
+              "    final var t = new %1$sTgt();\n" +
+              "    t.setId(9L);\n" +
+              "    return t;\n" +
+              "  }\n",
+            "long id"
+          )
         ),
-        sampled(
-          "%1$sTgt",
-          "java.util.Set<%1$sLeafDto> leaves",
-          "new %1$sTgt(java.util.Set.of(new %1$sLeafDto(\"b\")))"
+        "#0(id=42)",
+        "#0(id=\"9\")",
+        "#0(id=\"9\")"
+      ),
+      new EnumCell(
+        "a list of Strings into a set of numbers, and a set of Strings into a list of enums, both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.List<String> tags, java.util.Set<String> codes",
+            "new %1$sSrc(java.util.Arrays.asList(\"3\", \"1\", \"3\"), new java.util.LinkedHashSet<>(java.util.List.of(\"B\", \"A\")))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.Set<Long> tags, java.util.List<%1$sCode> codes",
+            "new %1$sTgt(new java.util.LinkedHashSet<>(java.util.List.of(5L, 4L)), java.util.List.of(%1$sCode.A, %1$sCode.A))"
+          ),
+          enumOf("%1$sCode", "A, B")
         ),
-        "public record %1$sLeaf(String v) {}\n",
-        "public record %1$sLeafDto(String v) {}\n"
+        "#0(tags=[3, 1], codes=[Code.B, Code.A])",
+        "#0(tags=[\"5\", \"4\"], codes=[\"A\"])",
+        "#0(tags=[\"5\", \"4\"], codes=[\"A\"])"
       ),
-      "#0(leaves=[#1(v=\"a\")])",
-      "#0(leaves=[#1(v=\"b\")])",
-      "#0(leaves=[#1(v=\"b\")])"
-    ),
-    new EnumCell(
-      "an Optional of a String and a list of lists of Strings, converted inside, both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.Optional<String> n, java.util.List<java.util.List<String>> rows",
-          "new %1$sSrc(java.util.Optional.of(\"4\"), java.util.List.of(java.util.List.of(\"1\", \"1\", \"2\")))"
+      new EnumCell(
+        "a set into a list and a list into a sorted set, elements passing through, both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.Set<String> tags, java.util.List<String> sorted",
+            "new %1$sSrc(new java.util.LinkedHashSet<>(java.util.List.of(\"b\", \"a\")), java.util.List.of(\"b\", \"a\", \"b\"))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.List<String> tags, java.util.TreeSet<String> sorted",
+            "new %1$sTgt(java.util.List.of(\"x\", \"x\"), new java.util.TreeSet<>(java.util.Set.of(\"z\", \"y\")))"
+          )
         ),
-        sampled(
-          "%1$sTgt",
-          "java.util.Optional<Integer> n, java.util.List<java.util.Set<Integer>> rows",
-          "new %1$sTgt(java.util.Optional.empty(), java.util.List.of(java.util.Set.of(3)))"
-        )
+        "#0(tags=[\"b\", \"a\"], sorted=[\"a\", \"b\"])",
+        "#0(tags=[\"x\"], sorted=[\"y\", \"z\"])",
+        "#0(tags=[\"x\"], sorted=[\"y\", \"z\"])"
       ),
-      "#0(n=of 4, rows=[[1, 2]])",
-      "#0(n=empty, rows=[[\"3\"]])",
-      "#0(n=empty, rows=[[\"3\"]])"
-    ),
-    new EnumCell(
-      "numbers widen forward on a forward-only mapper",
-      Directions.FORWARD,
-      List.of(
-        bridgedSrc(
-          LENIENT_BRIDGE_TO_TGT,
-          "int a, Integer b, long c, char d, byte e, java.math.BigInteger f, short g, float h, java.util.List<Integer> xs",
-          "new %1$sSrc(1, 2, 3L, 'a', (byte) 4, java.math.BigInteger.TEN, (short) 5, 1.5f, java.util.List.of(6, 7))"
+      new EnumCell(
+        "a list of records into a set of records, through a sub-bridge, both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.List<%1$sLeaf> leaves",
+            "new %1$sSrc(java.util.List.of(new %1$sLeaf(\"a\"), new %1$sLeaf(\"a\")))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.Set<%1$sLeafDto> leaves",
+            "new %1$sTgt(java.util.Set.of(new %1$sLeafDto(\"b\")))"
+          ),
+          "public record %1$sLeaf(String v) {}\n",
+          "public record %1$sLeafDto(String v) {}\n"
         ),
-        sampled(
-          "%1$sTgt",
-          "long a, double b, java.math.BigDecimal c, int d, java.math.BigInteger e, java.math.BigDecimal f, Long g," +
-            " double h, java.util.List<Long> xs",
-          "new %1$sTgt(0L, 0.0, null, 0, null, null, null, 0.0, null)"
-        )
+        "#0(leaves=[#1(v=\"a\")])",
+        "#0(leaves=[#1(v=\"b\")])",
+        "#0(leaves=[#1(v=\"b\")])"
       ),
-      "#0(a=1, b=2.0, c=3, d=97, e=4, f=10, g=5, h=1.5, xs=[6, 7])",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a null wrapper widens to a primitive's default, and a String converts both ways on a forward-only mapper",
-      Directions.FORWARD,
-      List.of(
-        bridgedSrc(LENIENT_BRIDGE_TO_TGT, "Integer n, String code", "new %1$sSrc(null, \"12\")"),
-        sampled("%1$sTgt", "long n, int code", "new %1$sTgt(0L, 0)")
-      ),
-      "#0(n=0, code=12)",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a widening on a mapper that converts both ways",
-      Directions.BOTH,
-      List.of(bridgedSrc(BRIDGE_TO_TGT, "int n", "new %1$sSrc(1)"), sampled("%1$sTgt", "long n", "new %1$sTgt(2L)")),
-      REFUSED + "widens int to long, which converts forward only",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a widening inside a list on a mapper that converts both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "java.util.List<Integer> xs", "new %1$sSrc(java.util.List.of())"),
-        sampled("%1$sTgt", "java.util.List<Long> xs", "new %1$sTgt(java.util.List.of())")
-      ),
-      REFUSED + "widens java.lang.Integer to java.lang.Long, which converts forward only",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a widening below a sub-pair whose own lenient bridge converts it forward only, under a strict parent",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "%1$sInner i", "new %1$sSrc(new %1$sInner(1))"),
-        sampled("%1$sTgt", "%1$sInnerDto i", "new %1$sTgt(new %1$sInnerDto(2L))"),
-        "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sInnerDto.class, lenient = true)\n" +
-          "public record %1$sInner(int n) {}\n",
-        "public record %1$sInnerDto(long n) {}\n"
-      ),
-      "#0(i=#1(n=1))",
-      FAILS + "'n' widens int to long, which converts forward only",
-      FAILS + "'n' widens int to long, which converts forward only"
-    ),
-    new EnumCell(
-      "a narrowing on a forward-only mapper",
-      Directions.FORWARD,
-      List.of(
-        bridgedSrc(LENIENT_BRIDGE_TO_TGT, "long n", "new %1$sSrc(1L)"),
-        sampled("%1$sTgt", "int n", "new %1$sTgt(2)")
-      ),
-      REFUSED + "would narrow long to int, which can lose the value",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a narrowing inside a set on a mapper that converts both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "java.util.Set<Double> xs", "new %1$sSrc(java.util.Set.of())"),
-        sampled("%1$sTgt", "java.util.Set<Float> xs", "new %1$sTgt(java.util.Set.of())")
-      ),
-      REFUSED + "would narrow java.lang.Double to java.lang.Float",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a double into a BigDecimal on a forward-only mapper",
-      Directions.FORWARD,
-      List.of(
-        bridgedSrc(LENIENT_BRIDGE_TO_TGT, "double r", "new %1$sSrc(1.0)"),
-        sampled("%1$sTgt", "java.math.BigDecimal r", "new %1$sTgt(null)")
-      ),
-      REFUSED + "would narrow double to java.math.BigDecimal",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a String into a date or time, both ways",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "String at", "new %1$sSrc(null)"),
-        sampled("%1$sTgt", "java.time.Instant at", "new %1$sTgt(null)")
-      ),
-      REFUSED +
-        "pairs java.lang.String with java.time.Instant, and text converts to and from a date or time only in a format",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a date into a String on a forward-only mapper",
-      Directions.FORWARD,
-      List.of(
-        bridgedSrc(LENIENT_BRIDGE_TO_TGT, "java.time.LocalDate on", "new %1$sSrc(null)"),
-        sampled("%1$sTgt", "String on", "new %1$sTgt(null)")
-      ),
-      REFUSED + "pairs java.time.LocalDate with java.lang.String",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a String that is no number fails on that value",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "String total", "new %1$sSrc(\"12x\")"),
-        sampled("%1$sTgt", "java.math.BigDecimal total", "new %1$sTgt(java.math.BigDecimal.ONE)")
-      ),
-      FAILS + "'total' got \"12x\", not a BigDecimal",
-      "#0(total=\"1\")",
-      "#0(total=\"1\")"
-    ),
-    new EnumCell(
-      "an element of a list that is no number fails naming the property and the element's index",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "java.util.List<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
-        sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
-      ),
-      FAILS + "'ids[1]' got \"x\", not an Integer",
-      "#0(ids=[\"2\"])",
-      "#0(ids=[\"2\"])"
-    ),
-    new EnumCell(
-      "an element of a list of lists that is no number fails naming both indexes",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.List<java.util.List<String>> ids",
-          "new %1$sSrc(java.util.List.of(java.util.List.of(\"1\"), java.util.List.of(\"2\", \"x\")))"
+      new EnumCell(
+        "an Optional of a String and a list of lists of Strings, converted inside, both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.Optional<String> n, java.util.List<java.util.List<String>> rows",
+            "new %1$sSrc(java.util.Optional.of(\"4\"), java.util.List.of(java.util.List.of(\"1\", \"1\", \"2\")))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.Optional<Integer> n, java.util.List<java.util.Set<Integer>> rows",
+            "new %1$sTgt(java.util.Optional.empty(), java.util.List.of(java.util.Set.of(3)))"
+          )
         ),
-        sampled(
-          "%1$sTgt",
-          "java.util.List<java.util.List<Integer>> ids",
-          "new %1$sTgt(java.util.List.of(java.util.List.of(2)))"
-        )
+        "#0(n=of 4, rows=[[1, 2]])",
+        "#0(n=empty, rows=[[\"3\"]])",
+        "#0(n=empty, rows=[[\"3\"]])"
       ),
-      FAILS + "'ids[1][1]' got \"x\", not an Integer",
-      "#0(ids=[[\"2\"]])",
-      "#0(ids=[[\"2\"]])"
-    ),
-    new EnumCell(
-      "a list of Optional texts converts each present value, an empty one staying empty",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.List<java.util.Optional<String>> ids",
-          "new %1$sSrc(java.util.List.of(java.util.Optional.of(\"1\"), java.util.Optional.empty()))"
+      new EnumCell(
+        "numbers widen forward on a forward-only mapper",
+        Directions.FORWARD,
+        List.of(
+          bridgedSrc(
+            LENIENT_BRIDGE_TO_TGT,
+            "int a, Integer b, long c, char d, byte e, java.math.BigInteger f, short g, float h, java.util.List<Integer> xs",
+            "new %1$sSrc(1, 2, 3L, 'a', (byte) 4, java.math.BigInteger.TEN, (short) 5, 1.5f, java.util.List.of(6, 7))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "long a, double b, java.math.BigDecimal c, int d, java.math.BigInteger e, java.math.BigDecimal f, Long g," +
+              " double h, java.util.List<Long> xs",
+            "new %1$sTgt(0L, 0.0, null, 0, null, null, null, 0.0, null)"
+          )
         ),
-        sampled(
-          "%1$sTgt",
-          "java.util.List<java.util.Optional<Integer>> ids",
-          "new %1$sTgt(java.util.List.of(java.util.Optional.of(2)))"
-        )
+        "#0(a=1, b=2.0, c=3, d=97, e=4, f=10, g=5, h=1.5, xs=[6, 7])",
+        null,
+        null
       ),
-      "#0(ids=[of 1, empty])",
-      "#0(ids=[of \"2\"])",
-      "#0(ids=[of \"2\"])"
-    ),
-    new EnumCell(
-      "an Optional element of a list that is no number fails naming the element's index",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.List<java.util.Optional<String>> ids",
-          "new %1$sSrc(java.util.List.of(java.util.Optional.of(\"1\"), java.util.Optional.of(\"x\")))"
+      new EnumCell(
+        "a null wrapper widens to a primitive's default, and a String converts both ways on a forward-only mapper",
+        Directions.FORWARD,
+        List.of(
+          bridgedSrc(LENIENT_BRIDGE_TO_TGT, "Integer n, String code", "new %1$sSrc(null, \"12\")"),
+          sampled("%1$sTgt", "long n, int code", "new %1$sTgt(0L, 0)")
         ),
-        sampled(
-          "%1$sTgt",
-          "java.util.List<java.util.Optional<Integer>> ids",
-          "new %1$sTgt(java.util.List.of(java.util.Optional.of(2)))"
-        )
+        "#0(n=0, code=12)",
+        null,
+        null
       ),
-      FAILS + "'ids[1]' got \"x\", not an Integer",
-      "#0(ids=[of \"2\"])",
-      "#0(ids=[of \"2\"])"
-    ),
-    new EnumCell(
-      "a value of a map that is no number fails naming the property and the value's key",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "java.util.Map<String, String> ids", "new %1$sSrc(java.util.Map.of(\"k1\", \"x\"))"),
-        sampled("%1$sTgt", "java.util.Map<String, Integer> ids", "new %1$sTgt(java.util.Map.of(\"k\", 2))")
+      new EnumCell(
+        "a widening on a mapper that converts both ways",
+        Directions.BOTH,
+        List.of(bridgedSrc(BRIDGE_TO_TGT, "int n", "new %1$sSrc(1)"), sampled("%1$sTgt", "long n", "new %1$sTgt(2L)")),
+        REFUSED + "widens int to long, which converts forward only",
+        null,
+        null
       ),
-      FAILS + "'ids[k1]' got \"x\", not an Integer",
-      "#0(ids={k=\"2\"})",
-      "#0(ids={k=\"2\"})"
-    ),
-    new EnumCell(
-      "an element of a list into a sorted set that is no number fails naming the element's index",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "java.util.List<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"2\", \"x\"))"),
-        sampled(
-          "%1$sTgt",
-          "java.util.TreeSet<Integer> ids",
-          "new %1$sTgt(new java.util.TreeSet<>(java.util.Set.of(2)))"
-        )
-      ),
-      FAILS + "'ids[2]' got \"x\", not an Integer",
-      "#0(ids=[\"2\"])",
-      "#0(ids=[\"2\"])"
-    ),
-    // Both paths read whether an element has an index to name from the
-    // property's declared type, so a list held by a property declared as
-    // no list gives none.
-    new EnumCell(
-      "an element of a Collection holding a list fails naming the property, the declaration having no index",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "java.util.Collection<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
-        sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
-      ),
-      FAILS + "'ids' got \"x\", not an Integer",
-      "#0(ids=[\"2\"])",
-      "#0(ids=[\"2\"])"
-    ),
-    new EnumCell(
-      "an element of a Deque holding a list fails naming the property, the declaration having no index",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(
-          BRIDGE_TO_TGT,
-          "java.util.Deque<String> ids",
-          "new %1$sSrc(new java.util.LinkedList<>(java.util.List.of(\"1\", \"x\")))"
+      new EnumCell(
+        "a widening inside a list on a mapper that converts both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "java.util.List<Integer> xs", "new %1$sSrc(java.util.List.of())"),
+          sampled("%1$sTgt", "java.util.List<Long> xs", "new %1$sTgt(java.util.List.of())")
         ),
-        sampled("%1$sTgt", "java.util.List<Integer> ids", "new %1$sTgt(java.util.List.of(2))")
+        REFUSED + "widens java.lang.Integer to java.lang.Long, which converts forward only",
+        null,
+        null
       ),
-      FAILS + "'ids' got \"x\", not an Integer",
-      "#0(ids=[\"2\"])",
-      "#0(ids=[\"2\"])"
-    ),
-    // An Iterable is no container either path lifts over, so the pair is refused before any
-    // element is read.
-    new EnumCell(
-      "an Iterable holding a list, against a list of numbers, is refused",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "Iterable<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
-        sampled("%1$sTgt", "java.util.List<Integer> ids", "new %1$sTgt(java.util.List.of(2))")
+      new EnumCell(
+        "a widening below a sub-pair whose own lenient bridge converts it forward only, under a strict parent",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "%1$sInner i", "new %1$sSrc(new %1$sInner(1))"),
+          sampled("%1$sTgt", "%1$sInnerDto i", "new %1$sTgt(new %1$sInnerDto(2L))"),
+          "@io.github.eschizoid.telescope.annotations.Bridge(value = %1$sInnerDto.class, lenient = true)\n" +
+            "public record %1$sInner(int n) {}\n",
+          "public record %1$sInnerDto(long n) {}\n"
+        ),
+        "#0(i=#1(n=1))",
+        FAILS + "'n' widens int to long, which converts forward only",
+        FAILS + "'n' widens int to long, which converts forward only"
       ),
-      REFUSED + "'ids' has incompatible source/target shapes",
-      null,
-      null
-    ),
-    new EnumCell(
-      "an element of a set that is no number fails naming the property, the element having no position",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "java.util.Set<String> ids", "new %1$sSrc(java.util.Set.of(\"x\"))"),
-        sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
+      new EnumCell(
+        "a narrowing on a forward-only mapper",
+        Directions.FORWARD,
+        List.of(
+          bridgedSrc(LENIENT_BRIDGE_TO_TGT, "long n", "new %1$sSrc(1L)"),
+          sampled("%1$sTgt", "int n", "new %1$sTgt(2)")
+        ),
+        REFUSED + "would narrow long to int, which can lose the value",
+        null,
+        null
       ),
-      FAILS + "'ids' got \"x\", not an Integer",
-      "#0(ids=[\"2\"])",
-      "#0(ids=[\"2\"])"
-    ),
-    new EnumCell(
-      "a String that names no constant fails naming the enum",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "String status", "new %1$sSrc(\"open\")"),
-        sampled("%1$sTgt", "%1$sStatus status", "new %1$sTgt(%1$sStatus.OPEN)"),
-        enumOf("%1$sStatus", "OPEN, CLOSED")
+      new EnumCell(
+        "a narrowing inside a set on a mapper that converts both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "java.util.Set<Double> xs", "new %1$sSrc(java.util.Set.of())"),
+          sampled("%1$sTgt", "java.util.Set<Float> xs", "new %1$sTgt(java.util.Set.of())")
+        ),
+        REFUSED + "would narrow java.lang.Double to java.lang.Float",
+        null,
+        null
       ),
-      FAILS + "'status' got \"open\", not a constant of %1$sStatus",
-      "#0(status=\"OPEN\")",
-      "#0(status=\"OPEN\")"
-    ),
-    new EnumCell(
-      "a String that is neither true nor false fails, and one out of a byte's range fails",
-      Directions.FORWARD,
-      List.of(
-        bridgedSrc(LENIENT_BRIDGE_TO_TGT, "String paid", "new %1$sSrc(\"yes\")"),
-        sampled("%1$sTgt", "boolean paid", "new %1$sTgt(false)")
+      new EnumCell(
+        "a double into a BigDecimal on a forward-only mapper",
+        Directions.FORWARD,
+        List.of(
+          bridgedSrc(LENIENT_BRIDGE_TO_TGT, "double r", "new %1$sSrc(1.0)"),
+          sampled("%1$sTgt", "java.math.BigDecimal r", "new %1$sTgt(null)")
+        ),
+        REFUSED + "would narrow double to java.math.BigDecimal",
+        null,
+        null
       ),
-      FAILS + "'paid' got \"yes\", not a boolean",
-      null,
-      null
-    ),
-    new EnumCell(
-      "a String out of a byte's range fails",
-      Directions.BOTH,
-      List.of(
-        bridgedSrc(BRIDGE_TO_TGT, "String b", "new %1$sSrc(\"300\")"),
-        sampled("%1$sTgt", "byte b", "new %1$sTgt((byte) -1)")
+      new EnumCell(
+        "a String into a date or time, both ways",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "String at", "new %1$sSrc(null)"),
+          sampled("%1$sTgt", "java.time.Instant at", "new %1$sTgt(null)")
+        ),
+        REFUSED +
+          "pairs java.lang.String with java.time.Instant, and text converts to and from a date or time only in a format",
+        null,
+        null
       ),
-      FAILS + "'b' got \"300\", not a byte",
-      "#0(b=\"-1\")",
-      "#0(b=\"-1\")"
-    )
-  );
+      new EnumCell(
+        "a date into a String on a forward-only mapper",
+        Directions.FORWARD,
+        List.of(
+          bridgedSrc(LENIENT_BRIDGE_TO_TGT, "java.time.LocalDate on", "new %1$sSrc(null)"),
+          sampled("%1$sTgt", "String on", "new %1$sTgt(null)")
+        ),
+        REFUSED + "pairs java.time.LocalDate with java.lang.String",
+        null,
+        null
+      ),
+      new EnumCell(
+        "a String that is no number fails on that value",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "String total", "new %1$sSrc(\"12x\")"),
+          sampled("%1$sTgt", "java.math.BigDecimal total", "new %1$sTgt(java.math.BigDecimal.ONE)")
+        ),
+        FAILS + "'total' got \"12x\", not a BigDecimal",
+        "#0(total=\"1\")",
+        "#0(total=\"1\")"
+      ),
+      new EnumCell(
+        "an element of a list that is no number fails naming the property and the element's index",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "java.util.List<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
+          sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
+        ),
+        FAILS + "'ids[1]' got \"x\", not an Integer",
+        "#0(ids=[\"2\"])",
+        "#0(ids=[\"2\"])"
+      ),
+      new EnumCell(
+        "an element of a list of lists that is no number fails naming both indexes",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.List<java.util.List<String>> ids",
+            "new %1$sSrc(java.util.List.of(java.util.List.of(\"1\"), java.util.List.of(\"2\", \"x\")))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.List<java.util.List<Integer>> ids",
+            "new %1$sTgt(java.util.List.of(java.util.List.of(2)))"
+          )
+        ),
+        FAILS + "'ids[1][1]' got \"x\", not an Integer",
+        "#0(ids=[[\"2\"]])",
+        "#0(ids=[[\"2\"]])"
+      ),
+      new EnumCell(
+        "a list of Optional texts converts each present value, an empty one staying empty",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.List<java.util.Optional<String>> ids",
+            "new %1$sSrc(java.util.List.of(java.util.Optional.of(\"1\"), java.util.Optional.empty()))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.List<java.util.Optional<Integer>> ids",
+            "new %1$sTgt(java.util.List.of(java.util.Optional.of(2)))"
+          )
+        ),
+        "#0(ids=[of 1, empty])",
+        "#0(ids=[of \"2\"])",
+        "#0(ids=[of \"2\"])"
+      ),
+      new EnumCell(
+        "an Optional element of a list that is no number fails naming the element's index",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.List<java.util.Optional<String>> ids",
+            "new %1$sSrc(java.util.List.of(java.util.Optional.of(\"1\"), java.util.Optional.of(\"x\")))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.List<java.util.Optional<Integer>> ids",
+            "new %1$sTgt(java.util.List.of(java.util.Optional.of(2)))"
+          )
+        ),
+        FAILS + "'ids[1]' got \"x\", not an Integer",
+        "#0(ids=[of \"2\"])",
+        "#0(ids=[of \"2\"])"
+      ),
+      new EnumCell(
+        "a value of a map that is no number fails naming the property and the value's key",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.Map<String, String> ids",
+            "new %1$sSrc(java.util.Map.of(\"k1\", \"x\"))"
+          ),
+          sampled("%1$sTgt", "java.util.Map<String, Integer> ids", "new %1$sTgt(java.util.Map.of(\"k\", 2))")
+        ),
+        FAILS + "'ids[k1]' got \"x\", not an Integer",
+        "#0(ids={k=\"2\"})",
+        "#0(ids={k=\"2\"})"
+      ),
+      new EnumCell(
+        "an element of a list into a sorted set that is no number fails naming the element's index",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.List<String> ids",
+            "new %1$sSrc(java.util.List.of(\"1\", \"2\", \"x\"))"
+          ),
+          sampled(
+            "%1$sTgt",
+            "java.util.TreeSet<Integer> ids",
+            "new %1$sTgt(new java.util.TreeSet<>(java.util.Set.of(2)))"
+          )
+        ),
+        FAILS + "'ids[2]' got \"x\", not an Integer",
+        "#0(ids=[\"2\"])",
+        "#0(ids=[\"2\"])"
+      ),
+      // Both paths read whether an element has an index to name from the
+      // property's declared type, so a list held by a property declared as
+      // no list gives none.
+      new EnumCell(
+        "an element of a Collection holding a list fails naming the property, the declaration having no index",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "java.util.Collection<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
+          sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
+        ),
+        FAILS + "'ids' got \"x\", not an Integer",
+        "#0(ids=[\"2\"])",
+        "#0(ids=[\"2\"])"
+      ),
+      new EnumCell(
+        "an element of a Deque holding a list fails naming the property, the declaration having no index",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(
+            BRIDGE_TO_TGT,
+            "java.util.Deque<String> ids",
+            "new %1$sSrc(new java.util.LinkedList<>(java.util.List.of(\"1\", \"x\")))"
+          ),
+          sampled("%1$sTgt", "java.util.List<Integer> ids", "new %1$sTgt(java.util.List.of(2))")
+        ),
+        FAILS + "'ids' got \"x\", not an Integer",
+        "#0(ids=[\"2\"])",
+        "#0(ids=[\"2\"])"
+      ),
+      // An Iterable is no container either path lifts over, so the pair is refused before any
+      // element is read.
+      new EnumCell(
+        "an Iterable holding a list, against a list of numbers, is refused",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "Iterable<String> ids", "new %1$sSrc(java.util.List.of(\"1\", \"x\"))"),
+          sampled("%1$sTgt", "java.util.List<Integer> ids", "new %1$sTgt(java.util.List.of(2))")
+        ),
+        REFUSED + "'ids' has incompatible source/target shapes",
+        null,
+        null
+      ),
+      new EnumCell(
+        "an element of a set that is no number fails naming the property, the element having no position",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "java.util.Set<String> ids", "new %1$sSrc(java.util.Set.of(\"x\"))"),
+          sampled("%1$sTgt", "java.util.Set<Integer> ids", "new %1$sTgt(java.util.Set.of(2))")
+        ),
+        FAILS + "'ids' got \"x\", not an Integer",
+        "#0(ids=[\"2\"])",
+        "#0(ids=[\"2\"])"
+      ),
+      new EnumCell(
+        "a String that names no constant fails naming the enum",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "String status", "new %1$sSrc(\"open\")"),
+          sampled("%1$sTgt", "%1$sStatus status", "new %1$sTgt(%1$sStatus.OPEN)"),
+          enumOf("%1$sStatus", "OPEN, CLOSED")
+        ),
+        FAILS + "'status' got \"open\", not a constant of %1$sStatus",
+        "#0(status=\"OPEN\")",
+        "#0(status=\"OPEN\")"
+      ),
+      new EnumCell(
+        "a String that is neither true nor false fails, and one out of a byte's range fails",
+        Directions.FORWARD,
+        List.of(
+          bridgedSrc(LENIENT_BRIDGE_TO_TGT, "String paid", "new %1$sSrc(\"yes\")"),
+          sampled("%1$sTgt", "boolean paid", "new %1$sTgt(false)")
+        ),
+        FAILS + "'paid' got \"yes\", not a boolean",
+        null,
+        null
+      ),
+      new EnumCell(
+        "a String out of a byte's range fails",
+        Directions.BOTH,
+        List.of(
+          bridgedSrc(BRIDGE_TO_TGT, "String b", "new %1$sSrc(\"300\")"),
+          sampled("%1$sTgt", "byte b", "new %1$sTgt((byte) -1)")
+        ),
+        FAILS + "'b' got \"300\", not a byte",
+        "#0(b=\"-1\")",
+        "#0(b=\"-1\")"
+      )
+    );
+  }
 
   @Test
   @DisplayName("a built-in conversion converts the same way on both paths, and both refuse and fail alike")
@@ -10815,522 +10880,534 @@ class CrossPathCorpusTest {
    * Src.sample()} forward and {@code Tgt.sample()} backward and laid over {@code Src.sample()}. A
    * forward-only row owes no backward or patch.
    */
-  private static final List<VariableTransform> RENAMED_CONVERSIONS = List.of(
-    new VariableTransform(
-      "a renamed record property through a transform, both ways",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String id, Integer n", "new %1$sSrc(\"i\", 7)"),
-        typedField(false, "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, %1$sFn.class)"),
-        sampled("%1$sTgt", "String id, String label", "new %1$sTgt(\"j\", \"#5\")"),
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          false,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, fn::forward, fn::backward)"
-        )
-      ),
-      "#0(id=\"i\", label=\"#7\")",
-      "#0(id=\"j\", n=5)",
-      "#0(id=\"j\", n=5)"
-    ),
-    new VariableTransform(
-      "a renamed record property through a forward-only transform",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String id, Integer n", "new %1$sSrc(\"i\", 7)"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn.INSTANCE::forward)"
+  private static final List<VariableTransform> RENAMED_CONVERSIONS = renamedConversions();
+
+  /**
+   * {@link #RENAMED_CONVERSIONS}, built here so the class initializer stays small enough to
+   * instrument.
+   */
+  private static List<VariableTransform> renamedConversions() {
+    return List.of(
+      new VariableTransform(
+        "a renamed record property through a transform, both ways",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String id, Integer n", "new %1$sSrc(\"i\", 7)"),
+          typedField(false, "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, %1$sFn.class)"),
+          sampled("%1$sTgt", "String id, String label", "new %1$sTgt(\"j\", \"#5\")"),
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          runtimeMapper(
+            false,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, fn::forward, fn::backward)"
+          )
         ),
-        sampled("%1$sTgt", "String id, String label", "new %1$sTgt(\"j\", \"#5\")"),
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, fn::forward)"
-        )
+        "#0(id=\"i\", label=\"#7\")",
+        "#0(id=\"j\", n=5)",
+        "#0(id=\"j\", n=5)"
       ),
-      "#0(id=\"i\", label=\"#7\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed property through a transform, into a bean written by setters",
-      false,
-      List.of(
-        sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
-        typedField(false, "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::getLabel, %1$sFn.class)"),
-        valueBean("%1$sTgt", "String", "\"#5\"").replace("Value", "Label").replace("value", "label"),
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          false,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::getLabel, fn::forward, fn::backward)"
-        )
-      ),
-      "#0(label=\"#7\")",
-      "#0(n=5)",
-      "#0(n=5)"
-    ),
-    new VariableTransform(
-      "a renamed property through a transform giving a wider type, into a bean whose setters are overloaded",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, %1$sFn.INSTANCE::forward)"
+      new VariableTransform(
+        "a renamed record property through a forward-only transform",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String id, Integer n", "new %1$sSrc(\"i\", 7)"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn.INSTANCE::forward)"
+          ),
+          sampled("%1$sTgt", "String id, String label", "new %1$sTgt(\"j\", \"#5\")"),
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, fn::forward)"
+          )
         ),
-        overloadedValueBean("Tgt", "q"),
-        transformFn("String", "Object", "a", "String.valueOf(b)"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, fn::forward)"
-        )
+        "#0(id=\"i\", label=\"#7\")",
+        null,
+        null
       ),
-      "#0(value=\"String:x\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed property through a transform giving a wider type, into a bean whose one setter takes the property's type",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, %1$sFn.INSTANCE::forward)"
+      new VariableTransform(
+        "a renamed property through a transform, into a bean written by setters",
+        false,
+        List.of(
+          sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
+          typedField(false, "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::getLabel, %1$sFn.class)"),
+          valueBean("%1$sTgt", "String", "\"#5\"").replace("Value", "Label").replace("value", "label"),
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          runtimeMapper(
+            false,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::getLabel, fn::forward, fn::backward)"
+          )
         ),
-        valueBean("%1$sTgt", "String", "\"q\""),
-        transformFn("String", "Object", "a", "String.valueOf(b)"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, fn::forward)"
-        )
+        "#0(label=\"#7\")",
+        "#0(n=5)",
+        "#0(n=5)"
       ),
-      "#0(value=\"x\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed property through a transform, into a bean whose setter is wider than its getter",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, String, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getValue, %1$sFn.INSTANCE::forward)"
+      new VariableTransform(
+        "a renamed property through a transform giving a wider type, into a bean whose setters are overloaded",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, %1$sFn.INSTANCE::forward)"
+          ),
+          overloadedValueBean("Tgt", "q"),
+          transformFn("String", "Object", "a", "String.valueOf(b)"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, fn::forward)"
+          )
         ),
-        "public class %1$sTgt {\n" +
-          "  private String value;\n" +
-          "  public %1$sTgt() {}\n" +
-          "  public String getValue() { return value; }\n" +
-          "  public void setValue(final CharSequence v) { this.value = \"CharSequence:\" + v; }\n" +
-          "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.value = \"q\"; return t; }\n}\n",
-        transformFn("String", "CharSequence", "a", "String.valueOf(b)"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, String, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getValue, fn::forward)"
-        )
+        "#0(value=\"String:x\")",
+        null,
+        null
       ),
-      "#0(value=\"CharSequence:x\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed property through a transform's named method",
-      true,
-      List.of(
-        sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
-        typedField(true, "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn::tag)"),
-        sampled("%1$sTgt", "String label", "new %1$sTgt(\"#5\")"),
-        "public class %1$sFn {\n  public static String tag(final Integer a) { return \"t\" + a; }\n}\n",
-        runtimeMapper(true, "", "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn::tag)")
-      ),
-      "#0(label=\"t7\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed property fanned out to two targets through a transform",
-      true,
-      List.of(
-        sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, %1$sFn.class)",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, %1$sFn.class)"
+      new VariableTransform(
+        "a renamed property through a transform giving a wider type, into a bean whose one setter takes the property's type",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, %1$sFn.INSTANCE::forward)"
+          ),
+          valueBean("%1$sTgt", "String", "\"q\""),
+          transformFn("String", "Object", "a", "String.valueOf(b)"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, String, Object>toOneWay(%1$sSrc::n, %1$sTgt::getValue, fn::forward)"
+          )
         ),
-        sampled("%1$sTgt", "String x, String y", "new %1$sTgt(\"#5\", \"#9\")"),
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, fn::forward, fn::backward)",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, fn::forward, fn::backward)"
-        )
+        "#0(value=\"x\")",
+        null,
+        null
       ),
-      "#0(x=\"#7\", y=\"#7\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed record property through a via row, both ways",
-      false,
-      List.of(
-        "public record %1$sIn(String v) {}\n",
-        "public record %1$sOut(String v) {}\n",
-        VIA_IN_OUT,
-        sampled("%1$sSrc", "String id, %1$sIn a", "new %1$sSrc(\"i\", new %1$sIn(\"p\"))"),
-        typedField(false, "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, %1$sVia.class)"),
-        sampled("%1$sTgt", "String id, %1$sOut b", "new %1$sTgt(\"j\", new %1$sOut(\"q\"))"),
-        runtimeMapper(false, viaMapperOf("%1$sIn", "%1$sOut"), "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, via)")
-      ),
-      "#0(id=\"i\", b=#1(v=\"p>\"))",
-      "#0(id=\"j\", a=#1(v=\"q<\"))",
-      "#0(id=\"j\", a=#1(v=\"q<\"))"
-    ),
-    new VariableTransform(
-      "a renamed list through a via row converting each element, both ways",
-      false,
-      List.of(
-        "public record %1$sIn(String v) {}\n",
-        "public record %1$sOut(String v) {}\n",
-        VIA_IN_OUT,
-        sampled(
-          "%1$sSrc",
-          "java.util.List<%1$sIn> ins",
-          "new %1$sSrc(java.util.List.of(new %1$sIn(\"p\"), new %1$sIn(\"r\")))"
+      new VariableTransform(
+        "a renamed property through a transform, into a bean whose setter is wider than its getter",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, String, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getValue, %1$sFn.INSTANCE::forward)"
+          ),
+          "public class %1$sTgt {\n" +
+            "  private String value;\n" +
+            "  public %1$sTgt() {}\n" +
+            "  public String getValue() { return value; }\n" +
+            "  public void setValue(final CharSequence v) { this.value = \"CharSequence:\" + v; }\n" +
+            "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.value = \"q\"; return t; }\n}\n",
+          transformFn("String", "CharSequence", "a", "String.valueOf(b)"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, String, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getValue, fn::forward)"
+          )
         ),
-        typedField(false, "<%1$sSrc, %1$sTgt>via(%1$sSrc::ins, %1$sTgt::outs, %1$sVia.class)"),
-        sampled("%1$sTgt", "java.util.List<%1$sOut> outs", "new %1$sTgt(java.util.List.of(new %1$sOut(\"q\")))"),
-        runtimeMapper(
-          false,
-          viaMapperOf("%1$sIn", "%1$sOut"),
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::ins, %1$sTgt::outs, via)"
-        )
+        "#0(value=\"CharSequence:x\")",
+        null,
+        null
       ),
-      "#0(outs=[#1(v=\"p>\"), #2(v=\"r>\")])",
-      "#0(ins=[#1(v=\"q<\")])",
-      "#0(ins=[#1(v=\"q<\")])"
-    ),
-    new VariableTransform(
-      "a fan-out through a transform into a bean whose first target's setter takes the getter's type and the second's the result's",
-      true,
-      List.of(
-        sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, %1$sFn.INSTANCE::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, %1$sFn.INSTANCE::forward)"
+      new VariableTransform(
+        "a renamed property through a transform's named method",
+        true,
+        List.of(
+          sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
+          typedField(true, "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn::tag)"),
+          sampled("%1$sTgt", "String label", "new %1$sTgt(\"#5\")"),
+          "public class %1$sFn {\n  public static String tag(final Integer a) { return \"t\" + a; }\n}\n",
+          runtimeMapper(
+            true,
+            "",
+            "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn::tag)"
+          )
         ),
-        FAN_OUT_BEAN,
-        transformFn("Integer", "String", "\"#\" + a", "0"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, fn::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, fn::forward)"
-        )
+        "#0(label=\"t7\")",
+        null,
+        null
       ),
-      "#0(x=\"#7\", y=\"S:#7\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "the same fan-out with its rows given the other way round",
-      true,
-      List.of(
-        sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, %1$sFn.INSTANCE::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, %1$sFn.INSTANCE::forward)"
+      new VariableTransform(
+        "a renamed property fanned out to two targets through a transform",
+        true,
+        List.of(
+          sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, %1$sFn.class)",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, %1$sFn.class)"
+          ),
+          sampled("%1$sTgt", "String x, String y", "new %1$sTgt(\"#5\", \"#9\")"),
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, fn::forward, fn::backward)",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, fn::forward, fn::backward)"
+          )
         ),
-        FAN_OUT_BEAN,
-        transformFn("Integer", "String", "\"#\" + a", "0"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, fn::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, fn::forward)"
-        )
+        "#0(x=\"#7\", y=\"#7\")",
+        null,
+        null
       ),
-      "#0(x=\"#7\", y=\"S:#7\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a fan-out through a transform giving a wider type, into a record",
-      true,
-      List.of(
-        sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::x, %1$sFn.INSTANCE::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::y, %1$sFn.INSTANCE::forward)"
+      new VariableTransform(
+        "a renamed record property through a via row, both ways",
+        false,
+        List.of(
+          "public record %1$sIn(String v) {}\n",
+          "public record %1$sOut(String v) {}\n",
+          VIA_IN_OUT,
+          sampled("%1$sSrc", "String id, %1$sIn a", "new %1$sSrc(\"i\", new %1$sIn(\"p\"))"),
+          typedField(false, "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, %1$sVia.class)"),
+          sampled("%1$sTgt", "String id, %1$sOut b", "new %1$sTgt(\"j\", new %1$sOut(\"q\"))"),
+          runtimeMapper(false, viaMapperOf("%1$sIn", "%1$sOut"), "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, via)")
         ),
-        sampled("%1$sTgt", "String x, String y", "new %1$sTgt(\"#5\", \"#9\")"),
-        transformFn("Integer", "Object", "\"#\" + a", "0"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::y, fn::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::x, fn::forward)"
-        )
+        "#0(id=\"i\", b=#1(v=\"p>\"))",
+        "#0(id=\"j\", a=#1(v=\"q<\"))",
+        "#0(id=\"j\", a=#1(v=\"q<\"))"
       ),
-      "#0(x=\"#7\", y=\"#7\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a fan-out through a transform giving null, into primitive targets",
-      true,
-      List.of(
-        sampled("%1$sSrc", "Integer n", "new %1$sSrc(null)"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::x, %1$sFn.INSTANCE::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::y, %1$sFn.INSTANCE::forward)"
+      new VariableTransform(
+        "a renamed list through a via row converting each element, both ways",
+        false,
+        List.of(
+          "public record %1$sIn(String v) {}\n",
+          "public record %1$sOut(String v) {}\n",
+          VIA_IN_OUT,
+          sampled(
+            "%1$sSrc",
+            "java.util.List<%1$sIn> ins",
+            "new %1$sSrc(java.util.List.of(new %1$sIn(\"p\"), new %1$sIn(\"r\")))"
+          ),
+          typedField(false, "<%1$sSrc, %1$sTgt>via(%1$sSrc::ins, %1$sTgt::outs, %1$sVia.class)"),
+          sampled("%1$sTgt", "java.util.List<%1$sOut> outs", "new %1$sTgt(java.util.List.of(new %1$sOut(\"q\")))"),
+          runtimeMapper(
+            false,
+            viaMapperOf("%1$sIn", "%1$sOut"),
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::ins, %1$sTgt::outs, via)"
+          )
         ),
-        sampled("%1$sTgt", "int x, int y", "new %1$sTgt(5, 9)"),
-        transformFn("Integer", "Integer", "a == null ? null : a + 1", "0"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::y, fn::forward)",
-          "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::x, fn::forward)"
-        )
+        "#0(outs=[#1(v=\"p>\"), #2(v=\"r>\")])",
+        "#0(ins=[#1(v=\"q<\")])",
+        "#0(ins=[#1(v=\"q<\")])"
       ),
-      "#0(x=0, y=0)",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a fan-out through a via row giving a wider type, into a record",
-      true,
-      List.of(
-        "public record %1$sIn(String v) {}\n",
-        "public record %1$sOut(String v) {}\n",
-        "public class %1$sVia {\n" +
-          "  public static Object forward(final %1$sIn i) { return new %1$sOut(i.v() + \">\"); }\n" +
-          "  public static %1$sIn backward(final %1$sOut o) { return new %1$sIn(o.v() + \"<\"); }\n}\n",
-        sampled("%1$sSrc", "%1$sIn a", "new %1$sSrc(new %1$sIn(\"p\"))"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, %1$sVia.class)",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, %1$sVia.class)"
+      new VariableTransform(
+        "a fan-out through a transform into a bean whose first target's setter takes the getter's type and the second's the result's",
+        true,
+        List.of(
+          sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, %1$sFn.INSTANCE::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, %1$sFn.INSTANCE::forward)"
+          ),
+          FAN_OUT_BEAN,
+          transformFn("Integer", "String", "\"#\" + a", "0"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, fn::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, fn::forward)"
+          )
         ),
-        sampled("%1$sTgt", "%1$sOut x, %1$sOut y", "new %1$sTgt(new %1$sOut(\"q\"), new %1$sOut(\"r\"))"),
-        // The runtime's mapper is typed by the classes it converts, so it narrows the
-        // result the
-        // bridge writes after a check of its class.
-        runtimeMapper(
-          true,
-          "    final io.github.eschizoid.telescope.conversion.Mapper via =" +
-            " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
-            "      (%1$sIn i) -> (%1$sOut) %1$sVia.forward(i), (%1$sOut o) -> %1$sVia.backward(o)," +
-            " %1$sIn.class, %1$sOut.class, java.util.Map.of());\n",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, via)",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, via)"
-        )
+        "#0(x=\"#7\", y=\"S:#7\")",
+        null,
+        null
       ),
-      "#0(x=#1(v=\"p>\"), y=#2(v=\"p>\"))",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a fan-out of a null through a via row returning a primitive, into a bean's primitive properties",
-      true,
-      List.of(
-        "public class %1$sVia {\n" +
-          "  public static int forward(final Integer i) { return i + 1; }\n" +
-          "  public static Integer backward(final int o) { return o - 1; }\n}\n",
-        sampled("%1$sSrc", "Integer a", "new %1$sSrc(null)"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getX, %1$sVia.class)",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getY, %1$sVia.class)"
+      new VariableTransform(
+        "the same fan-out with its rows given the other way round",
+        true,
+        List.of(
+          sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, %1$sFn.INSTANCE::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, %1$sFn.INSTANCE::forward)"
+          ),
+          FAN_OUT_BEAN,
+          transformFn("Integer", "String", "\"#\" + a", "0"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getX, fn::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, CharSequence>toOneWay(%1$sSrc::n, %1$sTgt::getY, fn::forward)"
+          )
         ),
-        "public class %1$sTgt {\n" +
-          "  private int x;\n" +
-          "  private int y;\n" +
-          "  public %1$sTgt() {}\n" +
-          "  public int getX() { return x; }\n" +
-          "  public void setX(final int v) { this.x = v; }\n" +
-          "  public int getY() { return y; }\n" +
-          "  public void setY(final int v) { this.y = v; }\n}\n",
-        runtimeMapper(
-          true,
-          viaMapperOf("Integer", "Integer"),
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getY, via)",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getX, via)"
-        )
+        "#0(x=\"#7\", y=\"S:#7\")",
+        null,
+        null
       ),
-      "#0(x=0, y=0)",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed property through a transform beside a value computed into the property of its own name",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"7\")"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, String, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn.INSTANCE::forward)",
-          "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::n, %1$sMade.INSTANCE)"
+      new VariableTransform(
+        "a fan-out through a transform giving a wider type, into a record",
+        true,
+        List.of(
+          sampled("%1$sSrc", "Integer n", "new %1$sSrc(7)"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::x, %1$sFn.INSTANCE::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::y, %1$sFn.INSTANCE::forward)"
+          ),
+          sampled("%1$sTgt", "String x, String y", "new %1$sTgt(\"#5\", \"#9\")"),
+          transformFn("Integer", "Object", "\"#\" + a", "0"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::y, fn::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, Object>toOneWay(%1$sSrc::n, %1$sTgt::x, fn::forward)"
+          )
         ),
-        sampled("%1$sTgt", "String label, String n", "new %1$sTgt(\"#5\", \"q\")"),
-        transformFn("String", "String", "\"#\" + a", "b"),
-        MADE,
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, String, String>toOneWay(%1$sSrc::n, %1$sTgt::label, fn::forward)",
-          "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::n, new %1$sMade())"
-        )
+        "#0(x=\"#7\", y=\"#7\")",
+        null,
+        null
       ),
-      "#0(label=\"#7\", n=\"made\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a renamed property through a via row beside a value computed into the property of its own name",
-      true,
-      List.of(
-        "public record %1$sIn(String v) {}\n",
-        "public record %1$sOut(String v) {}\n",
-        VIA_IN_OUT,
-        sampled("%1$sSrc", "%1$sIn a", "new %1$sSrc(new %1$sIn(\"p\"))"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, %1$sVia.class)",
-          "<%1$sSrc, %1$sTgt, %1$sIn>compute(%1$sTgt::a, %1$sMade.INSTANCE)"
+      new VariableTransform(
+        "a fan-out through a transform giving null, into primitive targets",
+        true,
+        List.of(
+          sampled("%1$sSrc", "Integer n", "new %1$sSrc(null)"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::x, %1$sFn.INSTANCE::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::y, %1$sFn.INSTANCE::forward)"
+          ),
+          sampled("%1$sTgt", "int x, int y", "new %1$sTgt(5, 9)"),
+          transformFn("Integer", "Integer", "a == null ? null : a + 1", "0"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::y, fn::forward)",
+            "<%1$sSrc, %1$sTgt, Integer, Integer>toOneWay(%1$sSrc::n, %1$sTgt::x, fn::forward)"
+          )
         ),
-        sampled("%1$sTgt", "%1$sOut b, %1$sIn a", "new %1$sTgt(new %1$sOut(\"q\"), new %1$sIn(\"r\"))"),
-        "public class %1$sMade implements java.util.function.Supplier<%1$sIn> {\n" +
-          "  public static final %1$sMade INSTANCE = new %1$sMade();\n" +
-          "  public %1$sIn get() { return new %1$sIn(\"made\"); }\n}\n",
-        runtimeMapper(
-          true,
-          viaMapperOf("%1$sIn", "%1$sOut"),
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, via)",
-          "<%1$sSrc, %1$sTgt, %1$sIn>compute(%1$sTgt::a, new %1$sMade())"
-        )
+        "#0(x=0, y=0)",
+        null,
+        null
       ),
-      "#0(b=#1(v=\"p>\"), a=#2(v=\"made\"))",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a lenient bridge renaming a property onto the target of a property left under its own name",
-      true,
-      List.of(
-        sampled("%1$sSrc", "Integer n, String label", "new %1$sSrc(7, \"own\")"),
-        typedField(true, "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, %1$sFn.class)"),
-        sampled("%1$sTgt", "String label", "new %1$sTgt(\"#5\")"),
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, fn::forward)"
-        )
-      ),
-      "#0(label=\"#7\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a nested pair whose own bridge renames and transforms a property, below a pair with no rows",
-      false,
-      List.of(
-        "@io.github.eschizoid.telescope.annotations.Bridge(%1$sTgt.class)\n" +
-          sampled("%1$sSrc", "%1$sIn in", "new %1$sSrc(new %1$sIn(7))"),
-        sampled("%1$sTgt", "%1$sOut in", "new %1$sTgt(new %1$sOut(\"#5\"))"),
-        "public record %1$sIn(Integer n) {}\n",
-        fieldBridge("%1$sIn", "%1$sOut", "to(%1$sIn::n, %1$sOut::label, %1$sFn.class)"),
-        "public record %1$sOut(String label) {}\n",
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        "public class %1$sRuntime {\n" +
-          "  public static Object mapper() {\n" +
-          "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class);\n  }\n}\n"
-      ),
-      "#0(in=#1(label=\"#7\"))",
-      "#0(in=#1(n=5))",
-      "#0(in=#1(n=5))"
-    ),
-    new VariableTransform(
-      "a forward-only fan-out into a renamed target and the property's namesake",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+      new VariableTransform(
+        "a fan-out through a via row giving a wider type, into a record",
+        true,
+        List.of(
+          "public record %1$sIn(String v) {}\n",
+          "public record %1$sOut(String v) {}\n",
+          "public class %1$sVia {\n" +
+            "  public static Object forward(final %1$sIn i) { return new %1$sOut(i.v() + \">\"); }\n" +
+            "  public static %1$sIn backward(final %1$sOut o) { return new %1$sIn(o.v() + \"<\"); }\n}\n",
+          sampled("%1$sSrc", "%1$sIn a", "new %1$sSrc(new %1$sIn(\"p\"))"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, %1$sVia.class)",
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, %1$sVia.class)"
+          ),
+          sampled("%1$sTgt", "%1$sOut x, %1$sOut y", "new %1$sTgt(new %1$sOut(\"q\"), new %1$sOut(\"r\"))"),
+          // The runtime's mapper is typed by the classes it converts, so it narrows the
+          // result the
+          // bridge writes after a check of its class.
+          runtimeMapper(
+            true,
+            "    final io.github.eschizoid.telescope.conversion.Mapper via =" +
+              " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+              "      (%1$sIn i) -> (%1$sOut) %1$sVia.forward(i), (%1$sOut o) -> %1$sVia.backward(o)," +
+              " %1$sIn.class, %1$sOut.class, java.util.Map.of());\n",
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, via)",
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, via)"
+          )
         ),
-        sampled("%1$sTgt", "String label, String n", "new %1$sTgt(\"q\", \"r\")"),
-        runtimeMapper(
-          true,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
-        )
+        "#0(x=#1(v=\"p>\"), y=#2(v=\"p>\"))",
+        null,
+        null
       ),
-      "#0(label=\"x\", n=\"x\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "the same forward-only fan-out with its rows given the other way round",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
+      new VariableTransform(
+        "a fan-out of a null through a via row returning a primitive, into a bean's primitive properties",
+        true,
+        List.of(
+          "public class %1$sVia {\n" +
+            "  public static int forward(final Integer i) { return i + 1; }\n" +
+            "  public static Integer backward(final int o) { return o - 1; }\n}\n",
+          sampled("%1$sSrc", "Integer a", "new %1$sSrc(null)"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getX, %1$sVia.class)",
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getY, %1$sVia.class)"
+          ),
+          "public class %1$sTgt {\n" +
+            "  private int x;\n" +
+            "  private int y;\n" +
+            "  public %1$sTgt() {}\n" +
+            "  public int getX() { return x; }\n" +
+            "  public void setX(final int v) { this.x = v; }\n" +
+            "  public int getY() { return y; }\n" +
+            "  public void setY(final int v) { this.y = v; }\n}\n",
+          runtimeMapper(
+            true,
+            viaMapperOf("Integer", "Integer"),
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getY, via)",
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::getX, via)"
+          )
         ),
-        sampled("%1$sTgt", "String label, String n", "new %1$sTgt(\"q\", \"r\")"),
-        runtimeMapper(
-          true,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
-        )
+        "#0(x=0, y=0)",
+        null,
+        null
       ),
-      "#0(label=\"x\", n=\"x\")",
-      null,
-      null
-    ),
-    new VariableTransform(
-      "a forward-only fan-out into two renamed targets",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
-        typedField(
-          true,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+      new VariableTransform(
+        "a renamed property through a transform beside a value computed into the property of its own name",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"7\")"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, String, String>toOneWay(%1$sSrc::n, %1$sTgt::label, %1$sFn.INSTANCE::forward)",
+            "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::n, %1$sMade.INSTANCE)"
+          ),
+          sampled("%1$sTgt", "String label, String n", "new %1$sTgt(\"#5\", \"q\")"),
+          transformFn("String", "String", "\"#\" + a", "b"),
+          MADE,
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, String, String>toOneWay(%1$sSrc::n, %1$sTgt::label, fn::forward)",
+            "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::n, new %1$sMade())"
+          )
         ),
-        sampled("%1$sTgt", "String a, String b", "new %1$sTgt(\"q\", \"r\")"),
-        runtimeMapper(
-          true,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
-        )
+        "#0(label=\"#7\", n=\"made\")",
+        null,
+        null
       ),
-      "#0(a=\"x\", b=\"x\")",
-      null,
-      null
-    )
-  );
+      new VariableTransform(
+        "a renamed property through a via row beside a value computed into the property of its own name",
+        true,
+        List.of(
+          "public record %1$sIn(String v) {}\n",
+          "public record %1$sOut(String v) {}\n",
+          VIA_IN_OUT,
+          sampled("%1$sSrc", "%1$sIn a", "new %1$sSrc(new %1$sIn(\"p\"))"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, %1$sVia.class)",
+            "<%1$sSrc, %1$sTgt, %1$sIn>compute(%1$sTgt::a, %1$sMade.INSTANCE)"
+          ),
+          sampled("%1$sTgt", "%1$sOut b, %1$sIn a", "new %1$sTgt(new %1$sOut(\"q\"), new %1$sIn(\"r\"))"),
+          "public class %1$sMade implements java.util.function.Supplier<%1$sIn> {\n" +
+            "  public static final %1$sMade INSTANCE = new %1$sMade();\n" +
+            "  public %1$sIn get() { return new %1$sIn(\"made\"); }\n}\n",
+          runtimeMapper(
+            true,
+            viaMapperOf("%1$sIn", "%1$sOut"),
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, via)",
+            "<%1$sSrc, %1$sTgt, %1$sIn>compute(%1$sTgt::a, new %1$sMade())"
+          )
+        ),
+        "#0(b=#1(v=\"p>\"), a=#2(v=\"made\"))",
+        null,
+        null
+      ),
+      new VariableTransform(
+        "a lenient bridge renaming a property onto the target of a property left under its own name",
+        true,
+        List.of(
+          sampled("%1$sSrc", "Integer n, String label", "new %1$sSrc(7, \"own\")"),
+          typedField(true, "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, %1$sFn.class)"),
+          sampled("%1$sTgt", "String label", "new %1$sTgt(\"#5\")"),
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          runtimeMapper(
+            true,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, String>toOneWay(%1$sSrc::n, %1$sTgt::label, fn::forward)"
+          )
+        ),
+        "#0(label=\"#7\")",
+        null,
+        null
+      ),
+      new VariableTransform(
+        "a nested pair whose own bridge renames and transforms a property, below a pair with no rows",
+        false,
+        List.of(
+          "@io.github.eschizoid.telescope.annotations.Bridge(%1$sTgt.class)\n" +
+            sampled("%1$sSrc", "%1$sIn in", "new %1$sSrc(new %1$sIn(7))"),
+          sampled("%1$sTgt", "%1$sOut in", "new %1$sTgt(new %1$sOut(\"#5\"))"),
+          "public record %1$sIn(Integer n) {}\n",
+          fieldBridge("%1$sIn", "%1$sOut", "to(%1$sIn::n, %1$sOut::label, %1$sFn.class)"),
+          "public record %1$sOut(String label) {}\n",
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          "public class %1$sRuntime {\n" +
+            "  public static Object mapper() {\n" +
+            "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class);\n  }\n}\n"
+        ),
+        "#0(in=#1(label=\"#7\"))",
+        "#0(in=#1(n=5))",
+        "#0(in=#1(n=5))"
+      ),
+      new VariableTransform(
+        "a forward-only fan-out into a renamed target and the property's namesake",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          ),
+          sampled("%1$sTgt", "String label, String n", "new %1$sTgt(\"q\", \"r\")"),
+          runtimeMapper(
+            true,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
+          )
+        ),
+        "#0(label=\"x\", n=\"x\")",
+        null,
+        null
+      ),
+      new VariableTransform(
+        "the same forward-only fan-out with its rows given the other way round",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
+          ),
+          sampled("%1$sTgt", "String label, String n", "new %1$sTgt(\"q\", \"r\")"),
+          runtimeMapper(
+            true,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          )
+        ),
+        "#0(label=\"x\", n=\"x\")",
+        null,
+        null
+      ),
+      new VariableTransform(
+        "a forward-only fan-out into two renamed targets",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+          ),
+          sampled("%1$sTgt", "String a, String b", "new %1$sTgt(\"q\", \"r\")"),
+          runtimeMapper(
+            true,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
+          )
+        ),
+        "#0(a=\"x\", b=\"x\")",
+        null,
+        null
+      )
+    );
+  }
 
   @Test
   @DisplayName("a property both renamed and converted by its own conversion converts the same way on both paths")
@@ -11683,447 +11760,455 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> NESTED_SOURCE_PATHS = List.of(
-    new NestedPath(
-      "a record path of two steps into renamed targets, both ways",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::label)", "to(" + TWO_STEP_AGE + ", %1$sTgt::years)"),
-        sampled("%1$sTgt", "String label, int years, int qty", "new %1$sTgt(\"m\", 7, 1)"),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + TWO_STEP_NAME + ", %1$sTgt::label)",
-          "to(" + TWO_STEP_AGE + ", %1$sTgt::years)"
-        )
-      ),
-      "#0(label=\"n\", years=4, qty=3)",
-      "#0(customer=#1(name=\"m\", age=7), qty=1)",
-      "#0(customer=#1(name=\"m\", age=7), qty=1)"
-    ),
-    new NestedPath(
-      "a record path of two steps through a null object, written back as null",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(null, 3)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::label)"),
-        sampled("%1$sTgt", "String label, int qty", "new %1$sTgt(null, 1)"),
-        runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::label)")
-      ),
-      "#0(label=null, qty=3)",
-      "#0(customer=null, qty=1)",
-      "#0(customer=null, qty=1)"
-    ),
-    new NestedPath(
-      "a record path of two steps through a null object, built backward for a value",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(null, 3)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::label)"),
-        sampled("%1$sTgt", "String label, int qty", "new %1$sTgt(\"m\", 1)"),
-        runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::label)")
-      ),
-      "#0(label=null, qty=3)",
-      "#0(customer=#1(name=\"m\", age=0), qty=1)",
-      "#0(customer=#1(name=\"m\", age=0), qty=1)"
-    ),
-    new NestedPath(
-      "a record path of three steps",
-      false,
-      threeSteps("new %1$sSrc(new %1$sOuter(new %1$sInner(\"P\", 75), \"L\"), 3)", "new %1$sTgt(\"R\", 5, 1)"),
-      "#0(city=\"P\", zip=75, qty=3)",
-      "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)",
-      "#0(customer=#1(address=#2(city=\"R\", zip=5), label=\"L\"), qty=1)"
-    ),
-    new NestedPath(
-      "a record path of three steps, null at its first object",
-      false,
-      threeSteps("new %1$sSrc(null, 3)", "new %1$sTgt(\"R\", 5, 1)"),
-      "#0(city=null, zip=0, qty=3)",
-      "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)",
-      "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)"
-    ),
-    new NestedPath(
-      "a record path of three steps, null at its second object",
-      false,
-      threeSteps("new %1$sSrc(new %1$sOuter(null, \"L\"), 3)", "new %1$sTgt(null, 5, 1)"),
-      "#0(city=null, zip=0, qty=3)",
-      "#0(customer=#1(address=#2(city=null, zip=5), label=null), qty=1)",
-      "#0(customer=#1(address=#2(city=null, zip=5), label=\"L\"), qty=1)"
-    ),
-    new NestedPath(
-      "a record path of three steps to a reference, null at its second object and written back as null",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sOuter customer, int qty", "new %1$sSrc(new %1$sOuter(null, \"L\"), 3)"),
-        OUTER_INNER,
-        INNER,
-        typedField(false, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)"),
-        sampled("%1$sTgt", "String city, int qty", "new %1$sTgt(null, 1)"),
-        runtimeMapper(false, "", "to(" + THREE_STEP_CITY + ", %1$sTgt::city)")
-      ),
-      "#0(city=null, qty=3)",
-      "#0(customer=null, qty=1)",
-      "#0(customer=#1(address=null, label=\"L\"), qty=1)"
-    ),
-    new NestedPath(
-      "a wrapper leaf into a primitive target and a primitive leaf into a wrapper target",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid m", "new %1$sSrc(null)"),
-        "public record %1$sMid(Integer a, int b) {}\n",
-        typedField(
-          false,
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::a") + ", %1$sTgt::a)",
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::b") + ", %1$sTgt::b)"
+  private static final List<NestedPath> NESTED_SOURCE_PATHS = nestedSourcePaths();
+
+  /**
+   * {@link #NESTED_SOURCE_PATHS}, built here so the class initializer stays small enough to
+   * instrument.
+   */
+  private static List<NestedPath> nestedSourcePaths() {
+    return List.of(
+      new NestedPath(
+        "a record path of two steps into renamed targets, both ways",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::label)", "to(" + TWO_STEP_AGE + ", %1$sTgt::years)"),
+          sampled("%1$sTgt", "String label, int years, int qty", "new %1$sTgt(\"m\", 7, 1)"),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + TWO_STEP_NAME + ", %1$sTgt::label)",
+            "to(" + TWO_STEP_AGE + ", %1$sTgt::years)"
+          )
         ),
-        sampled("%1$sTgt", "int a, Integer b", "new %1$sTgt(5, null)"),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::a") + ", %1$sTgt::a)",
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::b") + ", %1$sTgt::b)"
-        )
+        "#0(label=\"n\", years=4, qty=3)",
+        "#0(customer=#1(name=\"m\", age=7), qty=1)",
+        "#0(customer=#1(name=\"m\", age=7), qty=1)"
       ),
-      "#0(a=0, b=null)",
-      "#0(m=#1(a=5, b=0))",
-      "#0(m=#1(a=5, b=0))"
-    ),
-    new NestedPath(
-      "a forward-only record path of three steps written into two targets",
-      true,
-      List.of(
-        sampled("%1$sSrc", "%1$sOuter customer", "new %1$sSrc(new %1$sOuter(new %1$sInner(\"P\", 1), \"L\"))"),
-        OUTER_INNER,
-        INNER,
-        typedField(true, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)", "to(" + THREE_STEP_CITY + ", %1$sTgt::town)"),
-        sampled("%1$sTgt", "String city, String town", "new %1$sTgt(\"q\", \"r\")"),
-        runtimeMapper(
-          true,
-          "",
-          "to(" + THREE_STEP_CITY + ", %1$sTgt::city)",
-          "to(" + THREE_STEP_CITY + ", %1$sTgt::town)"
-        )
-      ),
-      "#0(city=\"P\", town=\"P\")",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a forward-only record path of three steps, null at its first object",
-      true,
-      List.of(
-        sampled("%1$sSrc", "%1$sOuter customer, int qty", "new %1$sSrc(null, 3)"),
-        OUTER_INNER,
-        INNER,
-        typedField(true, "to(" + THREE_STEP_ZIP + ", %1$sTgt::zip)"),
-        sampled("%1$sTgt", "int zip, int qty", "new %1$sTgt(1, 1)"),
-        runtimeMapper(true, "", "to(" + THREE_STEP_ZIP + ", %1$sTgt::zip)")
-      ),
-      "#0(zip=0, qty=3)",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a bean path of two steps through setters, a null object leaving a primitive setter unwritten",
-      false,
-      List.of(
-        sampledBean("%1$sSrc", "final var s = new %1$sSrc(); s.setTotal(2); return s;", "%1$sLine line", "int total"),
-        sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count"),
-        typedField(
-          false,
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)",
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
+      new NestedPath(
+        "a record path of two steps through a null object, written back as null",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(null, 3)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::label)"),
+          sampled("%1$sTgt", "String label, int qty", "new %1$sTgt(null, 1)"),
+          runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::label)")
         ),
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setCount(5); t.setSku(\"s\"); t.setTotal(1); return t;",
-          "int count = 99",
-          "String sku",
-          "int total"
-        ),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)",
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
-        )
+        "#0(label=null, qty=3)",
+        "#0(customer=null, qty=1)",
+        "#0(customer=null, qty=1)"
       ),
-      "#0(count=99, sku=null, total=2)",
-      "#0(line=#1(count=5, sku=\"s\"), total=1)",
-      "#0(line=#1(count=5, sku=\"s\"), total=1)"
-    ),
-    new NestedPath(
-      "a bean path of two steps through setters, every object present",
-      false,
-      List.of(
-        sampledBean(
-          "%1$sSrc",
-          "final var l = new %1$sLine(); l.setSku(\"a\"); l.setCount(3); final var s = new %1$sSrc();" +
-            " s.setLine(l); s.setTotal(2); return s;",
-          "%1$sLine line",
-          "int total"
+      new NestedPath(
+        "a record path of two steps through a null object, built backward for a value",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(null, 3)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::label)"),
+          sampled("%1$sTgt", "String label, int qty", "new %1$sTgt(\"m\", 1)"),
+          runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::label)")
         ),
-        sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count"),
-        typedField(
-          false,
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)"
+        "#0(label=null, qty=3)",
+        "#0(customer=#1(name=\"m\", age=0), qty=1)",
+        "#0(customer=#1(name=\"m\", age=0), qty=1)"
+      ),
+      new NestedPath(
+        "a record path of three steps",
+        false,
+        threeSteps("new %1$sSrc(new %1$sOuter(new %1$sInner(\"P\", 75), \"L\"), 3)", "new %1$sTgt(\"R\", 5, 1)"),
+        "#0(city=\"P\", zip=75, qty=3)",
+        "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)",
+        "#0(customer=#1(address=#2(city=\"R\", zip=5), label=\"L\"), qty=1)"
+      ),
+      new NestedPath(
+        "a record path of three steps, null at its first object",
+        false,
+        threeSteps("new %1$sSrc(null, 3)", "new %1$sTgt(\"R\", 5, 1)"),
+        "#0(city=null, zip=0, qty=3)",
+        "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)",
+        "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)"
+      ),
+      new NestedPath(
+        "a record path of three steps, null at its second object",
+        false,
+        threeSteps("new %1$sSrc(new %1$sOuter(null, \"L\"), 3)", "new %1$sTgt(null, 5, 1)"),
+        "#0(city=null, zip=0, qty=3)",
+        "#0(customer=#1(address=#2(city=null, zip=5), label=null), qty=1)",
+        "#0(customer=#1(address=#2(city=null, zip=5), label=\"L\"), qty=1)"
+      ),
+      new NestedPath(
+        "a record path of three steps to a reference, null at its second object and written back as null",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sOuter customer, int qty", "new %1$sSrc(new %1$sOuter(null, \"L\"), 3)"),
+          OUTER_INNER,
+          INNER,
+          typedField(false, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)"),
+          sampled("%1$sTgt", "String city, int qty", "new %1$sTgt(null, 1)"),
+          runtimeMapper(false, "", "to(" + THREE_STEP_CITY + ", %1$sTgt::city)")
         ),
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setCount(5); t.setTotal(1); return t;",
-          "int count = 99",
-          "int total"
+        "#0(city=null, qty=3)",
+        "#0(customer=null, qty=1)",
+        "#0(customer=#1(address=null, label=\"L\"), qty=1)"
+      ),
+      new NestedPath(
+        "a wrapper leaf into a primitive target and a primitive leaf into a wrapper target",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid m", "new %1$sSrc(null)"),
+          "public record %1$sMid(Integer a, int b) {}\n",
+          typedField(
+            false,
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::a") + ", %1$sTgt::a)",
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::b") + ", %1$sTgt::b)"
+          ),
+          sampled("%1$sTgt", "int a, Integer b", "new %1$sTgt(5, null)"),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::a") + ", %1$sTgt::a)",
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::m", "%1$sMid::b") + ", %1$sTgt::b)"
+          )
         ),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)"
-        )
+        "#0(a=0, b=null)",
+        "#0(m=#1(a=5, b=0))",
+        "#0(m=#1(a=5, b=0))"
       ),
-      "#0(count=3, total=2)",
-      "#0(line=#1(count=5, sku=null), total=1)",
-      "#0(line=#1(count=5, sku=\"a\"), total=1)"
-    ),
-    new NestedPath(
-      "a bean path of two steps through setters, building an object whose other primitive setter is left unwritten",
-      false,
-      List.of(
-        sampledBean("%1$sSrc", "return new %1$sSrc();", "%1$sLine line", "int total"),
-        sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
-        typedField(
-          false,
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
+      new NestedPath(
+        "a forward-only record path of three steps written into two targets",
+        true,
+        List.of(
+          sampled("%1$sSrc", "%1$sOuter customer", "new %1$sSrc(new %1$sOuter(new %1$sInner(\"P\", 1), \"L\"))"),
+          OUTER_INNER,
+          INNER,
+          typedField(true, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)", "to(" + THREE_STEP_CITY + ", %1$sTgt::town)"),
+          sampled("%1$sTgt", "String city, String town", "new %1$sTgt(\"q\", \"r\")"),
+          runtimeMapper(
+            true,
+            "",
+            "to(" + THREE_STEP_CITY + ", %1$sTgt::city)",
+            "to(" + THREE_STEP_CITY + ", %1$sTgt::town)"
+          )
         ),
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setSku(\"s\"); t.setTotal(1); return t;",
-          "String sku",
-          "int total"
+        "#0(city=\"P\", town=\"P\")",
+        null,
+        null
+      ),
+      new NestedPath(
+        "a forward-only record path of three steps, null at its first object",
+        true,
+        List.of(
+          sampled("%1$sSrc", "%1$sOuter customer, int qty", "new %1$sSrc(null, 3)"),
+          OUTER_INNER,
+          INNER,
+          typedField(true, "to(" + THREE_STEP_ZIP + ", %1$sTgt::zip)"),
+          sampled("%1$sTgt", "int zip, int qty", "new %1$sTgt(1, 1)"),
+          runtimeMapper(true, "", "to(" + THREE_STEP_ZIP + ", %1$sTgt::zip)")
         ),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
-        )
+        "#0(zip=0, qty=3)",
+        null,
+        null
       ),
-      "#0(sku=null, total=0)",
-      "#0(line=#1(count=4, sku=\"s\"), total=1)",
-      "#0(line=#1(count=4, sku=\"s\"), total=1)"
-    ),
-    new NestedPath(
-      "a record path of two steps through a bean built by its builder",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sBox box, int qty", "new %1$sSrc(null, 3)"),
-        "public class %1$sBox {\n" +
-          "  private final String s;\n  private final int n;\n" +
-          "  private %1$sBox(final String s, final int n) { this.s = s; this.n = n; }\n" +
-          "  public String getS() { return s; }\n  public int getN() { return n; }\n" +
-          "  public static Builder builder() { return new Builder(); }\n" +
-          "  public static final class Builder {\n" +
-          "    private String s;\n    private int n = 6;\n" +
-          "    public Builder s(final String v) { s = v; return this; }\n" +
-          "    public Builder n(final int v) { n = v; return this; }\n" +
-          "    public %1$sBox build() { return new %1$sBox(s, n); }\n  }\n}\n",
-        typedField(false, "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)"),
-        sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
-        runtimeMapper(false, "", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)")
-      ),
-      "#0(s=null, qty=3)",
-      "#0(box=#1(n=0, s=\"x\"), qty=1)",
-      "#0(box=#1(n=0, s=\"x\"), qty=1)"
-    ),
-    new NestedPath(
-      "a record path through a property a generic record declares with its type variable",
-      false,
-      List.of(
-        sampled(
-          "%1$sSrc",
-          "%1$sBox<%1$sCust> box, int qty",
-          "new %1$sSrc(new %1$sBox<>(new %1$sCust(\"P\", 1), \"t\"), 3)"
+      new NestedPath(
+        "a bean path of two steps through setters, a null object leaving a primitive setter unwritten",
+        false,
+        List.of(
+          sampledBean("%1$sSrc", "final var s = new %1$sSrc(); s.setTotal(2); return s;", "%1$sLine line", "int total"),
+          sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count"),
+          typedField(
+            false,
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)",
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
+          ),
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setCount(5); t.setSku(\"s\"); t.setTotal(1); return t;",
+            "int count = 99",
+            "String sku",
+            "int total"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)",
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
+          )
         ),
-        GENERIC_BOX,
-        GENERIC_CUST,
-        typedField(
-          false,
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::value", "%1$sCust::city") + ", %1$sTgt::city)"
+        "#0(count=99, sku=null, total=2)",
+        "#0(line=#1(count=5, sku=\"s\"), total=1)",
+        "#0(line=#1(count=5, sku=\"s\"), total=1)"
+      ),
+      new NestedPath(
+        "a bean path of two steps through setters, every object present",
+        false,
+        List.of(
+          sampledBean(
+            "%1$sSrc",
+            "final var l = new %1$sLine(); l.setSku(\"a\"); l.setCount(3); final var s = new %1$sSrc();" +
+              " s.setLine(l); s.setTotal(2); return s;",
+            "%1$sLine line",
+            "int total"
+          ),
+          sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count"),
+          typedField(
+            false,
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)"
+          ),
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setCount(5); t.setTotal(1); return t;",
+            "int count = 99",
+            "int total"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getCount") + ", %1$sTgt::getCount)"
+          )
         ),
-        sampled("%1$sTgt", "String city, int qty", "new %1$sTgt(\"R\", 1)"),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::value", "%1$sCust::city") + ", %1$sTgt::city)"
-        )
+        "#0(count=3, total=2)",
+        "#0(line=#1(count=5, sku=null), total=1)",
+        "#0(line=#1(count=5, sku=\"a\"), total=1)"
       ),
-      "#0(city=\"P\", qty=3)",
-      "#0(box=#1(value=#2(city=\"R\", zip=0), tag=null), qty=1)",
-      "#0(box=#1(value=#2(city=\"R\", zip=1), tag=\"t\"), qty=1)"
-    ),
-    new NestedPath(
-      "a record path through a generic record held in another, each read through its type argument",
-      false,
-      List.of(
-        sampled(
-          "%1$sSrc",
-          "String id, %1$sOuter<%1$sCust> outer",
-          "new %1$sSrc(\"i\", new %1$sOuter<>(new %1$sInner<>(new %1$sCust(\"P\", 1), \"k\"), \"o\"))"
+      new NestedPath(
+        "a bean path of two steps through setters, building an object whose other primitive setter is left unwritten",
+        false,
+        List.of(
+          sampledBean("%1$sSrc", "return new %1$sSrc();", "%1$sLine line", "int total"),
+          sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
+          typedField(
+            false,
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
+          ),
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setSku(\"s\"); t.setTotal(1); return t;",
+            "String sku",
+            "int total"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + pathOf("ofBean", "%1$sSrc", "%1$sSrc::getLine", "%1$sLine::getSku") + ", %1$sTgt::getSku)"
+          )
         ),
-        NESTED_OUTER,
-        NESTED_INNER,
-        GENERIC_CUST,
-        typedField(false, "to(" + NESTED_GENERIC_PATH + ", %1$sTgt::city)"),
-        sampled("%1$sTgt", "String id, String city", "new %1$sTgt(\"j\", \"R\")"),
-        runtimeMapper(false, "", "to(" + NESTED_GENERIC_PATH + ", %1$sTgt::city)")
+        "#0(sku=null, total=0)",
+        "#0(line=#1(count=4, sku=\"s\"), total=1)",
+        "#0(line=#1(count=4, sku=\"s\"), total=1)"
       ),
-      "#0(id=\"i\", city=\"P\")",
-      "#0(id=\"j\", outer=#1(inner=#2(value=#3(city=\"R\", zip=0), k=null), o=null))",
-      "#0(id=\"j\", outer=#1(inner=#2(value=#3(city=\"R\", zip=1), k=\"k\"), o=\"o\"))"
-    ),
-    new NestedPath(
-      "a bean path through a property a superclass declares with a variable the subclass fixes",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String id, %1$sSub sub", "new %1$sSrc(\"i\", %1$sSub.of(new %1$sCust(\"P\", 1)))"),
-        GENERIC_BASE,
-        FIXED_SUB,
-        GENERIC_CUST,
-        typedField(false, "to(" + INHERITED_PATH + ", %1$sTgt::city)"),
-        sampled("%1$sTgt", "String id, String city", "new %1$sTgt(\"j\", \"R\")"),
-        runtimeMapper(false, "", "to(" + INHERITED_PATH + ", %1$sTgt::city)")
-      ),
-      "#0(id=\"i\", city=\"P\")",
-      "#0(id=\"j\", sub=#1(value=#2(city=\"R\", zip=0)))",
-      "#0(id=\"j\", sub=#1(value=#2(city=\"R\", zip=1)))"
-    ),
-    new NestedPath(
-      "a bean path through an object built by its name-matched constructor",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sPair pair, int qty", "new %1$sSrc(new %1$sPair(\"a\", 4), 3)"),
-        "public class %1$sPair {\n" +
-          "  private final String s;\n  private final int n;\n" +
-          "  public %1$sPair(final String s, final int n) { this.s = s; this.n = n; }\n" +
-          "  public String getS() { return s; }\n  public int getN() { return n; }\n}\n",
-        typedField(false, "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::pair", "%1$sPair::getS") + ", %1$sTgt::s)"),
-        sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
-        runtimeMapper(false, "", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::pair", "%1$sPair::getS") + ", %1$sTgt::s)")
-      ),
-      "#0(s=\"a\", qty=3)",
-      "#0(pair=#1(n=0, s=\"x\"), qty=1)",
-      "#0(pair=#1(n=4, s=\"x\"), qty=1)"
-    ),
-    new NestedPath(
-      "a record path of four steps, null at its third object",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sL1 a, int qty", "new %1$sSrc(new %1$sL1(new %1$sL2(null, \"M\"), 9), 3)"),
-        "public record %1$sL1(%1$sL2 b, int k) {}\n",
-        "public record %1$sL2(%1$sL3 c, String m) {}\n",
-        "public record %1$sL3(String d, int e) {}\n",
-        typedField(
-          false,
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::a", "%1$sL1::b", "%1$sL2::c", "%1$sL3::d") + ", %1$sTgt::d)"
+      new NestedPath(
+        "a record path of two steps through a bean built by its builder",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sBox box, int qty", "new %1$sSrc(null, 3)"),
+          "public class %1$sBox {\n" +
+            "  private final String s;\n  private final int n;\n" +
+            "  private %1$sBox(final String s, final int n) { this.s = s; this.n = n; }\n" +
+            "  public String getS() { return s; }\n  public int getN() { return n; }\n" +
+            "  public static Builder builder() { return new Builder(); }\n" +
+            "  public static final class Builder {\n" +
+            "    private String s;\n    private int n = 6;\n" +
+            "    public Builder s(final String v) { s = v; return this; }\n" +
+            "    public Builder n(final int v) { n = v; return this; }\n" +
+            "    public %1$sBox build() { return new %1$sBox(s, n); }\n  }\n}\n",
+          typedField(false, "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)"),
+          sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
+          runtimeMapper(false, "", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)")
         ),
-        sampled("%1$sTgt", "String d, int qty", "new %1$sTgt(\"X\", 1)"),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::a", "%1$sL1::b", "%1$sL2::c", "%1$sL3::d") + ", %1$sTgt::d)"
-        )
+        "#0(s=null, qty=3)",
+        "#0(box=#1(n=0, s=\"x\"), qty=1)",
+        "#0(box=#1(n=0, s=\"x\"), qty=1)"
       ),
-      "#0(d=null, qty=3)",
-      "#0(a=#1(b=#2(c=#3(d=\"X\", e=0), m=null), k=0), qty=1)",
-      "#0(a=#1(b=#2(c=#3(d=\"X\", e=0), m=\"M\"), k=9), qty=1)"
-    ),
-    new NestedPath(
-      "a record path through a bean a writeBean hint builds through its setters",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sInter box, int qty", "new %1$sSrc(null, 3)"),
-        INTER,
-        plainField(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
-          SETTERS_FOR_INTER
+      new NestedPath(
+        "a record path through a property a generic record declares with its type variable",
+        false,
+        List.of(
+          sampled(
+            "%1$sSrc",
+            "%1$sBox<%1$sCust> box, int qty",
+            "new %1$sSrc(new %1$sBox<>(new %1$sCust(\"P\", 1), \"t\"), 3)"
+          ),
+          GENERIC_BOX,
+          GENERIC_CUST,
+          typedField(
+            false,
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::value", "%1$sCust::city") + ", %1$sTgt::city)"
+          ),
+          sampled("%1$sTgt", "String city, int qty", "new %1$sTgt(\"R\", 1)"),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::value", "%1$sCust::city") + ", %1$sTgt::city)"
+          )
         ),
-        sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
-        plainRuntime(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
-          SETTERS_FOR_INTER
-        )
+        "#0(city=\"P\", qty=3)",
+        "#0(box=#1(value=#2(city=\"R\", zip=0), tag=null), qty=1)",
+        "#0(box=#1(value=#2(city=\"R\", zip=1), tag=\"t\"), qty=1)"
       ),
-      "#0(s=null, qty=3)",
-      "#0(box=#1(n=7, s=\"x\"), qty=1)",
-      "#0(box=#1(n=7, s=\"x\"), qty=1)"
-    ),
-    new NestedPath(
-      "a record path through a bean a writeBeans default builds through its setters",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sInter box, int qty", "new %1$sSrc(null, 3)"),
-        INTER,
-        plainField(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
-          SETTERS_FOR_EVERY_BEAN
+      new NestedPath(
+        "a record path through a generic record held in another, each read through its type argument",
+        false,
+        List.of(
+          sampled(
+            "%1$sSrc",
+            "String id, %1$sOuter<%1$sCust> outer",
+            "new %1$sSrc(\"i\", new %1$sOuter<>(new %1$sInner<>(new %1$sCust(\"P\", 1), \"k\"), \"o\"))"
+          ),
+          NESTED_OUTER,
+          NESTED_INNER,
+          GENERIC_CUST,
+          typedField(false, "to(" + NESTED_GENERIC_PATH + ", %1$sTgt::city)"),
+          sampled("%1$sTgt", "String id, String city", "new %1$sTgt(\"j\", \"R\")"),
+          runtimeMapper(false, "", "to(" + NESTED_GENERIC_PATH + ", %1$sTgt::city)")
         ),
-        sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
-        plainRuntime(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
-          SETTERS_FOR_EVERY_BEAN
-        )
+        "#0(id=\"i\", city=\"P\")",
+        "#0(id=\"j\", outer=#1(inner=#2(value=#3(city=\"R\", zip=0), k=null), o=null))",
+        "#0(id=\"j\", outer=#1(inner=#2(value=#3(city=\"R\", zip=1), k=\"k\"), o=\"o\"))"
       ),
-      "#0(s=null, qty=3)",
-      "#0(box=#1(n=7, s=\"x\"), qty=1)",
-      "#0(box=#1(n=7, s=\"x\"), qty=1)"
-    ),
-    new NestedPath(
-      "a record path through a setters bean whose no-argument constructor only its own package calls",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String id, %1$sPp c", "new %1$sSrc(\"i\", %1$sPp.of(\"P\"))"),
-        "public class %1$sPp {\n" +
-          "  private String city;\n  %1$sPp() {}\n" +
-          "  public String getCity() { return city; }\n  public void setCity(final String v) { city = v; }\n" +
-          "  public static %1$sPp of(final String c) { final var p = new %1$sPp(); p.city = c; return p; }\n}\n",
-        plainField(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sPp::getCity") + ", %1$sTgt::city)",
-          SETTERS_FOR_EVERY_BEAN
+      new NestedPath(
+        "a bean path through a property a superclass declares with a variable the subclass fixes",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String id, %1$sSub sub", "new %1$sSrc(\"i\", %1$sSub.of(new %1$sCust(\"P\", 1)))"),
+          GENERIC_BASE,
+          FIXED_SUB,
+          GENERIC_CUST,
+          typedField(false, "to(" + INHERITED_PATH + ", %1$sTgt::city)"),
+          sampled("%1$sTgt", "String id, String city", "new %1$sTgt(\"j\", \"R\")"),
+          runtimeMapper(false, "", "to(" + INHERITED_PATH + ", %1$sTgt::city)")
         ),
-        sampled("%1$sTgt", "String id, String city", "new %1$sTgt(\"j\", \"R\")"),
-        plainRuntime(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sPp::getCity") + ", %1$sTgt::city)",
-          SETTERS_FOR_EVERY_BEAN
-        )
+        "#0(id=\"i\", city=\"P\")",
+        "#0(id=\"j\", sub=#1(value=#2(city=\"R\", zip=0)))",
+        "#0(id=\"j\", sub=#1(value=#2(city=\"R\", zip=1)))"
       ),
-      "#0(id=\"i\", city=\"P\")",
-      "#0(id=\"j\", c=#1(city=\"R\"))",
-      "#0(id=\"j\", c=#1(city=\"R\"))"
-    ),
-    new NestedPath(
-      "a record path through the same bean with no hint, built by its builder",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sInter box, int qty", "new %1$sSrc(null, 3)"),
-        INTER,
-        typedField(false, "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)"),
-        sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
-        runtimeMapper(false, "", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)")
+      new NestedPath(
+        "a bean path through an object built by its name-matched constructor",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sPair pair, int qty", "new %1$sSrc(new %1$sPair(\"a\", 4), 3)"),
+          "public class %1$sPair {\n" +
+            "  private final String s;\n  private final int n;\n" +
+            "  public %1$sPair(final String s, final int n) { this.s = s; this.n = n; }\n" +
+            "  public String getS() { return s; }\n  public int getN() { return n; }\n}\n",
+          typedField(false, "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::pair", "%1$sPair::getS") + ", %1$sTgt::s)"),
+          sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
+          runtimeMapper(false, "", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::pair", "%1$sPair::getS") + ", %1$sTgt::s)")
+        ),
+        "#0(s=\"a\", qty=3)",
+        "#0(pair=#1(n=0, s=\"x\"), qty=1)",
+        "#0(pair=#1(n=4, s=\"x\"), qty=1)"
       ),
-      "#0(s=null, qty=3)",
-      "#0(box=#1(n=0, s=\"x\"), qty=1)",
-      "#0(box=#1(n=0, s=\"x\"), qty=1)"
-    )
-  );
+      new NestedPath(
+        "a record path of four steps, null at its third object",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sL1 a, int qty", "new %1$sSrc(new %1$sL1(new %1$sL2(null, \"M\"), 9), 3)"),
+          "public record %1$sL1(%1$sL2 b, int k) {}\n",
+          "public record %1$sL2(%1$sL3 c, String m) {}\n",
+          "public record %1$sL3(String d, int e) {}\n",
+          typedField(
+            false,
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::a", "%1$sL1::b", "%1$sL2::c", "%1$sL3::d") + ", %1$sTgt::d)"
+          ),
+          sampled("%1$sTgt", "String d, int qty", "new %1$sTgt(\"X\", 1)"),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::a", "%1$sL1::b", "%1$sL2::c", "%1$sL3::d") + ", %1$sTgt::d)"
+          )
+        ),
+        "#0(d=null, qty=3)",
+        "#0(a=#1(b=#2(c=#3(d=\"X\", e=0), m=null), k=0), qty=1)",
+        "#0(a=#1(b=#2(c=#3(d=\"X\", e=0), m=\"M\"), k=9), qty=1)"
+      ),
+      new NestedPath(
+        "a record path through a bean a writeBean hint builds through its setters",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sInter box, int qty", "new %1$sSrc(null, 3)"),
+          INTER,
+          plainField(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
+            SETTERS_FOR_INTER
+          ),
+          sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
+          plainRuntime(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
+            SETTERS_FOR_INTER
+          )
+        ),
+        "#0(s=null, qty=3)",
+        "#0(box=#1(n=7, s=\"x\"), qty=1)",
+        "#0(box=#1(n=7, s=\"x\"), qty=1)"
+      ),
+      new NestedPath(
+        "a record path through a bean a writeBeans default builds through its setters",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sInter box, int qty", "new %1$sSrc(null, 3)"),
+          INTER,
+          plainField(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
+            SETTERS_FOR_EVERY_BEAN
+          ),
+          sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
+          plainRuntime(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)",
+            SETTERS_FOR_EVERY_BEAN
+          )
+        ),
+        "#0(s=null, qty=3)",
+        "#0(box=#1(n=7, s=\"x\"), qty=1)",
+        "#0(box=#1(n=7, s=\"x\"), qty=1)"
+      ),
+      new NestedPath(
+        "a record path through a setters bean whose no-argument constructor only its own package calls",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String id, %1$sPp c", "new %1$sSrc(\"i\", %1$sPp.of(\"P\"))"),
+          "public class %1$sPp {\n" +
+            "  private String city;\n  %1$sPp() {}\n" +
+            "  public String getCity() { return city; }\n  public void setCity(final String v) { city = v; }\n" +
+            "  public static %1$sPp of(final String c) { final var p = new %1$sPp(); p.city = c; return p; }\n}\n",
+          plainField(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sPp::getCity") + ", %1$sTgt::city)",
+            SETTERS_FOR_EVERY_BEAN
+          ),
+          sampled("%1$sTgt", "String id, String city", "new %1$sTgt(\"j\", \"R\")"),
+          plainRuntime(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sPp::getCity") + ", %1$sTgt::city)",
+            SETTERS_FOR_EVERY_BEAN
+          )
+        ),
+        "#0(id=\"i\", city=\"P\")",
+        "#0(id=\"j\", c=#1(city=\"R\"))",
+        "#0(id=\"j\", c=#1(city=\"R\"))"
+      ),
+      new NestedPath(
+        "a record path through the same bean with no hint, built by its builder",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sInter box, int qty", "new %1$sSrc(null, 3)"),
+          INTER,
+          typedField(false, "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)"),
+          sampled("%1$sTgt", "String s, int qty", "new %1$sTgt(\"x\", 1)"),
+          runtimeMapper(false, "", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sInter::getS") + ", %1$sTgt::s)")
+        ),
+        "#0(s=null, qty=3)",
+        "#0(box=#1(n=0, s=\"x\"), qty=1)",
+        "#0(box=#1(n=0, s=\"x\"), qty=1)"
+      )
+    );
+  }
 
   /**
    * {@code rows}, each written in full, on a {@code @Bridge} field of {@code %1$sSrc} to {@code
@@ -12178,292 +12263,300 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> NESTED_TARGET_PATHS = List.of(
-    new NestedPath(
-      "a record path of two steps written from two source properties, both ways",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String name, int age, int qty", "new %1$sSrc(\"n\", 4, 3)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "to(%1$sSrc::name, " + TO_NAME + ")", "to(%1$sSrc::age, " + TO_AGE + ")"),
-        sampled("%1$sTgt", "%1$sMid customer, int qty", "new %1$sTgt(new %1$sMid(\"m\", 7), 1)"),
-        runtimeMapper(false, "", "to(%1$sSrc::name, " + TO_NAME + ")", "to(%1$sSrc::age, " + TO_AGE + ")")
-      ),
-      "#0(customer=#1(name=\"n\", age=4), qty=3)",
-      "#0(name=\"m\", age=7, qty=1)",
-      "#0(name=\"m\", age=7, qty=1)"
-    ),
-    new NestedPath(
-      "a record path of two steps given a null value, which builds nothing",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String name, int qty", "new %1$sSrc(null, 3)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "to(%1$sSrc::name, " + TO_NAME + ")"),
-        sampled("%1$sTgt", "%1$sMid customer, int qty", "new %1$sTgt(null, 1)"),
-        runtimeMapper(false, "", "to(%1$sSrc::name, " + TO_NAME + ")")
-      ),
-      "#0(customer=null, qty=3)",
-      "#0(name=null, qty=1)",
-      "#0(name=null, qty=1)"
-    ),
-    new NestedPath(
-      "a record path of two steps building its object for a value",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String name, int qty", "new %1$sSrc(\"n\", 3)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "to(%1$sSrc::name, " + TO_NAME + ")"),
-        sampled("%1$sTgt", "%1$sMid customer, int qty", "new %1$sTgt(null, 1)"),
-        runtimeMapper(false, "", "to(%1$sSrc::name, " + TO_NAME + ")")
-      ),
-      "#0(customer=#1(name=\"n\", age=0), qty=3)",
-      "#0(name=null, qty=1)",
-      "#0(name=\"n\", qty=1)"
-    ),
-    new NestedPath(
-      "a record path of three steps",
-      false,
-      threeStepsDown("new %1$sSrc(\"P\", 75, 3)", "new %1$sTgt(new %1$sOuter(new %1$sInner(\"R\", 5), \"L\"), 1)"),
-      "#0(customer=#1(address=#2(city=\"P\", zip=75), label=null), qty=3)",
-      "#0(city=\"R\", zip=5, qty=1)",
-      "#0(city=\"R\", zip=5, qty=1)"
-    ),
-    new NestedPath(
-      "a record path of three steps read back through a null first object",
-      false,
-      threeStepsDown("new %1$sSrc(\"P\", 75, 3)", "new %1$sTgt(null, 1)"),
-      "#0(customer=#1(address=#2(city=\"P\", zip=75), label=null), qty=3)",
-      "#0(city=null, zip=0, qty=1)",
-      "#0(city=\"P\", zip=75, qty=1)"
-    ),
-    new NestedPath(
-      "a record path of three steps read back through a null second object",
-      false,
-      threeStepsDown("new %1$sSrc(null, 75, 3)", "new %1$sTgt(new %1$sOuter(null, \"L\"), 1)"),
-      "#0(customer=#1(address=#2(city=null, zip=75), label=null), qty=3)",
-      "#0(city=null, zip=0, qty=1)",
-      "#0(city=null, zip=75, qty=1)"
-    ),
-    new NestedPath(
-      "a wrapper source into a primitive leaf and a primitive source into a wrapper leaf",
-      false,
-      List.of(
-        sampled("%1$sSrc", "Integer a, int b", "new %1$sSrc(null, 2)"),
-        "public record %1$sMid(int a, Integer b) {}\n",
-        typedField(
-          false,
-          "to(%1$sSrc::a, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::a") + ")",
-          "to(%1$sSrc::b, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::b") + ")"
+  private static final List<NestedPath> NESTED_TARGET_PATHS = nestedTargetPaths();
+
+  /**
+   * {@link #NESTED_TARGET_PATHS}, built here so the class initializer stays small enough to
+   * instrument.
+   */
+  private static List<NestedPath> nestedTargetPaths() {
+    return List.of(
+      new NestedPath(
+        "a record path of two steps written from two source properties, both ways",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String name, int age, int qty", "new %1$sSrc(\"n\", 4, 3)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "to(%1$sSrc::name, " + TO_NAME + ")", "to(%1$sSrc::age, " + TO_AGE + ")"),
+          sampled("%1$sTgt", "%1$sMid customer, int qty", "new %1$sTgt(new %1$sMid(\"m\", 7), 1)"),
+          runtimeMapper(false, "", "to(%1$sSrc::name, " + TO_NAME + ")", "to(%1$sSrc::age, " + TO_AGE + ")")
         ),
-        sampled("%1$sTgt", "%1$sMid m", "new %1$sTgt(new %1$sMid(5, null))"),
-        runtimeMapper(
-          false,
-          "",
-          "to(%1$sSrc::a, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::a") + ")",
-          "to(%1$sSrc::b, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::b") + ")"
-        )
+        "#0(customer=#1(name=\"n\", age=4), qty=3)",
+        "#0(name=\"m\", age=7, qty=1)",
+        "#0(name=\"m\", age=7, qty=1)"
       ),
-      "#0(m=#1(a=0, b=2))",
-      "#0(a=5, b=0)",
-      "#0(a=5, b=2)"
-    ),
-    new NestedPath(
-      "a forward-only path of three steps written from one source property into two targets",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
-        "public record %1$sMid(String name) {}\n",
-        typedField(
-          true,
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
+      new NestedPath(
+        "a record path of two steps given a null value, which builds nothing",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String name, int qty", "new %1$sSrc(null, 3)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "to(%1$sSrc::name, " + TO_NAME + ")"),
+          sampled("%1$sTgt", "%1$sMid customer, int qty", "new %1$sTgt(null, 1)"),
+          runtimeMapper(false, "", "to(%1$sSrc::name, " + TO_NAME + ")")
         ),
-        sampled("%1$sTgt", "%1$sMid a, %1$sMid b", "new %1$sTgt(null, null)"),
-        runtimeMapper(
-          true,
-          "",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
-        )
+        "#0(customer=null, qty=3)",
+        "#0(name=null, qty=1)",
+        "#0(name=null, qty=1)"
       ),
-      "#0(a=#1(name=\"x\"), b=#2(name=\"x\"))",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a forward-only path of three steps given a null value",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String city, int qty", "new %1$sSrc(null, 3)"),
-        OUTER_INNER,
-        INNER,
-        typedField(true, "to(%1$sSrc::city, " + TO_CITY + ")"),
-        sampled("%1$sTgt", "%1$sOuter customer, int qty", "new %1$sTgt(null, 1)"),
-        runtimeMapper(true, "", "to(%1$sSrc::city, " + TO_CITY + ")")
-      ),
-      "#0(customer=null, qty=3)",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a bean path of two steps through setters",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String sku, int count, int total", "new %1$sSrc(\"a\", 3, 2)"),
-        sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
-        typedField(
-          false,
-          "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
-          "to(%1$sSrc::count, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
+      new NestedPath(
+        "a record path of two steps building its object for a value",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String name, int qty", "new %1$sSrc(\"n\", 3)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "to(%1$sSrc::name, " + TO_NAME + ")"),
+          sampled("%1$sTgt", "%1$sMid customer, int qty", "new %1$sTgt(null, 1)"),
+          runtimeMapper(false, "", "to(%1$sSrc::name, " + TO_NAME + ")")
         ),
-        sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setTotal(1); return t;", "%1$sLine line", "int total"),
-        runtimeMapper(
-          false,
-          "",
-          "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
-          "to(%1$sSrc::count, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
-        )
+        "#0(customer=#1(name=\"n\", age=0), qty=3)",
+        "#0(name=null, qty=1)",
+        "#0(name=\"n\", qty=1)"
       ),
-      "#0(line=#1(count=3, sku=\"a\"), total=2)",
-      "#0(sku=null, count=0, total=1)",
-      "#0(sku=\"a\", count=3, total=1)"
-    ),
-    new NestedPath(
-      "a bean path of two steps through setters, building an object whose other primitive setter is left unwritten",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String sku, int total", "new %1$sSrc(\"a\", 2)"),
-        sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
-        typedField(
-          false,
-          "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")"
+      new NestedPath(
+        "a record path of three steps",
+        false,
+        threeStepsDown("new %1$sSrc(\"P\", 75, 3)", "new %1$sTgt(new %1$sOuter(new %1$sInner(\"R\", 5), \"L\"), 1)"),
+        "#0(customer=#1(address=#2(city=\"P\", zip=75), label=null), qty=3)",
+        "#0(city=\"R\", zip=5, qty=1)",
+        "#0(city=\"R\", zip=5, qty=1)"
+      ),
+      new NestedPath(
+        "a record path of three steps read back through a null first object",
+        false,
+        threeStepsDown("new %1$sSrc(\"P\", 75, 3)", "new %1$sTgt(null, 1)"),
+        "#0(customer=#1(address=#2(city=\"P\", zip=75), label=null), qty=3)",
+        "#0(city=null, zip=0, qty=1)",
+        "#0(city=\"P\", zip=75, qty=1)"
+      ),
+      new NestedPath(
+        "a record path of three steps read back through a null second object",
+        false,
+        threeStepsDown("new %1$sSrc(null, 75, 3)", "new %1$sTgt(new %1$sOuter(null, \"L\"), 1)"),
+        "#0(customer=#1(address=#2(city=null, zip=75), label=null), qty=3)",
+        "#0(city=null, zip=0, qty=1)",
+        "#0(city=null, zip=75, qty=1)"
+      ),
+      new NestedPath(
+        "a wrapper source into a primitive leaf and a primitive source into a wrapper leaf",
+        false,
+        List.of(
+          sampled("%1$sSrc", "Integer a, int b", "new %1$sSrc(null, 2)"),
+          "public record %1$sMid(int a, Integer b) {}\n",
+          typedField(
+            false,
+            "to(%1$sSrc::a, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::a") + ")",
+            "to(%1$sSrc::b, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::b") + ")"
+          ),
+          sampled("%1$sTgt", "%1$sMid m", "new %1$sTgt(new %1$sMid(5, null))"),
+          runtimeMapper(
+            false,
+            "",
+            "to(%1$sSrc::a, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::a") + ")",
+            "to(%1$sSrc::b, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::b") + ")"
+          )
         ),
-        sampledBean(
-          "%1$sTgt",
-          "final var l = new %1$sLine(); l.setSku(\"s\"); final var t = new %1$sTgt(); t.setLine(l);" +
-            " t.setTotal(1); return t;",
-          "%1$sLine line",
-          "int total"
+        "#0(m=#1(a=0, b=2))",
+        "#0(a=5, b=0)",
+        "#0(a=5, b=2)"
+      ),
+      new NestedPath(
+        "a forward-only path of three steps written from one source property into two targets",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String n", "new %1$sSrc(\"x\")"),
+          "public record %1$sMid(String name) {}\n",
+          typedField(
+            true,
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
+          ),
+          sampled("%1$sTgt", "%1$sMid a, %1$sMid b", "new %1$sTgt(null, null)"),
+          runtimeMapper(
+            true,
+            "",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
+          )
         ),
-        runtimeMapper(
-          false,
-          "",
-          "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")"
-        )
+        "#0(a=#1(name=\"x\"), b=#2(name=\"x\"))",
+        null,
+        null
       ),
-      "#0(line=#1(count=4, sku=\"a\"), total=2)",
-      "#0(sku=\"s\", total=1)",
-      "#0(sku=\"s\", total=1)"
-    ),
-    new NestedPath(
-      "a record path of two steps through a bean built by its builder",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String s, int qty", "new %1$sSrc(\"x\", 3)"),
-        "public class %1$sBox {\n" +
-          "  private final String s;\n  private final int n;\n" +
-          "  private %1$sBox(final String s, final int n) { this.s = s; this.n = n; }\n" +
-          "  public String getS() { return s; }\n  public int getN() { return n; }\n" +
-          "  public static Builder builder() { return new Builder(); }\n" +
-          "  public static final class Builder {\n" +
-          "    private String s;\n    private int n = 6;\n" +
-          "    public Builder s(final String v) { s = v; return this; }\n" +
-          "    public Builder n(final int v) { n = v; return this; }\n" +
-          "    public %1$sBox build() { return new %1$sBox(s, n); }\n  }\n}\n",
-        typedField(false, "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::getS") + ")"),
-        sampled("%1$sTgt", "%1$sBox box, int qty", "new %1$sTgt(null, 1)"),
-        runtimeMapper(false, "", "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::getS") + ")")
-      ),
-      "#0(box=#1(n=0, s=\"x\"), qty=3)",
-      "#0(s=null, qty=1)",
-      "#0(s=\"x\", qty=1)"
-    ),
-    new NestedPath(
-      "a target path through a property a generic record declares with its type variable",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String city, int qty", "new %1$sSrc(\"P\", 3)"),
-        GENERIC_BOX,
-        GENERIC_CUST,
-        typedField(
-          false,
-          "to(%1$sSrc::city, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::value", "%1$sCust::city") + ")"
+      new NestedPath(
+        "a forward-only path of three steps given a null value",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String city, int qty", "new %1$sSrc(null, 3)"),
+          OUTER_INNER,
+          INNER,
+          typedField(true, "to(%1$sSrc::city, " + TO_CITY + ")"),
+          sampled("%1$sTgt", "%1$sOuter customer, int qty", "new %1$sTgt(null, 1)"),
+          runtimeMapper(true, "", "to(%1$sSrc::city, " + TO_CITY + ")")
         ),
-        sampled(
-          "%1$sTgt",
-          "%1$sBox<%1$sCust> box, int qty",
-          "new %1$sTgt(new %1$sBox<>(new %1$sCust(\"R\", 5), \"t\"), 1)"
+        "#0(customer=null, qty=3)",
+        null,
+        null
+      ),
+      new NestedPath(
+        "a bean path of two steps through setters",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String sku, int count, int total", "new %1$sSrc(\"a\", 3, 2)"),
+          sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
+          typedField(
+            false,
+            "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
+            "to(%1$sSrc::count, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
+          ),
+          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setTotal(1); return t;", "%1$sLine line", "int total"),
+          runtimeMapper(
+            false,
+            "",
+            "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
+            "to(%1$sSrc::count, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
+          )
         ),
-        runtimeMapper(
-          false,
-          "",
-          "to(%1$sSrc::city, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::value", "%1$sCust::city") + ")"
-        )
+        "#0(line=#1(count=3, sku=\"a\"), total=2)",
+        "#0(sku=null, count=0, total=1)",
+        "#0(sku=\"a\", count=3, total=1)"
       ),
-      "#0(box=#1(value=#2(city=\"P\", zip=0), tag=null), qty=3)",
-      "#0(city=\"R\", qty=1)",
-      "#0(city=\"R\", qty=1)"
-    ),
-    new NestedPath(
-      "a target path through a generic record held in another, each read through its type argument",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String id, String city", "new %1$sSrc(\"i\", \"P\")"),
-        NESTED_OUTER,
-        NESTED_INNER,
-        GENERIC_CUST,
-        typedField(false, "to(%1$sSrc::city, " + NESTED_GENERIC_TARGET + ")"),
-        sampled(
-          "%1$sTgt",
-          "String id, %1$sOuter<%1$sCust> outer",
-          "new %1$sTgt(\"j\", new %1$sOuter<>(new %1$sInner<>(new %1$sCust(\"R\", 5), \"k\"), \"o\"))"
+      new NestedPath(
+        "a bean path of two steps through setters, building an object whose other primitive setter is left unwritten",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String sku, int total", "new %1$sSrc(\"a\", 2)"),
+          sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
+          typedField(
+            false,
+            "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")"
+          ),
+          sampledBean(
+            "%1$sTgt",
+            "final var l = new %1$sLine(); l.setSku(\"s\"); final var t = new %1$sTgt(); t.setLine(l);" +
+              " t.setTotal(1); return t;",
+            "%1$sLine line",
+            "int total"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "to(%1$sSrc::sku, " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")"
+          )
         ),
-        runtimeMapper(false, "", "to(%1$sSrc::city, " + NESTED_GENERIC_TARGET + ")")
+        "#0(line=#1(count=4, sku=\"a\"), total=2)",
+        "#0(sku=\"s\", total=1)",
+        "#0(sku=\"s\", total=1)"
       ),
-      "#0(id=\"i\", outer=#1(inner=#2(value=#3(city=\"P\", zip=0), k=null), o=null))",
-      "#0(id=\"j\", city=\"R\")",
-      "#0(id=\"j\", city=\"R\")"
-    ),
-    new NestedPath(
-      "a target path through a property a superclass declares with a variable the subclass fixes",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String id, String city", "new %1$sSrc(\"i\", \"P\")"),
-        GENERIC_BASE,
-        FIXED_SUB,
-        GENERIC_CUST,
-        typedField(false, "to(%1$sSrc::city, " + INHERITED_TARGET + ")"),
-        sampled("%1$sTgt", "String id, %1$sSub sub", "new %1$sTgt(\"j\", %1$sSub.of(new %1$sCust(\"R\", 5)))"),
-        runtimeMapper(false, "", "to(%1$sSrc::city, " + INHERITED_TARGET + ")")
-      ),
-      "#0(id=\"i\", sub=#1(value=#2(city=\"P\", zip=0)))",
-      "#0(id=\"j\", city=\"R\")",
-      "#0(id=\"j\", city=\"R\")"
-    ),
-    new NestedPath(
-      "a target path through a bean a writeBean hint builds through its setters",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String s, int qty", "new %1$sSrc(\"x\", 3)"),
-        INTER,
-        plainField(
-          false,
-          MAPPING + "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sInter::getS") + ")",
-          SETTERS_FOR_INTER
+      new NestedPath(
+        "a record path of two steps through a bean built by its builder",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String s, int qty", "new %1$sSrc(\"x\", 3)"),
+          "public class %1$sBox {\n" +
+            "  private final String s;\n  private final int n;\n" +
+            "  private %1$sBox(final String s, final int n) { this.s = s; this.n = n; }\n" +
+            "  public String getS() { return s; }\n  public int getN() { return n; }\n" +
+            "  public static Builder builder() { return new Builder(); }\n" +
+            "  public static final class Builder {\n" +
+            "    private String s;\n    private int n = 6;\n" +
+            "    public Builder s(final String v) { s = v; return this; }\n" +
+            "    public Builder n(final int v) { n = v; return this; }\n" +
+            "    public %1$sBox build() { return new %1$sBox(s, n); }\n  }\n}\n",
+          typedField(false, "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::getS") + ")"),
+          sampled("%1$sTgt", "%1$sBox box, int qty", "new %1$sTgt(null, 1)"),
+          runtimeMapper(false, "", "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::getS") + ")")
         ),
-        sampled("%1$sTgt", "%1$sInter box, int qty", "new %1$sTgt(null, 1)"),
-        plainRuntime(
-          false,
-          MAPPING + "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sInter::getS") + ")",
-          SETTERS_FOR_INTER
-        )
+        "#0(box=#1(n=0, s=\"x\"), qty=3)",
+        "#0(s=null, qty=1)",
+        "#0(s=\"x\", qty=1)"
       ),
-      "#0(box=#1(n=7, s=\"x\"), qty=3)",
-      "#0(s=null, qty=1)",
-      "#0(s=\"x\", qty=1)"
-    )
-  );
+      new NestedPath(
+        "a target path through a property a generic record declares with its type variable",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String city, int qty", "new %1$sSrc(\"P\", 3)"),
+          GENERIC_BOX,
+          GENERIC_CUST,
+          typedField(
+            false,
+            "to(%1$sSrc::city, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::value", "%1$sCust::city") + ")"
+          ),
+          sampled(
+            "%1$sTgt",
+            "%1$sBox<%1$sCust> box, int qty",
+            "new %1$sTgt(new %1$sBox<>(new %1$sCust(\"R\", 5), \"t\"), 1)"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "to(%1$sSrc::city, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sBox::value", "%1$sCust::city") + ")"
+          )
+        ),
+        "#0(box=#1(value=#2(city=\"P\", zip=0), tag=null), qty=3)",
+        "#0(city=\"R\", qty=1)",
+        "#0(city=\"R\", qty=1)"
+      ),
+      new NestedPath(
+        "a target path through a generic record held in another, each read through its type argument",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String id, String city", "new %1$sSrc(\"i\", \"P\")"),
+          NESTED_OUTER,
+          NESTED_INNER,
+          GENERIC_CUST,
+          typedField(false, "to(%1$sSrc::city, " + NESTED_GENERIC_TARGET + ")"),
+          sampled(
+            "%1$sTgt",
+            "String id, %1$sOuter<%1$sCust> outer",
+            "new %1$sTgt(\"j\", new %1$sOuter<>(new %1$sInner<>(new %1$sCust(\"R\", 5), \"k\"), \"o\"))"
+          ),
+          runtimeMapper(false, "", "to(%1$sSrc::city, " + NESTED_GENERIC_TARGET + ")")
+        ),
+        "#0(id=\"i\", outer=#1(inner=#2(value=#3(city=\"P\", zip=0), k=null), o=null))",
+        "#0(id=\"j\", city=\"R\")",
+        "#0(id=\"j\", city=\"R\")"
+      ),
+      new NestedPath(
+        "a target path through a property a superclass declares with a variable the subclass fixes",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String id, String city", "new %1$sSrc(\"i\", \"P\")"),
+          GENERIC_BASE,
+          FIXED_SUB,
+          GENERIC_CUST,
+          typedField(false, "to(%1$sSrc::city, " + INHERITED_TARGET + ")"),
+          sampled("%1$sTgt", "String id, %1$sSub sub", "new %1$sTgt(\"j\", %1$sSub.of(new %1$sCust(\"R\", 5)))"),
+          runtimeMapper(false, "", "to(%1$sSrc::city, " + INHERITED_TARGET + ")")
+        ),
+        "#0(id=\"i\", sub=#1(value=#2(city=\"P\", zip=0)))",
+        "#0(id=\"j\", city=\"R\")",
+        "#0(id=\"j\", city=\"R\")"
+      ),
+      new NestedPath(
+        "a target path through a bean a writeBean hint builds through its setters",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String s, int qty", "new %1$sSrc(\"x\", 3)"),
+          INTER,
+          plainField(
+            false,
+            MAPPING + "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sInter::getS") + ")",
+            SETTERS_FOR_INTER
+          ),
+          sampled("%1$sTgt", "%1$sInter box, int qty", "new %1$sTgt(null, 1)"),
+          plainRuntime(
+            false,
+            MAPPING + "to(%1$sSrc::s, " + pathOf("of", "%1$sTgt", "%1$sTgt::box", "%1$sInter::getS") + ")",
+            SETTERS_FOR_INTER
+          )
+        ),
+        "#0(box=#1(n=7, s=\"x\"), qty=3)",
+        "#0(s=null, qty=1)",
+        "#0(s=\"x\", qty=1)"
+      )
+    );
+  }
 
   /** A path written as {@code Telescope.path(...)} through {@code hops}. */
   private static String shorthandOf(final String... hops) {
@@ -12637,244 +12730,252 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> BOTH_SIDES_PATHS = List.of(
-    new NestedPath(
-      "a path of two steps into a path of two steps, two rows sharing each prefix, both ways",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
-        MID,
-        typedField(false, "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")", "to(" + BOTH_AGE + ", " + BOTH_TO_N + ")"),
-        sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
-        DOCK,
-        runtimeMapper(
-          false,
-          "",
-          "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")",
-          "to(" + BOTH_AGE + ", " + BOTH_TO_N + ")"
-        )
-      ),
-      "#0(ship=#1(label=\"n\", n=4), qty=3)",
-      "#0(customer=#1(name=\"m\", age=7), qty=1)",
-      "#0(customer=#1(name=\"n\", age=4), qty=1)"
-    ),
-    new NestedPath(
-      "a path(...) of three steps into a path(...) of three steps, two rows sharing each prefix",
-      false,
-      threeStepsAcross(
-        "new %1$sSrc(new %1$sOuter(new %1$sInner(\"P\", 75), \"L\"), 3)",
-        "new %1$sTgt(new %1$sShip(new %1$sSpot(\"R\", 5), \"T\"), 1)"
-      ),
-      "#0(ship=#1(place=#2(city=\"P\", zip=75), tag=null), qty=3)",
-      "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)",
-      "#0(customer=#1(address=#2(city=\"P\", zip=75), label=\"L\"), qty=1)"
-    ),
-    new NestedPath(
-      "a path of three steps through a null object on each side, which writes nothing",
-      false,
-      threeStepsAcross("new %1$sSrc(null, 3)", "new %1$sTgt(null, 1)"),
-      "#0(ship=null, qty=3)",
-      "#0(customer=null, qty=1)",
-      "#0(customer=null, qty=1)"
-    ),
-    new NestedPath(
-      "a path of three steps through a null second object on each side",
-      false,
-      threeStepsAcross("new %1$sSrc(new %1$sOuter(null, \"L\"), 3)", "new %1$sTgt(new %1$sShip(null, \"T\"), 1)"),
-      "#0(ship=null, qty=3)",
-      "#0(customer=null, qty=1)",
-      "#0(customer=#1(address=null, label=\"L\"), qty=1)"
-    ),
-    new NestedPath(
-      "a path of two steps into a path of three steps, building each object for a value",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
-        MID,
-        typedField(false, "to(" + BOTH_NAME + ", " + BOTH_TO_CITY + ")"),
-        sampled("%1$sTgt", "%1$sShip ship, int qty", "new %1$sTgt(new %1$sShip(new %1$sSpot(\"R\", 5), \"T\"), 1)"),
-        SHIP_SPOT,
-        SPOT,
-        runtimeMapper(false, "", "to(" + BOTH_NAME + ", " + BOTH_TO_CITY + ")")
-      ),
-      "#0(ship=#1(place=#2(city=\"n\", zip=0), tag=null), qty=3)",
-      "#0(customer=#1(name=\"R\", age=0), qty=1)",
-      "#0(customer=#1(name=\"n\", age=4), qty=1)"
-    ),
-    new NestedPath(
-      "a path into a bean target, rebuilt through its setters",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int total", "new %1$sSrc(new %1$sMid(\"a\", 3), 2)"),
-        MID,
-        typedField(
-          false,
-          "to(" + BOTH_NAME + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
-          "to(" + BOTH_AGE + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
+  private static final List<NestedPath> BOTH_SIDES_PATHS = bothSidesPaths();
+
+  /**
+   * {@link #BOTH_SIDES_PATHS}, built here so the class initializer stays small enough to
+   * instrument.
+   */
+  private static List<NestedPath> bothSidesPaths() {
+    return List.of(
+      new NestedPath(
+        "a path of two steps into a path of two steps, two rows sharing each prefix, both ways",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
+          MID,
+          typedField(false, "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")", "to(" + BOTH_AGE + ", " + BOTH_TO_N + ")"),
+          sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
+          DOCK,
+          runtimeMapper(
+            false,
+            "",
+            "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")",
+            "to(" + BOTH_AGE + ", " + BOTH_TO_N + ")"
+          )
         ),
-        sampledBean(
-          "%1$sTgt",
-          "final var l = new %1$sLine(); l.setSku(\"s\"); l.setCount(5); final var t = new %1$sTgt();" +
-            " t.setLine(l); t.setTotal(1); return t;",
-          "%1$sLine line",
-          "int total"
-        ),
-        sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + BOTH_NAME + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
-          "to(" + BOTH_AGE + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
-        )
+        "#0(ship=#1(label=\"n\", n=4), qty=3)",
+        "#0(customer=#1(name=\"m\", age=7), qty=1)",
+        "#0(customer=#1(name=\"n\", age=4), qty=1)"
       ),
-      "#0(line=#1(count=3, sku=\"a\"), total=2)",
-      "#0(customer=#1(name=\"s\", age=5), total=1)",
-      "#0(customer=#1(name=\"a\", age=3), total=1)"
-    ),
-    new NestedPath(
-      "a path out of a bean source, written back through its setters",
-      false,
-      List.of(
-        sampledBean(
-          "%1$sSrc",
-          "final var l = new %1$sLine(); l.setSku(\"a\"); final var s = new %1$sSrc(); s.setLine(l);" +
-            " s.setTotal(2); return s;",
-          "%1$sLine line",
-          "int total"
+      new NestedPath(
+        "a path(...) of three steps into a path(...) of three steps, two rows sharing each prefix",
+        false,
+        threeStepsAcross(
+          "new %1$sSrc(new %1$sOuter(new %1$sInner(\"P\", 75), \"L\"), 3)",
+          "new %1$sTgt(new %1$sShip(new %1$sSpot(\"R\", 5), \"T\"), 1)"
         ),
-        sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
-        typedField(false, "to(" + shorthandOf("%1$sSrc::getLine", "%1$sLine::getSku") + ", " + BOTH_TO_LABEL + ")"),
-        sampled("%1$sTgt", "%1$sDock ship, int total", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
-        DOCK,
-        runtimeMapper(
-          false,
-          "",
-          "to(" + shorthandOf("%1$sSrc::getLine", "%1$sLine::getSku") + ", " + BOTH_TO_LABEL + ")"
-        )
+        "#0(ship=#1(place=#2(city=\"P\", zip=75), tag=null), qty=3)",
+        "#0(customer=#1(address=#2(city=\"R\", zip=5), label=null), qty=1)",
+        "#0(customer=#1(address=#2(city=\"P\", zip=75), label=\"L\"), qty=1)"
       ),
-      "#0(ship=#1(label=\"a\", n=0), total=2)",
-      "#0(line=#1(count=4, sku=\"m\"), total=1)",
-      "#0(line=#1(count=4, sku=\"a\"), total=1)"
-    ),
-    new NestedPath(
-      "a path into a path whose first property pairs by name on both sides",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sBox box, int qty", "new %1$sSrc(new %1$sBox(\"x\", \"y\"), 3)"),
-        "public record %1$sBox(String a, String b) {}\n",
-        typedField(
-          false,
-          "to(" + shorthandOf("%1$sSrc::box", "%1$sBox::a") + ", " + shorthandOf("%1$sTgt::box", "%1$sBox::b") + ")"
-        ),
-        sampled("%1$sTgt", "%1$sBox box, int qty", "new %1$sTgt(new %1$sBox(\"m\", \"k\"), 1)"),
-        runtimeMapper(
-          false,
-          "",
-          "to(" + shorthandOf("%1$sSrc::box", "%1$sBox::a") + ", " + shorthandOf("%1$sTgt::box", "%1$sBox::b") + ")"
-        )
+      new NestedPath(
+        "a path of three steps through a null object on each side, which writes nothing",
+        false,
+        threeStepsAcross("new %1$sSrc(null, 3)", "new %1$sTgt(null, 1)"),
+        "#0(ship=null, qty=3)",
+        "#0(customer=null, qty=1)",
+        "#0(customer=null, qty=1)"
       ),
-      "#0(box=#1(a=\"x\", b=\"x\"), qty=3)",
-      "#0(box=#1(a=\"k\", b=\"k\"), qty=1)",
-      "#0(box=#1(a=\"m\", b=\"k\"), qty=1)"
-    ),
-    new NestedPath(
-      "rows writing one leaf through a path apply in the order they came, in each direction",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, String nick, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), \"k\", 3)"),
-        MID,
-        typedField(
-          false,
-          "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")",
-          "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")",
-          "to(" + BOTH_NAME + ", %1$sTgt::alias)"
-        ),
-        sampled("%1$sTgt", "%1$sDock ship, String alias, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), \"a\", 1)"),
-        DOCK,
-        runtimeMapper(
-          false,
-          "",
-          "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")",
-          "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")",
-          "to(" + BOTH_NAME + ", %1$sTgt::alias)"
-        )
+      new NestedPath(
+        "a path of three steps through a null second object on each side",
+        false,
+        threeStepsAcross("new %1$sSrc(new %1$sOuter(null, \"L\"), 3)", "new %1$sTgt(new %1$sShip(null, \"T\"), 1)"),
+        "#0(ship=null, qty=3)",
+        "#0(customer=null, qty=1)",
+        "#0(customer=#1(address=null, label=\"L\"), qty=1)"
       ),
-      "#0(ship=#1(label=\"k\", n=0), alias=\"n\", qty=3)",
-      "#0(customer=#1(name=\"a\", age=0), nick=\"m\", qty=1)",
-      "#0(customer=#1(name=\"a\", age=4), nick=\"m\", qty=1)"
-    ),
-    new NestedPath(
-      "a path out of a property another row renames, which backward writes over",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
-        MID,
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, %1$sMid>to(%1$sSrc::customer, %1$sTgt::buyer)",
-          "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"
+      new NestedPath(
+        "a path of two steps into a path of three steps, building each object for a value",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
+          MID,
+          typedField(false, "to(" + BOTH_NAME + ", " + BOTH_TO_CITY + ")"),
+          sampled("%1$sTgt", "%1$sShip ship, int qty", "new %1$sTgt(new %1$sShip(new %1$sSpot(\"R\", 5), \"T\"), 1)"),
+          SHIP_SPOT,
+          SPOT,
+          runtimeMapper(false, "", "to(" + BOTH_NAME + ", " + BOTH_TO_CITY + ")")
         ),
-        sampled(
-          "%1$sTgt",
-          "%1$sMid buyer, %1$sDock ship, int qty",
-          "new %1$sTgt(new %1$sMid(\"m\", 7), new %1$sDock(\"k\", 5), 1)"
-        ),
-        DOCK,
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, %1$sMid>to(%1$sSrc::customer, %1$sTgt::buyer)",
-          "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"
-        )
+        "#0(ship=#1(place=#2(city=\"n\", zip=0), tag=null), qty=3)",
+        "#0(customer=#1(name=\"R\", age=0), qty=1)",
+        "#0(customer=#1(name=\"n\", age=4), qty=1)"
       ),
-      "#0(buyer=#1(name=\"n\", age=4), ship=#2(label=\"n\", n=0), qty=3)",
-      "#0(customer=#1(name=\"k\", age=7), qty=1)",
-      "#0(customer=#1(name=\"m\", age=7), qty=1)"
-    ),
-    new NestedPath(
-      "a property read back through a target path, with a source path through it written over that",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
-        MID,
-        "public record %1$sHolder(%1$sMid mid) {}\n",
-        typedField(
-          false,
-          "to(%1$sSrc::customer, " + pathOf("of", "%1$sTgt", "%1$sTgt::holder", "%1$sHolder::mid") + ")",
-          "to(" + BOTH_NAME + ", %1$sTgt::label)"
+      new NestedPath(
+        "a path into a bean target, rebuilt through its setters",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int total", "new %1$sSrc(new %1$sMid(\"a\", 3), 2)"),
+          MID,
+          typedField(
+            false,
+            "to(" + BOTH_NAME + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
+            "to(" + BOTH_AGE + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
+          ),
+          sampledBean(
+            "%1$sTgt",
+            "final var l = new %1$sLine(); l.setSku(\"s\"); l.setCount(5); final var t = new %1$sTgt();" +
+              " t.setLine(l); t.setTotal(1); return t;",
+            "%1$sLine line",
+            "int total"
+          ),
+          sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + BOTH_NAME + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getSku") + ")",
+            "to(" + BOTH_AGE + ", " + pathOf("ofBean", "%1$sTgt", "%1$sTgt::getLine", "%1$sLine::getCount") + ")"
+          )
         ),
-        sampled(
-          "%1$sTgt",
-          "%1$sHolder holder, String label, int qty",
-          "new %1$sTgt(new %1$sHolder(new %1$sMid(\"m\", 7)), \"z\", 1)"
+        "#0(line=#1(count=3, sku=\"a\"), total=2)",
+        "#0(customer=#1(name=\"s\", age=5), total=1)",
+        "#0(customer=#1(name=\"a\", age=3), total=1)"
+      ),
+      new NestedPath(
+        "a path out of a bean source, written back through its setters",
+        false,
+        List.of(
+          sampledBean(
+            "%1$sSrc",
+            "final var l = new %1$sLine(); l.setSku(\"a\"); final var s = new %1$sSrc(); s.setLine(l);" +
+              " s.setTotal(2); return s;",
+            "%1$sLine line",
+            "int total"
+          ),
+          sampledBean("%1$sLine", "return new %1$sLine();", "String sku", "int count = 4"),
+          typedField(false, "to(" + shorthandOf("%1$sSrc::getLine", "%1$sLine::getSku") + ", " + BOTH_TO_LABEL + ")"),
+          sampled("%1$sTgt", "%1$sDock ship, int total", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
+          DOCK,
+          runtimeMapper(
+            false,
+            "",
+            "to(" + shorthandOf("%1$sSrc::getLine", "%1$sLine::getSku") + ", " + BOTH_TO_LABEL + ")"
+          )
         ),
-        runtimeMapper(
-          false,
-          "",
-          "to(%1$sSrc::customer, " + pathOf("of", "%1$sTgt", "%1$sTgt::holder", "%1$sHolder::mid") + ")",
-          "to(" + BOTH_NAME + ", %1$sTgt::label)"
-        )
+        "#0(ship=#1(label=\"a\", n=0), total=2)",
+        "#0(line=#1(count=4, sku=\"m\"), total=1)",
+        "#0(line=#1(count=4, sku=\"a\"), total=1)"
       ),
-      "#0(holder=#1(mid=#2(name=\"n\", age=4)), label=\"n\", qty=3)",
-      "#0(customer=#1(name=\"z\", age=7), qty=1)",
-      "#0(customer=#1(name=\"z\", age=7), qty=1)"
-    ),
-    new NestedPath(
-      "a forward-only path into a path",
-      true,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
-        MID,
-        typedField(true, "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"),
-        sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(null, 1)"),
-        DOCK,
-        runtimeMapper(true, "", "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")")
+      new NestedPath(
+        "a path into a path whose first property pairs by name on both sides",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sBox box, int qty", "new %1$sSrc(new %1$sBox(\"x\", \"y\"), 3)"),
+          "public record %1$sBox(String a, String b) {}\n",
+          typedField(
+            false,
+            "to(" + shorthandOf("%1$sSrc::box", "%1$sBox::a") + ", " + shorthandOf("%1$sTgt::box", "%1$sBox::b") + ")"
+          ),
+          sampled("%1$sTgt", "%1$sBox box, int qty", "new %1$sTgt(new %1$sBox(\"m\", \"k\"), 1)"),
+          runtimeMapper(
+            false,
+            "",
+            "to(" + shorthandOf("%1$sSrc::box", "%1$sBox::a") + ", " + shorthandOf("%1$sTgt::box", "%1$sBox::b") + ")"
+          )
+        ),
+        "#0(box=#1(a=\"x\", b=\"x\"), qty=3)",
+        "#0(box=#1(a=\"k\", b=\"k\"), qty=1)",
+        "#0(box=#1(a=\"m\", b=\"k\"), qty=1)"
       ),
-      "#0(ship=#1(label=\"n\", n=0), qty=3)",
-      null,
-      null
-    )
-  );
+      new NestedPath(
+        "rows writing one leaf through a path apply in the order they came, in each direction",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, String nick, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), \"k\", 3)"),
+          MID,
+          typedField(
+            false,
+            "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")",
+            "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")",
+            "to(" + BOTH_NAME + ", %1$sTgt::alias)"
+          ),
+          sampled("%1$sTgt", "%1$sDock ship, String alias, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), \"a\", 1)"),
+          DOCK,
+          runtimeMapper(
+            false,
+            "",
+            "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")",
+            "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")",
+            "to(" + BOTH_NAME + ", %1$sTgt::alias)"
+          )
+        ),
+        "#0(ship=#1(label=\"k\", n=0), alias=\"n\", qty=3)",
+        "#0(customer=#1(name=\"a\", age=0), nick=\"m\", qty=1)",
+        "#0(customer=#1(name=\"a\", age=4), nick=\"m\", qty=1)"
+      ),
+      new NestedPath(
+        "a path out of a property another row renames, which backward writes over",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
+          MID,
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, %1$sMid>to(%1$sSrc::customer, %1$sTgt::buyer)",
+            "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"
+          ),
+          sampled(
+            "%1$sTgt",
+            "%1$sMid buyer, %1$sDock ship, int qty",
+            "new %1$sTgt(new %1$sMid(\"m\", 7), new %1$sDock(\"k\", 5), 1)"
+          ),
+          DOCK,
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, %1$sMid>to(%1$sSrc::customer, %1$sTgt::buyer)",
+            "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"
+          )
+        ),
+        "#0(buyer=#1(name=\"n\", age=4), ship=#2(label=\"n\", n=0), qty=3)",
+        "#0(customer=#1(name=\"k\", age=7), qty=1)",
+        "#0(customer=#1(name=\"m\", age=7), qty=1)"
+      ),
+      new NestedPath(
+        "a property read back through a target path, with a source path through it written over that",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
+          MID,
+          "public record %1$sHolder(%1$sMid mid) {}\n",
+          typedField(
+            false,
+            "to(%1$sSrc::customer, " + pathOf("of", "%1$sTgt", "%1$sTgt::holder", "%1$sHolder::mid") + ")",
+            "to(" + BOTH_NAME + ", %1$sTgt::label)"
+          ),
+          sampled(
+            "%1$sTgt",
+            "%1$sHolder holder, String label, int qty",
+            "new %1$sTgt(new %1$sHolder(new %1$sMid(\"m\", 7)), \"z\", 1)"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "to(%1$sSrc::customer, " + pathOf("of", "%1$sTgt", "%1$sTgt::holder", "%1$sHolder::mid") + ")",
+            "to(" + BOTH_NAME + ", %1$sTgt::label)"
+          )
+        ),
+        "#0(holder=#1(mid=#2(name=\"n\", age=4)), label=\"n\", qty=3)",
+        "#0(customer=#1(name=\"z\", age=7), qty=1)",
+        "#0(customer=#1(name=\"z\", age=7), qty=1)"
+      ),
+      new NestedPath(
+        "a forward-only path into a path",
+        true,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(new %1$sMid(\"n\", 4), 3)"),
+          MID,
+          typedField(true, "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"),
+          sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(null, 1)"),
+          DOCK,
+          runtimeMapper(true, "", "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")")
+        ),
+        "#0(ship=#1(label=\"n\", n=0), qty=3)",
+        null,
+        null
+      )
+    );
+  }
 
   @Test
   @DisplayName(
@@ -12920,333 +13021,350 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> WHEN_ROWS = List.of(
-    new NestedPath(
-      "a constant over a namesake it pairs with, under a predicate the source passes",
-      false,
-      flatGated(false, gated("%1$sHelp::yes", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
-      "#0(a=\"a\", c=\"k\")",
-      "#0(a=\"x\", c=\"y\")",
-      "#0(a=\"x\", c=\"y\")"
-    ),
-    new NestedPath(
-      "a constant over a namesake it pairs with, under a predicate the source fails",
-      false,
-      flatGated(false, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
-      "#0(a=\"a\", c=\"c\")",
-      "#0(a=\"x\", c=\"y\")",
-      "#0(a=\"x\", c=\"y\")"
-    ),
-    new NestedPath(
-      "a supplied value under a predicate held in a static final field",
-      false,
-      flatGated(false, gated("%1$sHelp.ALWAYS", "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::c, %1$sHelp::k)")),
-      "#0(a=\"a\", c=\"k\")",
-      "#0(a=\"x\", c=\"y\")",
-      "#0(a=\"x\", c=\"y\")"
-    ),
-    new NestedPath(
-      "a constant under a predicate that is a method of a static final field",
-      false,
-      flatGated(false, gated("%1$sHelp.INSTANCE::accepts", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
-      "#0(a=\"a\", c=\"k\")",
-      "#0(a=\"x\", c=\"y\")",
-      "#0(a=\"x\", c=\"y\")"
-    ),
-    new NestedPath(
-      "a constant over a namesake a drop row reads, under a predicate the source fails",
-      false,
-      flatGated(
+  private static final List<NestedPath> WHEN_ROWS = whenRows();
+
+  /** {@link #WHEN_ROWS}, built here so the class initializer stays small enough to instrument. */
+  private static List<NestedPath> whenRows() {
+    return List.of(
+      new NestedPath(
+        "a constant over a namesake it pairs with, under a predicate the source passes",
         false,
-        "<%1$sSrc, %1$sTgt>drop(%1$sSrc::c)",
-        gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")
+        flatGated(false, gated("%1$sHelp::yes", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
+        "#0(a=\"a\", c=\"k\")",
+        "#0(a=\"x\", c=\"y\")",
+        "#0(a=\"x\", c=\"y\")"
       ),
-      "#0(a=\"a\", c=null)",
-      "#0(a=\"x\", c=null)",
-      "#0(a=\"x\", c=\"c\")"
-    ),
-    new NestedPath(
-      "a source path into a namesake a drop row reads, under a predicate the source fails",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, String label", "new %1$sSrc(new %1$sMid(\"n\", 4), \"l\")"),
-        MID,
-        sampled("%1$sTgt", "String label", "new %1$sTgt(\"m\")"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(
+      new NestedPath(
+        "a constant over a namesake it pairs with, under a predicate the source fails",
+        false,
+        flatGated(false, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
+        "#0(a=\"a\", c=\"c\")",
+        "#0(a=\"x\", c=\"y\")",
+        "#0(a=\"x\", c=\"y\")"
+      ),
+      new NestedPath(
+        "a supplied value under a predicate held in a static final field",
+        false,
+        flatGated(false, gated("%1$sHelp.ALWAYS", "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::c, %1$sHelp::k)")),
+        "#0(a=\"a\", c=\"k\")",
+        "#0(a=\"x\", c=\"y\")",
+        "#0(a=\"x\", c=\"y\")"
+      ),
+      new NestedPath(
+        "a constant under a predicate that is a method of a static final field",
+        false,
+        flatGated(false, gated("%1$sHelp.INSTANCE::accepts", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
+        "#0(a=\"a\", c=\"k\")",
+        "#0(a=\"x\", c=\"y\")",
+        "#0(a=\"x\", c=\"y\")"
+      ),
+      new NestedPath(
+        "a constant over a namesake a drop row reads, under a predicate the source fails",
+        false,
+        flatGated(
           false,
-          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::label)",
-          gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)")
+          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::c)",
+          gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")
         ),
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::label)",
-          gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)")
-        )
+        "#0(a=\"a\", c=null)",
+        "#0(a=\"x\", c=null)",
+        "#0(a=\"x\", c=\"c\")"
       ),
-      "#0(label=null)",
-      "#0(customer=null, label=null)",
-      "#0(customer=#1(name=\"n\", age=4), label=\"l\")"
-    ),
-    new NestedPath(
-      "a value supplied into a record of values no write strategy allocates, under a predicate the source fails",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String a", "new %1$sSrc(\"a\")"),
-        "public class %1$sHeld {\n  private %1$sHeld(final String v) {}\n}\n",
-        "public record %1$sRec(String[] names, java.util.List<String> tags, java.time.LocalDate day, %1$sHeld held," +
-          " double rate) {}\n",
-        sampled("%1$sTgt", "String a, %1$sRec r", "new %1$sTgt(\"x\", null)"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s").replace(
-          "public static String k()",
-          "public static %1$sRec rec() { return null; }\n  public static String k()"
+      new NestedPath(
+        "a source path into a namesake a drop row reads, under a predicate the source fails",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, String label", "new %1$sSrc(new %1$sMid(\"n\", 4), \"l\")"),
+          MID,
+          sampled("%1$sTgt", "String label", "new %1$sTgt(\"m\")"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::label)",
+            gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)")
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::label)",
+            gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)")
+          )
         ),
-        typedField(true, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")),
-        runtimeMapper(true, "", gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)"))
+        "#0(label=null)",
+        "#0(customer=null, label=null)",
+        "#0(customer=#1(name=\"n\", age=4), label=\"l\")"
       ),
-      "#0(a=\"a\", r=#1(names=null, tags=null, day=null, held=null, rate=0.0))",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a value computed from the source under a predicate the source passes",
-      false,
-      flatGated(false, gated("%1$sHelp::yes", "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::c, %1$sHelp::full)")),
-      "#0(a=\"a\", c=\"a!\")",
-      "#0(a=\"x\", c=\"y\")",
-      "#0(a=\"x\", c=\"y\")"
-    ),
-    new NestedPath(
-      "a constant under a predicate that is a method of the source",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String a, boolean open", "new %1$sSrc(\"a\", false)"),
-        sampled("%1$sTgt", "String a, boolean open, String c", "new %1$sTgt(\"x\", true, \"y\")"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(true, gated("%1$sSrc::open", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
-        runtimeMapper(true, "", gated("%1$sSrc::open", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")"))
-      ),
-      "#0(a=\"a\", open=false, c=null)",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a value supplied into a record no source property fills, under a predicate the source fails, which leaves its default tree",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String a", "new %1$sSrc(\"a\")"),
-        "public record %1$sLeaf(String z) {}\n",
-        "public record %1$sRec(String x, int y, %1$sLeaf leaf) {}\n",
-        sampled("%1$sTgt", "String a, %1$sRec r", "new %1$sTgt(\"x\", null)"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s").replace(
-          "public static String k()",
-          "public static %1$sRec rec() { return new %1$sRec(\"m\", 1, null); }\n  public static String k()"
+      new NestedPath(
+        "a value supplied into a record of values no write strategy allocates, under a predicate the source fails",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String a", "new %1$sSrc(\"a\")"),
+          "public class %1$sHeld {\n  private %1$sHeld(final String v) {}\n}\n",
+          "public record %1$sRec(String[] names, java.util.List<String> tags, java.time.LocalDate day, %1$sHeld held," +
+            " double rate) {}\n",
+          sampled("%1$sTgt", "String a, %1$sRec r", "new %1$sTgt(\"x\", null)"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s").replace(
+            "public static String k()",
+            "public static %1$sRec rec() { return null; }\n  public static String k()"
+          ),
+          typedField(true, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")),
+          runtimeMapper(
+            true,
+            "",
+            gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")
+          )
         ),
-        typedField(true, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")),
-        runtimeMapper(true, "", gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)"))
+        "#0(a=\"a\", r=#1(names=null, tags=null, day=null, held=null, rate=0.0))",
+        null,
+        null
       ),
-      "#0(a=\"a\", r=#1(x=null, y=0, leaf=#2(z=null)))",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a value supplied into a record that reaches itself, under a predicate the source fails, which leaves it null",
-      true,
-      List.of(
-        sampled("%1$sSrc", "String a", "new %1$sSrc(\"a\")"),
-        "public record %1$sRec(String x, int y, %1$sRec next) {}\n",
-        sampled("%1$sTgt", "String a, %1$sRec r", "new %1$sTgt(\"x\", null)"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s").replace(
-          "public static String k()",
-          "public static %1$sRec rec() { return new %1$sRec(\"m\", 1, null); }\n  public static String k()"
+      new NestedPath(
+        "a value computed from the source under a predicate the source passes",
+        false,
+        flatGated(false, gated("%1$sHelp::yes", "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::c, %1$sHelp::full)")),
+        "#0(a=\"a\", c=\"a!\")",
+        "#0(a=\"x\", c=\"y\")",
+        "#0(a=\"x\", c=\"y\")"
+      ),
+      new NestedPath(
+        "a constant under a predicate that is a method of the source",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String a, boolean open", "new %1$sSrc(\"a\", false)"),
+          sampled("%1$sTgt", "String a, boolean open, String c", "new %1$sTgt(\"x\", true, \"y\")"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(true, gated("%1$sSrc::open", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
+          runtimeMapper(true, "", gated("%1$sSrc::open", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")"))
         ),
-        typedField(true, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")),
-        runtimeMapper(true, "", gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)"))
+        "#0(a=\"a\", open=false, c=null)",
+        null,
+        null
       ),
-      "#0(a=\"a\", r=null)",
-      null,
-      null
-    ),
-    new NestedPath(
-      "a source property written through a target path under a predicate the source passes, never read back",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String nick, int qty", "new %1$sSrc(\"n\", 3)"),
-        sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
-        DOCK,
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(false, gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")")),
-        runtimeMapper(false, "", gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"))
-      ),
-      "#0(ship=#1(label=\"n\", n=0), qty=3)",
-      "#0(nick=null, qty=1)",
-      "#0(nick=\"n\", qty=1)"
-    ),
-    new NestedPath(
-      "a source property written through a target path under a predicate the source fails",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String nick, int qty", "new %1$sSrc(\"n\", 3)"),
-        sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
-        DOCK,
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(false, gated("%1$sHelp::no", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")")),
-        runtimeMapper(false, "", gated("%1$sHelp::no", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"))
-      ),
-      "#0(ship=null, qty=3)",
-      "#0(nick=null, qty=1)",
-      "#0(nick=\"n\", qty=1)"
-    ),
-    new NestedPath(
-      "a source path read into a converted namesake under a predicate the source fails",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, Integer label", "new %1$sSrc(new %1$sMid(\"n\", 4), 9)"),
-        MID,
-        sampled("%1$sTgt", "String label", "new %1$sTgt(\"12\")"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(false, gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)")),
-        runtimeMapper(false, "", gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)"))
-      ),
-      "#0(label=\"9\")",
-      "#0(customer=null, label=12)",
-      "#0(customer=#1(name=\"n\", age=4), label=12)"
-    ),
-    new NestedPath(
-      "a source path read into a converted namesake under a predicate the source passes",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, Integer label", "new %1$sSrc(new %1$sMid(\"n\", 4), 9)"),
-        MID,
-        sampled("%1$sTgt", "String label", "new %1$sTgt(\"12\")"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(false, gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", %1$sTgt::label)")),
-        runtimeMapper(false, "", gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", %1$sTgt::label)"))
-      ),
-      "#0(label=\"n\")",
-      "#0(customer=null, label=12)",
-      "#0(customer=#1(name=\"n\", age=4), label=12)"
-    ),
-    new NestedPath(
-      "a path into a path under a predicate the source passes, a null object on the way",
-      false,
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(null, 3)"),
-        MID,
-        sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
-        DOCK,
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(false, gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")")),
-        runtimeMapper(false, "", gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"))
-      ),
-      "#0(ship=null, qty=3)",
-      "#0(customer=null, qty=1)",
-      "#0(customer=null, qty=1)"
-    ),
-    new NestedPath(
-      "a source path of one step under a predicate, whose property still pairs by name",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String label, String other", "new %1$sSrc(\"l\", \"o\")"),
-        sampled("%1$sTgt", "String label, String other", "new %1$sTgt(\"m\", \"p\")"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(
-          false,
-          gated("%1$sHelp::yes", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::label") + ", %1$sTgt::other)")
+      new NestedPath(
+        "a value supplied into a record no source property fills, under a predicate the source fails, which leaves its default tree",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String a", "new %1$sSrc(\"a\")"),
+          "public record %1$sLeaf(String z) {}\n",
+          "public record %1$sRec(String x, int y, %1$sLeaf leaf) {}\n",
+          sampled("%1$sTgt", "String a, %1$sRec r", "new %1$sTgt(\"x\", null)"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s").replace(
+            "public static String k()",
+            "public static %1$sRec rec() { return new %1$sRec(\"m\", 1, null); }\n  public static String k()"
+          ),
+          typedField(true, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")),
+          runtimeMapper(
+            true,
+            "",
+            gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")
+          )
         ),
-        runtimeMapper(
-          false,
-          "",
-          gated("%1$sHelp::yes", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::label") + ", %1$sTgt::other)")
-        )
+        "#0(a=\"a\", r=#1(x=null, y=0, leaf=#2(z=null)))",
+        null,
+        null
       ),
-      "#0(label=\"l\", other=\"l\")",
-      "#0(label=\"m\", other=\"p\")",
-      "#0(label=\"m\", other=\"p\")"
-    ),
-    new NestedPath(
-      "a source property written through a gated target path and into another property, which claims it once",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String nick, int qty", "new %1$sSrc(\"n\", 3)"),
-        sampled("%1$sTgt", "%1$sDock ship, String alias, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), \"a\", 1)"),
-        DOCK,
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(
-          false,
-          gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"),
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::nick, %1$sTgt::alias)"
+      new NestedPath(
+        "a value supplied into a record that reaches itself, under a predicate the source fails, which leaves it null",
+        true,
+        List.of(
+          sampled("%1$sSrc", "String a", "new %1$sSrc(\"a\")"),
+          "public record %1$sRec(String x, int y, %1$sRec next) {}\n",
+          sampled("%1$sTgt", "String a, %1$sRec r", "new %1$sTgt(\"x\", null)"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s").replace(
+            "public static String k()",
+            "public static %1$sRec rec() { return new %1$sRec(\"m\", 1, null); }\n  public static String k()"
+          ),
+          typedField(true, gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")),
+          runtimeMapper(
+            true,
+            "",
+            gated("%1$sHelp::no", "<%1$sSrc, %1$sTgt, %1$sRec>compute(%1$sTgt::r, %1$sHelp::rec)")
+          )
         ),
-        runtimeMapper(
-          false,
-          "",
-          gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"),
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::nick, %1$sTgt::alias)"
-        )
+        "#0(a=\"a\", r=null)",
+        null,
+        null
       ),
-      "#0(ship=#1(label=\"n\", n=0), alias=\"n\", qty=3)",
-      "#0(nick=\"a\", qty=1)",
-      "#0(nick=\"a\", qty=1)"
-    ),
-    new NestedPath(
-      "a toOrElse whose predicate accepts a blank value, both ways",
-      false,
-      flatGated(false, "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", String::isBlank)"),
-      "#0(a=\"a\", c=\"c\")",
-      "#0(a=\"x\", c=\"y\")",
-      "#0(a=\"x\", c=\"y\")"
-    ),
-    new NestedPath(
-      "a toOrElse whose predicate accepts the value, which takes the fallback",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String a, String c", "new %1$sSrc(\"a\", \" \")"),
-        sampled("%1$sTgt", "String a, String c", "new %1$sTgt(\"x\", \" \")"),
-        WHEN_HELP,
-        typedField(false, "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", String::isBlank)"),
-        runtimeMapper(false, "", "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", String::isBlank)")
-      ),
-      "#0(a=\"a\", c=\"d\")",
-      "#0(a=\"x\", c=\" \")",
-      "#0(a=\"x\", c=\" \")"
-    ),
-    new NestedPath(
-      "a toOrElse given a null value, which takes the fallback without testing the predicate",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String a, String c", "new %1$sSrc(\"a\", null)"),
-        sampled("%1$sTgt", "String a, String c", "new %1$sTgt(\"x\", null)"),
-        WHEN_HELP,
-        typedField(false, "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", %1$sHelp::boom)"),
-        runtimeMapper(false, "", "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", %1$sHelp::boom)")
-      ),
-      "#0(a=\"a\", c=\"d\")",
-      "#0(a=\"x\", c=null)",
-      "#0(a=\"x\", c=null)"
-    ),
-    new NestedPath(
-      "a toOrElseGet whose predicate accepts the value, which takes the supplied fallback",
-      false,
-      List.of(
-        sampled("%1$sSrc", "String a, Integer c", "new %1$sSrc(\"a\", -2)"),
-        sampled("%1$sTgt", "String a, Integer c", "new %1$sTgt(\"x\", 5)"),
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, Integer>toOrElseGet(%1$sSrc::c, %1$sTgt::c, %1$sHelp::zero, %1$sHelp::negative)"
+      new NestedPath(
+        "a source property written through a target path under a predicate the source passes, never read back",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String nick, int qty", "new %1$sSrc(\"n\", 3)"),
+          sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
+          DOCK,
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(false, gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")")),
+          runtimeMapper(false, "", gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"))
         ),
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, Integer>toOrElseGet(%1$sSrc::c, %1$sTgt::c, %1$sHelp::zero, %1$sHelp::negative)"
-        )
+        "#0(ship=#1(label=\"n\", n=0), qty=3)",
+        "#0(nick=null, qty=1)",
+        "#0(nick=\"n\", qty=1)"
       ),
-      "#0(a=\"a\", c=0)",
-      "#0(a=\"x\", c=5)",
-      "#0(a=\"x\", c=5)"
-    )
-  );
+      new NestedPath(
+        "a source property written through a target path under a predicate the source fails",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String nick, int qty", "new %1$sSrc(\"n\", 3)"),
+          sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
+          DOCK,
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(false, gated("%1$sHelp::no", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")")),
+          runtimeMapper(false, "", gated("%1$sHelp::no", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"))
+        ),
+        "#0(ship=null, qty=3)",
+        "#0(nick=null, qty=1)",
+        "#0(nick=\"n\", qty=1)"
+      ),
+      new NestedPath(
+        "a source path read into a converted namesake under a predicate the source fails",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, Integer label", "new %1$sSrc(new %1$sMid(\"n\", 4), 9)"),
+          MID,
+          sampled("%1$sTgt", "String label", "new %1$sTgt(\"12\")"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(false, gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)")),
+          runtimeMapper(false, "", gated("%1$sHelp::no", "to(" + BOTH_NAME + ", %1$sTgt::label)"))
+        ),
+        "#0(label=\"9\")",
+        "#0(customer=null, label=12)",
+        "#0(customer=#1(name=\"n\", age=4), label=12)"
+      ),
+      new NestedPath(
+        "a source path read into a converted namesake under a predicate the source passes",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, Integer label", "new %1$sSrc(new %1$sMid(\"n\", 4), 9)"),
+          MID,
+          sampled("%1$sTgt", "String label", "new %1$sTgt(\"12\")"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(false, gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", %1$sTgt::label)")),
+          runtimeMapper(false, "", gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", %1$sTgt::label)"))
+        ),
+        "#0(label=\"n\")",
+        "#0(customer=null, label=12)",
+        "#0(customer=#1(name=\"n\", age=4), label=12)"
+      ),
+      new NestedPath(
+        "a path into a path under a predicate the source passes, a null object on the way",
+        false,
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer, int qty", "new %1$sSrc(null, 3)"),
+          MID,
+          sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), 1)"),
+          DOCK,
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(false, gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")")),
+          runtimeMapper(false, "", gated("%1$sHelp::yes", "to(" + BOTH_NAME + ", " + BOTH_TO_LABEL + ")"))
+        ),
+        "#0(ship=null, qty=3)",
+        "#0(customer=null, qty=1)",
+        "#0(customer=null, qty=1)"
+      ),
+      new NestedPath(
+        "a source path of one step under a predicate, whose property still pairs by name",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String label, String other", "new %1$sSrc(\"l\", \"o\")"),
+          sampled("%1$sTgt", "String label, String other", "new %1$sTgt(\"m\", \"p\")"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(
+            false,
+            gated("%1$sHelp::yes", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::label") + ", %1$sTgt::other)")
+          ),
+          runtimeMapper(
+            false,
+            "",
+            gated("%1$sHelp::yes", "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::label") + ", %1$sTgt::other)")
+          )
+        ),
+        "#0(label=\"l\", other=\"l\")",
+        "#0(label=\"m\", other=\"p\")",
+        "#0(label=\"m\", other=\"p\")"
+      ),
+      new NestedPath(
+        "a source property written through a gated target path and into another property, which claims it once",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String nick, int qty", "new %1$sSrc(\"n\", 3)"),
+          sampled("%1$sTgt", "%1$sDock ship, String alias, int qty", "new %1$sTgt(new %1$sDock(\"m\", 7), \"a\", 1)"),
+          DOCK,
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(
+            false,
+            gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"),
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::nick, %1$sTgt::alias)"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            gated("%1$sHelp::yes", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"),
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::nick, %1$sTgt::alias)"
+          )
+        ),
+        "#0(ship=#1(label=\"n\", n=0), alias=\"n\", qty=3)",
+        "#0(nick=\"a\", qty=1)",
+        "#0(nick=\"a\", qty=1)"
+      ),
+      new NestedPath(
+        "a toOrElse whose predicate accepts a blank value, both ways",
+        false,
+        flatGated(false, "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", String::isBlank)"),
+        "#0(a=\"a\", c=\"c\")",
+        "#0(a=\"x\", c=\"y\")",
+        "#0(a=\"x\", c=\"y\")"
+      ),
+      new NestedPath(
+        "a toOrElse whose predicate accepts the value, which takes the fallback",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String a, String c", "new %1$sSrc(\"a\", \" \")"),
+          sampled("%1$sTgt", "String a, String c", "new %1$sTgt(\"x\", \" \")"),
+          WHEN_HELP,
+          typedField(false, "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", String::isBlank)"),
+          runtimeMapper(false, "", "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", String::isBlank)")
+        ),
+        "#0(a=\"a\", c=\"d\")",
+        "#0(a=\"x\", c=\" \")",
+        "#0(a=\"x\", c=\" \")"
+      ),
+      new NestedPath(
+        "a toOrElse given a null value, which takes the fallback without testing the predicate",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String a, String c", "new %1$sSrc(\"a\", null)"),
+          sampled("%1$sTgt", "String a, String c", "new %1$sTgt(\"x\", null)"),
+          WHEN_HELP,
+          typedField(false, "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", %1$sHelp::boom)"),
+          runtimeMapper(false, "", "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::c, %1$sTgt::c, \"d\", %1$sHelp::boom)")
+        ),
+        "#0(a=\"a\", c=\"d\")",
+        "#0(a=\"x\", c=null)",
+        "#0(a=\"x\", c=null)"
+      ),
+      new NestedPath(
+        "a toOrElseGet whose predicate accepts the value, which takes the supplied fallback",
+        false,
+        List.of(
+          sampled("%1$sSrc", "String a, Integer c", "new %1$sSrc(\"a\", -2)"),
+          sampled("%1$sTgt", "String a, Integer c", "new %1$sTgt(\"x\", 5)"),
+          WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, Integer>toOrElseGet(%1$sSrc::c, %1$sTgt::c, %1$sHelp::zero, %1$sHelp::negative)"
+          ),
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, Integer>toOrElseGet(%1$sSrc::c, %1$sTgt::c, %1$sHelp::zero, %1$sHelp::negative)"
+          )
+        ),
+        "#0(a=\"a\", c=0)",
+        "#0(a=\"x\", c=5)",
+        "#0(a=\"x\", c=5)"
+      )
+    );
+  }
 
   @Test
   @DisplayName(
@@ -13968,483 +14086,503 @@ class CrossPathCorpusTest {
    */
   private record SourceClaimedTwice(String name, List<String> declarations, String generated, String runtime) {}
 
-  private static final List<SourceClaimedTwice> SOURCES_CLAIMED_TWICE = List.of(
-    new SourceClaimedTwice(
-      "a property written into two renamed targets by a two-way mapper",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+  private static final List<SourceClaimedTwice> SOURCES_CLAIMED_TWICE = sourcesClaimedTwice();
+
+  /**
+   * {@link #SOURCES_CLAIMED_TWICE}, built here so the class initializer stays small enough to
+   * instrument.
+   */
+  private static List<SourceClaimedTwice> sourcesClaimedTwice() {
+    return List.of(
+      new SourceClaimedTwice(
+        "a property written into two renamed targets by a two-way mapper",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+          ),
+          "public record %1$sTgt(String a, String b) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+          )
         ),
-        "public record %1$sTgt(String a, String b) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
-    ),
-    new SourceClaimedTwice(
-      "the same fan-out with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+      new SourceClaimedTwice(
+        "the same fan-out with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+          ),
+          "public record %1$sTgt(String a, String b) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
+          )
         ),
-        "public record %1$sTgt(String a, String b) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
-    ),
-    new SourceClaimedTwice(
-      "a property written into three targets, with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::c)"
+      new SourceClaimedTwice(
+        "a property written into three targets, with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::c)"
+          ),
+          "public record %1$sTgt(String a, String b, String c) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::c)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
+          )
         ),
-        "public record %1$sTgt(String a, String b, String c) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::c)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b", "c")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("c", "b", "a"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b", "c")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("c", "b", "a"))
-    ),
-    new SourceClaimedTwice(
-      "a fan-out beside a target property no row writes, which the fan-out is refused before",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+      new SourceClaimedTwice(
+        "a fan-out beside a target property no row writes, which the fan-out is refused before",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
+          ),
+          "public record %1$sTgt(String a, String b, String c) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
+          )
         ),
-        "public record %1$sTgt(String a, String b, String c) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
-    ),
-    new SourceClaimedTwice(
-      "a property written into a renamed target and its namesake by a two-way mapper",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+      new SourceClaimedTwice(
+        "a property written into a renamed target and its namesake by a two-way mapper",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          ),
+          "public record %1$sTgt(String label, String n) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          )
         ),
-        "public record %1$sTgt(String label, String n) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n"))
-    ),
-    new SourceClaimedTwice(
-      "the same namesake fan-out with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+      new SourceClaimedTwice(
+        "the same namesake fan-out with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          ),
+          "public record %1$sTgt(String label, String n) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
+          )
         ),
-        "public record %1$sTgt(String label, String n) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("n", "label"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("n", "label"))
-    ),
-    new SourceClaimedTwice(
-      "a fan-out through one two-way conversion, with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sSrc(Integer n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, %1$sFn.class)",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, %1$sFn.class)"
+      new SourceClaimedTwice(
+        "a fan-out through one two-way conversion, with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sSrc(Integer n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, %1$sFn.class)",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, %1$sFn.class)"
+          ),
+          "public record %1$sTgt(String x, String y) {}\n",
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          runtimeMapper(
+            false,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, fn::forward, fn::backward)",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, fn::forward, fn::backward)"
+          )
         ),
-        "public record %1$sTgt(String x, String y) {}\n",
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          false,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, fn::forward, fn::backward)",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, fn::forward, fn::backward)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("x", "y")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("y", "x"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("x", "y")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("y", "x"))
-    ),
-    new SourceClaimedTwice(
-      "a fan-out whose rows convert the property differently, by a two-way mapper",
-      List.of(
-        "public record %1$sSrc(Integer n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt, Integer>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::b, %1$sFn.class)"
+      new SourceClaimedTwice(
+        "a fan-out whose rows convert the property differently, by a two-way mapper",
+        List.of(
+          "public record %1$sSrc(Integer n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, Integer>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::b, %1$sFn.class)"
+          ),
+          "public record %1$sTgt(Integer a, String b) {}\n",
+          transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
+          runtimeMapper(
+            false,
+            "    final var fn = new %1$sFn();\n",
+            "<%1$sSrc, %1$sTgt, Integer>to(%1$sSrc::n, %1$sTgt::a)",
+            "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::b, fn::forward, fn::backward)"
+          )
         ),
-        "public record %1$sTgt(Integer a, String b) {}\n",
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          false,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer>to(%1$sSrc::n, %1$sTgt::a)",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::b, fn::forward, fn::backward)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
-    ),
-    new SourceClaimedTwice(
-      "a fan-out through via rows, with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sIn(String v) {}\n",
-        "public record %1$sOut(String v) {}\n",
-        VIA_IN_OUT,
-        "public record %1$sSrc(%1$sIn a) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, %1$sVia.class)",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, %1$sVia.class)"
+      new SourceClaimedTwice(
+        "a fan-out through via rows, with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sIn(String v) {}\n",
+          "public record %1$sOut(String v) {}\n",
+          VIA_IN_OUT,
+          "public record %1$sSrc(%1$sIn a) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, %1$sVia.class)",
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, %1$sVia.class)"
+          ),
+          "public record %1$sTgt(%1$sOut x, %1$sOut y) {}\n",
+          runtimeMapper(
+            false,
+            viaMapperOf("%1$sIn", "%1$sOut"),
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, via)",
+            "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, via)"
+          )
         ),
-        "public record %1$sTgt(%1$sOut x, %1$sOut y) {}\n",
-        runtimeMapper(
-          false,
-          viaMapperOf("%1$sIn", "%1$sOut"),
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, via)",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, via)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("x", "y")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("y", "x"))
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("x", "y")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("y", "x"))
-    ),
-    new SourceClaimedTwice(
-      "a property dropped and then written into its namesake",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(false, "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)", "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"),
-        "public record %1$sTgt(String n) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
-        )
-      ),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
-    ),
-    new SourceClaimedTwice(
-      "a property written into its namesake and then dropped, with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(false, "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)", "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"),
-        "public record %1$sTgt(String n) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
-        )
-      ),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
-    ),
-    new SourceClaimedTwice(
-      "a property dropped and renamed, with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(
-          false,
-          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
+      new SourceClaimedTwice(
+        "a property dropped and then written into its namesake",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          ),
+          "public record %1$sTgt(String n) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          )
         ),
-        "public record %1$sTgt(String label) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
-        )
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
       ),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
-    ),
-    new SourceClaimedTwice(
-      "a property dropped and written by a forward-only mapper, with the runtime rows given the other way round",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        typedField(true, "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)", "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"),
-        "public record %1$sTgt(String n) {}\n",
-        runtimeMapper(
-          true,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
-          "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
-        )
-      ),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
-    ),
-    new SourceClaimedTwice(
-      "a source path written into two targets by a two-way mapper",
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer", "new %1$sSrc(null)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)"),
-        "public record %1$sTgt(String a, String b) {}\n",
-        runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)")
-      ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b"))
-    ),
-    new SourceClaimedTwice(
-      "a property dropped and read through by a source path, with the runtime rows given the other way round",
-      List.of(
-        sampled("%1$sSrc", "%1$sMid customer", "new %1$sSrc(null)"),
-        "public record %1$sMid(String name, int age) {}\n",
-        typedField(false, "drop(%1$sSrc::customer)", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)"),
-        "public record %1$sTgt(String a) {}\n",
-        runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "drop(%1$sSrc::customer)")
-      ),
-      PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name"),
-      PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name")
-    ),
-    new SourceClaimedTwice(
-      "a property read through by a source path and dropped, by a forward-only mapper",
-      List.of(
-        sampled("%1$sSrc", "%1$sOuter customer", "new %1$sSrc(null)"),
-        OUTER_INNER,
-        INNER,
-        typedField(true, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)", "drop(%1$sSrc::customer)"),
-        "public record %1$sTgt(String city) {}\n",
-        runtimeMapper(true, "", "drop(%1$sSrc::customer)", "to(" + THREE_STEP_CITY + ", %1$sTgt::city)")
-      ),
-      PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city"),
-      PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city")
-    ),
-    new SourceClaimedTwice(
-      "a two-way source path through a class no write strategy builds",
-      List.of(
-        "public interface %1$sShape { String getLabel(); }\n",
-        sampled("%1$sSrc", "%1$sShape shape", "new %1$sSrc(null)"),
-        typedField(
-          false,
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::shape", "%1$sShape::getLabel") + ", %1$sTgt::label)"
+      new SourceClaimedTwice(
+        "a property written into its namesake and then dropped, with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
+          ),
+          "public record %1$sTgt(String n) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          )
         ),
-        "public record %1$sTgt(String label) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::shape", "%1$sShape::getLabel") + ", %1$sTgt::label)"
-        )
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
       ),
-      PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
-      PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
-    ),
-    new SourceClaimedTwice(
-      "a source property written into two target paths by a two-way mapper",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        "public record %1$sMid(String name) {}\n",
-        typedField(
-          false,
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
+      new SourceClaimedTwice(
+        "a property dropped and renamed, with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            false,
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
+          ),
+          "public record %1$sTgt(String label) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
+          )
         ),
-        "public record %1$sTgt(%1$sMid a, %1$sMid b) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
-        )
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
       ),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name")),
-      PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name"))
-    ),
-    new SourceClaimedTwice(
-      "a property dropped and written into a target path of two steps",
-      List.of(
-        "public record %1$sSrc(String n) {}\n",
-        "public record %1$sMid(String name) {}\n",
-        typedField(
-          false,
-          "drop(%1$sSrc::n)",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::name") + ")"
+      new SourceClaimedTwice(
+        "a property dropped and written by a forward-only mapper, with the runtime rows given the other way round",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          typedField(
+            true,
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
+          ),
+          "public record %1$sTgt(String n) {}\n",
+          runtimeMapper(
+            true,
+            "",
+            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
+            "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
+          )
         ),
-        "public record %1$sTgt(%1$sMid m) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "drop(%1$sSrc::n)",
-          "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::name") + ")"
-        )
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
       ),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-      PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
-    ),
-    new SourceClaimedTwice(
-      "a forward-only target path through a class no write strategy builds",
-      List.of(
-        "public interface %1$sShape { String getLabel(); }\n",
-        "public record %1$sSrc(String label) {}\n",
-        typedField(
-          true,
-          "to(%1$sSrc::label, " + pathOf("of", "%1$sTgt", "%1$sTgt::shape", "%1$sShape::getLabel") + ")"
+      new SourceClaimedTwice(
+        "a source path written into two targets by a two-way mapper",
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer", "new %1$sSrc(null)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)"),
+          "public record %1$sTgt(String a, String b) {}\n",
+          runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)")
         ),
-        "public record %1$sTgt(%1$sShape shape) {}\n",
-        runtimeMapper(
-          true,
-          "",
-          "to(%1$sSrc::label, " + pathOf("of", "%1$sTgt", "%1$sTgt::shape", "%1$sShape::getLabel") + ")"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b"))
       ),
-      PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
-      PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
-    ),
-    new SourceClaimedTwice(
-      "a two-way source path through a bean a writeBeans default does not build",
-      List.of(
-        "public record %1$sSrc(%1$sBox box, int qty) {}\n",
-        "public class %1$sBox {\n" +
-          "  private final String s;\n" +
-          "  private %1$sBox(final String s) { this.s = s; }\n" +
-          "  public String getS() { return s; }\n" +
-          "  public static Builder builder() { return new Builder(); }\n" +
-          "  public static final class Builder {\n" +
-          "    private String s;\n" +
-          "    public Builder s(final String v) { s = v; return this; }\n" +
-          "    public %1$sBox build() { return new %1$sBox(s); }\n  }\n}\n",
-        plainField(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)",
-          SETTERS_FOR_EVERY_BEAN
+      new SourceClaimedTwice(
+        "a property dropped and read through by a source path, with the runtime rows given the other way round",
+        List.of(
+          sampled("%1$sSrc", "%1$sMid customer", "new %1$sSrc(null)"),
+          "public record %1$sMid(String name, int age) {}\n",
+          typedField(false, "drop(%1$sSrc::customer)", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)"),
+          "public record %1$sTgt(String a) {}\n",
+          runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "drop(%1$sSrc::customer)")
         ),
-        "public record %1$sTgt(String s, int qty) {}\n",
-        plainRuntime(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)",
-          SETTERS_FOR_EVERY_BEAN
-        )
+        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name"),
+        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name")
       ),
-      PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS"),
-      PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS")
-    ),
-    new SourceClaimedTwice(
-      "a two-way source path through a bean with a private no-argument constructor that a writeBeans SETTERS default names",
-      List.of(
-        "public record %1$sSrc(String id, %1$sHb c) {}\n",
-        "public class %1$sHb {\n" +
-          "  private String city;\n  private %1$sHb() {}\n" +
-          "  public String getCity() { return city; }\n" +
-          "  public static Builder builder() { return new Builder(); }\n" +
-          "  public static final class Builder {\n    private String city;\n" +
-          "    public Builder city(final String v) { city = v; return this; }\n" +
-          "    public %1$sHb build() { final var b = new %1$sHb(); b.city = city; return b; }\n  }\n}\n",
-        plainField(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
-          SETTERS_FOR_EVERY_BEAN
+      new SourceClaimedTwice(
+        "a property read through by a source path and dropped, by a forward-only mapper",
+        List.of(
+          sampled("%1$sSrc", "%1$sOuter customer", "new %1$sSrc(null)"),
+          OUTER_INNER,
+          INNER,
+          typedField(true, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)", "drop(%1$sSrc::customer)"),
+          "public record %1$sTgt(String city) {}\n",
+          runtimeMapper(true, "", "drop(%1$sSrc::customer)", "to(" + THREE_STEP_CITY + ", %1$sTgt::city)")
         ),
-        "public record %1$sTgt(String id, String city) {}\n",
-        plainRuntime(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
-          SETTERS_FOR_EVERY_BEAN
-        )
+        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city"),
+        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city")
       ),
-      PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
-      PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
-    ),
-    new SourceClaimedTwice(
-      "the same bean named by a writeBean SETTERS hint keyed to it",
-      List.of(
-        "public record %1$sSrc(String id, %1$sHb c) {}\n",
-        "public class %1$sHb {\n" +
-          "  private String city;\n  private %1$sHb() {}\n" +
-          "  public String getCity() { return city; }\n" +
-          "  public static Builder builder() { return new Builder(); }\n" +
-          "  public static final class Builder {\n    private String city;\n" +
-          "    public Builder city(final String v) { city = v; return this; }\n" +
-          "    public %1$sHb build() { final var b = new %1$sHb(); b.city = city; return b; }\n  }\n}\n",
-        plainField(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
-          "io.github.eschizoid.telescope.mapping.Mapping.writeBean(%1$sHb.class," +
-            " io.github.eschizoid.telescope.mapping.WriteStrategy.SETTERS)"
+      new SourceClaimedTwice(
+        "a two-way source path through a class no write strategy builds",
+        List.of(
+          "public interface %1$sShape { String getLabel(); }\n",
+          sampled("%1$sSrc", "%1$sShape shape", "new %1$sSrc(null)"),
+          typedField(
+            false,
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::shape", "%1$sShape::getLabel") + ", %1$sTgt::label)"
+          ),
+          "public record %1$sTgt(String label) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::shape", "%1$sShape::getLabel") + ", %1$sTgt::label)"
+          )
         ),
-        "public record %1$sTgt(String id, String city) {}\n",
-        plainRuntime(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
-          "io.github.eschizoid.telescope.mapping.Mapping.writeBean(%1$sHb.class," +
-            " io.github.eschizoid.telescope.mapping.WriteStrategy.SETTERS)"
-        )
+        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
+        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
       ),
-      PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
-      PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
-    ),
-    new SourceClaimedTwice(
-      "a two-way source path through a bean whose setters write no property the path writes",
-      List.of(
-        "public record %1$sSrc(String id, %1$sRo c) {}\n",
-        "public class %1$sRo {\n" +
-          "  private String city;\n  private int n;\n  public %1$sRo() {}\n" +
-          "  public String getCity() { return city; }\n" +
-          "  public int getN() { return n; }\n  public void setN(final int v) { n = v; }\n}\n",
-        plainField(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sRo::getCity") + ", %1$sTgt::city)"
+      new SourceClaimedTwice(
+        "a source property written into two target paths by a two-way mapper",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          "public record %1$sMid(String name) {}\n",
+          typedField(
+            false,
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
+          ),
+          "public record %1$sTgt(%1$sMid a, %1$sMid b) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
+          )
         ),
-        "public record %1$sTgt(String id, String city) {}\n",
-        plainRuntime(
-          false,
-          MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sRo::getCity") + ", %1$sTgt::city)"
-        )
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name")),
+        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name"))
       ),
-      PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null),
-      PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null)
-    )
-  );
+      new SourceClaimedTwice(
+        "a property dropped and written into a target path of two steps",
+        List.of(
+          "public record %1$sSrc(String n) {}\n",
+          "public record %1$sMid(String name) {}\n",
+          typedField(
+            false,
+            "drop(%1$sSrc::n)",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::name") + ")"
+          ),
+          "public record %1$sTgt(%1$sMid m) {}\n",
+          runtimeMapper(
+            false,
+            "",
+            "drop(%1$sSrc::n)",
+            "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::name") + ")"
+          )
+        ),
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
+        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+      ),
+      new SourceClaimedTwice(
+        "a forward-only target path through a class no write strategy builds",
+        List.of(
+          "public interface %1$sShape { String getLabel(); }\n",
+          "public record %1$sSrc(String label) {}\n",
+          typedField(
+            true,
+            "to(%1$sSrc::label, " + pathOf("of", "%1$sTgt", "%1$sTgt::shape", "%1$sShape::getLabel") + ")"
+          ),
+          "public record %1$sTgt(%1$sShape shape) {}\n",
+          runtimeMapper(
+            true,
+            "",
+            "to(%1$sSrc::label, " + pathOf("of", "%1$sTgt", "%1$sTgt::shape", "%1$sShape::getLabel") + ")"
+          )
+        ),
+        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
+        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
+      ),
+      new SourceClaimedTwice(
+        "a two-way source path through a bean a writeBeans default does not build",
+        List.of(
+          "public record %1$sSrc(%1$sBox box, int qty) {}\n",
+          "public class %1$sBox {\n" +
+            "  private final String s;\n" +
+            "  private %1$sBox(final String s) { this.s = s; }\n" +
+            "  public String getS() { return s; }\n" +
+            "  public static Builder builder() { return new Builder(); }\n" +
+            "  public static final class Builder {\n" +
+            "    private String s;\n" +
+            "    public Builder s(final String v) { s = v; return this; }\n" +
+            "    public %1$sBox build() { return new %1$sBox(s); }\n  }\n}\n",
+          plainField(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)",
+            SETTERS_FOR_EVERY_BEAN
+          ),
+          "public record %1$sTgt(String s, int qty) {}\n",
+          plainRuntime(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)",
+            SETTERS_FOR_EVERY_BEAN
+          )
+        ),
+        PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS"),
+        PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS")
+      ),
+      new SourceClaimedTwice(
+        "a two-way source path through a bean with a private no-argument constructor that a writeBeans SETTERS default names",
+        List.of(
+          "public record %1$sSrc(String id, %1$sHb c) {}\n",
+          "public class %1$sHb {\n" +
+            "  private String city;\n  private %1$sHb() {}\n" +
+            "  public String getCity() { return city; }\n" +
+            "  public static Builder builder() { return new Builder(); }\n" +
+            "  public static final class Builder {\n    private String city;\n" +
+            "    public Builder city(final String v) { city = v; return this; }\n" +
+            "    public %1$sHb build() { final var b = new %1$sHb(); b.city = city; return b; }\n  }\n}\n",
+          plainField(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
+            SETTERS_FOR_EVERY_BEAN
+          ),
+          "public record %1$sTgt(String id, String city) {}\n",
+          plainRuntime(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
+            SETTERS_FOR_EVERY_BEAN
+          )
+        ),
+        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
+        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
+      ),
+      new SourceClaimedTwice(
+        "the same bean named by a writeBean SETTERS hint keyed to it",
+        List.of(
+          "public record %1$sSrc(String id, %1$sHb c) {}\n",
+          "public class %1$sHb {\n" +
+            "  private String city;\n  private %1$sHb() {}\n" +
+            "  public String getCity() { return city; }\n" +
+            "  public static Builder builder() { return new Builder(); }\n" +
+            "  public static final class Builder {\n    private String city;\n" +
+            "    public Builder city(final String v) { city = v; return this; }\n" +
+            "    public %1$sHb build() { final var b = new %1$sHb(); b.city = city; return b; }\n  }\n}\n",
+          plainField(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
+            "io.github.eschizoid.telescope.mapping.Mapping.writeBean(%1$sHb.class," +
+              " io.github.eschizoid.telescope.mapping.WriteStrategy.SETTERS)"
+          ),
+          "public record %1$sTgt(String id, String city) {}\n",
+          plainRuntime(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
+            "io.github.eschizoid.telescope.mapping.Mapping.writeBean(%1$sHb.class," +
+              " io.github.eschizoid.telescope.mapping.WriteStrategy.SETTERS)"
+          )
+        ),
+        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
+        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
+      ),
+      new SourceClaimedTwice(
+        "a two-way source path through a bean whose setters write no property the path writes",
+        List.of(
+          "public record %1$sSrc(String id, %1$sRo c) {}\n",
+          "public class %1$sRo {\n" +
+            "  private String city;\n  private int n;\n  public %1$sRo() {}\n" +
+            "  public String getCity() { return city; }\n" +
+            "  public int getN() { return n; }\n  public void setN(final int v) { n = v; }\n}\n",
+          plainField(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sRo::getCity") + ", %1$sTgt::city)"
+          ),
+          "public record %1$sTgt(String id, String city) {}\n",
+          plainRuntime(
+            false,
+            MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sRo::getCity") + ", %1$sTgt::city)"
+          )
+        ),
+        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null),
+        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null)
+      )
+    );
+  }
 
   @Test
   @DisplayName(
@@ -15966,361 +16104,366 @@ class CrossPathCorpusTest {
     return List.of(source, target, plainField(false, rows), plainRuntime(false, rows));
   }
 
-  private static final List<IntoRow> INTO_ROWS = List.of(
-    new IntoRow(
-      "a target built by its builder, with no setter for a property the mapper writes",
-      List.of(INTO_SOURCE, plainField(false), builderOnlyBean("Tgt"), plainRuntime(false)),
-      REFUSED +
-        PairingMessages.intoPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value") +
-        LEFT +
-        "#0(value=\"y\")",
-      false
-    ),
-    new IntoRow(
-      "a target built by a constructor, with no setter for a property the mapper writes",
-      List.of(INTO_SOURCE, plainField(false), constructorOnlyBean("Tgt"), plainRuntime(false)),
-      REFUSED +
-        PairingMessages.intoPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value") +
-        LEFT +
-        "#0(value=\"y\")",
-      false
-    ),
-    new IntoRow(
-      "a record target",
-      List.of(
-        INTO_SOURCE,
-        plainField(false),
-        sampled("%1$sTgt", "String value", "new %1$sTgt(\"y\")"),
-        plainRuntime(false)
+  private static final List<IntoRow> INTO_ROWS = intoRows();
+
+  /** {@link #INTO_ROWS}, built here so the class initializer stays small enough to instrument. */
+  private static List<IntoRow> intoRows() {
+    return List.of(
+      new IntoRow(
+        "a target built by its builder, with no setter for a property the mapper writes",
+        List.of(INTO_SOURCE, plainField(false), builderOnlyBean("Tgt"), plainRuntime(false)),
+        REFUSED +
+          PairingMessages.intoPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value") +
+          LEFT +
+          "#0(value=\"y\")",
+        false
       ),
-      REFUSED + PairingMessages.intoRecordTarget("%1$sSrc", "%1$sTgt", "%1$sTgt") + LEFT + "#0(value=\"y\")",
-      false
-    ),
-    new IntoRow(
-      "a target built through its setters",
-      List.of(INTO_SOURCE, plainField(false), settersOnlyBean("Tgt"), plainRuntime(false)),
-      "#0(value=\"x\")",
-      true
-    ),
-    new IntoRow(
-      "a target built by its builder, with a setter for every property the mapper writes",
-      List.of(INTO_SOURCE, plainField(false), builderAndSetterBean("Tgt"), plainRuntime(false)),
-      "#0(value=\"x\")",
-      true
-    ),
-    new IntoRow(
-      "a target built by a constructor, with a setter for every property the mapper writes",
-      List.of(INTO_SOURCE, plainField(false), constructorAndSetterBean("Tgt"), plainRuntime(false)),
-      "#0(value=\"x\")",
-      true
-    ),
-    new IntoRow(
-      "a target with a derived getter nothing writes",
-      List.of(
-        sampled("%1$sSrc", "String first, String last", "new %1$sSrc(\"a\", \"b\")"),
-        plainField(false),
-        derivedBean("Tgt"),
-        plainRuntime(false)
+      new IntoRow(
+        "a target built by a constructor, with no setter for a property the mapper writes",
+        List.of(INTO_SOURCE, plainField(false), constructorOnlyBean("Tgt"), plainRuntime(false)),
+        REFUSED +
+          PairingMessages.intoPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value") +
+          LEFT +
+          "#0(value=\"y\")",
+        false
       ),
-      "#0(first=\"a\", full=\"a b\", last=\"b\")",
-      true
-    ),
-    new IntoRow(
-      "a target whose setter name has an overload of another type",
-      List.of(INTO_SOURCE, plainField(false), OVERLOADED_TARGET, plainRuntime(false)),
-      "#0(value=\"x\")",
-      true
-    ),
-    new IntoRow(
-      "a subclass of the target whose own setter takes the value more closely",
-      List.of(
-        sampled("%1$sSrc", "String id, String label", "new %1$sSrc(\"1\", \"x\")"),
-        "public class %1$sTgt {\n  private String id;\n  private String label;\n  public %1$sTgt() {}\n" +
-          "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-          "  public String getLabel() { return label; }\n" +
-          "  public void setLabel(final CharSequence l) { label = \"base:\" + l; }\n" +
-          "  public static %1$sTgt sample() { return (%1$sTgt) (Object) new %1$sSub(); }\n}\n",
-        "public class %1$sSub extends %1$sTgt {\n  private String sub = \"untouched\";\n" +
-          "  @Override public String getLabel() { return sub; }\n" +
-          "  public void setLabel(final String l) { sub = \"sub:\" + l; }\n}\n",
-        plainField(false),
-        plainRuntime(false)
-      ),
-      "#0(id=\"1\", label=\"sub:base:x\")",
-      true
-    ),
-    new IntoRow(
-      "a primitive property whose setter name has an overload for a wider primitive and one for its wrapper",
-      List.of(
-        sampled("%1$sSrc", "int qty", "new %1$sSrc(3)"),
-        "public class %1$sTgt {\n  private int qty;\n  private String how = \"none\";\n  public %1$sTgt() {}\n" +
-          "  public int getQty() { return qty; }\n" +
-          "  public void setQty(final long v) { qty = (int) v; how = \"long\"; }\n" +
-          "  public void setQty(final Integer v) { qty = v; how = \"Integer\"; }\n" +
-          "  public String getHow() { return how; }\n" +
-          "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n",
-        plainField(false),
-        plainRuntime(false)
-      ),
-      "#0(how=\"long\", qty=3)",
-      true
-    ),
-    new IntoRow(
-      "a setter narrower than its getter, which takes the value only after a check of its class",
-      List.of(
-        sampled("%1$sSrc", "Object value", "new %1$sSrc(\"x\")"),
-        "public class %1$sTgt {\n  private Object value;\n  public %1$sTgt(final Object value) { this.value = value; }\n" +
-          "  public Object getValue() { return value; }\n  public void setValue(final String v) { value = v; }\n" +
-          "  public static %1$sTgt sample() { return new %1$sTgt(\"y\"); }\n}\n",
-        plainField(false),
-        plainRuntime(false)
-      ),
-      "#0(value=\"x\")",
-      false
-    ),
-    new IntoRow(
-      "a variable-arity setter",
-      List.of(
-        INTO_SOURCE,
-        "public class %1$sTgt {\n  private String value;\n  public %1$sTgt() {}\n" +
-          "  public String getValue() { return value; }\n" +
-          "  public void setValue(final String... v) { value = String.join(\"+\", v) + \"!\"; }\n" +
-          "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.value = \"y\"; return t; }\n}\n",
-        plainField(false),
-        plainRuntime(false)
-      ),
-      "#0(value=\"x!!\")",
-      true
-    ),
-    // A variable-arity setter of the property's own array type takes the array as it is, as a
-    // Java call passes it, not as the one element of a new array.
-    new IntoRow(
-      "an array property with a variable-arity setter of its own type",
-      List.of(
-        sampled("%1$sSrc", "String[] tags", "new %1$sSrc(new String[] {\"a\", \"b\"})"),
-        "public class %1$sTgt {\n  private String[] tags;\n  private String seen = \"none\";\n  public %1$sTgt() {}\n" +
-          "  public String[] getTags() { return tags; }\n" +
-          "  public void setTags(final String... v) { tags = v; seen = v.length + \":\" + String.join(\"+\", v); }\n" +
-          "  public String getSeen() { return seen; }\n" +
-          "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n",
-        plainField(false),
-        plainRuntime(false)
-      ),
-      "#0(seen=\"2:a+b\", tags=#1())",
-      true
-    ),
-    new IntoRow(
-      "a value whose getter throws on the object forward built, read before any setter runs",
-      List.of(
-        sampled("%1$sSrc", "String a, String b", "new %1$sSrc(\"x\", \"boom\")"),
-        "public class %1$sTgt {\n  private String a;\n  private String b;\n  public %1$sTgt() {}\n" +
-          "  public String getA() { return a; }\n  public void setA(final String v) { a = v; }\n" +
-          "  public String getB() {\n    if (\"boom\".equals(b)) throw new IllegalStateException(\"unreadable b\");\n" +
-          "    return b;\n  }\n  public void setB(final String v) { b = v; }\n" +
-          "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.a = \"y\"; t.b = \"z\"; return t; }\n}\n",
-        plainField(false),
-        plainRuntime(false)
-      ),
-      REFUSED + "unreadable b" + LEFT + "#0(a=\"y\", b=\"z\")",
-      true
-    ),
-    new IntoRow(
-      "a wrapper property written through a primitive setter, which a null leaves as the target had it",
-      List.of(
-        sampled("%1$sSrc", "Integer qty", "new %1$sSrc(null)"),
-        "public class %1$sTgt {\n  private Integer qty;\n  public %1$sTgt() {}\n" +
-          "  public Integer getQty() { return qty; }\n  public void setQty(final int v) { qty = v; }\n" +
-          "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.setQty(9); return t; }\n}\n",
-        plainField(false),
-        plainRuntime(false)
-      ),
-      "#0(qty=9)",
-      true
-    ),
-    new IntoRow(
-      "a nested bean, written whole as a new object forward builds",
-      List.of(
-        sampled("%1$sSrc", "String id, %1$sSrcIn in", "new %1$sSrc(\"x\", new %1$sSrcIn(\"y\"))"),
-        "public record %1$sSrcIn(String x) {}\n",
-        sampledBean(
-          "%1$sTgt",
-          "final var n = new %1$sTgtIn(); n.setX(\"oldx\"); n.mark(); final var t = new %1$sTgt(); t.setId(\"old\");" +
-            " t.setIn(n); return t;",
-          "String id",
-          "%1$sTgtIn in"
+      new IntoRow(
+        "a record target",
+        List.of(
+          INTO_SOURCE,
+          plainField(false),
+          sampled("%1$sTgt", "String value", "new %1$sTgt(\"y\")"),
+          plainRuntime(false)
         ),
-        NESTED_TARGET,
-        plainField(false),
-        plainRuntime(false)
+        REFUSED + PairingMessages.intoRecordTarget("%1$sSrc", "%1$sTgt", "%1$sTgt") + LEFT + "#0(value=\"y\")",
+        false
       ),
-      "#0(id=\"x\", in=#1(tag=\"fresh\", x=\"y\"))",
-      true
-    ),
-    new IntoRow(
-      "a primitive written from a null wrapper takes the primitive's default",
-      List.of(
-        sampled("%1$sSrc", "Integer qty", "new %1$sSrc(null)"),
-        sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setQty(9); return t;", "int qty = 5"),
-        plainField(false),
-        plainRuntime(false)
+      new IntoRow(
+        "a target built through its setters",
+        List.of(INTO_SOURCE, plainField(false), settersOnlyBean("Tgt"), plainRuntime(false)),
+        "#0(value=\"x\")",
+        true
       ),
-      "#0(qty=0)",
-      true
-    ),
-    new IntoRow(
-      "a renaming to row",
-      intoPair(
-        sampled("%1$sSrc", "String name", "new %1$sSrc(\"x\")"),
-        sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setLabel(\"y\"); return t;", "String label"),
-        MAPPING + "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::name, %1$sTgt::getLabel)"
+      new IntoRow(
+        "a target built by its builder, with a setter for every property the mapper writes",
+        List.of(INTO_SOURCE, plainField(false), builderAndSetterBean("Tgt"), plainRuntime(false)),
+        "#0(value=\"x\")",
+        true
       ),
-      "#0(label=\"x\")",
-      true
-    ),
-    new IntoRow(
-      "a converting to row",
-      intoPair(
-        sampled("%1$sSrc", "String name", "new %1$sSrc(\"x\")"),
-        sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setLabel(\"y\"); return t;", "String label"),
-        MAPPING +
-          "<%1$sSrc, %1$sTgt, String, String>to(%1$sSrc::name, %1$sTgt::getLabel, String::toUpperCase," +
-          " String::toLowerCase)"
+      new IntoRow(
+        "a target built by a constructor, with a setter for every property the mapper writes",
+        List.of(INTO_SOURCE, plainField(false), constructorAndSetterBean("Tgt"), plainRuntime(false)),
+        "#0(value=\"x\")",
+        true
       ),
-      "#0(label=\"X\")",
-      true
-    ),
-    new IntoRow(
-      "a via row of two methods",
-      List.of(
-        sampled("%1$sSrc", "%1$sIn in", "new %1$sSrc(new %1$sIn(\"v\"))"),
-        "public record %1$sIn(String v) {}\n",
-        "public class %1$sHw {\n  public static String forward(final %1$sIn in) { return \"#\" + in.v(); }\n" +
-          "  public static %1$sIn backward(final String s) { return new %1$sIn(s.substring(1)); }\n}\n",
-        sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setIn(\"y\"); return t;", "String in"),
-        plainField(
-          false,
+      new IntoRow(
+        "a target with a derived getter nothing writes",
+        List.of(
+          sampled("%1$sSrc", "String first, String last", "new %1$sSrc(\"a\", \"b\")"),
+          plainField(false),
+          derivedBean("Tgt"),
+          plainRuntime(false)
+        ),
+        "#0(first=\"a\", full=\"a b\", last=\"b\")",
+        true
+      ),
+      new IntoRow(
+        "a target whose setter name has an overload of another type",
+        List.of(INTO_SOURCE, plainField(false), OVERLOADED_TARGET, plainRuntime(false)),
+        "#0(value=\"x\")",
+        true
+      ),
+      new IntoRow(
+        "a subclass of the target whose own setter takes the value more closely",
+        List.of(
+          sampled("%1$sSrc", "String id, String label", "new %1$sSrc(\"1\", \"x\")"),
+          "public class %1$sTgt {\n  private String id;\n  private String label;\n  public %1$sTgt() {}\n" +
+            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
+            "  public String getLabel() { return label; }\n" +
+            "  public void setLabel(final CharSequence l) { label = \"base:\" + l; }\n" +
+            "  public static %1$sTgt sample() { return (%1$sTgt) (Object) new %1$sSub(); }\n}\n",
+          "public class %1$sSub extends %1$sTgt {\n  private String sub = \"untouched\";\n" +
+            "  @Override public String getLabel() { return sub; }\n" +
+            "  public void setLabel(final String l) { sub = \"sub:\" + l; }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(id=\"1\", label=\"sub:base:x\")",
+        true
+      ),
+      new IntoRow(
+        "a primitive property whose setter name has an overload for a wider primitive and one for its wrapper",
+        List.of(
+          sampled("%1$sSrc", "int qty", "new %1$sSrc(3)"),
+          "public class %1$sTgt {\n  private int qty;\n  private String how = \"none\";\n  public %1$sTgt() {}\n" +
+            "  public int getQty() { return qty; }\n" +
+            "  public void setQty(final long v) { qty = (int) v; how = \"long\"; }\n" +
+            "  public void setQty(final Integer v) { qty = v; how = \"Integer\"; }\n" +
+            "  public String getHow() { return how; }\n" +
+            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(how=\"long\", qty=3)",
+        true
+      ),
+      new IntoRow(
+        "a setter narrower than its getter, which takes the value only after a check of its class",
+        List.of(
+          sampled("%1$sSrc", "Object value", "new %1$sSrc(\"x\")"),
+          "public class %1$sTgt {\n  private Object value;\n  public %1$sTgt(final Object value) { this.value = value; }\n" +
+            "  public Object getValue() { return value; }\n  public void setValue(final String v) { value = v; }\n" +
+            "  public static %1$sTgt sample() { return new %1$sTgt(\"y\"); }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(value=\"x\")",
+        false
+      ),
+      new IntoRow(
+        "a variable-arity setter",
+        List.of(
+          INTO_SOURCE,
+          "public class %1$sTgt {\n  private String value;\n  public %1$sTgt() {}\n" +
+            "  public String getValue() { return value; }\n" +
+            "  public void setValue(final String... v) { value = String.join(\"+\", v) + \"!\"; }\n" +
+            "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.value = \"y\"; return t; }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(value=\"x!!\")",
+        true
+      ),
+      // A variable-arity setter of the property's own array type takes the array as it is, as a
+      // Java call passes it, not as the one element of a new array.
+      new IntoRow(
+        "an array property with a variable-arity setter of its own type",
+        List.of(
+          sampled("%1$sSrc", "String[] tags", "new %1$sSrc(new String[] {\"a\", \"b\"})"),
+          "public class %1$sTgt {\n  private String[] tags;\n  private String seen = \"none\";\n  public %1$sTgt() {}\n" +
+            "  public String[] getTags() { return tags; }\n" +
+            "  public void setTags(final String... v) { tags = v; seen = v.length + \":\" + String.join(\"+\", v); }\n" +
+            "  public String getSeen() { return seen; }\n" +
+            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(seen=\"2:a+b\", tags=#1())",
+        true
+      ),
+      new IntoRow(
+        "a value whose getter throws on the object forward built, read before any setter runs",
+        List.of(
+          sampled("%1$sSrc", "String a, String b", "new %1$sSrc(\"x\", \"boom\")"),
+          "public class %1$sTgt {\n  private String a;\n  private String b;\n  public %1$sTgt() {}\n" +
+            "  public String getA() { return a; }\n  public void setA(final String v) { a = v; }\n" +
+            "  public String getB() {\n    if (\"boom\".equals(b)) throw new IllegalStateException(\"unreadable b\");\n" +
+            "    return b;\n  }\n  public void setB(final String v) { b = v; }\n" +
+            "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.a = \"y\"; t.b = \"z\"; return t; }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        REFUSED + "unreadable b" + LEFT + "#0(a=\"y\", b=\"z\")",
+        true
+      ),
+      new IntoRow(
+        "a wrapper property written through a primitive setter, which a null leaves as the target had it",
+        List.of(
+          sampled("%1$sSrc", "Integer qty", "new %1$sSrc(null)"),
+          "public class %1$sTgt {\n  private Integer qty;\n  public %1$sTgt() {}\n" +
+            "  public Integer getQty() { return qty; }\n  public void setQty(final int v) { qty = v; }\n" +
+            "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.setQty(9); return t; }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(qty=9)",
+        true
+      ),
+      new IntoRow(
+        "a nested bean, written whole as a new object forward builds",
+        List.of(
+          sampled("%1$sSrc", "String id, %1$sSrcIn in", "new %1$sSrc(\"x\", new %1$sSrcIn(\"y\"))"),
+          "public record %1$sSrcIn(String x) {}\n",
+          sampledBean(
+            "%1$sTgt",
+            "final var n = new %1$sTgtIn(); n.setX(\"oldx\"); n.mark(); final var t = new %1$sTgt(); t.setId(\"old\");" +
+              " t.setIn(n); return t;",
+            "String id",
+            "%1$sTgtIn in"
+          ),
+          NESTED_TARGET,
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(id=\"x\", in=#1(tag=\"fresh\", x=\"y\"))",
+        true
+      ),
+      new IntoRow(
+        "a primitive written from a null wrapper takes the primitive's default",
+        List.of(
+          sampled("%1$sSrc", "Integer qty", "new %1$sSrc(null)"),
+          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setQty(9); return t;", "int qty = 5"),
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "#0(qty=0)",
+        true
+      ),
+      new IntoRow(
+        "a renaming to row",
+        intoPair(
+          sampled("%1$sSrc", "String name", "new %1$sSrc(\"x\")"),
+          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setLabel(\"y\"); return t;", "String label"),
+          MAPPING + "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::name, %1$sTgt::getLabel)"
+        ),
+        "#0(label=\"x\")",
+        true
+      ),
+      new IntoRow(
+        "a converting to row",
+        intoPair(
+          sampled("%1$sSrc", "String name", "new %1$sSrc(\"x\")"),
+          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setLabel(\"y\"); return t;", "String label"),
           MAPPING +
-            "<%1$sSrc, %1$sTgt, %1$sIn, String, String, %1$sIn>via(%1$sSrc::in, %1$sTgt::getIn, %1$sHw::forward," +
-            " %1$sHw::backward)"
+            "<%1$sSrc, %1$sTgt, String, String>to(%1$sSrc::name, %1$sTgt::getLabel, String::toUpperCase," +
+            " String::toLowerCase)"
         ),
-        plainRuntime(
-          false,
-          MAPPING +
-            "<%1$sSrc, %1$sTgt, %1$sIn, String, String, %1$sIn>via(%1$sSrc::in, %1$sTgt::getIn, %1$sHw::forward," +
-            " %1$sHw::backward)"
-        )
+        "#0(label=\"X\")",
+        true
       ),
-      "#0(in=\"#v\")",
-      true
-    ),
-    new IntoRow(
-      "a compute row reading the source",
-      intoPair(
-        "public record %1$sSrc(String a, String b) {\n  public String joined() { return a + \"-\" + b; }\n" +
-          "  public static %1$sSrc sample() { return new %1$sSrc(\"a\", \"b\"); }\n}\n",
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setA(\"y\"); t.setB(\"z\"); t.setJoined(\"q\"); return t;",
-          "String a",
-          "String b",
-          "String joined"
+      new IntoRow(
+        "a via row of two methods",
+        List.of(
+          sampled("%1$sSrc", "%1$sIn in", "new %1$sSrc(new %1$sIn(\"v\"))"),
+          "public record %1$sIn(String v) {}\n",
+          "public class %1$sHw {\n  public static String forward(final %1$sIn in) { return \"#\" + in.v(); }\n" +
+            "  public static %1$sIn backward(final String s) { return new %1$sIn(s.substring(1)); }\n}\n",
+          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setIn(\"y\"); return t;", "String in"),
+          plainField(
+            false,
+            MAPPING +
+              "<%1$sSrc, %1$sTgt, %1$sIn, String, String, %1$sIn>via(%1$sSrc::in, %1$sTgt::getIn, %1$sHw::forward," +
+              " %1$sHw::backward)"
+          ),
+          plainRuntime(
+            false,
+            MAPPING +
+              "<%1$sSrc, %1$sTgt, %1$sIn, String, String, %1$sIn>via(%1$sSrc::in, %1$sTgt::getIn, %1$sHw::forward," +
+              " %1$sHw::backward)"
+          )
         ),
-        MAPPING + "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::getJoined, %1$sSrc::joined)"
+        "#0(in=\"#v\")",
+        true
       ),
-      "#0(a=\"a\", b=\"b\", joined=\"a-b\")",
-      true
-    ),
-    new IntoRow(
-      "a constant row",
-      intoPair(
-        INTO_SOURCE,
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setValue(\"y\"); t.setLabel(\"z\"); return t;",
-          "String value",
-          "String label"
+      new IntoRow(
+        "a compute row reading the source",
+        intoPair(
+          "public record %1$sSrc(String a, String b) {\n  public String joined() { return a + \"-\" + b; }\n" +
+            "  public static %1$sSrc sample() { return new %1$sSrc(\"a\", \"b\"); }\n}\n",
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setA(\"y\"); t.setB(\"z\"); t.setJoined(\"q\"); return t;",
+            "String a",
+            "String b",
+            "String joined"
+          ),
+          MAPPING + "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::getJoined, %1$sSrc::joined)"
         ),
-        MAPPING + "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::getLabel, \"k\")"
+        "#0(a=\"a\", b=\"b\", joined=\"a-b\")",
+        true
       ),
-      "#0(label=\"k\", value=\"x\")",
-      true
-    ),
-    new IntoRow(
-      "a toOrElse row over a null source property",
-      intoPair(
-        sampled("%1$sSrc", "String value", "new %1$sSrc(null)"),
-        settersOnlyBean("Tgt"),
-        MAPPING + "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::value, %1$sTgt::getValue, \"d\")"
-      ),
-      "#0(value=\"d\")",
-      true
-    ),
-    new IntoRow(
-      "a drop row",
-      intoPair(
-        sampled("%1$sSrc", "String value, String extra", "new %1$sSrc(\"x\", \"e\")"),
-        settersOnlyBean("Tgt"),
-        MAPPING + "<%1$sSrc, %1$sTgt>drop(%1$sSrc::extra)"
-      ),
-      "#0(value=\"x\")",
-      true
-    ),
-    new IntoRow(
-      "a to row reading through a source path",
-      List.of(
-        sampled("%1$sSrc", "%1$sCust customer", "new %1$sSrc(new %1$sCust(\"c\"))"),
-        "public record %1$sCust(String city) {}\n",
-        sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setCity(\"y\"); return t;", "String city"),
-        plainField(
-          false,
-          MAPPING +
-            "<%1$sSrc, %1$sTgt, String>to(" +
-            pathOf("of", "%1$sSrc", "%1$sSrc::customer", "%1$sCust::city") +
-            ", %1$sTgt::getCity)"
+      new IntoRow(
+        "a constant row",
+        intoPair(
+          INTO_SOURCE,
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setValue(\"y\"); t.setLabel(\"z\"); return t;",
+            "String value",
+            "String label"
+          ),
+          MAPPING + "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::getLabel, \"k\")"
         ),
-        plainRuntime(
-          false,
-          MAPPING +
-            "<%1$sSrc, %1$sTgt, String>to(" +
-            pathOf("of", "%1$sSrc", "%1$sSrc::customer", "%1$sCust::city") +
-            ", %1$sTgt::getCity)"
-        )
+        "#0(label=\"k\", value=\"x\")",
+        true
       ),
-      "#0(city=\"c\")",
-      true
-    ),
-    new IntoRow(
-      "a to row writing through a target path",
-      List.of(
-        sampled("%1$sSrc", "String city", "new %1$sSrc(\"c\")"),
-        "public class %1$sMid {\n  private String city;\n  private String tag = \"fresh\";\n  public %1$sMid() {}\n" +
-          "  public String getCity() { return city; }\n  public void setCity(final String v) { city = v; }\n" +
-          "  public String getTag() { return tag; }\n  public void mark() { tag = \"old\"; }\n}\n",
-        sampledBean(
-          "%1$sTgt",
-          "final var m = new %1$sMid(); m.setCity(\"old\"); m.mark(); final var t = new %1$sTgt(); t.setCustomer(m);" +
-            " return t;",
-          "%1$sMid customer"
+      new IntoRow(
+        "a toOrElse row over a null source property",
+        intoPair(
+          sampled("%1$sSrc", "String value", "new %1$sSrc(null)"),
+          settersOnlyBean("Tgt"),
+          MAPPING + "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::value, %1$sTgt::getValue, \"d\")"
         ),
-        plainField(
-          false,
-          MAPPING +
-            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::city, " +
-            pathOf("ofBean", "%1$sTgt", "%1$sTgt::getCustomer", "%1$sMid::getCity") +
-            ")"
-        ),
-        plainRuntime(
-          false,
-          MAPPING +
-            "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::city, " +
-            pathOf("ofBean", "%1$sTgt", "%1$sTgt::getCustomer", "%1$sMid::getCity") +
-            ")"
-        )
+        "#0(value=\"d\")",
+        true
       ),
-      "#0(customer=#1(city=\"c\", tag=\"fresh\"))",
-      true
-    )
-  );
+      new IntoRow(
+        "a drop row",
+        intoPair(
+          sampled("%1$sSrc", "String value, String extra", "new %1$sSrc(\"x\", \"e\")"),
+          settersOnlyBean("Tgt"),
+          MAPPING + "<%1$sSrc, %1$sTgt>drop(%1$sSrc::extra)"
+        ),
+        "#0(value=\"x\")",
+        true
+      ),
+      new IntoRow(
+        "a to row reading through a source path",
+        List.of(
+          sampled("%1$sSrc", "%1$sCust customer", "new %1$sSrc(new %1$sCust(\"c\"))"),
+          "public record %1$sCust(String city) {}\n",
+          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setCity(\"y\"); return t;", "String city"),
+          plainField(
+            false,
+            MAPPING +
+              "<%1$sSrc, %1$sTgt, String>to(" +
+              pathOf("of", "%1$sSrc", "%1$sSrc::customer", "%1$sCust::city") +
+              ", %1$sTgt::getCity)"
+          ),
+          plainRuntime(
+            false,
+            MAPPING +
+              "<%1$sSrc, %1$sTgt, String>to(" +
+              pathOf("of", "%1$sSrc", "%1$sSrc::customer", "%1$sCust::city") +
+              ", %1$sTgt::getCity)"
+          )
+        ),
+        "#0(city=\"c\")",
+        true
+      ),
+      new IntoRow(
+        "a to row writing through a target path",
+        List.of(
+          sampled("%1$sSrc", "String city", "new %1$sSrc(\"c\")"),
+          "public class %1$sMid {\n  private String city;\n  private String tag = \"fresh\";\n  public %1$sMid() {}\n" +
+            "  public String getCity() { return city; }\n  public void setCity(final String v) { city = v; }\n" +
+            "  public String getTag() { return tag; }\n  public void mark() { tag = \"old\"; }\n}\n",
+          sampledBean(
+            "%1$sTgt",
+            "final var m = new %1$sMid(); m.setCity(\"old\"); m.mark(); final var t = new %1$sTgt(); t.setCustomer(m);" +
+              " return t;",
+            "%1$sMid customer"
+          ),
+          plainField(
+            false,
+            MAPPING +
+              "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::city, " +
+              pathOf("ofBean", "%1$sTgt", "%1$sTgt::getCustomer", "%1$sMid::getCity") +
+              ")"
+          ),
+          plainRuntime(
+            false,
+            MAPPING +
+              "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::city, " +
+              pathOf("ofBean", "%1$sTgt", "%1$sTgt::getCustomer", "%1$sMid::getCity") +
+              ")"
+          )
+        ),
+        "#0(customer=#1(city=\"c\", tag=\"fresh\"))",
+        true
+      )
+    );
+  }
 
   @Test
   @DisplayName(
@@ -16716,444 +16859,451 @@ class CrossPathCorpusTest {
 
   private static final String WIRED = "#0(id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])";
 
-  private static final List<ContainerRow> CONTAINER_ROWS = List.of(
-    new ContainerRow(
-      "an unmodifiable view of the list the target holds, which the source hands across",
-      intoPair(
-        "public record %1$sSrc(String name, java.util.List<String> tags) {\n" +
-          "  static java.util.List<String> SHARED;\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    SHARED = new java.util.ArrayList<>(java.util.List.of(\"a\", \"b\"));\n" +
-          "    return new %1$sSrc(\"n\", java.util.Collections.unmodifiableList(SHARED));\n  }\n}\n",
-        taggedTarget("%1$sSrc.SHARED")
-      ),
-      "tags",
-      Call.INTO,
-      "#0(name=\"n\", tags=[\"a\", \"b\"])" + KEPT
-    ),
-    new ContainerRow(
-      "a list the target holds",
-      intoPair(
-        taggedSource("java.util.List.of(\"x\", \"y\")"),
-        taggedTarget("new java.util.ArrayList<>(java.util.List.of(\"stale\"))")
-      ),
-      "tags",
-      Call.INTO,
-      "#0(name=\"n\", tags=[\"x\", \"y\"])" + KEPT
-    ),
-    new ContainerRow(
-      "a set the target holds",
-      intoPair(
-        sampled("%1$sSrc", "java.util.Set<String> codes", "new %1$sSrc(java.util.Set.of(\"c\"))"),
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setCodes(new java.util.LinkedHashSet<>(java.util.List.of(\"stale\")));" +
-            " return t;",
-          "java.util.Set<String> codes"
-        )
-      ),
-      "codes",
-      Call.INTO,
-      "#0(codes=[\"c\"])" + KEPT
-    ),
-    new ContainerRow(
-      "a map the target holds",
-      intoPair(
-        sampled("%1$sSrc", "java.util.Map<String,String> labels", "new %1$sSrc(java.util.Map.of(\"k\", \"v\"))"),
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setLabels(new java.util.HashMap<>(java.util.Map.of(\"stale\", \"s\")));" +
-            " return t;",
-          "java.util.Map<String,String> labels"
-        )
-      ),
-      "labels",
-      Call.INTO,
-      "#0(labels={k=\"v\"})" + KEPT
-    ),
-    new ContainerRow(
-      "a list the target holds, of elements the mapper converts",
-      List.of(
-        LINED_SOURCE.get(0),
-        LINED_SOURCE.get(1),
-        TARGET_LINE,
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setId(\"old\"); t.setLines(new java.util.ArrayList<>()); return t;",
-          "String id",
-          "java.util.List<%1$sTgtLine> lines"
+  private static final List<ContainerRow> CONTAINER_ROWS = containerRows();
+
+  /**
+   * {@link #CONTAINER_ROWS}, built here so the class initializer stays small enough to instrument.
+   */
+  private static List<ContainerRow> containerRows() {
+    return List.of(
+      new ContainerRow(
+        "an unmodifiable view of the list the target holds, which the source hands across",
+        intoPair(
+          "public record %1$sSrc(String name, java.util.List<String> tags) {\n" +
+            "  static java.util.List<String> SHARED;\n" +
+            "  public static %1$sSrc sample() {\n" +
+            "    SHARED = new java.util.ArrayList<>(java.util.List.of(\"a\", \"b\"));\n" +
+            "    return new %1$sSrc(\"n\", java.util.Collections.unmodifiableList(SHARED));\n  }\n}\n",
+          taggedTarget("%1$sSrc.SHARED")
         ),
-        plainField(false),
-        plainRuntime(false)
+        "tags",
+        Call.INTO,
+        "#0(name=\"n\", tags=[\"a\", \"b\"])" + KEPT
       ),
-      "lines",
-      Call.INTO,
-      "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])" + KEPT
-    ),
-    new ContainerRow(
-      "a list the target holds none of",
-      intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("null")),
-      "tags",
-      Call.INTO,
-      "#0(name=\"n\", tags=[\"x\"])" + SET
-    ),
-    new ContainerRow(
-      "a null list from the source",
-      intoPair(taggedSource("null"), taggedTarget("new java.util.ArrayList<>(java.util.List.of(\"stale\"))")),
-      "tags",
-      Call.INTO,
-      "#0(name=\"n\", tags=null)" + REPLACED
-    ),
-    new ContainerRow(
-      "an unmodifiable JDK list the target holds, replaced through the setter",
-      intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("java.util.List.of(\"stale\")")),
-      "tags",
-      Call.INTO,
-      "#0(name=\"n\", tags=[\"x\"])" + REPLACED
-    ),
-    new ContainerRow(
-      "a fixed-size list from Arrays.asList the target holds, replaced through the setter",
-      intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("java.util.Arrays.asList(\"stale\")")),
-      "tags",
-      Call.INTO,
-      "#0(name=\"n\", tags=[\"x\"])" + REPLACED
-    ),
-    new ContainerRow(
-      "a list of a class with no add the target holds, replaced through the setter",
-      List.of(
-        taggedSource("java.util.List.of(\"x\")"),
-        taggedTarget("new %1$sFixed<>(java.util.List.of(\"stale\"))"),
-        FIXED_LIST,
-        plainField(false),
-        plainRuntime(false)
-      ),
-      "tags",
-      Call.INTO,
-      "#0(name=\"n\", tags=[\"x\"])" + REPLACED
-    ),
-    new ContainerRow(
-      "a natural-order TreeSet the target holds, handed a null, replaced through the setter",
-      intoPair(
-        sampled(
-          "%1$sSrc",
-          "java.util.Set<String> codes",
-          "new %1$sSrc(new java.util.HashSet<>(java.util.Arrays.asList(\"x\", null)))"
+      new ContainerRow(
+        "a list the target holds",
+        intoPair(
+          taggedSource("java.util.List.of(\"x\", \"y\")"),
+          taggedTarget("new java.util.ArrayList<>(java.util.List.of(\"stale\"))")
         ),
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt(); t.setCodes(new java.util.TreeSet<>(java.util.List.of(\"keep\"))); return t;",
-          "java.util.Set<String> codes"
-        )
+        "tags",
+        Call.INTO,
+        "#0(name=\"n\", tags=[\"x\", \"y\"])" + KEPT
       ),
-      "codes",
-      Call.INTO,
-      "#0(codes=[null, \"x\"])" + REPLACED
-    ),
-    new ContainerRow(
-      "a ConcurrentHashMap the target holds, handed a null value, replaced through the setter",
-      intoPair(
-        sampled(
-          "%1$sSrc",
-          "java.util.Map<String,String> labels",
-          "new %1$sSrc(new java.util.HashMap<>(java.util.Collections.singletonMap(\"k\", null)))"
+      new ContainerRow(
+        "a set the target holds",
+        intoPair(
+          sampled("%1$sSrc", "java.util.Set<String> codes", "new %1$sSrc(java.util.Set.of(\"c\"))"),
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setCodes(new java.util.LinkedHashSet<>(java.util.List.of(\"stale\")));" +
+              " return t;",
+            "java.util.Set<String> codes"
+          )
         ),
-        sampledBean(
-          "%1$sTgt",
-          "final var t = new %1$sTgt();" +
-            " t.setLabels(new java.util.concurrent.ConcurrentHashMap<>(java.util.Map.of(\"keep\", \"v\"))); return t;",
-          "java.util.Map<String,String> labels"
-        )
+        "codes",
+        Call.INTO,
+        "#0(codes=[\"c\"])" + KEPT
       ),
-      "labels",
-      Call.INTO,
-      "#0(labels={k=null})" + REPLACED
-    ),
-    new ContainerRow(
-      "a held set the setter replaces keeps its elements for another holder of it",
-      intoPair(
-        sampled(
-          "%1$sSrc",
-          "java.util.Set<String> codes",
-          "new %1$sSrc(new java.util.HashSet<>(java.util.Arrays.asList(\"x\", null)))"
+      new ContainerRow(
+        "a map the target holds",
+        intoPair(
+          sampled("%1$sSrc", "java.util.Map<String,String> labels", "new %1$sSrc(java.util.Map.of(\"k\", \"v\"))"),
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setLabels(new java.util.HashMap<>(java.util.Map.of(\"stale\", \"s\")));" +
+              " return t;",
+            "java.util.Map<String,String> labels"
+          )
         ),
-        // The target keeps a second reference to the set it held, read through a getter
-        // no write
-        // member backs.
-        "public class %1$sTgt {\n  private java.util.Set<String> codes;\n  private java.util.Set<String> old;\n" +
-          "  public %1$sTgt() {}\n  public java.util.Set<String> getCodes() { return codes; }\n" +
-          "  public void setCodes(final java.util.Set<String> v) { codes = v; }\n" +
-          "  public java.util.Set<String> getOld() { return old; }\n" +
-          "  public static %1$sTgt sample() {\n" +
-          "    final var t = new %1$sTgt(); t.codes = new java.util.TreeSet<>(java.util.List.of(\"keep\"));" +
-          " t.old = t.codes; return t;\n  }\n}\n"
+        "labels",
+        Call.INTO,
+        "#0(labels={k=\"v\"})" + KEPT
       ),
-      "codes",
-      Call.INTO,
-      "#0(codes=[null, \"x\"], old=[\"keep\"])" + REPLACED
-    ),
-    new ContainerRow(
-      "a second into into what forward built from an unmodifiable source list",
-      intoPair(taggedSource("java.util.List.of(\"x\", \"y\")"), taggedTarget("null")),
-      "tags",
-      Call.FORWARD_THEN_INTO,
-      "#0(name=\"n\", tags=[\"x\", \"y\"])" + KEPT
-    ),
-    new ContainerRow(
-      "a list filled through its adder by forward",
-      addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
-      "lines",
-      Call.FORWARD,
-      WIRED
-    ),
-    new ContainerRow(
-      "a list filled through its adder by into",
-      addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
-      "lines",
-      Call.INTO,
-      WIRED + KEPT
-    ),
-    new ContainerRow(
-      "a set filled through its adder by into",
-      addersPair(adderTarget("Set", "new java.util.LinkedHashSet<>()", WIRING_ADDER, "stale")),
-      "lines",
-      Call.INTO,
-      WIRED + KEPT
-    ),
-    new ContainerRow(
-      "an adder that changes each line, by forward",
-      addersPair(adderTarget("List", "new java.util.ArrayList<>()", MARKING_ADDER)),
-      "lines",
-      Call.FORWARD,
-      "#0(id=\"o\", lines=[#1(order=@0, sku=\"a!\"), #2(order=@0, sku=\"b!\")])"
-    ),
-    new ContainerRow(
-      "an adder that changes each line, by into, which runs it once per line as forward does",
-      addersPair(adderTarget("List", "new java.util.ArrayList<>()", MARKING_ADDER)),
-      "lines",
-      Call.INTO,
-      "#0(id=\"o\", lines=[#1(order=@0, sku=\"a!\"), #2(order=@0, sku=\"b!\")])" + KEPT
-    ),
-    new ContainerRow(
-      "an unmodifiable JDK list with no setter, refused before anything is written",
-      addersPair(adderTarget("List", "java.util.List.of()", WIRING_ADDER)),
-      "lines",
-      Call.INTO,
-      REFUSED +
-        PairingMessages.intoUnwritable(
-          "into",
-          "%1$sSrc",
-          "%1$sTgt",
-          "%1$sTgt",
-          "lines",
-          List.of().getClass().getName()
-        ) +
-        LEFT +
-        "#0(id=\"old\", lines=[])"
-    ),
-    new ContainerRow(
-      "a list of a class that cannot clear, with no setter, refused before any other property is written",
-      addersPair(
-        adderTarget("List", "new %1$sFixed<>(java.util.List.of(new %1$sTgtLine()))", WIRING_ADDER),
-        FIXED_LIST
-      ),
-      "lines",
-      Call.INTO,
-      REFUSED +
-        PairingMessages.intoUnwritable("into", "%1$sSrc", "%1$sTgt", "%1$sTgt", "lines", PACKAGE + ".%1$sFixed") +
-        LEFT +
-        "#0(id=\"old\", lines=[#1(order=null, sku=null)])"
-    ),
-    new ContainerRow(
-      "a second collection nothing can write, refused before the first is refilled",
-      List.of(
-        sampled(
-          "%1$sSrc",
-          "String id, java.util.List<%1$sSrcLine> lines, java.util.List<String> notes",
-          "new %1$sSrc(\"o\", java.util.List.of(new %1$sSrcLine(\"a\")), java.util.List.of(\"n\"))"
+      new ContainerRow(
+        "a list the target holds, of elements the mapper converts",
+        List.of(
+          LINED_SOURCE.get(0),
+          LINED_SOURCE.get(1),
+          TARGET_LINE,
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setId(\"old\"); t.setLines(new java.util.ArrayList<>()); return t;",
+            "String id",
+            "java.util.List<%1$sTgtLine> lines"
+          ),
+          plainField(false),
+          plainRuntime(false)
         ),
-        LINED_SOURCE.get(1),
-        TARGET_LINE,
-        "public class %1$sTgt {\n  private String id;\n" +
-          "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n" +
-          "  private final java.util.List<String> notes = java.util.List.of();\n  public %1$sTgt() {}\n" +
-          "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-          "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-          "  public void addLine(final %1$sTgtLine line) { line.attach(this); lines.add(line); }\n" +
-          "  public java.util.List<String> getNotes() { return notes; }\n" +
-          "  public void addNote(final String note) { notes.add(note); }\n" +
-          "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
-          "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n",
-        plainField(false),
-        plainRuntime(false)
+        "lines",
+        Call.INTO,
+        "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])" + KEPT
       ),
-      "lines",
-      Call.INTO,
-      REFUSED +
-        PairingMessages.intoUnwritable(
-          "into",
-          "%1$sSrc",
-          "%1$sTgt",
-          "%1$sTgt",
-          "notes",
-          List.of().getClass().getName()
-        ) +
-        LEFT +
-        "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")], notes=[])"
-    ),
-    new ContainerRow(
-      "an adder that rejects an element, on a list with no setter, thrown on with the lines put back",
-      addersPair(adderTarget("List", "new java.util.ArrayList<>()", REJECTING_ADDER + WIRING_ADDER, "stale")),
-      "lines",
-      Call.INTO,
-      REFUSED + "rejected b" + LEFT + "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")])"
-    ),
-    new ContainerRow(
-      "an adder that rejects an element, on a list with a setter, thrown on with the lines put back",
-      addersPair(
-        "public class %1$sTgt {\n  private String id;\n" +
-          "  private java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-          "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-          "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-          "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
-          "  public void addLine(final %1$sTgtLine line) { " +
-          REJECTING_ADDER +
-          WIRING_ADDER +
-          " }\n" +
-          "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
-          "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n"
+      new ContainerRow(
+        "a list the target holds none of",
+        intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("null")),
+        "tags",
+        Call.INTO,
+        "#0(name=\"n\", tags=[\"x\"])" + SET
       ),
-      "lines",
-      Call.INTO,
-      REFUSED + "rejected b" + LEFT + "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")])"
-    ),
-    new ContainerRow(
-      "a collection with no adder, written through its setter",
-      addersPair(sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines")),
-      "lines",
-      Call.FORWARD,
-      "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])"
-    ),
-    new ContainerRow(
-      "an adder named for no collection, taken by the one element class it takes",
-      addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER).replace("addLine(", "addEntry(")),
-      "lines",
-      Call.FORWARD,
-      WIRED
-    ),
-    new ContainerRow(
-      "two adders taking a line, neither named for the lines, left unused and the lines set through the setter",
-      addersPair(
-        "public class %1$sTgt {\n  private String id;\n" +
-          "  private java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-          "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-          "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-          "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
-          "  public void addSample(final %1$sTgtLine line) { " +
-          WIRING_ADDER +
-          " }\n" +
-          "  public void addGift(final %1$sTgtLine line) { " +
-          WIRING_ADDER +
-          " }\n" +
-          "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
+      new ContainerRow(
+        "a null list from the source",
+        intoPair(taggedSource("null"), taggedTarget("new java.util.ArrayList<>(java.util.List.of(\"stale\"))")),
+        "tags",
+        Call.INTO,
+        "#0(name=\"n\", tags=null)" + REPLACED
       ),
-      "lines",
-      Call.FORWARD,
-      "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])"
-    ),
-    new ContainerRow(
-      "two adders taking a line, neither named for the lines, on a list with no setter, refused by name",
-      addersPair(
-        "public class %1$sTgt {\n  private String id;\n" +
-          "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-          "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-          "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-          "  public void addSample(final %1$sTgtLine line) { lines.add(line); }\n" +
-          "  public void addGift(final %1$sTgtLine line) { lines.add(line); }\n" +
-          "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
+      new ContainerRow(
+        "an unmodifiable JDK list the target holds, replaced through the setter",
+        intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("java.util.List.of(\"stale\")")),
+        "tags",
+        Call.INTO,
+        "#0(name=\"n\", tags=[\"x\"])" + REPLACED
       ),
-      "lines",
-      Call.FORWARD,
-      NOT_BUILT +
-        PairingMessages.collectionMemberUndecided(
-          "%1$sTgt",
-          "lines",
-          "%1$sTgtLine",
-          "adder",
-          List.of("addGift(%1$sTgtLine)", "addSample(%1$sTgtLine)"),
-          "addLine"
-        )
-    ),
-    new ContainerRow(
-      "into a held list with no adder, each new line pointed at the target the row names and the one taken out cleared",
-      backPair(OWNER_TYPED_LINE, STALE_TARGET, BACK_TO_ORDER),
-      "lines",
-      Call.INTO,
-      "#0(id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")], stale=#3(order=null, sku=\"stale\"))" +
-        KEPT
-    ),
-    new ContainerRow(
-      "into a held list whose owner has a remover, each line taken out going through it",
-      backPair(
-        OWNER_TYPED_LINE,
-        "public class %1$sTgt {\n  private String id;\n" +
-          "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n" +
-          "  private final java.util.List<String> dropped = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-          "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-          "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-          "  public void addLine(final %1$sTgtLine line) { line.setOrder(this); lines.add(line); }\n" +
-          "  public void removeLine(final %1$sTgtLine line) { lines.remove(line); dropped.add(line.getSku()); }\n" +
-          "  public java.util.List<String> getDropped() { return dropped; }\n" +
-          "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
-          "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n"
+      new ContainerRow(
+        "a fixed-size list from Arrays.asList the target holds, replaced through the setter",
+        intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("java.util.Arrays.asList(\"stale\")")),
+        "tags",
+        Call.INTO,
+        "#0(name=\"n\", tags=[\"x\"])" + REPLACED
       ),
-      "lines",
-      Call.INTO,
-      "#0(dropped=[\"stale\"], id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])" + KEPT
-    ),
-    new ContainerRow(
-      "a backReference row naming one of two properties of the target's type",
-      backPair(
-        TWO_OWNER_TYPED_LINE,
-        sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines"),
-        BACK_TO_ORDER
+      new ContainerRow(
+        "a list of a class with no add the target holds, replaced through the setter",
+        List.of(
+          taggedSource("java.util.List.of(\"x\")"),
+          taggedTarget("new %1$sFixed<>(java.util.List.of(\"stale\"))"),
+          FIXED_LIST,
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "tags",
+        Call.INTO,
+        "#0(name=\"n\", tags=[\"x\"])" + REPLACED
       ),
-      "lines",
-      Call.FORWARD,
-      "#0(id=\"o\", lines=[#1(order=@0, previous=null, sku=\"a\"), #2(order=@0, previous=null, sku=\"b\")])"
-    ),
-    new ContainerRow(
-      "mappedBy on the target's list naming one of two properties of the target's type",
-      backPair(
-        TWO_OWNER_TYPED_LINE,
-        "public class %1$sTgt {\n  private String id;\n" +
-          "  @jakarta.persistence.OneToMany(mappedBy = \"order\")\n" +
-          "  private java.util.List<%1$sTgtLine> lines;\n  public %1$sTgt() {}\n" +
-          "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-          "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-          "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
-          "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
+      new ContainerRow(
+        "a natural-order TreeSet the target holds, handed a null, replaced through the setter",
+        intoPair(
+          sampled(
+            "%1$sSrc",
+            "java.util.Set<String> codes",
+            "new %1$sSrc(new java.util.HashSet<>(java.util.Arrays.asList(\"x\", null)))"
+          ),
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt(); t.setCodes(new java.util.TreeSet<>(java.util.List.of(\"keep\"))); return t;",
+            "java.util.Set<String> codes"
+          )
+        ),
+        "codes",
+        Call.INTO,
+        "#0(codes=[null, \"x\"])" + REPLACED
       ),
-      "lines",
-      Call.FORWARD,
-      "#0(id=\"o\", lines=[#1(order=@0, previous=null, sku=\"a\"), #2(order=@0, previous=null, sku=\"b\")])"
-    ),
-    new ContainerRow(
-      "a backReference row on an element of no collection the mapper converts, refused by name",
-      List.of(
-        LINED_SOURCE.get(0),
-        LINED_SOURCE.get(1),
-        OWNER_TYPED_LINE,
-        sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines"),
-        "public class %1$sOther {\n  private %1$sTgt order;\n" +
-          "  public %1$sTgt getOrder() { return order; }\n  public void setOrder(final %1$sTgt v) { order = v; }\n}\n",
-        plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.backReference(%1$sOther::getOrder)"),
-        plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.backReference(%1$sOther::getOrder)")
+      new ContainerRow(
+        "a ConcurrentHashMap the target holds, handed a null value, replaced through the setter",
+        intoPair(
+          sampled(
+            "%1$sSrc",
+            "java.util.Map<String,String> labels",
+            "new %1$sSrc(new java.util.HashMap<>(java.util.Collections.singletonMap(\"k\", null)))"
+          ),
+          sampledBean(
+            "%1$sTgt",
+            "final var t = new %1$sTgt();" +
+              " t.setLabels(new java.util.concurrent.ConcurrentHashMap<>(java.util.Map.of(\"keep\", \"v\"))); return t;",
+            "java.util.Map<String,String> labels"
+          )
+        ),
+        "labels",
+        Call.INTO,
+        "#0(labels={k=null})" + REPLACED
       ),
-      "lines",
-      Call.FORWARD,
-      NOT_BUILT + PairingMessages.backReferenceRowUnused("%1$sSrc", "%1$sTgt", "%1$sOther", "getOrder")
-    )
-  );
+      new ContainerRow(
+        "a held set the setter replaces keeps its elements for another holder of it",
+        intoPair(
+          sampled(
+            "%1$sSrc",
+            "java.util.Set<String> codes",
+            "new %1$sSrc(new java.util.HashSet<>(java.util.Arrays.asList(\"x\", null)))"
+          ),
+          // The target keeps a second reference to the set it held, read through a getter
+          // no write
+          // member backs.
+          "public class %1$sTgt {\n  private java.util.Set<String> codes;\n  private java.util.Set<String> old;\n" +
+            "  public %1$sTgt() {}\n  public java.util.Set<String> getCodes() { return codes; }\n" +
+            "  public void setCodes(final java.util.Set<String> v) { codes = v; }\n" +
+            "  public java.util.Set<String> getOld() { return old; }\n" +
+            "  public static %1$sTgt sample() {\n" +
+            "    final var t = new %1$sTgt(); t.codes = new java.util.TreeSet<>(java.util.List.of(\"keep\"));" +
+            " t.old = t.codes; return t;\n  }\n}\n"
+        ),
+        "codes",
+        Call.INTO,
+        "#0(codes=[null, \"x\"], old=[\"keep\"])" + REPLACED
+      ),
+      new ContainerRow(
+        "a second into into what forward built from an unmodifiable source list",
+        intoPair(taggedSource("java.util.List.of(\"x\", \"y\")"), taggedTarget("null")),
+        "tags",
+        Call.FORWARD_THEN_INTO,
+        "#0(name=\"n\", tags=[\"x\", \"y\"])" + KEPT
+      ),
+      new ContainerRow(
+        "a list filled through its adder by forward",
+        addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
+        "lines",
+        Call.FORWARD,
+        WIRED
+      ),
+      new ContainerRow(
+        "a list filled through its adder by into",
+        addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
+        "lines",
+        Call.INTO,
+        WIRED + KEPT
+      ),
+      new ContainerRow(
+        "a set filled through its adder by into",
+        addersPair(adderTarget("Set", "new java.util.LinkedHashSet<>()", WIRING_ADDER, "stale")),
+        "lines",
+        Call.INTO,
+        WIRED + KEPT
+      ),
+      new ContainerRow(
+        "an adder that changes each line, by forward",
+        addersPair(adderTarget("List", "new java.util.ArrayList<>()", MARKING_ADDER)),
+        "lines",
+        Call.FORWARD,
+        "#0(id=\"o\", lines=[#1(order=@0, sku=\"a!\"), #2(order=@0, sku=\"b!\")])"
+      ),
+      new ContainerRow(
+        "an adder that changes each line, by into, which runs it once per line as forward does",
+        addersPair(adderTarget("List", "new java.util.ArrayList<>()", MARKING_ADDER)),
+        "lines",
+        Call.INTO,
+        "#0(id=\"o\", lines=[#1(order=@0, sku=\"a!\"), #2(order=@0, sku=\"b!\")])" + KEPT
+      ),
+      new ContainerRow(
+        "an unmodifiable JDK list with no setter, refused before anything is written",
+        addersPair(adderTarget("List", "java.util.List.of()", WIRING_ADDER)),
+        "lines",
+        Call.INTO,
+        REFUSED +
+          PairingMessages.intoUnwritable(
+            "into",
+            "%1$sSrc",
+            "%1$sTgt",
+            "%1$sTgt",
+            "lines",
+            List.of().getClass().getName()
+          ) +
+          LEFT +
+          "#0(id=\"old\", lines=[])"
+      ),
+      new ContainerRow(
+        "a list of a class that cannot clear, with no setter, refused before any other property is written",
+        addersPair(
+          adderTarget("List", "new %1$sFixed<>(java.util.List.of(new %1$sTgtLine()))", WIRING_ADDER),
+          FIXED_LIST
+        ),
+        "lines",
+        Call.INTO,
+        REFUSED +
+          PairingMessages.intoUnwritable("into", "%1$sSrc", "%1$sTgt", "%1$sTgt", "lines", PACKAGE + ".%1$sFixed") +
+          LEFT +
+          "#0(id=\"old\", lines=[#1(order=null, sku=null)])"
+      ),
+      new ContainerRow(
+        "a second collection nothing can write, refused before the first is refilled",
+        List.of(
+          sampled(
+            "%1$sSrc",
+            "String id, java.util.List<%1$sSrcLine> lines, java.util.List<String> notes",
+            "new %1$sSrc(\"o\", java.util.List.of(new %1$sSrcLine(\"a\")), java.util.List.of(\"n\"))"
+          ),
+          LINED_SOURCE.get(1),
+          TARGET_LINE,
+          "public class %1$sTgt {\n  private String id;\n" +
+            "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n" +
+            "  private final java.util.List<String> notes = java.util.List.of();\n  public %1$sTgt() {}\n" +
+            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
+            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
+            "  public void addLine(final %1$sTgtLine line) { line.attach(this); lines.add(line); }\n" +
+            "  public java.util.List<String> getNotes() { return notes; }\n" +
+            "  public void addNote(final String note) { notes.add(note); }\n" +
+            "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
+            "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n",
+          plainField(false),
+          plainRuntime(false)
+        ),
+        "lines",
+        Call.INTO,
+        REFUSED +
+          PairingMessages.intoUnwritable(
+            "into",
+            "%1$sSrc",
+            "%1$sTgt",
+            "%1$sTgt",
+            "notes",
+            List.of().getClass().getName()
+          ) +
+          LEFT +
+          "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")], notes=[])"
+      ),
+      new ContainerRow(
+        "an adder that rejects an element, on a list with no setter, thrown on with the lines put back",
+        addersPair(adderTarget("List", "new java.util.ArrayList<>()", REJECTING_ADDER + WIRING_ADDER, "stale")),
+        "lines",
+        Call.INTO,
+        REFUSED + "rejected b" + LEFT + "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")])"
+      ),
+      new ContainerRow(
+        "an adder that rejects an element, on a list with a setter, thrown on with the lines put back",
+        addersPair(
+          "public class %1$sTgt {\n  private String id;\n" +
+            "  private java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
+            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
+            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
+            "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
+            "  public void addLine(final %1$sTgtLine line) { " +
+            REJECTING_ADDER +
+            WIRING_ADDER +
+            " }\n" +
+            "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
+            "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n"
+        ),
+        "lines",
+        Call.INTO,
+        REFUSED + "rejected b" + LEFT + "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")])"
+      ),
+      new ContainerRow(
+        "a collection with no adder, written through its setter",
+        addersPair(sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines")),
+        "lines",
+        Call.FORWARD,
+        "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])"
+      ),
+      new ContainerRow(
+        "an adder named for no collection, taken by the one element class it takes",
+        addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER).replace("addLine(", "addEntry(")),
+        "lines",
+        Call.FORWARD,
+        WIRED
+      ),
+      new ContainerRow(
+        "two adders taking a line, neither named for the lines, left unused and the lines set through the setter",
+        addersPair(
+          "public class %1$sTgt {\n  private String id;\n" +
+            "  private java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
+            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
+            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
+            "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
+            "  public void addSample(final %1$sTgtLine line) { " +
+            WIRING_ADDER +
+            " }\n" +
+            "  public void addGift(final %1$sTgtLine line) { " +
+            WIRING_ADDER +
+            " }\n" +
+            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
+        ),
+        "lines",
+        Call.FORWARD,
+        "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])"
+      ),
+      new ContainerRow(
+        "two adders taking a line, neither named for the lines, on a list with no setter, refused by name",
+        addersPair(
+          "public class %1$sTgt {\n  private String id;\n" +
+            "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
+            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
+            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
+            "  public void addSample(final %1$sTgtLine line) { lines.add(line); }\n" +
+            "  public void addGift(final %1$sTgtLine line) { lines.add(line); }\n" +
+            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
+        ),
+        "lines",
+        Call.FORWARD,
+        NOT_BUILT +
+          PairingMessages.collectionMemberUndecided(
+            "%1$sTgt",
+            "lines",
+            "%1$sTgtLine",
+            "adder",
+            List.of("addGift(%1$sTgtLine)", "addSample(%1$sTgtLine)"),
+            "addLine"
+          )
+      ),
+      new ContainerRow(
+        "into a held list with no adder, each new line pointed at the target the row names and the one taken out cleared",
+        backPair(OWNER_TYPED_LINE, STALE_TARGET, BACK_TO_ORDER),
+        "lines",
+        Call.INTO,
+        "#0(id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")], stale=#3(order=null, sku=\"stale\"))" +
+          KEPT
+      ),
+      new ContainerRow(
+        "into a held list whose owner has a remover, each line taken out going through it",
+        backPair(
+          OWNER_TYPED_LINE,
+          "public class %1$sTgt {\n  private String id;\n" +
+            "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n" +
+            "  private final java.util.List<String> dropped = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
+            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
+            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
+            "  public void addLine(final %1$sTgtLine line) { line.setOrder(this); lines.add(line); }\n" +
+            "  public void removeLine(final %1$sTgtLine line) { lines.remove(line); dropped.add(line.getSku()); }\n" +
+            "  public java.util.List<String> getDropped() { return dropped; }\n" +
+            "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
+            "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n"
+        ),
+        "lines",
+        Call.INTO,
+        "#0(dropped=[\"stale\"], id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])" + KEPT
+      ),
+      new ContainerRow(
+        "a backReference row naming one of two properties of the target's type",
+        backPair(
+          TWO_OWNER_TYPED_LINE,
+          sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines"),
+          BACK_TO_ORDER
+        ),
+        "lines",
+        Call.FORWARD,
+        "#0(id=\"o\", lines=[#1(order=@0, previous=null, sku=\"a\"), #2(order=@0, previous=null, sku=\"b\")])"
+      ),
+      new ContainerRow(
+        "mappedBy on the target's list naming one of two properties of the target's type",
+        backPair(
+          TWO_OWNER_TYPED_LINE,
+          "public class %1$sTgt {\n  private String id;\n" +
+            "  @jakarta.persistence.OneToMany(mappedBy = \"order\")\n" +
+            "  private java.util.List<%1$sTgtLine> lines;\n  public %1$sTgt() {}\n" +
+            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
+            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
+            "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
+            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
+        ),
+        "lines",
+        Call.FORWARD,
+        "#0(id=\"o\", lines=[#1(order=@0, previous=null, sku=\"a\"), #2(order=@0, previous=null, sku=\"b\")])"
+      ),
+      new ContainerRow(
+        "a backReference row on an element of no collection the mapper converts, refused by name",
+        List.of(
+          LINED_SOURCE.get(0),
+          LINED_SOURCE.get(1),
+          OWNER_TYPED_LINE,
+          sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines"),
+          "public class %1$sOther {\n  private %1$sTgt order;\n" +
+            "  public %1$sTgt getOrder() { return order; }\n  public void setOrder(final %1$sTgt v) { order = v; }\n}\n",
+          plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.backReference(%1$sOther::getOrder)"),
+          plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.backReference(%1$sOther::getOrder)")
+        ),
+        "lines",
+        Call.FORWARD,
+        NOT_BUILT + PairingMessages.backReferenceRowUnused("%1$sSrc", "%1$sTgt", "%1$sOther", "getOrder")
+      )
+    );
+  }
 
   @Test
   @DisplayName(
@@ -21992,513 +22142,526 @@ class CrossPathCorpusTest {
 
   private static final String KV_LIST_SAMPLE = "new %1$sChMap.KvList<String, String>(java.util.List.of(\"x\"))";
 
-  private static final List<GenericResult> GENERIC_RESULTS = List.of(
-    // javac accepts each of these calls written by hand, the raw ones with an unchecked
-    // warning.
-    new GenericResult(
-      "<T> T forward(final T a) { return a; }",
-      "java.util.List",
-      "java.util.List.of(\"x\")",
-      "java.util.List<String>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "java.util.List forward(final java.util.List<String> a) { return a; }",
-      "java.util.List<String>",
-      "java.util.List.of(\"x\")",
-      "java.util.List<String>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<T> a) { return a; }",
-      "java.util.List",
-      "java.util.List.of(\"x\")",
-      "java.util.List<String>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
-      "java.util.List<? extends String>",
-      "java.util.List.of(\"x\")",
-      "Comparable<String>",
-      "#0(child=\"x\")"
-    ),
-    new GenericResult(
-      "<T extends Number> T forward(final java.util.List<T> a) { return a.get(0); }",
-      "java.util.List<Integer>",
-      "java.util.List.of(7)",
-      "Comparable<Integer>",
-      "#0(child=7)"
-    ),
-    new GenericResult(
-      "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
-      "java.util.List<Integer>",
-      "java.util.List.of(7)",
-      "long",
-      "#0(child=7)"
-    ),
-    new GenericResult(
-      "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
-      "java.util.List<Integer>",
-      "java.util.List.of(7)",
-      "Long",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    // javac rejects each of these: the parameter fixes the variable, or a raw argument erases
-    // the
-    // result, and the result it then gives is not one the target's property takes.
-    new GenericResult(
-      "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
-      "java.util.List",
-      "java.util.List.of(\"x\")",
-      "String",
-      REFUSED + "erases to java.lang.Object"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<T> a) { return a; }",
-      "java.util.List<String>",
-      "java.util.List.of(\"x\")",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.Map<String, T> a) { return new java.util.ArrayList<>(a.values()); }",
-      "java.util.Map<String, String>",
-      "java.util.Map.of(\"k\", \"x\")",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.Optional<T> forward(final java.util.function.Supplier<T> a) {" +
-        " return java.util.Optional.ofNullable(a.get()); }",
-      "java.util.function.Supplier<String>",
-      "() -> \"x\"",
-      "java.util.Optional<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    // A variable that is the parameter's whole type, or that bounds a wildcard of it
-    // from above, is a supertype of what the property holds; one that bounds a wildcard
-    // from below is a subtype of it; and one the parameter names inside a type argument
-    // where the property has a wildcard is that wildcard's capture. One in a type
-    // argument of the result where the target's property has a type is that type
-    // exactly, which has to admit the property and satisfy the variable's bound, and a
-    // generic class there is that type's class. A result of a class the target's class
-    // is not is seen as the target's class, and one of a class no subtype of it fits
-    // under no instantiation. One the target's property bounds by a wildcard from below
-    // is as high as that wildcard needs.
-    new GenericResult(
-      "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.List<CharSequence>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? super Integer>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }",
-      "java.util.List<? extends Integer>",
-      "java.util.List.of(7)",
-      "java.util.List<Integer>",
-      "#0(child=[7])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }",
-      "int",
-      "7",
-      "java.util.Optional<Long>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }",
-      "String",
-      "\"x\"",
-      "java.util.Map<String, CharSequence>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
-      "java.sql.Timestamp",
-      "new java.sql.Timestamp(0L)",
-      "java.util.List<java.sql.Timestamp>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<T> a) { return a; }",
-      "java.util.List<? extends Integer>",
-      "java.util.List.of(7)",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }",
-      "java.util.List<? extends Number>",
-      "java.util.List.of(7)",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }",
-      "java.util.List<?>",
-      "java.util.List.of(7)",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
-      "java.util.List<String>",
-      "java.util.List.of(\"x\")",
-      "java.util.List<CharSequence>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<java.util.List<T>> a) { return a.get(0); }",
-      "java.util.List<? extends java.util.List<String>>",
-      "java.util.List.of(java.util.List.of(\"x\"))",
-      "java.util.List<String>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "Comparable<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); }",
-      "String",
-      "\"x\"",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); }",
-      "String",
-      "\"x\"",
-      "java.util.List<java.util.Set<String>>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.ArrayList<String>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.List<String>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    // A wildcard argument of a subclass stands in for the subclass's own variable, so its
-    // capture
-    // is bounded by that variable's bound, not by the bound the superclass declares.
-    new GenericResult(EXTENDING_LIST + ENUM_LIST, ENUM_LIST_TYPE, ENUM_LIST_SAMPLE, "java.util.List<Enum<?>>", SECONDS),
-    new GenericResult(
-      EXTENDING_LIST + ENUM_LIST,
-      ENUM_LIST_TYPE,
-      ENUM_LIST_SAMPLE,
-      "java.util.List<Comparable<?>>",
-      SECONDS
-    ),
-    new GenericResult(
-      EXTENDING_LIST + ENUM_LIST,
-      ENUM_LIST_TYPE,
-      ENUM_LIST_SAMPLE,
-      "java.util.List<java.io.Serializable>",
-      SECONDS
-    ),
-    new GenericResult(
-      EXTENDING_LIST + ENUM_LIST,
-      ENUM_LIST_TYPE,
-      ENUM_LIST_SAMPLE,
-      "java.util.List<java.lang.constant.Constable>",
-      SECONDS
-    ),
-    new GenericResult(
-      EXTENDING_LIST + ENUM_LIST,
-      ENUM_LIST_TYPE,
-      ENUM_LIST_SAMPLE,
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      EXTENDING_LIST +
-        "\n  public static final class NodeList<N extends Comparable<N>> extends java.util.ArrayList<N> {" +
-        " public NodeList(final java.util.List<N> n) { super(n); } }",
-      "%1$sChMap.NodeList<?>",
-      "new %1$sChMap.NodeList<>(java.util.List.of(\"x\"))",
-      "java.util.List<Comparable<?>>",
-      "#0(child=[\"x\"])"
-    ),
-    // A capture bounded by another of the subclass's variables is bounded by the type the
-    // argument gives that variable.
-    new GenericResult(
-      EXTENDING_LIST + KV_LIST,
-      KV_LIST_TYPE,
-      KV_LIST_SAMPLE,
-      "java.util.List<String>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      EXTENDING_LIST + KV_LIST,
-      KV_LIST_TYPE,
-      KV_LIST_SAMPLE,
-      "java.util.List<CharSequence>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      EXTENDING_LIST + KV_LIST,
-      KV_LIST_TYPE,
-      KV_LIST_SAMPLE,
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    // A variable the target's property bounds by a wildcard is held to that bound: one
-    // bounded
-    // from above is a subtype of it and one bounded from below a supertype, together with
-    // what
-    // the argument and the variable's own bounds force on it. Inside a type argument the
-    // target
-    // gives exactly, a wildcard is met only by the same wildcard. A result that is the
-    // variable
-    // itself is a subtype of the member's type.
-    new GenericResult(
-      "<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }",
-      "String",
-      "\"x\"",
-      "java.util.Map<String, ? extends Number>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }",
-      "String",
-      "\"x\"",
-      "java.util.Map<String, ? extends CharSequence>",
-      "#0(child={x=\"x\"})"
-    ),
-    new GenericResult(
-      "<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }",
-      "int",
-      "7",
-      "java.util.Optional<? extends Long>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }",
-      "int",
-      "7",
-      "java.util.Optional<? extends Number>",
-      "#0(child=of 7)"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
-      "java.util.List<Integer>",
-      "java.util.List.of(7)",
-      "java.util.List<String>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
-      "java.util.List<Integer>",
-      "java.util.List.of(7)",
-      "java.util.List<? extends String>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
-      "java.util.List<Integer>",
-      "java.util.List.of(7)",
-      "java.util.List<? extends Number>",
-      "#0(child=[])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<Integer[]>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? extends Integer[]>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<String[]>",
-      "#0(child=[])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? extends CharSequence[]>",
-      "#0(child=[])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? super Integer[]>",
-      "#0(child=[])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<java.util.List<? extends CharSequence>>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); }",
-      "Integer",
-      "7",
-      "java.util.List<java.util.List<? extends CharSequence>>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<java.util.List<? extends CharSequence>>",
-      "#0(child=[])"
-    ),
-    new GenericResult(
-      "<T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.Map<String, Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.Map<String, ? extends Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? extends Integer>",
-      "#0(child=[])"
-    ),
-    new GenericResult(
-      "<T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); }",
-      "String",
-      "\"x\"",
-      "java.util.List<Integer>",
-      "#0(child=[])"
-    ),
-    new GenericResult(
-      "<T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? super Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? super String>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.List<String>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); }",
-      "String",
-      "\"x\"",
-      "java.util.List<? extends CharSequence>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "<T extends Number> T forward(final String a) { return null; }",
-      "String",
-      "\"x\"",
-      "String",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    // A parameter's wildcard bounded from above by a generic class the property's argument is
-    // or extends gives that class the argument's type arguments, so a variable inside it is
-    // fixed as it is where the parameter names the class directly.
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); }",
-      "java.util.List<? extends java.util.List<String>>",
-      "java.util.List.of(java.util.List.of(\"x\"))",
-      "java.util.List<CharSequence>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); }",
-      "java.util.List<? extends java.util.List<String>>",
-      "java.util.List.of(java.util.List.of(\"x\"))",
-      "java.util.List<String>",
-      "#0(child=[\"x\"])"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) {" +
-        " return java.util.List.of(); }",
-      "java.util.List<? extends java.util.Optional<String>>",
-      "java.util.List.of(java.util.Optional.of(\"x\"))",
-      "java.util.List<Integer>",
-      REFUSED + "which no instantiation of its type variables"
-    ),
-    new GenericResult(
-      "<T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) {" +
-        " return java.util.List.of(); }",
-      "java.util.List<? extends java.util.Optional<String>>",
-      "java.util.List.of(java.util.Optional.of(\"x\"))",
-      "java.util.List<String>",
-      "#0(child=[])"
-    ),
-    // A result of a generic class extending another raw reaches the other's parameterizations
-    // only through an unchecked conversion, which javac allows.
-    new GenericResult(
-      "<T> %1$sChMap.RawSub<T> forward(final T a) { return new %1$sChMap.RawSub<T>(a); }" +
-        "\n  @SuppressWarnings({\"rawtypes\", \"unchecked\"}) public static final class RawSub<E> extends" +
-        " java.util.ArrayList { public RawSub(final Object e) { add(e); } }",
-      "String",
-      "\"x\"",
-      "java.util.List<String>",
-      "#0(child=[\"x\"])"
-    ),
-    // No value of the class the method returns is one the target's property takes.
-    new GenericResult(
-      "Integer forward(final String a) { return a.length(); }",
-      "String",
-      "\"x\"",
-      "String",
-      REFUSED + "and no Integer is a String"
-    )
-  );
+  private static final List<GenericResult> GENERIC_RESULTS = genericResults();
+
+  /**
+   * {@link #GENERIC_RESULTS}, built here so the class initializer stays small enough to instrument.
+   */
+  private static List<GenericResult> genericResults() {
+    return List.of(
+      // javac accepts each of these calls written by hand, the raw ones with an unchecked
+      // warning.
+      new GenericResult(
+        "<T> T forward(final T a) { return a; }",
+        "java.util.List",
+        "java.util.List.of(\"x\")",
+        "java.util.List<String>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "java.util.List forward(final java.util.List<String> a) { return a; }",
+        "java.util.List<String>",
+        "java.util.List.of(\"x\")",
+        "java.util.List<String>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<T> a) { return a; }",
+        "java.util.List",
+        "java.util.List.of(\"x\")",
+        "java.util.List<String>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
+        "java.util.List<? extends String>",
+        "java.util.List.of(\"x\")",
+        "Comparable<String>",
+        "#0(child=\"x\")"
+      ),
+      new GenericResult(
+        "<T extends Number> T forward(final java.util.List<T> a) { return a.get(0); }",
+        "java.util.List<Integer>",
+        "java.util.List.of(7)",
+        "Comparable<Integer>",
+        "#0(child=7)"
+      ),
+      new GenericResult(
+        "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
+        "java.util.List<Integer>",
+        "java.util.List.of(7)",
+        "long",
+        "#0(child=7)"
+      ),
+      new GenericResult(
+        "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
+        "java.util.List<Integer>",
+        "java.util.List.of(7)",
+        "Long",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      // javac rejects each of these: the parameter fixes the variable, or a raw argument erases
+      // the
+      // result, and the result it then gives is not one the target's property takes.
+      new GenericResult(
+        "<T> T forward(final java.util.List<T> a) { return a.get(0); }",
+        "java.util.List",
+        "java.util.List.of(\"x\")",
+        "String",
+        REFUSED + "erases to java.lang.Object"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<T> a) { return a; }",
+        "java.util.List<String>",
+        "java.util.List.of(\"x\")",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.Map<String, T> a) { return new java.util.ArrayList<>(a.values()); }",
+        "java.util.Map<String, String>",
+        "java.util.Map.of(\"k\", \"x\")",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.Optional<T> forward(final java.util.function.Supplier<T> a) {" +
+          " return java.util.Optional.ofNullable(a.get()); }",
+        "java.util.function.Supplier<String>",
+        "() -> \"x\"",
+        "java.util.Optional<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      // A variable that is the parameter's whole type, or that bounds a wildcard of it
+      // from above, is a supertype of what the property holds; one that bounds a wildcard
+      // from below is a subtype of it; and one the parameter names inside a type argument
+      // where the property has a wildcard is that wildcard's capture. One in a type
+      // argument of the result where the target's property has a type is that type
+      // exactly, which has to admit the property and satisfy the variable's bound, and a
+      // generic class there is that type's class. A result of a class the target's class
+      // is not is seen as the target's class, and one of a class no subtype of it fits
+      // under no instantiation. One the target's property bounds by a wildcard from below
+      // is as high as that wildcard needs.
+      new GenericResult(
+        "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.List<CharSequence>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? super Integer>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }",
+        "java.util.List<? extends Integer>",
+        "java.util.List.of(7)",
+        "java.util.List<Integer>",
+        "#0(child=[7])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }",
+        "int",
+        "7",
+        "java.util.Optional<Long>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }",
+        "String",
+        "\"x\"",
+        "java.util.Map<String, CharSequence>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
+        "java.sql.Timestamp",
+        "new java.sql.Timestamp(0L)",
+        "java.util.List<java.sql.Timestamp>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<T> a) { return a; }",
+        "java.util.List<? extends Integer>",
+        "java.util.List.of(7)",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }",
+        "java.util.List<? extends Number>",
+        "java.util.List.of(7)",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }",
+        "java.util.List<?>",
+        "java.util.List.of(7)",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
+        "java.util.List<String>",
+        "java.util.List.of(\"x\")",
+        "java.util.List<CharSequence>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<java.util.List<T>> a) { return a.get(0); }",
+        "java.util.List<? extends java.util.List<String>>",
+        "java.util.List.of(java.util.List.of(\"x\"))",
+        "java.util.List<String>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "Comparable<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); }",
+        "String",
+        "\"x\"",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); }",
+        "String",
+        "\"x\"",
+        "java.util.List<java.util.Set<String>>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.ArrayList<String>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.List<String>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      // A wildcard argument of a subclass stands in for the subclass's own variable, so its
+      // capture
+      // is bounded by that variable's bound, not by the bound the superclass declares.
+      new GenericResult(
+        EXTENDING_LIST + ENUM_LIST,
+        ENUM_LIST_TYPE,
+        ENUM_LIST_SAMPLE,
+        "java.util.List<Enum<?>>",
+        SECONDS
+      ),
+      new GenericResult(
+        EXTENDING_LIST + ENUM_LIST,
+        ENUM_LIST_TYPE,
+        ENUM_LIST_SAMPLE,
+        "java.util.List<Comparable<?>>",
+        SECONDS
+      ),
+      new GenericResult(
+        EXTENDING_LIST + ENUM_LIST,
+        ENUM_LIST_TYPE,
+        ENUM_LIST_SAMPLE,
+        "java.util.List<java.io.Serializable>",
+        SECONDS
+      ),
+      new GenericResult(
+        EXTENDING_LIST + ENUM_LIST,
+        ENUM_LIST_TYPE,
+        ENUM_LIST_SAMPLE,
+        "java.util.List<java.lang.constant.Constable>",
+        SECONDS
+      ),
+      new GenericResult(
+        EXTENDING_LIST + ENUM_LIST,
+        ENUM_LIST_TYPE,
+        ENUM_LIST_SAMPLE,
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        EXTENDING_LIST +
+          "\n  public static final class NodeList<N extends Comparable<N>> extends java.util.ArrayList<N> {" +
+          " public NodeList(final java.util.List<N> n) { super(n); } }",
+        "%1$sChMap.NodeList<?>",
+        "new %1$sChMap.NodeList<>(java.util.List.of(\"x\"))",
+        "java.util.List<Comparable<?>>",
+        "#0(child=[\"x\"])"
+      ),
+      // A capture bounded by another of the subclass's variables is bounded by the type the
+      // argument gives that variable.
+      new GenericResult(
+        EXTENDING_LIST + KV_LIST,
+        KV_LIST_TYPE,
+        KV_LIST_SAMPLE,
+        "java.util.List<String>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        EXTENDING_LIST + KV_LIST,
+        KV_LIST_TYPE,
+        KV_LIST_SAMPLE,
+        "java.util.List<CharSequence>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        EXTENDING_LIST + KV_LIST,
+        KV_LIST_TYPE,
+        KV_LIST_SAMPLE,
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      // A variable the target's property bounds by a wildcard is held to that bound: one
+      // bounded
+      // from above is a subtype of it and one bounded from below a supertype, together with
+      // what
+      // the argument and the variable's own bounds force on it. Inside a type argument the
+      // target
+      // gives exactly, a wildcard is met only by the same wildcard. A result that is the
+      // variable
+      // itself is a subtype of the member's type.
+      new GenericResult(
+        "<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }",
+        "String",
+        "\"x\"",
+        "java.util.Map<String, ? extends Number>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); }",
+        "String",
+        "\"x\"",
+        "java.util.Map<String, ? extends CharSequence>",
+        "#0(child={x=\"x\"})"
+      ),
+      new GenericResult(
+        "<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }",
+        "int",
+        "7",
+        "java.util.Optional<? extends Long>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); }",
+        "int",
+        "7",
+        "java.util.Optional<? extends Number>",
+        "#0(child=of 7)"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
+        "java.util.List<Integer>",
+        "java.util.List.of(7)",
+        "java.util.List<String>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
+        "java.util.List<Integer>",
+        "java.util.List.of(7)",
+        "java.util.List<? extends String>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); }",
+        "java.util.List<Integer>",
+        "java.util.List.of(7)",
+        "java.util.List<? extends Number>",
+        "#0(child=[])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<Integer[]>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? extends Integer[]>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<String[]>",
+        "#0(child=[])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? extends CharSequence[]>",
+        "#0(child=[])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? super Integer[]>",
+        "#0(child=[])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<java.util.List<? extends CharSequence>>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); }",
+        "Integer",
+        "7",
+        "java.util.List<java.util.List<? extends CharSequence>>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<java.util.List<? extends CharSequence>>",
+        "#0(child=[])"
+      ),
+      new GenericResult(
+        "<T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.Map<String, Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.Map<String, ? extends Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? extends Integer>",
+        "#0(child=[])"
+      ),
+      new GenericResult(
+        "<T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); }",
+        "String",
+        "\"x\"",
+        "java.util.List<Integer>",
+        "#0(child=[])"
+      ),
+      new GenericResult(
+        "<T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? super Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? super String>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.List<String>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); }",
+        "String",
+        "\"x\"",
+        "java.util.List<? extends CharSequence>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "<T extends Number> T forward(final String a) { return null; }",
+        "String",
+        "\"x\"",
+        "String",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      // A parameter's wildcard bounded from above by a generic class the property's argument is
+      // or extends gives that class the argument's type arguments, so a variable inside it is
+      // fixed as it is where the parameter names the class directly.
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); }",
+        "java.util.List<? extends java.util.List<String>>",
+        "java.util.List.of(java.util.List.of(\"x\"))",
+        "java.util.List<CharSequence>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); }",
+        "java.util.List<? extends java.util.List<String>>",
+        "java.util.List.of(java.util.List.of(\"x\"))",
+        "java.util.List<String>",
+        "#0(child=[\"x\"])"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) {" +
+          " return java.util.List.of(); }",
+        "java.util.List<? extends java.util.Optional<String>>",
+        "java.util.List.of(java.util.Optional.of(\"x\"))",
+        "java.util.List<Integer>",
+        REFUSED + "which no instantiation of its type variables"
+      ),
+      new GenericResult(
+        "<T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) {" +
+          " return java.util.List.of(); }",
+        "java.util.List<? extends java.util.Optional<String>>",
+        "java.util.List.of(java.util.Optional.of(\"x\"))",
+        "java.util.List<String>",
+        "#0(child=[])"
+      ),
+      // A result of a generic class extending another raw reaches the other's parameterizations
+      // only through an unchecked conversion, which javac allows.
+      new GenericResult(
+        "<T> %1$sChMap.RawSub<T> forward(final T a) { return new %1$sChMap.RawSub<T>(a); }" +
+          "\n  @SuppressWarnings({\"rawtypes\", \"unchecked\"}) public static final class RawSub<E> extends" +
+          " java.util.ArrayList { public RawSub(final Object e) { add(e); } }",
+        "String",
+        "\"x\"",
+        "java.util.List<String>",
+        "#0(child=[\"x\"])"
+      ),
+      // No value of the class the method returns is one the target's property takes.
+      new GenericResult(
+        "Integer forward(final String a) { return a.length(); }",
+        "String",
+        "\"x\"",
+        "String",
+        REFUSED + "and no Integer is a String"
+      )
+    );
+  }
 
   @Test
   @DisplayName(
@@ -22653,311 +22816,324 @@ class CrossPathCorpusTest {
 
   private static final String FORMAT_DAY = "java.time.LocalDate.of(2026, 12, 31)";
 
-  private static final List<FormatCell> FORMAT_CELLS = List.of(
-    new FormatCell(
-      "a date formats forward and parses back",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "\"01.02.2027\""),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"dd.MM.yyyy\")")
-      ),
-      "#0(day=\"31.12.2026\")",
-      "#0(day=2027-02-01)",
-      "#0(day=2027-02-01)"
-    ),
-    new FormatCell(
-      "a null date converts to null both ways, and patch keeps the source's",
-      Directions.BOTH,
-      formatCell(
-        formatPair(
-          "java.time.LocalDate day, java.time.LocalDate due",
-          "null, " + FORMAT_DAY,
-          "String day, String due",
-          "null, null"
+  private static final List<FormatCell> FORMAT_CELLS = formatCells();
+
+  /**
+   * {@link #FORMAT_CELLS}, built here so the class initializer stays small enough to instrument.
+   */
+  private static List<FormatCell> formatCells() {
+    return List.of(
+      new FormatCell(
+        "a date formats forward and parses back",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "\"01.02.2027\""),
+          formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"dd.MM.yyyy\")")
         ),
-        formatField(
-          Directions.BOTH,
-          "toFormatted(%1$sSrc::day, %1$sTgt::day, \"dd.MM.yyyy\")",
-          "toFormatted(%1$sSrc::due, %1$sTgt::due, \"dd.MM.yyyy\")"
-        )
+        "#0(day=\"31.12.2026\")",
+        "#0(day=2027-02-01)",
+        "#0(day=2027-02-01)"
       ),
-      "#0(day=null, due=\"31.12.2026\")",
-      "#0(day=null, due=null)",
-      "#0(day=null, due=2026-12-31)"
-    ),
-    new FormatCell(
-      "an Instant is written and read in the zone a static final field holds",
-      Directions.BOTH,
-      formatCell(
-        formatPair(
-          "java.time.Instant at",
-          "java.time.Instant.parse(\"2026-12-31T22:30:00Z\")",
-          "String at",
-          "\"2027-01-01 01:15\""
+      new FormatCell(
+        "a null date converts to null both ways, and patch keeps the source's",
+        Directions.BOTH,
+        formatCell(
+          formatPair(
+            "java.time.LocalDate day, java.time.LocalDate due",
+            "null, " + FORMAT_DAY,
+            "String day, String due",
+            "null, null"
+          ),
+          formatField(
+            Directions.BOTH,
+            "toFormatted(%1$sSrc::day, %1$sTgt::day, \"dd.MM.yyyy\")",
+            "toFormatted(%1$sSrc::due, %1$sTgt::due, \"dd.MM.yyyy\")"
+          )
         ),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::at, %1$sTgt::at, \"yyyy-MM-dd HH:mm\", %1$sZones.PLUS_TWO)"),
-        "public class %1$sZones {\n" +
-          "  public static final java.time.ZoneId PLUS_TWO = java.time.ZoneOffset.ofHours(2);\n}\n"
+        "#0(day=null, due=\"31.12.2026\")",
+        "#0(day=null, due=null)",
+        "#0(day=null, due=2026-12-31)"
       ),
-      "#0(at=\"2027-01-01 00:30\")",
-      "#0(at=2026-12-31T23:15:00Z)",
-      "#0(at=2026-12-31T23:15:00Z)"
-    ),
-    new FormatCell(
-      "a pattern held in a constant, and one that does not read back, format forward only",
-      Directions.FORWARD,
-      formatCell(
-        formatPair(
-          "java.time.LocalDateTime at, java.time.LocalDate day",
-          "java.time.LocalDateTime.of(2026, 12, 31, 8, 5), " + FORMAT_DAY,
-          "String at, String day",
-          "null, null"
+      new FormatCell(
+        "an Instant is written and read in the zone a static final field holds",
+        Directions.BOTH,
+        formatCell(
+          formatPair(
+            "java.time.Instant at",
+            "java.time.Instant.parse(\"2026-12-31T22:30:00Z\")",
+            "String at",
+            "\"2027-01-01 01:15\""
+          ),
+          formatField(
+            Directions.BOTH,
+            "toFormatted(%1$sSrc::at, %1$sTgt::at, \"yyyy-MM-dd HH:mm\", %1$sZones.PLUS_TWO)"
+          ),
+          "public class %1$sZones {\n" +
+            "  public static final java.time.ZoneId PLUS_TWO = java.time.ZoneOffset.ofHours(2);\n}\n"
         ),
-        formatField(
-          Directions.FORWARD,
-          "toFormattedOneWay(%1$sSrc::at, %1$sTgt::at, %1$sPatterns.STAMP)",
-          "toFormattedOneWay(%1$sSrc::day, %1$sTgt::day, \"MM/yyyy\")"
+        "#0(at=\"2027-01-01 00:30\")",
+        "#0(at=2026-12-31T23:15:00Z)",
+        "#0(at=2026-12-31T23:15:00Z)"
+      ),
+      new FormatCell(
+        "a pattern held in a constant, and one that does not read back, format forward only",
+        Directions.FORWARD,
+        formatCell(
+          formatPair(
+            "java.time.LocalDateTime at, java.time.LocalDate day",
+            "java.time.LocalDateTime.of(2026, 12, 31, 8, 5), " + FORMAT_DAY,
+            "String at, String day",
+            "null, null"
+          ),
+          formatField(
+            Directions.FORWARD,
+            "toFormattedOneWay(%1$sSrc::at, %1$sTgt::at, %1$sPatterns.STAMP)",
+            "toFormattedOneWay(%1$sSrc::day, %1$sTgt::day, \"MM/yyyy\")"
+          ),
+          "public class %1$sPatterns {\n  public static final String STAMP = \"HH:mm 'on' dd.MM\";\n}\n"
         ),
-        "public class %1$sPatterns {\n  public static final String STAMP = \"HH:mm 'on' dd.MM\";\n}\n"
+        "#0(at=\"08:05 on 31.12\", day=\"12/2026\")",
+        null,
+        null
       ),
-      "#0(at=\"08:05 on 31.12\", day=\"12/2026\")",
-      null,
-      null
-    ),
-    new FormatCell(
-      "numbers of each class format forward and parse back exactly",
-      Directions.BOTH,
-      formatCell(
-        formatPair(
-          "java.math.BigDecimal total, int count, Long big, double weight, java.math.BigInteger id",
-          "new java.math.BigDecimal(\"1234.5\"), 1200, 7L, 2.25, java.math.BigInteger.TEN",
-          "String total, String count, String big, String weight, String id",
-          "\"$9,876.50\", \"3,400\", \"12\", \"0.125\", \"4\""
+      new FormatCell(
+        "numbers of each class format forward and parse back exactly",
+        Directions.BOTH,
+        formatCell(
+          formatPair(
+            "java.math.BigDecimal total, int count, Long big, double weight, java.math.BigInteger id",
+            "new java.math.BigDecimal(\"1234.5\"), 1200, 7L, 2.25, java.math.BigInteger.TEN",
+            "String total, String count, String big, String weight, String id",
+            "\"$9,876.50\", \"3,400\", \"12\", \"0.125\", \"4\""
+          ),
+          formatField(
+            Directions.BOTH,
+            "toFormattedNumber(%1$sSrc::total, %1$sTgt::total, \"$#,##0.00\", java.util.Locale.US)",
+            "toFormattedNumber(%1$sSrc::count, %1$sTgt::count, \"#,##0\", java.util.Locale.US)",
+            "toFormattedNumber(%1$sSrc::big, %1$sTgt::big, \"0\", java.util.Locale.US)",
+            "toFormattedNumber(%1$sSrc::weight, %1$sTgt::weight, \"0.0##\", java.util.Locale.US)",
+            "toFormattedNumber(%1$sSrc::id, %1$sTgt::id, \"#000\", java.util.Locale.US)"
+          )
         ),
-        formatField(
-          Directions.BOTH,
-          "toFormattedNumber(%1$sSrc::total, %1$sTgt::total, \"$#,##0.00\", java.util.Locale.US)",
-          "toFormattedNumber(%1$sSrc::count, %1$sTgt::count, \"#,##0\", java.util.Locale.US)",
-          "toFormattedNumber(%1$sSrc::big, %1$sTgt::big, \"0\", java.util.Locale.US)",
-          "toFormattedNumber(%1$sSrc::weight, %1$sTgt::weight, \"0.0##\", java.util.Locale.US)",
-          "toFormattedNumber(%1$sSrc::id, %1$sTgt::id, \"#000\", java.util.Locale.US)"
-        )
+        "#0(total=\"$1,234.50\", count=\"1,200\", big=\"7\", weight=\"2.25\", id=\"010\")",
+        "#0(total=9876.50, count=3400, big=12, weight=0.125, id=4)",
+        "#0(total=9876.50, count=3400, big=12, weight=0.125, id=4)"
       ),
-      "#0(total=\"$1,234.50\", count=\"1,200\", big=\"7\", weight=\"2.25\", id=\"010\")",
-      "#0(total=9876.50, count=3400, big=12, weight=0.125, id=4)",
-      "#0(total=9876.50, count=3400, big=12, weight=0.125, id=4)"
-    ),
-    new FormatCell(
-      "null text reads back into a primitive as its default, and a pattern outside ASCII is held as written",
-      Directions.BOTH,
-      formatCell(
-        formatPair(
-          "int count, java.math.BigDecimal total",
-          "5, new java.math.BigDecimal(\"1234.5\")",
-          "String count, String total",
-          "null, \"9.876,50 €\""
+      new FormatCell(
+        "null text reads back into a primitive as its default, and a pattern outside ASCII is held as written",
+        Directions.BOTH,
+        formatCell(
+          formatPair(
+            "int count, java.math.BigDecimal total",
+            "5, new java.math.BigDecimal(\"1234.5\")",
+            "String count, String total",
+            "null, \"9.876,50 €\""
+          ),
+          formatField(
+            Directions.BOTH,
+            "toFormattedNumber(%1$sSrc::count, %1$sTgt::count, \"0\", java.util.Locale.US)",
+            "toFormattedNumber(%1$sSrc::total, %1$sTgt::total, \"#,##0.00 €\", java.util.Locale.GERMANY)"
+          )
         ),
-        formatField(
-          Directions.BOTH,
-          "toFormattedNumber(%1$sSrc::count, %1$sTgt::count, \"0\", java.util.Locale.US)",
-          "toFormattedNumber(%1$sSrc::total, %1$sTgt::total, \"#,##0.00 €\", java.util.Locale.GERMANY)"
-        )
+        "#0(count=\"5\", total=\"1.234,50 €\")",
+        "#0(count=0, total=9876.50)",
+        "#0(count=5, total=9876.50)"
       ),
-      "#0(count=\"5\", total=\"1.234,50 €\")",
-      "#0(count=0, total=9876.50)",
-      "#0(count=5, total=9876.50)"
-    ),
-    new FormatCell(
-      "a number formats forward only in the default locale",
-      Directions.FORWARD,
-      formatCell(
-        formatPair("long n", "42L", "String n", "null"),
-        formatField(Directions.FORWARD, "toFormattedNumberOneWay(%1$sSrc::n, %1$sTgt::n, \"0000\")")
+      new FormatCell(
+        "a number formats forward only in the default locale",
+        Directions.FORWARD,
+        formatCell(
+          formatPair("long n", "42L", "String n", "null"),
+          formatField(Directions.FORWARD, "toFormattedNumberOneWay(%1$sSrc::n, %1$sTgt::n, \"0000\")")
+        ),
+        "#0(n=\"0042\")",
+        null,
+        null
       ),
-      "#0(n=\"0042\")",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a date that does not parse fails naming the target property, the text and the format",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.time.LocalDate day", FORMAT_DAY, "String shipped", "\"2026/12/31\""),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::shipped, \"dd.MM.yyyy\")")
+      new FormatCell(
+        "a date that does not parse fails naming the target property, the text and the format",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.time.LocalDate day", FORMAT_DAY, "String shipped", "\"2026/12/31\""),
+          formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::shipped, \"dd.MM.yyyy\")")
+        ),
+        "#0(shipped=\"31.12.2026\")",
+        FAILS + "'shipped' got \"2026/12/31\", not a LocalDate in the format \"dd.MM.yyyy\"",
+        FAILS + "'shipped' got \"2026/12/31\", not a LocalDate in the format \"dd.MM.yyyy\""
       ),
-      "#0(shipped=\"31.12.2026\")",
-      FAILS + "'shipped' got \"2026/12/31\", not a LocalDate in the format \"dd.MM.yyyy\"",
-      FAILS + "'shipped' got \"2026/12/31\", not a LocalDate in the format \"dd.MM.yyyy\""
-    ),
-    new FormatCell(
-      "a number with text after it fails rather than reading the number before it",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.math.BigDecimal total", "java.math.BigDecimal.ONE", "String total", "\"$12.50 off\""),
-        formatField(
-          Directions.BOTH,
-          "toFormattedNumber(%1$sSrc::total, %1$sTgt::total, \"$#,##0.00\", java.util.Locale.US)"
-        )
+      new FormatCell(
+        "a number with text after it fails rather than reading the number before it",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.math.BigDecimal total", "java.math.BigDecimal.ONE", "String total", "\"$12.50 off\""),
+          formatField(
+            Directions.BOTH,
+            "toFormattedNumber(%1$sSrc::total, %1$sTgt::total, \"$#,##0.00\", java.util.Locale.US)"
+          )
+        ),
+        "#0(total=\"$1.00\")",
+        FAILS + "'total' got \"$12.50 off\", not a BigDecimal in the format \"$#,##0.00\"",
+        FAILS + "'total' got \"$12.50 off\", not a BigDecimal in the format \"$#,##0.00\""
       ),
-      "#0(total=\"$1.00\")",
-      FAILS + "'total' got \"$12.50 off\", not a BigDecimal in the format \"$#,##0.00\"",
-      FAILS + "'total' got \"$12.50 off\", not a BigDecimal in the format \"$#,##0.00\""
-    ),
-    new FormatCell(
-      "a fraction does not read back into an int",
-      Directions.BOTH,
-      formatCell(
-        formatPair("int count", "3", "String count", "\"1.5\""),
-        formatField(Directions.BOTH, "toFormattedNumber(%1$sSrc::count, %1$sTgt::count, \"0.#\", java.util.Locale.US)")
+      new FormatCell(
+        "a fraction does not read back into an int",
+        Directions.BOTH,
+        formatCell(
+          formatPair("int count", "3", "String count", "\"1.5\""),
+          formatField(
+            Directions.BOTH,
+            "toFormattedNumber(%1$sSrc::count, %1$sTgt::count, \"0.#\", java.util.Locale.US)"
+          )
+        ),
+        "#0(count=\"3\")",
+        FAILS + "'count' got \"1.5\", not an int in the format \"0.#\"",
+        FAILS + "'count' got \"1.5\", not an int in the format \"0.#\""
       ),
-      "#0(count=\"3\")",
-      FAILS + "'count' got \"1.5\", not an int in the format \"0.#\"",
-      FAILS + "'count' got \"1.5\", not an int in the format \"0.#\""
-    ),
-    new FormatCell(
-      "a date pattern the JDK does not compile is refused by name",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "null"),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"dd.MM.yyyy{\")")
+      new FormatCell(
+        "a date pattern the JDK does not compile is refused by name",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "null"),
+          formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"dd.MM.yyyy{\")")
+        ),
+        REFUSED +
+          "Mapping.toFormatted(...) on 'day': \"dd.MM.yyyy{\" is not a date and time pattern: Pattern includes" +
+          " reserved character: '{'.",
+        null,
+        null
       ),
-      REFUSED +
-        "Mapping.toFormatted(...) on 'day': \"dd.MM.yyyy{\" is not a date and time pattern: Pattern includes" +
-        " reserved character: '{'.",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a number pattern the JDK does not compile is refused by name",
-      Directions.BOTH,
-      formatCell(
-        formatPair("double weight", "1.0", "String weight", "null"),
-        formatField(Directions.BOTH, "toFormattedNumber(%1$sSrc::weight, %1$sTgt::weight, \"#.##.0\")")
+      new FormatCell(
+        "a number pattern the JDK does not compile is refused by name",
+        Directions.BOTH,
+        formatCell(
+          formatPair("double weight", "1.0", "String weight", "null"),
+          formatField(Directions.BOTH, "toFormattedNumber(%1$sSrc::weight, %1$sTgt::weight, \"#.##.0\")")
+        ),
+        REFUSED +
+          "Mapping.toFormattedNumber(...) on 'weight': \"#.##.0\" is not a number pattern: Multiple decimal" +
+          " separators in pattern \"#.##.0\".",
+        null,
+        null
       ),
-      REFUSED +
-        "Mapping.toFormattedNumber(...) on 'weight': \"#.##.0\" is not a number pattern: Multiple decimal" +
-        " separators in pattern \"#.##.0\".",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a pattern whose text does not read back is refused on a mapper that converts both ways",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "null"),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"MM/yyyy\")")
+      new FormatCell(
+        "a pattern whose text does not read back is refused on a mapper that converts both ways",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "null"),
+          formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"MM/yyyy\")")
+        ),
+        REFUSED +
+          "Mapping.toFormatted(...) on 'day': the text the pattern \"MM/yyyy\" writes, such as \"02/2001\"," +
+          " does not read back as a LocalDate",
+        null,
+        null
       ),
-      REFUSED +
-        "Mapping.toFormatted(...) on 'day': the text the pattern \"MM/yyyy\" writes, such as \"02/2001\"," +
-        " does not read back as a LocalDate",
-      null,
-      null
-    ),
-    new FormatCell(
-      "an Instant given no zone is refused, naming the overload that takes one",
-      Directions.FORWARD,
-      formatCell(
-        formatPair("java.time.Instant at", "null", "String at", "null"),
-        formatField(Directions.FORWARD, "toFormattedOneWay(%1$sSrc::at, %1$sTgt::at, \"yyyy-MM-dd\")")
+      new FormatCell(
+        "an Instant given no zone is refused, naming the overload that takes one",
+        Directions.FORWARD,
+        formatCell(
+          formatPair("java.time.Instant at", "null", "String at", "null"),
+          formatField(Directions.FORWARD, "toFormattedOneWay(%1$sSrc::at, %1$sTgt::at, \"yyyy-MM-dd\")")
+        ),
+        REFUSED +
+          "Mapping.toFormattedOneWay(...) on 'at': an Instant has a date and a time only in a time zone, and the" +
+          " pattern \"yyyy-MM-dd\" is given none. Pass the zone: toFormattedOneWay(source, target, pattern," +
+          " ZoneOffset.UTC).",
+        null,
+        null
       ),
-      REFUSED +
-        "Mapping.toFormattedOneWay(...) on 'at': an Instant has a date and a time only in a time zone, and the" +
-        " pattern \"yyyy-MM-dd\" is given none. Pass the zone: toFormattedOneWay(source, target, pattern," +
-        " ZoneOffset.UTC).",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a pattern naming a field the class lacks is refused",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.time.LocalTime opens", "null", "String opens", "null"),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::opens, %1$sTgt::opens, \"dd.MM HH:mm\")")
+      new FormatCell(
+        "a pattern naming a field the class lacks is refused",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.time.LocalTime opens", "null", "String opens", "null"),
+          formatField(Directions.BOTH, "toFormatted(%1$sSrc::opens, %1$sTgt::opens, \"dd.MM HH:mm\")")
+        ),
+        REFUSED +
+          "Mapping.toFormatted(...) on 'opens': the pattern \"dd.MM HH:mm\" names a field a LocalTime does" +
+          " not have",
+        null,
+        null
       ),
-      REFUSED +
-        "Mapping.toFormatted(...) on 'opens': the pattern \"dd.MM HH:mm\" names a field a LocalTime does" +
-        " not have",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a forward-only formatted row is refused by a mapper that converts both ways",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.math.BigDecimal total", "null", "String total", "null"),
-        formatField(Directions.BOTH, "toFormattedNumberOneWay(%1$sSrc::total, %1$sTgt::total, \"0.00\")")
+      new FormatCell(
+        "a forward-only formatted row is refused by a mapper that converts both ways",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.math.BigDecimal total", "null", "String total", "null"),
+          formatField(Directions.BOTH, "toFormattedNumberOneWay(%1$sSrc::total, %1$sTgt::total, \"0.00\")")
+        ),
+        REFUSED +
+          "Telescope.mapper(%1$sSrc, %1$sTgt, ...) cannot accept a Mapping.toFormattedNumberOneWay(...) row for" +
+          " 'total': it formats forward only, and the mapper converts both ways.",
+        null,
+        null
       ),
-      REFUSED +
-        "Telescope.mapper(%1$sSrc, %1$sTgt, ...) cannot accept a Mapping.toFormattedNumberOneWay(...) row for" +
-        " 'total': it formats forward only, and the mapper converts both ways.",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a two-digit year reads another century back, and is refused on a mapper that converts both ways",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "null"),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"yy-MM-dd\")")
+      new FormatCell(
+        "a two-digit year reads another century back, and is refused on a mapper that converts both ways",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "null"),
+          formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, \"yy-MM-dd\")")
+        ),
+        REFUSED +
+          "Mapping.toFormatted(...) on 'day': the pattern \"yy-MM-dd\" writes 1899-12-31 as \"99-12-31\", which" +
+          " reads back as 2099-12-31",
+        null,
+        null
       ),
-      REFUSED +
-        "Mapping.toFormatted(...) on 'day': the pattern \"yy-MM-dd\" writes 1899-12-31 as \"99-12-31\", which" +
-        " reads back as 2099-12-31",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a number pattern writing fewer digits than a value has is refused on a mapper that converts both ways",
-      Directions.BOTH,
-      formatCell(
-        formatPair("long n", "1L", "String n", "null"),
-        formatField(Directions.BOTH, "toFormattedNumber(%1$sSrc::n, %1$sTgt::n, \"0.#E0\")")
+      new FormatCell(
+        "a number pattern writing fewer digits than a value has is refused on a mapper that converts both ways",
+        Directions.BOTH,
+        formatCell(
+          formatPair("long n", "1L", "String n", "null"),
+          formatField(Directions.BOTH, "toFormattedNumber(%1$sSrc::n, %1$sTgt::n, \"0.#E0\")")
+        ),
+        REFUSED + "Mapping.toFormattedNumber(...) on 'n': the pattern \"0.#E0\" writes 127 as \"1.3E2\"",
+        null,
+        null
       ),
-      REFUSED + "Mapping.toFormattedNumber(...) on 'n': the pattern \"0.#E0\" writes 127 as \"1.3E2\"",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a pattern computed when the mapper is built",
-      Directions.BOTH,
-      formatCell(
-        formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "\"01.02.2027\""),
-        formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, %1$sPatterns.DAY)"),
-        "public class %1$sPatterns {\n  public static final String DAY = String.valueOf(\"dd.MM.yyyy\");\n}\n"
+      new FormatCell(
+        "a pattern computed when the mapper is built",
+        Directions.BOTH,
+        formatCell(
+          formatPair("java.time.LocalDate day", FORMAT_DAY, "String day", "\"01.02.2027\""),
+          formatField(Directions.BOTH, "toFormatted(%1$sSrc::day, %1$sTgt::day, %1$sPatterns.DAY)"),
+          "public class %1$sPatterns {\n  public static final String DAY = String.valueOf(\"dd.MM.yyyy\");\n}\n"
+        ),
+        "#0(day=\"31.12.2026\")",
+        "#0(day=2027-02-01)",
+        null
       ),
-      "#0(day=\"31.12.2026\")",
-      "#0(day=2027-02-01)",
-      null
-    ),
-    new FormatCell(
-      "a zone given as a call",
-      Directions.FORWARD,
-      formatCell(
-        formatPair("java.time.Instant at", "java.time.Instant.parse(\"2026-12-31T22:30:00Z\")", "String at", "null"),
-        formatField(
-          Directions.FORWARD,
-          "toFormattedOneWay(%1$sSrc::at, %1$sTgt::at, \"yyyy-MM-dd HH:mm\", java.time.ZoneOffset.ofHours(2))"
-        )
+      new FormatCell(
+        "a zone given as a call",
+        Directions.FORWARD,
+        formatCell(
+          formatPair("java.time.Instant at", "java.time.Instant.parse(\"2026-12-31T22:30:00Z\")", "String at", "null"),
+          formatField(
+            Directions.FORWARD,
+            "toFormattedOneWay(%1$sSrc::at, %1$sTgt::at, \"yyyy-MM-dd HH:mm\", java.time.ZoneOffset.ofHours(2))"
+          )
+        ),
+        "#0(at=\"2027-01-01 00:30\")",
+        null,
+        null
       ),
-      "#0(at=\"2027-01-01 00:30\")",
-      null,
-      null
-    ),
-    new FormatCell(
-      "a locale given as a call",
-      Directions.FORWARD,
-      formatCell(
-        formatPair("java.math.BigDecimal total", "new java.math.BigDecimal(\"1234.5\")", "String total", "null"),
-        formatField(
-          Directions.FORWARD,
-          "toFormattedNumberOneWay(%1$sSrc::total, %1$sTgt::total, \"#,##0.00\", java.util.Locale.of(\"de\"))"
-        )
-      ),
-      "#0(total=\"1.234,50\")",
-      null,
-      null
-    )
-  );
+      new FormatCell(
+        "a locale given as a call",
+        Directions.FORWARD,
+        formatCell(
+          formatPair("java.math.BigDecimal total", "new java.math.BigDecimal(\"1234.5\")", "String total", "null"),
+          formatField(
+            Directions.FORWARD,
+            "toFormattedNumberOneWay(%1$sSrc::total, %1$sTgt::total, \"#,##0.00\", java.util.Locale.of(\"de\"))"
+          )
+        ),
+        "#0(total=\"1.234,50\")",
+        null,
+        null
+      )
+    );
+  }
 
   /**
    * Formatted rows the generated path refuses and the runtime builds, each with the fragment the
@@ -23102,6 +23278,934 @@ class CrossPathCorpusTest {
       return String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
     } catch (final ReflectiveOperationException | RuntimeException e) {
       return String.valueOf(e.getMessage());
+    }
+  }
+
+  /**
+   * Rows that call a service, compiled once with the processor and once without, so each field runs
+   * its generated bridge on the one path and its rows on the other. Each service form is run under
+   * each operation, bound; an unbound mapper is refused in the same words on both paths with
+   * nothing written; {@code with} refuses alike; a service reached through a mapper a {@code via}
+   * row names, and through the edit mapper of an element pair, is bound with the mapper reaching
+   * it; and one service called by two rows is bound once.
+   */
+  @Nested
+  class ServiceRows {
+
+    private static final String LINE_BEAN = """
+      package svc;
+      public class Line {
+        private String sku;
+        private int price;
+        private String added;
+        private String code;
+        private String batch;
+        public String getSku() { return sku; }
+        public void setSku(final String v) { sku = v; }
+        public int getPrice() { return price; }
+        public void setPrice(final int v) { price = v; }
+        public String getAdded() { return added; }
+        public void setAdded(final String v) { added = v; }
+        public String getCode() { return code; }
+        public void setCode(final String v) { code = v; }
+        public String getBatch() { return batch; }
+        public void setBatch(final String v) { batch = v; }
+        @Override public String toString() {
+          return "Line(" + sku + ", " + price + ", " + added + ", " + code + ", " + batch + ")";
+        }
+      }
+      """;
+
+    private static final String ORDER_BEAN = """
+      package svc;
+      import java.util.ArrayList;
+      import java.util.List;
+      public class Order {
+        private String note;
+        private List<Line> lines = new ArrayList<>();
+        public String getNote() { return note; }
+        public void setNote(final String v) { note = v; }
+        public List<Line> getLines() { return lines; }
+        public void setLines(final List<Line> v) { lines = v; }
+        @Override public String toString() { return "Order(" + note + ", " + lines + ")"; }
+      }
+      """;
+
+    private static final String SHOP = """
+      package svc;
+
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import static io.github.eschizoid.telescope.Telescope.mapper;
+      import static io.github.eschizoid.telescope.Telescope.mapperForward;
+      import static io.github.eschizoid.telescope.mapping.Mapping.compute;
+      import static io.github.eschizoid.telescope.mapping.Mapping.constant;
+      import static io.github.eschizoid.telescope.mapping.Mapping.service;
+      import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
+      import static io.github.eschizoid.telescope.mapping.Mapping.toOrElseGet;
+      import static io.github.eschizoid.telescope.mapping.Mapping.via;
+      import static io.github.eschizoid.telescope.mapping.Mapping.when;
+
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
+
+      public final class Shop {
+        private Shop() {}
+
+        @Bridge
+        public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class);
+
+        @Bridge
+        public static final EditMapper<LineChanges, Line> LINE = edits(
+          LineChanges.class,
+          Line.class,
+          compute(Line::getPrice, service(Catalog::price)),
+          compute(Line::getAdded, service(Stamps::now)),
+          toOneWay(LineChanges::label, Line::getCode, service(Codes::code)),
+          toOrElseGet(LineChanges::batch, Line::getBatch, service(Skus::next))
+        );
+
+        @Bridge
+        public static final EditMapper<Basket, Order> NAMED = edits(
+          Basket.class,
+          Order.class,
+          via(Basket::lines, Order::getLines, LINE)
+        );
+
+        @Bridge
+        public static final ForwardMapper<Line, LineView> VIEW = mapperForward(
+          Line.class,
+          LineView.class,
+          compute(LineView::price, service(Catalog::listed)),
+          compute(LineView::total, service(Prices::discounted)),
+          compute(LineView::label, service(Labels::label)),
+          when(service(Promotions::promoted), constant(LineView::promoted, true))
+        );
+
+        @Bridge
+        public static final Mapper<Tag, TagDto> TAG = mapper(
+          Tag.class,
+          TagDto.class,
+          toOrElseGet(Tag::name, TagDto::name, service(Skus::next))
+        );
+      }
+      """;
+
+    private static final List<JavaFileObject> MODEL = List.of(
+      ProcessorHarness.source("svc.Line", LINE_BEAN),
+      ProcessorHarness.source("svc.Order", ORDER_BEAN),
+      ProcessorHarness.source(
+        "svc.LineChanges",
+        "package svc; public record LineChanges(String sku, String label, String batch) {}"
+      ),
+      ProcessorHarness.source(
+        "svc.OrderChanges",
+        "package svc; public record OrderChanges(String note, java.util.List<LineChanges> lines) {}"
+      ),
+      ProcessorHarness.source(
+        "svc.Basket",
+        "package svc; public record Basket(String note, java.util.List<LineChanges> lines) {}"
+      ),
+      ProcessorHarness.source(
+        "svc.LineView",
+        "package svc; public record LineView(String sku, int price, int total, String label, boolean promoted) {}"
+      ),
+      ProcessorHarness.source("svc.Tag", "package svc; public record Tag(String name) {}"),
+      ProcessorHarness.source("svc.TagDto", "package svc; public record TagDto(String name) {}"),
+      ProcessorHarness.source(
+        "svc.Catalog",
+        """
+        package svc;
+        public class Catalog {
+          private final int perLetter;
+          public Catalog(final int perLetter) { this.perLetter = perLetter; }
+          public int price(final LineChanges line) { return line.sku().length() * perLetter; }
+          public int listed(final Line line) { return line.getSku().length() * perLetter; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "svc.Prices",
+        """
+        package svc;
+        public final class Prices {
+          private Prices() {}
+          public static int discounted(final Catalog catalog, final Line line) { return catalog.listed(line) - 1; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "svc.Stamps",
+        "package svc; public class Stamps { public String now() { return \"noon\"; } }"
+      ),
+      ProcessorHarness.source(
+        "svc.Codes",
+        "package svc; public class Codes { public String code(final String label) { return \"C-\" + label; } }"
+      ),
+      ProcessorHarness.source(
+        "svc.Skus",
+        """
+        package svc;
+        public class Skus {
+          private final String next;
+          public Skus(final String next) { this.next = next; }
+          public String next() { return next; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "svc.Labels",
+        "package svc; public class Labels { public String label(final Line line) { return \"L-\" + line.getSku(); } }"
+      ),
+      ProcessorHarness.source(
+        "svc.Promotions",
+        "package svc; public class Promotions { public boolean promoted(final Line line) { return line.getPrice() > 5; } }"
+      ),
+      ProcessorHarness.source("svc.Shop", SHOP),
+      ProcessorHarness.source("svc.Box", "package svc; public record Box(String id, Tag tag) {}"),
+      ProcessorHarness.source("svc.BoxDto", "package svc; public record BoxDto(String id, TagDto tag) {}"),
+      ProcessorHarness.source(
+        "svc.Hooks",
+        """
+        package svc;
+
+        import static io.github.eschizoid.telescope.Telescope.mapper;
+        import static io.github.eschizoid.telescope.mapping.Mapping.via;
+
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
+        import java.util.List;
+
+        public final class Hooks {
+          private Hooks() {}
+
+          public static final Mapper<Tag, TagDto> HOOKED = Shop.TAG.afterForward((tag, dto) -> new TagDto(dto.name() + "!"));
+          public static final Mapper<List<Tag>, List<TagDto>> LIFTED = Shop.TAG.liftList();
+          public static final ForwardMapper<Line, LineView> VIEWED = Shop.VIEW.afterForward(view -> view);
+
+          public static Mapper<Box, BoxDto> preBound(final Skus skus) {
+            return mapper(Box.class, BoxDto.class, via(Box::tag, BoxDto::tag, Shop.TAG.with(skus)));
+          }
+        }
+        """
+      )
+    );
+
+    /** The model compiled with the processor, which runs each field's bridge, and without. */
+    private static final Map<String, ProcessorHarness.Compilation> PATHS = compiled();
+
+    private static Map<String, ProcessorHarness.Compilation> compiled() {
+      final var generated = ProcessorHarness.compileFully(
+        List.<Processor>of(new BridgeProcessor()),
+        List.of(),
+        MODEL.toArray(JavaFileObject[]::new)
+      );
+      final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), MODEL.toArray(JavaFileObject[]::new));
+      return Map.of("generated", generated, "runtime", runtime);
+    }
+
+    /** One loader per path, over the classes and resources its compilation produced. */
+    private Map<String, ClassLoader> loaders() throws Exception {
+      final var loaders = new LinkedHashMap<String, ClassLoader>();
+      for (final var path : List.of("generated", "runtime")) {
+        final var compilation = PATHS.get(path);
+        assertTrue(compilation.success(), () -> path + ": " + compilation.diagnostics());
+        final var dir = Files.createTempDirectory("service-rows-" + path);
+        for (final var e : compilation.classes().entrySet()) {
+          final var file = dir.resolve(e.getKey().replace('.', '/') + ".class");
+          Files.createDirectories(file.getParent());
+          Files.write(file, e.getValue());
+        }
+        for (final var e : compilation.resources().entrySet()) {
+          final var file = dir.resolve(e.getKey());
+          Files.createDirectories(file.getParent());
+          Files.writeString(file, e.getValue());
+        }
+        loaders.put(
+          path,
+          new URLClassLoader(new URL[] { dir.toUri().toURL() }, CrossPathCorpusTest.class.getClassLoader())
+        );
+      }
+      return loaders;
+    }
+
+    private static Object field(final ClassLoader loader, final String name) throws ReflectiveOperationException {
+      return loader.loadClass("svc.Shop").getField(name).get(null);
+    }
+
+    private static Object make(final ClassLoader loader, final String type, final Object... args)
+      throws ReflectiveOperationException {
+      final var constructors = loader.loadClass("svc." + type).getConstructors();
+      for (final var constructor : constructors) {
+        if (constructor.getParameterCount() == args.length) return constructor.newInstance(args);
+      }
+      throw new IllegalArgumentException("no constructor of " + type + " takes " + args.length);
+    }
+
+    /** Every service the model's rows call, made in {@code loader}. */
+    private static Map<String, Object> services(final ClassLoader loader) throws ReflectiveOperationException {
+      final var services = new LinkedHashMap<String, Object>();
+      services.put("catalog", make(loader, "Catalog", 10));
+      services.put("stamps", make(loader, "Stamps"));
+      services.put("codes", make(loader, "Codes"));
+      services.put("skus", make(loader, "Skus", "B-9"));
+      services.put("labels", make(loader, "Labels"));
+      services.put("promotions", make(loader, "Promotions"));
+      return services;
+    }
+
+    private static Object line(final ClassLoader loader, final String sku, final String label, final String batch)
+      throws ReflectiveOperationException {
+      return make(loader, "LineChanges", sku, label, batch);
+    }
+
+    /** What {@code call} gives on {@code loader}'s path, or the message it fails with. */
+    private interface Run {
+      Object on(ClassLoader loader, Map<String, Object> services) throws Exception;
+    }
+
+    private static String outcome(final Run run, final ClassLoader loader) {
+      try {
+        return String.valueOf(run.on(loader, services(loader)));
+      } catch (final InvocationTargetException e) {
+        return "refused: " + e.getCause().getMessage();
+      } catch (final RuntimeException e) {
+        return "refused: " + e.getMessage();
+      } catch (final Exception e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
+    /** Asserts both paths give {@code owed} for {@code run}. */
+    private void bothOwe(final String owed, final Run run) throws Exception {
+      for (final var path : loaders().entrySet()) {
+        assertEquals(owed, outcome(run, path.getValue()), path.getKey());
+      }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static EditMapper<Object, Object> edit(final Object mapper) {
+      return (EditMapper<Object, Object>) mapper;
+    }
+
+    private static EditMapper<Object, Object> line(final ClassLoader loader, final Map<String, Object> s)
+      throws ReflectiveOperationException {
+      return edit(field(loader, "LINE")).with(s.get("catalog"), s.get("stamps"), s.get("codes"), s.get("skus"));
+    }
+
+    @Test
+    @DisplayName("each service form gives on both paths what its plain row gives with the service's answer")
+    void eachFormUnderEachOperation() throws Exception {
+      bothOwe("Line(abc, 30, noon, C-x, B-9)", (l, s) -> line(l, s).forward(line(l, "abc", "x", null)));
+      bothOwe("Line(ab, 20, noon, C-y, K)", (l, s) -> line(l, s).forward(line(l, "ab", "y", "K")));
+      bothOwe("Line(ab, 20, noon, C-y, B-9)", (l, s) -> {
+        final var held = l.loadClass("svc.Line").getConstructor().newInstance();
+        return line(l, s).into(held, line(l, "ab", "y", null));
+      });
+      bothOwe("Line(abcd, 40, noon, C-z, null)", (l, s) -> {
+        final var held = l.loadClass("svc.Line").getConstructor().newInstance();
+        return line(l, s).patchInto(held, line(l, "abcd", "z", null));
+      });
+      bothOwe("Line(abcd, 40, noon, C-z, null)", (l, s) -> {
+        final var base = l.loadClass("svc.Line").getConstructor().newInstance();
+        return line(l, s).patch(base, line(l, "abcd", "z", null));
+      });
+    }
+
+    @Test
+    @DisplayName("an element pair's edit mapper and one a via row names are bound with the mapper reaching them")
+    void nestedServicesAreBound() throws Exception {
+      bothOwe("Order(kept, [Line(ab, 20, noon, C-y, K)])", (l, s) -> {
+        final var order = l.loadClass("svc.Order").getConstructor().newInstance();
+        l.loadClass("svc.Order").getMethod("setNote", String.class).invoke(order, "kept");
+        final var changes = make(l, "OrderChanges", null, List.of(line(l, "ab", "y", "K")));
+        return edit(field(l, "EDITS"))
+          .with(s.get("catalog"), s.get("stamps"), s.get("codes"), s.get("skus"))
+          .patchInto(order, changes);
+      });
+      bothOwe("Order(n, [Line(abcd, 40, noon, C-z, B-9)])", (l, s) ->
+        edit(field(l, "NAMED"))
+          .with(s.get("skus"), s.get("codes"), s.get("stamps"), s.get("catalog"))
+          .forward(make(l, "Basket", "n", List.of(line(l, "abcd", "z", null))))
+      );
+      bothOwe("[class svc.Catalog, class svc.Stamps, class svc.Codes, class svc.Skus]", (l, s) ->
+        edit(field(l, "EDITS")).services()
+      );
+      bothOwe("[class svc.Catalog, class svc.Stamps, class svc.Codes, class svc.Skus]", (l, s) ->
+        edit(field(l, "NAMED")).services()
+      );
+    }
+
+    @Test
+    @DisplayName("a forward mapper calling one service from two rows, and a two-way mapper, bind alike on both paths")
+    void forwardAndTwoWay() throws Exception {
+      bothOwe("LineView[sku=abc, price=30, total=29, label=L-abc, promoted=true]", (l, s) -> {
+        @SuppressWarnings("unchecked")
+        final var view = (ForwardMapper<Object, Object>) field(l, "VIEW");
+        final var source = l.loadClass("svc.Line").getConstructor().newInstance();
+        l.loadClass("svc.Line").getMethod("setSku", String.class).invoke(source, "abc");
+        l.loadClass("svc.Line").getMethod("setPrice", int.class).invoke(source, 7);
+        return view.with(s.get("promotions"), s.get("labels"), s.get("catalog")).forward(source);
+      });
+      bothOwe("[class svc.Catalog, class svc.Labels, class svc.Promotions]", (l, s) ->
+        ((ForwardMapper<?, ?>) field(l, "VIEW")).services()
+      );
+      bothOwe("TagDto[name=B-9] TagDto[name=t] Tag[name=q]", (l, s) -> {
+        @SuppressWarnings("unchecked")
+        final var tag = ((Mapper<Object, Object>) field(l, "TAG")).with(s.get("skus"));
+        return (
+          tag.forward(make(l, "Tag", (Object) null)) +
+          " " +
+          tag.forward(make(l, "Tag", "t")) +
+          " " +
+          tag.backward(make(l, "TagDto", "q"))
+        );
+      });
+    }
+
+    @Test
+    @DisplayName("an unbound mapper is refused in the same words on both paths, before it writes anything")
+    void unboundIsRefusedAlike() throws Exception {
+      bothOwe(
+        "refused: Shop.EDITS needs a Catalog for compute(Line::getPrice, service(Catalog::price)) in Shop.LINE, and" +
+          " none is bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one with" +
+          " Shop.EDITS.with(catalog). Order(kept, [])",
+        (l, s) -> {
+          final var order = l.loadClass("svc.Order").getConstructor().newInstance();
+          l.loadClass("svc.Order").getMethod("setNote", String.class).invoke(order, "kept");
+          try {
+            edit(field(l, "EDITS")).patchInto(order, make(l, "OrderChanges", "new", List.of(line(l, "ab", "y", "K"))));
+            return "written " + order;
+          } catch (final IllegalStateException refused) {
+            return "refused: " + refused.getMessage() + " " + order;
+          }
+        }
+      );
+      bothOwe(
+        "refused: Shop.VIEW needs a Catalog for compute(LineView::price, service(Catalog::listed)), and none is" +
+          " bound. Inject the ForwardMapper<Line, LineView> bean, or bind one with Shop.VIEW.with(catalog).",
+        (l, s) -> ((ForwardMapper<?, ?>) field(l, "VIEW")).forward(null)
+      );
+    }
+
+    @Test
+    @DisplayName("with refuses a null, an unneeded value, two values for one service and a missing one alike")
+    void withRefusesAlike() throws Exception {
+      bothOwe(
+        "refused: Shop.LINE.with(...) was handed null as its service 1; hand it the Catalog, Stamps, Codes, Skus its" +
+          " rows call.",
+        (l, s) -> edit(field(l, "LINE")).with((Object) null)
+      );
+      bothOwe(
+        "refused: Shop.LINE.with(...) was handed a Labels, which no row it converts through calls; it calls" +
+          " Catalog, Stamps, Codes, Skus.",
+        (l, s) -> edit(field(l, "LINE")).with(s.get("catalog"), s.get("labels"))
+      );
+      bothOwe("refused: Shop.LINE.with(...) was handed two values for its Catalog, a Catalog and a Catalog.", (l, s) ->
+        edit(field(l, "LINE")).with(s.get("catalog"), make(l, "Catalog", 2))
+      );
+      bothOwe(
+        "refused: Shop.LINE.with(...) was handed no Stamps, which compute(Line::getAdded, service(Stamps::now)) calls.",
+        (l, s) -> edit(field(l, "LINE")).with(s.get("catalog"), s.get("codes"), s.get("skus"))
+      );
+    }
+
+    /** Asserts the generated path gives {@code owed} for {@code run}. */
+    private void generatedOwes(final String owed, final Run run) throws Exception {
+      assertEquals(owed, outcome(run, loaders().get("generated")));
+    }
+
+    @Test
+    @DisplayName("a bound copy keeps its field's name in what with refuses, on both paths")
+    void boundCopyKeepsItsName() throws Exception {
+      bothOwe(
+        "refused: Shop.TAG.with(...) was handed a Catalog, which no row it converts through calls; it calls Skus.",
+        (l, s) -> ((Mapper<?, ?>) field(l, "TAG")).with(s.get("skus")).with(s.get("catalog"))
+      );
+      bothOwe(
+        "refused: Shop.LINE.with(...) was handed a Labels, which no row it converts through calls; it calls" +
+          " Catalog, Stamps, Codes, Skus.",
+        (l, s) -> line(l, s).with(s.get("labels"))
+      );
+    }
+
+    @Test
+    @DisplayName("hooks and lifts on a mapper calling a service keep its services, bound or not, on both paths")
+    void hooksCarryServices() throws Exception {
+      bothOwe(
+        "[class svc.Skus] [class svc.Skus] [class svc.Catalog, class svc.Labels, class svc.Promotions]",
+        (l, s) -> {
+          final var hooks = l.loadClass("svc.Hooks");
+          return (
+            ((Mapper<?, ?>) hooks.getField("HOOKED").get(null)).services() +
+            " " +
+            ((Mapper<?, ?>) hooks.getField("LIFTED").get(null)).services() +
+            " " +
+            ((ForwardMapper<?, ?>) hooks.getField("VIEWED").get(null)).services()
+          );
+        }
+      );
+      bothOwe("TagDto[name=B-9!] [TagDto[name=B-9]]", (l, s) -> {
+        final var hooks = l.loadClass("svc.Hooks");
+        @SuppressWarnings("unchecked")
+        final var hooked = ((Mapper<Object, Object>) hooks.getField("HOOKED").get(null)).with(s.get("skus"));
+        @SuppressWarnings("unchecked")
+        final var lifted = ((Mapper<Object, Object>) hooks.getField("LIFTED").get(null)).with(s.get("skus"));
+        return (
+          hooked.forward(make(l, "Tag", (Object) null)) + " " + lifted.forward(List.of(make(l, "Tag", (Object) null)))
+        );
+      });
+      bothOwe("[class svc.Skus] replaced", (l, s) -> {
+        @SuppressWarnings("unchecked")
+        final var hooked = ((Mapper<Object, Object>) field(l, "TAG")).with(s.get("skus")).afterForward(dto ->
+          "replaced"
+        );
+        return hooked.services() + " " + hooked.forward(make(l, "Tag", (Object) null));
+      });
+      bothOwe(
+        "refused: Shop.TAG needs a Skus for toOrElseGet(Tag::name, TagDto::name, service(Skus::next)), and none" +
+          " is bound. Inject the Mapper<Tag, TagDto> bean, or bind one with Shop.TAG.with(skus).",
+        (l, s) -> ((Mapper<?, ?>) l.loadClass("svc.Hooks").getField("HOOKED").get(null)).forward(null)
+      );
+    }
+
+    @Test
+    @DisplayName("a mapper a via row names already bound satisfies its own rows, on both paths")
+    void boundNestedSatisfiesItself() throws Exception {
+      bothOwe("[] BoxDto[id=b, tag=TagDto[name=B-9]]", (l, s) -> {
+        @SuppressWarnings("unchecked")
+        final var box = (Mapper<Object, Object>) l
+          .loadClass("svc.Hooks")
+          .getMethod("preBound", l.loadClass("svc.Skus"))
+          .invoke(null, s.get("skus"));
+        return box.services() + " " + box.forward(make(l, "Box", "b", make(l, "Tag", (Object) null)));
+      });
+    }
+
+    @Test
+    @DisplayName("the bridge's own constant, bound to no service, refuses as a mapper does, naming a missing one's row")
+    void bridgeConstantRefuses() throws Exception {
+      generatedOwes(
+        "refused IllegalStateException: toOrElseGet(Tag::name, TagDto::name, service(Skus::next)) calls a service, and none is bound." +
+          " Inject the @Bridge field's mapper bean, or bind it with with(...).",
+        (l, s) -> {
+          @SuppressWarnings("unchecked")
+          final var bridge = (Telescope<Object, Object>) l
+            .loadClass("svc.TagToTagDtoBridge")
+            .getField("BRIDGE")
+            .get(null);
+          try {
+            return bridge.read(make(l, "Tag", (Object) null));
+          } catch (final RuntimeException refused) {
+            return "refused " + refused.getClass().getSimpleName() + ": " + refused.getMessage();
+          }
+        }
+      );
+      generatedOwes(
+        "refused IllegalStateException: compute(Line::getAdded, service(Stamps::now)) calls a service, and none is bound. Inject the" +
+          " @Bridge field's mapper bean, or bind it with with(...).",
+        (l, s) -> {
+          @SuppressWarnings("unchecked")
+          final var fn = (BridgeFn<Object, Object>) l
+            .loadClass("svc.LineChangesToLineBridge")
+            .getField("BRIDGE_FN")
+            .get(null);
+          try {
+            return fn
+              .bind(new Object[] { s.get("catalog"), null, s.get("codes"), s.get("skus") })
+              .forward(line(l, "a", "b", "c"));
+          } catch (final RuntimeException refused) {
+            return "refused " + refused.getClass().getSimpleName() + ": " + refused.getMessage();
+          }
+        }
+      );
+    }
+
+    @Test
+    @DisplayName("explain names each service row and whether its service is bound, on both paths")
+    void explainSaysBound() throws Exception {
+      bothOwe("true true", (l, s) -> {
+        final var unbound = edit(field(l, "LINE")).explain().toString();
+        final var bound = line(l, s).explain().toString();
+        return (
+          unbound.contains("Line.price: computed by Catalog.price(LineChanges), no Catalog bound") +
+          " " +
+          bound.contains("Line.price: computed by Catalog.price(LineChanges), Catalog bound")
+        );
+      });
+    }
+  }
+
+  /**
+   * Services reached through two and three levels of nested mappers, each level with a service of
+   * its own: by the element pair's own edit mapper, by a {@code via} row, and the two mixed either
+   * way, plus a two-way mapper converting through a chain of {@code via} rows. Every top mapper
+   * takes the services of every level below it, on both paths, binds them in one {@code with}, and
+   * refuses alike while unbound.
+   */
+  @Nested
+  class NestedServiceRows {
+
+    private static final String BEAN = """
+      package deep;
+      import java.util.ArrayList;
+      import java.util.List;
+      public class %1$s {
+        private String sku;
+        private int price;
+        private List<%2$s> kids = new ArrayList<>();
+        public String getSku() { return sku; }
+        public void setSku(final String v) { sku = v; }
+        public int getPrice() { return price; }
+        public void setPrice(final int v) { price = v; }
+        public List<%2$s> getKids() { return kids; }
+        public void setKids(final List<%2$s> v) { kids = v; }
+        @Override public String toString() { return "%1$s(" + sku + "," + price + "," + kids + ")"; }
+      }
+      """;
+
+    private static final String LEVELS = """
+      package deep;
+
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import static io.github.eschizoid.telescope.Telescope.mapper;
+      import static io.github.eschizoid.telescope.mapping.Mapping.compute;
+      import static io.github.eschizoid.telescope.mapping.Mapping.constant;
+      import static io.github.eschizoid.telescope.mapping.Mapping.keep;
+      import static io.github.eschizoid.telescope.mapping.Mapping.service;
+      import static io.github.eschizoid.telescope.mapping.Mapping.toOrElseGet;
+      import static io.github.eschizoid.telescope.mapping.Mapping.via;
+      import static io.github.eschizoid.telescope.mapping.Mapping.when;
+
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
+
+      public final class Levels {
+        private Levels() {}
+
+        // By pair, three levels: TOP reaches MID, and MID reaches LEAF, by their pairs.
+        @Bridge
+        public static final EditMapper<TopChanges, Top> TOP = edits(TopChanges.class, Top.class, keep(Top::getPrice));
+
+        @Bridge
+        public static final EditMapper<MidChanges, Mid> MID = edits(
+          MidChanges.class,
+          Mid.class,
+          when(service(Promos::on), constant(Mid::getPrice, 7))
+        );
+
+        @Bridge
+        public static final EditMapper<LeafChanges, Leaf> LEAF = edits(
+          LeafChanges.class,
+          Leaf.class,
+          compute(Leaf::getPrice, service(Catalog::price)),
+          keep(Leaf::getKids)
+        );
+
+        // By via, three levels, each declared before the field naming it.
+        @Bridge
+        public static final EditMapper<LeafForm, Leaf> LEAF_VIA = edits(
+          LeafForm.class,
+          Leaf.class,
+          compute(Leaf::getPrice, service(Catalog::priceForm)),
+          keep(Leaf::getKids)
+        );
+
+        @Bridge
+        public static final EditMapper<MidForm, Mid> MID_VIA = edits(
+          MidForm.class,
+          Mid.class,
+          when(service(Promos::onForm), constant(Mid::getPrice, 8)),
+          via(MidForm::kids, Mid::getKids, Levels.LEAF_VIA)
+        );
+
+        @Bridge
+        public static final EditMapper<TopForm, Top> TOP_VIA = edits(
+          TopForm.class,
+          Top.class,
+          keep(Top::getPrice),
+          via(TopForm::kids, Top::getKids, Levels.MID_VIA)
+        );
+
+        // Mixed: by pair, then by via.
+        @Bridge
+        public static final EditMapper<TopMix, Top> TOP_MIX = edits(TopMix.class, Top.class, keep(Top::getPrice));
+
+        @Bridge
+        public static final EditMapper<MidMix, Mid> MID_MIX = edits(
+          MidMix.class,
+          Mid.class,
+          when(service(Promos::onMix), constant(Mid::getPrice, 9)),
+          via(MidMix::kids, Mid::getKids, Levels.LEAF_VIA)
+        );
+
+        // Mixed: by via, then by pair.
+        @Bridge
+        public static final EditMapper<TopNamed, Top> TOP_NAMED = edits(
+          TopNamed.class,
+          Top.class,
+          keep(Top::getPrice),
+          via(TopNamed::kids, Top::getKids, Levels.MID)
+        );
+
+        // Two-way, three levels by via.
+        @Bridge
+        public static final Mapper<Tag, TagDto> TAG = mapper(
+          Tag.class,
+          TagDto.class,
+          toOrElseGet(Tag::name, TagDto::name, service(Skus::next))
+        );
+
+        @Bridge
+        public static final Mapper<Box, BoxDto> BOX = mapper(Box.class, BoxDto.class, via(Box::tag, BoxDto::tag, TAG));
+
+        @Bridge
+        public static final Mapper<Crate, CrateDto> CRATE = mapper(
+          Crate.class,
+          CrateDto.class,
+          via(Crate::box, CrateDto::box, BOX)
+        );
+      }
+      """;
+
+    private static final List<JavaFileObject> MODEL = List.of(
+      ProcessorHarness.source("deep.Top", BEAN.formatted("Top", "Mid")),
+      ProcessorHarness.source("deep.Mid", BEAN.formatted("Mid", "Leaf")),
+      ProcessorHarness.source("deep.Leaf", BEAN.formatted("Leaf", "Leaf")),
+      ProcessorHarness.source("deep.LeafChanges", "package deep; public record LeafChanges(String sku) {}"),
+      ProcessorHarness.source(
+        "deep.MidChanges",
+        "package deep; public record MidChanges(String sku, java.util.List<LeafChanges> kids) {}"
+      ),
+      ProcessorHarness.source(
+        "deep.TopChanges",
+        "package deep; public record TopChanges(String sku, java.util.List<MidChanges> kids) {}"
+      ),
+      ProcessorHarness.source("deep.LeafForm", "package deep; public record LeafForm(String sku) {}"),
+      ProcessorHarness.source(
+        "deep.MidForm",
+        "package deep; public record MidForm(String sku, java.util.List<LeafForm> kids) {}"
+      ),
+      ProcessorHarness.source(
+        "deep.TopForm",
+        "package deep; public record TopForm(String sku, java.util.List<MidForm> kids) {}"
+      ),
+      ProcessorHarness.source(
+        "deep.MidMix",
+        "package deep; public record MidMix(String sku, java.util.List<LeafForm> kids) {}"
+      ),
+      ProcessorHarness.source(
+        "deep.TopMix",
+        "package deep; public record TopMix(String sku, java.util.List<MidMix> kids) {}"
+      ),
+      ProcessorHarness.source(
+        "deep.TopNamed",
+        "package deep; public record TopNamed(String sku, java.util.List<MidChanges> kids) {}"
+      ),
+      ProcessorHarness.source("deep.Tag", "package deep; public record Tag(String name) {}"),
+      ProcessorHarness.source("deep.TagDto", "package deep; public record TagDto(String name) {}"),
+      ProcessorHarness.source("deep.Box", "package deep; public record Box(String id, Tag tag) {}"),
+      ProcessorHarness.source("deep.BoxDto", "package deep; public record BoxDto(String id, TagDto tag) {}"),
+      ProcessorHarness.source("deep.Crate", "package deep; public record Crate(Box box) {}"),
+      ProcessorHarness.source("deep.CrateDto", "package deep; public record CrateDto(BoxDto box) {}"),
+      ProcessorHarness.source(
+        "deep.Catalog",
+        """
+        package deep;
+        public class Catalog {
+          public int price(final LeafChanges leaf) { return leaf.sku().length() * 10; }
+          public int priceForm(final LeafForm leaf) { return leaf.sku().length() * 100; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "deep.Promos",
+        """
+        package deep;
+        public class Promos {
+          public boolean on(final MidChanges mid) { return mid.sku().startsWith("p"); }
+          public boolean onForm(final MidForm mid) { return mid.sku().startsWith("p"); }
+          public boolean onMix(final MidMix mid) { return mid.sku().startsWith("p"); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "deep.Skus",
+        "package deep; public class Skus { public String next() { return \"S-1\"; } }"
+      ),
+      ProcessorHarness.source("deep.Levels", LEVELS)
+    );
+
+    /** The model compiled with the processor, which runs each field's bridge, and without. */
+    private static final Map<String, ProcessorHarness.Compilation> PATHS = Map.of(
+      "generated",
+      ProcessorHarness.compileFully(
+        List.<Processor>of(new BridgeProcessor()),
+        List.of(),
+        MODEL.toArray(JavaFileObject[]::new)
+      ),
+      "runtime",
+      ProcessorHarness.compileFully(List.of(), List.of(), MODEL.toArray(JavaFileObject[]::new))
+    );
+
+    private Map<String, ClassLoader> loaders() throws Exception {
+      final var loaders = new LinkedHashMap<String, ClassLoader>();
+      for (final var path : List.of("generated", "runtime")) {
+        final var compilation = PATHS.get(path);
+        assertTrue(compilation.success(), () -> path + ": " + compilation.diagnostics());
+        final var dir = Files.createTempDirectory("nested-service-rows-" + path);
+        for (final var e : compilation.classes().entrySet()) {
+          final var file = dir.resolve(e.getKey().replace('.', '/') + ".class");
+          Files.createDirectories(file.getParent());
+          Files.write(file, e.getValue());
+        }
+        for (final var e : compilation.resources().entrySet()) {
+          final var file = dir.resolve(e.getKey());
+          Files.createDirectories(file.getParent());
+          Files.writeString(file, e.getValue());
+        }
+        loaders.put(
+          path,
+          new URLClassLoader(new URL[] { dir.toUri().toURL() }, CrossPathCorpusTest.class.getClassLoader())
+        );
+      }
+      return loaders;
+    }
+
+    private static Object field(final ClassLoader loader, final String name) throws ReflectiveOperationException {
+      return loader.loadClass("deep.Levels").getField(name).get(null);
+    }
+
+    private static Object make(final ClassLoader loader, final String type, final Object... args)
+      throws ReflectiveOperationException {
+      for (final var constructor : loader.loadClass("deep." + type).getConstructors()) {
+        if (constructor.getParameterCount() == args.length) return constructor.newInstance(args);
+      }
+      throw new IllegalArgumentException("no constructor of " + type + " takes " + args.length);
+    }
+
+    private interface Run {
+      Object on(ClassLoader loader) throws Exception;
+    }
+
+    private static String outcome(final Run run, final ClassLoader loader) {
+      try {
+        return String.valueOf(run.on(loader));
+      } catch (final InvocationTargetException e) {
+        return "refused: " + e.getCause().getMessage();
+      } catch (final RuntimeException e) {
+        return "refused: " + e.getMessage();
+      } catch (final Exception e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
+    private void bothOwe(final String owed, final Run run) throws Exception {
+      for (final var path : loaders().entrySet()) assertEquals(owed, outcome(run, path.getValue()), path.getKey());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static EditMapper<Object, Object> edit(final Object mapper) {
+      return (EditMapper<Object, Object>) mapper;
+    }
+
+    /** {@code top} of the three-level shape {@code top}, {@code mid} and {@code leaf} name. */
+    private static Object tree(final ClassLoader l, final String top, final String mid, final String leaf)
+      throws ReflectiveOperationException {
+      return make(l, top, "top", List.of(make(l, mid, "pmid", List.of(make(l, leaf, "abc")))));
+    }
+
+    private static Object bound(final ClassLoader l, final String field) throws ReflectiveOperationException {
+      return edit(field(l, field)).with(make(l, "Catalog"), make(l, "Promos"));
+    }
+
+    @Test
+    @DisplayName("three levels by pair: the top mapper takes and hands on the services of both levels below it")
+    void threeLevelsByPair() throws Exception {
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP")).services());
+      bothOwe("Top(top,0,[Mid(pmid,7,[Leaf(abc,30,null)])])", l ->
+        edit(bound(l, "TOP")).forward(tree(l, "TopChanges", "MidChanges", "LeafChanges"))
+      );
+      bothOwe("Top(top,0,[Mid(pmid,7,[Leaf(abc,30,null)])])", l -> {
+        final var held = l.loadClass("deep.Top").getConstructor().newInstance();
+        return edit(bound(l, "TOP")).into(held, tree(l, "TopChanges", "MidChanges", "LeafChanges"));
+      });
+    }
+
+    @Test
+    @DisplayName("two levels by pair and by via: the middle mapper takes its own service and the leaf's")
+    void twoLevels() throws Exception {
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "MID")).services());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "MID_VIA")).services());
+      bothOwe("Mid(pmid,8,[Leaf(abc,300,null)])", l ->
+        edit(bound(l, "MID_VIA")).forward(make(l, "MidForm", "pmid", List.of(make(l, "LeafForm", "abc"))))
+      );
+    }
+
+    @Test
+    @DisplayName("three levels by via, and mixed either way, take and hand on every level's service")
+    void threeLevelsByViaAndMixed() throws Exception {
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_VIA")).services());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_MIX")).services());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_NAMED")).services());
+      bothOwe("Top(top,0,[Mid(pmid,8,[Leaf(abc,300,null)])])", l ->
+        edit(bound(l, "TOP_VIA")).forward(tree(l, "TopForm", "MidForm", "LeafForm"))
+      );
+      bothOwe("Top(top,0,[Mid(pmid,9,[Leaf(abc,300,null)])])", l ->
+        edit(bound(l, "TOP_MIX")).forward(tree(l, "TopMix", "MidMix", "LeafForm"))
+      );
+      bothOwe("Top(top,0,[Mid(pmid,7,[Leaf(abc,30,null)])])", l ->
+        edit(bound(l, "TOP_NAMED")).forward(tree(l, "TopNamed", "MidChanges", "LeafChanges"))
+      );
+    }
+
+    @Test
+    @DisplayName("a top mapper bound to one level's service only is refused, naming the row of the other level")
+    void partlyBoundIsRefused() throws Exception {
+      bothOwe(
+        "refused: Levels.TOP_MIX.with(...) was handed no Catalog, which" +
+          " compute(Leaf::getPrice, service(Catalog::priceForm)) in Levels.LEAF_VIA calls.",
+        l -> edit(field(l, "TOP_MIX")).with(make(l, "Promos"))
+      );
+      bothOwe(
+        "refused: Levels.TOP.with(...) was handed no Promos, which when(service(Promos::on), ...) in Levels.MID calls.",
+        l -> edit(field(l, "TOP")).with(make(l, "Catalog"))
+      );
+    }
+
+    @Test
+    @DisplayName("explain on a top mapper lists the service rows of the levels below it, and whether each is bound")
+    void explainListsNestedNeeds() throws Exception {
+      bothOwe("true true true true", l -> {
+        final var unbound = edit(field(l, "TOP")).explain().toString();
+        final var bound = edit(bound(l, "TOP")).explain().toString();
+        return (
+          unbound.contains("rows gated by Promos.on(MidChanges) in Levels.MID, no Promos bound") +
+          " " +
+          unbound.contains("Leaf.price: computed by Catalog.price(LeafChanges) in Levels.LEAF, no Catalog bound") +
+          " " +
+          bound.contains("rows gated by Promos.on(MidChanges) in Levels.MID, Promos bound") +
+          " " +
+          bound.contains("Leaf.price: computed by Catalog.price(LeafChanges) in Levels.LEAF, Catalog bound")
+        );
+      });
+    }
+
+    @Test
+    @DisplayName("a two-way mapper three levels of via rows above a service row takes and hands it on, both ways")
+    void twoWayChain() throws Exception {
+      bothOwe("[class deep.Skus]", l -> ((Mapper<?, ?>) field(l, "CRATE")).services());
+      bothOwe("CrateDto[box=BoxDto[id=b, tag=TagDto[name=S-1]]] Crate[box=Box[id=b, tag=Tag[name=t]]]", l -> {
+        @SuppressWarnings("unchecked")
+        final var crate = ((Mapper<Object, Object>) field(l, "CRATE")).with(make(l, "Skus"));
+        return (
+          crate.forward(make(l, "Crate", make(l, "Box", "b", make(l, "Tag", (Object) null)))) +
+          " " +
+          crate.backward(make(l, "CrateDto", make(l, "BoxDto", "b", make(l, "TagDto", "t"))))
+        );
+      });
     }
   }
 }

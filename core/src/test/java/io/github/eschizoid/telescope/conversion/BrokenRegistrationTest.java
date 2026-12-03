@@ -7,6 +7,12 @@ import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -57,8 +63,55 @@ class BrokenRegistrationTest {
           getClass().getClassLoader()
         ).orElseThrow()
       );
+      // Looked up by pair through the loader carrying the broken entry, as a starter looks one up.
+      assertEquals(
+        RegistryFixtures.BRIDGE,
+        BridgeRegistry.find(RegistryFixtures.Source.class, RegistryFixtures.Target.class, loader).orElseThrow()
+      );
+      assertTrue(BridgeRegistry.serviceFields(loader).isEmpty());
     } catch (final IOException e) {
       throw new AssertionError(e);
+    }
+  }
+
+  @Test
+  @DisplayName("looking a pair up and listing the service fields each report the entry passed over")
+  void eachReadReportsTheEntryPassedOver() throws Exception {
+    final var dir = Files.createTempDirectory("broken-registration-logged");
+    final var services = dir.resolve("META-INF/services/" + BridgeProvider.class.getName());
+    Files.createDirectories(services.getParent());
+    Files.writeString(services, "no.such.BridgeProviderLoggedWhenPassedOver\n");
+    final var logger = Logger.getLogger(BridgeRegistry.class.getName());
+    final var warnings = new ArrayList<String>();
+    final var handler = new Handler() {
+      @Override
+      public void publish(final LogRecord record) {
+        if (record.getLevel() == Level.WARNING && record.getMessage().contains("BridgeProviderLoggedWhenPassedOver")) {
+          warnings.add(record.getMessage());
+        }
+      }
+
+      @Override
+      public void flush() {}
+
+      @Override
+      public void close() {}
+    };
+    logger.addHandler(handler);
+    try (final var loader = new URLClassLoader(new URL[] { dir.toUri().toURL() }, getClass().getClassLoader())) {
+      BridgeRegistry.find(RegistryFixtures.Source.class, RegistryFixtures.Target.class, loader);
+      assertEquals(1, warnings.size(), () -> "find: " + warnings);
+      BridgeRegistry.serviceFields(loader);
+      assertEquals(2, warnings.size(), () -> "serviceFields: " + warnings);
+      assertEquals(
+        List.of(),
+        warnings
+          .stream()
+          .filter(w -> !w.contains("passed over"))
+          .toList()
+      );
+    } finally {
+      logger.removeHandler(handler);
     }
   }
 }

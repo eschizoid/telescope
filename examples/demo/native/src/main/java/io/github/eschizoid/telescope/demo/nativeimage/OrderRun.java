@@ -21,10 +21,12 @@ import io.github.eschizoid.telescope.demo.api.PlaceOrderV2;
 import io.github.eschizoid.telescope.demo.api.PlaceOrderV2ToPlaceOrderBridge;
 import io.github.eschizoid.telescope.demo.api.RequestMappers;
 import io.github.eschizoid.telescope.demo.order.Card;
+import io.github.eschizoid.telescope.demo.order.Catalog;
 import io.github.eschizoid.telescope.demo.order.Delivery;
 import io.github.eschizoid.telescope.demo.order.InMemoryOrders;
 import io.github.eschizoid.telescope.demo.order.Order;
 import io.github.eschizoid.telescope.demo.order.OrderDesk;
+import io.github.eschizoid.telescope.demo.order.OrderMappers;
 import io.github.eschizoid.telescope.demo.order.OrderStatus;
 import io.github.eschizoid.telescope.demo.order.SampleData;
 import io.github.eschizoid.telescope.demo.order.Seller;
@@ -136,12 +138,26 @@ public final class OrderRun {
     results.add(step("a pick list is cleaned by navigator paths alone, with no registration", OrderRun::pickList));
     results.add(step("a carrier webhook is read as the class its envelope's type argument names", OrderRun::webhook));
     results.add(step("a restocking batch converts at run time through a via row naming a class", OrderRun::restocking));
+    results.add(
+      step(
+        "a shelf is restocked through a generated edit mapper bound to its service, with no registration",
+        OrderRun::shelfRestock
+      )
+    );
     return results;
   }
 
   private static OrderDesk openShop() {
     final var orders = new InMemoryOrders();
-    final var desk = new OrderDesk(orders, new Seller("Telescope Goods Ltd", "GB123456789"), TODAY);
+    // No container here: the edit mappers are bound to the catalog by hand.
+    final var catalog = new Catalog(Catalog.stock());
+    final var desk = new OrderDesk(
+      orders,
+      new Seller("Telescope Goods Ltd", "GB123456789"),
+      TODAY,
+      OrderMappers.PLACE.with(catalog),
+      OrderMappers.EDITS.with(catalog)
+    );
     SampleData.load(desk, orders);
     return desk;
   }
@@ -493,6 +509,22 @@ public final class OrderRun {
       "lines: " + lines
     );
     expect(batch.equals(mapper.backward(lines)), "backward: " + mapper.backward(lines));
+  }
+
+  private static void shelfRestock() {
+    final var restock = ShelfEdits.RESTOCK;
+    final var runs = restock.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME);
+    expect(runs == OpticNode.Runs.GENERATED, "the restock mapper is not on the generated path: " + restock.explain());
+    expect(restock.services().equals(List.of(Bins.class)), "services: " + restock.services());
+    final var bound = restock.with(new Bins("A3"));
+    final var created = bound.forward(new Restock("MUG-01", 24));
+    expect("A3-MUG-01".equals(created.getBin()) && created.getCount() == 24, "forward: " + created.getBin());
+    final var held = new Shelf();
+    held.setSku("BAG-04");
+    bound.into(held, new Restock("BAG-04", 12));
+    expect("A3-BAG-04".equals(held.getBin()) && held.getCount() == 12, "into: " + held.getBin());
+    bound.patchInto(held, new Restock("BAG-04", 3));
+    expect(held.getCount() == 3, "patchInto: " + held.getCount());
   }
 
   private static String runtime() {

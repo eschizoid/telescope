@@ -112,6 +112,55 @@ class TelescopeMapperBeanModelTest {
   }
 
   @Test
+  @DisplayName("a CDI bean over a field bridge taking services resolves the field's bean once, after construction")
+  void cdiBeanResolvesTheFieldBeanOnce() {
+    final var result = ProcessorHarness.compile(
+      List.of(new BridgeProcessor(), new TelescopeMapperProcessor()),
+      List.of("-Atelescope.beans=cdi"),
+      CDI_SCOPE,
+      POST_CONSTRUCT,
+      source("jakarta.inject.Inject", "package jakarta.inject; public @interface Inject {}"),
+      source(
+        "jakarta.enterprise.inject.Instance",
+        """
+        package jakarta.enterprise.inject;
+        public interface Instance<T> { boolean isResolvable(); T get(); }
+        """
+      ),
+      source(
+        "svc.Shop",
+        """
+        package svc;
+        import static io.github.eschizoid.telescope.Telescope.mapperForward;
+        import static io.github.eschizoid.telescope.mapping.Mapping.compute;
+        import static io.github.eschizoid.telescope.mapping.Mapping.service;
+        import io.github.eschizoid.telescope.annotations.Bridge;
+        import io.github.eschizoid.telescope.annotations.TelescopeMapper;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        record Line(String sku) {}
+        record LineView(String sku, String label) {}
+        class Labels { String label(final Line line) { return line.sku(); } }
+        final class Shop {
+          private Shop() {}
+          @Bridge
+          static final ForwardMapper<Line, LineView> VIEW = mapperForward(
+            Line.class, LineView.class, compute(LineView::label, service(Labels::label)));
+        }
+        @TelescopeMapper(from = Line.class, to = LineView.class)
+        interface LineViews { LineView map(Line line); }
+        """
+      )
+    );
+    assertTrue(result.success(), result.errorMessages());
+    final var impl = result.generated().get("svc.LineViewsImpl");
+    assertTrue(impl.contains("@PostConstruct"), impl);
+    assertTrue(impl.contains("bound = fieldBean.isResolvable() ? fieldBean.get() : null;"), impl);
+    final var map = impl.substring(impl.indexOf(" map("));
+    assertFalse(map.contains("isResolvable"), map);
+    assertTrue(map.contains("bound != null ? bound.forward(input)"), map);
+  }
+
+  @Test
   @DisplayName("telescope.beans chooses the bean model over both telescope starters")
   void beanModelOptionOverridesBothStarters() {
     final var result = ProcessorHarness.compile(
