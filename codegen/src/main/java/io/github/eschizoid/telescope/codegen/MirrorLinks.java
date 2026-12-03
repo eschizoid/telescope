@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
+import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -332,6 +333,72 @@ final class MirrorLinks {
       );
     }
     return names;
+  }
+
+  /**
+   * The properties of {@code owner} its persistence mapping declares an {@code @Id} or
+   * {@code @EmbeddedId}, generated or assigned, as {@code telescope-jpa} reads them at run time.
+   * Empty where {@code telescope-jpa} is not on the class path.
+   */
+  List<String> identifiers(final TypeElement owner) {
+    if (elements.getTypeElement(JPA_POLICY) == null) return List.of();
+    final var names = new ArrayList<String>();
+    for (final var property : props.properties(owner.asType())) {
+      final var annotated = annotationsOf(owner, property.name());
+      if (annotated.contains(ID) || annotated.contains(EMBEDDED_ID)) names.add(property.name());
+    }
+    return names;
+  }
+
+  /**
+   * Whether {@code owner} declares a {@code @Version} named {@code name} on a field or a getter,
+   * readable or not, as {@code telescope-jpa} answers at run time. False where {@code
+   * telescope-jpa} is not on the class path.
+   */
+  boolean versionNamed(final TypeElement owner, final String name) {
+    return elements.getTypeElement(JPA_POLICY) != null && annotationsOf(owner, name).contains(VERSION);
+  }
+
+  /**
+   * The properties of {@code owner} its persistence mapping declares a {@code @Version}, as {@code
+   * telescope-jpa} answers at run time, read from the field of the property's name or its getter by
+   * the annotation's name. Empty where {@code telescope-jpa} is not on the class path.
+   */
+  List<String> versions(final TypeElement owner) {
+    if (elements.getTypeElement(JPA_POLICY) == null) return List.of();
+    final var names = new ArrayList<String>();
+    for (final var property : props.properties(owner.asType())) {
+      if (annotationsOf(owner, property.name()).contains(VERSION)) names.add(property.name());
+    }
+    return names;
+  }
+
+  /**
+   * The refusal of {@code source}'s property {@code sourceProperty}, of type {@code sourceType}, as
+   * the value an edit checks against {@code owner}'s version {@code property}, as {@link
+   * VersionChecks} decides it; null where it is checked.
+   */
+  String versionRefusal(
+    final TypeElement owner,
+    final String property,
+    final TypeElement source,
+    final String sourceProperty,
+    final TypeMirror sourceType
+  ) {
+    final var version = propertyType(owner, property);
+    if (version == null) return null;
+    final var unresolved = version.getKind() == TypeKind.TYPEVAR;
+    return VersionChecks.refusal(
+      new VersionChecks.Names(
+        owner.getSimpleName().toString(),
+        property,
+        source.getSimpleName().toString(),
+        sourceProperty
+      ),
+      boxedName(sourceType),
+      sourceType.getKind().isPrimitive(),
+      unresolved ? null : boxedName(version)
+    );
   }
 
   private static final String ENTITY = "jakarta.persistence.Entity";

@@ -5,6 +5,8 @@ import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedProperties;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
+import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -42,6 +44,56 @@ final class EditTargets {
       generated(target, refl),
       name -> claimed.contains(name) || rowWritten.contains(name)
     );
+  }
+
+  /**
+   * The refusal of {@code source}'s property {@code name} as the value an edit checks against
+   * {@code target}'s version of that name, as {@link VersionChecks} decides it; null where it is
+   * checked.
+   */
+  static String versionRefusal(
+    final Class<?> source,
+    final Reflective srcRefl,
+    final Class<?> target,
+    final Reflective tgtRefl,
+    final String name
+  ) {
+    final var sent = rawClass(srcRefl.genericType(source, name));
+    if (sent == null) return null;
+    // A version a generic superclass declares is read as the type the target's class gives it.
+    final var version = rawClass(
+      target.isRecord() ? tgtRefl.genericType(target, name) : Beans.resolvedPropertyType(target, name)
+    );
+    return VersionChecks.refusal(
+      new VersionChecks.Names(target.getSimpleName(), name, source.getSimpleName(), name),
+      boxed(sent).getName(),
+      sent.isPrimitive(),
+      version == null ? null : boxed(version).getName()
+    );
+  }
+
+  /**
+   * The refusal of a row writing {@code target}'s version, which only the provider writes, as
+   * {@code claimed} and {@code rowWritten} hold the properties rows write; null where none does.
+   */
+  static String versionRowRefusal(
+    final Class<?> target,
+    final Reflective refl,
+    final Set<String> claimed,
+    final Set<String> rowWritten
+  ) {
+    for (final var name : generated(target, refl)) {
+      if (!ContainerCopy.version(target, name)) continue;
+      if (claimed.contains(name) || rowWritten.contains(name)) return VersionChecks.writtenByRow(
+        target.getSimpleName(),
+        name
+      );
+    }
+    return null;
+  }
+
+  private static Class<?> boxed(final Class<?> type) {
+    return type.isPrimitive() ? MethodType.methodType(type).wrap().returnType() : type;
   }
 
   /**

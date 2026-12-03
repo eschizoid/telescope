@@ -562,6 +562,27 @@ class ContainerCopyWriteTest {
       assertEquals(source, copied);
       assertNotSame(source, copied);
     }
+
+    @Test
+    @DisplayName(
+      "a policy that overrides nothing names no version, knows no identifier, and refuses a stale edit with an" +
+        " IllegalStateException carrying the message"
+    )
+    void theDefaultVersionAnswers() {
+      final var standard = new ContainerCopy.Policy() {};
+      assertFalse(standard.version(Object.class, "version"));
+      assertNull(standard.identifier(new Object()));
+      final var refused = standard.staleVersion(new Object(), 4L, 3L, "stale");
+      assertEquals(IllegalStateException.class, refused.getClass());
+      assertEquals("stale", refused.getMessage());
+    }
+
+    @Test
+    @DisplayName("checkVersion lets an edit through that sends no version or the one held")
+    void checkVersionLetsCurrentEditsThrough() {
+      ContainerCopy.checkVersion(new Object(), "version", 4L, null);
+      ContainerCopy.checkVersion(new Object(), "version", 4L, 4L);
+    }
   }
 
   /** A policy that records each call it is handed and then does the standard thing. */

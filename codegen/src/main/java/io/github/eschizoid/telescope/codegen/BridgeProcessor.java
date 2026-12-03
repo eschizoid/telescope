@@ -22,6 +22,7 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
+import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -2187,16 +2188,55 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // source.
     final var drops = new LinkedHashSet<>(cfg.drops());
     final var generatedUnwritten = new ArrayList<String>();
+    // A version the source sends under its name, read by no row, is checked against the version a
+    // held target holds, by target property the source property sending it.
+    final var versionChecks = new LinkedHashMap<String, Field>();
     if (cfg.edits() || editPairs.contains(thisPair)) {
       final var rowWritten = new HashSet<>(cfg.renames().values());
       for (final var extras : cfg.renameFanouts().values()) rowWritten.addAll(extras);
       rowWritten.addAll(cfg.computes().keySet());
       rowWritten.addAll(cfg.computedFrom().keySet());
+      final var versions = mirrorLinks().versions(target);
+      for (final var sf : sourceFields) {
+        final var name = sf.name();
+        final var read =
+          cfg.renames().containsKey(name) || cfg.transforms().containsKey(name) || cfg.viaMappers().containsKey(name);
+        if (read || cfg.drops().contains(name) || hasField(targetFields, name)) continue;
+        if (mirrorLinks().versionNamed(target, name)) {
+          error(
+            source,
+            "@Bridge " +
+              source.getSimpleName() +
+              " -> " +
+              target.getSimpleName() +
+              ": " +
+              VersionChecks.noGetter(
+                new VersionChecks.Names(
+                  target.getSimpleName().toString(),
+                  name,
+                  source.getSimpleName().toString(),
+                  name
+                )
+              )
+          );
+          return;
+        }
+      }
       for (final var name : GeneratedProperties.unwritten(mirrorLinks().generated(target), rowWritten::contains)) {
         generatedUnwritten.add(name);
         final var read =
           cfg.renames().containsKey(name) || cfg.transforms().containsKey(name) || cfg.viaMappers().containsKey(name);
-        if (hasField(sourceFields, name) && !read) drops.add(name);
+        if (!hasField(sourceFields, name) || read) continue;
+        if (versions.contains(name) && !cfg.drops().contains(name)) {
+          final var sent = fieldByName(sourceFields, name);
+          final var refusal = mirrorLinks().versionRefusal(target, name, source, name, sent.type());
+          if (refusal != null) {
+            error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refusal);
+            return;
+          }
+          versionChecks.put(name, sent);
+        }
+        drops.add(name);
       }
     }
     final var renames = cfg.renames();
@@ -3909,8 +3949,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var intoSent = new LinkedHashMap<String, String>();
     final var writeSent = new LinkedHashMap<String, String>();
     for (final var entry : fieldPlans.entrySet()) {
-      final var plan = entry.getValue();
-      if (plan.kind() != FieldPlan.Kind.LIST && plan.kind() != FieldPlan.Kind.SET) continue;
+      // A list converted into a set, or a set into a list, converts its elements through the
+      // element bridge its nested class names.
+      final var reshaped =
+        entry.getValue().kind() == FieldPlan.Kind.RESHAPE ? nestedElements.get(entry.getValue().subBridgeName()) : null;
+      final var plan = reshaped == null ? entry.getValue() : reshaped.plan();
+      if (plan.kind() != FieldPlan.Kind.LIST && plan.kind() != FieldPlan.Kind.SET && reshaped == null) continue;
       final var elementBridge = elementBridges.contains(plan.subBridgeName())
         ? plan.subBridgeName()
         : viaBridge(viaMappers.get(entry.getKey()));
@@ -3939,7 +3983,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             null,
             intoElements,
             intoSent,
-            false
+            false,
+            versionReads(source, versionChecks, "source")
           );
     // The second half of into, and of patchInto for every property patch overlays, over one
     // element: the check before it writes and the write, which a bridge whose pair converts the
@@ -3964,7 +4009,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           null,
           intoElements,
           writeSent,
-          false
+          false,
+          Map.of()
         );
     final var checkConverted = !writesInPlace
       ? null
@@ -3981,7 +4027,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           null,
           intoElements,
           writeSent,
-          true
+          true,
+          versionReads(source, versionChecks, "((" + sourceFq + ") sent)", "sent")
         );
     // An edit mapper's patchInto writes what the partial sends, as into writes it: a property whose
     // row reads the partial is sent where that value is not null, and every one is written only
@@ -4025,7 +4072,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         patchFlags,
         intoElements,
         editSentReads(intoSent, sourceFields, source, renames),
-        false
+        false,
+        versionReads(source, versionChecks, "partial")
       );
       if (statements != null) {
         editPatchIntoBuilt = new ArrayList<>(prelude);
@@ -4067,6 +4115,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var body = new StringBuilder(
         "{ final " + targetFq + " __produced = partial == null ? null : forward(partial); "
       );
+      final var baseChecks = versionStatements(
+        target,
+        targetFields,
+        "base",
+        versionReads(source, versionChecks, "partial")
+      );
+      if (!baseChecks.isEmpty()) body
+        .append("if (__produced != null && base != null) { ")
+        .append(String.join(" ", baseChecks))
+        .append(" } ");
       for (final var line : patchPrelude) body.append(line).append(" ");
       final var trimmed = patched.trim();
       if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
@@ -9910,14 +9968,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The reading of each property of {@code source} that has the name of a property of {@code
-   * target} the persistence mapping generates, from a source element held as {@code __s}: what a
-   * merge by identifier matches the element by, since no conversion writes the generated property.
+   * The reading of each property of {@code source} that has the name of an identifier property of
+   * {@code target}, or of one the persistence mapping generates, from a source element held as
+   * {@code __s}: what a merge by identifier matches the element by where no conversion writes the
+   * identifier, and pairs a sent element with the converted one carrying the identifier where one
+   * does.
    */
   private Map<String, String> sentValues(final TypeElement source, final TypeElement target) {
     final var values = new LinkedHashMap<String, String>();
     final var sourceFields = fieldsOf(source);
-    for (final var name : mirrorLinks().generated(target)) {
+    final var names = new LinkedHashSet<>(mirrorLinks().identifiers(target));
+    names.addAll(mirrorLinks().generated(target));
+    for (final var name : names) {
       if (hasField(sourceFields, name)) values.put(name, readExpr(source, "__s", fieldByName(sourceFields, name)));
     }
     return values;
@@ -12144,6 +12206,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * container that property was converted from, read once into a local; a property neither names is
    * handed null. Where {@code checkOnly} is true the statements read and check as the write would,
    * before it writes, and write nothing.
+   *
+   * <p>{@code versionReads} gives, by version property of the target, the expression reading the
+   * version the source sends for it; each is compared with the target's first among the checks.
    */
   private List<String> intoStatements(
     final TypeElement source,
@@ -12158,10 +12223,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Map<String, String> sentFlags,
     final Map<String, String> elementWrites,
     final Map<String, String> sentReads,
-    final boolean checkOnly
+    final boolean checkOnly,
+    final Map<String, String> versionReads
   ) {
     final var reads = new ArrayList<String>();
-    final var checks = new ArrayList<String>();
+    final var checks = new ArrayList<>(versionStatements(target, targetFields, "target", versionReads));
     final var unset = new ArrayList<String>();
     final var set = new ArrayList<String>();
     final var others = new ArrayList<String>();
@@ -12302,6 +12368,65 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     statements.addAll(set);
     statements.addAll(others);
     statements.add("return target;");
+    return statements;
+  }
+
+  /**
+   * By version property of the target, the expression reading the version the source sends for it
+   * from {@code from}, a source held as that expression, for each of {@code versionChecks}; where
+   * {@code nullable} names a variable, the read is null where that variable is.
+   */
+  private Map<String, String> versionReads(
+    final TypeElement source,
+    final Map<String, Field> versionChecks,
+    final String from,
+    final String nullable
+  ) {
+    final var reads = new LinkedHashMap<String, String>();
+    for (final var check : versionChecks.entrySet()) {
+      final var read = readExpr(source, from, check.getValue());
+      reads.put(check.getKey(), nullable == null ? read : nullable + " == null ? null : " + read);
+    }
+    return reads;
+  }
+
+  /** As {@link #versionReads(TypeElement, Map, String, String)}, from a source that is not null. */
+  private Map<String, String> versionReads(
+    final TypeElement source,
+    final Map<String, Field> versionChecks,
+    final String from
+  ) {
+    return versionReads(source, versionChecks, from, null);
+  }
+
+  /**
+   * The statements comparing each version {@code versionReads} reads with the one {@code held}, a
+   * target held as that variable, holds, through {@code ContainerCopy.checkVersion}, before
+   * anything is written; a version the source does not send is not compared.
+   */
+  private List<String> versionStatements(
+    final TypeElement target,
+    final List<Field> targetFields,
+    final String held,
+    final Map<String, String> versionReads
+  ) {
+    final var statements = new ArrayList<String>();
+    for (final var read : versionReads.entrySet()) {
+      final var name = read.getKey();
+      statements.add(
+        "{ final Object __sentVersion = " +
+          read.getValue() +
+          "; if (__sentVersion != null) " +
+          CONTAINER_COPY +
+          ".checkVersion(" +
+          held +
+          ", " +
+          literal(name) +
+          ", " +
+          readExpr(target, held, fieldByName(targetFields, name)) +
+          ", __sentVersion); }"
+      );
+    }
     return statements;
   }
 

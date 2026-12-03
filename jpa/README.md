@@ -5,9 +5,10 @@ an entity never loads a lazy collection the mapping only copies, and never throw
 inside a session or after it has closed. It also lets core read a lazy Hibernate proxy as the entity class it stands
 for.
 
-The module is written against the Jakarta Persistence API alone, so it serves any provider that implements it. It
-exports no package and has nothing to call: putting it on the class path is the whole setup. Both of its providers are
-inactive where what they consult is absent, so it costs nothing in an application without JPA.
+The module is written against the Jakarta Persistence API alone, so it serves any provider that implements it. It has
+nothing to call, and exports one package, holding the exception it refuses a stale edit with: putting it on the class
+path is the whole setup. Both of its providers are inactive where what they consult is absent, so it costs nothing in an
+application without JPA.
 
 ## Install
 
@@ -122,8 +123,8 @@ of the identifier's name, so a held element is still matched, keeps its version 
 `@OneToMany(mappedBy)` back-reference of an element counts as accounted for too, in the element's own edit mapper, since
 the write of the collection holding it sets it. An assigned identifier still needs a row or a `keep`. `explain()`
 reports each as `generated, never written by an edit`. The rule holds for every entity a conversion builds from what the
-client sent. A `@ManyToOne` sent by identifier is not built at all: it is written as a reference, as the next section
-shows.
+client sent. A version the client sends is compared with the one a held entity holds, as the section on versions shows,
+and a `@ManyToOne` sent by identifier is not built at all: it is written as a reference.
 
 - **The identifier is the one the client sent.** The entity's `@Id` or `@EmbeddedId`, on a field or a getter. A
   generated identifier, which no conversion writes, is read from the element the client sent, its property of the
@@ -157,6 +158,89 @@ shows.
 The generated bridge merges the same way, through the same policy: each generated bridge carries the conversion of one
 element, its check and its write in place, and a bridge converting a collection of those elements hands it to
 `ContainerCopy`. `MergeByIdTest` and `MergeByIdEdgesTest` count the statements Hibernate issues on both paths.
+
+## A version the client sends is checked
+
+Optimistic locking needs the client to send back the version it read, and the write to refuse it when the row has
+changed since. With the module, an edit mapper does both: a source property named as the entity's `@Version` is compared
+with the version the entity it writes into holds, and a stale one refuses the edit before anything is written. The
+version itself is never written; the provider increments it.
+
+```java
+@Entity
+public class OrderLine {
+  @Id @GeneratedValue private Long id;
+  @Version private Long version;
+  private int quantity;
+  // getters and setters; no setVersion is needed
+}
+
+public record LineChanges(Long version, Integer quantity) {} // {"version": 3, "quantity": 5}
+
+@Bridge
+static final EditMapper<LineChanges, OrderLine> LINE_PATCH = edits(LineChanges.class, OrderLine.class);
+
+lines.patchInto(line, new LineChanges(3L, 5)); // the client read version 3, and the row is now at 4
+// StaleEditException: OrderLine 42 has changed since the edit read it: OrderLine.version is 4, and the edit
+// sends 3. Read it again and resend the edit.
+// Nothing is written: no UPDATE, and the line keeps its quantity and its version.
+
+lines.patchInto(line, new LineChanges(4L, 5)); // one UPDATE, and Hibernate takes the version to 5
+lines.patchInto(line, new LineChanges(null, 5)); // no version sent, nothing compared
+```
+
+A version the client leaves out is not sent, so nothing is compared, on every operation. To require one, say so on the
+request type, which both starters validate:
+
+```java
+public record LineChanges(@NotNull Long version, Integer quantity) {}
+
+@PatchMapping("/lines/{id}")
+@Transactional
+OrderLine change(@PathVariable final Long id, @Valid @RequestBody final LineChanges changes) {
+  return edits.patchInto(lines.findById(id).orElseThrow(), changes);
+}
+```
+
+- **Where it is checked.** `into`, `patchInto` and `patch`, against the target, or the base `patch` copies, and every
+  element of a collection `into` or `patchInto` merges by `@Id`, at any depth, against the held element it matched.
+  Every check runs before the first write, so a stale element leaves its owner's properties as they were too. A sent
+  element is checked against the held one when the merge knows which sent element it converted from: by position, for a
+  list converted into a list of as many elements, and otherwise by the identifier it sends under the identifier's name;
+  an element whose identifier the client sends under another name is not checked. `patch` builds new elements rather
+  than merging them, so it checks the base's version and not its elements'. `forward` builds a new entity and ignores
+  the version, and so does a new element added to a collection, since the database gives it its first one.
+- **The exception.** `StaleEditException`, in the module's one exported package,
+  `io.github.eschizoid.telescope.jpa.edits`. It extends the persistence API's `OptimisticLockException`, so a handler
+  for that catches it too; `getEntity()` is the entity, and `getHeldVersion()` and `getSentVersion()` the two versions.
+  Its constructor is public only because the module's policy, in another package, makes it.
+- **The source's type.** The source property is the version's type, boxed: a `Long` for a `Long` or a `long` version,
+  and for a version a generic `@MappedSuperclass` declares, the type the entity's class gives it. A primitive is always
+  sent, so an edit sending none would be refused as stale; it is refused when the mapper is built, and at compile time
+  on a `@Bridge` field and by the verifier, and so is one of another type, one checked against a version whose type the
+  entity leaves a type variable, and one checked against a version with no getter:
+  `LineChanges.version is checked against OrderLine.version, the version the persistence provider increments, and a long is always sent, so an edit that sends no version would be refused as stale. Send it as a Long, so an absent version is null, or drop it.`
+- **No row writes it.** The version is sent under its own name, which is the one way it is checked. A row writing it,
+  `to`, `via`, `compute`, `constant`, `toOrElse` or one under `when`, is refused on all three paths:
+  `OrderLine.version is the version the persistence provider writes; send it as 'version' to check it against the held one, or drop the row.`
+- **Opting out.** `drop(LineChanges::version)` reads it nowhere and checks nothing.
+- **`explain()`** reports it as `checked against the held version, never written`.
+- **What it does not cover.** The check compares the version the entity held when the edit ran. A concurrent update
+  committed between the check and the flush is caught by the provider itself, which writes the version into the UPDATE's
+  `WHERE` clause, and surfaces as the provider's own exception, not as `StaleEditException`.
+
+On either starter, a `StaleEditException` that reaches the REST layer answers `409 Conflict`, with an
+`application/problem+json` body whose `detail` is the message. On Spring, telescope answers it from an exception
+resolver ordered after the one that runs the application's `@ExceptionHandler` methods, so any handler the application
+declares that takes it, for the exception or any class it extends up to `Exception`, answers instead, whatever order its
+advice declares. Quarkus REST takes the mapper of the closest exception type whatever its priority, so the extension
+registers its mapper only where the application declares no concrete `ExceptionMapper`, and no `@ServerExceptionMapper`
+outside a resource class, for the exception or any class it extends. Nothing else is mapped: an
+`OptimisticLockException` the application or the provider raises, the flush-time race above included, is answered as
+each framework answers an exception no handler takes, 500, unless the application maps it.
+
+The generated bridge checks the version through the same `ContainerCopy.checkVersion` the runtime mapper calls.
+`VersionCheckTest` counts the statements on both paths.
 
 ## A reference sent by identifier is written as a reference
 

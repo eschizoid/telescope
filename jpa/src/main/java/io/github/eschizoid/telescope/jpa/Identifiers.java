@@ -194,6 +194,38 @@ final class Identifiers {
     return GENERATED.get(type).contains(property);
   }
 
+  /** The properties of each class its persistence mapping declares a {@link Version}. */
+  private static final ClassValue<Set<String>> VERSIONS = new ClassValue<>() {
+    @Override
+    protected Set<String> computeValue(final Class<?> type) {
+      final var names = new LinkedHashSet<String>();
+      for (
+        var declaring = type;
+        declaring != null && declaring != Object.class;
+        declaring = declaring.getSuperclass()
+      ) {
+        for (final var field : declaring.getDeclaredFields())
+          if (!Modifier.isStatic(field.getModifiers()) && field.isAnnotationPresent(Version.class)) names.add(
+            field.getName()
+          );
+        for (final var method : declaring.getDeclaredMethods()) {
+          if (Modifier.isStatic(method.getModifiers()) || !method.isAnnotationPresent(Version.class)) continue;
+          final var name = propertyOf(method);
+          if (name != null) names.add(name);
+        }
+      }
+      return Set.copyOf(names);
+    }
+  };
+
+  /**
+   * Whether property {@code property} of {@code type} is its {@link Version}, declared on the field
+   * of its name or on its getter, in the class or a superclass.
+   */
+  static boolean version(final Class<?> type, final String property) {
+    return VERSIONS.get(type).contains(property);
+  }
+
   private static boolean generatedValue(final AnnotatedElement member) {
     return member.isAnnotationPresent(Version.class) || (identifies(member) && generates(member));
   }

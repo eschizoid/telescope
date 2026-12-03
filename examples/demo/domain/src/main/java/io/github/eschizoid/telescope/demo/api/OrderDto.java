@@ -14,6 +14,7 @@ import java.util.List;
 @Focus
 public record OrderDto(
   String number,
+  Long version,
   String customerName,
   OrderStatus status,
   Delivery delivery,

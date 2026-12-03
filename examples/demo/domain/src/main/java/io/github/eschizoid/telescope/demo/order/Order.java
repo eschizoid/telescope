@@ -17,6 +17,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +40,10 @@ public class Order implements OrderMappings {
   @Id
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
+
+  // Hibernate increments it on every update; a PATCH sends the one its client read.
+  @Version
+  private Long version;
 
   @Column(unique = true)
   private String number;
@@ -96,6 +101,10 @@ public class Order implements OrderMappings {
 
   public void setId(final Long id) {
     this.id = id;
+  }
+
+  public Long getVersion() {
+    return version;
   }
 
   public String getNumber() {

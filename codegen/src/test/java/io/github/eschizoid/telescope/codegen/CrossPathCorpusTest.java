@@ -24,6 +24,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.metamodel.Metamodel;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.Serializable;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -24990,6 +24991,672 @@ class CrossPathCorpusTest {
         plain.toArray(JavaFileObject[]::new)
       );
       assertTrue(verified.success(), verified::errorMessages);
+    }
+  }
+
+  /**
+   * The version an edit sends, checked against the one the entity it writes into holds and never
+   * written, held to one answer on both paths: {@code into}, {@code patchInto} and {@code patch}
+   * refuse a stale one before anything is written, an element merged by identifier refuses the
+   * whole edit, a null sends none, and {@code forward} ignores it. A version sent as a primitive or
+   * as another type is refused alike by the runtime, the processor and the verifier.
+   */
+  @Nested
+  class SentVersions {
+
+    private static final String TUB = """
+      package vers;
+      import java.util.ArrayList;
+      import java.util.List;
+      @jakarta.persistence.Entity
+      public class Tub {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        @jakarta.persistence.Version private Long version;
+        private String label;
+        @jakarta.persistence.OneToMany(mappedBy = "tub") private List<Cup> cups = new ArrayList<>();
+        public Long getId() { return id; }
+        public void setId(final Long v) { id = v; }
+        public Long getVersion() { return version; }
+        public void setVersion(final Long v) { version = v; }
+        public String getLabel() { return label; }
+        public void setLabel(final String v) { label = v; }
+        public List<Cup> getCups() { return cups; }
+        public void setCups(final List<Cup> v) { cups = v; }
+        @Override public String toString() { return "Tub(" + id + " v" + version + " " + label + " " + cups + ")"; }
+      }
+      """;
+
+    private static final String CUP = """
+      package vers;
+      @jakarta.persistence.Entity
+      public class Cup {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        @jakarta.persistence.Version private Integer version;
+        private String name;
+        @jakarta.persistence.ManyToOne private Tub tub;
+        public Long getId() { return id; }
+        public void setId(final Long v) { id = v; }
+        public Integer getVersion() { return version; }
+        public void setVersion(final Integer v) { version = v; }
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+        public Tub getTub() { return tub; }
+        public void setTub(final Tub v) { tub = v; }
+        @Override public String toString() { return "Cup(" + id + " v" + version + " " + name + ")"; }
+      }
+      """;
+
+    private static final String SHOP = """
+      package vers;
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      public final class Shop {
+        private Shop() {}
+        @Bridge
+        public static final EditMapper<TubChanges, Tub> TUB = edits(TubChanges.class, Tub.class);
+        @Bridge
+        public static final EditMapper<CupChanges, Cup> CUP = edits(CupChanges.class, Cup.class);
+      }
+      """;
+
+    private static final JavaFileObject[] MODEL = {
+      ProcessorHarness.source("vers.Tub", TUB),
+      ProcessorHarness.source("vers.Cup", CUP),
+      ProcessorHarness.source(
+        "vers.TubChanges",
+        "package vers; public record TubChanges(Long version, String label, java.util.List<CupChanges> cups) {}"
+      ),
+      ProcessorHarness.source(
+        "vers.CupChanges",
+        "package vers; public record CupChanges(Long id, Integer version, String name) {}"
+      ),
+      ProcessorHarness.source("vers.Shop", SHOP),
+    };
+
+    private static final Map<String, ProcessorHarness.Compilation> PATHS = Map.of(
+      "generated",
+      ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), MODEL),
+      "runtime",
+      ProcessorHarness.compileFully(List.of(), List.of(), MODEL)
+    );
+
+    private static ClassLoader loaderOf(final ProcessorHarness.Compilation compilation, final String name)
+      throws Exception {
+      assertTrue(compilation.success(), () -> name + ": " + compilation.diagnostics());
+      final var dir = Files.createTempDirectory("versions-" + name);
+      for (final var e : compilation.classes().entrySet()) {
+        final var file = dir.resolve(e.getKey().replace('.', '/') + ".class");
+        Files.createDirectories(file.getParent());
+        Files.write(file, e.getValue());
+      }
+      for (final var e : compilation.resources().entrySet()) {
+        final var file = dir.resolve(e.getKey());
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, e.getValue());
+      }
+      return new URLClassLoader(new URL[] { dir.toUri().toURL() }, CrossPathCorpusTest.class.getClassLoader());
+    }
+
+    private static Object make(final ClassLoader loader, final String type, final Object... args)
+      throws ReflectiveOperationException {
+      for (final var constructor : loader.loadClass("vers." + type).getConstructors()) {
+        if (constructor.getParameterCount() == args.length) return constructor.newInstance(args);
+      }
+      throw new IllegalArgumentException("no constructor of " + type + " takes " + args.length);
+    }
+
+    private static void set(final Object bean, final String setter, final Class<?> type, final Object value)
+      throws ReflectiveOperationException {
+      bean.getClass().getMethod(setter, type).invoke(bean, value);
+    }
+
+    /**
+     * A held tub 1 at version 4 labelled {@code a}, holding cup 10 at version 2 named {@code x}.
+     */
+    private static Object heldTub(final ClassLoader l) throws ReflectiveOperationException {
+      final var tub = make(l, "Tub");
+      set(tub, "setId", Long.class, 1L);
+      set(tub, "setVersion", Long.class, 4L);
+      set(tub, "setLabel", String.class, "a");
+      final var cup = make(l, "Cup");
+      set(cup, "setId", Long.class, 10L);
+      set(cup, "setVersion", Integer.class, 2);
+      set(cup, "setName", String.class, "x");
+      set(cup, "setTub", l.loadClass("vers.Tub"), tub);
+      @SuppressWarnings("unchecked")
+      final var cups = (List<Object>) tub.getClass().getMethod("getCups").invoke(tub);
+      cups.add(cup);
+      return tub;
+    }
+
+    /** What a client sends: the tub's version and label, and one cup of id 10. */
+    private static Object sent(final ClassLoader l, final Long version, final Integer cupVersion)
+      throws ReflectiveOperationException {
+      return make(l, "TubChanges", version, "b", List.of(make(l, "CupChanges", 10L, cupVersion, "y")));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static EditMapper<Object, Object> tubs(final ClassLoader l) throws ReflectiveOperationException {
+      return (EditMapper<Object, Object>) l.loadClass("vers.Shop").getField("TUB").get(null);
+    }
+
+    private interface Run {
+      Object on(ClassLoader loader, Object held) throws Exception;
+    }
+
+    /**
+     * What {@code run} gives over a fresh held tub, or how it was refused, and the tub after it.
+     */
+    private static String outcome(final Run run, final ClassLoader loader) throws Exception {
+      final var held = heldTub(loader);
+      try {
+        return run.on(loader, held) + " | held " + held;
+      } catch (final RuntimeException e) {
+        return "refused " + e.getClass().getSimpleName() + ": " + e.getMessage() + " | held " + held;
+      }
+    }
+
+    private static void bothOwe(final String owed, final Run run) throws Exception {
+      for (final var path : PATHS.entrySet()) {
+        assertEquals(owed, outcome(run, loaderOf(path.getValue(), path.getKey())), path.getKey());
+      }
+    }
+
+    private static final String HELD = "Tub(1 v4 a [Cup(10 v2 x)])";
+    private static final String WRITTEN = "Tub(1 v4 b [Cup(10 v2 y)])";
+    private static final String STALE_TUB =
+      "refused StaleEditException: Tub 1 has changed since the edit read it: Tub.version is 4, and the edit" +
+      " sends 3. Read it again and resend the edit. | held " +
+      HELD;
+
+    @Test
+    @DisplayName("into, patchInto and patch refuse a stale version before writing and write a current one")
+    void eachOperationChecksTheVersion() throws Exception {
+      bothOwe(STALE_TUB, (l, held) -> tubs(l).into(held, sent(l, 3L, 2)));
+      bothOwe(STALE_TUB, (l, held) -> tubs(l).patchInto(held, sent(l, 3L, 2)));
+      bothOwe(STALE_TUB, (l, held) -> tubs(l).patch(held, sent(l, 3L, 2)));
+      bothOwe(WRITTEN + " | held " + WRITTEN, (l, held) -> tubs(l).into(held, sent(l, 4L, 2)));
+      bothOwe(WRITTEN + " | held " + WRITTEN, (l, held) -> tubs(l).patchInto(held, sent(l, 4L, 2)));
+      bothOwe(WRITTEN + " | held " + WRITTEN, (l, held) -> tubs(l).into(held, sent(l, null, null)));
+    }
+
+    @Test
+    @DisplayName("a stale element merged by identifier refuses the whole edit, its owner's properties included")
+    void aStaleElementRefusesTheEdit() throws Exception {
+      final var refused =
+        "refused StaleEditException: Cup 10 has changed since the edit read it: Cup.version is 2, and the edit" +
+        " sends 1. Read it again and resend the edit. | held " +
+        HELD;
+      bothOwe(refused, (l, held) -> tubs(l).into(held, sent(l, 4L, 1)));
+      bothOwe(refused, (l, held) -> tubs(l).patchInto(held, sent(l, 4L, 1)));
+    }
+
+    @Test
+    @DisplayName("forward builds a new entity with no version, whatever the source sends")
+    void forwardIgnoresTheVersion() throws Exception {
+      bothOwe("Tub(null vnull b [Cup(null vnull y)]) | held " + HELD, (l, held) -> tubs(l).forward(sent(l, 3L, 1)));
+    }
+
+    private static final String TRAY = """
+      package vers;
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      public final class Shop {
+        private Shop() {}
+        %s
+        public static final EditMapper<Sent, Cup> SENT = edits(Sent.class, Cup.class%s);
+      }
+      """;
+
+    /** The cup model with {@code sent} as {@code Sent} and the edit mapper {@code TRAY} shapes. */
+    private static JavaFileObject[] tray(final String sent, final String bridge, final String rows) {
+      return new JavaFileObject[] {
+        ProcessorHarness.source("vers.Tub", TUB),
+        ProcessorHarness.source("vers.Cup", CUP),
+        ProcessorHarness.source("vers.Sent", "package vers; public record Sent(" + sent + ", String name) {}"),
+        ProcessorHarness.source("vers.Shop", TRAY.formatted(bridge, rows)),
+      };
+    }
+
+    /**
+     * Asserts the processor, the verifier and the runtime refuse {@code sent} with {@code message}.
+     */
+    private static void refusedOnAllThree(final String sent, final String message) throws Exception {
+      final var processed = ProcessorHarness.compile(
+        List.<Processor>of(new BridgeProcessor()),
+        tray(sent, "@Bridge", "")
+      );
+      assertTrue(processed.hasError(message), processed::errorMessages);
+      final var verified = ProcessorHarness.compileFully(
+        List.<Processor>of(new MapperVerifierProcessor()),
+        List.of(),
+        tray(sent, "", "")
+      );
+      assertTrue(verified.hasError(message), verified::errorMessages);
+      final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), tray(sent, "", ""));
+      final var shop = loaderOf(runtime, "refused").loadClass("vers.Shop");
+      final var thrown = assertThrows(ExceptionInInitializerError.class, () -> shop.getField("SENT").get(null));
+      assertEquals(message, thrown.getCause().getMessage());
+    }
+
+    @Test
+    @DisplayName("a version sent as a primitive is refused by the runtime, the processor and the verifier alike")
+    void aPrimitiveVersionIsRefused() throws Exception {
+      refusedOnAllThree(
+        "int version",
+        "Sent.version is checked against Cup.version, the version the persistence provider increments, and an int" +
+          " is always sent, so an edit that sends no version would be refused as stale. Send it as an Integer, so" +
+          " an absent version is null, or drop it."
+      );
+    }
+
+    @Test
+    @DisplayName("a version sent as another type is refused by the runtime, the processor and the verifier alike")
+    void aMistypedVersionIsRefused() throws Exception {
+      refusedOnAllThree(
+        "Long version",
+        "Sent.version is checked against Cup.version, the version the persistence provider increments, so it is" +
+          " sent as an Integer, and it is a Long. Send it as an Integer, or drop it."
+      );
+    }
+
+    @Test
+    @DisplayName("a dropped version, and one of the version's type, are accepted on all three paths")
+    void aDroppedOrBoxedVersionIsAccepted() throws Exception {
+      for (final var shape : List.of(
+        new String[] { "int version", ", io.github.eschizoid.telescope.mapping.Mapping.drop(Sent::version)" },
+        new String[] { "Integer version", "" }
+      )) {
+        final var processed = ProcessorHarness.compile(
+          List.<Processor>of(new BridgeProcessor()),
+          tray(shape[0], "@Bridge", shape[1])
+        );
+        assertTrue(processed.success(), processed::errorMessages);
+        final var verified = ProcessorHarness.compileFully(
+          List.<Processor>of(new MapperVerifierProcessor()),
+          List.of(),
+          tray(shape[0], "", shape[1])
+        );
+        assertTrue(verified.success(), verified::errorMessages);
+        final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), tray(shape[0], "", shape[1]));
+        assertTrue(loaderOf(runtime, "accepted").loadClass("vers.Shop").getField("SENT").get(null) != null);
+      }
+    }
+
+    private static final String MODEL_SHOP = """
+      package vers;
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      import io.github.eschizoid.telescope.mapping.Mapping;
+      public final class Shop {
+        private Shop() {}
+        %s
+        public static final EditMapper<Sent, %s> SENT = edits(Sent.class, %s.class%s);
+      }
+      """;
+
+    /**
+     * A model of {@code target}, declared by {@code sources}, edited from {@code Sent(sent, String
+     * name)} through the rows {@code rows}, on a {@code @Bridge} field where {@code bridge} says
+     * so.
+     */
+    private static JavaFileObject[] edited(
+      final String target,
+      final String sent,
+      final String bridge,
+      final String rows,
+      final Map<String, String> sources
+    ) {
+      final var all = new ArrayList<JavaFileObject>();
+      for (final var source : sources.entrySet())
+        all.add(ProcessorHarness.source("vers." + source.getKey(), source.getValue()));
+      all.add(ProcessorHarness.source("vers.Sent", "package vers; public record Sent(" + sent + ", String name) {}"));
+      all.add(ProcessorHarness.source("vers.Shop", MODEL_SHOP.formatted(bridge, target, target, rows)));
+      return all.toArray(JavaFileObject[]::new);
+    }
+
+    /**
+     * Asserts the processor, the verifier and the runtime refuse the model with {@code message}.
+     */
+    private static void refusedOnAllThree(
+      final String target,
+      final String sent,
+      final String rows,
+      final Map<String, String> sources,
+      final String message
+    ) throws Exception {
+      final var processed = ProcessorHarness.compile(
+        List.<Processor>of(new BridgeProcessor()),
+        edited(target, sent, "@Bridge", rows, sources)
+      );
+      assertTrue(processed.hasError(message), processed::errorMessages);
+      final var verified = ProcessorHarness.compileFully(
+        List.<Processor>of(new MapperVerifierProcessor()),
+        List.of(),
+        edited(target, sent, "", rows, sources)
+      );
+      assertTrue(verified.hasError(message), verified::errorMessages);
+      final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), edited(target, sent, "", rows, sources));
+      assertTrue(runtime.success(), () -> runtime.diagnostics().toString());
+      final var shop = loaderOf(runtime, "refused").loadClass("vers.Shop");
+      final var thrown = assertThrows(ExceptionInInitializerError.class, () -> shop.getField("SENT").get(null));
+      assertEquals(message, thrown.getCause().getMessage());
+    }
+
+    @Test
+    @DisplayName("a row writing the version is refused by the runtime, the processor and the verifier alike")
+    void aRowWritingTheVersionIsRefused() throws Exception {
+      final var message =
+        "Cup.version is the version the persistence provider writes; send it as 'version' to check it against the" +
+        " held one, or drop the row.";
+      final var cup = Map.of("Cup", CUP, "Tub", TUB);
+      refusedOnAllThree("Cup", "Integer version", ", Mapping.to(Sent::version, Cup::getVersion)", cup, message);
+      refusedOnAllThree(
+        "Cup",
+        "Integer version, Integer rev",
+        ", Mapping.to(Sent::rev, Cup::getVersion), Mapping.drop(Sent::version)",
+        cup,
+        message
+      );
+      refusedOnAllThree(
+        "Cup",
+        "Integer rev",
+        ", Mapping.compute(Cup::getVersion, Sent::rev), Mapping.drop(Sent::rev)",
+        cup,
+        message
+      );
+      refusedOnAllThree(
+        "Cup",
+        "Integer rev",
+        ", Mapping.constant(Cup::getVersion, 1), Mapping.drop(Sent::rev)",
+        cup,
+        message
+      );
+    }
+
+    @Test
+    @DisplayName("a row writing the version from another type is refused for writing it, and for nothing else")
+    void aRowWritingTheVersionFromAnotherTypeIsRefusedForThat() throws Exception {
+      final var message =
+        "Cup.version is the version the persistence provider writes; send it as 'version' to check it against the" +
+        " held one, or drop the row.";
+      final var cup = Map.of("Cup", CUP, "Tub", TUB);
+      final var row = ", Mapping.to(Sent::version, Cup::getVersion)";
+      refusedOnAllThree("Cup", "Long version", row, cup, message);
+      final var verified = ProcessorHarness.compileFully(
+        List.<Processor>of(new MapperVerifierProcessor()),
+        List.of(),
+        edited("Cup", "Long version", "", row, cup)
+      );
+      assertEquals(List.of(message), errorMessagesOf(verified));
+    }
+
+    private static List<String> errorMessagesOf(final ProcessorHarness.Compilation compilation) {
+      return compilation
+        .diagnostics()
+        .stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
+        .map(d -> d.getMessage(Locale.ROOT))
+        .toList();
+    }
+
+    private static final String GENERIC_BASE = """
+      package vers;
+      @jakarta.persistence.MappedSuperclass
+      public abstract class Base<V extends java.io.Serializable> {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        @jakarta.persistence.Version private V version;
+        public Long getId() { return id; }
+        public void setId(final Long v) { id = v; }
+        public V getVersion() { return version; }
+        public void setVersion(final V v) { version = v; }
+      }
+      """;
+
+    private static final String JUG = """
+      package vers;
+      @jakarta.persistence.Entity
+      public class Jug extends Base<Long> {
+        private String name;
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+        @Override public String toString() { return "Jug(v" + getVersion() + " " + name + ")"; }
+      }
+      """;
+
+    private static final String VAT = """
+      package vers;
+      @jakarta.persistence.Entity
+      public class Vat<V extends java.io.Serializable> extends Base<V> {
+        private String name;
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+      }
+      """;
+
+    @Test
+    @DisplayName(
+      "a version a generic superclass declares is read as the type the entity gives it, and refused unresolved," +
+        " on all three paths"
+    )
+    void aGenericVersionIsReadAsTheEntityGivesIt() throws Exception {
+      refusedOnAllThree(
+        "Jug",
+        "Integer version",
+        "",
+        Map.of("Base", GENERIC_BASE, "Jug", JUG),
+        "Sent.version is checked against Jug.version, the version the persistence provider increments, so it is" +
+          " sent as a Long, and it is an Integer. Send it as a Long, or drop it."
+      );
+      refusedOnAllThree(
+        "Vat",
+        "Long version",
+        "",
+        Map.of("Base", GENERIC_BASE, "Vat", VAT),
+        "Sent.version is checked against Vat.version, the version the persistence provider increments, whose type" +
+          " Vat leaves a type variable, so the two cannot be compared. Give the type variable a type argument in" +
+          " Vat's superclass, or drop it."
+      );
+      final var sources = Map.of("Base", GENERIC_BASE, "Jug", JUG);
+      final var paths = Map.of(
+        "generated",
+        ProcessorHarness.compileFully(
+          List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+          List.of(),
+          edited("Jug", "Long version", "@Bridge", "", sources)
+        ),
+        "runtime",
+        ProcessorHarness.compileFully(List.of(), List.of(), edited("Jug", "Long version", "", "", sources))
+      );
+      for (final var path : paths.entrySet()) {
+        final var loader = loaderOf(path.getValue(), "jug-" + path.getKey());
+        @SuppressWarnings("unchecked")
+        final var mapper = (EditMapper<Object, Object>) loader.loadClass("vers.Shop").getField("SENT").get(null);
+        final var jug = make(loader, "Jug");
+        set(jug, "setVersion", Serializable.class, 2L);
+        final var sent = loader.loadClass("vers.Sent").getConstructors()[0];
+        mapper.patchInto(jug, sent.newInstance(2L, "lemonade"));
+        assertEquals("Jug(v2 lemonade)", jug.toString(), path.getKey());
+        final var stale = sent.newInstance(1L, "water");
+        assertEquals(
+          "StaleEditException",
+          assertThrows(RuntimeException.class, () -> mapper.patchInto(jug, stale))
+            .getClass()
+            .getSimpleName(),
+          path.getKey()
+        );
+      }
+    }
+
+    private static final String MUG = """
+      package vers;
+      @jakarta.persistence.Entity
+      public class Mug {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        @jakarta.persistence.Version private Long version;
+        private String name;
+        public Long getId() { return id; }
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+      }
+      """;
+
+    @Test
+    @DisplayName(
+      "a version sent for one with no getter is refused by the runtime, the processor and the verifier alike"
+    )
+    void aVersionWithNoGetterIsRefused() throws Exception {
+      refusedOnAllThree(
+        "Mug",
+        "Long version",
+        "",
+        Map.of("Mug", MUG),
+        "Sent.version is checked against Mug.version, the version the persistence provider increments, and Mug has" +
+          " no getter for it, so an edit cannot read the version an entity holds. Add a getter, or drop it."
+      );
+    }
+
+    private static final String BOX = """
+      package vers;
+      @jakarta.persistence.Entity
+      public class Box {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        @jakarta.persistence.Version private Long version;
+        private String label;
+        @jakarta.persistence.OneToMany(mappedBy = "box") private java.util.Set<Item> items = new java.util.LinkedHashSet<>();
+        public Long getId() { return id; }
+        public Long getVersion() { return version; }
+        public void setVersion(final Long v) { version = v; }
+        public String getLabel() { return label; }
+        public void setLabel(final String v) { label = v; }
+        public java.util.Set<Item> getItems() { return items; }
+        public void setItems(final java.util.Set<Item> v) { items = v; }
+      }
+      """;
+
+    private static final String ITEM = """
+      package vers;
+      @jakarta.persistence.Entity
+      public class Item {
+        @jakarta.persistence.Id private String sku;
+        @jakarta.persistence.Version private Long version;
+        private int quantity;
+        @jakarta.persistence.ManyToOne private Box box;
+        public String getSku() { return sku; }
+        public void setSku(final String v) { sku = v; }
+        public Long getVersion() { return version; }
+        public void setVersion(final Long v) { version = v; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(final int v) { quantity = v; }
+        public Box getBox() { return box; }
+        public void setBox(final Box v) { box = v; }
+      }
+      """;
+
+    private static final String BOX_SHOP = """
+      package vers;
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      public final class Shop {
+        private Shop() {}
+        @Bridge
+        public static final EditMapper<BoxSet, Box> SET = edits(BoxSet.class, Box.class);
+        @Bridge
+        public static final EditMapper<BoxList, Box> LIST = edits(BoxList.class, Box.class);
+        @Bridge
+        public static final EditMapper<ItemSent, Item> ITEM = edits(ItemSent.class, Item.class);
+      }
+      """;
+
+    private static final JavaFileObject[] BOXES = {
+      ProcessorHarness.source("vers.Box", BOX),
+      ProcessorHarness.source("vers.Item", ITEM),
+      ProcessorHarness.source(
+        "vers.ItemSent",
+        "package vers; public record ItemSent(String sku, Long version, int quantity) {}"
+      ),
+      ProcessorHarness.source(
+        "vers.BoxSet",
+        "package vers; public record BoxSet(Long version, String label, java.util.Set<ItemSent> items) {}"
+      ),
+      ProcessorHarness.source(
+        "vers.BoxList",
+        "package vers; public record BoxList(Long version, String label, java.util.List<ItemSent> items) {}"
+      ),
+      ProcessorHarness.source("vers.Shop", BOX_SHOP),
+    };
+
+    @Test
+    @DisplayName(
+      "an element with an assigned identifier, sent in a set or a list into a set, is checked against the held" +
+        " element it names, on both paths"
+    )
+    void anAssignedIdentifierElementIsChecked() throws Exception {
+      final var paths = Map.of(
+        "generated",
+        ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), BOXES),
+        "runtime",
+        ProcessorHarness.compileFully(List.of(), List.of(), BOXES)
+      );
+      for (final var path : paths.entrySet()) {
+        final var loader = loaderOf(path.getValue(), "boxes-" + path.getKey());
+        for (final var field : List.of("SET", "LIST")) {
+          for (final var operation : List.of("into", "patchInto")) {
+            final var name = path.getKey() + " " + field + " " + operation;
+            @SuppressWarnings("unchecked")
+            final var mapper = (EditMapper<Object, Object>) loader.loadClass("vers.Shop").getField(field).get(null);
+            final var box = make(loader, "Box");
+            set(box, "setVersion", Long.class, 0L);
+            final var item = make(loader, "Item");
+            set(item, "setSku", String.class, "b0");
+            set(item, "setVersion", Long.class, 1L);
+            set(item, "setQuantity", int.class, 1);
+            set(item, "setBox", loader.loadClass("vers.Box"), box);
+            @SuppressWarnings("unchecked")
+            final var items = (Collection<Object>) box.getClass().getMethod("getItems").invoke(box);
+            items.add(item);
+            final var sentItem = make(loader, "ItemSent", "b0", 0L, 99);
+            final var sent = make(
+              loader,
+              field.equals("SET") ? "BoxSet" : "BoxList",
+              0L,
+              "b",
+              field.equals("SET") ? Set.of(sentItem) : List.of(sentItem)
+            );
+            final var refused = assertThrows(
+              RuntimeException.class,
+              () -> {
+                if (operation.equals("into")) mapper.into(box, sent);
+                else mapper.patchInto(box, sent);
+              },
+              name
+            );
+            assertEquals("StaleEditException", refused.getClass().getSimpleName(), name);
+            assertTrue(refused.getMessage().startsWith("Item b0 has changed"), name + ": " + refused.getMessage());
+            assertEquals(1, item.getClass().getMethod("getQuantity").invoke(item), name + ": nothing is written");
+            final var current = make(
+              loader,
+              field.equals("SET") ? "BoxSet" : "BoxList",
+              0L,
+              "b",
+              field.equals("SET")
+                ? Set.of(make(loader, "ItemSent", "b0", 1L, 99))
+                : List.of(make(loader, "ItemSent", "b0", 1L, 99))
+            );
+            if (operation.equals("into")) mapper.into(box, current);
+            else mapper.patchInto(box, current);
+            assertEquals(
+              99,
+              item.getClass().getMethod("getQuantity").invoke(item),
+              name + ": the current one is written"
+            );
+          }
+        }
+      }
     }
   }
 }

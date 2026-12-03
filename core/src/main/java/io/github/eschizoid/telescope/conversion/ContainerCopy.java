@@ -1,11 +1,13 @@
 package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.internal.AdderCalls;
+import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.pairing.Allocation;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -147,11 +149,11 @@ public final class ContainerCopy {
     /**
      * Whether property {@code property} of {@code owner} holds a value its persistence mapping
      * generates, such as an identifier the database assigns or a version the provider increments.
-     * An edit mapper counts such a property as accounted for, and none of its operations writes it
-     * into a target it is handed; a new target it builds still carries the value its source sends
-     * under the property's name, so a policy can match it against a held one. A persistence module
-     * answers for an identifier with a generator and for a version. The standard behavior answers
-     * false.
+     * An edit mapper counts such a property as accounted for, and none of its operations writes it,
+     * into a target it is handed or a new one it builds; a policy matches a sent element against a
+     * held one by the value its source sends under the property's name, as {@link
+     * Elements#sentValue} reads it. A persistence module answers for an identifier with a generator
+     * and for a version. The standard behavior answers false.
      *
      * @param owner the class holding the property
      * @param property the name of the property
@@ -159,6 +161,55 @@ public final class ContainerCopy {
      */
     default boolean generated(final Class<?> owner, final String property) {
       return false;
+    }
+
+    /**
+     * Whether property {@code property} of {@code owner} is the version its persistence provider
+     * increments on every update, one of the properties {@link #generated} answers for. Where an
+     * edit's source sends a value of its name, an edit writing into an entity it holds compares
+     * that value with the entity's version before it writes anything, and refuses the edit with
+     * {@link #staleVersion} where they differ. A persistence module answers for a version. The
+     * standard behavior answers false.
+     *
+     * @param owner the class holding the property
+     * @param property the name of the property
+     * @return whether it is the version
+     */
+    default boolean version(final Class<?> owner, final String property) {
+      return false;
+    }
+
+    /**
+     * The identifier of {@code entity}, as its persistence mapping declares it, for a message to
+     * name it by; null where it has none or it is not known. The standard behavior answers null.
+     *
+     * @param entity an entity an edit writes into
+     * @return its identifier, or null
+     */
+    default Object identifier(final Object entity) {
+      return null;
+    }
+
+    /**
+     * The refusal of an edit made against version {@code sent} of {@code entity}, which holds
+     * version {@code held}: the entity changed after the client read it. {@code message} says so,
+     * naming the entity, its identifier and both versions. A persistence module answers with its
+     * own optimistic-locking exception. The standard behavior answers an {@link
+     * IllegalStateException}.
+     *
+     * @param entity the entity the edit writes into
+     * @param held the version it holds
+     * @param sent the version the edit sends, never null
+     * @param message what the refusal says
+     * @return the exception to throw
+     */
+    default RuntimeException staleVersion(
+      final Object entity,
+      final Object held,
+      final Object sent,
+      final String message
+    ) {
+      return new IllegalStateException(message);
     }
 
     /**
@@ -694,6 +745,50 @@ public final class ContainerCopy {
    */
   public static boolean generated(final Class<?> owner, final String property) {
     return POLICY.generated(owner, property);
+  }
+
+  /**
+   * Whether the registered {@link Policy} answers that property {@code property} of {@code owner}
+   * is the version its persistence provider increments.
+   *
+   * @param owner the class holding the property
+   * @param property the name of the property
+   * @return whether it is the version
+   */
+  public static boolean version(final Class<?> owner, final String property) {
+    return POLICY.version(owner, property);
+  }
+
+  /**
+   * Refuses an edit made against version {@code sent} of {@code entity} where {@code entity} holds
+   * another, {@code held}, with what the registered {@link Policy#staleVersion} answers; a null
+   * {@code sent} sends no version, and nothing is compared. Called before the edit writes anything
+   * into {@code entity}.
+   *
+   * <p>Codegen-support seam: a generated bridge checks a sent version through it, as the runtime
+   * mapper does.
+   *
+   * @param entity the entity the edit writes into
+   * @param property the name of its version property
+   * @param held the version {@code entity} holds
+   * @param sent the version the edit sends, or null
+   * @throws RuntimeException what the policy answers, where the two differ
+   */
+  public static void checkVersion(final Object entity, final String property, final Object held, final Object sent) {
+    if (VersionChecks.current(held, sent)) return;
+    final var identifier = POLICY.identifier(entity);
+    throw POLICY.staleVersion(
+      entity,
+      held,
+      sent,
+      PairingMessages.staleVersion(
+        PairingMessages.className(Beans.persistentClassOf(entity)),
+        identifier == null ? null : String.valueOf(identifier),
+        property,
+        held,
+        sent
+      )
+    );
   }
 
   /**

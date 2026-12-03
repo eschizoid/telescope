@@ -275,6 +275,33 @@ persistence unit; see [telescope-jpa](../jpa/README.md). No qualifier picks anot
 units are all named is refused at startup with that bean unsatisfied, and a field whose entities only a named unit
 manages is refused when its bean is built, naming the entity the default unit does not manage.
 
+## A stale edit answers 409
+
+An edit mapper with telescope-jpa compares the version a request sends with the one the entity it writes into holds, and
+refuses a stale edit with telescope-jpa's `StaleEditException` before writing anything, as
+[telescope-jpa's README](../jpa/README.md) shows. In an application with Quarkus REST, the extension answers that
+exception `409 Conflict`, with an `application/problem+json` body whose `detail` is the refusal's message:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "OrderLine 42 has changed since the edit read it: OrderLine.version is 4, and the edit sends 3. Read it again and resend the edit."
+}
+```
+
+Quarkus REST takes the exception mapper of the closest exception type whatever its priority, so a mapper for the
+exception itself would answer in place of one the application declares for a class it extends. The extension therefore
+registers its mapper only where the application's index declares no concrete `ExceptionMapper` class, and no
+`@ServerExceptionMapper` method outside a resource class, for `StaleEditException`, `OptimisticLockException`,
+`PersistenceException`, `RuntimeException`, `Exception` or `Throwable`; where it declares one, that one answers. An
+abstract base mapper is not one, and neither is a `@ServerExceptionMapper` a resource class declares, which answers that
+resource's methods alone. A mapper another extension registers through its build items is not consulted. Nothing else is
+mapped: an `OptimisticLockException` the application or Hibernate raises, which is how a concurrent commit between the
+check and the flush surfaces, is answered as Quarkus REST answers any exception no mapper takes, 500, unless the
+application maps it.
+
 ## Generated mapper and transformer beans
 
 `@TelescopeMapper` and `@TelescopeTransformer` turn an interface into an injectable bean, the same way they do in the

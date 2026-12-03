@@ -208,6 +208,9 @@ dependencies {
     // only in one that uses Hibernate Validator.
     compileOnly("io.quarkus:quarkus-rest")
     compileOnly("io.quarkus:quarkus-hibernate-validator")
+    // A stale edit is answered with 409 in an application holding the persistence API, which the
+    // exception telescope-jpa refuses one with extends.
+    compileOnly(libs.jakartaPersistenceApi)
     // The Jackson module: installed only in an application that holds telescope-jackson and the
     // Quarkus Jackson extension.
     compileOnly(project(":jackson"))
@@ -288,6 +291,8 @@ val consumer by sourceSets.creating {
 dependencies {
     "consumerImplementation"(project(path))
     "consumerCompileOnly"(libs.jakartaPersistenceApi)
+    "consumerCompileOnly"(platform("io.quarkus.platform:quarkus-bom:$quarkusVersion"))
+    "consumerCompileOnly"("jakarta.validation:jakarta.validation-api")
     "consumerAnnotationProcessor"(project(":codegen"))
 }
 

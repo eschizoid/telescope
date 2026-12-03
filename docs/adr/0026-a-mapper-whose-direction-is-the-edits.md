@@ -416,3 +416,77 @@ This changes what an existing edit mapper does with such a property: one whose `
 into a new entity now needs an `EntityManager` bound, and one whose source carries no identifier, or sends a primitive
 one, or names a back-reference by identifier, is refused when it is built. On the runtime path a refusal raised while a
 `static final` field is built reaches the caller as the `ExceptionInInitializerError` of the class declaring it.
+
+## Amendment (2026-12-03): a version the client sends
+
+The amendment of 2026-11-26 counts a `@Version` as accounted for and never writes it. A source property of its name was
+therefore consumed and discarded: a client that sent the version it read, the usual shape of optimistic locking on a PUT
+or a PATCH, had it ignored, and an edit made against a stale copy overwrote a newer row. With `telescope-jpa`, an edit
+mapper now checks it:
+
+```java
+public record LineChanges(Long version, Integer quantity) {} // {"version": 3, "quantity": 5}
+
+@Bridge
+static final EditMapper<LineChanges, OrderLine> LINE_PATCH = edits(LineChanges.class, OrderLine.class);
+
+lines.patchInto(line, new LineChanges(3L, 5)); // the row is at version 4
+// StaleEditException: OrderLine 42 has changed since the edit read it: OrderLine.version is 4, and the edit
+// sends 3. Read it again and resend the edit.
+```
+
+1. **Check, do not drop.** A source property named as the target's `@Version`, read by no row, is compared with the
+   version the entity an edit writes into holds: the target of `into` and `patchInto`, the base `patch` copies, and
+   every element of a collection merged by `@Id`, at any depth, against the held element it matched. Equal values let
+   the write proceed; different ones refuse it before anything is written, at any level, since every check runs in the
+   phase that refuses before the first write. The version itself is still never written; the provider increments it. Two
+   methods join `ContainerCopy.Policy`: `version(owner, property)` says which property is the version, and
+   `staleVersion(entity, held, sent, message)` answers the refusal, with `identifier(entity)` for the message to name
+   the entity by. `telescope-jpa` answers a `@Version` on a field or its getter and throws a `StaleEditException`, a
+   subclass of the persistence API's `OptimisticLockException` in the module's one exported package, so a handler can
+   catch exactly this refusal. The standard policy names no version, so without the module the property converts by name
+   as any other; a policy that names one and answers no refusal throws an `IllegalStateException` with the same message.
+   A merged element is checked against the sent element it was converted from, which the merge knows by position for a
+   list converted into a list of as many elements, and otherwise by the identifier the sent element carries under the
+   identifier's name, an assigned identifier included; the generated bridge's element conversion reads that identifier
+   from the sent element as the runtime does, and a list converted into a set merges in place on both paths. An element
+   whose identifier is sent under another name is not checked. `patch` builds new elements rather than merging them, so
+   it checks the base's version alone.
+2. **A version not sent is not compared.** A null value sends none, on every operation: an element merged by `@Id`
+   inside a PATCH is written as `into` writes it, so refusing a null on `into` would refuse a PATCH whose lines leave
+   the version out. Requiring the version is the request type's to say, with `@NotNull`, which both starters validate.
+   `forward` builds a new entity and ignores the version, as does a new element added to a merged collection; refusing
+   it there would refuse the one mapper a create and a PATCH share.
+3. **The source's type, and no row.** The source property is the version's type, boxed; a version a generic
+   `@MappedSuperclass` declares has the type the entity's class gives it. A primitive is refused, since it is always
+   sent and an edit sending none would be refused as stale, and so is any other type, a version whose type the entity
+   leaves a type variable, and a version with no getter, whose held value an edit cannot read. The name is the one way a
+   version is sent: a row writing it (`to`, `via`, `compute`, `constant`, `toOrElse`, or one under `when`) is refused,
+   since an edit checks a version rather than writing it. The rule is `VersionChecks` in the shared pairing spec, with
+   one refusal text per case in `PairingMessages`, taken by the runtime mapper when it is built, by `BridgeProcessor`
+   and `FieldRows`, which read `@Version` by name as they read the generated properties, and by
+   `MapperVerifierProcessor`. A `drop` of the source property reads it nowhere and checks nothing.
+4. **Both paths, one seam.** The runtime mapper and every generated bridge compare through `ContainerCopy.checkVersion`,
+   first among the checks before a write: the bridge's `into`, `editPatchInto` and `editPatch`, and the `checkConverted`
+   of the element conversion it hands the container policy. `explain()` reports the property as
+   `checked against the held version, never written`. `CrossPathCorpusTest` holds both paths to each operation, to an
+   element refused at depth, to an assigned-identifier element in a set and in a list converted into a set, to `forward`
+   and to each refusal on all three paths; `VersionCheckTest` counts through Hibernate's statistics that a stale edit
+   issues no UPDATE and a current one one UPDATE that increments the version. No difference between the paths is
+   introduced, so nothing joins ADR-0019's registers.
+5. **The REST layer.** A `StaleEditException` answers `409 Conflict` with a problem detail on both starters, and nothing
+   else is mapped, so no starter changes how an application answers an exception it raises itself. Spring answers it
+   from an exception resolver of its own, ordered after the one that runs every `@ExceptionHandler` method, so a handler
+   the application declares that takes it, for the exception or any supertype up to `Exception`, answers instead
+   whatever order its advice declares. Quarkus REST takes the mapper of the closest exception type whatever its
+   priority, so the extension registers its mapper only where the application's index declares no concrete
+   `ExceptionMapper`, and no `@ServerExceptionMapper` outside a resource class, for the exception or any class it
+   extends; a mapper another extension registers through its build items is not consulted. Without either, both
+   frameworks answer an unmapped exception 500, which is what an `OptimisticLockException` the provider raises at flush
+   still gets: the check compares the version held when the edit runs, and a concurrent commit between the check and the
+   flush is the provider's own refusal.
+
+This changes what an existing edit mapper does: one whose source sent a version under the property's name now refuses a
+stale one where it discarded it; one whose source sends it as a primitive, as another type, against a version with no
+getter or whose type the entity leaves a type variable, is refused when it is built; and so is one with a row writing a
+`@Version`.

@@ -35,6 +35,7 @@ import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
+import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -1143,6 +1144,19 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           final var pinned = backReferences.get(tgtEl.getQualifiedName().toString());
           if (pinned != null) noEdit.add(pinned[0]);
           final var pathFilled = callRowsComplete ? filledAt(srcEl, tgtEl) : null;
+          // A version an edit cannot read, on a field with no getter, cannot be checked.
+          for (final var name : srcProps.keySet()) {
+            if (consumed.contains(name) || tgtProps.containsKey(name) || !links.versionNamed(tgtEl, name)) continue;
+            report(node, VersionChecks.noGetter(new VersionChecks.Names(tgtSimple, name, srcSimple, name)));
+          }
+          // Only the persistence provider writes a version; an edit sends it under its own name.
+          for (final var version : links.versions(tgtEl)) {
+            final var written =
+              claimedTgt.contains(version) ||
+              callComputed.contains(version) ||
+              (pathFilled != null && pathFilled.contains(version));
+            if (written) report(node, VersionChecks.writtenByRow(tgtSimple, version));
+          }
           Set<String> filled = null;
           if (pathFilled != null) {
             filled = new LinkedHashSet<>(pathFilled);
@@ -3002,8 +3016,11 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
             final var sides = classSides(src.owner(), tgt.owner());
             final var srcName = propertyName(src.method(), src.owner());
             final var tgtName = propertyName(tgt.method(), tgt.owner());
-            // An accessor that reads no property is refused by construction for that alone.
-            if (sides.source().containsKey(srcName) && sides.target().containsKey(tgtName)) {
+            // An accessor that reads no property is refused by construction for that alone. A row
+            // writing an edit's version is refused for that, whatever the two types.
+            final var writesVersion =
+              callEdits && new MirrorLinks(elements, types, props).versions(tgt.owner()).contains(tgtName);
+            if (sides.source().containsKey(srcName) && sides.target().containsKey(tgtName) && !writesVersion) {
               verifyProperty(src.owner(), tgt.owner(), sides, srcName, tgtName, componentName, row, seen, forwardOnly);
             }
           }
@@ -3161,6 +3178,17 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     ) {
       // An edit writes a property the persistence mapping makes a reference to another entity as
       // the entity its source names by identifier, or refuses a source that names none.
+      // An edit never writes a version, and checks the one its source sends under the version's
+      // name against the version a held target holds, which it refuses a source of another type
+      // for.
+      if (callEdits && srcName.equals(tgtName)) {
+        final var links = new MirrorLinks(elements, types, props);
+        if (links.versions(tgtEl).contains(tgtName)) {
+          final var refusal = links.versionRefusal(tgtEl, tgtName, srcEl, srcName, sides.source().get(srcName));
+          if (refusal != null) report(at, refusal);
+          return;
+        }
+      }
       if (callEdits) {
         final var decided = new MirrorLinks(elements, types, props).referenceFrom(
           tgtEl,

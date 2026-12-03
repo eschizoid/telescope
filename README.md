@@ -33,6 +33,7 @@ client receives.
 @Entity @Getter @Setter
 public class Order {
   @Id @GeneratedValue private Long id;
+  @Version private Long version; // Hibernate increments it on every update
   private String number;
   @ManyToOne(fetch = FetchType.LAZY) private Customer customer;
   private Delivery delivery;
@@ -53,9 +54,10 @@ public class OrderLine {
   @ManyToOne private Order order;
 }
 
-public record OrderChanges(Delivery delivery, List<LineDto> lines) {} // a field the client leaves out is null
+public record OrderChanges(@NotNull Long version, // the version the client read
+                           Delivery delivery, List<LineDto> lines) {} // a field the client leaves out is null
 
-public record OrderDto(String number, String customerName, Delivery delivery,
+public record OrderDto(String number, Long version, String customerName, Delivery delivery,
                        List<LineDto> lines, BigDecimal total) {}
 public record LineDto(String sku, int quantity, BigDecimal unitPrice) {} // a line on the wire, both ways
 ```
@@ -121,7 +123,7 @@ class OrderController {
   private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, bound to the Catalog bean
 
   @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class) // the response goes through OrderMappers.DTO
-  Order change(@PathVariable String number, @RequestBody OrderChanges changes) {
+  Order change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
     final var order = orders.findByNumber(number); // the entity JPA manages
     edits.patchInto(order, changes); // writes only the fields the client sent, pricing each line it sends
     return order;
@@ -156,6 +158,7 @@ itself: `OrderMappers.EDITS.with(new Catalog(products))`.
 | Today, by hand or with a second tool                                    | With telescope                                                                          |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | a PATCH handler full of `if (x != null) entity.setX(x)`                 | `edits.patchInto(entity, changes)`                                                      |
+| comparing the version the client read with the entity's before writing  | the same call: a stale PATCH answers 409, and nothing is written                        |
 | clearing and refilling a `@OneToMany` list, setting each back-reference | the same call, through the entity's own `addLine`                                       |
 | a `LazyInitializationException` when a mapper touches a lazy collection | an unloaded collection is never read                                                    |
 | deleting and reinserting every child row to change one of them          | with ids on the elements, the changed row gets one UPDATE and the others are left alone |
@@ -188,12 +191,12 @@ partial update and the response body follow, or the build fails.
 
 ## One request, three hops
 
-A client changes an order that has not been paid. The body names only what changes: the delivery, and a new list of
-lines.
+A client changes an order that has not been paid. The body carries the version the client read, and names only what
+changes: the delivery, and a new list of lines.
 
 ```bash
 curl -X PATCH localhost:8080/orders/SO-1001 -H 'Content-Type: application/json' \
-  -d '{"delivery":"EXPRESS","lines":[{"sku":"BAG-04","quantity":3}]}'
+  -d '{"version":3,"delivery":"EXPRESS","lines":[{"sku":"BAG-04","quantity":3}]}'
 ```
 
 The request crosses the REST layer, the service and the entity, and the response crosses them again on the way out. The
@@ -209,7 +212,7 @@ JAX-RS annotations:
 @PATCH
 @Path("/{number}")
 @TelescopeResponse(to = OrderDto.class)
-public Order change(@PathParam("number") String number, OrderChanges changes) {
+public Order change(@PathParam("number") String number, @Valid OrderChanges changes) {
   return desk.change(number, changes);
 }
 ```
@@ -267,7 +270,7 @@ The starter maps the entity the handler returned through `DTO`, where Spring MVC
 the new lines and the recomputed total, with the customer's name read from another entity:
 
 ```text
-{"number":"SO-1001","customerName":"Ada Lovelace","delivery":"EXPRESS",
+{"number":"SO-1001","version":4,"customerName":"Ada Lovelace","delivery":"EXPRESS",
  "lines":[{"sku":"BAG-04","quantity":3,"unitPrice":15.00}],"total":45.00}
 ```
 

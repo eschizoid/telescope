@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.consumer;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.spring.web.TelescopePatchMapping;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,7 +17,7 @@ class OrderController {
   private final EditMapper<OrderChanges, Order> edits;
 
   @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
-  Order change(@PathVariable final String number, @RequestBody final OrderChanges changes) {
+  Order change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
     final var order = orders.findByNumber(number);
     edits.patchInto(order, changes);
     return order;

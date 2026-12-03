@@ -134,7 +134,14 @@ class OrderApiTest {
     final var patched = send(
       HttpMethod.PATCH,
       path,
-      Map.of("delivery", "EXPRESS", "lines", List.of(Map.of("sku", "BAG-04", "quantity", 2)))
+      Map.of(
+        "version",
+        versionOf(placed.getBody()),
+        "delivery",
+        "EXPRESS",
+        "lines",
+        List.of(Map.of("sku", "BAG-04", "quantity", 2))
+      )
     );
     assertThat(patched.getStatusCode().value()).isEqualTo(200);
 
@@ -149,8 +156,56 @@ class OrderApiTest {
   @Test
   @DisplayName("a shipped order refuses a PATCH with a conflict")
   void aShippedOrderRefusesAPatch() {
-    final var response = send(HttpMethod.PATCH, "/orders/SO-1002", Map.of("discountCode", "VIP25"));
+    final var read = versionOf(send(HttpMethod.GET, "/orders/SO-1002", null).getBody());
+    final var response = send(HttpMethod.PATCH, "/orders/SO-1002", Map.of("version", read, "discountCode", "VIP25"));
     assertThat(response.getStatusCode().value()).isEqualTo(409);
+  }
+
+  @Test
+  @DisplayName(
+    "a PATCH made against the version the client read is written and the version increments; one made against an" +
+      " older version answers 409 and leaves the row as it was"
+  )
+  void aStalePatchIsAConflict() {
+    final var placed = send(
+      HttpMethod.POST,
+      "/orders",
+      Map.of("customerEmail", "ada@example.com", "lines", List.of(Map.of("sku", "MUG-01", "quantity", 1)))
+    );
+    final var path = placed.getHeaders().getLocation().getPath();
+    final var read = versionOf(placed.getBody());
+
+    final var fresh = send(HttpMethod.PATCH, path, Map.of("version", read, "delivery", "EXPRESS"));
+    assertThat(fresh.getStatusCode().value()).isEqualTo(200);
+    assertThat(versionOf(fresh.getBody())).as("the response carries the version to send next").isEqualTo(read + 1);
+    final var afterFresh = send(HttpMethod.GET, path, null).getBody();
+    assertThat(versionOf(afterFresh)).isEqualTo(read + 1);
+    assertThat(JsonPath.<String>read(afterFresh, "$.delivery")).isEqualTo("EXPRESS");
+
+    final var stale = send(HttpMethod.PATCH, path, Map.of("version", read, "delivery", "STANDARD", "giftWrap", true));
+    assertThat(stale.getStatusCode().value()).isEqualTo(409);
+    assertThat(JsonPath.<String>read(stale.getBody(), "$.detail"))
+      .startsWith("Order ")
+      .contains(
+        "has changed since the edit read it: Order.version is " + (read + 1) + ", and the edit sends " + read + "."
+      );
+    final var afterStale = send(HttpMethod.GET, path, null).getBody();
+    assertThat(versionOf(afterStale)).isEqualTo(read + 1);
+    assertThat(JsonPath.<String>read(afterStale, "$.delivery")).isEqualTo("EXPRESS");
+    assertThat(JsonPath.<Boolean>read(afterStale, "$.giftWrap")).isFalse();
+  }
+
+  @Test
+  @DisplayName("a PATCH that sends no version is refused as a bad request, before the order is read")
+  void aPatchWithNoVersionIsABadRequest() {
+    assertThat(
+      send(HttpMethod.PATCH, "/orders/SO-1001", Map.of("delivery", "EXPRESS")).getStatusCode().value()
+    ).isEqualTo(400);
+  }
+
+  /** The version an order's public view carries, which a PATCH sends back. */
+  private static long versionOf(final String body) {
+    return JsonPath.<Number>read(body, "$.version").longValue();
   }
 
   @Test
@@ -245,7 +300,11 @@ class OrderApiTest {
     final var paid = send(HttpMethod.POST, path + "/pay", null);
     assertThat(JsonPath.<String>read(paid.getBody(), "$.status")).isEqualTo("PAID");
     assertThat(JsonPath.<Object>read(paid.getBody(), "$.shipping")).as("reserved, not yet shown").isNull();
-    assertThat(send(HttpMethod.PATCH, path, Map.of("discountCode", "VIP25")).getStatusCode().value()).isEqualTo(409);
+    assertThat(
+      send(HttpMethod.PATCH, path, Map.of("version", versionOf(paid.getBody()), "discountCode", "VIP25"))
+        .getStatusCode()
+        .value()
+    ).isEqualTo(409);
 
     final var shipped = send(HttpMethod.POST, path + "/ship", null);
     assertThat(JsonPath.<String>read(shipped.getBody(), "$.status")).isEqualTo("SHIPPED");

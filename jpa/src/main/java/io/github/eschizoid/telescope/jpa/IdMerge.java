@@ -4,8 +4,10 @@ import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.internal.Beans;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -145,7 +147,8 @@ final class IdMerge {
     // Each converted element beside the source's element it was converted from. A list converted
     // into a list of as many elements lines up element by element; elsewhere, where no converted
     // element carries an identifier, as no edit mapper writes a generated one, each sent element
-    // is converted again beside the one it came from.
+    // is converted again beside the one it came from, and where one does, as an assigned identifier
+    // is written, each converted element is paired with the sent element naming the same one.
     List<?> elements = incoming instanceof List<?> list ? list : List.copyOf(withoutNulls(incoming));
     List<?> sent = aligned(refill, incoming);
     var reconverted = false;
@@ -160,6 +163,11 @@ final class IdMerge {
       sent = from;
       reconverted = true;
     }
+    if (sent == null && refill.sent() instanceof Collection<?> given) sent = pairedByIdentifier(
+      refill,
+      elements,
+      given
+    );
     if (!anyIdentified(refill, elements, sent)) return null;
     final var index = heldIndex(held);
     if (index == null) return null;
@@ -206,6 +214,40 @@ final class IdMerge {
     final var carried = identifier.of(converted);
     if (carried != null || sent == null) return carried;
     return identifier.sentBy(name -> refill.sentValue(sent, name));
+  }
+
+  /**
+   * The source's elements, by the positions of {@code elements}, the converted ones, each the one
+   * of {@code given} naming the identifier the converted element carries, through its properties of
+   * the identifier properties' names; null at a position no sent element names, or where the
+   * converted element carries none.
+   */
+  private static List<Object> pairedByIdentifier(
+    final ContainerCopy.Refill refill,
+    final List<?> elements,
+    final Collection<?> given
+  ) {
+    final var bySent = new HashMap<Identifiers.Identifier, Map<Object, Object>>();
+    final var paired = new ArrayList<Object>(elements.size());
+    for (final var element : elements) {
+      final var identifier = element == null ? Identifiers.NONE : identifierOf(element);
+      final var id = identifier == Identifiers.NONE ? null : identifier.of(element);
+      if (id == null) {
+        paired.add(null);
+        continue;
+      }
+      final var sentById = bySent.computeIfAbsent(identifier, named -> {
+        final var byId = new HashMap<Object, Object>();
+        for (final var sentElement : given) {
+          if (sentElement == null) continue;
+          final var sentId = named.sentBy(name -> refill.sentValue(sentElement, name));
+          if (sentId != null) byId.putIfAbsent(sentId, sentElement);
+        }
+        return byId;
+      });
+      paired.add(sentById.get(id));
+    }
+    return paired;
   }
 
   /** The elements of {@code incoming} other than null, in its order. */

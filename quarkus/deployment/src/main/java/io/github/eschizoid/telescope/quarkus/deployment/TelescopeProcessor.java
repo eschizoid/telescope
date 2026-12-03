@@ -15,12 +15,14 @@ import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRequestBodyRe
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeResponseFilter;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRestEndpoints;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRestRecorder;
+import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
 import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldRecorder;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.BeanContainerBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.processor.BuiltinScope;
+import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.annotations.BuildProducer;
@@ -36,6 +38,7 @@ import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.deployment.util.JandexUtil;
 import io.quarkus.resteasy.reactive.spi.ContainerResponseFilterBuildItem;
+import io.quarkus.resteasy.reactive.spi.ExceptionMapperBuildItem;
 import io.quarkus.resteasy.reactive.spi.MessageBodyReaderBuildItem;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.Priorities;
@@ -84,6 +87,10 @@ class TelescopeProcessor {
   private static final String LAMBDA_CAPTURING_TYPES =
     "META-INF/native-image/io.github.eschizoid/telescope-quarkus/serialization-config.json";
   private static final String DESERIALIZE_LAMBDA = "$deserializeLambda$";
+  // Named rather than loaded, because an application without the persistence API cannot load the
+  // exception telescope-jpa refuses a stale edit with.
+  private static final String OPTIMISTIC_LOCK = "jakarta.persistence.OptimisticLockException";
+  private static final String STALE_EDIT = "io.github.eschizoid.telescope.jpa.edits.StaleEditException";
   // Named rather than loaded, because an application without telescope-jackson or the Quarkus
   // Jackson extension cannot load them.
   private static final String TELESCOPE_MODULE = "io.github.eschizoid.telescope.jackson.TelescopeModule";
@@ -256,6 +263,22 @@ class TelescopeProcessor {
     final var found = bridgeHolders(bodies.bodies());
     if (!found.isEmpty()) holders.produce(
       ReflectiveClassBuildItem.builder(found.toArray(String[]::new)).fields().build()
+    );
+  }
+
+  // A stale edit telescope-jpa refuses is answered with 409 where the application has Quarkus REST
+  // and the persistence API, and declares no mapper of its own that would answer it.
+  @BuildStep
+  void staleEdits(
+    final Capabilities capabilities,
+    final CombinedIndexBuildItem index,
+    final BuildProducer<ExceptionMapperBuildItem> mappers
+  ) {
+    if (!capabilities.isPresent(Capability.REST)) return;
+    if (!QuarkusClassLoader.isClassPresentAtRuntime(OPTIMISTIC_LOCK)) return;
+    if (StaleEditMappers.declared(index.getIndex())) return;
+    mappers.produce(
+      new ExceptionMapperBuildItem(TelescopeStaleEditMapper.class.getName(), STALE_EDIT, Priorities.USER, false)
     );
   }
 

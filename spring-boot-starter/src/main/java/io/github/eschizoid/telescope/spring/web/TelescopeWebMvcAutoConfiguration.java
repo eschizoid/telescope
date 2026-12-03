@@ -13,6 +13,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.web.accept.ContentNegotiationManager;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
 /**
@@ -75,6 +76,38 @@ public class TelescopeWebMvcAutoConfiguration {
     final ObjectProvider<TelescopeRequests> requests
   ) {
     return new TelescopeResponseHandlers(responses, requests);
+  }
+
+  /** Answers an edit refused as stale with 409 when the persistence API is on the classpath. */
+  @Configuration(proxyBeanMethods = false)
+  @ConditionalOnClass(
+    name = {
+      "jakarta.persistence.OptimisticLockException", "io.github.eschizoid.telescope.jpa.edits.StaleEditException",
+    }
+  )
+  public static class StaleEdits {
+
+    /** Creates the configuration; Spring instantiates it. */
+    public StaleEdits() {}
+
+    /**
+     * The resolver answering a stale edit, writing its problem detail through the converters and
+     * the content negotiation Spring MVC writes response bodies with.
+     *
+     * @param adapter the handler adapter whose message converters write the answer
+     * @param negotiation the content negotiation of Spring MVC, where it has one
+     * @return the resolver
+     */
+    @Bean
+    public TelescopeStaleEdits telescopeStaleEdits(
+      final ObjectProvider<RequestMappingHandlerAdapter> adapter,
+      final ObjectProvider<ContentNegotiationManager> negotiation
+    ) {
+      final var resolver = new TelescopeStaleEdits();
+      adapter.ifAvailable(found -> resolver.setMessageConverters(found.getMessageConverters()));
+      negotiation.ifAvailable(resolver::setContentNegotiationManager);
+      return resolver;
+    }
   }
 
   /** Documents mapped responses when springdoc is on the classpath. */

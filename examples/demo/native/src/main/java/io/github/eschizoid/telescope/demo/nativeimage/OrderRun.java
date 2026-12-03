@@ -265,7 +265,10 @@ public final class OrderRun {
     final var desk = openShop();
     final var order = desk.get("SO-1001");
     final var lines = order.getLines();
-    desk.change("SO-1001", new OrderChanges(null, Delivery.EXPRESS, null, null, List.of(new NewLine("CAP-03", 3))));
+    desk.change(
+      "SO-1001",
+      new OrderChanges(null, null, Delivery.EXPRESS, null, null, List.of(new NewLine("CAP-03", 3)))
+    );
     expect(order.getLines() == lines, "the managed list of lines was replaced");
     expect(
       order.getLines().size() == 1 && order.getLines().get(0).getSku().equals("CAP-03"),

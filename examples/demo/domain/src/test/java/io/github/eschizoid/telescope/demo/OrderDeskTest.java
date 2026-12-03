@@ -99,7 +99,7 @@ class OrderDeskTest {
       .hasMessage("order SO-1002 is SHIPPED and cannot be cancelled");
     desk.pay("SO-1001");
     assertThatThrownBy(() -> desk.pay("SO-1001")).isInstanceOf(IllegalStateException.class);
-    assertThatThrownBy(() -> desk.change("SO-1001", new OrderChanges("VIP25", null, null, null, null)))
+    assertThatThrownBy(() -> desk.change("SO-1001", new OrderChanges(null, "VIP25", null, null, null, null)))
       .isInstanceOf(IllegalStateException.class)
       .hasMessage("order SO-1001 is PAID, and only a PLACED order can change");
     assertThat(desk.cancel("SO-1001").getStatus()).isEqualTo(OrderStatus.CANCELLED);
@@ -125,7 +125,10 @@ class OrderDeskTest {
     final var order = desk.get("SO-1001");
     final var heldLines = order.getLines();
     final var heldTags = order.getTags();
-    desk.change("SO-1001", new OrderChanges(null, Delivery.EXPRESS, null, null, List.of(new NewLine("BAG-04", 3))));
+    desk.change(
+      "SO-1001",
+      new OrderChanges(null, null, Delivery.EXPRESS, null, null, List.of(new NewLine("BAG-04", 3)))
+    );
     assertThat(order.getDelivery()).isEqualTo(Delivery.EXPRESS);
     assertThat(order.getDiscountCode()).isEqualTo("WELCOME10");
     assertThat(order.isGiftWrap()).isTrue();
@@ -148,7 +151,7 @@ class OrderDeskTest {
   void aPatchStoresEachTagOnce() {
     final var order = desk.get("SO-1001");
     final var heldTags = order.getTags();
-    desk.change("SO-1001", new OrderChanges(null, null, null, List.of("rush", "gift", "rush"), null));
+    desk.change("SO-1001", new OrderChanges(null, null, null, null, List.of("rush", "gift", "rush"), null));
     assertThat(order.getTags()).isSameAs(heldTags).containsExactly("rush", "gift");
   }
 
