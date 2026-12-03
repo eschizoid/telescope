@@ -2,7 +2,9 @@
  * telescope-jpa: mapping JPA entities without loading what the mapping does not read. Written
  * against the Jakarta Persistence API alone, so it serves any provider that implements it.
  *
- * <p>The module exports nothing. It registers two providers with {@code telescope-core}:
+ * <p>The module exports one package, {@code edits}, holding the exception it refuses an edit made
+ * against a stale version with, for a handler to catch. It registers two providers with {@code
+ * telescope-core}:
  *
  * <ul>
  *   <li>a {@code ContainerCopy.Policy} that shares a same-typed container the provider reports as
@@ -17,7 +19,9 @@
  */
 module io.github.eschizoid.telescope.jpa {
   requires io.github.eschizoid.telescope;
-  requires static jakarta.persistence;
+  requires static transitive jakarta.persistence;
+
+  exports io.github.eschizoid.telescope.jpa.edits;
 
   provides io.github.eschizoid.telescope.conversion.ContainerCopy.Policy
     with io.github.eschizoid.telescope.jpa.LoadedContainers;

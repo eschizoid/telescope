@@ -78,6 +78,12 @@ class EditForwardTest {
 
   private static final BarrelSent SENT = new BarrelSent(4L, 3, "red", List.of(new FlaskSent(7L, 2L, "rioja")));
 
+  /** What a client sends for the held barrel at version 1 and its flask at version 1. */
+  private static final BarrelSent SENT_HELD = new BarrelSent(4L, 1, "red", List.of(new FlaskSent(7L, 1L, "rioja")));
+
+  /** What a client sends for a barrel at version 0 and a flask whose version it never read. */
+  private static final BarrelSent SENT_NEW = new BarrelSent(4L, 0, "red", List.of(new FlaskSent(7L, null, "rioja")));
+
   @Test
   @DisplayName("forward writes no identifier and no version the client sends, the elements' included")
   void forwardWritesNoGeneratedProperty() {
@@ -106,7 +112,7 @@ class EditForwardTest {
       held.setWine("old");
       held.setBarrel(barrel);
       barrel.getFlasks().add(held);
-      path.getValue().patchInto(barrel, SENT);
+      path.getValue().patchInto(barrel, SENT_HELD);
       assertSame(held, barrel.getFlasks().getFirst(), path.getKey() + ": the held flask is written in place");
       assertEquals("rioja", held.getWine(), path.getKey());
       assertEquals(1L, held.getVersion(), path.getKey() + ": the held version stays");
@@ -125,7 +131,7 @@ class EditForwardTest {
     held.setBarrel(barrel);
     barrel.getFlasks().add(held);
     Probing.SEEN.clear();
-    Probing.BARREL.patchInto(barrel, SENT);
+    Probing.BARREL.patchInto(barrel, SENT_NEW);
     assertSame(held, barrel.getFlasks().getFirst(), "the write still matches the held flask by its identifier");
     assertEquals("rioja", held.getWine());
     assertEquals(Arrays.asList(null, null), Probing.SEEN, "each forward, generated and runtime, gives no identifier");

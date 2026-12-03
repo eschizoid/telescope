@@ -57,7 +57,9 @@ or `keep(E::x)` says no edit writes it; every property of `P` is read by a row o
 `drop(P::x)` leaves it out. A `keep` beside a row writing the same property is refused by name. With `telescope-jpa`, an
 `@Id` with a generator and a `@Version` count as accounted for: no conversion of any pair the mapper writes writes them,
 at any level, into a new `E` or one it is handed, whatever the source sends under their name, so they need no setter. A
-merge by `@Id` matches an element by the identifier the source's element sends under the property's name.
+merge by `@Id` matches an element by the identifier the source's element sends under the property's name, and a version
+the source sends under the property's name is compared with the one an entity it writes into holds, a stale one refused
+before anything is written, as [telescope-jpa's README](../jpa/README.md) shows.
 
 `patch` and `patchInto` never write a null. A property is sent when the value its row reads of the partial is not null,
 a primitive always being sent; a path read from the partial is sent when no object on it is null; `toOrElse` writes no

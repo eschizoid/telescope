@@ -30,6 +30,8 @@ dependencies {
     api(project(":jackson"))
     // The entities carry their JPA mapping. The Spring app reads it; elsewhere it is plain metadata.
     api("jakarta.persistence:jakarta.persistence-api:3.2.0")
+    // A PATCH body requires the version its client read; the Spring app validates it.
+    api("jakarta.validation:jakarta.validation-api:3.1.1")
     // The domain is compiled without a starter, which would bring telescope-jpa, so it names the
     // module itself: the edit mappers count a generated identifier as accounted for, as it answers.
     implementation(project(":jpa"))

@@ -133,6 +133,7 @@ public final class MappingTraces {
       case MISSING_SOURCE -> "missing source";
       case KEPT -> "kept, never written by an edit";
       case GENERATED -> "generated, never written by an edit";
+      case VERSION_CHECKED -> "checked against the held version, never written";
       case BACK_REFERENCE -> "back-reference, set by the collection write";
     };
   }

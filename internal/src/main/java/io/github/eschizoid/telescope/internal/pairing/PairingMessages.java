@@ -3980,4 +3980,127 @@ public final class PairingMessages {
   private static String typeName(final Class<?> type) {
     return type == null ? "an unresolved type" : type.getSimpleName();
   }
+
+  /**
+   * A source property an edit checks against the held entity's version, whose type is not the
+   * version's: {@code sourceType}, where the version is {@code versionType}, boxed.
+   */
+  public static String versionType(final VersionChecks.Names names, final String sourceType, final String versionType) {
+    return (
+      versionHead(names) +
+      ", so it is sent as " +
+      article(versionType) +
+      versionType +
+      ", and it is " +
+      article(sourceType) +
+      sourceType +
+      ". Send it as " +
+      article(versionType) +
+      versionType +
+      ", or drop it."
+    );
+  }
+
+  /**
+   * A source property of primitive type {@code sourceType} an edit would check against the held
+   * entity's version: always sent, so an edit sending none would be refused as stale.
+   */
+  public static String versionPrimitive(
+    final VersionChecks.Names names,
+    final String sourceType,
+    final String versionType
+  ) {
+    return (
+      versionHead(names) +
+      ", and " +
+      article(sourceType) +
+      sourceType +
+      " is always sent, so an edit that sends no version would be refused as stale. Send it as " +
+      article(versionType) +
+      versionType +
+      ", so an absent " +
+      names.sourceProperty() +
+      " is null, or drop it."
+    );
+  }
+
+  /** A row writing {@code owner}'s version {@code property}, which only the provider writes. */
+  public static String versionWrittenByRow(final String owner, final String property) {
+    return (
+      owner +
+      "." +
+      property +
+      " is the version the persistence provider writes; send it as '" +
+      property +
+      "' to check it against the held one, or drop the row."
+    );
+  }
+
+  /**
+   * A source property an edit would check against a version whose type the target's class leaves a
+   * type variable, so the two cannot be compared.
+   */
+  public static String versionUnresolved(final VersionChecks.Names names) {
+    return (
+      versionHead(names) +
+      ", whose type " +
+      names.owner() +
+      " leaves a type variable, so the two cannot be compared. Give the type variable a type argument in " +
+      names.owner() +
+      "'s superclass, or drop it."
+    );
+  }
+
+  /**
+   * A source property sent for a version its target declares on a field with no getter, so an edit
+   * cannot read the version the entity holds.
+   */
+  public static String versionNoGetter(final VersionChecks.Names names) {
+    return (
+      versionHead(names) +
+      ", and " +
+      names.owner() +
+      " has no getter for it, so an edit cannot read the version an entity holds. Add a getter, or drop it."
+    );
+  }
+
+  private static String versionHead(final VersionChecks.Names names) {
+    return (
+      names.source() +
+      "." +
+      names.sourceProperty() +
+      " is checked against " +
+      names.owner() +
+      "." +
+      names.property() +
+      ", the version the persistence provider increments"
+    );
+  }
+
+  /**
+   * An edit made against version {@code sent} of {@code entity}, which holds {@code held} in its
+   * version {@code property}: the entity changed after the client read it. {@code identifier} is
+   * the entity's identifier as text, or null where it is not known.
+   */
+  public static String staleVersion(
+    final String entity,
+    final String identifier,
+    final String property,
+    final Object held,
+    final Object sent
+  ) {
+    return (
+      entity +
+      (identifier == null ? "" : " " + identifier) +
+      " has changed since the edit read it: " +
+      entity +
+      "." +
+      property +
+      " is " +
+      held +
+      ", and the edit sends " +
+      sent +
+      ". Read it again and resend the edit."
+    );
+  }
 }

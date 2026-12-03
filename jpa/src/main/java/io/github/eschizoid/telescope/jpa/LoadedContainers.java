@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.jpa;
 
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
+import io.github.eschizoid.telescope.internal.Beans;
 import java.util.ServiceLoader;
 
 /**
@@ -13,11 +14,12 @@ import java.util.ServiceLoader;
  * not change is not written. The back-reference of a collection's elements is the property
  * {@code @OneToMany(mappedBy)} names on it, which a write sets to the owner where no adder does and
  * clears on an element it takes out where the owner has no remover. An identifier with a generator
- * and a version are what an edit mapper never writes into an entity it is handed, and a many-to-one
- * or an owning one-to-one that cascades no persist is written as a reference to the entity the edit
- * names by identifier, made through {@code EntityManager.getReference}. Every mapper and every
- * generated bridge copies and writes through {@link ContainerCopy}, so the runtime and generated
- * paths take this policy alike.
+ * and a version are what an edit mapper never writes into an entity it is handed; a version the
+ * edit sends is compared with the one that entity holds, and a mismatch refused with a {@code
+ * StaleEditException} before anything is written. A many-to-one or an owning one-to-one that
+ * cascades no persist is written as a reference to the entity the edit names by identifier, made
+ * through {@code EntityManager.getReference}. Every mapper and every generated bridge copies and
+ * writes through {@link ContainerCopy}, so the runtime and generated paths take this policy alike.
  *
  * <p>A shared container is the provider's own. Reading it after its session has closed throws, as
  * reading the entity's property would: the policy changes when a collection loads, not whether
@@ -61,6 +63,27 @@ public final class LoadedContainers implements ContainerCopy.Policy {
   @Override
   public boolean generated(final Class<?> owner, final String property) {
     return Identifiers.generated(owner, property);
+  }
+
+  @Override
+  public boolean version(final Class<?> owner, final String property) {
+    return Identifiers.version(owner, property);
+  }
+
+  @Override
+  public Object identifier(final Object entity) {
+    final var identifier = Identifiers.of(Beans.persistentClassOf(entity));
+    return identifier == Identifiers.NONE ? null : identifier.of(entity);
+  }
+
+  @Override
+  public RuntimeException staleVersion(
+    final Object entity,
+    final Object held,
+    final Object sent,
+    final String message
+  ) {
+    return StaleEdits.refusal(entity, held, sent, message);
   }
 
   @Override

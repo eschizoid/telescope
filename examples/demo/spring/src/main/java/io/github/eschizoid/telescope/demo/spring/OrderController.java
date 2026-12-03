@@ -16,6 +16,7 @@ import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
 import io.github.eschizoid.telescope.spring.web.TelescopePatchMapping;
 import io.github.eschizoid.telescope.spring.web.TelescopePostMapping;
 import io.github.eschizoid.telescope.spring.web.TelescopeRequestBody;
+import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
@@ -90,7 +91,7 @@ class OrderController {
 
   /** Changes only the fields the body sends, while the order is still unpaid. */
   @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
-  Order change(@PathVariable final String number, @RequestBody final OrderChanges changes) {
+  Order change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
     return orders.change(number, changes);
   }
 

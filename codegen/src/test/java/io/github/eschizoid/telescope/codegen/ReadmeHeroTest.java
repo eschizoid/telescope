@@ -2,8 +2,10 @@ package io.github.eschizoid.telescope.codegen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import java.io.IOException;
 import java.net.URL;
@@ -21,7 +23,8 @@ import org.junit.jupiter.api.Test;
  * The README's {@code Invoice} example, compiled as written: a record declaring a {@code @Bridge}
  * mapper field with a renamed field, a field read through a nested object, a field computed from
  * the whole source and a dropped field. The processor must compile every row, and the generated
- * mapper must give what the runtime mapper built from the same rows gives.
+ * mapper must give what the runtime mapper built from the same rows gives. The hero's order PATCH
+ * sends the version its client read, and both paths refuse a stale one before writing anything.
  */
 class ReadmeHeroTest {
 
@@ -82,6 +85,104 @@ class ReadmeHeroTest {
       """
     )
   );
+
+  private static final String ORDER = """
+    package rh;
+    @jakarta.persistence.Entity
+    public class Order {
+      @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+      @jakarta.persistence.Version private Long version;
+      private String number;
+      private String delivery;
+      public Order() {}
+      public Order(final Long id, final Long version) { this.id = id; this.version = version; }
+      public Long getId() { return id; }
+      public Long getVersion() { return version; }
+      public String getNumber() { return number; }
+      public void setNumber(final String v) { number = v; }
+      public String getDelivery() { return delivery; }
+      public void setDelivery(final String v) { delivery = v; }
+    }
+    """;
+
+  private static final String ORDER_MAPPERS = """
+    package rh;
+    import static io.github.eschizoid.telescope.Telescope.edits;
+    import static io.github.eschizoid.telescope.Telescope.mapperForward;
+    import static io.github.eschizoid.telescope.mapping.Mapping.keep;
+    import io.github.eschizoid.telescope.annotations.Bridge;
+    import io.github.eschizoid.telescope.conversion.EditMapper;
+    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    public final class OrderMappers {
+      private OrderMappers() {}
+      @Bridge
+      public static final EditMapper<OrderChanges, Order> EDITS = edits(
+        OrderChanges.class,
+        Order.class,
+        keep(Order::getNumber)
+      );
+      @Bridge
+      public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class);
+    }
+    """;
+
+  private static final List<JavaFileObject> ORDER_MODEL = List.of(
+    ProcessorHarness.source("rh.Order", ORDER),
+    ProcessorHarness.source(
+      "rh.OrderChanges",
+      "package rh; public record OrderChanges(Long version, String delivery) {}"
+    ),
+    ProcessorHarness.source(
+      "rh.OrderDto",
+      "package rh; public record OrderDto(String number, Long version, String delivery) {}"
+    ),
+    ProcessorHarness.source("rh.OrderMappers", ORDER_MAPPERS)
+  );
+
+  @Test
+  @DisplayName("the hero's order sends its version, and a stale PATCH is refused before anything is written")
+  void heroRefusesAStalePatch() throws Exception {
+    final var readme = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
+    assertTrue(readme.contains("  @Version private Long version;"), "README no longer shows the order's version");
+    assertTrue(readme.contains("public record OrderChanges(@NotNull Long version,"), "README no longer sends it");
+    assertTrue(readme.contains("public record OrderDto(String number, Long version,"), "README no longer returns it");
+    final var sources = ORDER_MODEL.toArray(JavaFileObject[]::new);
+    final var generated = ProcessorHarness.compileFully(
+      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.of(),
+      sources
+    );
+    for (final var compilation : List.of(generated, ProcessorHarness.compileFully(List.of(), List.of(), sources))) {
+      assertTrue(compilation.success(), () -> compilation.diagnostics().toString());
+      try (final var loader = load(compilation)) {
+        final var mappers = loader.loadClass("rh.OrderMappers");
+        @SuppressWarnings("unchecked")
+        final var edits = (EditMapper<Object, Object>) mappers.getField("EDITS").get(null);
+        @SuppressWarnings("unchecked")
+        final var dto = (ForwardMapper<Object, Object>) mappers.getField("DTO").get(null);
+        final var changes = loader.loadClass("rh.OrderChanges").getConstructors()[0];
+        // The client reads the order at version 3, and someone else's change takes it to 4.
+        final var read = dto.forward(
+          loader.loadClass("rh.Order").getConstructor(Long.class, Long.class).newInstance(1L, 3L)
+        );
+        final var sent = (Long) read.getClass().getMethod("version").invoke(read);
+        assertEquals(3L, sent);
+        final var order = loader.loadClass("rh.Order").getConstructor(Long.class, Long.class).newInstance(1L, 4L);
+        final var stale = changes.newInstance(sent, "EXPRESS");
+        final var refused = assertThrows(RuntimeException.class, () -> edits.patchInto(order, stale));
+        assertEquals("StaleEditException", refused.getClass().getSimpleName());
+        assertEquals(
+          "Order 1 has changed since the edit read it: Order.version is 4, and the edit sends 3. Read it again and" +
+            " resend the edit.",
+          refused.getMessage()
+        );
+        assertNull(order.getClass().getMethod("getDelivery").invoke(order), "nothing is written");
+        final var reread = dto.forward(order);
+        edits.patchInto(order, changes.newInstance(reread.getClass().getMethod("version").invoke(reread), "EXPRESS"));
+        assertEquals("EXPRESS", order.getClass().getMethod("getDelivery").invoke(order));
+      }
+    }
+  }
 
   @Test
   @DisplayName("the README shows the same mapper rows this test compiles")

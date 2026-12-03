@@ -4,16 +4,23 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.Version;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The README's order: a generated identifier, fields a PATCH may never change, and its lines. */
+/**
+ * The README's order: a generated identifier, a version, fields a PATCH may never change, and its
+ * lines.
+ */
 @Entity
 public class Order {
 
   @Id
   @GeneratedValue
   private Long id;
+
+  @Version
+  private Long version;
 
   private String number;
   private String customer;
@@ -29,6 +36,10 @@ public class Order {
 
   public void setId(final Long id) {
     this.id = id;
+  }
+
+  public Long getVersion() {
+    return version;
   }
 
   public String getNumber() {

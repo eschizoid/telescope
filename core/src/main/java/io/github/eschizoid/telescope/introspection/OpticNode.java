@@ -49,6 +49,12 @@ public sealed interface OpticNode {
      */
     GENERATED,
     /**
+     * A target property of an edit mapper that is the version its persistence provider increments,
+     * and that the source sends under its name: compared with the version a held target holds
+     * before anything is written, and never written itself.
+     */
+    VERSION_CHECKED,
+    /**
      * A target property of an edit mapper that points back at the owner of the collection the
      * target is an element of, which the collection's write sets.
      */

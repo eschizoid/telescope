@@ -43,27 +43,30 @@ changes an order that has not been paid, crosses all three on the Spring app and
 
 ```bash
 curl -s -X PATCH localhost:8080/orders/SO-1001 -H 'Content-Type: application/json' \
-  -d '{"delivery":"EXPRESS","lines":[{"sku":"BAG-04","quantity":3}]}'
+  -d '{"version":0,"delivery":"EXPRESS","lines":[{"sku":"BAG-04","quantity":3}]}'
 ```
 
-1. **The body** names only what changes: the delivery, and a new list of lines.
+1. **The body** carries the version of the order the client read, from the `version` of the order's public view, and
+   names only what changes: the delivery, and a new list of lines.
 2. **REST.** Spring's Jackson reads it into
-   [`OrderChanges`](domain/src/main/java/io/github/eschizoid/telescope/demo/api/OrderChanges.java), a record whose
-   fields are all optional, so the discount code, gift wrap and tags the client left out arrive as null.
+   [`OrderChanges`](domain/src/main/java/io/github/eschizoid/telescope/demo/api/OrderChanges.java), which Spring
+   validates: the version is required, and every other field is optional, so the discount code, gift wrap and tags the
+   client left out arrive as null.
 3. **Service.** [`OrderDesk.change`](domain/src/main/java/io/github/eschizoid/telescope/demo/order/OrderDesk.java)
    checks the rules: only a placed order changes, and every line has a quantity.
 4. **Entity.** `EDITS.patchInto(order, changes)`, from
-   [`OrderMappers`](domain/src/main/java/io/github/eschizoid/telescope/demo/order/OrderMappers.java), writes the fields
-   that are not null into the `Order` the persistence context manages. The lines go through `addLine` into the
-   `@OneToMany` list the entity already holds, so the list keeps its identity, Hibernate deletes the old line rows and
-   the new line gets its foreign key.
+   [`OrderMappers`](domain/src/main/java/io/github/eschizoid/telescope/demo/order/OrderMappers.java), compares the
+   version sent with the one the order holds, and answers 409 without writing anything where another change came first;
+   otherwise it writes the fields that are not null into the `Order` the persistence context manages, and Hibernate
+   increments the version. The lines go through `addLine` into the `@OneToMany` list the entity already holds, so the
+   list keeps its identity, Hibernate deletes the old line rows and the new line gets its foreign key.
 5. **Back out.** `@TelescopePatchMapping(to = OrderDto.class)` on
    [`OrderController`](spring/src/main/java/io/github/eschizoid/telescope/demo/spring/OrderController.java) maps the
    entity the handler returns through the bridge generated from `OrderMappers.DTO`. The response has the new lines, a
    total computed from them, the discount code and tags the order kept, and no cost price:
 
 ```text
-{"number":"SO-1001","delivery":"EXPRESS","lines":[{"sku":"BAG-04","name":"Tote bag","quantity":3,"unitPrice":15.00}],
+{"number":"SO-1001","version":1,"delivery":"EXPRESS","lines":[{"sku":"BAG-04","name":"Tote bag","quantity":3,"unitPrice":15.00}],
  "total":40.50,"discountCode":"WELCOME10","tags":["gift"], ...}
 ```
 
@@ -315,10 +318,13 @@ binds them itself, with `OrderMappers.EDITS.with(catalog)`.
 
 **A PATCH changes only what the client sent, on the entity the persistence context manages, and keeps its list of
 lines.** `edits.patchInto(order, changes)` writes into the entity in place each field the client sent and nothing else,
-so a field left out keeps its value. A list the client sends is cleared and refilled in the list the entity already
-holds, through `addLine`, so Hibernate's orphan removal deletes the old rows and the new lines get their foreign key.
-Each line is priced through `NEW_LINE`, found by its pair as for the create request. The fields a PATCH may never change
-are kept by name, so a field added to `Order` later fails the build until someone decides whether a PATCH may change it:
+so a field left out keeps its value. The version the client sends is compared with the order's `@Version` first, and a
+stale one is refused with 409 before anything is written; the Quarkus app and the native run keep orders in memory,
+where no provider versions them, so their clients send none. A list the client sends is cleared and refilled in the list
+the entity already holds, through `addLine`, so Hibernate's orphan removal deletes the old rows and the new lines get
+their foreign key. Each line is priced through `NEW_LINE`, found by its pair as for the create request. The fields a
+PATCH may never change are kept by name, so a field added to `Order` later fails the build until someone decides whether
+a PATCH may change it:
 
 ```java
 @Bridge

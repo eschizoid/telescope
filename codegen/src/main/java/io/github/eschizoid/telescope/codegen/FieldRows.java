@@ -23,6 +23,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
+import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -733,6 +734,8 @@ final class FieldRows {
     if (fannedOut != null) return fannedOut;
     final var keptAndWritten = rows.keptAndWritten();
     if (keptAndWritten != null) return keptAndWritten;
+    final var versionWritten = rows.versionWritten();
+    if (versionWritten != null) return versionWritten;
     final var offThePair = rows.hintsOffThePair();
     if (offThePair != null) return offThePair;
     return rows.parsed();
@@ -957,6 +960,34 @@ final class FieldRows {
     private final Map<String, String> computes = new LinkedHashMap<>();
     private final Map<String, String> computedFrom = new LinkedHashMap<>();
     private final Set<String> targetsWritten = new LinkedHashSet<>();
+
+    /** The row that first wrote each target property, for a refusal to be reported at. */
+    private final Map<String, Tree> writtenAt = new LinkedHashMap<>();
+
+    /** Records that {@code row} writes target property {@code property}; false where one did. */
+    private boolean writes(final Tree row, final String property) {
+      writtenAt.putIfAbsent(property, row);
+      return targetsWritten.add(property);
+    }
+
+    /**
+     * The refusal of an edit's row writing the target's version, which only the persistence
+     * provider writes, reported at the row; or null.
+     */
+    Refused versionWritten() {
+      if (!edits) return null;
+      final var links = new MirrorLinks(
+        env.getElementUtils(),
+        env.getTypeUtils(),
+        new MirrorProps(env.getTypeUtils(), env.getElementUtils())
+      );
+      for (final var version : links.versions(target)) {
+        final var row = writtenAt.get(version);
+        if (row != null) return new Refused(row, VersionChecks.writtenByRow(simple(target), version));
+      }
+      return null;
+    }
+
     private final SourceWrites sourceWrites;
     private final List<String> rowKinds = new ArrayList<>();
     private final List<String> rowAccessors = new ArrayList<>();
@@ -1464,7 +1495,7 @@ final class FieldRows {
       final var value = t.primitive()
         ? "java.util.Objects.requireNonNullElse(" + s.expression() + ", " + primitiveDefault(shown(t).getKind()) + ")"
         : s.expression();
-      if (!targetsWritten.add(t.property()) || computes.containsKey(t.property())) {
+      if (!writes(row, t.property()) || computes.containsKey(t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
@@ -1709,7 +1740,7 @@ final class FieldRows {
       }
       final var written = sourcePathOf(t.property(), hops);
       final var named = written.name();
-      if (!targetsWritten.add(t.property())) {
+      if (!writes(row, t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       if (!gating) {
@@ -2915,7 +2946,7 @@ final class FieldRows {
           value = ((Call) supplier).expression();
         }
       }
-      if (!targetsWritten.add(t.property()) || computes.containsKey(t.property())) {
+      if (!writes(row, t.property()) || computes.containsKey(t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       final var filledAs = nameable(t.type()) ? t.type() : suppliedType(args.get(1), constant);
@@ -3066,7 +3097,7 @@ final class FieldRows {
         t.primitive() && !gives.getKind().isPrimitive()
           ? "java.util.Objects.requireNonNullElse(" + called + ", " + primitiveDefault(shown(t).getKind()) + ")"
           : called;
-      if (!targetsWritten.add(t.property()) || computes.containsKey(t.property())) {
+      if (!writes(row, t.property()) || computes.containsKey(t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
@@ -3241,7 +3272,7 @@ final class FieldRows {
      * two targets through different conversions.
      */
     private Refused write(final Tree row, final String src, final String tgt, final Object conversion) {
-      if (!targetsWritten.add(tgt)) {
+      if (!writes(row, tgt)) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), tgt));
       }
       final var claimed = sourceWrites.write(src, tgt);

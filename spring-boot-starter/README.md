@@ -166,6 +166,33 @@ class OrderController {
 
 Outside a container, `OrderMappers.EDITS.with(catalog)` returns the bound copy a test needs.
 
+## A stale edit answers 409
+
+An edit mapper with telescope-jpa compares the version a request sends with the one the entity it writes into holds, and
+refuses a stale edit with telescope-jpa's `StaleEditException` before writing anything, as
+[telescope-jpa's README](../jpa/README.md) shows. The starter answers that exception `409 Conflict`, with a
+`ProblemDetail` whose `detail` is the refusal's message:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "OrderLine 42 has changed since the edit read it: OrderLine.version is 4, and the edit sends 3. Read it again and resend the edit."
+}
+```
+
+The answer comes from `TelescopeStaleEdits`, an exception resolver registered in a servlet web application where the
+persistence API is on the class path, and ordered after the resolver that runs the application's `@ExceptionHandler`
+methods. Any handler the application declares that takes the exception therefore answers instead, in a controller or in
+an advice, whatever order the advice declares: one for `StaleEditException` or any class it extends,
+`OptimisticLockException`, `PersistenceException` and `Exception` included, so an application with an
+`@ExceptionHandler(Exception.class)` keeps answering a stale edit its own way. The resolver handles that exception
+alone, also where another layer wrapped it, as persistence exception translation in a `@Repository` does. An
+`OptimisticLockException` the application raises, or the `ObjectOptimisticLockingFailureException` Spring translates a
+stale UPDATE at flush into, which is how a concurrent commit between the check and the flush surfaces, is answered as
+Spring answers any exception no handler takes, 500, unless the application maps it.
+
 ## Generated mapper and transformer beans
 
 `@TelescopeMapper` and `@TelescopeTransformer` are declared in `telescope-core`, and so are the interfaces your beans

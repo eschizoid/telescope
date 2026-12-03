@@ -126,6 +126,23 @@ public class Mapper<A, B> {
   ) {}
 
   /**
+   * <b>Module-internal seam — NOT public API.</b> A version an edit checks: {@code property} names
+   * the target's version, and {@code sent} reads the value the source sends for it, null where it
+   * sends none. Declared {@code public} for the same reason as {@link PatchEntry}.
+   */
+  public record VersionCheck(String property, Function<Object, Object> sent) {}
+
+  /**
+   * <b>Module-internal seam — NOT public API.</b> {@code mapper}, comparing each version {@code
+   * versions} names with the one a target it writes into in place holds before it writes anything:
+   * {@code into}, an edit mapper's {@code patchInto} and {@code patch}, and the write of one
+   * element a container policy makes in place.
+   */
+  public static <A, B> Mapper<A, B> checkingVersions(final Mapper<A, B> mapper, final List<VersionCheck> versions) {
+    return versions.isEmpty() ? mapper : new Mapper<>(mapper, List.copyOf(versions));
+  }
+
+  /**
    * <b>Module-internal seam — NOT public API.</b> The mapper an {@link EditMapper} runs: {@code
    * forward} and {@code into} as {@link #ofIso} builds them, with the target paths of {@code edits}
    * written in place by {@code into}, and the sparse writes {@link EditMapper#patchInto} and {@link
@@ -227,6 +244,9 @@ public class Mapper<A, B> {
   // Non-null for the mapper an EditMapper runs: what its sparse writes need beyond the table.
   private final EditWrites edits;
 
+  // The versions a write into a held target compares before it writes; empty for most mappers.
+  private final List<VersionCheck> versions;
+
   // The services the mapper's rows call, its own and those of the mappers it converts through, or
   // null where it calls none.
   private final ServiceNeeds services;
@@ -302,6 +322,7 @@ public class Mapper<A, B> {
   ) {
     this.iso = iso;
     this.edits = edits;
+    this.versions = List.of();
     this.services = null;
     this.cases = cases == null ? null : List.copyOf(cases);
     this.patcher = patcher;
@@ -378,6 +399,7 @@ public class Mapper<A, B> {
     this.generated = built.generated;
     this.logger = built.logger;
     this.edits = built.edits;
+    this.versions = built.versions;
     this.services = built.services;
   }
 
@@ -401,7 +423,48 @@ public class Mapper<A, B> {
     this.generated = from.generated;
     this.logger = from.logger;
     this.edits = from.edits;
+    this.versions = from.versions;
     this.services = services;
+  }
+
+  /** {@code from}, checking {@code versions}. */
+  private Mapper(final Mapper<A, B> from, final List<VersionCheck> versions) {
+    this.iso = from.iso;
+    this.sourceClass = from.sourceClass;
+    this.targetClass = from.targetClass;
+    this.beanRefl = from.beanRefl;
+    this.sourceRefl = from.sourceRefl;
+    this.targetRefl = from.targetRefl;
+    this.patchByTargetField = from.patchByTargetField;
+    this.cases = from.cases;
+    this.patcher = from.patcher;
+    this.preForward = from.preForward;
+    this.postForward = from.postForward;
+    this.preBackward = from.preBackward;
+    this.postBackward = from.postBackward;
+    this.explainTrail = from.explainTrail;
+    this.traced = from.traced;
+    this.generated = from.generated;
+    this.logger = from.logger;
+    this.edits = from.edits;
+    this.versions = versions;
+    this.services = from.services;
+  }
+
+  /**
+   * Refuses, through {@link ContainerCopy#checkVersion}, a write of what {@code source} sends into
+   * {@code target} where a version {@code source} sends is not the one {@code target} holds. A
+   * version {@code source} does not send is not read from {@code target}.
+   */
+  private void checkVersions(final Object target, final Object source) {
+    if (versions.isEmpty() || source == null) return;
+    final var writeClass = Beans.persistentClassOf(target);
+    for (final var check : versions) {
+      final var sent = check.sent().apply(source);
+      if (sent == null) continue;
+      final var held = Beans.capturedReader(writeClass, check.property()).apply(target);
+      ContainerCopy.checkVersion(target, check.property(), held, sent);
+    }
   }
 
   /**
@@ -1119,6 +1182,7 @@ public class Mapper<A, B> {
       deferred = null;
     }
     if (produced == null) return target;
+    checkVersions(target, partial);
     final var readClass = Beans.persistentClassOf(produced);
     final var plan = editPlan(writeClass);
     final var slots = new ArrayList<IntoSlot>();
@@ -1197,6 +1261,7 @@ public class Mapper<A, B> {
       );
     }
     final var produced = partial == null ? null : forward(partial);
+    if (produced != null) checkVersions(base, partial);
     HashMap<String, Object> overlay = null;
     if (produced != null) for (final var name : intoNames()) {
       if (!sent(name, partial)) continue;
@@ -1283,6 +1348,7 @@ public class Mapper<A, B> {
     // Same null-table sentinel as patch(): the producing factory does not support target-mutating
     // operations at all — throw the UOE, don't NPE on the sentinel.
     if (patchByTargetField == null) throw new UnsupportedOperationException(UNSUPPORTED.formatted("into()"));
+    checkVersions(target, from);
     // Writers bind to the target's persistent class, not the declared one: a mapper declared
     // against a base or @MappedSuperclass type is routinely handed a concrete subclass, and the
     // setter that matters may exist only there. persistentClassOf collapses a proxy back to its
@@ -1472,6 +1538,7 @@ public class Mapper<A, B> {
     final var readClass = Beans.persistentClassOf(produced);
     final var slots = intoSlots(readClass, writeClass);
     if (!write) {
+      checkVersions(target, from);
       for (final var slot : slots) {
         if (slot.held() == null) continue;
         ContainerCopy.refuseUnwritable(

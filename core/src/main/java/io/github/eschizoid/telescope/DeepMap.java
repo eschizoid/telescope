@@ -35,6 +35,7 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
+import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.BackReference;
 import io.github.eschizoid.telescope.mapping.Cases;
@@ -644,15 +645,18 @@ public final class DeepMap {
   ) {
     final var trail = new ArrayList<>(ServiceRows.withNodes(noted(r.trail, note), steps));
     for (final var reference : r.cache.references) trail.add(reference.node(r.cache.services != null));
-    final var engine = Mapper.ofEdits(
-      r.iso,
-      source,
-      target,
-      r.patchTable,
-      trail,
-      r.beanRefl,
-      r.cases,
-      r.editWrites == null || r.cases != null ? new Mapper.EditWrites(Map.of(), List.of()) : r.editWrites
+    final var engine = Mapper.checkingVersions(
+      Mapper.ofEdits(
+        r.iso,
+        source,
+        target,
+        r.patchTable,
+        trail,
+        r.beanRefl,
+        r.cases,
+        r.editWrites == null || r.cases != null ? new Mapper.EditWrites(Map.of(), List.of()) : r.editWrites
+      ),
+      r.cache.versions.getOrDefault(new TypePair(source, target), List.of())
     );
     return EditMapper.ofRuntime(engine, trail);
   }
@@ -2122,6 +2126,15 @@ public final class DeepMap {
         // first hop name from the telescope below and don't consume srcField, so null here is safe.
         final var rawSrcField = row.sourceField();
         final var srcField = rawSrcField == null ? null : srcRefl.normalize(rawSrcField);
+        // An edit's version is written by the provider alone, so a row writing it is refused before
+        // the conversion it names is resolved.
+        if (cache instanceof PairCache versionWalk && versionWalk.edit && !(row instanceof Keep<?, ?, ?>)) {
+          final var rawTgtField = row.targetField();
+          final var written = rawTgtField == null ? null : tgtRefl.normalize(rawTgtField);
+          if (written != null && ContainerCopy.version(target, written)) throw new IllegalArgumentException(
+            VersionChecks.writtenByRow(target.getSimpleName(), written)
+          );
+        }
         // Exhaustive routing over the sealed row family: the compiler forces every permit to
         // declare its claim here, so a future row kind cannot silently fall through to the
         // structural tail (or be dropped). Telescope-shaped rows register soft claims and land in
@@ -2443,10 +2456,31 @@ public final class DeepMap {
       }
       if (editPair) {
         final var sourceNames = List.of(srcRefl.names(source));
+        final var versions = new ArrayList<Mapper.VersionCheck>();
+        final var versionRow = EditTargets.versionRowRefusal(target, tgtRefl, claimedTgt, telescopeWritesTgt);
+        if (versionRow != null) throw new IllegalArgumentException(versionRow);
+        final var targetNames = List.of(tgtRefl.names(target));
+        for (final var name : sourceNames) {
+          if (claimedSrc.contains(name) || telescopeReadsSrc.contains(name) || targetNames.contains(name)) continue;
+          if (ContainerCopy.version(target, name)) throw new IllegalArgumentException(
+            VersionChecks.noGetter(new VersionChecks.Names(target.getSimpleName(), name, source.getSimpleName(), name))
+          );
+        }
         for (final var name : EditTargets.unwritten(target, tgtRefl, claimedTgt, telescopeWritesTgt)) {
-          unedited.putIfAbsent(name, OpticNode.Reason.GENERATED);
+          // A version the source sends under its name, read by no row, is checked against the
+          // version a held target holds.
+          final var sent =
+            sourceNames.contains(name) && !claimedSrc.contains(name) && !telescopeReadsSrc.contains(name);
+          final var checked = sent && ContainerCopy.version(target, name);
+          if (checked) {
+            final var refusal = EditTargets.versionRefusal(source, srcRefl, target, tgtRefl, name);
+            if (refusal != null) throw new IllegalArgumentException(refusal);
+            versions.add(new Mapper.VersionCheck(name, value -> srcRefl.read(value, name)));
+          }
+          unedited.putIfAbsent(name, checked ? OpticNode.Reason.VERSION_CHECKED : OpticNode.Reason.GENERATED);
           if (sourceNames.contains(name)) claimedSrc.add(name);
         }
+        walking.versions.put(key, List.copyOf(versions));
         if (editTop) {
           for (final var name : EditTargets.backReferences(target, tgtRefl, walking.backReferences))
             unedited.putIfAbsent(name, OpticNode.Reason.BACK_REFERENCE);
@@ -3180,13 +3214,9 @@ public final class DeepMap {
         null
       );
       iso = eraseIso(lazyCacheIso(cache, pair, !cyclicPairs.contains(pair), ownBridges));
-      mapper = Mapper.ofIso(
-        (Iso) cache.get(pair),
-        source,
-        target,
-        patchTableOf(steps, pair, cache),
-        List.of(),
-        beanRefl
+      mapper = Mapper.checkingVersions(
+        Mapper.ofIso((Iso) cache.get(pair), source, target, patchTableOf(steps, pair, cache), List.of(), beanRefl),
+        cache instanceof PairCache walked ? walked.versions.getOrDefault(pair, List.of()) : List.of()
       );
     } else {
       // A case that is no record, bean or sealed interface, such as an enum, converts as the shared
@@ -5278,6 +5308,8 @@ public final class DeepMap {
     // is handed, and what its sparse writes need, both decided when that pair is walked.
     final transient Map<TypePair, Set<String>> unedited = new ConcurrentHashMap<>();
     transient Mapper.EditWrites editWrites;
+    // The versions an edit writing into a held target of each walked pair compares first.
+    final transient Map<TypePair, List<Mapper.VersionCheck>> versions = new ConcurrentHashMap<>();
 
     // The class whose static initialiser builds the edit mapper, the pair it converts, the field
     // each pair converts through, the mapper each field holds once a value of its pair converts,
@@ -5424,13 +5456,16 @@ public final class DeepMap {
       final var steps = walked.get(elements.pair());
       if (steps == null) return null;
       return mappers.computeIfAbsent(elements.pair(), pair ->
-        Mapper.ofIso(
-          (Iso) get(pair),
-          (Class) pair.source(),
-          (Class) pair.target(),
-          patchTableOf(steps, pair, this),
-          List.of(),
-          beanRefl
+        Mapper.checkingVersions(
+          Mapper.ofIso(
+            (Iso) get(pair),
+            (Class) pair.source(),
+            (Class) pair.target(),
+            patchTableOf(steps, pair, this),
+            List.of(),
+            beanRefl
+          ),
+          versions.getOrDefault(pair, List.of())
         )
       );
     }

@@ -82,8 +82,8 @@ class EditGeneratedPropertiesTest {
       assertEquals(0, built.getVersion(), path.getKey());
       assertEquals("sent", built.getNote(), path.getKey());
       final var held = new Ledger(7L, 2);
-      path.getValue().patchInto(held, new LedgerSent(4L, 3, "changed"));
-      path.getValue().into(held, new LedgerSent(5L, 9, "again"));
+      path.getValue().patchInto(held, new LedgerSent(4L, 2, "changed"));
+      path.getValue().into(held, new LedgerSent(5L, null, "again"));
       assertEquals(7L, held.getId(), path.getKey());
       assertEquals(2, held.getVersion(), path.getKey());
       assertEquals("again", held.getNote(), path.getKey());
@@ -92,8 +92,8 @@ class EditGeneratedPropertiesTest {
 
   @Test
   @DisplayName(
-    "a held element keeps its version through patchInto and into, and a new one takes the database's," +
-      " not the client's"
+    "a held element sent at its version keeps it through patchInto and into, and a new one takes the" +
+      " database's, not the client's"
   )
   void versionsAreTheDatabases() {
     for (final var path : Map.of("generated", BarrelMappers.BARREL, "runtime", Runtime.BARREL).entrySet()) {
@@ -108,9 +108,9 @@ class EditGeneratedPropertiesTest {
             final var held = barrel.getFlasks().getFirst();
             final var sent = new BarrelSent(
               ids[0],
-              99,
+              0,
               "red",
-              List.of(new FlaskSent(ids[1], 99L, "rioja"), new FlaskSent(null, 55L, "new"))
+              List.of(new FlaskSent(ids[1], 0L, "rioja"), new FlaskSent(null, 55L, "new"))
             );
             if (operation.equals("into")) path.getValue().into(barrel, sent);
             else path.getValue().patchInto(barrel, sent);
@@ -135,7 +135,7 @@ class EditGeneratedPropertiesTest {
             .findFirst()
             .orElseThrow();
           assertEquals("rioja", held.getWine(), name);
-          assertEquals(1L, held.getVersion(), name + ": the provider's increment, not the client's 99");
+          assertEquals(1L, held.getVersion(), name + ": the provider's increment of the version the client sent");
           assertEquals(0L, added.getVersion(), name + ": the provider's first version, not the client's 55");
           assertEquals(0, barrel.getVersion(), name + ": the barrel's own fields did not change");
           return null;
@@ -158,7 +158,7 @@ class EditGeneratedPropertiesTest {
       held.setVersion(1L);
       held.setBarrel(barrel);
       barrel.getFlasks().add(held);
-      path.getValue().patchInto(barrel, new CaskSent(null, 0, null, List.of(new VialSent(9L, 5L, "rioja"))));
+      path.getValue().patchInto(barrel, new CaskSent(null, 0, null, List.of(new VialSent(9L, 1L, "rioja"))));
       assertSame(held, barrel.getFlasks().getFirst(), path.getKey() + ": matched by the identifier the source sends");
       assertEquals(1L, held.getVersion(), path.getKey());
       assertEquals("rioja", held.getWine(), path.getKey());

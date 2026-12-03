@@ -78,6 +78,9 @@ dependencies {
     compileOnly("org.springframework:spring-webmvc")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     compileOnly("org.springframework.data:spring-data-commons")
+    // The exception telescope-jpa refuses a stale edit with extends the persistence API's own, which
+    // the advice answering it compiles against; it is active only where that API is present.
+    compileOnly(libs.jakartaPersistenceApi)
     compileOnly("org.springdoc:springdoc-openapi-starter-common:$springdocVersion")
     // telescope-jackson is the application's choice: with it and Jackson 3 databind on the class
     // path, the module is installed in Spring Boot's JsonMapper.
@@ -209,10 +212,37 @@ val moduleSmokeFullRun by tasks.registering(JavaExec::class) {
 
 tasks.named("check") { dependsOn(moduleSmokeRun, moduleSmokeFullRun) }
 
+// The answer to a stale edit is registered only where the persistence API is on the class path, and the main suite runs
+// without it, which is how it holds telescope-jpa's providers inactive. The suites that need the API run apart, on the
+// main suite's classes with the API added.
+val withJpa by sourceSets.creating {
+    compileClasspath += sourceSets.test.get().output + sourceSets.test.get().compileClasspath
+    runtimeClasspath += sourceSets.test.get().output + sourceSets.test.get().runtimeClasspath
+}
+
+dependencies {
+    "withJpaImplementation"(libs.jakartaPersistenceApi)
+    "withJpaAnnotationProcessor"(project(":codegen"))
+}
+
+val testWithJpa by tasks.registering(Test::class) {
+    description = "Runs the suites that need the persistence API on the class path."
+    group = "verification"
+    testClassesDirs = withJpa.output.classesDirs
+    classpath = withJpa.runtimeClasspath
+}
+
+tasks.named("check") { dependsOn(testWithJpa) }
+
+tasks.jacocoTestReport {
+    dependsOn(testWithJpa)
+    executionData(testWithJpa.get())
+}
+
 // A consumer that depends on the starter alone: the README's entities, edit mappers and PATCH controller, compiled with
 // the processor against the class path the starter's published dependencies give a consumer. Compiling them is the
-// check that the generated identifiers and the back-reference need no row there, which takes telescope-jpa at compile
-// time, and that the controller compiles as the README writes it, with Lombok's constructor.
+// check that the generated identifiers, the version and the back-reference need no row there, which takes telescope-jpa
+// at compile time, and that the controller compiles as the README writes it, with Lombok's constructor.
 val consumer by sourceSets.creating
 
 dependencies {
@@ -221,6 +251,7 @@ dependencies {
     "consumerCompileOnly"(libs.lombok)
     "consumerCompileOnly"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
     "consumerCompileOnly"("org.springframework:spring-web")
+    "consumerCompileOnly"("jakarta.validation:jakarta.validation-api")
     "consumerAnnotationProcessor"(libs.lombok)
     "consumerAnnotationProcessor"(project(":codegen"))
 }

@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.consumer;
 
+import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
-/** A PATCH of an order: a field the client leaves out is null. */
-public record OrderChanges(String delivery, List<LineDto> lines) {}
+/** A PATCH of an order: the version its client read, and a field the client leaves out is null. */
+public record OrderChanges(@NotNull Long version, String delivery, List<LineDto> lines) {}
