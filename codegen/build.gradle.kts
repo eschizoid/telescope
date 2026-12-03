@@ -65,6 +65,7 @@ tasks.jacocoTestReport {
                 include(
                     "io/github/eschizoid/telescope/DeepMap*.class",
                     "io/github/eschizoid/telescope/EditTargets*.class",
+                    "io/github/eschizoid/telescope/EditReferences*.class",
                     "io/github/eschizoid/telescope/EditRegistry*.class",
                     "io/github/eschizoid/telescope/PathWrites*.class",
                     "io/github/eschizoid/telescope/conversion/Mapper*.class",

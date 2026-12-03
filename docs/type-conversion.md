@@ -114,7 +114,7 @@ a mapper that is not bound is refused before it reads or writes anything, naming
 row belongs to:
 
 ```text
-OrderMappers.EDITS needs a Catalog for compute(OrderLine::getUnitPrice, service(Catalog::price)) in OrderMappers.LINE,
+OrderMappers.EDITS needs a bound Catalog for compute(OrderLine::getUnitPrice, service(Catalog::price)) in OrderMappers.LINE,
 and none is bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one with OrderMappers.EDITS.with(catalog).
 ```
 

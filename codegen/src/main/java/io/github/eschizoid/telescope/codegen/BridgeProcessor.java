@@ -19,6 +19,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairDecision;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
 import java.io.IOException;
@@ -3105,6 +3106,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // The reads need to know how to convert each source-field-value into the matching target-field-
     // value (and vice versa). Per-field decisions can also enqueue new TypePairs to emit. Plans are
     // keyed by SOURCE field name; the target side is looked up via the rename map.
+    planningBridge = qualifiedBridge;
+    planningEdit = cfg.edits() || editPairs.contains(thisPair);
+    planningPinned = cfg.backReferences().get(target.getQualifiedName().toString());
     final var fieldPlans = planFields(
       source,
       target,
@@ -6048,8 +6052,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String parentPkg
   ) {
     nestedElements.clear();
+    referenceElements.clear();
     viaElementMethods.clear();
     threadedRefs.clear();
+    if (planningBridge != null) referenceUses.remove(planningBridge);
     final var plans = new LinkedHashMap<String, FieldPlan>();
     for (final var sf : sourceFields) {
       // Per-field transform supersedes the type-match logic — the transform IS the contract.
@@ -6075,6 +6081,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         continue;
       }
       final var tf = fieldByName(targetFields, renames.getOrDefault(sf.name(), sf.name()));
+      // (0) In an edit mapper, a property the persistence mapping makes a reference to another
+      //     entity is written as the entity its source names by identifier, made through the
+      //     service the reference names, unless the source is a value of the entity's own class.
+      if (planningEdit && lift == null && tf != null) {
+        final var reference = planReference(source, target, sf, tf);
+        if (REFUSED_REFERENCE.equals(reference)) return null;
+        if (reference != null) {
+          plans.put(sf.name(), FieldPlan.ofKind(FieldPlan.Kind.CONVERT, reference));
+          continue;
+        }
+      }
       // (1) Same type → identity, unless the shared rules copy it: a container of one declared
       //     type is copied by the runtime's ContainerCopy, the copy the reflective path makes, so
       //     the target never shares the source's container and its elements pass through.
@@ -6722,6 +6739,65 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
   }
 
+  /** What {@link #planReference} answers after refusing the pair. */
+  private static final String REFUSED_REFERENCE = "";
+
+  /**
+   * Plans property {@code tf} of {@code target}, written from {@code sf} of {@code source}, as a
+   * reference to another entity where the persistence mapping makes it one: a nested class whose
+   * {@code forward} makes the reference through the service it names, recorded as a service the
+   * bridge takes. Returns the class's name, null where the property is no reference or its source
+   * is a value of the entity's own class, and {@link #REFUSED_REFERENCE} after refusing it in the
+   * shared rule's words.
+   */
+  private String planReference(final TypeElement source, final TypeElement target, final Field sf, final Field tf) {
+    final var decided = mirrorLinks().referenceFrom(target, tf.name(), source, sf.name(), sf.type(), planningPinned);
+    if (decided == null) return null;
+    if (decided.shape() instanceof ReferenceShapes.Refused refused) {
+      error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message());
+      return REFUSED_REFERENCE;
+    }
+    final var reference = decided.reference();
+    final var names = decided.names();
+    final var shape = decided.shape();
+    final var sourceType = sf.type();
+    final var resolver = FieldRows.serviceVariable(reference.resolver(), processingEnv.getElementUtils());
+    final var row = ReferenceShapes.row(names, reference.identifier());
+    String carriedRead = null;
+    String refusal = null;
+    if (shape instanceof ReferenceShapes.Carried(final var identifier)) {
+      final var carrier = decided.carrier();
+      carriedRead = readExpr(carrier, "in", fieldByName(fieldsOf(carrier), identifier));
+      refusal = PairingMessages.referenceSentWithoutIdentifier(names, carrier.getSimpleName().toString(), identifier);
+    }
+    final var name = "__Nested" + nestedElements.size();
+    nestedElements.put(
+      name,
+      new NestedElement(sourceType, reference.entity().asType(), FieldPlan.ofKind(FieldPlan.Kind.CONVERT, name))
+    );
+    referenceElements.put(
+      name,
+      new ReferenceElement(reference.entity().getQualifiedName().toString(), resolver, carriedRead, refusal, row)
+    );
+    if (planningBridge != null) referenceUses
+      .computeIfAbsent(planningBridge, bridge -> new ArrayList<>())
+      .add(
+        new FieldRows.ServiceUse(
+          reference.resolver(),
+          row,
+          ReferenceShapes.explain(
+            names,
+            reference.identifier(),
+            decided.carrier() == null || !(shape instanceof ReferenceShapes.Carried)
+              ? null
+              : decided.carrier().getSimpleName().toString()
+          ),
+          reference.entity()
+        )
+      );
+    return name;
+  }
+
   /**
    * Plan a pair of scalars the shared spec builds a conversion in for as a nested class whose
    * {@code forward} and {@code backward} convert one value, and return the class's name, or null
@@ -6826,6 +6902,30 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** The nested element classes the pair being planned needs, by class name. */
   private final Map<String, NestedElement> nestedElements = new LinkedHashMap<>();
+
+  /**
+   * A nested class writing a reference to an entity from the identifier its source sends: the
+   * entity's qualified name, the variable the service it is made through is passed by, the read of
+   * the identifier from a value carrying it ({@code in} naming the value), null where the source is
+   * the identifier, and the refusal of a value carrying none.
+   */
+  private record ReferenceElement(String entity, String resolver, String carriedRead, String refusal, String row) {}
+
+  /** The nested classes of the pair being planned that write a reference, by name. */
+  private final Map<String, ReferenceElement> referenceElements = new HashMap<>();
+
+  /**
+   * The services each bridge's references to other entities are made through, by the bridge's
+   * qualified name, which its rows' services precede.
+   */
+  private final Map<String, List<FieldRows.ServiceUse>> referenceUses = new HashMap<>();
+
+  // The bridge whose fields are being planned, and whether an edit mapper writes its pair, where
+  // a property the persistence mapping makes a reference is written as one.
+  private String planningBridge;
+  private boolean planningEdit;
+  // The target property a backReference row names as the back-reference of the pair being planned.
+  private String planningPinned;
 
   /** The methods each nested element class of a lifted {@code via} row calls, by its name. */
   private final Map<String, ViaLift> viaElementMethods = new HashMap<>();
@@ -6960,6 +7060,58 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
+   * Writes a nested class's {@code forward}, which makes the reference {@code reference} describes
+   * through the registered container policy from what the source sends, and its {@code backward},
+   * which a reference does not have.
+   */
+  private static void emitReference(
+    final PrintWriter out,
+    final TypeMirror src,
+    final TypeMirror tgt,
+    final ReferenceElement reference
+  ) {
+    final var copy = "io.github.eschizoid.telescope.conversion.ContainerCopy";
+    out.println("    static " + tgt + " forward(final " + src + " in) {");
+    if (reference.carriedRead() == null) {
+      out.println(
+        "      return (" +
+          tgt +
+          ") " +
+          copy +
+          ".resolve(" +
+          reference.resolver() +
+          ", " +
+          reference.entity() +
+          ".class, in);"
+      );
+    } else {
+      out.println(
+        "      return (" +
+          tgt +
+          ") " +
+          copy +
+          ".resolveCarried(" +
+          reference.resolver() +
+          ", " +
+          reference.entity() +
+          ".class, in, in == null ? null : " +
+          reference.carriedRead() +
+          ", " +
+          ServiceThreading.quoted(reference.refusal()) +
+          ");"
+      );
+    }
+    out.println("    }");
+    out.println("    static " + src + " backward(final " + tgt + " in) {");
+    out.println(
+      "      throw new UnsupportedOperationException(" +
+        ServiceThreading.quoted(reference.row() + ", converts forward only") +
+        ");"
+    );
+    out.println("    }");
+  }
+
+  /**
    * Writes each nested element class: its {@code forward} rebuilds one inner source container as
    * the target's, and {@code backward} the reverse, through the same helpers a field uses.
    */
@@ -6973,7 +7125,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var plan = element.plan();
       out.println();
       out.println("  private static final class " + entry.getKey() + " {");
-      if (plan.kind() == FieldPlan.Kind.ENUM) {
+      final var reference = referenceElements.get(entry.getKey());
+      if (reference != null) {
+        emitReference(out, element.src(), element.tgt(), reference);
+      } else if (plan.kind() == FieldPlan.Kind.ENUM) {
         emitEnumDirection(out, "forward", element.src(), element.tgt());
         emitEnumDirection(out, "backward", element.tgt(), element.src());
       } else if (plan.kind() == FieldPlan.Kind.CONVERT) {
@@ -9980,14 +10135,28 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // round or a later one.
     final var own = new HashMap<String, List<ServiceThreading.Service>>();
     final var ownNeeds = new HashMap<String, List<ServiceThreading.Need>>();
-    for (final var entry : fieldServiceUses.entrySet()) {
+    final var serviceUses = new LinkedHashMap<String, List<FieldRows.ServiceUse>>();
+    for (final var entry : fieldServiceUses.entrySet())
+      serviceUses.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+    for (final var entry : referenceUses.entrySet()) {
+      serviceUses.computeIfAbsent(entry.getKey(), bridge -> new ArrayList<>()).addAll(entry.getValue());
+    }
+    for (final var entry : serviceUses.entrySet()) {
       final var services = new ArrayList<ServiceThreading.Service>();
       final var needs = new ArrayList<ServiceThreading.Need>();
       for (final var use : entry.getValue()) {
         final var type = use.service().getQualifiedName().toString();
         final var service = new ServiceThreading.Service(type, FieldRows.serviceVariable(use.service(), elements));
         if (!services.contains(service)) services.add(service);
-        needs.add(new ServiceThreading.Need(type, use.row(), null, use.explain()));
+        needs.add(
+          new ServiceThreading.Need(
+            type,
+            use.row(),
+            null,
+            use.explain(),
+            use.referenced() == null ? null : use.referenced().getQualifiedName().toString()
+          )
+        );
       }
       own.put(entry.getKey(), List.copyOf(services));
       ownNeeds.put(entry.getKey(), List.copyOf(needs));
@@ -10019,7 +10188,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                 need.serviceType(),
                 need.row(),
                 need.in() == null ? label : need.in(),
-                need.explain()
+                need.explain(),
+                need.referenced()
               )
             );
           }

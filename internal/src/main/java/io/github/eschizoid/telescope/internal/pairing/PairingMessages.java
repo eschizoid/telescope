@@ -3671,7 +3671,7 @@ public final class PairingMessages {
   ) {
     return (
       mapper +
-      " needs a " +
+      " needs a bound " +
       service +
       " for " +
       row +
@@ -3683,6 +3683,209 @@ public final class PairingMessages {
       "with(" +
       variable(service) +
       ")."
+    );
+  }
+
+  /**
+   * A reference to an entity whose identifier has several properties, which an edit cannot make
+   * from one value.
+   */
+  public static String referenceComposite(final ReferenceShapes.Names names) {
+    return (
+      names.owner() +
+      "." +
+      names.property() +
+      " is a reference to " +
+      names.entity() +
+      ", whose identifier has several properties, and an edit makes a reference from one. Name a row for " +
+      names.owner() +
+      "." +
+      names.property() +
+      "."
+    );
+  }
+
+  /**
+   * A reference whose source neither is the entity's identifier nor carries it, which an edit would
+   * otherwise convert into a new entity.
+   */
+  public static String referenceNotCarried(
+    final ReferenceShapes.Names names,
+    final String sourceType,
+    final String identifier,
+    final String identifierType
+  ) {
+    return (
+      names.owner() +
+      "." +
+      names.property() +
+      " is a reference to " +
+      names.entity() +
+      ", and " +
+      names.source() +
+      "." +
+      names.sourceProperty() +
+      ", " +
+      article(sourceType) +
+      sourceType +
+      ", is not its " +
+      identifier +
+      ", " +
+      article(identifierType) +
+      identifierType +
+      ", and carries no " +
+      identifier +
+      ". Send the identifier, or name a row for " +
+      names.owner() +
+      "." +
+      names.property() +
+      "."
+    );
+  }
+
+  /** A reference whose source carries the entity's identifier as a value of another type. */
+  public static String referenceIdentifierType(
+    final ReferenceShapes.Names names,
+    final String sourceType,
+    final String identifier,
+    final String identifierType,
+    final String carriedType
+  ) {
+    return (
+      names.owner() +
+      "." +
+      names.property() +
+      " is a reference to " +
+      names.entity() +
+      ", whose " +
+      identifier +
+      " is " +
+      article(identifierType) +
+      identifierType +
+      ", and " +
+      names.source() +
+      "." +
+      names.sourceProperty() +
+      ", " +
+      article(sourceType) +
+      sourceType +
+      ", carries its " +
+      identifier +
+      " as " +
+      article(carriedType) +
+      carriedType +
+      ". Send it as " +
+      article(identifierType) +
+      identifierType +
+      ", or name a row for " +
+      names.owner() +
+      "." +
+      names.property() +
+      "."
+    );
+  }
+
+  /**
+   * A reference whose target is the back-reference {@code collection} sets, as {@code
+   * POrder.lines}, or a {@code backReference} row names where it is null: an edit never writes it
+   * into an element it is handed, so the identifier sent for it would be lost.
+   */
+  public static String referenceBackReference(final ReferenceShapes.Names names, final String collection) {
+    return (
+      names.owner() +
+      "." +
+      names.property() +
+      " is the back-reference " +
+      (collection == null ? "a backReference row names" : collection + " sets") +
+      "; an edit never writes it into " +
+      article(names.owner()) +
+      names.owner() +
+      " it is handed, so " +
+      names.source() +
+      "." +
+      names.sourceProperty() +
+      " would be lost. Drop it, or move the " +
+      names.owner() +
+      " through " +
+      (collection == null ? "the collection that holds it" : collection) +
+      "."
+    );
+  }
+
+  /**
+   * A reference sent as a primitive identifier, which is always sent and so cannot leave the
+   * reference out.
+   */
+  public static String referencePrimitive(
+    final ReferenceShapes.Names names,
+    final String sourceType,
+    final String identifierType
+  ) {
+    return (
+      names.owner() +
+      "." +
+      names.property() +
+      " is a reference to " +
+      names.entity() +
+      ", and " +
+      names.source() +
+      "." +
+      names.sourceProperty() +
+      " is " +
+      article(sourceType) +
+      sourceType +
+      ", which is always sent, so it names " +
+      article(names.entity()) +
+      names.entity() +
+      " even where none is meant. Send " +
+      article(identifierType) +
+      identifierType +
+      " so an absent " +
+      names.sourceProperty() +
+      " is null."
+    );
+  }
+
+  /**
+   * A mapper bound to a service that makes references whose persistence unit does not manage {@code
+   * entity}, one of the entities the mapper references.
+   */
+  public static String referenceUnmanaged(final String mapper, final String entity, final String service) {
+    return (
+      mapper +
+      " references " +
+      entity +
+      ", which the bound " +
+      service +
+      "'s persistence unit does not manage. Bind the " +
+      service +
+      " of the unit that manages " +
+      entity +
+      "."
+    );
+  }
+
+  /** A reference sent as a value carrying no identifier, which names no entity that exists. */
+  public static String referenceSentWithoutIdentifier(
+    final ReferenceShapes.Names names,
+    final String sourceType,
+    final String identifier
+  ) {
+    return (
+      names.owner() +
+      "." +
+      names.property() +
+      " was sent " +
+      article(sourceType) +
+      sourceType +
+      " with no " +
+      identifier +
+      ", and a reference names " +
+      article(names.entity()) +
+      names.entity() +
+      " that exists. Send its " +
+      identifier +
+      ", or leave the property out."
     );
   }
 

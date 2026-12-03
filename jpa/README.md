@@ -122,9 +122,8 @@ of the identifier's name, so a held element is still matched, keeps its version 
 `@OneToMany(mappedBy)` back-reference of an element counts as accounted for too, in the element's own edit mapper, since
 the write of the collection holding it sets it. An assigned identifier still needs a row or a `keep`. `explain()`
 reports each as `generated, never written by an edit`. The rule holds for every entity a conversion builds from what the
-client sent, a referenced one included: a `@ManyToOne` sent as a reference by identifier, such as a `ProductRef(77)`
-converted into a `Product`, arrives with no identifier, so resolve a reference with a `compute` or `via` row that loads
-it; the persistence provider refuses an unresolved one at flush.
+client sent. A `@ManyToOne` sent by identifier is not built at all: it is written as a reference, as the next section
+shows.
 
 - **The identifier is the one the client sent.** The entity's `@Id` or `@EmbeddedId`, on a field or a getter. A
   generated identifier, which no conversion writes, is read from the element the client sent, its property of the
@@ -158,6 +157,124 @@ it; the persistence provider refuses an unresolved one at flush.
 The generated bridge merges the same way, through the same policy: each generated bridge carries the conversion of one
 element, its check and its write in place, and a bridge converting a collection of those elements hands it to
 `ContainerCopy`. `MergeByIdTest` and `MergeByIdEdgesTest` count the statements Hibernate issues on both paths.
+
+## A reference sent by identifier is written as a reference
+
+A REST body names another aggregate by its identifier: `{"product": 77}`, or `{"product": {"id": 77}}`. An edit mapper
+writes a `@ManyToOne`, or a `@OneToOne` that owns its association, sent that way as the entity the persistence context
+hands out for the identifier, through `EntityManager.getReference`, with no row and no query.
+
+```java
+@Entity
+public class OrderLine {
+  @Id @GeneratedValue private Long id;
+  private int quantity;
+  @ManyToOne(fetch = FetchType.LAZY) private Product product; // Product: @Entity, @Id @GeneratedValue Long id
+  // getters and setters
+}
+
+public record LineChanges(Long product, Integer quantity) {} // {"product": 77}
+
+public record ProductRef(Long id, String name) {}
+public record LineForm(ProductRef product, int quantity) {} // {"product": {"id": 77, "name": "tea"}}
+
+@Bridge
+static final EditMapper<LineChanges, OrderLine> LINE_PATCH = edits(LineChanges.class, OrderLine.class);
+
+@Bridge
+static final EditMapper<LineForm, OrderLine> LINE_FORM = edits(LineForm.class, OrderLine.class);
+
+lines.patchInto(line, new LineChanges(77L, null)); // the injected bean
+// line.getProduct() is entityManager.getReference(Product.class, 77L), not loaded.
+// The flush issues one UPDATE of the line's product_id, and no SELECT of the product.
+```
+
+Most bodies name the identifier `productId`. A property pairs with the property of its name or through a row, so that
+one takes a `to` row, and the row's conversion is still the reference:
+
+```java
+public record LineRenamed(Long productId, Integer quantity) {} // {"productId": 77}
+
+@Bridge
+static final EditMapper<LineRenamed, OrderLine> LINE_RENAMED = edits(
+  LineRenamed.class,
+  OrderLine.class,
+  to(LineRenamed::productId, OrderLine::getProduct)
+);
+```
+
+The reference is made through an `EntityManager`, which the mapper needs as it needs the service a `service(...)` row
+calls: `services()` lists it, and on either starter the `@Bridge` field's bean is injected bound to the container's
+`EntityManager`, so the handler is the one it always was:
+
+```java
+@RestController
+class LineController {
+
+  private final LineRepository lines;
+  private final EditMapper<LineChanges, OrderLine> edits;
+
+  LineController(final LineRepository lines, final EditMapper<LineChanges, OrderLine> edits) {
+    this.lines = lines;
+    this.edits = edits; // Mappers.LINE_PATCH, bound to the EntityManager
+  }
+
+  @PatchMapping("/lines/{id}")
+  @Transactional
+  OrderLine change(@PathVariable final Long id, @RequestBody final LineChanges changes) {
+    return edits.patchInto(lines.findById(id).orElseThrow(), changes);
+  }
+}
+```
+
+A Quarkus resource takes the same constructor parameter. With no container, bind it yourself:
+`Mappers.LINE_PATCH.with(entityManager).patchInto(line, changes)`. A call with none bound is refused before anything is
+read or written, naming the reference:
+
+```
+IllegalStateException: Mappers.LINE_PATCH needs a bound EntityManager for OrderLine.product, a reference to Product
+by id, and none is bound. Inject the EditMapper<LineChanges, OrderLine> bean, or bind one with
+Mappers.LINE_PATCH.with(entityManager).
+```
+
+An edit mapper whose pairs below hold a reference needs the `EntityManager` too, even for a call that sends none.
+`explain()` reports `OrderLine.product: reference to Product by id, EntityManager bound`, or `no EntityManager bound`,
+and for a value carrying the identifier adds `from ProductRef, whose other properties are not read`.
+
+- **Which sources are references.** A value of the entity's identifier type, boxed, is the identifier. A value of
+  another class with a readable property named as the entity's `@Id`, of its type, carries it; its other properties are
+  not read, and nothing is written into the reference. A value of the entity's own class is handed across as it is.
+  Anything else is refused by name when the mapper is built, and at compile time on a `@Bridge` field: a value that
+  neither is nor carries the identifier, an identifier of another type, an entity whose identifier has several
+  properties, and a primitive identifier such as a `long`, which is always sent and so cannot say that no product is
+  meant; send a `Long`. On the runtime path a refusal raised while a `static final` field is built reaches the caller as
+  the `ExceptionInInitializerError` of the class declaring it.
+- **Which associations.** A `@ManyToOne`, or a `@OneToOne` naming no `mappedBy`, read on the field or its getter. One
+  that cascades `PERSIST` or `ALL`, or that Hibernate's own `@Cascade` cascades with `PERSIST`, `ALL` or `SAVE_UPDATE`,
+  creates what it is handed, so it converts as any nested object does. The identifier's type is the one the entity gives
+  it, so an `@Id` a generic `@MappedSuperclass` declares, as Spring Data's `AbstractPersistable<PK>` does, is read as
+  the entity's type argument.
+- **Not a back-reference.** The property `@OneToMany(mappedBy)` or a `backReference` row names is set by the owner's
+  collection, and an edit never writes it into an element it is handed, so an identifier sent for it would be lost. It
+  is refused by name:
+  `PLine.order is the back-reference POrder.lines sets; an edit never writes it into a PLine it is handed, so PLineMove.order would be lost. Drop it, or move the PLine through POrder.lines.`
+- **Null.** A null source clears the association on `forward` and `into`, and leaves it as it is on `patchInto` and
+  `patch`, which write only what is sent. A value carrying a null identifier is refused by name, since a reference names
+  an entity that exists.
+- **An identifier no row holds** is not checked when it is written, since checking costs the SELECT the reference
+  avoids. The foreign key refuses it at flush, as with a hand-written `getReference`. To check first, write a `compute`
+  row that loads the entity.
+- **The persistence context.** Inside a transaction, or an open session in view, the reference is the persistence
+  context's own proxy, or the entity it already holds. Outside a transaction Spring's shared `EntityManager` makes it in
+  a temporary context; it still writes the foreign key.
+- **One persistence unit.** Binding checks that the `EntityManager`'s unit manages every entity the mapper refers to, so
+  a mapper bound to another unit's fails when its bean is built at startup, or when `with` runs:
+  `Mappers.LINE references Product, which the bound EntityManager's persistence unit does not manage.` No qualifier
+  picks a unit yet: Spring binds the one `EntityManager` bean, or the primary one, and Quarkus the default unit's.
+- **Only an edit mapper.** `Telescope.mapper` and `mapperForward` convert such a property as before.
+
+The generated bridge makes the reference the same way, through `ContainerCopy.resolve`, with the `EntityManager` it
+takes as a service. `ReferenceByIdTest` counts the statements on both paths.
 
 ## A new element points back at its owner
 
@@ -201,10 +318,10 @@ proxy's class.
 The module registers two providers through `ServiceLoader`, with a `provides` clause in its `module-info` and a
 `META-INF/services` entry for the class path:
 
-| Provider           | Core SPI                          | What it does                                                                                                     |
-| ------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `LoadedContainers` | `ContainerCopy.Policy`            | shares an unloaded container, merges a collection of entities by `@Id`, answers `mappedBy` as the back-reference |
-| `HibernateProxies` | `ProxyResolver` (in `conversion`) | resolves a Hibernate proxy to its entity class without initializing it                                           |
+| Provider           | Core SPI                          | What it does                                                                                                                                               |
+| ------------------ | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LoadedContainers` | `ContainerCopy.Policy`            | shares an unloaded container, merges a collection of entities by `@Id`, answers `mappedBy` as the back-reference, and makes a reference sent by identifier |
+| `HibernateProxies` | `ProxyResolver` (in `conversion`) | resolves a Hibernate proxy to its entity class without initializing it                                                                                     |
 
 At most one active `ContainerCopy.Policy` may be registered, so an application that registers a policy of its own
 alongside this module is refused when the first container is copied, naming both. Several `ProxyResolver`s may be

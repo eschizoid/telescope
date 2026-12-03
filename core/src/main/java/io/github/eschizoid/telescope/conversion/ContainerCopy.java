@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.PriorityQueue;
 import java.util.ServiceLoader;
 import java.util.Set;
@@ -158,6 +159,50 @@ public final class ContainerCopy {
      */
     default boolean generated(final Class<?> owner, final String property) {
       return false;
+    }
+
+    /**
+     * How property {@code property} of {@code owner} refers to another entity, where its
+     * persistence mapping makes it a reference an edit resolves by the identifier its source sends
+     * rather than an object it builds: a many-to-one, or a one-to-one that owns its association,
+     * that cascades no persist. Null for every other property, which is the standard behavior.
+     *
+     * @param owner the class holding the property
+     * @param property the name of the property
+     * @return the reference, or null
+     */
+    default Reference reference(final Class<?> owner, final String property) {
+      return null;
+    }
+
+    /**
+     * Whether {@code resolver}, an instance of {@link Reference#resolver()} a mapper is bound to,
+     * can make a reference to {@code entity}: whether the persistence unit it belongs to manages
+     * that class. The standard behavior answers true.
+     *
+     * @param resolver the service a reference is made through
+     * @param entity the class of an entity the mapper refers to
+     * @return whether it can make the reference
+     */
+    default boolean manages(final Object resolver, final Class<?> entity) {
+      return true;
+    }
+
+    /**
+     * The entity of class {@code entity} whose identifier is {@code identifier}, made through
+     * {@code resolver}, an instance of {@link Reference#resolver()}, without reading its state:
+     * what a persistence provider hands out for a reference it has not loaded. The standard
+     * behavior answers no reference, so it is never asked, and refuses.
+     *
+     * @param resolver the service a reference is made through
+     * @param entity the class of the entity referred to
+     * @param identifier its identifier, never null
+     * @return the entity
+     */
+    default Object resolve(final Object resolver, final Class<?> entity, final Object identifier) {
+      throw new IllegalStateException(
+        "No container policy resolves a reference to " + entity.getSimpleName() + "; add telescope-jpa"
+      );
     }
 
     /**
@@ -649,6 +694,94 @@ public final class ContainerCopy {
    */
   public static boolean generated(final Class<?> owner, final String property) {
     return POLICY.generated(owner, property);
+  }
+
+  /**
+   * A property of an entity that refers to another entity, as {@link Policy#reference} answers it:
+   * an edit writes it as the entity its source names by identifier, made without reading it.
+   *
+   * @param entity the class of the entity referred to
+   * @param identifier the name of that entity's identifier property, or null where its identifier
+   *     has several properties
+   * @param identifierType the class of that identifier, boxed where it is primitive, or null where
+   *     {@code identifier} is
+   * @param resolver the class of the service a reference is made through
+   */
+  public record Reference(Class<?> entity, String identifier, Class<?> identifierType, Class<?> resolver) {
+    public Reference {
+      Objects.requireNonNull(entity, "entity");
+      Objects.requireNonNull(resolver, "resolver");
+    }
+  }
+
+  /**
+   * How the registered {@link Policy} answers that property {@code property} of {@code owner}
+   * refers to another entity, or null where it does not.
+   *
+   * @param owner the class holding the property
+   * @param property the name of the property
+   * @return the reference, or null
+   */
+  public static Reference reference(final Class<?> owner, final String property) {
+    return POLICY.reference(owner, property);
+  }
+
+  /**
+   * Whether the registered {@link Policy} answers that {@code resolver} can make a reference to
+   * {@code entity}, which a mapper checks when it is bound.
+   *
+   * @param resolver the service a reference is made through
+   * @param entity the class of an entity the mapper refers to
+   * @return whether it can make the reference
+   */
+  public static boolean manages(final Object resolver, final Class<?> entity) {
+    return POLICY.manages(resolver, entity);
+  }
+
+  /**
+   * The entity of class {@code entity} whose identifier is {@code identifier}, made by the
+   * registered {@link Policy} through {@code resolver} without reading it; null for a null
+   * identifier, which clears the reference.
+   *
+   * <p>Codegen-support seam: a generated bridge writes a reference sent by identifier through it,
+   * as the runtime mapper does.
+   *
+   * @param resolver the service a reference is made through, as {@link Reference#resolver()} names
+   * @param entity the class of the entity referred to
+   * @param identifier its identifier, or null
+   * @return the entity, or null
+   */
+  public static Object resolve(final Object resolver, final Class<?> entity, final Object identifier) {
+    if (identifier == null) return null;
+    Objects.requireNonNull(resolver, "resolver");
+    return POLICY.resolve(resolver, entity, identifier);
+  }
+
+  /**
+   * The entity of class {@code entity} that {@code sent}, a value carrying its identifier, names:
+   * null where {@code sent} is null, and refused with {@code refusal} where it carries no
+   * identifier, since a reference names an entity that exists.
+   *
+   * <p>Codegen-support seam, as {@link #resolve} is.
+   *
+   * @param resolver the service a reference is made through
+   * @param entity the class of the entity referred to
+   * @param sent the value sent for the property, or null
+   * @param identifier the identifier {@code sent} carries, read once, or null
+   * @param refusal what the refusal of a value carrying no identifier says
+   * @return the entity, or null
+   * @throws IllegalArgumentException where {@code sent} carries no identifier
+   */
+  public static Object resolveCarried(
+    final Object resolver,
+    final Class<?> entity,
+    final Object sent,
+    final Object identifier,
+    final String refusal
+  ) {
+    if (sent == null) return null;
+    if (identifier == null) throw new IllegalArgumentException(refusal);
+    return resolve(resolver, entity, identifier);
   }
 
   /**

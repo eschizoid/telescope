@@ -264,7 +264,12 @@ final class FieldRows {
    * compute(OrderLine::getUnitPrice, service(Catalog::price))}, in the words the runtime path names
    * it by.
    */
-  record ServiceUse(TypeElement service, String row, String explain) {}
+  record ServiceUse(TypeElement service, String row, String explain, TypeElement referenced) {
+    /** A row's call on {@code service}, which makes no reference. */
+    ServiceUse(final TypeElement service, final String row, final String explain) {
+      this(service, row, explain, null);
+    }
+  }
 
   /**
    * The name of the parameter the methods of a generated bridge take {@code service} by, the same
