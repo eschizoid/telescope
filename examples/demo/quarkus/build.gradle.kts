@@ -21,8 +21,13 @@ repositories {
 
 dependencies {
     implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
+    // The extension comes before every other dependency that reaches a telescope project, and in the
+    // variant that carries telescope-jackson, so dev mode loads them all beside the extension; the
+    // variant's declaration in the extension's build file says why.
+    implementation(project(":quarkus")) {
+        capabilities { requireCapability("io.github.eschizoid:telescope-quarkus-with-jackson") }
+    }
     implementation(project(":examples:demo:domain"))
-    implementation(project(":quarkus"))
     // Writes the @TelescopeMapper and @TelescopeTransformer interfaces as CDI beans.
     annotationProcessor(project(":codegen"))
 
@@ -32,6 +37,19 @@ dependencies {
     testImplementation("io.quarkus:quarkus-junit")
     testImplementation("io.rest-assured:rest-assured")
     testImplementation("org.assertj:assertj-core:3.27.7")
+}
+
+// A telescope project reached before the extension, or telescope-jackson taken without the variant,
+// loads apart from the extension, and dev mode and the tests then fail on a telescope class not
+// found. The dependency list decides it, so it is checked here, where the failure can name the cause.
+val firstProject = configurations.implementation.get().dependencies.withType<ProjectDependency>().firstOrNull()
+check(
+    firstProject?.path == ":quarkus" &&
+        firstProject.capabilitySelectors.any { it.displayName.contains("telescope-quarkus-with-jackson") }
+) {
+    "Declare project(\":quarkus\") before every other project dependency, in its " +
+        "telescope-quarkus-with-jackson variant: a telescope project reached first through another " +
+        "dependency, or telescope-jackson taken without that variant, loads apart from the extension."
 }
 
 tasks.withType<JavaCompile>().configureEach {

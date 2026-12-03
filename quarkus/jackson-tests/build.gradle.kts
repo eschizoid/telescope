@@ -22,8 +22,12 @@ java {
 
 dependencies {
     implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
-    implementation(project(":quarkus"))
-    implementation(project(":jackson"))
+    // The extension in the variant that carries telescope-jackson, ahead of every other dependency, so
+    // the applications load telescope-jackson beside the extension; the variant's declaration in the
+    // extension's build file says why.
+    implementation(project(":quarkus")) {
+        capabilities { requireCapability("io.github.eschizoid:telescope-quarkus-with-jackson") }
+    }
     implementation("io.quarkus:quarkus-arc")
     implementation("io.quarkus:quarkus-rest-jackson")
 
@@ -49,9 +53,4 @@ tasks.withType<Test>().configureEach {
     systemProperty("java.util.logging.manager", "org.jboss.logmanager.LogManager")
     // Any free port, since a parallel build runs the Quarkus test modules at once.
     systemProperty("quarkus.http.test-port", "0")
-    // Inside this build telescope-jackson is a local project, which a test application loads in a
-    // class loader above the one holding the extension and Jackson, where the extension's Jackson
-    // customizer would resolve a second copy of it. A flat class path loads them together, as
-    // published jars are loaded.
-    systemProperty("quarkus.test.flat-class-path", "true")
 }

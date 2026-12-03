@@ -22,6 +22,8 @@ java {
 
 dependencies {
     implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
+    // The extension ahead of every other dependency, so the applications load the telescope projects
+    // beside it; the declaration of its with-jackson variant in its build file says why.
     implementation(project(":quarkus"))
     implementation("io.quarkus:quarkus-arc")
     implementation("io.quarkus:quarkus-rest-jackson")

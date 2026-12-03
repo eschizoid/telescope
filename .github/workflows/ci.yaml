@@ -77,6 +77,12 @@ jobs:
       - name: Build and test
         run: ./gradlew check --no-daemon --stacktrace
 
+      # The demo's tests catch a telescope project loaded apart from the extension. Only a running
+      # quarkusDev shows dev mode's own class loading and Dev UI's reading of the extension descriptor.
+      - name: Quarkus dev mode serves a mapped endpoint
+        timeout-minutes: 10
+        run: .github/scripts/quarkus-dev-mode.sh
+
       - name: Verify javadoc (cross-module link integrity)
         run: |
           ./gradlew --no-daemon --stacktrace --rerun-tasks \

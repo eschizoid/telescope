@@ -10,6 +10,9 @@ A request's path: `PATCH /orders/SO-1001` JSON → `OrderChanges` → the `Order
 ./gradlew :examples:demo:quarkus:quarkusDev
 ```
 
+Dev mode serves the app on port 8080 and reloads it, the shared domain included, on the next request after a source
+changes:
+
 ```bash
 curl -s localhost:8080/orders/SO-1001
 ```
@@ -107,9 +110,9 @@ import's trace reads through a runtime `fromMap` mapper:
 ./gradlew :examples:demo:quarkus:testNative -Dquarkus.native.enabled=true -Dquarkus.package.jar.enabled=false
 ```
 
-Inside this build telescope-core is a local project, which Quarkus would load with the app's own classes while it loads
-the extension with the dependencies; `application.properties` loads it parent first so both see one copy, as they do
-with the published jar.
+Inside this build the telescope modules are local projects, which dev mode would load in a class loader the extension
+cannot see unless the app reaches them through the extension first. The build file declares `telescope-quarkus` ahead of
+the shared domain, in a variant that carries telescope-jackson too; an app on the published jars needs neither.
 
 The root project has a `:quarkus` module of its own, so this one sets a group of its own in its build file; Gradle tells
 two projects apart by group and name.
