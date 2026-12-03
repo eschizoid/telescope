@@ -43,6 +43,11 @@ public final class Shop implements AutoCloseable {
       .addAnnotatedClass(Barrel.class)
       .addAnnotatedClass(Flask.class)
       .addAnnotatedClass(Ledger.class)
+      .addAnnotatedClass(Product.class)
+      .addAnnotatedClass(Entry.class)
+      .addAnnotatedClass(Warehouse.class)
+      .addAnnotatedClass(Stock.class)
+      .addAnnotatedClass(Bundle.class)
       .buildMetadata()
       .buildSessionFactory();
     return new Shop(sessions);

@@ -133,7 +133,7 @@ class ServiceRowTest {
       Shop.EDITS.patchInto(order, new OrderChanges("new", List.of(new LineChanges("ab"))))
     );
     assertEquals(
-      "Shop.EDITS needs a Catalog for compute(Line::getPrice, service(Catalog::price)) in Shop.LINE, and none is" +
+      "Shop.EDITS needs a bound Catalog for compute(Line::getPrice, service(Catalog::price)) in Shop.LINE, and none is" +
         " bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one with Shop.EDITS.with(catalog).",
       refused.getMessage()
     );

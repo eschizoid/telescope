@@ -1,6 +1,6 @@
 # ADR-0026: A mapper whose direction is the edit's
 
-**Status:** Accepted, amended · **Date:** 2026-11-26 · **Accepted:** 2026-11-26
+**Status:** Accepted, amended · **Date:** 2026-11-26 · **Accepted:** 2026-11-26 · **Amended:** 2026-11-26, 2026-12-03
 
 ## Context
 
@@ -251,8 +251,8 @@ type. `WriteStrategy.ADDERS` and its row are gone.
    compiles with it. An explicit `keep` on such a property stays legal, and an assigned identifier still needs a row or
    a `keep`. Without the module nothing changes. `explain()` reports each as `generated, never written by an edit`. The
    README's example and the demo carry no `keep` of an identifier. The rule holds for every entity a conversion builds
-   from what the client sent, a referenced one included, so a `@ManyToOne` sent as a reference by identifier arrives
-   with none and is resolved by a `compute` or `via` row that loads it.
+   from what the client sent. A `@ManyToOne` sent by identifier is not built at all: it is resolved as a reference, as
+   the amendment of 2026-12-03 sets out.
 2. **What `forward` builds a kept property with.** A kept property takes the default of its type on `forward`, null for
    a reference and the JLS default for a primitive, as a forward mapper builds a property nothing fills; for a bean
    built through its setters that default is what the setter is handed.
@@ -288,3 +288,131 @@ type. `WriteStrategy.ADDERS` and its row are gone.
    own pair, which is why a pair's own edit mapper is where its rows and refusals live. `explain()` reports each as
    `Order.lines: elements through OrderMappers.LINE`. The README's `EDITS` and the demo's `PLACE` and `EDITS` therefore
    carry no `via` row for their lines.
+
+## Amendment (2026-12-03): a reference sent by identifier
+
+REST bodies name other aggregates by identifier (`{"product": 77}`, `{"product": {"id": 77}}`). Converted by name into
+an `@Entity Product`, such a value became a new entity with no identifier, since the amendment above never writes a
+generated one, and the provider refused the unresolved reference at flush; a `compute` or `via` row that loaded the
+entity was the way out. With `telescope-jpa`, an edit mapper now writes it as a reference, with no row:
+
+```java
+public record LineChanges(Long product, Integer quantity) {} // {"product": 77}
+public record ProductRef(Long id, String name) {}
+public record LineForm(ProductRef product, int quantity) {} // {"product": {"id": 77, "name": "tea"}}
+public record LineRenamed(Long productId, Integer quantity) {} // {"productId": 77}
+
+@Bridge
+static final EditMapper<LineChanges, OrderLine> LINE_PATCH = edits(LineChanges.class, OrderLine.class);
+
+@Bridge
+static final EditMapper<LineForm, OrderLine> LINE_FORM = edits(LineForm.class, OrderLine.class);
+
+@Bridge
+static final EditMapper<LineRenamed, OrderLine> LINE_RENAMED = edits(
+  LineRenamed.class,
+  OrderLine.class,
+  to(LineRenamed::productId, OrderLine::getProduct)
+);
+
+lines.patchInto(line, new LineChanges(77L, null)); // the injected bean, bound to the EntityManager
+// line.getProduct() is entityManager.getReference(Product.class, 77L): no SELECT, one UPDATE of product_id.
+```
+
+The handlers are the ones ADR-0027 shows, a constructor taking `EditMapper<LineChanges, OrderLine>` on Spring or Quarkus
+and one call on it. Outside a container, `Mappers.LINE_PATCH.with(entityManager).patchInto(line, changes)`.
+
+1. **How the reference is made.** Three methods join `ContainerCopy.Policy`: `reference(owner, property)` answers a
+   `ContainerCopy.Reference`, the entity referred to, its identifier's name and type and the class of the service a
+   reference is made through; `resolve(resolver, entity, identifier)` makes one; and `manages(resolver, entity)` says
+   whether a service bound to the mapper can. `telescope-jpa` answers for a `@ManyToOne`, or a `@OneToOne` naming no
+   `mappedBy`, on the field or its getter, and makes the reference through `EntityManager.getReference`, so no query is
+   issued. Inside a transaction, or an open session in view, the value is the persistence context's own proxy, or the
+   entity it already holds. Outside a transaction Spring's shared `EntityManager` makes it in a temporary context, so
+   the value is a proxy of that context; it still writes the foreign key. The identifier's type is the one the entity
+   gives it: an `@Id` a generic `@MappedSuperclass` declares, as Spring Data's `AbstractPersistable<PK>` does, takes the
+   entity's type argument, and a bridge method javac writes beside an annotated getter is not read. Core reads no
+   persistence annotation, and both paths make the reference through `ContainerCopy.resolve`.
+2. **Where the `EntityManager` comes from.** It is a service the mapper needs, as a `service(...)` row's is, because a
+   reference exists: `services()` lists it, `with(entityManager)` binds it, and both starters bind it through the
+   field's bean as ADR-0027 binds every service, the Spring Data JPA shared `EntityManager` on Spring and the Hibernate
+   ORM one on Quarkus, each a proxy that delegates to the current transaction's persistence context. There is no
+   separate binding and no new annotation. The need spreads upward as a service row's does: an edit mapper whose pairs
+   below hold a reference needs the `EntityManager` too, even for a call that never sends one. A call on a mapper bound
+   to none is refused by name before anything is read or written, in ADR-0027's words, which name no article so they
+   read for any service:
+
+   ```
+   IllegalStateException: Mappers.LINE_PATCH needs a bound EntityManager for OrderLine.product, a reference to Product
+   by id, and none is bound. Inject the EditMapper<LineChanges, OrderLine> bean, or bind one with
+   Mappers.LINE_PATCH.with(entityManager).
+   ```
+
+   Binding checks that the `EntityManager`'s persistence unit manages every entity the mapper refers to, through its
+   metamodel, so an application with several units fails when the bean is built at startup, or when `with` runs, rather
+   than with the provider's "Not an entity" on the first call:
+
+   ```
+   IllegalArgumentException: Mappers.LINE references Product, which the bound EntityManager's persistence unit does
+   not manage. Bind the EntityManager of the unit that manages Product.
+   ```
+
+   No qualifier picks a unit yet: Spring binds the one `EntityManager` bean, or the primary one among several, and
+   Quarkus binds the default unit's, so an application whose units are all named is refused at startup with the bean
+   unsatisfied. `with` binds any unit's.
+
+   `explain()` reports `OrderLine.product: reference to Product by id, EntityManager bound`, or
+   `no EntityManager bound`, and for a value carrying the identifier adds that its other properties are not read:
+   `OrderLine.product: reference to Product by id, from ProductRef, whose other properties are not read`.
+
+3. **Which shapes resolve.** Only in an edit mapper, at its own pair and every pair below it, only with `telescope-jpa`
+   active, and only for an association that cascades no persist: one with `cascade = PERSIST` or `ALL`, or Hibernate's
+   own `@Cascade` naming `PERSIST`, `ALL` or `SAVE_UPDATE`, read by name, creates what it is handed and converts as
+   before. The source property is paired as any property is, by its name or by a `to` row, and then:
+   - a value of the entity's identifier type, boxed, is the identifier;
+   - a value of another class with a readable property named as the entity's `@Id`, of its type, carries it; its other
+     properties are not read, and the reference is never written into;
+   - a value of the entity's own class is handed across, as any same-typed value is;
+   - anything else is refused by name when the mapper is built and at compile time: a value that neither is nor carries
+     the identifier, an identifier of another type, an entity whose identifier has several properties, and a primitive
+     identifier, which is always sent and would name the entity of identifier 0 where the client meant none.
+
+   A back-reference, the property a `mappedBy` on the owner's collection or a `backReference` row names, is never
+   written by an edit into an element it is handed; the collection's write sets it. An identifier sent for one would be
+   lost without a word, so it is refused by name on all three paths:
+
+   ```
+   PLine.order is the back-reference POrder.lines sets; an edit never writes it into a PLine it is handed, so
+   PLineMove.order would be lost. Drop it, or move the PLine through POrder.lines.
+   ```
+
+   A back-reference whose source is of the owner's own class, as in `edits(OrderLine.class, OrderLine.class)`, or names
+   no entity by identifier, converts as before.
+
+   `productId` does not pair with `product` by name. A property pairs with the property of its name or through a row
+   (ADR-0002), so a body naming it `productId` takes `to(LineRenamed::productId, OrderLine::getProduct)`, and the row's
+   conversion is still the reference. A suffix rule would be the first name heuristic, and would make a source holding
+   both `product` and `productId` ambiguous.
+
+4. **Null, and an identifier no row holds.** A null source clears the association on `forward` and `into`, and is not
+   sent on `patch` and `patchInto`, as every null is. A value carrying a null identifier is refused by name, since a
+   reference names an entity that exists. An identifier no row holds is not checked when it is written: checking costs
+   the SELECT the reference exists to avoid, and the foreign key refuses it at flush, as a hand-written `getReference`
+   does. A row that loads the entity is the way to check first.
+5. **The generated path.** `MirrorLinks` reads the same annotations by name where `telescope-jpa` is on the processor's
+   class path, resolving a generic superclass's identifier through `Types.asMemberOf`, and the bridge writes a nested
+   class calling `ContainerCopy.resolve`, or `ContainerCopy.resolveCarried`, with the `EntityManager` it takes as a
+   service: the bridge threads it through as it threads a row's service, its `BridgeFn` lists it with the entity it
+   refers to, and its provider records it, which is how the starters find it. The shape is decided once, in the shared
+   pairing spec's `ReferenceShapes`, for the runtime mapper, the processor and `MapperVerifierProcessor`.
+   `CrossPathCorpusTest` holds both paths to each shape under `forward`, `into`, `patchInto` and `patch`, to a null, to
+   the unbound refusal, to the binding refusal and to each refusal, and telescope-jpa's `ReferenceByIdTest` counts
+   through Hibernate's statistics that a reference loads nothing and that a changed one is one UPDATE. A Spring
+   application (`ReferenceBeanTest` in the demo's tests) and a Quarkus one (`ReferenceFieldBeanTest`) inject the field's
+   bean bound to their `EntityManager` and count the same. No difference between the paths is introduced, so nothing
+   joins ADR-0019's registers.
+
+This changes what an existing edit mapper does with such a property: one whose `@ManyToOne` source converted by name
+into a new entity now needs an `EntityManager` bound, and one whose source carries no identifier, or sends a primitive
+one, or names a back-reference by identifier, is refused when it is built. On the runtime path a refusal raised while a
+`static final` field is built reaches the caller as the `ExceptionInInitializerError` of the class declaring it.

@@ -598,12 +598,14 @@ public final class DeepMap {
   ) {
     final var r = resolution(source, target, steps, false, true, caller, services);
     final var editMapper = editMapperOf(r, source, target, note, steps);
-    if (services != null || (!ServiceRows.any(steps) && !r.cache.convertsThroughFields())) return editMapper;
+    if (
+      services != null || (!ServiceRows.any(steps) && !r.cache.convertsThroughFields() && r.cache.references.isEmpty())
+    ) return editMapper;
     final var type = ServiceRows.typeOf("EditMapper", source, target);
     return EditMapper.withServiceNeeds(
       editMapper,
       ServiceNeeds.unbound(
-        () -> ServiceNeeds.joined(ServiceRows.needs(steps), r.cache.throughMappers()),
+        () -> ServiceNeeds.joined(withReferences(ServiceRows.needs(steps), r.cache), r.cache.throughMappers()),
         mapper -> ServiceRows.nameOf(caller, mapper, type),
         type,
         binding ->
@@ -622,6 +624,17 @@ public final class DeepMap {
     );
   }
 
+  /**
+   * {@code needs}, the services an edit mapper's rows call, followed by the service each reference
+   * to another entity its walk met is made through.
+   */
+  private static List<ServiceNeeds.Need> withReferences(final List<ServiceNeeds.Need> needs, final PairCache cache) {
+    if (cache.references.isEmpty()) return needs;
+    final var all = new ArrayList<>(needs);
+    all.addAll(cache.references);
+    return all;
+  }
+
   private static <A, B> EditMapper<A, B> editMapperOf(
     final Resolution<A, B> r,
     final Class<A> source,
@@ -629,7 +642,8 @@ public final class DeepMap {
     final OpticNode note,
     final MapStep[] steps
   ) {
-    final var trail = ServiceRows.withNodes(noted(r.trail, note), steps);
+    final var trail = new ArrayList<>(ServiceRows.withNodes(noted(r.trail, note), steps));
+    for (final var reference : r.cache.references) trail.add(reference.node(r.cache.services != null));
     final var engine = Mapper.ofEdits(
       r.iso,
       source,
@@ -2333,37 +2347,55 @@ public final class DeepMap {
           forwardOnly
         );
         final var resolved = resolution.row();
-        final var rowIso =
-          row instanceof SameTypedTo<?, ?, ?>
-            ? checkedAgainstFixed(
-                autoIso(
-                  srcType,
-                  tgtType,
-                  PairingMessages.renamedComponent(srcField, tgtField),
-                  overrides,
-                  beanRefl,
-                  cache,
-                  nullStrategy,
-                  cyclicPairs,
-                  inProgress,
-                  ownBridges,
-                  sealedCases,
-                  forwardOnly
-                ),
-                paired,
-                new RowSides(source, target, srcField, tgtField),
-                PairingMessages.renamedComponent(srcField, tgtField),
-                forwardOnly
-              )
-            : resultChecked(
-                fieldIsoOf(resolved, srcType, tgtType, new RowSides(source, target, srcField, tgtField)),
-                resolution,
-                paired,
-                new RowSides(source, target, srcField, tgtField),
-                srcRefl,
+        // In an edit mapper, a same-typed row into a property the persistence mapping makes a
+        // reference to another entity writes the entity its source names by identifier.
+        final var rowReference =
+          row instanceof SameTypedTo<?, ?, ?> && cache instanceof PairCache rowWalk && rowWalk.edit
+            ? EditReferences.conversion(
+                target,
+                tgtField,
+                source,
+                srcField,
+                srcType,
                 tgtRefl,
-                forwardOnly
-              );
+                rowWalk.backReferences,
+                rowWalk.services,
+                rowWalk.references
+              )
+            : null;
+        final var rowIso =
+          rowReference != null
+            ? rowReference
+            : row instanceof SameTypedTo<?, ?, ?>
+              ? checkedAgainstFixed(
+                  autoIso(
+                    srcType,
+                    tgtType,
+                    PairingMessages.renamedComponent(srcField, tgtField),
+                    overrides,
+                    beanRefl,
+                    cache,
+                    nullStrategy,
+                    cyclicPairs,
+                    inProgress,
+                    ownBridges,
+                    sealedCases,
+                    forwardOnly
+                  ),
+                  paired,
+                  new RowSides(source, target, srcField, tgtField),
+                  PairingMessages.renamedComponent(srcField, tgtField),
+                  forwardOnly
+                )
+              : resultChecked(
+                  fieldIsoOf(resolved, srcType, tgtType, new RowSides(source, target, srcField, tgtField)),
+                  resolution,
+                  paired,
+                  new RowSides(source, target, srcField, tgtField),
+                  srcRefl,
+                  tgtRefl,
+                  forwardOnly
+                );
         final var step = new FieldStep(
           srcField,
           tgtField,
@@ -2379,8 +2411,9 @@ public final class DeepMap {
         byTargetName.put(tgtField, step);
         bySourceName.put(srcField, step);
         // A same-typed row is a (possibly renamed) pass-through; a row carrying user
-        // forward/backward functions is a transform regardless of the declared field types.
-        if (trailOut != null) trailOut.add(
+        // forward/backward functions is a transform regardless of the declared field types. A
+        // reference is reported as the service call it makes.
+        if (trailOut != null && rowReference == null) trailOut.add(
           row instanceof SameTypedTo<?, ?, ?>
             ? fieldNode(tgtField, srcField, srcType, tgtType)
             : new OpticNode.Transformed(srcField, tgtField, simpleTypeName(srcType), simpleTypeName(tgtType))
@@ -2633,29 +2666,47 @@ public final class DeepMap {
         final var autoPaired = Reflective.pairedTypes(srcRefl, source, name, tgtRefl, target, name);
         final var autoSrcType = autoPaired.source();
         final var autoTgtType = autoPaired.target();
+        // In an edit mapper, a property the persistence mapping makes a reference to another
+        // entity is written as the entity its source names by identifier.
+        final var reference =
+          cache instanceof PairCache nameWalk && nameWalk.edit
+            ? EditReferences.conversion(
+                target,
+                name,
+                source,
+                name,
+                autoSrcType,
+                tgtRefl,
+                nameWalk.backReferences,
+                nameWalk.services,
+                nameWalk.references
+              )
+            : null;
         final var step = new FieldStep(
           name,
           name,
-          checkedAgainstFixed(
-            autoIso(
-              autoSrcType,
-              autoTgtType,
-              name,
-              overrides,
-              beanRefl,
-              cache,
-              nullStrategy,
-              cyclicPairs,
-              inProgress,
-              ownBridges,
-              sealedCases,
-              forwardOnly
-            ),
-            autoPaired,
-            new RowSides(source, target, name, name),
-            name,
-            forwardOnly
-          ),
+          reference != null
+            ? reference
+            : checkedAgainstFixed(
+                autoIso(
+                  autoSrcType,
+                  autoTgtType,
+                  name,
+                  overrides,
+                  beanRefl,
+                  cache,
+                  nullStrategy,
+                  cyclicPairs,
+                  inProgress,
+                  ownBridges,
+                  sealedCases,
+                  forwardOnly
+                ),
+                autoPaired,
+                new RowSides(source, target, name, name),
+                name,
+                forwardOnly
+              ),
           null,
           null,
           elementPairOf(autoSrcType, autoTgtType)
@@ -2663,6 +2714,7 @@ public final class DeepMap {
         byTargetName.put(name, step);
         bySourceName.put(name, step);
         claimedSrc.add(name);
+        if (reference != null) continue;
         if (trailOut != null && isNestedAutoPair(autoSrcType, autoTgtType, overrides, ownBridges)) {
           final var seen = new HashSet<TypePair>();
           seen.add(new TypePair((Class<?>) autoSrcType, (Class<?>) autoTgtType));
@@ -5239,6 +5291,9 @@ public final class DeepMap {
     // services that mapper is bound to once read, or null where this resolution binds none.
     private final transient List<TypePair> throughOrder = new ArrayList<>();
     transient Map<Class<?>, Object> services;
+    // The service each reference to another entity the walk met is made through, in the order the
+    // walk met them.
+    final transient List<ServiceNeeds.Need> references = new ArrayList<>();
 
     PairCache(final Reflective beanRefl, final BackReferenceRows backReferences, final boolean edit) {
       this.beanRefl = beanRefl;

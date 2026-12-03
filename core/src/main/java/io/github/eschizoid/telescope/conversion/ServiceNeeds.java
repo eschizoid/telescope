@@ -18,7 +18,8 @@ import java.util.function.Supplier;
  *
  * <p>An unbound mapper refuses every operation before it reads anything, naming the first row that
  * calls a service; {@code with(...)} returns a copy bound to the services given, refusing a null, a
- * value no service accepts, two values for one service and a service not given.
+ * value no service accepts, two values for one service, a service not given, and a service a
+ * reference to another entity is made through that does not manage that entity.
  */
 public final class ServiceNeeds {
 
@@ -26,12 +27,18 @@ public final class ServiceNeeds {
    * One service a mapper needs: its class, the row that calls it, as it is written, the mapper that
    * row belongs to where it is not the mapper itself, by its field's name or its type, and what
    * {@code explain()} says the row does, as {@code OrderLine.unitPrice: computed by
-   * Catalog.price(LineDto)}.
+   * Catalog.price(LineDto)}, and, for a reference to another entity the service makes, the class of
+   * that entity, which the service bound for it has to manage.
    */
-  public record Need(Class<?> service, String row, String in, String explain) {
+  public record Need(Class<?> service, String row, String in, String explain, Class<?> referenced) {
     public Need {
       Objects.requireNonNull(service, "service");
       Objects.requireNonNull(row, "row");
+    }
+
+    /** A need of a row that calls {@code service}, which makes no reference. */
+    public Need(final Class<?> service, final String row, final String in, final String explain) {
+      this(service, row, in, explain, null);
     }
 
     /**
@@ -203,7 +210,8 @@ public final class ServiceNeeds {
    * of.
    *
    * @throws IllegalArgumentException for a null, a value no service accepts, two values for one
-   *     service, or a service not given
+   *     service, a service not given, or a service a reference is made through that does not manage
+   *     the entity it refers to
    */
   public Object bind(final Object mapper, final Object... values) {
     Objects.requireNonNull(values, "values");
@@ -245,6 +253,13 @@ public final class ServiceNeeds {
         .findFirst()
         .orElseThrow();
       throw new IllegalArgumentException(PairingMessages.serviceWithMissing(who, names.get(c), need.row(), need.in()));
+    }
+    for (final var need : needs()) {
+      if (need.referenced() == null) continue;
+      final var c = classes.indexOf(need.service());
+      if (!ContainerCopy.manages(ordered[c], need.referenced())) throw new IllegalArgumentException(
+        PairingMessages.referenceUnmanaged(who, need.referenced().getSimpleName(), names.get(c))
+      );
     }
     return binder.apply(new Binding(bound(ordered, who), byClass(classes, ordered)));
   }
@@ -300,7 +315,9 @@ public final class ServiceNeeds {
       if (their == null || their.isBound()) continue;
       final var in = their.nameOf(mapper);
       for (final var need : their.needs()) {
-        all.add(new Need(need.service(), need.row(), need.in() == null ? in : need.in(), need.explain()));
+        all.add(
+          new Need(need.service(), need.row(), need.in() == null ? in : need.in(), need.explain(), need.referenced())
+        );
       }
     }
     return all;

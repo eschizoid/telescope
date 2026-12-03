@@ -4,6 +4,7 @@ import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedProperties;
+import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -59,25 +60,37 @@ final class EditTargets {
     final var pinned = rows.ownedBy(target);
     if (pinned != null) names.add(pinned);
     for (final var name : refl.names(target)) {
-      if (names.contains(name)) continue;
-      final var owner = rawClass(refl.genericType(target, name));
-      if (
-        owner == null ||
-        owner.isRecord() ||
-        owner.isEnum() ||
-        owner.isPrimitive() ||
-        owner.getName().startsWith("java.")
-      ) continue;
-      for (final var collection : Reflective.BEANS.names(owner)) {
-        final var element = Beans.collectionElement(owner, collection);
-        if (element == null || !element.isAssignableFrom(target)) continue;
-        if (name.equals(ContainerCopy.backReference(owner, collection))) {
-          names.add(name);
-          break;
-        }
-      }
+      if (!names.contains(name) && backReferenceOf(target, name, refl, rows) != null) names.add(name);
     }
     return names;
+  }
+
+  /**
+   * The back-reference property {@code name} of {@code target} is, as {@link #backReferences} finds
+   * them: the owner's collection whose answer from the registered container policy names it, or one
+   * with no collection where a {@code backReference} row given to this mapper names it; null where
+   * it is no back-reference.
+   */
+  static ReferenceShapes.BackReference backReferenceOf(
+    final Class<?> target,
+    final String name,
+    final Reflective refl,
+    final DeepMap.BackReferenceRows rows
+  ) {
+    if (target.isRecord()) return null;
+    if (name.equals(rows.ownedBy(target))) return new ReferenceShapes.BackReference(null);
+    final var owner = rawClass(refl.genericType(target, name));
+    if (
+      owner == null || owner.isRecord() || owner.isEnum() || owner.isPrimitive() || owner.getName().startsWith("java.")
+    ) return null;
+    for (final var collection : Reflective.BEANS.names(owner)) {
+      final var element = Beans.collectionElement(owner, collection);
+      if (element == null || !element.isAssignableFrom(target)) continue;
+      if (name.equals(ContainerCopy.backReference(owner, collection))) return new ReferenceShapes.BackReference(
+        owner.getSimpleName() + "." + collection
+      );
+    }
+    return null;
   }
 
   private static Class<?> rawClass(final Type type) {

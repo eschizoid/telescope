@@ -20,11 +20,14 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.metamodel.Metamodel;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -23668,7 +23671,7 @@ class CrossPathCorpusTest {
     @DisplayName("an unbound mapper is refused in the same words on both paths, before it writes anything")
     void unboundIsRefusedAlike() throws Exception {
       bothOwe(
-        "refused: Shop.EDITS needs a Catalog for compute(Line::getPrice, service(Catalog::price)) in Shop.LINE, and" +
+        "refused: Shop.EDITS needs a bound Catalog for compute(Line::getPrice, service(Catalog::price)) in Shop.LINE, and" +
           " none is bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one with" +
           " Shop.EDITS.with(catalog). Order(kept, [])",
         (l, s) -> {
@@ -23683,7 +23686,7 @@ class CrossPathCorpusTest {
         }
       );
       bothOwe(
-        "refused: Shop.VIEW needs a Catalog for compute(LineView::price, service(Catalog::listed)), and none is" +
+        "refused: Shop.VIEW needs a bound Catalog for compute(LineView::price, service(Catalog::listed)), and none is" +
           " bound. Inject the ForwardMapper<Line, LineView> bean, or bind one with Shop.VIEW.with(catalog).",
         (l, s) -> ((ForwardMapper<?, ?>) field(l, "VIEW")).forward(null)
       );
@@ -23764,7 +23767,7 @@ class CrossPathCorpusTest {
         return hooked.services() + " " + hooked.forward(make(l, "Tag", (Object) null));
       });
       bothOwe(
-        "refused: Shop.TAG needs a Skus for toOrElseGet(Tag::name, TagDto::name, service(Skus::next)), and none" +
+        "refused: Shop.TAG needs a bound Skus for toOrElseGet(Tag::name, TagDto::name, service(Skus::next)), and none" +
           " is bound. Inject the Mapper<Tag, TagDto> bean, or bind one with Shop.TAG.with(skus).",
         (l, s) -> ((Mapper<?, ?>) l.loadClass("svc.Hooks").getField("HOOKED").get(null)).forward(null)
       );
@@ -24206,6 +24209,787 @@ class CrossPathCorpusTest {
           crate.backward(make(l, "CrateDto", make(l, "BoxDto", "b", make(l, "TagDto", "t"))))
         );
       });
+    }
+  }
+
+  /**
+   * A many-to-one an edit sends by identifier, written as a reference made through the bound {@code
+   * EntityManager}, held to one answer on both paths: the identifier under the association's name,
+   * a value carrying it, the identifier a row renames, a pair below the mapper's own walked by
+   * name, and one converted through an element pair's own edit mapper. The entity manager is a fake
+   * that hands out an entity holding the identifier it was asked for, so each outcome names the
+   * reference made.
+   */
+  @Nested
+  class ReferencesById {
+
+    private static final String PRODUCT = """
+      package refs;
+      @jakarta.persistence.Entity
+      public class Product {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        private String name;
+        public Long getId() { return id; }
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+        @Override public String toString() { return "Product#" + id; }
+      }
+      """;
+
+    private static final String ENTRY = """
+      package refs;
+      @jakarta.persistence.Entity
+      public class Entry {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        private int quantity;
+        @jakarta.persistence.ManyToOne private Product product;
+        public Long getId() { return id; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(final int v) { quantity = v; }
+        public Product getProduct() { return product; }
+        public void setProduct(final Product v) { product = v; }
+        @Override public String toString() { return "Entry(" + quantity + ", " + product + ")"; }
+      }
+      """;
+
+    private static final String CRATE = """
+      package refs;
+      import java.util.ArrayList;
+      import java.util.List;
+      public class Crate {
+        private String label;
+        private List<Entry> entries = new ArrayList<>();
+        public String getLabel() { return label; }
+        public void setLabel(final String v) { label = v; }
+        public List<Entry> getEntries() { return entries; }
+        public void setEntries(final List<Entry> v) { entries = v; }
+        @Override public String toString() { return "Crate(" + label + ", " + entries + ")"; }
+      }
+      """;
+
+    private static final String SHOP = """
+      package refs;
+
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import static io.github.eschizoid.telescope.mapping.Mapping.to;
+
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+
+      public final class Shop {
+        private Shop() {}
+
+        @Bridge
+        public static final EditMapper<EntryChanges, Entry> CHANGES = edits(EntryChanges.class, Entry.class);
+
+        @Bridge
+        public static final EditMapper<EntryForm, Entry> FORM = edits(EntryForm.class, Entry.class);
+
+        @Bridge
+        public static final EditMapper<EntryRenamed, Entry> RENAMED = edits(
+          EntryRenamed.class,
+          Entry.class,
+          to(EntryRenamed::productId, Entry::getProduct)
+        );
+
+        @Bridge
+        public static final EditMapper<CrateForms, Crate> PACKED = edits(CrateForms.class, Crate.class);
+
+        @Bridge
+        public static final EditMapper<CrateSlots, Crate> SLOTTED = edits(CrateSlots.class, Crate.class);
+      }
+      """;
+
+    private static final List<JavaFileObject> MODEL = List.of(
+      ProcessorHarness.source("refs.Product", PRODUCT),
+      ProcessorHarness.source("refs.Entry", ENTRY),
+      ProcessorHarness.source("refs.Crate", CRATE),
+      ProcessorHarness.source(
+        "refs.EntryChanges",
+        "package refs; public record EntryChanges(Long product, Integer quantity) {}"
+      ),
+      ProcessorHarness.source("refs.ProductRef", "package refs; public record ProductRef(Long id, String name) {}"),
+      ProcessorHarness.source(
+        "refs.EntryForm",
+        "package refs; public record EntryForm(ProductRef product, int quantity) {}"
+      ),
+      ProcessorHarness.source(
+        "refs.EntryRenamed",
+        "package refs; public record EntryRenamed(Long productId, Integer quantity) {}"
+      ),
+      ProcessorHarness.source("refs.Slot", "package refs; public record Slot(Long product, int quantity) {}"),
+      ProcessorHarness.source(
+        "refs.CrateForms",
+        "package refs; public record CrateForms(String label, java.util.List<EntryForm> entries) {}"
+      ),
+      ProcessorHarness.source(
+        "refs.CrateSlots",
+        "package refs; public record CrateSlots(String label, java.util.List<Slot> entries) {}"
+      ),
+      ProcessorHarness.source("refs.Shop", SHOP)
+    );
+
+    /** The model compiled with the processor, which runs each field's bridge, and without. */
+    private static final Map<String, ProcessorHarness.Compilation> PATHS = compiled();
+
+    private static Map<String, ProcessorHarness.Compilation> compiled() {
+      final var generated = ProcessorHarness.compileFully(
+        List.<Processor>of(new BridgeProcessor()),
+        List.of(),
+        MODEL.toArray(JavaFileObject[]::new)
+      );
+      final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), MODEL.toArray(JavaFileObject[]::new));
+      return Map.of("generated", generated, "runtime", runtime);
+    }
+
+    /** One loader per path, over the classes and resources its compilation produced. */
+    private Map<String, ClassLoader> loaders() throws Exception {
+      final var loaders = new LinkedHashMap<String, ClassLoader>();
+      for (final var path : List.of("generated", "runtime")) {
+        final var compilation = PATHS.get(path);
+        assertTrue(compilation.success(), () -> path + ": " + compilation.diagnostics());
+        loaders.put(path, loaderOf(compilation, path));
+      }
+      return loaders;
+    }
+
+    /** A loader over the classes and resources {@code compilation} produced. */
+    private static ClassLoader loaderOf(final ProcessorHarness.Compilation compilation, final String name)
+      throws Exception {
+      final var dir = Files.createTempDirectory("references-" + name);
+      for (final var e : compilation.classes().entrySet()) {
+        final var file = dir.resolve(e.getKey().replace('.', '/') + ".class");
+        Files.createDirectories(file.getParent());
+        Files.write(file, e.getValue());
+      }
+      for (final var e : compilation.resources().entrySet()) {
+        final var file = dir.resolve(e.getKey());
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, e.getValue());
+      }
+      return new URLClassLoader(new URL[] { dir.toUri().toURL() }, CrossPathCorpusTest.class.getClassLoader());
+    }
+
+    /**
+     * An entity manager whose {@code getReference} builds an instance of the class asked for
+     * holding the identifier asked for, as a provider's proxy does, and records each call in {@code
+     * calls}.
+     */
+    private static EntityManager entityManager(final List<String> calls) {
+      return entityManager(calls, Set.of());
+    }
+
+    /**
+     * As {@link #entityManager(List)}, whose persistence unit manages every entity but those named
+     * in {@code unmanaged}, by simple name.
+     */
+    private static EntityManager entityManager(final List<String> calls, final Set<String> unmanaged) {
+      final var metamodel = (Metamodel) Proxy.newProxyInstance(
+        Metamodel.class.getClassLoader(),
+        new Class<?>[] { Metamodel.class },
+        (proxy, method, args) -> {
+          if (method.getName().equals("entity") && args[0] instanceof Class<?> type) {
+            if (unmanaged.contains(type.getSimpleName())) throw new IllegalArgumentException("Not an entity: " + type);
+            return null;
+          }
+          throw new UnsupportedOperationException(method.getName());
+        }
+      );
+      return (EntityManager) Proxy.newProxyInstance(
+        EntityManager.class.getClassLoader(),
+        new Class<?>[] { EntityManager.class },
+        (proxy, method, args) -> {
+          if (method.getName().equals("getReference") && args.length == 2 && args[0] instanceof Class<?> type) {
+            calls.add(type.getSimpleName() + "#" + args[1]);
+            final var entity = type.getConstructor().newInstance();
+            var holder = type;
+            while (Arrays.stream(holder.getDeclaredFields()).noneMatch(f -> f.getName().equals("id"))) {
+              holder = holder.getSuperclass();
+            }
+            final var id = holder.getDeclaredField("id");
+            id.setAccessible(true);
+            id.set(entity, args[1]);
+            return entity;
+          }
+          if (method.getName().equals("getMetamodel")) return metamodel;
+          if (method.getName().equals("toString")) return "EntityManager";
+          if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+          if (method.getName().equals("equals")) return proxy == args[0];
+          throw new UnsupportedOperationException(method.getName());
+        }
+      );
+    }
+
+    private static Object field(final ClassLoader loader, final String name) throws ReflectiveOperationException {
+      return loader.loadClass("refs.Shop").getField(name).get(null);
+    }
+
+    private static Object make(final ClassLoader loader, final String type, final Object... args)
+      throws ReflectiveOperationException {
+      for (final var constructor : loader.loadClass("refs." + type).getConstructors()) {
+        if (constructor.getParameterCount() == args.length) return constructor.newInstance(args);
+      }
+      throw new IllegalArgumentException("no constructor of " + type + " takes " + args.length);
+    }
+
+    /** An entry holding {@code quantity} and a product of identifier {@code product}. */
+    private static Object entry(final ClassLoader loader, final int quantity, final Long product)
+      throws ReflectiveOperationException {
+      final var entry = make(loader, "Entry");
+      loader.loadClass("refs.Entry").getMethod("setQuantity", int.class).invoke(entry, quantity);
+      loader
+        .loadClass("refs.Entry")
+        .getMethod("setProduct", loader.loadClass("refs.Product"))
+        .invoke(entry, entityManager(new ArrayList<>()).getReference(loader.loadClass("refs.Product"), product));
+      return entry;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static EditMapper<Object, Object> edit(final Object mapper) {
+      return (EditMapper<Object, Object>) mapper;
+    }
+
+    /**
+     * What {@code run} gives on a path, with the references it made, or the message it fails with.
+     */
+    private interface Run {
+      Object on(ClassLoader loader, EntityManager entityManager) throws Exception;
+    }
+
+    private static String outcome(final Run run, final ClassLoader loader) {
+      final var calls = new ArrayList<String>();
+      try {
+        return run.on(loader, entityManager(calls)) + " made " + calls;
+      } catch (final InvocationTargetException e) {
+        return "refused: " + e.getCause().getMessage() + " made " + calls;
+      } catch (final RuntimeException e) {
+        return "refused: " + e.getMessage() + " made " + calls;
+      } catch (final Exception e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
+    /** Asserts both paths give {@code owed} for {@code run}. */
+    private void bothOwe(final String owed, final Run run) throws Exception {
+      for (final var path : loaders().entrySet()) {
+        assertEquals(owed, outcome(run, path.getValue()), path.getKey());
+      }
+    }
+
+    @Test
+    @DisplayName("each shape of a reference is made through the entity manager under each operation on both paths")
+    void eachShapeUnderEachOperation() throws Exception {
+      for (final var shape : List.of("CHANGES", "FORM", "RENAMED")) {
+        bothOwe("Entry(2, Product#77) made [Product#77]", (l, em) ->
+          edit(field(l, shape)).with(em).forward(sentOf(l, shape, 77L, 2))
+        );
+        bothOwe("Entry(3, null) made []", (l, em) ->
+          edit(field(l, shape)).with(em).into(entry(l, 1, 5L), sentOf(l, shape, null, 3))
+        );
+        bothOwe("Entry(3, Product#5) made []", (l, em) ->
+          edit(field(l, shape)).with(em).patchInto(entry(l, 1, 5L), sentOf(l, shape, null, 3))
+        );
+        bothOwe("Entry(1, Product#88) made [Product#88]", (l, em) ->
+          edit(field(l, shape)).with(em).patchInto(entry(l, 1, 5L), sentOf(l, shape, 88L, null))
+        );
+        bothOwe("Entry(1, Product#88) made [Product#88]", (l, em) ->
+          edit(field(l, shape)).with(em).patch(entry(l, 1, 5L), sentOf(l, shape, 88L, null))
+        );
+        bothOwe("[interface jakarta.persistence.EntityManager] made []", (l, em) -> edit(field(l, shape)).services());
+      }
+    }
+
+    /**
+     * What a client sends for {@code shape}: the identifier under the association's name, a value
+     * carrying it, or the identifier a row renames. A carried value is null where {@code product}
+     * is, and a quantity sent as a primitive is 1 where none is sent.
+     */
+    private static Object sentOf(final ClassLoader l, final String shape, final Long product, final Integer quantity)
+      throws ReflectiveOperationException {
+      return switch (shape) {
+        case "CHANGES" -> make(l, "EntryChanges", product, quantity);
+        case "RENAMED" -> make(l, "EntryRenamed", product, quantity);
+        default -> make(
+          l,
+          "EntryForm",
+          product == null ? null : make(l, "ProductRef", product, "renamed"),
+          quantity == null ? 1 : quantity
+        );
+      };
+    }
+
+    @Test
+    @DisplayName("a pair below the mapper's own and an element pair's edit mapper make references alike")
+    void belowTheMappersOwnPair() throws Exception {
+      bothOwe("Crate(c, [Entry(2, Product#77), Entry(4, Product#78)]) made [Product#77, Product#78]", (l, em) ->
+        edit(field(l, "SLOTTED"))
+          .with(em)
+          .forward(make(l, "CrateSlots", "c", List.of(make(l, "Slot", 77L, 2), make(l, "Slot", 78L, 4))))
+      );
+      bothOwe("Crate(c, [Entry(2, Product#77)]) made [Product#77]", (l, em) ->
+        edit(field(l, "PACKED"))
+          .with(em)
+          .forward(make(l, "CrateForms", "c", List.of(make(l, "EntryForm", make(l, "ProductRef", 77L, "tea"), 2))))
+      );
+      bothOwe("[interface jakarta.persistence.EntityManager] made []", (l, em) -> edit(field(l, "PACKED")).services());
+    }
+
+    @Test
+    @DisplayName("an unbound mapper is refused in the same words on both paths, before it reads anything")
+    void unboundIsRefusedAlike() throws Exception {
+      bothOwe(
+        "refused: Shop.CHANGES needs a bound EntityManager for Entry.product, a reference to Product by id, and none is" +
+          " bound. Inject the EditMapper<EntryChanges, Entry> bean, or bind one with Shop.CHANGES.with(entityManager)." +
+          " made []",
+        (l, em) -> edit(field(l, "CHANGES")).forward(make(l, "EntryChanges", 77L, 2))
+      );
+      bothOwe(
+        "refused: Shop.PACKED needs a bound EntityManager for Entry.product, a reference to Product by id in Shop.FORM, and" +
+          " none is bound. Inject the EditMapper<CrateForms, Crate> bean, or bind one with" +
+          " Shop.PACKED.with(entityManager). made []",
+        (l, em) -> edit(field(l, "PACKED")).forward(make(l, "CrateForms", "c", List.of()))
+      );
+    }
+
+    @Test
+    @DisplayName("a value carrying no identifier is refused in the same words on both paths")
+    void aValueCarryingNoIdentifierIsRefused() throws Exception {
+      bothOwe(
+        "refused: Entry.product was sent a ProductRef with no id, and a reference names a Product that exists. Send" +
+          " its id, or leave the property out. made []",
+        (l, em) -> edit(field(l, "FORM")).with(em).forward(make(l, "EntryForm", make(l, "ProductRef", null, "x"), 1))
+      );
+    }
+
+    @Test
+    @DisplayName(
+      "explain reports the reference and whether its entity manager is bound, in the same words on both paths"
+    )
+    void explainNamesTheReference() throws Exception {
+      bothOwe("true true made []", (l, em) -> {
+        final var mapper = edit(field(l, "CHANGES"));
+        return (
+          mapper.explain().toString().contains("Entry.product: reference to Product by id, no EntityManager bound") +
+          " " +
+          mapper
+            .with(em)
+            .explain()
+            .toString()
+            .contains("Entry.product: reference to Product by id, EntityManager bound")
+        );
+      });
+      bothOwe("true made []", (l, em) ->
+        edit(field(l, "FORM"))
+          .with(em)
+          .explain()
+          .toString()
+          .contains(
+            "Entry.product: reference to Product by id, from ProductRef, whose other properties are not read," +
+              " EntityManager bound"
+          )
+      );
+    }
+
+    @Test
+    @DisplayName("an EntityManager whose unit does not manage a referenced entity is refused on binding, on both paths")
+    void anUnmanagedEntityIsRefusedOnBinding() throws Exception {
+      for (final var path : loaders().entrySet()) {
+        final var l = path.getValue();
+        final var refused = entityManager(new ArrayList<>(), Set.of("Product"));
+        assertEquals(
+          "Shop.CHANGES references Product, which the bound EntityManager's persistence unit does not manage. Bind" +
+            " the EntityManager of the unit that manages Product.",
+          assertThrows(IllegalArgumentException.class, () -> edit(field(l, "CHANGES")).with(refused)).getMessage(),
+          path.getKey()
+        );
+        assertEquals(
+          "Shop.PACKED references Product, which the bound EntityManager's persistence unit does not manage. Bind" +
+            " the EntityManager of the unit that manages Product.",
+          assertThrows(IllegalArgumentException.class, () -> edit(field(l, "PACKED")).with(refused)).getMessage(),
+          path.getKey()
+        );
+      }
+    }
+
+    private static final String TRAY_MODEL = """
+      package refs;
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      public final class Shop {
+        private Shop() {}
+        %s
+        public static final EditMapper<%s, %s> SENT = edits(%s.class, %s.class%s);
+      }
+      """;
+
+    private static final String BOX = """
+      package refs;
+      @jakarta.persistence.Entity
+      public class Box {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        @jakarta.persistence.OneToMany(mappedBy = "box") private java.util.List<Item> items = new java.util.ArrayList<>();
+        public Long getId() { return id; }
+        public java.util.List<Item> getItems() { return items; }
+        public void setItems(final java.util.List<Item> v) { items = v; }
+        @Override public String toString() { return "Box#" + id; }
+      }
+      """;
+
+    private static final String ITEM = """
+      package refs;
+      @jakarta.persistence.Entity
+      public class Item {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        private int count;
+        @jakarta.persistence.ManyToOne private Box box;
+        public Long getId() { return id; }
+        public int getCount() { return count; }
+        public void setCount(final int v) { count = v; }
+        public Box getBox() { return box; }
+        public void setBox(final Box v) { box = v; }
+        @Override public String toString() { return "Item(" + count + ", " + box + ")"; }
+      }
+      """;
+
+    /** A model of a box holding items whose back-reference is {@code box}, and {@code shop}. */
+    private static JavaFileObject[] boxes(final String shop, final String... more) {
+      final var all = new ArrayList<JavaFileObject>(
+        List.of(ProcessorHarness.source("refs.Box", BOX), ProcessorHarness.source("refs.Item", ITEM))
+      );
+      for (final var declaration : more) {
+        final var name = declaration.substring("public record ".length(), declaration.indexOf('('));
+        all.add(ProcessorHarness.source("refs." + name, "package refs; " + declaration));
+      }
+      all.add(ProcessorHarness.source("refs.Shop", shop));
+      return all.toArray(JavaFileObject[]::new);
+    }
+
+    @Test
+    @DisplayName("a back-reference sent by identifier is refused by the runtime, the processor and the verifier alike")
+    void aBackReferenceSentByIdentifierIsRefused() throws Exception {
+      final var message =
+        "Item.box is the back-reference Box.items sets; an edit never writes it into an Item it is handed, so" +
+        " ItemMove.box would be lost. Drop it, or move the Item through Box.items.";
+      final var move = "public record ItemMove(Long box, int count) {}";
+      final var bridged = boxes(TRAY_MODEL.formatted("@Bridge", "ItemMove", "Item", "ItemMove", "Item", ""), move);
+      final var processed = ProcessorHarness.compile(List.<Processor>of(new BridgeProcessor()), bridged);
+      assertTrue(processed.hasError(message), processed::errorMessages);
+      final var plain = boxes(TRAY_MODEL.formatted("", "ItemMove", "Item", "ItemMove", "Item", ""), move);
+      final var verified = ProcessorHarness.compileFully(
+        List.<Processor>of(new MapperVerifierProcessor()),
+        List.of(),
+        plain
+      );
+      assertTrue(verified.hasError(message), verified::errorMessages);
+      final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), plain);
+      assertTrue(runtime.success(), () -> runtime.diagnostics().toString());
+      final var shop = loaderOf(runtime, "box-move").loadClass("refs.Shop");
+      final var thrown = assertThrows(ExceptionInInitializerError.class, () -> shop.getField("SENT").get(null));
+      assertEquals(message, thrown.getCause().getMessage());
+    }
+
+    @Test
+    @DisplayName("a back-reference a backReference row names, sent by identifier, is refused on all three paths")
+    void aBackReferenceARowNamesIsRefused() throws Exception {
+      final var message =
+        "Item.box is the back-reference a backReference row names; an edit never writes it into an Item it is" +
+        " handed, so ItemMove.box would be lost. Drop it, or move the Item through the collection that holds it.";
+      final var unmapped = BOX.replace("(mappedBy = \"box\")", "");
+      final var move = "public record ItemMove(Long box, int count) {}";
+      final var row = ", io.github.eschizoid.telescope.mapping.Mapping.backReference(Item::getBox)";
+      final var bridged = boxes(TRAY_MODEL.formatted("@Bridge", "ItemMove", "Item", "ItemMove", "Item", row), move);
+      bridged[0] = ProcessorHarness.source("refs.Box", unmapped);
+      final var processed = ProcessorHarness.compile(List.<Processor>of(new BridgeProcessor()), bridged);
+      assertTrue(processed.hasError(message), processed::errorMessages);
+      final var plain = boxes(TRAY_MODEL.formatted("", "ItemMove", "Item", "ItemMove", "Item", row), move);
+      plain[0] = ProcessorHarness.source("refs.Box", unmapped);
+      final var verified = ProcessorHarness.compileFully(
+        List.<Processor>of(new MapperVerifierProcessor()),
+        List.of(),
+        plain
+      );
+      assertTrue(verified.hasError(message), verified::errorMessages);
+      final var runtime = ProcessorHarness.compileFully(List.of(), List.of(), plain);
+      assertTrue(runtime.success(), () -> runtime.diagnostics().toString());
+      final var shop = loaderOf(runtime, "box-row").loadClass("refs.Shop");
+      final var thrown = assertThrows(ExceptionInInitializerError.class, () -> shop.getField("SENT").get(null));
+      assertEquals(message, thrown.getCause().getMessage());
+    }
+
+    @Test
+    @DisplayName("a back-reference sent as the owner itself is handed across as before, on both paths")
+    void aBackReferenceOfTheOwnersOwnClassIsHandedAcross() throws Exception {
+      final var model = boxes(TRAY_MODEL.formatted("@Bridge", "Item", "Item", "Item", "Item", ""));
+      final var paths = Map.of(
+        "generated",
+        ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), model),
+        "runtime",
+        ProcessorHarness.compileFully(List.of(), List.of(), model)
+      );
+      for (final var path : paths.entrySet()) {
+        assertTrue(path.getValue().success(), () -> path.getKey() + ": " + path.getValue().diagnostics());
+        final var loader = loaderOf(path.getValue(), "box-same-" + path.getKey());
+        assertEquals("[] made []", outcome((l, em) -> edit(field(l, "SENT")).services(), loader), path.getKey());
+      }
+    }
+
+    private static final String WAREHOUSE = """
+      package refs;
+      @jakarta.persistence.MappedSuperclass
+      public abstract class Base<ID extends java.io.Serializable> {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private ID id;
+        public ID getId() { return id; }
+      }
+      """;
+
+    @Test
+    @DisplayName(
+      "an identifier a generic superclass declares, and one on a getter beside its bridge, take the entity's type," +
+        " on both paths"
+    )
+    void anIdentifierTakesTheTypeTheEntityGivesIt() throws Exception {
+      final var model = new ArrayList<JavaFileObject>(
+        List.of(
+          ProcessorHarness.source("refs.Base", WAREHOUSE),
+          ProcessorHarness.source(
+            "refs.Warehouse",
+            "package refs; @jakarta.persistence.Entity public class Warehouse extends Base<Long> {" +
+              " @Override public String toString() { return \"Warehouse#\" + getId(); } }"
+          ),
+          ProcessorHarness.source("refs.Identified", "package refs; public interface Identified<T> { T getId(); }"),
+          ProcessorHarness.source(
+            "refs.Quay",
+            """
+            package refs;
+            @jakarta.persistence.MappedSuperclass
+            public class Quay {
+              private Long id;
+              @jakarta.persistence.Id @jakarta.persistence.GeneratedValue public Long getId() { return id; }
+              public void setId(final Long v) { id = v; }
+            }
+            """
+          ),
+          ProcessorHarness.source(
+            "refs.Dock",
+            """
+            package refs;
+            @jakarta.persistence.Entity
+            public class Dock extends Quay implements Identified<Long> {
+              @Override public String toString() { return "Dock#" + getId(); }
+            }
+            """
+          ),
+          ProcessorHarness.source(
+            "refs.Stock",
+            """
+            package refs;
+            @jakarta.persistence.Entity
+            public class Stock {
+              @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+              @jakarta.persistence.ManyToOne private Warehouse warehouse;
+              @jakarta.persistence.ManyToOne private Dock dock;
+              public Long getId() { return id; }
+              public Warehouse getWarehouse() { return warehouse; }
+              public void setWarehouse(final Warehouse v) { warehouse = v; }
+              public Dock getDock() { return dock; }
+              public void setDock(final Dock v) { dock = v; }
+              @Override public String toString() { return "Stock(" + warehouse + ", " + dock + ")"; }
+            }
+            """
+          ),
+          ProcessorHarness.source(
+            "refs.StockChanges",
+            "package refs; public record StockChanges(Long warehouse, Long dock) {}"
+          ),
+          ProcessorHarness.source(
+            "refs.Shop",
+            TRAY_MODEL.formatted("@Bridge", "StockChanges", "Stock", "StockChanges", "Stock", "")
+          )
+        )
+      );
+      final var sources = model.toArray(JavaFileObject[]::new);
+      final var paths = Map.of(
+        "generated",
+        ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), sources),
+        "runtime",
+        ProcessorHarness.compileFully(List.of(), List.of(), sources)
+      );
+      for (final var path : paths.entrySet()) {
+        assertTrue(path.getValue().success(), () -> path.getKey() + ": " + path.getValue().diagnostics());
+        final var loader = loaderOf(path.getValue(), "stock-" + path.getKey());
+        assertEquals(
+          "Stock(Warehouse#7, Dock#8) made [Warehouse#7, Dock#8]",
+          outcome((l, em) -> edit(field(l, "SENT")).with(em).forward(make(l, "StockChanges", 7L, 8L)), loader),
+          path.getKey()
+        );
+      }
+    }
+
+    /** A product whose identifier has two properties. */
+    private static final String PARTED = """
+      package refs;
+      @jakarta.persistence.Entity
+      public class Product {
+        @jakarta.persistence.Id private Long id;
+        @jakarta.persistence.Id private Long batch;
+        public Long getId() { return id; }
+        public Long getBatch() { return batch; }
+      }
+      """;
+
+    /**
+     * A model whose one edit mapper writes the entry from {@code source}, declared as given, on a
+     * {@code @Bridge} field where {@code bridged}, which the processor checks, and on a plain field
+     * otherwise, which the verifier checks.
+     */
+    private static JavaFileObject[] refusing(final String source, final String declaration, final boolean bridged) {
+      final var product = source.equals("ByPart") ? ProcessorHarness.source("refs.Product", PARTED) : MODEL.get(0);
+      final var all = new ArrayList<JavaFileObject>(List.of(product, MODEL.get(1), MODEL.get(4)));
+      all.add(ProcessorHarness.source("refs.ProductCode", "package refs; public record ProductCode(String id) {}"));
+      all.add(ProcessorHarness.source("refs." + source, "package refs; " + declaration));
+      all.add(
+        ProcessorHarness.source(
+          "refs.Shop",
+          """
+          package refs;
+          import static io.github.eschizoid.telescope.Telescope.edits;
+          import io.github.eschizoid.telescope.annotations.Bridge;
+          import io.github.eschizoid.telescope.conversion.EditMapper;
+          public final class Shop {
+            private Shop() {}
+            %2$s
+            public static final EditMapper<%1$s, Entry> SENT = edits(%1$s.class, Entry.class);
+          }
+          """.formatted(source, bridged ? "@Bridge" : "")
+        )
+      );
+      return all.toArray(JavaFileObject[]::new);
+    }
+
+    @Test
+    @DisplayName("a source naming no entity is refused by the runtime, the processor and the verifier in one message")
+    void sourcesNamingNoEntityAreRefusedAlike() throws Exception {
+      final var cases = Map.of(
+        "public record ByName(String product, int quantity) {}",
+        "Entry.product is a reference to Product, and ByName.product, a String, is not its id, a Long, and carries" +
+          " no id. Send the identifier, or name a row for Entry.product.",
+        "public record ByPart(Long product, int quantity) {}",
+        "Entry.product is a reference to Product, whose identifier has several properties, and an edit makes a" +
+          " reference from one. Name a row for Entry.product.",
+        "public record ByPrimitive(long product, int quantity) {}",
+        "Entry.product is a reference to Product, and ByPrimitive.product is a long, which is always sent, so it" +
+          " names a Product even where none is meant. Send a Long so an absent product is null.",
+        "public record ByCode(ProductCode product, int quantity) {}",
+        "Entry.product is a reference to Product, whose id is a Long, and ByCode.product, a ProductCode, carries its" +
+          " id as a String. Send it as a Long, or name a row for Entry.product."
+      );
+      for (final var entry : cases.entrySet()) {
+        final var source = entry.getKey().substring("public record ".length(), entry.getKey().indexOf('('));
+        final var model = refusing(source, entry.getKey(), true);
+        final var processed = ProcessorHarness.compile(List.<Processor>of(new BridgeProcessor()), model);
+        assertTrue(processed.hasError(entry.getValue()), () -> source + ": " + processed.errorMessages());
+        final var verified = ProcessorHarness.compileFully(
+          List.<Processor>of(new MapperVerifierProcessor()),
+          List.of(),
+          refusing(source, entry.getKey(), false)
+        );
+        assertTrue(verified.hasError(entry.getValue()), () -> source + " verifier: " + verified.errorMessages());
+        final var plain = ProcessorHarness.compileFully(List.of(), List.of(), model);
+        assertTrue(plain.success(), () -> source + ": " + plain.diagnostics());
+        final var shop = loaderOf(plain, source).loadClass("refs.Shop");
+        final var thrown = assertThrows(ExceptionInInitializerError.class, () -> shop.getField("SENT").get(null));
+        assertEquals(entry.getValue(), thrown.getCause().getMessage(), source);
+      }
+    }
+
+    private static final String BIN = """
+      package refs;
+      @jakarta.persistence.Entity
+      public class Bin {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        @jakarta.persistence.ManyToOne(cascade = jakarta.persistence.CascadeType.PERSIST) private Product product;
+        @jakarta.persistence.OneToOne private Product spare;
+        @jakarta.persistence.OneToOne(mappedBy = "bin") private Product mirror;
+        public Long getId() { return id; }
+        public Product getProduct() { return product; }
+        public void setProduct(final Product v) { product = v; }
+        public Product getSpare() { return spare; }
+        public void setSpare(final Product v) { spare = v; }
+        public Product getMirror() { return mirror; }
+        public void setMirror(final Product v) { mirror = v; }
+        @Override public String toString() {
+          return "Bin(" + product + " " + (product == null ? null : product.getName()) + ", " + spare + ", " + mirror +
+            " " + (mirror == null ? null : mirror.getName()) + ")";
+        }
+      }
+      """;
+
+    @Test
+    @DisplayName(
+      "an association that cascades a persist and an inverse one-to-one convert as before, an owning one-to-one" +
+        " is a reference, on both paths"
+    )
+    void onlyAReferenceIsMadeOne() throws Exception {
+      final var model = new ArrayList<JavaFileObject>(List.of(MODEL.get(0), MODEL.get(4)));
+      model.add(ProcessorHarness.source("refs.Bin", BIN));
+      model.add(
+        ProcessorHarness.source(
+          "refs.BinForm",
+          "package refs; public record BinForm(ProductRef product, Long spare, ProductRef mirror) {}"
+        )
+      );
+      model.add(
+        ProcessorHarness.source(
+          "refs.Shop",
+          """
+          package refs;
+          import static io.github.eschizoid.telescope.Telescope.edits;
+          import io.github.eschizoid.telescope.annotations.Bridge;
+          import io.github.eschizoid.telescope.conversion.EditMapper;
+          public final class Shop {
+            private Shop() {}
+            @Bridge
+            public static final EditMapper<BinForm, Bin> BIN = edits(BinForm.class, Bin.class);
+          }
+          """
+        )
+      );
+      final var sources = model.toArray(JavaFileObject[]::new);
+      final var paths = Map.of(
+        "generated",
+        ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), sources),
+        "runtime",
+        ProcessorHarness.compileFully(List.of(), List.of(), sources)
+      );
+      for (final var path : paths.entrySet()) {
+        assertTrue(path.getValue().success(), () -> path.getKey() + ": " + path.getValue().diagnostics());
+        final var loader = loaderOf(path.getValue(), "bin-" + path.getKey());
+        assertEquals(
+          "Bin(Product#null tea, Product#5, Product#null mug) made [Product#5]",
+          outcome(
+            (l, em) ->
+              edit(field(l, "BIN"))
+                .with(em)
+                .forward(make(l, "BinForm", make(l, "ProductRef", 1L, "tea"), 5L, make(l, "ProductRef", 2L, "mug"))),
+            loader
+          ),
+          path.getKey()
+        );
+      }
+    }
+
+    @Test
+    @DisplayName("the verifier accepts each shape of a reference an edit sends, on fields no processor checks")
+    void theVerifierAcceptsEachShape() {
+      final var plain = new ArrayList<>(MODEL.subList(0, MODEL.size() - 1));
+      plain.add(ProcessorHarness.source("refs.Shop", SHOP.replace("@Bridge", "")));
+      final var verified = ProcessorHarness.compileFully(
+        List.<Processor>of(new MapperVerifierProcessor()),
+        List.of(),
+        plain.toArray(JavaFileObject[]::new)
+      );
+      assertTrue(verified.success(), verified::errorMessages);
     }
   }
 }

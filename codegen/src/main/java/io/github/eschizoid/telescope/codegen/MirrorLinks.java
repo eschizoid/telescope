@@ -3,6 +3,8 @@ package io.github.eschizoid.telescope.codegen;
 import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
+import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -11,13 +13,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import javax.lang.model.element.AnnotationMirror;
+import javax.lang.model.element.AnnotationValue;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
@@ -329,6 +334,202 @@ final class MirrorLinks {
     return names;
   }
 
+  private static final String ENTITY = "jakarta.persistence.Entity";
+  private static final String MANY_TO_ONE = "jakarta.persistence.ManyToOne";
+  private static final String ONE_TO_ONE = "jakarta.persistence.OneToOne";
+  private static final String ENTITY_MANAGER = "jakarta.persistence.EntityManager";
+  private static final String HIBERNATE_CASCADE = "org.hibernate.annotations.Cascade";
+  private static final Set<String> CREATING = Set.of("PERSIST", "ALL", "SAVE_UPDATE");
+
+  /**
+   * A property that refers to another entity, as {@code telescope-jpa} answers at run time: the
+   * entity, its identifier property and that property's type, null where it has several, and the
+   * service a reference is made through.
+   */
+  record Reference(TypeElement entity, String identifier, TypeMirror identifierType, TypeElement resolver) {}
+
+  /**
+   * How property {@code property} of {@code owner} refers to another entity, as {@code
+   * telescope-jpa} answers at run time: a {@code @ManyToOne}, or a {@code @OneToOne} naming no
+   * {@code mappedBy}, that cascades no persist, on the field of the property's name, the class's
+   * own first and then each superclass's, or else on its getter, read by the annotations' names. A
+   * cascade of {@code PERSIST}, {@code ALL} or {@code SAVE_UPDATE}, on the association or in
+   * Hibernate's {@code @Cascade} beside it, makes it no reference. The entity is the annotation's
+   * {@code targetEntity}, else the property's class, and must be an {@code @Entity}; its
+   * identifier's type is the one the entity gives it, a variable of a generic superclass included.
+   * Null where it is no reference, or where {@code telescope-jpa} is not on the class path.
+   */
+  Reference reference(final TypeElement owner, final String property) {
+    if (elements.getTypeElement(JPA_POLICY) == null) return null;
+    final var resolver = elements.getTypeElement(ENTITY_MANAGER);
+    if (resolver == null) return null;
+    Element annotated = null;
+    for (var type = owner; type != null && annotated == null; type = superclassOf(type)) {
+      for (final var field : ElementFilter.fieldsIn(type.getEnclosedElements())) {
+        if (!field.getSimpleName().contentEquals(property) || field.getModifiers().contains(Modifier.STATIC)) continue;
+        annotated = field;
+        break;
+      }
+    }
+    var association = annotated == null ? null : associationOn(annotated);
+    if (association == null) {
+      final var getterNames = List.of(
+        "get" + AbstractTelescopeProcessor.capitalize(property),
+        "is" + AbstractTelescopeProcessor.capitalize(property)
+      );
+      for (final var m : ElementFilter.methodsIn(elements.getAllMembers(owner))) {
+        if (!m.getParameters().isEmpty() || !getterNames.contains(m.getSimpleName().toString())) continue;
+        association = associationOn(m);
+        annotated = m;
+        if (association != null) break;
+      }
+    }
+    if (association == null) return null;
+    TypeMirror targetEntity = null;
+    for (final var value : association.getElementValues().entrySet()) {
+      final var name = value.getKey().getSimpleName().toString();
+      if (name.equals("mappedBy") && !value.getValue().getValue().toString().isEmpty()) return null;
+      if (name.equals("cascade") && creates(value.getValue())) return null;
+      if (name.equals("targetEntity") && value.getValue().getValue() instanceof TypeMirror named) {
+        if (named.getKind() != TypeKind.VOID) targetEntity = named;
+      }
+    }
+    for (final AnnotationMirror annotation : annotated.getAnnotationMirrors()) {
+      final var type = (TypeElement) annotation.getAnnotationType().asElement();
+      if (!type.getQualifiedName().contentEquals(HIBERNATE_CASCADE)) continue;
+      for (final var value : annotation.getElementValues().entrySet())
+        if (value.getKey().getSimpleName().contentEquals("value") && creates(value.getValue())) return null;
+    }
+    final var entity = classOf(targetEntity != null ? targetEntity : propertyType(owner, property));
+    if (entity == null || !annotationsNamed(entity).contains(ENTITY)) return null;
+    // An identifier declared on a generic superclass has the type the entity gives its variable.
+    final var viewed = (DeclaredType) entity.asType();
+    final var identifiers = new LinkedHashMap<String, TypeMirror>();
+    for (var type = entity; type != null; type = superclassOf(type)) {
+      for (final var field : ElementFilter.fieldsIn(type.getEnclosedElements())) {
+        if (field.getModifiers().contains(Modifier.STATIC) || !identifies(field)) continue;
+        identifiers.putIfAbsent(field.getSimpleName().toString(), types.asMemberOf(viewed, field));
+      }
+      for (final var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+        if (method.getModifiers().contains(Modifier.STATIC) || !method.getParameters().isEmpty()) continue;
+        if (!identifies(method)) continue;
+        identifiers.putIfAbsent(
+          PropertyNames.property(method.getSimpleName().toString()),
+          ((ExecutableType) types.asMemberOf(viewed, method)).getReturnType()
+        );
+      }
+    }
+    if (identifiers.size() != 1) return new Reference(entity, null, null, resolver);
+    final var identifier = identifiers.entrySet().iterator().next();
+    return new Reference(entity, identifier.getKey(), identifier.getValue(), resolver);
+  }
+
+  /**
+   * A reference an edit writes, decided: the reference, the names its refusals and {@code
+   * explain()} give the two properties, the shape of its source, and the class carrying the
+   * identifier where the source carries it.
+   */
+  record Decided(Reference reference, ReferenceShapes.Names names, ReferenceShapes.Shape shape, TypeElement carrier) {}
+
+  /**
+   * How an edit writes property {@code property} of {@code owner} from property {@code
+   * sourceProperty} of {@code source}, of type {@code sourceType}, as the shared rule decides it:
+   * null where the property is no reference, or where the source is a value of the entity's own
+   * class.
+   */
+  Decided referenceFrom(
+    final TypeElement owner,
+    final String property,
+    final TypeElement source,
+    final String sourceProperty,
+    final TypeMirror sourceType,
+    final String pinned
+  ) {
+    final var reference = reference(owner, property);
+    if (reference == null) return null;
+    final var names = new ReferenceShapes.Names(
+      owner.getSimpleName().toString(),
+      property,
+      source.getSimpleName().toString(),
+      sourceProperty,
+      reference.entity().getSimpleName().toString()
+    );
+    final var sourceClass = sourceType.getKind() == TypeKind.DECLARED ? classOf(sourceType) : null;
+    final var carrier =
+      sourceClass != null &&
+      sourceClass.getKind() != ElementKind.ENUM &&
+      !sourceClass.getQualifiedName().toString().startsWith("java.")
+        ? sourceClass
+        : null;
+    final var shape = ReferenceShapes.decide(
+      names,
+      types.isAssignable(types.erasure(sourceType), types.erasure(reference.entity().asType())),
+      reference.identifier(),
+      reference.identifierType() == null ? null : boxedName(reference.identifierType()),
+      new ReferenceShapes.Source(
+        boxedName(sourceType),
+        sourceClass == null ? sourceType.toString() : sourceClass.getSimpleName().toString(),
+        sourceType.getKind().isPrimitive(),
+        name -> {
+          if (carrier == null) return null;
+          final var held = propertyType(carrier, name);
+          return held == null ? null : boxedName(held);
+        }
+      ),
+      backReferenceOf(owner, property, pinned)
+    );
+    return shape == null ? null : new Decided(reference, names, shape, carrier);
+  }
+
+  /** The qualified name of {@code type}'s class, boxed where it is primitive. */
+  private String boxedName(final TypeMirror type) {
+    if (type.getKind().isPrimitive()) return types.boxedClass((PrimitiveType) type).getQualifiedName().toString();
+    final var erased = types.erasure(type);
+    return erased.getKind() == TypeKind.DECLARED
+      ? ((TypeElement) types.asElement(erased)).getQualifiedName().toString()
+      : erased.toString();
+  }
+
+  /** The {@code @ManyToOne} or {@code @OneToOne} on {@code annotated}, or null. */
+  private static AnnotationMirror associationOn(final Element annotated) {
+    for (final AnnotationMirror annotation : annotated.getAnnotationMirrors()) {
+      final var type = (TypeElement) annotation.getAnnotationType().asElement();
+      if (type.getQualifiedName().contentEquals(MANY_TO_ONE) || type.getQualifiedName().contentEquals(ONE_TO_ONE)) {
+        return annotation;
+      }
+    }
+    return null;
+  }
+
+  private static boolean identifies(final Element member) {
+    final var names = annotationsNamed(member);
+    return names.contains(ID) || names.contains(EMBEDDED_ID);
+  }
+
+  private static Set<String> annotationsNamed(final Element element) {
+    final var names = new HashSet<String>();
+    for (final AnnotationMirror annotation : element.getAnnotationMirrors())
+      names.add(((TypeElement) annotation.getAnnotationType().asElement()).getQualifiedName().toString());
+    return names;
+  }
+
+  /**
+   * Whether {@code cascades}, the cascades of a persistence or Hibernate annotation, name one under
+   * which an association creates what it is handed: {@code PERSIST}, {@code ALL} or {@code
+   * SAVE_UPDATE}, read by the constants' names.
+   */
+  private static boolean creates(final AnnotationValue cascades) {
+    if (!(cascades.getValue() instanceof List<?> values)) return false;
+    for (final var value : values) {
+      if (
+        value instanceof AnnotationValue constant &&
+        constant.getValue() instanceof VariableElement named &&
+        CREATING.contains(named.getSimpleName().toString())
+      ) return true;
+    }
+    return false;
+  }
+
   /** The qualified names of the annotations on property {@code name}'s field and getter. */
   private Set<String> annotationsOf(final TypeElement owner, final String name) {
     final var names = new HashSet<String>();
@@ -383,26 +584,38 @@ final class MirrorLinks {
    */
   List<String> backReferences(final TypeElement element) {
     final var names = new ArrayList<String>();
-    if (elements.getTypeElement(JPA_POLICY) == null) return names;
     for (final var property : props.properties(element.asType())) {
-      final var owner = classOf(property.member());
-      if (owner == null || owner.getKind() != ElementKind.CLASS) continue;
-      if (owner.getQualifiedName().toString().startsWith("java.")) continue;
-      for (final var collection : props.properties(owner.asType())) {
-        final var held = writes.elementOf(collection.member());
-        final var heldClass = held == null ? null : classOf(held);
-        if (
-          heldClass == null || !types.isAssignable(types.erasure(element.asType()), types.erasure(heldClass.asType()))
-        ) {
-          continue;
-        }
-        if (property.name().equals(mappedBy(owner, collection.name()))) {
-          names.add(property.name());
-          break;
-        }
-      }
+      if (backReferenceOf(element, property.name(), null) != null) names.add(property.name());
     }
     return names;
+  }
+
+  /**
+   * The back-reference property {@code name} of {@code element} is: the owner's collection whose
+   * {@code @OneToMany(mappedBy)} names it, as {@link #backReferences} finds them, or one with no
+   * collection where it is {@code pinned}, the property a {@code backReference} row names; null
+   * where it is neither, or where {@code telescope-jpa} is not on the class path and no row names
+   * it.
+   */
+  ReferenceShapes.BackReference backReferenceOf(final TypeElement element, final String name, final String pinned) {
+    if (name.equals(pinned)) return new ReferenceShapes.BackReference(null);
+    if (elements.getTypeElement(JPA_POLICY) == null) return null;
+    final var owner = classOf(propertyType(element, name));
+    if (owner == null || owner.getKind() != ElementKind.CLASS) return null;
+    if (owner.getQualifiedName().toString().startsWith("java.")) return null;
+    for (final var collection : props.properties(owner.asType())) {
+      final var held = writes.elementOf(collection.member());
+      final var heldClass = held == null ? null : classOf(held);
+      if (
+        heldClass == null || !types.isAssignable(types.erasure(element.asType()), types.erasure(heldClass.asType()))
+      ) {
+        continue;
+      }
+      if (name.equals(mappedBy(owner, collection.name()))) return new ReferenceShapes.BackReference(
+        owner.getSimpleName() + "." + collection.name()
+      );
+    }
+    return null;
   }
 
   /**

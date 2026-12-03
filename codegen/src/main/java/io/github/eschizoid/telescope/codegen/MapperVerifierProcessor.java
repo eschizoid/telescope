@@ -31,6 +31,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
@@ -828,6 +829,9 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     // properties no edit writes counted as filled, and alone takes keep and a via naming an edit
     // mapper.
     private boolean callEdits;
+    // The back-reference each backReference row of the call being verified names, by the qualified
+    // name of the element class, its property first.
+    private Map<String, String[]> callBackReferences = Map.of();
     // The target properties the keep rows of the call being verified name, and those a constant or
     // compute row writes through their accessor, which take no source property of their name.
     private final Set<String> callKept = new LinkedHashSet<>();
@@ -1005,6 +1009,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       final var writes = new PairWrites(srcSimple, tgtSimple, strict);
       final var hintTargets = new HashSet<String>();
       final var backReferences = new LinkedHashMap<String, String[]>();
+      callBackReferences = backReferences;
       var analyzable = true;
       var permissive = false;
 
@@ -3128,6 +3133,12 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       if (!hintTargets.add(binaryName)) report(row, PairingMessages.duplicateWriteBeanHint(binaryName));
     }
 
+    /** The property a backReference row of the call names on {@code element}, or null. */
+    private String pinnedBackReference(final TypeElement element) {
+      final var pinned = callBackReferences.get(element.getQualifiedName().toString());
+      return pinned == null ? null : pinned[0];
+    }
+
     /**
      * Replay construction's pairing of property {@code srcName} of {@code srcEl} with property
      * {@code tgtName} of {@code tgtEl}, whose properties are {@code sides} ({@link #classSides}).
@@ -3148,6 +3159,22 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       final Set<String> seen,
       final boolean forwardOnly
     ) {
+      // An edit writes a property the persistence mapping makes a reference to another entity as
+      // the entity its source names by identifier, or refuses a source that names none.
+      if (callEdits) {
+        final var decided = new MirrorLinks(elements, types, props).referenceFrom(
+          tgtEl,
+          tgtName,
+          srcEl,
+          srcName,
+          sides.source().get(srcName),
+          pinnedBackReference(tgtEl)
+        );
+        if (decided != null) {
+          if (decided.shape() instanceof ReferenceShapes.Refused refused) report(at, refused.message());
+          return;
+        }
+      }
       final var paired = rules.pairedTypes(
         sides.source().get(srcName),
         sides.target().get(tgtName),

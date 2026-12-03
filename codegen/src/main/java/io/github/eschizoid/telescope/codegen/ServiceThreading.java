@@ -30,7 +30,12 @@ final class ServiceThreading {
   record Service(String type, String variable) {}
 
   /** One need a bridge's {@code serviceNeeds()} lists, as Java source. */
-  record Need(String serviceType, String row, String in, String explain) {}
+  record Need(String serviceType, String row, String in, String explain, String referenced) {
+    /** A need of a row that calls a service, which makes no reference. */
+    Need(final String serviceType, final String row, final String in, final String explain) {
+      this(serviceType, row, in, explain, null);
+    }
+  }
 
   /**
    * What another class takes: the services each of its methods named in {@code methods} take, all
@@ -395,6 +400,7 @@ final class ServiceThreading {
         .append(need.in() == null ? "null" : quoted(need.in()))
         .append(", ")
         .append(need.explain() == null ? "null" : quoted(need.explain()))
+        .append(need.referenced() == null ? "" : ", " + need.referenced() + ".class")
         .append(')');
     }
     methods.append(");\n    }\n\n");

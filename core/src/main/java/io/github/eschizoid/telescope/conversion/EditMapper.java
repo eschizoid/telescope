@@ -139,7 +139,8 @@ public class EditMapper<P, E> {
    * }</pre>
    *
    * @throws IllegalArgumentException naming what is wrong, for a null, a value no service accepts,
-   *     two values for one service, or a service not given
+   *     two values for one service, a service not given, or an {@code EntityManager} whose
+   *     persistence unit does not manage an entity the mapper references
    */
   @SuppressWarnings("unchecked")
   public final EditMapper<P, E> with(final Object... services) {

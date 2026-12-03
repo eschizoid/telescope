@@ -82,7 +82,7 @@ handler stays one call.
    words on both paths:
 
    ```
-   IllegalStateException: OrderMappers.EDITS needs a Catalog for compute(OrderLine::getUnitPrice,
+   IllegalStateException: OrderMappers.EDITS needs a bound Catalog for compute(OrderLine::getUnitPrice,
    service(Catalog::price)) in OrderMappers.LINE, and none is bound. Inject the EditMapper<OrderChanges, Order> bean, or
    bind one with OrderMappers.EDITS.with(catalog).
    ```

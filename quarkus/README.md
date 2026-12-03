@@ -269,6 +269,12 @@ public class OrderResource {
 
 Outside a container, `OrderMappers.EDITS.with(catalog)` returns the bound copy a test needs.
 
+With `telescope-jpa`, an edit mapper that writes a `@ManyToOne` sent by identifier as a reference needs an
+`EntityManager` the same way, and its bean is bound to the Hibernate ORM extension's `EntityManager` of the default
+persistence unit; see [telescope-jpa](../jpa/README.md). No qualifier picks another unit yet, so an application whose
+units are all named is refused at startup with that bean unsatisfied, and a field whose entities only a named unit
+manages is refused when its bean is built, naming the entity the default unit does not manage.
+
 ## Generated mapper and transformer beans
 
 `@TelescopeMapper` and `@TelescopeTransformer` turn an interface into an injectable bean, the same way they do in the
