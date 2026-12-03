@@ -555,10 +555,11 @@ class LambdaIntrospectionTest {
         Ref$$Lambda7.class.getName() +
         " in a native image: register " +
         capturing +
-        " for lambda serialization, as a lambdaCapturingTypes entry of its serialization-config.json or with" +
-        " @RegisterForReflection(lambdaCapturingTypes = \"" +
+        " for lambda serialization, in a META-INF/native-image serialization-config.json holding" +
+        " {\"types\": [], \"lambdaCapturingTypes\": [{\"name\": \"" +
         capturing +
-        "\").",
+        "\"}]}. A reference written in a method rather than a static initializer can be registered instead" +
+        " with a lambda descriptor naming that method, such as Quarkus's @LambdaDescriptor.",
       ex.getMessage()
     );
     else assertEquals("Expected a method reference to a record component / bean property accessor", ex.getMessage());

@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.OrderDto;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.smallrye.mutiny.Uni;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -38,7 +38,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MappedResponseShapesTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar.addClasses(
       Orders.class,
       Order.class,

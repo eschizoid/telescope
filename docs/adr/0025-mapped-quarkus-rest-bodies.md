@@ -132,17 +132,17 @@ public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class
   `META-INF/quarkus-extension.properties`. An application still adds only `telescope-quarkus`. Inside this build, the
   Quarkus application plugin finds the deployment project through a `quarkusExtension` extension the runtime project
   declares itself, because the Quarkus extension plugin that would add it cannot be stored in the configuration cache.
-- The tests boot Quarkus applications with `QuarkusUnitTest` in `:telescope-quarkus-tests`, a module that applies the
-  Quarkus application plugin for the application model the harness needs; their coverage counts toward both the runtime
-  and the deployment module. The demo's `OrderApiTest` covers the annotated endpoints end to end, and the native-image
-  workflow makes the same calls on the demo built as a native executable. A pair with no projection or mapper bean maps
-  through `Telescope.mapperForward`, as on the Spring side, and at startup each such body logs at DEBUG whether
-  `ServiceLoader` finds a generated bridge's provider for the pair. The demo's shipping label is declared by a `@Bridge`
-  field in a package outside `io.github.eschizoid.telescope`, which telescope-core's native settings initialize at build
-  time, so the image initializes it at run time and the label names its recipient only through the provider; the native
-  test checks the label and that log line. The demo indexes its domain module so the build can walk the records its DTOs
-  hold, and registers the two records its refused-import trace reads through a runtime `fromMap` mapper, which is the
-  application's own reflection.
+- The tests boot Quarkus applications with `QuarkusExtensionTest` in `:telescope-quarkus-tests`, a module that applies
+  the Quarkus application plugin for the application model the harness needs; their coverage counts toward both the
+  runtime and the deployment module. The demo's `OrderApiTest` covers the annotated endpoints end to end, and the
+  native-image workflow makes the same calls on the demo built as a native executable. A pair with no projection or
+  mapper bean maps through `Telescope.mapperForward`, as on the Spring side, and at startup each such body logs at DEBUG
+  whether `ServiceLoader` finds a generated bridge's provider for the pair. The demo's shipping label is declared by a
+  `@Bridge` field in a package outside `io.github.eschizoid.telescope`, which telescope-core's native settings
+  initialize at build time, so the image initializes it at run time and the label names its recipient only through the
+  provider; the native test checks the label and that log line. The demo indexes its domain module so the build can walk
+  the records its DTOs hold, and registers the two records its refused-import trace reads through a runtime `fromMap`
+  mapper, which is the application's own reflection.
 - The element mapping is a `Function<Object, Object>`, the same erased step at the framework boundary as ADR-0020's.
 - With SmallRye OpenAPI, the build scans the resources holding mapped methods a second time for each document, which
   costs build time in proportion to them and nothing at run time. A wire type is described from the index as every other

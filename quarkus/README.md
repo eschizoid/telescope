@@ -1,12 +1,14 @@
 # telescope-quarkus
 
-`telescope-quarkus` is a Quarkus 3 extension for the [telescope](../README.md) mappers an application defines. It adds a
+`telescope-quarkus` is a Quarkus 4 extension for the [telescope](../README.md) mappers an application defines. It adds a
 registry, `TelescopeMapperRegistry`, that finds a `Mapper<A, B>` by its source class and target class, and it maps
 request and response bodies on Quarkus REST: a resource method returns its domain type and `@TelescopeResponse` names
 the type the client receives; see [Mapped request and response bodies](#mapped-request-and-response-bodies). Both are
 the Quarkus counterparts of the [Spring Boot starter](../spring-boot-starter/README.md)'s. With `telescope-codegen` on
 the annotation processor path, `@TelescopeMapper` and `@TelescopeTransformer` interfaces also become CDI beans; see
-[Generated mapper and transformer beans](#generated-mapper-and-transformer-beans).
+[Generated mapper and transformer beans](#generated-mapper-and-transformer-beans). With
+[`telescope-jackson`](../jackson/README.md) in the application, it installs that module's `TelescopeModule` in the
+`JsonMapper` Quarkus builds; see [Jackson](#jackson).
 
 The extension's build steps ship in `telescope-quarkus-deployment`, which Quarkus resolves on its own from the runtime
 jar's extension descriptor. An application adds only `telescope-quarkus`, and needs no annotation to switch it on and no
@@ -14,7 +16,10 @@ entry in `application.properties`.
 
 ## Install
 
-The module is built against Quarkus 3.40.1 and needs Java 21 or later.
+The module is built against Quarkus 4.0.1 and needs Java 21 or later. It supports Quarkus 4 only: 2.3.0 is the last
+release of `telescope-quarkus` built for Quarkus 3. A Quarkus 4.0.1 native build needs Mandrel: the feature it generates
+calls a builder method Mandrel 25.0.5.1 has and Oracle GraalVM 25.0.4 lacks, which is Quarkus 4's requirement rather
+than telescope's.
 
 ```kotlin
 // Gradle
@@ -32,7 +37,7 @@ dependencies {
 </dependency>
 ```
 
-The artifact brings in `telescope-core` and `io.quarkus:quarkus-arc`, and it imports the Quarkus 3.40.1 platform BOM to
+The artifact brings in `telescope-core` and `io.quarkus:quarkus-arc`, and it imports the Quarkus 4.0.1 platform BOM to
 set the `quarkus-arc` version. Your application's own Quarkus BOM normally sets the Quarkus versions you get. The mapped
 bodies need `quarkus-rest` with a JSON provider such as `quarkus-rest-jackson`, which a REST application has already,
 and validate as read when `quarkus-hibernate-validator` is present.
@@ -137,10 +142,16 @@ native image writes an `OrderV2Dto` that no resource signature names with no ref
 application's own. In any application, mapped bodies or not, it also registers telescope's service providers, which a
 Quarkus native image finds only when registered, and the method references a `@Bridge` field's rows and the generated
 `@TelescopeMapper` and `@TelescopeTransformer` beans decode, so every `@Bridge` field runs its generated bridge there. A
-pair with no projection or mapper bean maps through `Telescope.mapperForward`, as on the Spring side, and at startup
-each such body logs at DEBUG, under `io.github.eschizoid.telescope.quarkus.rest`, whether a generated bridge's provider
-is registered for its pair. Quarkus walks a registered type's nested records through its Jandex index, so DTOs in a
-module that carries no index need it indexed, for example with `quarkus.index-dependency`, as any registration does.
+class of the application's own whose method references telescope reads at run time, such as one building a mapper with
+`Telescope.mapper(...)` outside a `@Bridge` field, is the application's to register: list it under
+`lambdaCapturingTypes` in a `META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a
+`types` array, `{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
+`@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which a
+reference in a static initializer does not have. A pair with no projection or mapper bean maps through
+`Telescope.mapperForward`, as on the Spring side, and at startup each such body logs at DEBUG, under
+`io.github.eschizoid.telescope.quarkus.rest`, whether a generated bridge's provider is registered for its pair. Quarkus
+walks a registered type's nested records through its Jandex index, so DTOs in a module that carries no index need it
+indexed, for example with `quarkus.index-dependency`, as any registration does.
 
 With `quarkus-smallrye-openapi` in the application, `/q/openapi` documents each mapped endpoint with the type the client
 sees: the success response with the response's wire type, and the request body with the type it is read as, the
@@ -169,6 +180,8 @@ The module adds these public types:
   setting.
 - `TelescopeResponse`, `TelescopeRequestBody` and `TelescopeRequest`, in `io.github.eschizoid.telescope.quarkus.rest`,
   declare the mapped bodies.
+- `TelescopeModuleCustomizer`, in `io.github.eschizoid.telescope.quarkus.jackson`, names the mappers telescope-jackson's
+  module carries.
 
 The jar includes a pre-built `META-INF/jandex.idx`. Quarkus reads that index to find the producer, so the jar needs no
 `beans.xml` and Quarkus does not warn that the archive has no Jandex index.
@@ -318,19 +331,37 @@ bean even when the Spring annotations are on the classpath as well, for example 
 extensions. A module with both telescope starters is refused until you choose the bean model with
 `-Atelescope.beans=cdi` or `-Atelescope.beans=spring`, and that option overrides the starter in any build.
 
+## Jackson
+
+Quarkus 4 builds its `JsonMapper` on Jackson 3, the Jackson [`telescope-jackson`](../jackson/README.md) is written for.
+With `telescope-jackson` in the application beside the Quarkus Jackson extension, which `quarkus-rest-jackson` brings,
+the extension adds a `TelescopeModule` to that `JsonMapper`, so Jackson reads and writes a domain type in the wire shape
+a mapper converts it from. The module carries only the mappers a `TelescopeModuleCustomizer` bean adds, highest
+`@Priority` first. A `Mapper` bean is not a JSON converter on its own: a mapper between an entity and a DTO would
+otherwise change how every such entity is written.
+
+```java
+@Produces
+@Singleton
+TelescopeModuleCustomizer wireShapes() {
+  return (module) -> module.add(ContactMappers.WIRE);
+}
+```
+
+`TelescopeModule` beans of your own, qualified or not, replace the one the customizers build, and each of them is added.
+Mapped responses and request bodies are unaffected: they map between the types they name, and the module maps only the
+domain types it carries. In a native image, register each wire type for reflection with `@RegisterForReflection`: the
+build registers the types a resource method names, and the wire type is named only by its mapper.
+
 ## What the module does not include
 
 The module has no `telescope.default-write-strategy` setting.
 
-It does not install [`telescope-jackson`](../jackson/README.md)'s `TelescopeModule`: Quarkus 3 ships Jackson 2
-(`com.fasterxml.jackson`), and the module is a Jackson 3 module. The streaming `JsonBinder` needs only Jackson 3's
-`jackson-core`, whose packages do not overlap Jackson 2's, so it runs in a Quarkus application; the order-service demo
-reads its partner import through it.
-
 The tests in this module are unit tests of `TelescopeMapperRegistry`, which is plain Java with no CDI dependency, and
 `@QuarkusComponentTest` classes that run `TelescopeProducer` and the generated beans in an ArC container. The mapped
-bodies are tested in [`tests`](tests/), where each test class boots a Quarkus REST application with `QuarkusUnitTest`:
-one for the return shapes, one for the request bodies and their validation, one for the places a mapper comes from, and
-one for each refusal. The [order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its
-`@QuarkusTest` starts the app and calls its mapped endpoints, and the native-image workflow makes the same calls on the
-app built as a native executable.
+bodies are tested in [`tests`](tests/), where each test class boots a Quarkus REST application with
+`QuarkusExtensionTest`: one for the return shapes, one for the request bodies and their validation, one for the places a
+mapper comes from, one for the Jackson module, and one for each refusal. The
+[order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its `@QuarkusTest` starts the app
+and calls its mapped endpoints, and the native-image workflow makes the same calls on the app built as a native
+executable.

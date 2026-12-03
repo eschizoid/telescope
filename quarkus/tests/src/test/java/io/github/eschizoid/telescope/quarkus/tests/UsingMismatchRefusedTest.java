@@ -7,7 +7,7 @@ import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrder;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.SummaryProjection;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import org.junit.jupiter.api.DisplayName;
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class UsingMismatchRefusedTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest()
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar -> jar.addClasses(Orders.class).addPackage(Order.class.getPackage()))
     .assertException(refusedWith("Orders#place: SummaryProjection maps Order, but the method returns PlaceOrder"));
 

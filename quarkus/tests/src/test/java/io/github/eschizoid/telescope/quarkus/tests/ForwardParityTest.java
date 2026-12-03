@@ -9,7 +9,7 @@ import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.tests.parity.ElsewhereBridgeProvider;
 import io.github.eschizoid.telescope.quarkus.tests.parity.Ticket;
 import io.github.eschizoid.telescope.quarkus.tests.parity.TicketDto;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
@@ -26,7 +26,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ForwardParityTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar
       .addClasses(Tickets.class)
       .addPackage(Ticket.class.getPackage())

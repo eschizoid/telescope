@@ -1,7 +1,8 @@
 # ADR-0016: `telescope-jackson` — Jackson integration via a mapper-backed module and a streaming `JsonBinder`
 
 **Status:** Accepted — grilled 2026-09-07 (two adversarial review passes; 28 findings folded in); sections 1 and 2
-shipped, section 3's `@FromJson` shipped and its generated module not built · **Date:** 2026-09-07 (amended 2026-11-18)
+shipped, section 3's `@FromJson` shipped and its generated module not built · **Date:** 2026-09-07 (amended 2026-11-18
+and 2026-12-03)
 
 ## Context
 
@@ -88,8 +89,12 @@ For each registered `Mapper<Wire, Domain>`:
 entity and a DTO, registered as a converter, would change how every such entity is written and interfere with the mapped
 Spring MVC responses. The Spring Boot starter installs one `TelescopeModule` bean in Spring Boot's `JsonMapper` when
 telescope-jackson and databind 3 are on the classpath, carrying the mappers `TelescopeModuleCustomizer` beans add.
-Quarkus 3 manages Jackson 2 (`com.fasterxml.jackson`) and no Jackson 3 artifact, so the Quarkus extension does not
-install the module; the binder, which needs only Jackson 3's `jackson-core`, runs there unchanged.
+_Amended 2026-12-03:_ the Quarkus extension does the same on Quarkus 4, whose `JsonMapper` is built on Jackson 3. It
+adds one `TelescopeModule` through a `JsonMapperBuilderCustomizer`, carrying the mappers its own
+`TelescopeModuleCustomizer` beans add, highest `@Priority` first, or, where the application declares `TelescopeModule`
+beans, each of those, and the build registers that customizer only when telescope-jackson and the Quarkus Jackson
+extension are both in the application. Quarkus 3 managed Jackson 2, which is why the extension installed no module
+before it moved to Quarkus 4.
 
 ### 2. `JsonBinder<T>` — streaming ingestion
 

@@ -7,7 +7,7 @@ import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.unpaired.CityView;
 import io.github.eschizoid.telescope.quarkus.tests.unpaired.Unrelated;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import org.junit.jupiter.api.DisplayName;
@@ -21,7 +21,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class UnpairedInterfaceRefusedTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest()
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar ->
       jar.addClasses(Cities.class, CityView.class, Unrelated.class).addPackage(Order.class.getPackage())
     )

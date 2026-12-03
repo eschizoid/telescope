@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.fail;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequestBody;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class BindingAnnotationRefusedTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest()
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar -> jar.addClasses(Orders.class).addPackage(Order.class.getPackage()))
     .assertException(refusedWith("Orders#place(customer): remove @HeaderParam; @TelescopeRequestBody reads the body."));
 

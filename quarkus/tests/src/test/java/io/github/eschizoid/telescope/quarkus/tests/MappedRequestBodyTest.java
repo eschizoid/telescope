@@ -9,7 +9,7 @@ import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequestBody;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrder;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
@@ -35,7 +35,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MappedRequestBodyTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest()
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar ->
       jar
         .addClasses(Orders.class)

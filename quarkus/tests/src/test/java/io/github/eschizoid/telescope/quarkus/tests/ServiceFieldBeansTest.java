@@ -13,7 +13,7 @@ import io.github.eschizoid.telescope.quarkus.tests.services.LineChanges;
 import io.github.eschizoid.telescope.quarkus.tests.services.LineView;
 import io.github.eschizoid.telescope.quarkus.tests.services.LineViews;
 import io.github.eschizoid.telescope.quarkus.tests.services.ShopMappers;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
@@ -38,7 +38,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class ServiceFieldBeansTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar
       .addClasses(Lines.class, Intake.class, Catalogs.class)
       .addPackage(ShopMappers.class.getPackage())

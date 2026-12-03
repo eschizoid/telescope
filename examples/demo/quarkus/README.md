@@ -14,7 +14,7 @@ A request's path: `PATCH /orders/SO-1001` JSON → `OrderChanges` → the `Order
 curl -s localhost:8080/orders/SO-1001
 ```
 
-The app is the [order-service demo](../README.md) on Quarkus 3, with Quarkus REST and Jackson, and `telescope-quarkus`
+The app is the [order-service demo](../README.md) on Quarkus 4, with Quarkus REST and Jackson, and `telescope-quarkus`
 on the classpath. It serves the endpoints of the [Spring app](../spring/README.md), and the warehouse's shipping label,
 over the same [`domain`](../domain/) module, and keeps its orders in memory, so the two orders it starts with come back
 on every restart.
@@ -63,9 +63,9 @@ writes them as `@ApplicationScoped` CDI beans, and
 [`OrderResource`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderResource.java) injects them with
 `@Inject`.
 
-The partner's JSON text is read by telescope-jackson's `JsonBinder`, as on Spring. The binder needs only `jackson-core`
-3, so it runs beside the Jackson 2 that Quarkus 3 brings. telescope-jackson's `TelescopeModule` is a Jackson 3 databind
-module, so this app does not install it, and the customer endpoints the Spring app serves through it are not here.
+The partner's JSON text is read by telescope-jackson's `JsonBinder`, as on Spring. The extension installs
+telescope-jackson's `TelescopeModule` in the app's `JsonMapper`, but no customizer hands it a mapper: the customer cards
+the Spring app writes through it exist to hide a lazy Hibernate proxy, and this app keeps its customers in memory.
 
 ### 2. Service
 
@@ -91,8 +91,8 @@ whose point is what it does not load from the database.
 [`OrderApiTest`](src/test/java/io/github/eschizoid/telescope/demo/quarkus/OrderApiTest.java) is a `@QuarkusTest`: it
 starts the app and calls each endpoint over HTTP with REST Assured.
 [`OrderApiIT`](src/native-test/java/io/github/eschizoid/telescope/demo/quarkus/OrderApiIT.java) makes the same calls on
-the app built as a native executable, which needs GraalVM's `native-image`. The shipping label is the call that needs
-the service providers: its mapping is a `@Bridge` field in the warehouse's own package,
+the app built as a native executable, which Quarkus 4 builds with Mandrel's `native-image`. The shipping label is the
+call that needs the service providers: its mapping is a `@Bridge` field in the warehouse's own package,
 [`shop.warehouse`](src/main/java/shop/warehouse/ShippingLabels.java), which the image initializes at run time, as it
 does an application's classes, so the label names its recipient only when the image finds the generated bridge's
 provider; `OrderApiIT` also checks the line the label logs at startup that says the provider is registered. The

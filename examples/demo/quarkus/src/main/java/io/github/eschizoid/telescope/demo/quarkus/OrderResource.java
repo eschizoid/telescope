@@ -1,8 +1,5 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedLine;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
@@ -31,6 +28,9 @@ import java.util.Map;
 import org.jboss.resteasy.reactive.RestResponse;
 import shop.warehouse.ShippingLabel;
 import shop.warehouse.ShippingLabels;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The order API, version 1. Most methods return the entity the desk gave them, and {@link
@@ -131,7 +131,7 @@ public class OrderResource {
   private Map<String, Object> payload(final String body) {
     try {
       return json.readValue(body, new TypeReference<>() {});
-    } catch (final JsonProcessingException notJson) {
+    } catch (final JacksonException notJson) {
       return Map.of();
     }
   }

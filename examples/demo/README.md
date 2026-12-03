@@ -18,7 +18,7 @@ The service runs three ways over the same code:
 | ------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------- |
 | [`domain`](domain/)            | the entities, the DTOs, the business rules and the service's mappers           | (a library)                                   |
 | [`spring`](spring/README.md)   | the REST API on Spring Boot 4, with JPA over H2, through the Spring starter    | `./gradlew :examples:demo:spring:bootRun`     |
-| [`quarkus`](quarkus/README.md) | the same REST API on Quarkus 3, with the generated CDI beans, orders in memory | `./gradlew :examples:demo:quarkus:quarkusDev` |
+| [`quarkus`](quarkus/README.md) | the same REST API on Quarkus 4, with the generated CDI beans, orders in memory | `./gradlew :examples:demo:quarkus:quarkusDev` |
 | [`native`](native/README.md)   | the service as one command, built as a GraalVM native image; the CI gate       | `./gradlew :examples:demo:native:nativeRun`   |
 
 Then try it:

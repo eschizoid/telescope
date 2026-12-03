@@ -91,9 +91,10 @@ jpa/                   telescope-jpa — container-copy policy and proxy resolve
 jackson/               telescope-jackson — streaming JsonBinder over jackson-core, and TelescopeModule (mappers as Jackson 3 converters)
 codegen/               @Focus / @BeanFocus / @Bridge / @FromMap / @FromJson processors
 lombok/                telescope-lombok — navigators for @Data/@Value/@Builder
-quarkus/               telescope-quarkus — Quarkus 3 extension runtime: TelescopeMapperRegistry, mapped Quarkus REST bodies
+quarkus/               telescope-quarkus — Quarkus 4 extension runtime: TelescopeMapperRegistry, mapped Quarkus REST bodies
 quarkus/deployment/    telescope-quarkus-deployment — the extension's build steps
-quarkus/tests/         QuarkusUnitTest applications for the extension (not published)
+quarkus/tests/         QuarkusExtensionTest applications for the extension, without telescope-jackson (not published)
+quarkus/jackson-tests/ QuarkusExtensionTest applications that hold telescope-jackson beside the extension (not published)
 spring-boot-starter/   telescope-spring-boot-starter — Spring Boot 4 auto-config + TelescopeMapperRegistry
 benchmarks/            JMH benchmarks (reflective vs codegen vs hand-written)
 examples/              the order-service demo (shared domain, Spring, Quarkus, native image) and the MapStruct comparison
@@ -575,7 +576,19 @@ and `telescope-quarkus-deployment` holds its `@BuildStep`s, which the runtime ja
 `META-INF/quarkus-extension.properties` names. The registry needs no build step; the mapped REST bodies below do. Inside
 this build the Quarkus application plugin finds the deployment project through a `quarkusExtension` extension
 `quarkus/build.gradle.kts` declares itself, with the getters the plugin reads, because the Quarkus extension plugin
-cannot be stored in the configuration cache. The descriptor is written by a task of the same file into the jar only.
+cannot be stored in the configuration cache. The descriptor is written by a task of the same file into the jar only. The
+extension supports Quarkus 4 only. A method reference written in a static initializer, as a `@Bridge` field's rows are,
+has no declaring method Quarkus's `LambdaReflectionBuildItem` can name, so `TelescopeProcessor` writes the classes whose
+method references telescope decodes as the `lambdaCapturingTypes` of a generated `serialization-config.json`, which
+native-image registers whole.
+
+**Quarkus only: Jackson.** With telescope-jackson and the Quarkus Jackson extension in the application, the deployment
+registers `TelescopeJsonMapperCustomizer`, a `JsonMapperBuilderCustomizer` in the unexported `quarkus.jackson.runtime`
+package that adds a `TelescopeModule` carrying the mappers the `TelescopeModuleCustomizer` beans add (ArC's `@All`,
+highest `@Priority` first), or each `TelescopeModule` bean the application declares, of any qualifier. The class has no
+bean-defining annotation, so discovery never loads it in an application without Jackson. Its tests live in
+`:telescope-quarkus-jackson-tests`, apart from `:telescope-quarkus-tests`, whose applications hold no telescope-jackson
+and so run the build without the customizer.
 
 **Quarkus only: mapped REST bodies (ADR-0025).** Package `io.github.eschizoid.telescope.quarkus.rest`:
 `@TelescopeResponse` (a JAX-RS `@NameBinding` on a resource method), `@TelescopeRequestBody` and `TelescopeRequest`,
@@ -682,7 +695,7 @@ without Spring Data and springdoc, and `moduleSmokeFullRun` with both, which loa
 serves a `Page`. Both register the configuration classes the jar's auto-configuration imports list, read through Spring
 Boot's `ImportCandidates`. They are what catch a `@Bean` method or a configuration class Spring cannot reach because the
 package is exported but not opened. Keep the configuration classes, their constructors, their nested `@Configuration`
-classes and their bean methods public. The Quarkus REST bodies are covered by `QuarkusUnitTest` applications in
+classes and their bean methods public. The Quarkus REST bodies are covered by `QuarkusExtensionTest` applications in
 `:telescope-quarkus-tests`, a module that applies the Quarkus application plugin because the harness boots from the
 application model it writes: one per return shape and request form, one per lookup route, and one per refusal. SmallRye
 OpenAPI is on that module's class path, so each of them builds its document too, and two read `/q/openapi`; the demo
@@ -956,7 +969,7 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     Jackson 3.x module: mappers registered as Jackson converters through a `TelescopeModule`, which carries only the
     mappers it is given and which the Spring Boot starter installs; a streaming `JsonBinder` over `jackson-core`; and
     `@FromJson`, whose processor in telescope-codegen writes a reflection-free binder that reads through the runtime
-    binder's own `JsonReads`. Quarkus 3 ships Jackson 2, so its extension does not install the module.
+    binder's own `JsonReads`. Amended: the Quarkus extension installs the module on Quarkus 4, which ships Jackson 3.
 17. **0017 — `telescope-jpa`.** (Accepted, amended 2026-11-12, 2026-11-19 and 2026-11-26; decisions 1, 3 and 4 shipped.)
     Persistence-aware container copies through a `ContainerCopy` SPI (an unloaded lazy collection is shared, not
     loaded), proxy unwrapping moved out of core into a `ProxyResolver`, and starters that carry the module, inactive
@@ -1076,5 +1089,12 @@ Each of these is a property of the platform or of this codebase that reads the o
   every `io.github.eschizoid.telescope` package at build time, telescope-jackson's included, and Jackson's classes are
   initialized at run time, so a `JsonFactory` or `TypeFactory` held in a static field fails the native build. Create
   them on first use. `BuildTimeHeapTest` walks the module's static fields and a built binder for one.
+- **Inside this build a Quarkus test application loads a local project above the extension's class loader.** A project
+  dependency is reloadable, so it lands in the application's class loader while the extension and Jackson land in the
+  one beneath it, and an extension class that names a type of that project resolves a second copy from the system class
+  path. `:telescope-quarkus-jackson-tests` and the demo, which hold telescope-jackson as a project, set
+  `quarkus.test.flat-class-path` so the two load together. The flag is an artefact of local project dependencies inside
+  this build: an application that takes telescope-jackson as a jar loads it beside Jackson with no flag. Dev mode makes
+  the same split and has no such flag, so the demo's `quarkusDev` hits it on `:jackson`.
 - **Spotless for Java runs google-java-format first and prettier last.** Running only one of them leaves violations the
   other would have caught.

@@ -12,7 +12,7 @@ import io.github.eschizoid.telescope.quarkus.tests.fixtures.OrderDto;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Receipt;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Summary;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.SummaryProjection;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -34,7 +34,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MapperLookupTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar.addClasses(Orders.class).addPackage(Order.class.getPackage())
   );
 

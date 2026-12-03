@@ -50,8 +50,30 @@ val imageTest by tasks.registering(Test::class) {
     systemProperty("org.graalvm.nativeimage.imagecode", "runtime")
 }
 
+// The oldest Jackson 3 the module runs on: the release the Quarkus platform BOM telescope-quarkus
+// builds against pins, which an application on that platform gets. The module compiles against
+// libs.jackson; this task runs the same suite with every tools.jackson.core artifact at this
+// version, and JacksonVersionTest checks that it does.
+val oldestJackson = "3.1.8"
+
+val oldestJacksonRuntimeClasspath: Configuration by configurations.creating {
+    extendsFrom(configurations["testRuntimeClasspath"])
+    isCanBeConsumed = false
+    resolutionStrategy.eachDependency {
+        if (requested.group == "tools.jackson.core") useVersion(oldestJackson)
+    }
+}
+
+val oldestJacksonTest by tasks.registering(Test::class) {
+    description = "Runs the test suite on the oldest Jackson 3 the module supports."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].output + sourceSets["main"].output + oldestJacksonRuntimeClasspath
+    systemProperty("telescope.jackson.expected-version", oldestJackson)
+}
+
 tasks.named("check") {
-    dependsOn(imageTest)
+    dependsOn(imageTest, oldestJacksonTest)
 }
 
 tasks.jacocoTestReport {
