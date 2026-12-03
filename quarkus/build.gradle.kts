@@ -40,8 +40,10 @@ java {
     withJavadocJar()
 }
 
+val javaRelease = 21
+
 tasks.withType<JavaCompile>().configureEach {
-    options.release = 21
+    options.release = javaRelease
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-options", "-parameters"))
 }
@@ -90,6 +92,16 @@ val extensionDescriptor by tasks.registering {
 tasks.jar {
     dependsOn(extensionDescriptor)
     from(extensionDescriptorDir)
+}
+
+// Dev mode's Dev UI reads each extension's coordinates from the artifact key of its
+// META-INF/quarkus-extension.yaml, and logs an error for a descriptor without one.
+tasks.processResources {
+    val artifact = "io.github.eschizoid:telescope-quarkus:${project.version}"
+    inputs.property("artifact", artifact)
+    filesMatching("META-INF/quarkus-extension.yaml") {
+        filter { line -> line.replace("\${artifact}", artifact) }
+    }
 }
 
 // Telescope-quarkus is also consumable as a JPMS module via Automatic-Module-Name for downstream
@@ -280,3 +292,33 @@ dependencies {
 }
 
 tasks.named("check") { dependsOn(tasks.named("compileConsumerJava")) }
+
+// In dev and test mode Quarkus loads a reloadable dependency in a child of the class loader that
+// holds the extension, so the extension's classes cannot see it. Its Gradle plugin marks a local
+// project reloadable unless the first path from the application to it runs through an extension, so
+// inside this build an application reaches every telescope project through this extension first:
+// it declares the extension before any other dependency, and one that holds telescope-jackson takes
+// the extension through this variant, which carries telescope-jackson beneath it. Published jars are
+// never reloadable, so a consumer of the published artifacts needs neither, and the variant is not
+// published.
+val withJackson = configurations.dependencyScope("withJackson")
+
+configurations.consumable("jacksonRuntimeElements") {
+    extendsFrom(configurations.implementation.get(), configurations.runtimeOnly.get(), withJackson.get())
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
+        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, javaRelease)
+    }
+    outgoing {
+        capability("io.github.eschizoid:telescope-quarkus-with-jackson:${project.version}")
+        artifact(tasks.jar)
+    }
+}
+
+dependencies {
+    "withJackson"(project(":jackson"))
+}
