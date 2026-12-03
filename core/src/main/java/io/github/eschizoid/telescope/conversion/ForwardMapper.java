@@ -52,6 +52,9 @@ public class ForwardMapper<A, B> {
   // then specialise.
   private final boolean generated;
 
+  // The services the mapper's rows call, or null where they call none.
+  private final ServiceNeeds services;
+
   private static boolean traced(final List<OpticNode> trail) {
     for (final var node : trail) if (!(node instanceof OpticNode.Declared)) return true;
     return false;
@@ -88,6 +91,7 @@ public class ForwardMapper<A, B> {
     final boolean generated
   ) {
     this.generated = generated;
+    this.services = null;
     this.forward = forward;
     this.sourceClass = sourceClass;
     this.targetClass = targetClass;
@@ -127,6 +131,81 @@ public class ForwardMapper<A, B> {
     this.traced = built.traced;
     this.logger = built.logger;
     this.generated = true;
+    this.services = built.services;
+  }
+
+  /** {@code from}, holding {@code services}. */
+  private ForwardMapper(final ForwardMapper<A, B> from, final ServiceNeeds services) {
+    this.forward = from.forward;
+    this.sourceClass = from.sourceClass;
+    this.targetClass = from.targetClass;
+    this.explainTrail = from.explainTrail;
+    this.traced = from.traced;
+    this.logger = from.logger;
+    this.generated = from.generated;
+    this.services = services;
+  }
+
+  /**
+   * <b>Module-internal seam — NOT public API.</b> {@code mapper}, holding {@code services}, the
+   * services its rows call.
+   */
+  public static <A, B> ForwardMapper<A, B> withServiceNeeds(
+    final ForwardMapper<A, B> mapper,
+    final ServiceNeeds services
+  ) {
+    return new ForwardMapper<>(mapper, services);
+  }
+
+  /** The services this mapper's rows call, or null where they call none. */
+  final ServiceNeeds serviceNeeds() {
+    return services;
+  }
+
+  /** The classes of service this mapper's rows call, as {@link Mapper#services()} lists them. */
+  public final List<Class<?>> services() {
+    return services == null ? List.of() : services.classes();
+  }
+
+  /**
+   * A copy of this mapper bound to {@code services}, as {@link Mapper#with(Object...)} binds one.
+   *
+   * @throws IllegalArgumentException naming what is wrong, for a null, a value no service accepts,
+   *     two values for one service, or a service not given
+   */
+  @SuppressWarnings("unchecked")
+  public final ForwardMapper<A, B> with(final Object... services) {
+    if (this.services == null) {
+      ServiceNeeds.refuseAny(
+        "ForwardMapper<" + sourceClass.getSimpleName() + ", " + targetClass.getSimpleName() + ">",
+        services
+      );
+      return this;
+    }
+    return (ForwardMapper<A, B>) this.services.bind(this, services);
+  }
+
+  /**
+   * {@code built}, which {@code again} makes from this mapper, holding this mapper's services as
+   * {@link ServiceNeeds#rebuilt} carries them.
+   */
+  @SuppressWarnings("unchecked")
+  private <C, D> ForwardMapper<C, D> carrying(
+    final ForwardMapper<C, D> built,
+    final Function<ForwardMapper<A, B>, ForwardMapper<C, D>> again
+  ) {
+    return services == null
+      ? built
+      : new ForwardMapper<>(built, services.rebuilt(this, m -> again.apply((ForwardMapper<A, B>) m)));
+  }
+
+  /**
+   * Refuses a call while the mapper's rows call a service and it is bound to none.
+   *
+   * @throws IllegalStateException naming the first row that calls one
+   */
+  private void requireBound() {
+    if (services != null) services.requireBound(this);
   }
 
   /**
@@ -186,7 +265,7 @@ public class ForwardMapper<A, B> {
    * @return the structure of this mapper's conversion; never null
    */
   public final OpticReport explain() {
-    return new OpticReport(explainTrail);
+    return new OpticReport(ServiceNeeds.withNested(explainTrail, services));
   }
 
   /**
@@ -203,6 +282,7 @@ public class ForwardMapper<A, B> {
 
   /** Forward conversion {@code A → B}. */
   public B forward(final A a) {
+    requireBound();
     // Null in, null out — matches Mapper.forward's contract and MapStruct's generated null guard.
     if (a == null) return null;
     final B result = forward.get(a);
@@ -238,7 +318,32 @@ public class ForwardMapper<A, B> {
     final Getter<A, C> composed = forward.then(next.forward);
     // No field trail: the A→C projection routes through the intermediate B, so there is no single
     // flat A→C field table to surface. explain() is intentionally empty on a then-composed mapper.
-    return new ForwardMapper<>(composed, sourceClass, next.targetClass);
+    final var plain = new ForwardMapper<>(composed, sourceClass, next.targetClass);
+    final var mine = services == null || services.isBound() ? null : services;
+    final var theirs = next.services == null || next.services.isBound() ? null : next.services;
+    if (mine == null && theirs == null) return plain;
+    // A side bound already satisfies its own rows; the composition needs what an unbound side
+    // calls.
+    final var type = "ForwardMapper<" + sourceClass.getSimpleName() + ", " + next.targetClass.getSimpleName() + ">";
+    return new ForwardMapper<>(
+      plain,
+      ServiceNeeds.unbound(
+        () -> ServiceNeeds.joined(List.of(), List.of(this, next)),
+        held -> type,
+        type,
+        binding -> {
+          final var first = ServiceNeeds.bindFrom(this, mine, binding.services());
+          final var second = ServiceNeeds.bindFrom(next, theirs, binding.services());
+          return new ForwardMapper<>(composedOf(first, second), binding.needs());
+        }
+      )
+    );
+  }
+
+  /** {@code first} then {@code second}, two forward mappers whose types meet. */
+  @SuppressWarnings("unchecked")
+  private static ForwardMapper<Object, Object> composedOf(final Object first, final Object second) {
+    return ((ForwardMapper<Object, Object>) first).then((ForwardMapper<Object, Object>) second);
   }
 
   /**
@@ -254,7 +359,9 @@ public class ForwardMapper<A, B> {
     final Getter<A, A> pre = hook::apply;
     // A pre-forward value hook doesn't change which field maps to which — keep the field trail so
     // explain() / trace() stay populated after composition.
-    return new ForwardMapper<>(pre.then(forward), sourceClass, targetClass, explainTrail);
+    return carrying(new ForwardMapper<>(pre.then(forward), sourceClass, targetClass, explainTrail), m ->
+      m.beforeForward(hook)
+    );
   }
 
   /**
@@ -267,7 +374,9 @@ public class ForwardMapper<A, B> {
   public final ForwardMapper<A, B> afterForward(final Function<? super B, ? extends B> hook) {
     final Getter<B, B> post = hook::apply;
     // A post-forward value hook doesn't change the field mapping — keep the field trail.
-    return new ForwardMapper<>(forward.then(post), sourceClass, targetClass, explainTrail);
+    return carrying(new ForwardMapper<>(forward.then(post), sourceClass, targetClass, explainTrail), m ->
+      m.afterForward(hook)
+    );
   }
 
   /**
@@ -285,7 +394,7 @@ public class ForwardMapper<A, B> {
     final Getter<A, B> prior = forward;
     final Getter<A, B> wrapped = a -> hook.apply(a, prior.get(a));
     // A source-aware post hook still doesn't change the field mapping — keep the field trail.
-    return new ForwardMapper<>(wrapped, sourceClass, targetClass, explainTrail);
+    return carrying(new ForwardMapper<>(wrapped, sourceClass, targetClass, explainTrail), m -> m.afterForward(hook));
   }
 
   /**
@@ -300,19 +409,28 @@ public class ForwardMapper<A, B> {
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   public final ForwardMapper<List<A>, List<B>> liftList() {
-    return new ForwardMapper<>(Getter.liftList(forward), (Class) List.class, (Class) List.class);
+    return carrying(
+      new ForwardMapper<>(Getter.liftList(forward), (Class) List.class, (Class) List.class),
+      ForwardMapper::liftList
+    );
   }
 
   /** Same as {@link #liftList()} but produces a {@code ForwardMapper<Set<A>, Set<B>>}. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   public final ForwardMapper<Set<A>, Set<B>> liftSet() {
-    return new ForwardMapper<>(Getter.liftSet(forward), (Class) Set.class, (Class) Set.class);
+    return carrying(
+      new ForwardMapper<>(Getter.liftSet(forward), (Class) Set.class, (Class) Set.class),
+      ForwardMapper::liftSet
+    );
   }
 
   /** Same as {@link #liftList()} but produces a {@code ForwardMapper<Optional<A>, Optional<B>>}. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   public final ForwardMapper<Optional<A>, Optional<B>> liftOptional() {
-    return new ForwardMapper<>(Getter.liftOptional(forward), (Class) Optional.class, (Class) Optional.class);
+    return carrying(
+      new ForwardMapper<>(Getter.liftOptional(forward), (Class) Optional.class, (Class) Optional.class),
+      ForwardMapper::liftOptional
+    );
   }
 
   /**
@@ -321,7 +439,10 @@ public class ForwardMapper<A, B> {
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   public final <K> ForwardMapper<Map<K, A>, Map<K, B>> liftMapValues() {
-    return new ForwardMapper<>(Getter.liftMapValues(forward), (Class) Map.class, (Class) Map.class);
+    return carrying(
+      new ForwardMapper<>(Getter.liftMapValues(forward), (Class) Map.class, (Class) Map.class),
+      ForwardMapper::<K>liftMapValues
+    );
   }
 
   /** The mapper's source class. */
