@@ -30,7 +30,7 @@ import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.AdditionalIndexedClassesBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
-import io.quarkus.deployment.builditem.nativeimage.LambdaCapturingTypeBuildItem;
+import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
@@ -40,11 +40,13 @@ import io.quarkus.resteasy.reactive.spi.MessageBodyReaderBuildItem;
 import jakarta.inject.Singleton;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.RuntimeType;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
@@ -57,7 +59,9 @@ import org.jboss.jandex.Type;
  * generated bridges; and they find every mapped request and response body of Quarkus REST in the
  * application's index, refuse a misconfigured one with the method named, register the response
  * filter and the body reader for them, register every type a body is read or written as for
- * reflection, and record the bodies for the runtime, which resolves their mappers at startup.
+ * reflection, and record the bodies for the runtime, which resolves their mappers at startup. In an
+ * application holding telescope-jackson and the Quarkus Jackson extension, they also install
+ * telescope-jackson's module in the {@code JsonMapper} Quarkus builds.
  */
 class TelescopeProcessor {
 
@@ -75,6 +79,16 @@ class TelescopeProcessor {
     ProxyResolver.class.getName(),
     "io.github.eschizoid.telescope.internal.ProxyClasses"
   );
+  // native-image reads every metadata file under META-INF/native-image on the class path, and
+  // nothing else reads this one, so a JVM application carries it unread.
+  private static final String LAMBDA_CAPTURING_TYPES =
+    "META-INF/native-image/io.github.eschizoid/telescope-quarkus/serialization-config.json";
+  private static final String DESERIALIZE_LAMBDA = "$deserializeLambda$";
+  // Named rather than loaded, because an application without telescope-jackson or the Quarkus
+  // Jackson extension cannot load them.
+  private static final String TELESCOPE_MODULE = "io.github.eschizoid.telescope.jackson.TelescopeModule";
+  private static final String JSON_MAPPER_CUSTOMIZER =
+    "io.github.eschizoid.telescope.quarkus.jackson.runtime.TelescopeJsonMapperCustomizer";
 
   @BuildStep
   FeatureBuildItem feature() {
@@ -95,7 +109,7 @@ class TelescopeProcessor {
   @BuildStep
   void serviceProviders(
     final BuildProducer<ServiceProviderBuildItem> services,
-    final BuildProducer<LambdaCapturingTypeBuildItem> lambdas
+    final BuildProducer<LambdaCapturingClassBuildItem> lambdas
   ) {
     for (final var service : SERVICES) {
       final var found = ServiceProviderBuildItem.allProvidersFromClassPath(service);
@@ -105,25 +119,29 @@ class TelescopeProcessor {
       // method references the rows hold, which needs the declaring class's lambdas serializable.
       if (service.equals(BridgeProvider.class.getName())) for (final var provider : found.providers()) {
         final var declaring = declaringType(provider);
-        if (declaring != null) lambdas.produce(new LambdaCapturingTypeBuildItem(declaring));
+        if (declaring != null) lambdas.produce(new LambdaCapturingClassBuildItem(declaring));
       }
     }
   }
 
   // A projection's translate rows and a transformation's path are method references decoded at run
   // time; each is written in the interface the application declares, or in a class implementing it.
+  // javac gives a class that writes a serializable lambda a $deserializeLambda$ method, so a class
+  // without one, such as a generated bean that only calls its interface, has nothing to register.
   @BuildStep
   void generatedBeanLambdas(
     final CombinedIndexBuildItem index,
-    final BuildProducer<LambdaCapturingTypeBuildItem> lambdas
+    final BuildProducer<LambdaCapturingClassBuildItem> lambdas
   ) {
     final var types = new LinkedHashSet<String>();
     for (final var contract : List.of(TelescopeProjection.class, TelescopeTransformation.class)) {
       final var name = DotName.createSimple(contract);
-      for (final var face : index.getIndex().getAllKnownSubinterfaces(name)) types.add(face.name().toString());
-      for (final var type : index.getIndex().getAllKnownImplementations(name)) types.add(type.name().toString());
+      for (final var face : index.getIndex().getAllKnownSubinterfaces(name))
+        if (face.firstMethod(DESERIALIZE_LAMBDA) != null) types.add(face.name().toString());
+      for (final var type : index.getIndex().getAllKnownImplementations(name))
+        if (type.firstMethod(DESERIALIZE_LAMBDA) != null) types.add(type.name().toString());
     }
-    for (final var type : types) lambdas.produce(new LambdaCapturingTypeBuildItem(type));
+    for (final var type : types) lambdas.produce(new LambdaCapturingClassBuildItem(type));
   }
 
   /**
@@ -269,6 +287,48 @@ class TelescopeProcessor {
           )
         );
     recorder.install(endpoints);
+  }
+
+  // A lambda written in a static initializer has no declaring method a lambda descriptor can name,
+  // and a @Bridge field's rows are written in one, so each class is registered whole, as a lambda
+  // capturing type, which registers the lambdas of every method and initializer it declares.
+  // native-image reads a serialization file of this form only when it holds both a types and a
+  // lambdaCapturingTypes array.
+  @BuildStep
+  void lambdaCapturingTypes(
+    final List<LambdaCapturingClassBuildItem> classes,
+    final BuildProducer<GeneratedResourceBuildItem> resources
+  ) {
+    if (classes.isEmpty()) return;
+    final var names = new TreeSet<String>();
+    for (final var type : classes) names.add(type.className());
+    final var json = new StringBuilder("{\n  \"types\": [],\n  \"lambdaCapturingTypes\": [");
+    var first = true;
+    for (final var name : names) {
+      json.append(first ? "\n" : ",\n").append("    { \"name\": \"").append(name).append("\" }");
+      first = false;
+    }
+    json.append("\n  ]\n}\n");
+    resources.produce(
+      new GeneratedResourceBuildItem(LAMBDA_CAPTURING_TYPES, json.toString().getBytes(StandardCharsets.UTF_8))
+    );
+  }
+
+  // telescope-jackson's module goes into the JsonMapper the Quarkus Jackson extension builds, in an
+  // application that holds both; the customizer is not a discovered bean, since its class links
+  // against them.
+  @BuildStep
+  void jacksonModule(final Capabilities capabilities, final BuildProducer<AdditionalBeanBuildItem> beans) {
+    if (!capabilities.isPresent(Capability.JACKSON)) return;
+    final var loader = Thread.currentThread().getContextClassLoader();
+    if (loader.getResource(TELESCOPE_MODULE.replace('.', '/') + ".class") == null) return;
+    beans.produce(
+      AdditionalBeanBuildItem.builder()
+        .addBeanClass(JSON_MAPPER_CUSTOMIZER)
+        .setDefaultScope(BuiltinScope.SINGLETON.getName())
+        .setUnremovable()
+        .build()
+    );
   }
 
   // The generated bridge holders of each pair a body maps without a projection. The forward

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.quarkus.tests.openapi.cycle.a.Firsts;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.cycle.x.Knots;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,7 +19,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MappedOpenApiCycleTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar.addPackage(Knots.class.getPackage()).addPackage(Firsts.class.getPackage())
   );
 

@@ -15,7 +15,7 @@ import io.github.eschizoid.telescope.quarkus.tests.unpaired.Seal;
 import io.github.eschizoid.telescope.quarkus.tests.unpaired.Stamp;
 import io.github.eschizoid.telescope.quarkus.tests.unpaired.Unrelated;
 import io.github.eschizoid.telescope.quarkus.tests.unpaired.elsewhere.BadgeBridgeProvider;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -36,7 +36,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class PartialPairTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar
       .addClasses(Orders.class, BadgeBridgeProvider.class)
       .addPackage(Unrelated.class.getPackage())

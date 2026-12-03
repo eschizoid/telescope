@@ -53,7 +53,9 @@ the identical LMF call sites through the public `Telescope.of(...).field(...).re
 CI wiring: `.github/workflows/native-image.yaml` installs GraalVM via `graalvm/setup-graalvm`, then runs
 `:examples:demo:native:nativeRun`. The job fails if the binary exits non-zero. It runs on `workflow_dispatch`, on pushes
 to `main` that touch the demo or the substrate modules, and weekly (to catch a GraalVM-version regression on its own
-cadence). Native builds are minutes-long, so it deliberately does **not** gate every PR.
+cadence). Native builds are minutes-long, so it deliberately does **not** gate every PR. The same workflow builds the
+Quarkus order service as a native executable on Mandrel. That is a Quarkus 4 requirement, not telescope's: Quarkus
+4.0.1's native feature needs a builder method Mandrel 25.0.5.1 has and Oracle GraalVM 25.0.4 lacks.
 
 ## Two walls, and how each falls
 
@@ -272,6 +274,10 @@ service beans from removal; the native demo, which has no container, binds its e
      `classNames` for types you can't reference). Quarkus emits the config during the native build. The
      `telescope-quarkus` extension registers telescope's own needs itself: its service providers, the method references
      of `@Bridge` field rows and of the generated beans, and the types its mapped REST bodies are read and written as.
+     Any other class whose method references telescope reads goes in a `serialization-config.json` of the application's
+     own, under `lambdaCapturingTypes` beside a `types` array: Quarkus 4 refuses
+     `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which
+     a reference in a static initializer does not have.
    - **Spring Boot (AOT)**: `@RegisterReflectionForBinding(User.class)` on a `@Configuration` class, or a
      `RuntimeHintsRegistrar` that loops your model package and calls `hints.reflection().registerType(...)` per type.
      Spring's AOT engine writes the config during `bootBuildImage`.

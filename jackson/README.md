@@ -265,10 +265,11 @@ maps only the domain types it carries.
 
 ## Quarkus
 
-Quarkus 3 ships Jackson 2 (`com.fasterxml.jackson`), and `TelescopeModule` is a Jackson 3 module, so the Quarkus
-extension does not install it. `JsonBinder` needs only Jackson 3's `jackson-core`, whose packages do not overlap Jackson
-2's, so it runs in a Quarkus application as it does anywhere; the order-service demo reads its partner import through it
-on Quarkus.
+Quarkus 4 builds its `JsonMapper` on Jackson 3, and the Quarkus extension installs a `TelescopeModule` in it the same
+way, carrying the mappers `TelescopeModuleCustomizer` beans add, highest `@Priority` first; the
+[Quarkus guide](../quarkus/README.md#jackson) has the details. `JsonBinder` runs in a Quarkus application as it does
+anywhere; the order-service demo reads its partner import through it on Quarkus. The module is built against Jackson
+3.3.0, and the build runs its whole suite on 3.1.8 too, the release the Quarkus 4.0.1 platform pins.
 
 ## Native image
 

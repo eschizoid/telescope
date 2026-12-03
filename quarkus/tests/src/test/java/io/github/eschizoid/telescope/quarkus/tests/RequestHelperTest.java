@@ -7,7 +7,7 @@ import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequest;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrder;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -30,7 +30,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class RequestHelperTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar.addClasses(Orders.class, Audit.class).addPackage(Order.class.getPackage())
   );
 

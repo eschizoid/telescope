@@ -8,7 +8,7 @@ import io.github.eschizoid.telescope.quarkus.tests.openapi.Consignment;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.a.LineDto;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.b.MappedResource;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.other.ElsewhereResource;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import java.util.Map;
@@ -25,7 +25,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MappedOpenApiNamesTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar
       .addPackage(Order.class.getPackage())
       .addPackage(Consignment.class.getPackage())

@@ -2,12 +2,12 @@ package io.github.eschizoid.telescope.demo.quarkus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.quarkus.test.common.TestLog;
 import io.quarkus.test.junit.QuarkusIntegrationTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +24,10 @@ import org.junit.jupiter.api.Test;
 @TestProfile(OrderApiIT.MappedBodyLog.class)
 class OrderApiIT extends OrderApiTest {
 
+  // The launcher writes each run's log to a directory of its own and fills a field of this type
+  // with it.
+  TestLog log;
+
   /** Logs how each mapped body maps, to the log file the test launcher sets. */
   public static class MappedBodyLog implements QuarkusTestProfile {
 
@@ -36,7 +40,7 @@ class OrderApiIT extends OrderApiTest {
   @Test
   @DisplayName("the label's pair, declared by a @Bridge field initialized at run time, has its provider registered")
   void theWarehouseBridgeProviderIsRegistered() throws IOException {
-    assertThat(Files.readString(Path.of("build", "quarkus.log"))).contains(
+    assertThat(Files.readString(log.getLogFilePath())).contains(
       "OrderResource#label maps Order -> ShippingLabel through Telescope.mapperForward, with a generated bridge's" +
         " provider registered for the pair"
     );

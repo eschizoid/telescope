@@ -14,7 +14,7 @@ import io.github.eschizoid.telescope.quarkus.tests.fixtures.SummaryProjection;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.Custom;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.Shipment;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.ShipmentDto;
-import io.quarkus.test.QuarkusUnitTest;
+import io.quarkus.test.QuarkusExtensionTest;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import io.smallrye.mutiny.Uni;
@@ -46,7 +46,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 class MappedOpenApiTest {
 
   @RegisterExtension
-  static final QuarkusUnitTest APP = new QuarkusUnitTest().withApplicationRoot(jar ->
+  static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar
       .addClasses(
         Orders.class,

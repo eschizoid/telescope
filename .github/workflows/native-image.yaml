@@ -89,11 +89,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up GraalVM (native-image)
+      # Mandrel, a Quarkus 4 requirement rather than telescope's: Quarkus 4.0.1's native feature
+      # needs a builder method Mandrel 25.0.5.1 has and Oracle GraalVM 25.0.4 lacks.
+      - name: Set up Mandrel (native-image)
         uses: graalvm/setup-graalvm@v1
         with:
           java-version: "25"
-          distribution: graalvm
+          distribution: mandrel
           github-token: ${{ secrets.GITHUB_TOKEN }}
           native-image-job-reports: "true"
 

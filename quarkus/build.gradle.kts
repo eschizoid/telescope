@@ -150,10 +150,11 @@ tasks.jacocoTestReport {
     // jacocoTestReport classpath input. Gradle's strict task validation refuses to assume the
     // order — declare it explicitly.
     mustRunAfter(jandex)
-    // The mapped REST bodies run inside the Quarkus applications :telescope-quarkus-tests boots, so
-    // that module's test execution data counts toward this module's classes too.
-    dependsOn(":telescope-quarkus-tests:test")
-    executionData(file("tests/build/jacoco/test.exec"))
+    // The mapped REST bodies and the Jackson customizer run inside the Quarkus applications
+    // :telescope-quarkus-tests and :telescope-quarkus-jackson-tests boot, so those modules' test
+    // execution data counts toward this module's classes too.
+    dependsOn(":telescope-quarkus-tests:test", ":telescope-quarkus-jackson-tests:test")
+    executionData(file("tests/build/jacoco/test.exec"), file("jackson-tests/build/jacoco/test.exec"))
     // TelescopeMapperProcessor lives in :codegen, and only this module's tests compile and run the
     // CDI beans it writes against the real CDI and ArC APIs. A report covers only the classes it
     // lists, so it is listed here too, and the lines these tests execute count toward it beside the
@@ -181,7 +182,7 @@ tasks.withType<Javadoc>().configureEach {
     }
 }
 
-val quarkusVersion = "3.40.1.2"
+val quarkusVersion = "4.0.1"
 
 dependencies {
     api(project(":core"))
@@ -195,6 +196,10 @@ dependencies {
     // only in one that uses Hibernate Validator.
     compileOnly("io.quarkus:quarkus-rest")
     compileOnly("io.quarkus:quarkus-hibernate-validator")
+    // The Jackson module: installed only in an application that holds telescope-jackson and the
+    // Quarkus Jackson extension.
+    compileOnly(project(":jackson"))
+    compileOnly("io.quarkus:quarkus-jackson")
 
     testImplementation(platform(libs.junitBom))
     testImplementation(libs.junitJupiter)

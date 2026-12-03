@@ -103,7 +103,10 @@ public final class LambdaIntrospection {
 
   // Inside a native image a method reference reads as one only when the class that wrote it is
   // registered for lambda serialization; without it the reference has no writeReplace, as a value
-  // that is not a method reference has none.
+  // that is not a method reference has none. A lambdaCapturingTypes entry registers every reference
+  // the class writes, those in its static initializer included; native-image reads that form of
+  // serialization-config.json only with a types array beside it. A lambda descriptor, such as
+  // Quarkus's @LambdaDescriptor, names one declaring method, which an initializer is not.
   static String unreadable(final Serializable lambda) {
     if (!NativeImage.IN_IMAGE) return "Expected a method reference to a record component / bean property accessor";
     final var name = lambda.getClass().getName();
@@ -114,10 +117,11 @@ public final class LambdaIntrospection {
       name +
       " in a native image: register " +
       capturing +
-      " for lambda serialization, as a lambdaCapturingTypes entry of its serialization-config.json or with" +
-      " @RegisterForReflection(lambdaCapturingTypes = \"" +
+      " for lambda serialization, in a META-INF/native-image serialization-config.json holding" +
+      " {\"types\": [], \"lambdaCapturingTypes\": [{\"name\": \"" +
       capturing +
-      "\")."
+      "\"}]}. A reference written in a method rather than a static initializer can be registered instead" +
+      " with a lambda descriptor naming that method, such as Quarkus's @LambdaDescriptor."
     );
   }
 

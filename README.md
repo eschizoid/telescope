@@ -447,15 +447,15 @@ On Maven, the processor goes in the compiler plugin's `annotationProcessorPaths`
 that setup. Everything is on Maven Central under `io.github.eschizoid`, and you add a module for each layer you want
 telescope to reach.
 
-| Artifact                        | Add it for                                                                                                                               | Guide                                  |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `telescope-core`                | mappers, typed paths and the annotations; the one dependency you always add                                                              | [docs/](docs/type-conversion.md)       |
-| `telescope-codegen`             | the annotation processor behind `@Bridge`, `@FromJson`, `@FromMap` and the mapper verifier                                               | [docs/codegen.md](docs/codegen.md)     |
-| `telescope-spring-boot-starter` | mapped responses and request bodies on Spring MVC, a mapper registry, generated mapper beans                                             | [guide](spring-boot-starter/README.md) |
-| `telescope-quarkus`             | mapped responses and request bodies on Quarkus REST, a mapper registry, generated mapper beans; it brings `telescope-quarkus-deployment` | [guide](quarkus/README.md)             |
-| `telescope-jackson`             | JSON read straight into a type, and mappers as Jackson 3 converters                                                                      | [guide](jackson/README.md)             |
-| `telescope-jpa`                 | lazy collections, proxies and merge by `@Id` on JPA entities; both starters bring it                                                     | [guide](jpa/README.md)                 |
-| `telescope-lombok`              | typed navigators for Lombok `@Data`, `@Value` and `@Builder` classes                                                                     | [guide](lombok/README.md)              |
+| Artifact                        | Add it for                                                                                                                                 | Guide                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| `telescope-core`                | mappers, typed paths and the annotations; the one dependency you always add                                                                | [docs/](docs/type-conversion.md)       |
+| `telescope-codegen`             | the annotation processor behind `@Bridge`, `@FromJson`, `@FromMap` and the mapper verifier                                                 | [docs/codegen.md](docs/codegen.md)     |
+| `telescope-spring-boot-starter` | mapped responses and request bodies on Spring MVC, a mapper registry, generated mapper beans                                               | [guide](spring-boot-starter/README.md) |
+| `telescope-quarkus`             | mapped responses and request bodies on Quarkus 4 REST, a mapper registry, generated mapper beans; it brings `telescope-quarkus-deployment` | [guide](quarkus/README.md)             |
+| `telescope-jackson`             | JSON read straight into a type, and mappers as Jackson 3 converters                                                                        | [guide](jackson/README.md)             |
+| `telescope-jpa`                 | lazy collections, proxies and merge by `@Id` on JPA entities; both starters bring it                                                       | [guide](jpa/README.md)                 |
+| `telescope-lombok`              | typed navigators for Lombok `@Data`, `@Value` and `@Builder` classes                                                                       | [guide](lombok/README.md)              |
 
 The startup refusal of an endpoint whose types share no property name, and the OpenAPI document on Quarkus REST, arrive
 with the release after 2.3.0. Everything runs in a GraalVM native image, and generated mappers and binders need no
