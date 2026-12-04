@@ -275,13 +275,9 @@ public record Invoice(String id, Customer customer, long totalCents, String inte
     // a field left out on purpose
     drop(Invoice::internalNote)
   );
-
-  public InvoiceDto toDto() {
-    return DTO.forward(this);
-  }
 }
 
-InvoiceDto dto = invoice.toDto();
+InvoiceDto dto = Invoice.DTO.forward(invoice);
 ```
 
 Fields with the same name on both sides map without a row, nested records included. The generated conversion calls
@@ -339,18 +335,6 @@ The same mapper field runs two ways, and the call site is the same either way.
 You can start with the runtime mapper and add `@Bridge` where a hot loop needs the speed. A test suite runs the same
 inputs through both and fails when they give different results, and a compile-time verifier reports at build time what
 the runtime mapper would refuse.
-
-The processor also writes a `<Type>Mappings` interface for each type a `@Bridge` field converts, so a type that
-implements it converts itself:
-
-```java
-public record Order(Long id, String customer) implements OrderMappings {
-  @Bridge
-  static final Mapper<Order, OrderDto> DTO = mapper(Order.class, OrderDto.class, to(Order::id, OrderDto::number));
-}
-
-OrderDto dto = order.toOrderDto(); // Order.DTO.forward(order)
-```
 
 [docs/codegen.md](docs/codegen.md) has the rules.
 
@@ -476,7 +460,7 @@ run an update inside a `CompletableFuture`, `Optional`, `Either` or `Validated` 
 |                           | [quarkus/README.md](quarkus/README.md)                                 | mapped responses and request bodies, SmallRye OpenAPI, the registry and beans |
 |                           | [jackson/README.md](jackson/README.md)                                 | JSON straight into a type, `@FromJson`, mappers as Jackson converters         |
 | Inside the service        | [docs/type-conversion.md](docs/type-conversion.md)                     | mappers, rows and structural conversion                                       |
-|                           | [docs/codegen.md](docs/codegen.md)                                     | `@Bridge`, `<Type>Mappings`, `@FromMap`, navigators, Lombok and JPMS          |
+|                           | [docs/codegen.md](docs/codegen.md)                                     | `@Bridge`, `@FromMap`, navigators, Lombok and JPMS                            |
 |                           | [docs/introspection.md](docs/introspection.md)                         | `explain()`, `trace()` and logging                                            |
 |                           | [docs/navigation.md](docs/navigation.md)                               | every path operation, containers, sealed cases, filters and multi-edit        |
 |                           | [docs/effects.md](docs/effects.md)                                     | updates inside async, validated, either and optional results                  |

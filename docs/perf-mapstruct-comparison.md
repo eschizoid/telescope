@@ -79,8 +79,6 @@ The call shapes:
   nested and deep.
 - **`*_telescope_field_*`** — the mapper a `@Bridge` field declares, running the bridge generated from its rows, on flat
   and nested. The README's flat and nested rows use it.
-- **`flat_telescope_field_call_*`** — the same field reached through the generated `Mappings` interface its source and
-  target implement, `bean.toMcFlatRec()`.
 - **`flat_handwritten_*`** — the five reads and the constructor call written by hand. No change to telescope moves this
   row, so it is the control for comparing one run with another.
 

@@ -88,11 +88,9 @@ public final class OrderRun {
   public static List<Result> run() {
     final var results = new ArrayList<Result>();
     // The order service, over its own generated mappers.
-    results.add(
-      step("the public view hides what only the shop sees, through order.toOrderDto()", OrderRun::publicView)
-    );
-    results.add(step("the order list, through order.toOrderSummary()", OrderRun::orderList));
-    results.add(step("the back office's dashboard rows, through order.toOrderRow()", OrderRun::dashboardRows));
+    results.add(step("the public view hides what only the shop sees, through OrderMappers.DTO", OrderRun::publicView));
+    results.add(step("the order list, through OrderMappers.SUMMARY", OrderRun::orderList));
+    results.add(step("the back office's dashboard rows, through OrderMappers.ROW", OrderRun::dashboardRows));
     results.add(step("version 2 renames fields and writes the date and money as text", OrderRun::versionTwoView));
     results.add(
       step(
@@ -164,26 +162,26 @@ public final class OrderRun {
 
   private static void publicView() {
     final var desk = openShop();
-    final var placed = desk.get("SO-1001").toOrderDto();
+    final var placed = OrderMappers.DTO.forward(desk.get("SO-1001"));
     expect(placed.customerName().equals("Ada Lovelace"), "customer name: " + placed.customerName());
     expect(placed.total().compareTo(new BigDecimal("45.00")) == 0, "total: " + placed.total());
     expect(placed.shipping() == null, "a placed order shows a tracking number: " + placed.shipping());
     expect(new CardDto("VISA", "4242").equals(placed.payment()), "payment: " + placed.payment());
     expect(!placed.toString().contains("tok_visa_4242"), "the card token leaked: " + placed);
-    final var shipped = desk.get("SO-1002").toOrderDto();
+    final var shipped = OrderMappers.DTO.forward(desk.get("SO-1002"));
     expect(shipped.shipping().trackingNumber().equals("TRK-1002"), "tracking: " + shipped.shipping());
     expect(new BankTransferDto("3000").equals(shipped.payment()), "payment: " + shipped.payment());
   }
 
   private static void orderList() {
-    final var summaries = openShop().list().stream().map(Order::toOrderSummary).toList();
+    final var summaries = openShop().list().stream().map(OrderMappers.SUMMARY::forward).toList();
     expect(summaries.size() == 2, "summaries: " + summaries);
     expect(summaries.get(1).status() == OrderStatus.SHIPPED, "second status: " + summaries.get(1));
     expect(summaries.get(1).total().compareTo(new BigDecimal("18.00")) == 0, "second total: " + summaries.get(1));
   }
 
   private static void dashboardRows() {
-    final var rows = openShop().list().stream().map(Order::toOrderRow).toList();
+    final var rows = openShop().list().stream().map(OrderMappers.ROW::forward).toList();
     expect(rows.size() == 2, "rows: " + rows);
     expect(rows.get(0).customerName().equals("Ada Lovelace"), "first customer: " + rows.get(0));
     expect(rows.get(0).tags().equals(List.of("gift")), "first tags: " + rows.get(0));
@@ -191,7 +189,7 @@ public final class OrderRun {
   }
 
   private static void versionTwoView() {
-    final var v2 = openShop().get("SO-1001").toOrderV2Dto();
+    final var v2 = OrderMappers.V2.forward(openShop().get("SO-1001"));
     expect(v2.buyer().equals("Ada Lovelace"), "buyer: " + v2.buyer());
     expect(v2.placedOn().equals("02.11.2026"), "placedOn: " + v2.placedOn());
     expect(v2.total().equals("45.00"), "total: " + v2.total());
@@ -244,8 +242,8 @@ public final class OrderRun {
     final var placed = desk.place(RequestMappers.V2.forward(versionTwoOrder()));
     expect(placed.getNumber().equals("SO-1003"), "number: " + placed.getNumber());
     expect(
-      placed.toOrderDto().total().compareTo(new BigDecimal("37.50")) == 0,
-      "total: " + placed.toOrderDto().total()
+      OrderMappers.DTO.forward(placed).total().compareTo(new BigDecimal("37.50")) == 0,
+      "total: " + OrderMappers.DTO.forward(placed).total()
     );
   }
 
@@ -286,14 +284,14 @@ public final class OrderRun {
   private static void lifecycle() {
     final var desk = openShop();
     desk.pay("SO-1001");
-    expect(desk.get("SO-1001").toOrderDto().shipping() == null, "a paid order shows its tracking number");
+    expect(OrderMappers.DTO.forward(desk.get("SO-1001")).shipping() == null, "a paid order shows its tracking number");
     try {
       desk.cancel("SO-1002");
       throw new AssertionError("a shipped order was cancelled");
     } catch (final IllegalStateException refused) {
       expect(refused.getMessage().contains("SHIPPED"), "refusal: " + refused.getMessage());
     }
-    final var shipped = desk.ship("SO-1001").toOrderDto();
+    final var shipped = OrderMappers.DTO.forward(desk.ship("SO-1001"));
     expect(shipped.shipping() != null && "TRK-1001".equals(shipped.shipping().trackingNumber()), "shipped: " + shipped);
   }
 
@@ -322,7 +320,7 @@ public final class OrderRun {
     expect(command.delivery() == Delivery.EXPRESS, "delivery: " + command.delivery());
     expect(command.giftWrap(), "giftWrap was not read as true");
     expect(command.lines().equals(List.of(new NewLine("CAP-03", 4))), "lines: " + command.lines());
-    final var total = openShop().place(command).toOrderDto().total();
+    final var total = OrderMappers.DTO.forward(openShop().place(command)).total();
     expect(total.compareTo(new BigDecimal("72.00")) == 0, "total: " + total);
   }
 
@@ -392,7 +390,7 @@ public final class OrderRun {
   }
 
   private static void navigator() {
-    final var dto = openShop().get("SO-1002").toOrderDto();
+    final var dto = OrderMappers.DTO.forward(openShop().get("SO-1002"));
     final String tracking = OrderDtoTelescope.of().shipping().trackingNumber().read(dto);
     expect("TRK-1002".equals(tracking), "tracking: " + tracking);
     final var shouted = OrderDtoTelescope.of().customerName().update(dto, String::toUpperCase);

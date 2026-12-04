@@ -18,26 +18,26 @@ either lets the project claim native support or names the real gap.
 native-image is what we verify. Each step prints `PASS` / `FAIL` and the process exits non-zero on any failure — so
 `native-image` compiling and running the binary **is** the test.
 
-| Step                                       | Substrate mechanic under test                                                                                   |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Public view, summary, version 2 view       | `@Bridge` mapper fields found by `StackWalker` and `ServiceLoader`, the generated `OrderMappings`, sealed cases |
-| Version 2 request forward, backward, patch | a `@Bridge` field over records with no registration, its `via` methods called by name and never decoded         |
-| New order, PATCH                           | the generated bridge's adder calls, found by type, and its generated `into` refilling the held list             |
-| Partner import                             | the reflection-free generated `@FromMap` binder — the control (no LMF, no `SerializedLambda`)                   |
-| Import trace                               | a runtime `Telescope.fromMap(...)` finding each line's generated binder through its `ServiceLoader` entry       |
-| Partner JSON                               | the binder `@FromJson` generates, checked against the runtime `JsonBinder` building each record reflectively    |
-| Carrier scan                               | a generated `@FromJson` binder over a record with no reflection registration at all                             |
-| Invoice                                    | the generated bridge of a `@Bridge` `merge` field                                                               |
-| Orders waiting to ship                     | LMF-dispatched bean getter `Function` (`ofBean(...).field(getter).read()`, the `Beans` read path)               |
-| Navigator read and update                  | `OrderDtoTelescope.of().shipping().trackingNumber()`, with the navigator in `serialization-config.json`         |
-| Carrier's city in capitals                 | `SerializedLambda` method-reference decode + LMF record reader + cached canonical-ctor `MethodHandle`           |
-| Shipment notice                            | runtime record → record `mapper`, carrying a nested record + enum                                               |
-| Warehouse ticket                           | runtime record → bean `mapper`: no-arg-ctor `Supplier` + LMF setter `BiConsumer` writers (the `Beans` path)     |
-| Carrier label                              | runtime record → builder `mapper`: `builder()` `Supplier` + fluent-setter `BiFunction` + `build()` `Function`   |
-| Parcel view                                | the emitted class-level `ParcelBridge.BRIDGE` constant                                                          |
-| Pick list                                  | fused `Telescope.all` over generated navigator paths, on records with no `reflect-config.json` entry            |
-| Carrier webhook                            | `Mapping.to` rows typed by `Envelope<String>` and `Envelope<TrackingCode>`, loading each class by name          |
-| Restocking batch                           | `via(..., ItemsV2.class)` choosing the class's methods reflectively and calling them through handles            |
+| Step                                       | Substrate mechanic under test                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Public view, summary, version 2 view       | `@Bridge` mapper fields found by `StackWalker` and `ServiceLoader`, sealed cases                              |
+| Version 2 request forward, backward, patch | a `@Bridge` field over records with no registration, its `via` methods called by name and never decoded       |
+| New order, PATCH                           | the generated bridge's adder calls, found by type, and its generated `into` refilling the held list           |
+| Partner import                             | the reflection-free generated `@FromMap` binder — the control (no LMF, no `SerializedLambda`)                 |
+| Import trace                               | a runtime `Telescope.fromMap(...)` finding each line's generated binder through its `ServiceLoader` entry     |
+| Partner JSON                               | the binder `@FromJson` generates, checked against the runtime `JsonBinder` building each record reflectively  |
+| Carrier scan                               | a generated `@FromJson` binder over a record with no reflection registration at all                           |
+| Invoice                                    | the generated bridge of a `@Bridge` `merge` field                                                             |
+| Orders waiting to ship                     | LMF-dispatched bean getter `Function` (`ofBean(...).field(getter).read()`, the `Beans` read path)             |
+| Navigator read and update                  | `OrderDtoTelescope.of().shipping().trackingNumber()`, with the navigator in `serialization-config.json`       |
+| Carrier's city in capitals                 | `SerializedLambda` method-reference decode + LMF record reader + cached canonical-ctor `MethodHandle`         |
+| Shipment notice                            | runtime record → record `mapper`, carrying a nested record + enum                                             |
+| Warehouse ticket                           | runtime record → bean `mapper`: no-arg-ctor `Supplier` + LMF setter `BiConsumer` writers (the `Beans` path)   |
+| Carrier label                              | runtime record → builder `mapper`: `builder()` `Supplier` + fluent-setter `BiFunction` + `build()` `Function` |
+| Parcel view                                | the emitted class-level `ParcelBridge.BRIDGE` constant                                                        |
+| Pick list                                  | fused `Telescope.all` over generated navigator paths, on records with no `reflect-config.json` entry          |
+| Carrier webhook                            | `Mapping.to` rows typed by `Envelope<String>` and `Envelope<TrackingCode>`, loading each class by name        |
+| Restocking batch                           | `via(..., ItemsV2.class)` choosing the class's methods reflectively and calling them through handles          |
 
 `Records` / `Beans` live in `:internal`, JPMS-sealed to `:core`, so the verifier cannot call them directly. It reaches
 the identical LMF call sites through the public `Telescope.of(...).field(...).read()` /

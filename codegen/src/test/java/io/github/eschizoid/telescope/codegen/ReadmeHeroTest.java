@@ -56,10 +56,6 @@ class ReadmeHeroTest {
         drop(Invoice::internalNote)
       );
 
-      public InvoiceDto toDto() {
-        return DTO.forward(this);
-      }
-
       public static ForwardMapper<Invoice, InvoiceDto> declared() {
         return DTO;
       }
@@ -244,11 +240,6 @@ class ReadmeHeroTest {
         assertEquals("$12.34", dto.getClass().getMethod("total").invoke(dto));
         if (customer == null) assertNull(dto.getClass().getMethod("billTo").invoke(dto));
       }
-      final var invoice = invoice(onGenerated, new Object[] { "Ada", "ada@example.com" });
-      assertEquals(
-        forward(onGenerated, new Object[] { "Ada", "ada@example.com" }).toString(),
-        invoice.getClass().getMethod("toDto").invoke(invoice).toString()
-      );
       assertTrue(declared(onGenerated).explain().toString().contains("InvoiceToInvoiceDtoBridge"));
     }
   }

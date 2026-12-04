@@ -36,9 +36,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * The order API, version 1. Most methods return the entity the desk gave them, and {@link
  * TelescopeResponse} names the DTO the client receives: the starter maps the value where Quarkus
- * REST writes the body. {@code GET /orders/{number}} converts otherwise, through the entity's
- * generated {@code toOrderDto()}, and the partner import converts through the bean of {@code
- * RequestMappers.IMPORT} before the desk places the order.
+ * REST writes the body. The partner import converts otherwise, through the bean of {@code
+ * RequestMappers.IMPORT}, before the desk places the order.
  *
  * <p>A refused import's trace replays the payload through a runtime {@code fromMap} mapper, which
  * reads {@link ImportedOrder} and {@link ImportedLine} by reflection; a native image holds that
@@ -66,11 +65,12 @@ public class OrderResource {
     return desk.list();
   }
 
-  /** One order. The entity converts itself through the generated {@code OrderMappings}. */
+  /** One order, as {@link OrderDto}. */
   @GET
   @Path("/{number}")
-  public OrderDto get(@PathParam("number") final String number) {
-    return desk.get(number).toOrderDto();
+  @TelescopeResponse(to = OrderDto.class)
+  public Order get(@PathParam("number") final String number) {
+    return desk.get(number);
   }
 
   @POST

@@ -126,14 +126,13 @@ only difference between rows of one tier. It has five shapes:
 Forward converts the bean to the record, and backward converts the record to the bean. Telescope is measured through
 these call shapes:
 
-| Row suffix                | Call shape                                                | Tiers                                                   |
-| ------------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
-| `_telescope_codegen_*`    | `<Source>Bridge.BRIDGE.read`, and `BRIDGE.set` back       | every tier                                              |
-| `_codegen_bridgefn_*`     | `<Source>Bridge.BRIDGE_FN.forward`, and `backward`        | forward on flat, nested, deep; backward on flat, nested |
-| `_codegen_static_forward` | static `<Source>Bridge.forward`                           | flat, nested, deep                                      |
-| `_telescope_field_*`      | the mapper a `@Bridge` field declares                     | flat, nested                                            |
-| `_telescope_field_call_*` | the same field through the generated `Mappings` interface | flat                                                    |
-| `_telescope_runtime_*`    | `Telescope.mapper(...)`, `forward` and `backward`         | every tier, forward only on Set and Map                 |
+| Row suffix                | Call shape                                          | Tiers                                                   |
+| ------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
+| `_telescope_codegen_*`    | `<Source>Bridge.BRIDGE.read`, and `BRIDGE.set` back | every tier                                              |
+| `_codegen_bridgefn_*`     | `<Source>Bridge.BRIDGE_FN.forward`, and `backward`  | forward on flat, nested, deep; backward on flat, nested |
+| `_codegen_static_forward` | static `<Source>Bridge.forward`                     | flat, nested, deep                                      |
+| `_telescope_field_*`      | the mapper a `@Bridge` field declares               | flat, nested                                            |
+| `_telescope_runtime_*`    | `Telescope.mapper(...)`, `forward` and `backward`   | every tier, forward only on Set and Map                 |
 
 The `_mapstruct_*` rows call the MapStruct mapper `INSTANCE`, and they are the control within a run. The
 `flat_handwritten_*` rows write the reads and the constructor call by hand, and no change to telescope moves them, so

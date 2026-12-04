@@ -1,6 +1,15 @@
 # ADR-0023: A generated `Mappings` interface for calling a mapper from the value
 
-**Status:** Accepted, shipped · **Date:** 2026-10-23
+**Status:** Superseded · **Date:** 2026-10-23 (superseded 2026-12-04)
+
+> **Superseded (2026-12-04).** The generated `<Type>Mappings` interfaces are removed, and the processor writes none. An
+> entity that implements a conversion to its wire type couples the entity layer to the REST layer: `Order` named
+> `OrderDto` and `OrderV2Dto` in its own supertype, so the entity changed whenever a response shape did. And a mapper
+> whose rows call a service cannot be called through the interface: its default method reads the `static final` field,
+> which holds the unbound mapper, so `order.toOrderDto()` on such a field is refused at run time with nothing at the
+> call site to bind it. A handler that returns the entity names the response type in its mapped-response annotation; any
+> other code calls the field, `OrderMappers.DTO.forward(order)`, or takes the field's bean where a starter registers
+> one.
 
 ## Context
 
