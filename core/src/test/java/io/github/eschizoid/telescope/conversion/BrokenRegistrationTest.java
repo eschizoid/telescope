@@ -68,14 +68,18 @@ class BrokenRegistrationTest {
         RegistryFixtures.BRIDGE,
         BridgeRegistry.find(RegistryFixtures.Source.class, RegistryFixtures.Target.class, loader).orElseThrow()
       );
-      assertTrue(BridgeRegistry.serviceFields(loader).isEmpty());
+      // The broken entry hides none of the fields the providers beside it record.
+      assertEquals(
+        BridgeRegistry.fields(getClass().getClassLoader()).stream().map(BridgeRegistry::beanName).toList(),
+        BridgeRegistry.fields(loader).stream().map(BridgeRegistry::beanName).toList()
+      );
     } catch (final IOException e) {
       throw new AssertionError(e);
     }
   }
 
   @Test
-  @DisplayName("looking a pair up and listing the service fields each report the entry passed over")
+  @DisplayName("looking a pair up and listing the fields each report the entry passed over")
   void eachReadReportsTheEntryPassedOver() throws Exception {
     final var dir = Files.createTempDirectory("broken-registration-logged");
     final var services = dir.resolve("META-INF/services/" + BridgeProvider.class.getName());
@@ -101,8 +105,8 @@ class BrokenRegistrationTest {
     try (final var loader = new URLClassLoader(new URL[] { dir.toUri().toURL() }, getClass().getClassLoader())) {
       BridgeRegistry.find(RegistryFixtures.Source.class, RegistryFixtures.Target.class, loader);
       assertEquals(1, warnings.size(), () -> "find: " + warnings);
-      BridgeRegistry.serviceFields(loader);
-      assertEquals(2, warnings.size(), () -> "serviceFields: " + warnings);
+      BridgeRegistry.fields(loader);
+      assertEquals(2, warnings.size(), () -> "fields: " + warnings);
       assertEquals(
         List.of(),
         warnings

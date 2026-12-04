@@ -129,7 +129,7 @@ class OrderApiTest {
   }
 
   @Test
-  @DisplayName("a partner's untyped payload imports, its SKUs cleaned by the generated transformer bean")
+  @DisplayName("a partner's untyped payload imports, its SKUs cleaned by the line mapper's row")
   void aPartnerPayloadImports() {
     final var json = given()
       .contentType(ContentType.JSON)

@@ -2,7 +2,6 @@ package io.github.eschizoid.telescope.spring.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
 import java.lang.reflect.Method;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.annotation.AnnotatedElementUtils;
@@ -12,8 +11,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 
 class TelescopeMappingAnnotationsTest {
 
-  interface Projection extends TelescopeProjection<String, Integer> {}
-
   static class Endpoints {
 
     @TelescopeGetMapping(value = "/get", to = Integer.class)
@@ -21,7 +18,7 @@ class TelescopeMappingAnnotationsTest {
       return "";
     }
 
-    @TelescopePostMapping(path = "/post", produces = "application/json", using = Projection.class)
+    @TelescopePostMapping(path = "/post", produces = "application/json", to = Long.class)
     String post() {
       return "";
     }
@@ -52,14 +49,12 @@ class TelescopeMappingAnnotationsTest {
   }
 
   @Test
-  void toAndUsingReachTheMetaAnnotation() throws NoSuchMethodException {
+  void toReachesTheMetaAnnotation() throws NoSuchMethodException {
     final var get = MergedAnnotations.from(method("get")).get(TelescopeResponse.class);
     assertThat(get.getClass("to")).isEqualTo(Integer.class);
-    assertThat(get.getClass("using")).isEqualTo(TelescopeProjection.class);
 
     final var post = MergedAnnotations.from(method("post")).get(TelescopeResponse.class);
-    assertThat(post.getClass("to")).isEqualTo(Void.class);
-    assertThat(post.getClass("using")).isEqualTo(Projection.class);
+    assertThat(post.getClass("to")).isEqualTo(Long.class);
     assertThat(
       AnnotatedElementUtils.findMergedAnnotation(method("post"), RequestMapping.class).produces()
     ).containsExactly("application/json");

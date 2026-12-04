@@ -57,8 +57,9 @@ public interface BridgeProvider {
 
   /**
    * For a bridge a field declared, the field's name, as {@code EDITS}; null for a bridge a class
-   * declared. With {@link #declaringType()} it names the field in a refusal, and it names the
-   * container bean a starter registers for a field whose rows call a service.
+   * declared, and for a private field, which the provider cannot read. With {@link
+   * #declaringType()} it names the field in a refusal, and it names the container bean a starter
+   * registers for the field.
    */
   default String fieldName() {
     return null;
@@ -67,7 +68,7 @@ public interface BridgeProvider {
   /**
    * For a bridge a field declared, the field's raw type, {@code Mapper}, {@code ForwardMapper} or
    * {@code EditMapper}, whose type arguments are {@link #sourceType()} and {@link #targetType()};
-   * null for a bridge a class declared.
+   * null where {@link #fieldName()} is.
    */
   default Class<?> fieldType() {
     return null;
@@ -85,8 +86,8 @@ public interface BridgeProvider {
 
   /**
    * For a bridge a field declared, the mapper the field holds, read from the field directly, which
-   * initialises the declaring class; null for a bridge a class declared. A container integration
-   * binds it to the container's beans.
+   * initialises the declaring class; null where {@link #fieldName()} is. A container integration
+   * registers it as a bean, bound to the container's beans where its rows call a service.
    */
   default Object field() {
     return null;

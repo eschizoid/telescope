@@ -28,7 +28,7 @@ dependencies {
         capabilities { requireCapability("io.github.eschizoid:telescope-quarkus-with-jackson") }
     }
     implementation(project(":examples:demo:domain"))
-    // Writes the @TelescopeMapper and @TelescopeTransformer interfaces as CDI beans.
+    // Writes the bridges and providers of the demo's own @Bridge fields.
     annotationProcessor(project(":codegen"))
 
     implementation("io.quarkus:quarkus-arc")

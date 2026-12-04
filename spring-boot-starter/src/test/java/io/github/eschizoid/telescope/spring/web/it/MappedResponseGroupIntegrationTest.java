@@ -7,7 +7,7 @@ import io.github.eschizoid.telescope.spring.web.fixtures.Account;
 import io.github.eschizoid.telescope.spring.web.fixtures.AccountView;
 import io.github.eschizoid.telescope.spring.web.fixtures.User;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
-import io.github.eschizoid.telescope.spring.web.fixtures.plain.PlainUserDtoProjection;
+import io.github.eschizoid.telescope.spring.web.fixtures.plain.PlainUserDtoMappers;
 import org.junit.jupiter.api.Test;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.SpringBootConfiguration;
@@ -28,7 +28,7 @@ class MappedResponseGroupIntegrationTest {
 
   @SpringBootConfiguration
   @EnableAutoConfiguration
-  @ComponentScan(basePackageClasses = PlainUserDtoProjection.class)
+  @ComponentScan(basePackageClasses = PlainUserDtoMappers.class)
   @Import(GroupedController.class)
   static class App {
 

@@ -29,7 +29,7 @@ class UnpairedRequestRefusedTest {
       refusedWith(
         "Notes#add(note): Unrelated -> Note pairs nothing: no field of Note (text) is named like a field of" +
           " Unrelated (zzz, yyy), so the mapping would leave each at its default. Check the type the endpoint" +
-          " names, or map the pair with a TelescopeProjection, a Mapper bean or a @Bridge."
+          " names, or map the pair with a Mapper bean or a @Bridge."
       )
     );
 

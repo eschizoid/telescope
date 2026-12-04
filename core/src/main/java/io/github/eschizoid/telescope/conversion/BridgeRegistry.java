@@ -3,7 +3,10 @@ package io.github.eschizoid.telescope.conversion;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
@@ -115,12 +118,12 @@ public final class BridgeRegistry {
   }
 
   /**
-   * Codegen-support seam: the providers {@code loader} lists for the {@code @Bridge} fields whose
-   * rows call a service, which a container integration registers as beans. A registration that
-   * cannot be loaded says nothing of these fields and is passed over. Reading them initialises no
-   * declaring class.
+   * Codegen-support seam: the providers {@code loader} lists for the {@code @Bridge} fields a
+   * container integration registers as beans, every field the processor compiled other than a
+   * private one, which no provider can read. A registration that cannot be loaded says nothing of
+   * these fields and is passed over. Reading them initialises no declaring class.
    */
-  public static List<BridgeProvider> serviceFields(final ClassLoader loader) {
+  public static List<BridgeProvider> fields(final ClassLoader loader) {
     final var found = new ArrayList<BridgeProvider>();
     final var providers = ServiceLoader.load(
       BridgeProvider.class,
@@ -135,19 +138,47 @@ public final class BridgeRegistry {
         passedOver(broken);
         continue;
       }
-      if (provider.fieldName() != null && provider.fieldType() != null && !provider.services().isEmpty()) found.add(
-        provider
-      );
+      if (provider.fieldName() != null && provider.fieldType() != null) found.add(provider);
     }
     return List.copyOf(found);
   }
 
-  /**
-   * The name a container gives the bean of the field {@code provider} records: the field as its
-   * class writes it, {@code OrderMappers.EDITS}.
-   */
+  /** The field {@code provider} records as its class writes it, {@code OrderMappers.EDITS}. */
   public static String beanName(final BridgeProvider provider) {
     return provider.declaringType().getSimpleName() + "." + provider.fieldName();
+  }
+
+  /**
+   * The field {@code provider} records by its class's binary name, {@code shop.OrderMappers.EDITS},
+   * which no other field of the application shares.
+   */
+  public static String fullBeanName(final BridgeProvider provider) {
+    return provider.declaringType().getName() + "." + provider.fieldName();
+  }
+
+  /**
+   * Codegen-support seam: the name a container gives the bean of each of {@code fields}: {@link
+   * #beanName} where no other of {@code fields} gives the same, and {@link #fullBeanName} where one
+   * does, so two classes of one simple name in two packages each name their beans in full. Iterates
+   * in the order of {@code fields}.
+   */
+  public static Map<BridgeProvider, String> beanNames(final List<BridgeProvider> fields) {
+    final var counts = new HashMap<String, Integer>();
+    for (final var field : fields) counts.merge(beanName(field), 1, Integer::sum);
+    final var names = new LinkedHashMap<BridgeProvider, String>();
+    for (final var field : fields)
+      names.put(field, counts.get(beanName(field)) == 1 ? beanName(field) : fullBeanName(field));
+    return names;
+  }
+
+  /**
+   * Codegen-support seam: the provider of the {@code @Bridge} field {@code fieldName} of {@code
+   * declaring}, read through the loader of {@code declaring}, or null where the processor recorded
+   * none.
+   */
+  public static BridgeProvider field(final Class<?> declaring, final String fieldName) {
+    for (final var provider : DECLARED.get(declaring)) if (fieldName.equals(provider.fieldName())) return provider;
+    return null;
   }
 
   /**

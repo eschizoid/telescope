@@ -19,9 +19,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * A pair with no projection or mapper bean maps as {@code Telescope.mapperForward} maps it, which
- * is what the Spring starter calls: the bridge holder beside the source wins over a bridge a
- * provider elsewhere registers for the same pair, so both starters write the same body.
+ * A pair with no mapper bean and no {@code @Bridge} field maps as {@code Telescope.mapperForward}
+ * maps it, which is what the Spring starter calls: the bridge holder beside the source wins over a
+ * bridge a provider elsewhere registers for the same pair, so both starters write the same body.
  */
 class ForwardParityTest {
 

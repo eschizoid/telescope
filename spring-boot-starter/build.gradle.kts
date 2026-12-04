@@ -37,17 +37,6 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.jacocoTestReport {
-    // TelescopeMapperProcessor lives in :codegen, and only this module's tests compile and run the
-    // Spring components it writes. A report covers only the classes it lists, so it is listed here
-    // too, and the lines these tests execute count toward it beside the :codegen report's.
-    val codegen = project(":codegen")
-    dependsOn(":codegen:classes")
-    classDirectories.from(
-        codegen.layout.buildDirectory.dir("classes/java/main").map { dir ->
-            fileTree(dir) { include("**/TelescopeMapperProcessor*.class") }
-        },
-    )
-    sourceDirectories.from(codegen.file("src/main/java"))
     reports {
         csv.required.set(true)
         xml.required.set(true)

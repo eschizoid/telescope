@@ -298,6 +298,10 @@ public final class OrderRun {
   }
 
   private static Map<String, Object> partnerPayload(final String quantityKey) {
+    return partnerPayload(quantityKey, "CAP-03");
+  }
+
+  private static Map<String, Object> partnerPayload(final String quantityKey, final String sku) {
     return Map.of(
       "customerEmail",
       SampleData.ADA,
@@ -306,12 +310,15 @@ public final class OrderRun {
       "giftWrap",
       "true",
       "lines",
-      List.of(Map.of("sku", "CAP-03", quantityKey, "4"))
+      List.of(Map.of("sku", sku, quantityKey, "4"))
     );
   }
 
   private static void partnerImport() {
-    final var command = RequestMappers.IMPORT.forward(ImportedOrderFromMap.fromMap(partnerPayload("quantity")));
+    // The SKU arrives typed by hand; the line's mapper cleans it.
+    final var command = RequestMappers.IMPORT.forward(
+      ImportedOrderFromMap.fromMap(partnerPayload("quantity", " cap-03 "))
+    );
     expect(command.delivery() == Delivery.EXPRESS, "delivery: " + command.delivery());
     expect(command.giftWrap(), "giftWrap was not read as true");
     expect(command.lines().equals(List.of(new NewLine("CAP-03", 4))), "lines: " + command.lines());

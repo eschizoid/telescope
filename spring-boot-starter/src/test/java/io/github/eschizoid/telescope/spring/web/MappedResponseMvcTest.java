@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.PlainProjection;
+import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.PlainMapperBean;
 import io.github.eschizoid.telescope.spring.web.fixtures.User;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
 import java.util.Arrays;
@@ -123,7 +123,7 @@ class MappedResponseMvcTest {
   @Test
   void mappingDeclaredOnAnInterfaceMapsTheResponse() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, ApiController.class)
+      .withUserConfiguration(PlainMapperBean.class, ApiController.class)
       .run(context ->
         mockMvc(context)
           .perform(get("/api/users/5"))
@@ -237,7 +237,7 @@ class MappedResponseMvcTest {
   @Test
   void javaCallerGetsTheDeclaredType() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, UserController.class)
+      .withUserConfiguration(PlainMapperBean.class, UserController.class)
       .run(context -> assertThat(context.getBean(UserController.class).user("1")).isEqualTo(ADA));
   }
 
@@ -247,7 +247,7 @@ class MappedResponseMvcTest {
 
   private static void run(final MvcCheck check) {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, UserController.class)
+      .withUserConfiguration(PlainMapperBean.class, UserController.class)
       .run(context -> check.check(mockMvc(context)));
   }
 

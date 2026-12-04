@@ -12,13 +12,13 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-/** A {@code TelescopeResponse} that names neither {@code to} nor {@code using} fails the build. */
+/** A {@code TelescopeResponse} that names no {@code to} fails the build. */
 class MissingTargetRefusedTest {
 
   @RegisterExtension
   static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar -> jar.addClasses(Orders.class).addPackage(Order.class.getPackage()))
-    .assertException(refusedWith("Orders#order: set to or using on @TelescopeResponse."));
+    .assertException(refusedWith("Orders#order: set to on @TelescopeResponse."));
 
   @Path("/orders")
   public static class Orders {

@@ -7,12 +7,9 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.spring.TelescopeAutoConfiguration;
 import io.github.eschizoid.telescope.spring.web.fixtures.User;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
-import io.github.eschizoid.telescope.spring.web.fixtures.plain.PlainUserDtoProjection;
-import io.github.eschizoid.telescope.spring.web.fixtures.upper.UpperUserDtoProjection;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
@@ -37,12 +34,13 @@ final class WebMvcTestSupport {
   static class Mvc {}
 
   @Configuration(proxyBeanMethods = false)
-  @ComponentScan(basePackageClasses = PlainUserDtoProjection.class)
-  static class PlainProjection {}
+  static class PlainMapperBean {
 
-  @Configuration(proxyBeanMethods = false)
-  @ComponentScan(basePackageClasses = UpperUserDtoProjection.class)
-  static class UpperProjection {}
+    @Bean
+    Mapper<User, UserDto> plainUserDto() {
+      return Telescope.mapper(User.class, UserDto.class, to(User::name, UserDto::fullName));
+    }
+  }
 
   @Configuration(proxyBeanMethods = false)
   static class UpperMapperBean {

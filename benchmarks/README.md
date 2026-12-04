@@ -90,7 +90,6 @@ not of building them. The exceptions are `MapperConstructionBenchmark`, which me
 | `MergeBenchmark`               | `Telescope.merge` with explicit rows and with `auto()` rows, against a hand-written merge.                                                                                                                                                         |
 | `FromMapBenchmark`             | `Telescope.fromMap` into a record and a bean, and the `@FromMap` generated binder, against hand-written positional binds.                                                                                                                          |
 | `HolderDispatchBenchmark`      | Field lookup and runtime mapping on `@Focus` types, which use the generated `<X>FieldOptics` constants, against the same shapes without the annotation.                                                                                            |
-| `SpringBlueprintBenchmark`     | A generated Spring `@TelescopeMapper` and `@TelescopeTransformer` bean against the same generated bridge and a cached path called directly.                                                                                                        |
 
 ### Navigation and update
 

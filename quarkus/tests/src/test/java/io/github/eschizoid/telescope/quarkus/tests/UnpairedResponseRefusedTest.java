@@ -26,7 +26,7 @@ class UnpairedResponseRefusedTest {
       refusedWith(
         "Orders#order: Order -> Unrelated pairs nothing: no field of Unrelated (zzz, yyy) is named like a field" +
           " of Order (number, customer, costCents), so the mapping would leave each at its default. Check the" +
-          " type the endpoint names, or map the pair with a TelescopeProjection, a Mapper bean or a @Bridge."
+          " type the endpoint names, or map the pair with a Mapper bean or a @Bridge."
       )
     );
 

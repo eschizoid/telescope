@@ -1,6 +1,12 @@
 # ADR-0020: Mapped Spring MVC responses through composed mapping annotations
 
-**Status:** Accepted · **Date:** 2026-10-11 (amended 2026-11-20)
+**Status:** Accepted · **Date:** 2026-10-11 (amended 2026-11-20, 2026-12-04)
+
+> **Amendment (2026-12-04, no projections).** The `@TelescopeMapper` projection beans and the `using` attribute are
+> removed (ADR-0027's amendment). The lookup takes the `Mapper` bean the registry holds for the pair, else the bean of
+> the `@Bridge` field declaring it, else `Telescope.mapperForward`; `to` is required, since nothing else supplies the
+> response type. Where this record speaks of a projection, of `using` or of two candidates for one pair, it describes
+> the lookup before this amendment.
 
 > **Amendment (2026-11-20, a pair that pairs nothing).** The same-name forward mapping the lookup falls back to is
 > refused at startup when no property of the response type pairs with a property of the type the method returns, with

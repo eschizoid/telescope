@@ -5,9 +5,6 @@ import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.FromMapProvider;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
-import io.github.eschizoid.telescope.inject.TelescopeTransformation;
-import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.MappedEndpoint;
@@ -28,14 +25,12 @@ import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.builditem.AdditionalIndexedClassesBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
-import io.quarkus.deployment.util.JandexUtil;
 import io.quarkus.resteasy.reactive.spi.ContainerResponseFilterBuildItem;
 import io.quarkus.resteasy.reactive.spi.ExceptionMapperBuildItem;
 import io.quarkus.resteasy.reactive.spi.MessageBodyReaderBuildItem;
@@ -44,26 +39,24 @@ import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.RuntimeType;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
-import org.jboss.jandex.IndexView;
 import org.jboss.jandex.ParameterizedType;
 import org.jboss.jandex.Type;
 
 /**
  * The build steps of the telescope Quarkus extension. They register telescope's service providers
- * and the method references they and the generated beans decode, so a native image runs the
- * generated bridges; and they find every mapped request and response body of Quarkus REST in the
- * application's index, refuse a misconfigured one with the method named, register the response
- * filter and the body reader for them, register every type a body is read or written as for
- * reflection, and hand the bodies to the runtime, which resolves their mappers at startup. In an
- * application holding telescope-jackson and the Quarkus Jackson extension, they also install
- * telescope-jackson's module in the {@code JsonMapper} Quarkus builds.
+ * and the method references they decode, so a native image runs the generated bridges; they
+ * register a bean of each {@code @Bridge} field; and they find every mapped request and response
+ * body of Quarkus REST in the application's index, refuse a misconfigured one with the method
+ * named, register the response filter and the body reader for them, register every type a body is
+ * read or written as for reflection, and hand the bodies to the runtime, which resolves their
+ * mappers at startup. In an application holding telescope-jackson and the Quarkus Jackson
+ * extension, they also install telescope-jackson's module in the {@code JsonMapper} Quarkus builds.
  */
 class TelescopeProcessor {
 
@@ -85,7 +78,6 @@ class TelescopeProcessor {
   // nothing else reads this one, so a JVM application carries it unread.
   private static final String LAMBDA_CAPTURING_TYPES =
     "META-INF/native-image/io.github.eschizoid/telescope-quarkus/serialization-config.json";
-  private static final String DESERIALIZE_LAMBDA = "$deserializeLambda$";
   // Named rather than loaded, because an application without the persistence API cannot load the
   // exception telescope-jpa refuses a stale edit with.
   private static final String OPTIMISTIC_LOCK = "jakarta.persistence.OptimisticLockException";
@@ -99,17 +91,6 @@ class TelescopeProcessor {
   @BuildStep
   FeatureBuildItem feature() {
     return new FeatureBuildItem(FEATURE);
-  }
-
-  // The projection and transformation interfaces live in telescope-core, which carries no index;
-  // the type arguments of a projection named by using are resolved against them, and the
-  // application's projections and transformations are found through them.
-  @BuildStep
-  AdditionalIndexedClassesBuildItem indexContracts() {
-    return new AdditionalIndexedClassesBuildItem(
-      TelescopeProjection.class.getName(),
-      TelescopeTransformation.class.getName()
-    );
   }
 
   @BuildStep
@@ -130,33 +111,18 @@ class TelescopeProcessor {
     }
   }
 
-  // A projection's translate rows and a transformation's path are method references decoded at run
-  // time; each is written in the interface the application declares, or in a class implementing it.
-  // javac gives a class that writes a serializable lambda a $deserializeLambda$ method, so a class
-  // without one, such as a generated bean that only calls its interface, has nothing to register.
-  @BuildStep
-  void generatedBeanLambdas(
-    final CombinedIndexBuildItem index,
-    final BuildProducer<LambdaCapturingClassBuildItem> lambdas
-  ) {
-    final var types = new LinkedHashSet<String>();
-    for (final var contract : List.of(TelescopeProjection.class, TelescopeTransformation.class)) {
-      final var name = DotName.createSimple(contract);
-      for (final var face : index.getIndex().getAllKnownSubinterfaces(name))
-        if (face.firstMethod(DESERIALIZE_LAMBDA) != null) types.add(face.name().toString());
-      for (final var type : index.getIndex().getAllKnownImplementations(name))
-        if (type.firstMethod(DESERIALIZE_LAMBDA) != null) types.add(type.name().toString());
-    }
-    for (final var type : types) lambdas.produce(new LambdaCapturingClassBuildItem(type));
-  }
-
   /**
-   * Registers, for every {@code @Bridge} field whose rows call a service, one singleton bean of the
-   * field's declared type, named after the field as its class writes it, built when the application
-   * starts from the field's mapper bound to the container's bean of each service, which are kept
-   * from removal. The container builds each through {@link TelescopeFieldCreator}, handed the
-   * bean's name. The fields are read from the providers the {@code @Bridge} processor generated;
-   * reading what they record initialises no declaring class.
+   * Registers, for every {@code @Bridge} field of a class in the application's index, one singleton
+   * bean of the field's declared type, {@code @Named} after the field as its class writes it,
+   * {@code OrderMappers.EDITS}, where no other such field gives that name, and by its class's
+   * binary name, {@code shop.OrderMappers.EDITS}, where one does. The container builds each through
+   * {@link TelescopeFieldCreator}, handed the field's class, the field's name and the bean's. Where
+   * the field's rows call a service, the bean is the field's mapper bound to the container's bean
+   * of each service, which are kept from removal, and it is built when the application starts, so a
+   * missing service fails startup. Any other field's bean is the field's own value, built when
+   * something first uses it, so a field nothing injects costs no more than its bean's metadata. The
+   * fields are read from the providers the {@code @Bridge} processor generated; reading what they
+   * record initialises no declaring class.
    */
   @BuildStep
   void fieldBeans(
@@ -164,16 +130,15 @@ class TelescopeProcessor {
     final BuildProducer<SyntheticBeanBuildItem> synthetic,
     final BuildProducer<UnremovableBeanBuildItem> unremovable
   ) {
-    final var named = new HashMap<String, String>();
-    for (final var provider : BridgeRegistry.serviceFields(Thread.currentThread().getContextClassLoader())) {
-      final var name = BridgeRegistry.beanName(provider);
-      final var declaring = provider.declaringType().getName();
-      // A field of a class outside the application's index belongs to no bean archive the
-      // application builds, so it registers no bean.
-      final var indexed = index.getIndex().getClassByName(DotName.createSimple(declaring));
-      if (indexed == null) continue;
-      final var taken = named.putIfAbsent(name, declaring);
-      if (taken != null) throw new IllegalStateException(EndpointMappers.fieldBeanNamedTwice(name, taken, declaring));
+    // A field of a class outside the application's index belongs to no bean archive the application
+    // builds, so it registers no bean.
+    final var fields = new ArrayList<BridgeProvider>();
+    for (final var provider : BridgeRegistry.fields(Thread.currentThread().getContextClassLoader()))
+      if (index.getIndex().getClassByName(DotName.createSimple(provider.declaringType())) != null) fields.add(provider);
+    for (final var named : BridgeRegistry.beanNames(fields).entrySet()) {
+      final var provider = named.getKey();
+      final var name = named.getValue();
+      final var indexed = index.getIndex().getClassByName(DotName.createSimple(provider.declaringType()));
       final var raw = DotName.createSimple(provider.fieldType());
       final var field = indexed.field(provider.fieldName());
       final Type type =
@@ -190,17 +155,16 @@ class TelescopeProcessor {
       for (final var service : provider.services()) {
         unremovable.produce(UnremovableBeanBuildItem.beanTypes(DotName.createSimple(service)));
       }
-      synthetic.produce(
-        SyntheticBeanBuildItem.configure(raw)
-          .types(type)
-          .named(name)
-          .scope(Singleton.class)
-          .unremovable()
-          .startup()
-          .creator(TelescopeFieldCreator.class)
-          .param(TelescopeFieldCreator.NAME, name)
-          .done()
-      );
+      final var bean = SyntheticBeanBuildItem.configure(raw)
+        .types(type)
+        .named(name)
+        .scope(Singleton.class)
+        .creator(TelescopeFieldCreator.class)
+        .param(TelescopeFieldCreator.DECLARING, provider.declaringType())
+        .param(TelescopeFieldCreator.FIELD, provider.fieldName())
+        .param(TelescopeFieldCreator.NAME, name);
+      if (!provider.services().isEmpty()) bean.startup();
+      synthetic.produce(bean.done());
     }
   }
 
@@ -244,11 +208,9 @@ class TelescopeProcessor {
         .setUnremovable()
         .build()
     );
-    // Projections and the registry are looked up at startup, never injected, so the container
-    // would otherwise remove them as unused.
-    unremovable.produce(
-      UnremovableBeanBuildItem.beanTypes(MappedBodies.PROJECTION, DotName.createSimple(TelescopeMapperRegistry.class))
-    );
+    // The registry is looked up at startup, never injected, so the container would otherwise remove
+    // it as unused.
+    unremovable.produce(UnremovableBeanBuildItem.beanTypes(DotName.createSimple(TelescopeMapperRegistry.class)));
     if (bodies.hasResponses()) filters.produce(
       new ContainerResponseFilterBuildItem.Builder(TelescopeResponseFilter.class.getName())
         .setNameBindingNames(Set.of(TelescopeResponse.class.getName()))
@@ -264,7 +226,7 @@ class TelescopeProcessor {
         .setRuntimeType(RuntimeType.SERVER)
         .build()
     );
-    for (final var type : wireTypes(bodies.bodies(), index.getIndex()))
+    for (final var type : wireTypes(bodies.bodies()))
       reflection.produce(ReflectiveHierarchyBuildItem.builder(type).index(index.getIndex()).source(FEATURE).build());
     final var found = bridgeHolders(bodies.bodies());
     if (!found.isEmpty()) holders.produce(
@@ -311,7 +273,6 @@ class TelescopeProcessor {
             body.shape(),
             load(body.source()),
             load(body.target()),
-            load(body.using()),
             body.holder(),
             body.required(),
             body.validated(),
@@ -368,7 +329,7 @@ class TelescopeProcessor {
     );
   }
 
-  // The generated bridge holders of each pair a body maps without a projection. The forward
+  // The generated bridge holders of each pair a body maps. The forward
   // mapping finds a pair's holder by name, as <Source>To<Target>Bridge or <Source>Bridge beside the
   // source, and reads its BRIDGE field, which a native image allows only for a registered class.
   // Found, the generated bridge maps the pair; missed, the pair falls back to the reflective
@@ -378,7 +339,7 @@ class TelescopeProcessor {
     final var loader = Thread.currentThread().getContextClassLoader();
     final var names = new LinkedHashSet<String>();
     for (final var body : bodies) {
-      if (body.using() != null || body.source() == null || body.target() == null) continue;
+      if (body.source() == null || body.target() == null) continue;
       final var simple = body.target().substring(body.target().lastIndexOf('.') + 1);
       final var nested = simple.substring(simple.lastIndexOf('$') + 1);
       for (final var candidate : List.of(body.source() + "To" + nested + "Bridge", body.source() + "Bridge"))
@@ -388,16 +349,12 @@ class TelescopeProcessor {
   }
 
   // The types a body is read as or written as, which appear in no resource signature: the
-  // response targets and request sources, and both type arguments of each projection named.
-  private static Set<DotName> wireTypes(final List<MappedBody> bodies, final IndexView index) {
+  // response targets and request sources.
+  private static Set<DotName> wireTypes(final List<MappedBody> bodies) {
     final var types = new LinkedHashSet<DotName>();
     for (final var body : bodies) {
       final var wire = body.request() ? body.source() : body.target();
       if (wire != null) types.add(DotName.createSimple(wire));
-      if (body.using() == null) continue;
-      final var projection = DotName.createSimple(body.using());
-      for (final Type argument : JandexUtil.resolveTypeParameters(projection, MappedBodies.PROJECTION, index))
-        if (argument.kind() == Type.Kind.CLASS) types.add(argument.name());
     }
     return types;
   }

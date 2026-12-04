@@ -10,7 +10,6 @@ import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.OrderDto;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrder;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
-import io.github.eschizoid.telescope.quarkus.tests.fixtures.SummaryProjection;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.Custom;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.Shipment;
 import io.github.eschizoid.telescope.quarkus.tests.openapi.ShipmentDto;
@@ -101,13 +100,6 @@ class MappedOpenApiTest {
     @TelescopeResponse(to = OrderDto.class)
     public Optional<Order> maybe() {
       return Optional.empty();
-    }
-
-    @GET
-    @Path("/summary")
-    @TelescopeResponse(using = SummaryProjection.class)
-    public Order summary() {
-      return new Order("SO-1", "Ada", 1200);
     }
 
     @POST
@@ -271,14 +263,6 @@ class MappedOpenApiTest {
     );
     assertThat(document().getString(response("/orders/maybe", "get") + ".'$ref'")).isEqualTo(
       "#/components/schemas/OrderDto"
-    );
-  }
-
-  @Test
-  @DisplayName("a response a projection maps is documented as the projection's target")
-  void aProjectionsTargetIsTheWireType() {
-    assertThat(document().getString(response("/orders/summary", "get") + ".'$ref'")).isEqualTo(
-      "#/components/schemas/Summary"
     );
   }
 

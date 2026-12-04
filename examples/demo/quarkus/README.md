@@ -59,12 +59,10 @@ public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class
 on Spring: `desk.get(number).toOrderDto()`. A misconfigured method, such as one that returns a bare `Response`, stops
 the app at boot with the method named.
 
-[`OrderImports`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderImports.java) and
-[`SkuCleanup`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/SkuCleanup.java) are the same `@TelescopeMapper`
-and `@TelescopeTransformer` interfaces as on Spring. With `telescope-quarkus` on the classpath, `telescope-codegen`
-writes them as `@ApplicationScoped` CDI beans, and
-[`OrderResource`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderResource.java) injects them with
-`@Inject`.
+The partner import converts through `RequestMappers.IMPORT`, whose line mapper cleans each SKU, as on Spring. The
+extension registers every `@Bridge` field as a CDI bean of its own type, and
+[`OrderResource`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderResource.java) injects
+`ForwardMapper<ImportedOrder, PlaceOrder>` with `@Inject`.
 
 The partner's JSON text is read by telescope-jackson's `JsonBinder`, as on Spring. The extension installs
 telescope-jackson's `TelescopeModule` in the app's `JsonMapper`, but no customizer hands it a mapper: the customer cards
@@ -98,12 +96,12 @@ the app built as a native executable, which Quarkus 4 builds with Mandrel's `nat
 call that needs the service providers: its mapping is a `@Bridge` field in the warehouse's own package,
 [`shop.warehouse`](src/main/java/shop/warehouse/ShippingLabels.java), which the image initializes at run time, as it
 does an application's classes, so the label names its recipient only when the image finds the generated bridge's
-provider; `OrderApiIT` also checks the line the label logs at startup that says the provider is registered. The
+provider; `OrderApiIT` also checks the line the label logs at startup, which names the field whose bean maps it. The
 extension registers what telescope's own code needs there: its service providers, the method references of `@Bridge`
-field rows and of the generated transformer beans, and the types the mapped bodies are read and written as. The app
-registers the rest itself: `application.properties` indexes the shared domain module, so the build can walk the DTOs
-down to the records they hold, and `OrderResource` registers `ImportedOrder` and `ImportedLine`, which the refused
-import's trace reads through a runtime `fromMap` mapper:
+field rows, and the types the mapped bodies are read and written as. The app registers the rest itself:
+`application.properties` indexes the shared domain module, so the build can walk the DTOs down to the records they hold,
+and `OrderResource` registers `ImportedOrder` and `ImportedLine`, which the refused import's trace reads through a
+runtime `fromMap` mapper:
 
 ```bash
 ./gradlew :examples:demo:quarkus:test

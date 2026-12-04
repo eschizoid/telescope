@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.quarkus.deployment;
 
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequest;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequestBody;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
@@ -32,7 +31,6 @@ final class MappedBodies {
   static final DotName RESPONSE = DotName.createSimple(TelescopeResponse.class);
   static final DotName REQUEST_BODY = DotName.createSimple(TelescopeRequestBody.class);
   static final DotName REQUEST = DotName.createSimple(TelescopeRequest.class);
-  static final DotName PROJECTION = DotName.createSimple(TelescopeProjection.class);
 
   private static final String RESPONSE_NAME = "@" + TelescopeResponse.class.getSimpleName();
   private static final String REQUEST_BODY_NAME = "@" + TelescopeRequestBody.class.getSimpleName();
@@ -124,8 +122,7 @@ final class MappedBodies {
     try {
       requireRouted(index, method, RESPONSE_NAME);
       final var to = classValue(annotation, "to", VOID);
-      final var using = classValue(annotation, "using", PROJECTION);
-      if (to == null && using == null) throw refused("set to or using on " + RESPONSE_NAME + ".");
+      if (to == null) throw refused("set to on " + RESPONSE_NAME + ".");
       final var returnType = method.returnType();
       final var shape = responseShape(index, returnType);
       return new MappedBody(
@@ -136,7 +133,6 @@ final class MappedBodies {
         shape.shape(),
         shape.element(),
         to,
-        using,
         false,
         false,
         false,
@@ -176,7 +172,6 @@ final class MappedBodies {
         );
       }
       final var from = annotation == null ? null : classValue(annotation, "from", VOID);
-      final var using = annotation == null ? null : classValue(annotation, "using", PROJECTION);
       final var requiredValue = annotation == null ? null : annotation.value("required");
       final var required = requiredValue == null || requiredValue.asBoolean();
       final var validated =
@@ -207,7 +202,6 @@ final class MappedBodies {
           ValueShape.VALUE,
           original,
           mapped,
-          using,
           true,
           required,
           validated,
@@ -216,7 +210,7 @@ final class MappedBodies {
         );
       }
       final var shape = parameterShape(index, type);
-      if (from == null && using == null) throw refused("set from or using on " + REQUEST_BODY_NAME + ".");
+      if (from == null) throw refused("set from on " + REQUEST_BODY_NAME + ".");
       return new MappedBody(
         methodIds(index, method),
         where,
@@ -225,7 +219,6 @@ final class MappedBodies {
         shape.shape(),
         from,
         shape.element(),
-        using,
         false,
         required,
         validated,

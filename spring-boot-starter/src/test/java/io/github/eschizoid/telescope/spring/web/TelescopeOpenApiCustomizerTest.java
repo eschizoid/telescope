@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.spring.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.PlainProjection;
+import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.PlainMapperBean;
 import io.github.eschizoid.telescope.spring.web.fixtures.User;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.CreateUserRequest;
@@ -78,7 +78,7 @@ class TelescopeOpenApiCustomizerTest {
   @Test
   void successResponsesDocumentTheMappedType() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, DocController.class)
+      .withUserConfiguration(PlainMapperBean.class, DocController.class)
       .run(context -> {
         final var customizer = new TelescopeOpenApiCustomizer(
           context.getBean(TelescopeResponses.class),
@@ -114,7 +114,7 @@ class TelescopeOpenApiCustomizerTest {
   @Test
   void optionalDocumentsTheValueItHolds() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, DocController.class)
+      .withUserConfiguration(PlainMapperBean.class, DocController.class)
       .run(context -> {
         final var customizer = new TelescopeOpenApiCustomizer(
           context.getBean(TelescopeResponses.class),
@@ -131,7 +131,7 @@ class TelescopeOpenApiCustomizerTest {
   @Test
   void setDocumentsUniqueMappedItems() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, DocController.class)
+      .withUserConfiguration(PlainMapperBean.class, DocController.class)
       .run(context -> {
         final var customizer = new TelescopeOpenApiCustomizer(
           context.getBean(TelescopeResponses.class),
@@ -149,7 +149,7 @@ class TelescopeOpenApiCustomizerTest {
   @Test
   void pageDocumentsTheMappedContent() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, DocController.class)
+      .withUserConfiguration(PlainMapperBean.class, DocController.class)
       .run(context -> {
         final var customizer = new TelescopeOpenApiCustomizer(
           context.getBean(TelescopeResponses.class),
@@ -184,7 +184,7 @@ class TelescopeOpenApiCustomizerTest {
   @Test
   void requestBodyTakesTheControllersConsumes() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(MappedRequestBodyMvcTest.RequestProjection.class, XmlController.class)
+      .withUserConfiguration(MappedRequestBodyMvcTest.RequestMappers.class, XmlController.class)
       .run(context -> {
         final var customizer = new TelescopeOpenApiCustomizer(
           context.getBean(TelescopeResponses.class),
@@ -205,7 +205,7 @@ class TelescopeOpenApiCustomizerTest {
   @Test
   void errorResponsesAreLeftAlone() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, DocController.class)
+      .withUserConfiguration(PlainMapperBean.class, DocController.class)
       .run(context -> {
         final var customizer = new TelescopeOpenApiCustomizer(
           context.getBean(TelescopeResponses.class),

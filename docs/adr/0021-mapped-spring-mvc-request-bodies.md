@@ -1,6 +1,12 @@
 # ADR-0021: Mapped Spring MVC request bodies
 
-**Status:** Accepted · **Date:** 2026-10-12
+**Status:** Accepted · **Date:** 2026-10-12 (amended 2026-12-04)
+
+> **Amendment (2026-12-04, no projections).** The `@TelescopeMapper` projection beans and the `using` attribute are
+> removed (ADR-0027's amendment). The lookup takes the `Mapper` bean the registry holds for the pair, else the bean of
+> the `@Bridge` field declaring it, else `Telescope.mapperForward`; `from` is required on a parameter that is not a
+> `TelescopeRequest`, since nothing else supplies the wire type. Where this record speaks of a projection, of `using` or
+> of two candidates for one pair, it describes the lookup before this amendment.
 
 ## Context
 

@@ -93,19 +93,6 @@ class ProcessorSourceVersionTest {
         """
       ),
       processor(
-        TelescopeMapperProcessor::new,
-        "demo.UserProjection",
-        """
-        package demo;
-        import io.github.eschizoid.telescope.annotations.TelescopeMapper;
-        import io.github.eschizoid.telescope.inject.TelescopeProjection;
-        record User(String name) {}
-        record UserDto(String name) {}
-        @TelescopeMapper
-        interface UserProjection extends TelescopeProjection<User, UserDto> {}
-        """
-      ),
-      processor(
         MapperVerifierProcessor::new,
         "demo.Plain",
         """

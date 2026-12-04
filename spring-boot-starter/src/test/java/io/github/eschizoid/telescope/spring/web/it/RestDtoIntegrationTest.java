@@ -6,7 +6,7 @@ import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
 import io.github.eschizoid.telescope.spring.web.TelescopePostMapping;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserRestDto;
-import io.github.eschizoid.telescope.spring.web.fixtures.rest.UserRestDtoProjection;
+import io.github.eschizoid.telescope.spring.web.fixtures.rest.UserRestDtoMappers;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -38,7 +38,7 @@ class RestDtoIntegrationTest {
 
   @SpringBootConfiguration
   @EnableAutoConfiguration
-  @ComponentScan(basePackageClasses = UserRestDtoProjection.class)
+  @ComponentScan(basePackageClasses = UserRestDtoMappers.class)
   @Import({ UserService.class, UserRestController.class })
   static class App {}
 

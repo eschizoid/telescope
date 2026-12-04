@@ -177,19 +177,20 @@ calls `__svc_shop_Catalog.price(s)` directly. A bridge calling one that takes se
 of a field a `via` row names, takes them too and hands them on. Each public operation keeps a form without the services,
 which refuses, so code calling the bridge directly still compiles and fails naming the row. The bridge's `BridgeFn`
 holds the services in final fields and answers `bind(services)` with a copy over the ones given, which `with(...)` on
-the field's mapper calls; the provider records the field's name, its type and its services, so a starter registers the
-field's bean without reading the field reflectively. A service field is declared package-private or wider, since the
-provider reads it. The bridge's `BRIDGE` constant is bound to no service, so a navigator's hop through it,
-`as<Target>()` on the source's navigator, and any other read through the constant refuse with an `IllegalStateException`
-naming a row that calls the service missing. Convert through the field's bound mapper instead, or through
-`asTelescope()` on it.
+the field's mapper calls; the provider records its services. A service field is declared package-private or wider, since
+a starter binds it to the container's beans through its provider. The bridge's `BRIDGE` constant is bound to no service,
+so a navigator's hop through it, `as<Target>()` on the source's navigator, and any other read through the constant
+refuse with an `IllegalStateException` naming a row that calls the service missing. Convert through the field's bound
+mapper instead, or through `asTelescope()` on it.
 
-A field's bridge is its pair's own bridge, so a pair is declared once in a compilation, a navigator of the source hops
-through it, and a Spring `@TelescopeMapper` for the pair calls it. The factory finds the bridge by the static
-initialiser that calls it, so the class that declares the field builds every other mapper as a static field initialised
-in place, naming literal classes of a pair no `@Bridge` field of the class declares. Any other call to
-`Telescope.mapper` or `mapperForward` in the class, or reference to either, is a compile error; build such a mapper in
-another class.
+The provider of every field but a `private` one records the field's name and its type and reads its value, so both
+starters register each such field as a bean of the field's own type without reading the field reflectively.
+
+A field's bridge is its pair's own bridge, so a pair is declared once in a compilation, and a navigator of the source
+hops through it. The factory finds the bridge by the static initialiser that calls it, so the class that declares the
+field builds every other mapper as a static field initialised in place, naming literal classes of a pair no `@Bridge`
+field of the class declares. Any other call to `Telescope.mapper` or `mapperForward` in the class, or reference to
+either, is a compile error; build such a mapper in another class.
 
 The rows are read through the javac tree API. Under a compiler without it, Eclipse's for one, the processor warns on
 each `@Bridge` field and the mapper runs on the runtime path from the same rows.

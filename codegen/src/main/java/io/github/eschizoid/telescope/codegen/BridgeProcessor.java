@@ -644,6 +644,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   // class a row converts through one, by the class's qualified name.
   private final Map<String, List<FieldRows.ServiceUse>> fieldServiceUses = new HashMap<>();
   private final Map<String, String> fieldLabels = new HashMap<>();
+
+  // The bridges of the private @Bridge fields, by qualified name, whose providers cannot read the
+  // field and so name no bean for it.
+  private final Set<String> privateFieldBridges = new HashSet<>();
   private final Map<String, String> serviceHelpers = new HashMap<>();
 
   // The services of each bridge whose rows, or the bridges it calls, call one, by the bridge's
@@ -677,7 +681,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   private final List<PendingWrite> pendingWrites = new ArrayList<>();
 
-  /** Where a provider's members for a field whose rows call a service go. */
+  /** Where a provider's members naming the field, and the services its rows call, go. */
   private static final String SERVICES_MARK = "  //@@SERVICES@@";
 
   /** The lines around the class a provider writes for a field whose rows call no service. */
@@ -1064,8 +1068,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       reachable.clear();
     }
     mappings.write(roundEnv.processingOver());
-    // @Bridge stays unclaimed: TelescopeMapperProcessor reads it too, and javac withholds a claimed
-    // annotation from every processor that runs later, whatever order the build lists them in.
+    // @Bridge stays unclaimed: the verifier reads it too, and javac withholds a claimed annotation
+    // from every processor that runs later, whatever order the build lists them in.
     return false;
   }
 
@@ -1237,6 +1241,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     seen.add(pair);
     final var fieldPackage = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
     fieldBridges.add(
+      (fieldPackage.isEmpty() ? "" : fieldPackage + ".") + FieldRows.bridgeSimpleName(parsed.source(), parsed.target())
+    );
+    if (field.getModifiers().contains(Modifier.PRIVATE)) privateFieldBridges.add(
       (fieldPackage.isEmpty() ? "" : fieldPackage + ".") + FieldRows.bridgeSimpleName(parsed.source(), parsed.target())
     );
     if (!parsed.services().isEmpty()) {
@@ -1895,7 +1902,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         out.println();
       }
     );
-    emitMergeProvider(carrier, target, bridgeName, pkg, merged);
+    emitMergeProvider(field, carrier, target, bridgeName, pkg, merged);
   }
 
   /** A component a merge binds: the source it reads, and how, with {@code $} for that source. */
@@ -1996,9 +2003,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * Writes the provider registering a merge's bridge for its field's class, whose mapper calls the
    * bridge's {@code forward} on the bag and keeps the runtime merge's {@code backward} and {@code
-   * patch}, which refuse.
+   * patch}, which refuse. The provider of a field other than a private one names the field, as
+   * every field provider does, so a starter registers the field as a bean.
    */
   private void emitMergeProvider(
+    final VariableElement field,
     final TypeElement carrier,
     final TypeElement target,
     final String bridgeName,
@@ -2050,6 +2059,26 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         out.println("    return List.of(" + quotedList(merged.rowAccessors()) + ");");
         out.println("  }");
         out.println();
+        if (!field.getModifiers().contains(Modifier.PRIVATE)) {
+          out.println("  @Override");
+          out.println("  public String fieldName() {");
+          out.println("    return " + ServiceThreading.quoted(field.getSimpleName().toString()) + ";");
+          out.println("  }");
+          out.println();
+          out.println("  @Override");
+          out.println("  public Class<?> fieldType() {");
+          out.println("    return " + mapper + ".class;");
+          out.println("  }");
+          out.println();
+          // The field may be deprecated, and reading it is the provider's job, not a use to warn
+          // of.
+          out.println("  @Override");
+          out.println("  @SuppressWarnings({ \"deprecation\", \"removal\" })");
+          out.println("  public Object field() {");
+          out.println("    return " + carrier.getQualifiedName() + "." + field.getSimpleName() + ";");
+          out.println("  }");
+          out.println();
+        }
         out.println("  @Override");
         out.println("  @SuppressWarnings(\"unchecked\")");
         out.println(
@@ -10358,9 +10387,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The source of a field bridge's provider: for a field whose bridge takes services, the members
-   * naming the field and its services in place of the class the provider writes for the field,
-   * since the field's mapper binds the bridge to its services; for any other field, as written.
+   * The source of a field bridge's provider: the members naming the field, which a starter
+   * registers as a bean, for every field but a private one, which the provider cannot read; and for
+   * a field whose bridge takes services, the services, in place of the class the provider writes
+   * for the field, since the field's mapper binds the bridge to its services.
    */
   private String providerText(final PendingWrite provider) {
     final var services = serviceBridges.get(provider.providedBridge());
@@ -10380,12 +10410,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         lines.add(line);
         continue;
       }
-      if (services == null) continue;
-      final var classes = new StringBuilder();
-      for (final var service : services) {
-        if (!classes.isEmpty()) classes.append(", ");
-        classes.append(service.type()).append(".class");
-      }
+      if (privateFieldBridges.contains(provider.providedBridge())) continue;
       lines.add("  @Override");
       lines.add("  public String fieldName() {");
       lines.add("    return " + ServiceThreading.quoted(provider.fieldName()) + ";");
@@ -10396,14 +10421,22 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       lines.add("    return " + provider.fieldType() + ".class;");
       lines.add("  }");
       lines.add("");
+      // The field may be deprecated, and reading it is the provider's job, not a use to warn of.
+      lines.add("  @Override");
+      lines.add("  @SuppressWarnings({ \"deprecation\", \"removal\" })");
+      lines.add("  public Object field() {");
+      lines.add("    return " + provider.carrier() + "." + provider.fieldName() + ";");
+      lines.add("  }");
+      lines.add("");
+      if (services == null) continue;
+      final var classes = new StringBuilder();
+      for (final var service : services) {
+        if (!classes.isEmpty()) classes.append(", ");
+        classes.append(service.type()).append(".class");
+      }
       lines.add("  @Override");
       lines.add("  public List<Class<?>> services() {");
       lines.add("    return List.of(" + classes + ");");
-      lines.add("  }");
-      lines.add("");
-      lines.add("  @Override");
-      lines.add("  public Object field() {");
-      lines.add("    return " + provider.carrier() + "." + provider.fieldName() + ";");
       lines.add("  }");
       lines.add("");
     }

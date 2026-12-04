@@ -1,6 +1,8 @@
 package io.github.eschizoid.telescope.demo.spring;
 
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
+import io.github.eschizoid.telescope.demo.api.ImportedOrder;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
 import io.github.eschizoid.telescope.demo.api.OrderDto;
@@ -39,8 +41,8 @@ import tools.jackson.databind.json.JsonMapper;
  * mapping annotations name the DTO the client receives: the starter maps the value where Spring MVC
  * writes the body. Three handlers convert otherwise: {@code GET /orders/{number}} calls the
  * entity's generated {@code toOrderDto()}, the dashboard gets its rows from the service, which
- * decides per request whether they carry tags, and the partner import calls the {@link
- * OrderImports} bean before the service places the order.
+ * decides per request whether they carry tags, and the partner import converts through the bean of
+ * {@code RequestMappers.IMPORT} before the service places the order.
  */
 @RestController
 class OrderController {
@@ -48,10 +50,14 @@ class OrderController {
   private static final TypeReference<Map<String, Object>> PAYLOAD = new TypeReference<>() {};
 
   private final OrderService orders;
-  private final OrderImports imports;
+  private final ForwardMapper<ImportedOrder, PlaceOrder> imports;
   private final JsonMapper json;
 
-  OrderController(final OrderService orders, final OrderImports imports, final JsonMapper json) {
+  OrderController(
+    final OrderService orders,
+    final ForwardMapper<ImportedOrder, PlaceOrder> imports,
+    final JsonMapper json
+  ) {
     this.orders = orders;
     this.imports = imports;
     this.json = json;
@@ -120,7 +126,7 @@ class OrderController {
   ResponseEntity<Order> importOrder(@RequestBody final String body) {
     final Order order;
     try {
-      order = orders.place(imports.map(PartnerFeed.read(body)));
+      order = orders.place(imports.forward(PartnerFeed.read(body)));
     } catch (final IllegalArgumentException refused) {
       throw new ImportRefusedException(refused, ImportTrace.of(json.readValue(body, PAYLOAD)));
     }

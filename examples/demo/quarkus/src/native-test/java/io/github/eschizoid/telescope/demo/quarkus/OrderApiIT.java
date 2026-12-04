@@ -15,10 +15,11 @@ import org.junit.jupiter.api.Test;
 /**
  * Every call {@link OrderApiTest} makes, against the native executable. The mapped endpoints write
  * and read types no resource signature names. The shipping label maps through the bridge a
- * {@code @Bridge} field in the warehouse's own package generated, which the image finds at run time
- * only through the service provider the telescope extension registers; without it the label falls
- * back to the same-name mapping and carries no recipient. At startup each mapped body logs whether
- * a provider is registered for its pair.
+ * {@code @Bridge} field in the warehouse's own package generated, through the field's bean, which
+ * the image finds at run time only through the service provider the telescope extension registers;
+ * without it the label falls back to the same-name mapping and carries no recipient. At startup
+ * each mapped body logs the field whose bean maps it, or whether a provider is registered for its
+ * pair.
  */
 @QuarkusIntegrationTest
 @TestProfile(OrderApiIT.MappedBodyLog.class)
@@ -41,8 +42,8 @@ class OrderApiIT extends OrderApiTest {
   @DisplayName("the label's pair, declared by a @Bridge field initialized at run time, has its provider registered")
   void theWarehouseBridgeProviderIsRegistered() throws IOException {
     assertThat(Files.readString(log.getLogFilePath())).contains(
-      "OrderResource#label maps Order -> ShippingLabel through Telescope.mapperForward, with a generated bridge's" +
-        " provider registered for the pair"
+      "OrderResource#label maps Order -> ShippingLabel through the bean of the @Bridge field ShippingLabels.LABEL," +
+        " whose generated provider is registered"
     );
   }
 }

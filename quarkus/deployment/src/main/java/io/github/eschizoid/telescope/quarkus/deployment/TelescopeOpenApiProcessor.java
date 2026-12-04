@@ -5,7 +5,6 @@ import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
-import io.quarkus.deployment.util.JandexUtil;
 import io.quarkus.smallrye.openapi.deployment.spi.AddToOpenAPIDefinitionBuildItem;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,7 +28,6 @@ import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.CompositeIndex;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.IndexView;
-import org.jboss.jandex.Type;
 import org.jboss.logging.Logger;
 
 /**
@@ -90,7 +88,11 @@ class TelescopeOpenApiProcessor {
   private static List<WireResources.Method> methods(final List<MappedBody> bodies, final IndexView index) {
     final var byMethod = new LinkedHashMap<List<String>, WireResources.Wire[]>();
     for (final var body : bodies) {
-      final var wire = new WireResources.Wire(wireType(body, index), body.shape(), body.required());
+      final var wire = new WireResources.Wire(
+        body.request() ? body.source() : body.target(),
+        body.shape(),
+        body.required()
+      );
       if (wire.type() == null) continue;
       if (declaresSchema(body)) {
         LOGGER.debugf(
@@ -168,20 +170,6 @@ class TelescopeOpenApiProcessor {
       }
     }
     return scoped;
-  }
-
-  // The type a body is written as, or read as, which a projection named by using supplies when the
-  // annotation does not.
-  private static String wireType(final MappedBody body, final IndexView index) {
-    final var named = body.request() ? body.source() : body.target();
-    if (named != null || body.using() == null) return named;
-    final List<Type> arguments = JandexUtil.resolveTypeParameters(
-      DotName.createSimple(body.using()),
-      MappedBodies.PROJECTION,
-      index
-    );
-    final var argument = arguments.get(body.request() ? 0 : 1);
-    return argument.kind() == Type.Kind.CLASS ? argument.name().toString() : null;
   }
 
   // The context root SmallRye OpenAPI prefixes every path with in a Quarkus application: the HTTP

@@ -1,11 +1,9 @@
 package io.github.eschizoid.telescope.spring.web;
 
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
 import io.github.eschizoid.telescope.spring.TelescopeMapperRegistry;
 import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -21,8 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 
 /**
  * The mapping of every handler method that carries {@link TelescopeResponse}, resolved once every
- * singleton exists. A method whose mapping cannot be resolved, or resolves to more than one mapper,
- * fails startup with the method named.
+ * singleton exists. A method whose mapping cannot be resolved fails startup with the method named.
  */
 final class TelescopeResponses implements SmartInitializingSingleton {
 
@@ -70,20 +67,9 @@ final class TelescopeResponses implements SmartInitializingSingleton {
         "the method returns a view name, not a response body. Annotate the controller with @RestController or the" +
           " method with @ResponseBody."
       );
-      final var to = annotation.getClass("to");
-      final var using = annotation.getClass("using");
-      final var hasTo = to != Void.class;
-      final var hasUsing = using != TelescopeProjection.class;
-      if (!hasTo && !hasUsing) throw new IllegalArgumentException("set to or using on " + annotationName + ".");
-      final Class<?> target;
-      final Function<Object, Object> element;
-      if (hasUsing) {
-        element = mappers.using(using, shape.source(), "the method returns", hasTo ? to : null, "to =");
-        target = MapperLookup.pairOf(using)[1];
-      } else {
-        target = to;
-        element = mappers.forPair(shape.source(), to, annotationName);
-      }
+      final var target = annotation.getClass("to");
+      if (target == Void.class) throw new IllegalArgumentException("set to on " + annotationName + ".");
+      final var element = mappers.forPair(shape.source(), target);
       final var mappedType = shape.mappedType(target);
       return new ResolvedResponse(
         shape,

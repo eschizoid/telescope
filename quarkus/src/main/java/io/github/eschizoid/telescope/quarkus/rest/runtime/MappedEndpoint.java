@@ -9,8 +9,7 @@ package io.github.eschizoid.telescope.quarkus.rest.runtime;
  *
  * <p>For a response, {@code source} is the type the method returns values of and {@code target} the
  * annotation's {@code to}. For a request, {@code source} is the wire type and {@code target} the
- * type the parameter holds. Either of {@code source} and {@code target} is {@code null} when only
- * {@code using} supplies it; {@code using} is {@code null} when unset.
+ * type the parameter holds.
  *
  * @param methodId the method's id as Quarkus REST keys a resource method: resource class, name and
  *     erased parameter types
@@ -19,9 +18,8 @@ package io.github.eschizoid.telescope.quarkus.rest.runtime;
  *     "@TelescopeResponse"}
  * @param request whether this is a request body rather than a response
  * @param shape where the values sit in the body
- * @param source the type the mapping reads, or {@code null} when {@code using} supplies it
- * @param target the type the mapping writes, or {@code null} when {@code using} supplies it
- * @param using the projection to map through, or {@code null}
+ * @param source the type the mapping reads
+ * @param target the type the mapping writes
  * @param holder whether the parameter is a {@code TelescopeRequest}
  * @param required whether a request body is required
  * @param validated whether the body is validated as read
@@ -36,7 +34,6 @@ public record MappedEndpoint(
   ValueShape shape,
   Class<?> source,
   Class<?> target,
-  Class<?> using,
   boolean holder,
   boolean required,
   boolean validated,

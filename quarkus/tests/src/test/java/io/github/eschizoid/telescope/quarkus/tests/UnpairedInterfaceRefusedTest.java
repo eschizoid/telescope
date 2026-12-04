@@ -29,7 +29,7 @@ class UnpairedInterfaceRefusedTest {
       refusedWith(
         "Cities#city: CityView -> Unrelated pairs nothing: no field of Unrelated (zzz, yyy) is named like a property" +
           " of CityView (city), so the mapping would leave each at its default. Check the type the endpoint names," +
-          " or map the pair with a TelescopeProjection, a Mapper bean or a @Bridge."
+          " or map the pair with a Mapper bean or a @Bridge."
       )
     );
 

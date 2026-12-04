@@ -1,17 +1,15 @@
 package io.github.eschizoid.telescope.quarkus.rest.runtime;
 
 import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.event.Observes;
-import jakarta.enterprise.inject.AmbiguousResolutionException;
-import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.spi.Bean;
 import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.inject.Inject;
@@ -19,7 +17,6 @@ import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,11 +24,10 @@ import java.util.function.Function;
 
 /**
  * The mapping of every body the build found, resolved once, at startup. Each mapper is found the
- * way the Spring starter finds one: the {@code using} projection, else the one {@link
- * TelescopeProjection} bean for the pair, else the {@code Mapper} bean the {@link
- * TelescopeMapperRegistry} holds for it, else {@code Telescope.mapperForward}. A body whose mapper
- * cannot be resolved, resolves to more than one candidate, or falls back to a same-name forward
- * mapping that pairs no property, fails startup with the method named.
+ * way the Spring starter finds one: the {@code Mapper} bean the {@link TelescopeMapperRegistry}
+ * holds for the pair, else the bean of the {@code @Bridge} field declaring it, else {@code
+ * Telescope.mapperForward}. A body whose mapper cannot be resolved, or falls back to a same-name
+ * forward mapping that pairs no property, fails startup with the method named.
  */
 public class TelescopeRestEndpoints {
 
@@ -120,40 +116,9 @@ public class TelescopeRestEndpoints {
 
   private ResolvedBody resolve(final MappedEndpoint endpoint, final BodyValidation validation) {
     try {
-      final var using = endpoint.using();
-      Class<?> source = endpoint.source();
-      Class<?> target = endpoint.target();
-      final Function<Object, Object> element;
-      if (using != null) {
-        final var bean = usingBean(using);
-        final var pair = pairOf(bean);
-        if (endpoint.request()) {
-          if (source == null) source = pair[0];
-          EndpointMappers.checkProjection(
-            using.getSimpleName(),
-            pair[0],
-            pair[1],
-            source,
-            "the body is read as",
-            target,
-            "the parameter is"
-          );
-        } else {
-          EndpointMappers.checkProjection(
-            using.getSimpleName(),
-            pair[0],
-            pair[1],
-            source,
-            "the method returns",
-            target,
-            "to ="
-          );
-          target = pair[1];
-        }
-        element = projectionMapping(bean, using);
-      } else {
-        element = forPair(source, target, endpoint.annotation(), endpoint.where());
-      }
+      final Class<?> source = endpoint.source();
+      final Class<?> target = endpoint.target();
+      final var element = forPair(source, target, endpoint.where());
       final var shape = endpoint.shape();
       if (!endpoint.request()) return new ResolvedBody(
         shape,
@@ -185,26 +150,9 @@ public class TelescopeRestEndpoints {
     }
   }
 
-  private Function<Object, Object> forPair(
-    final Class<?> source,
-    final Class<?> target,
-    final String annotation,
-    final String where
-  ) {
-    final var projections = new ArrayList<Bean<?>>();
-    for (final var bean : beans.getBeans(Object.class, Any.Literal.INSTANCE)) {
-      final var pair = pairOf(bean);
-      if (pair[0] == source && pair[1] == target) projections.add(bean);
-    }
-    final var labels = new ArrayList<String>(projections.size());
-    for (final var projection : projections) labels.add(label(projection));
+  private Function<Object, Object> forPair(final Class<?> source, final Class<?> target, final String where) {
     final var mapper = registered(source, target);
-    return switch (EndpointMappers.route(source, target, labels, mapper != null, annotation)) {
-      // A raw TelescopeProjection is not among a projection bean's types; Object always is.
-      case PROJECTION -> projectionMapping(projections.getFirst(), Object.class);
-      case MAPPER -> registeredMapping(mapper);
-      case FORWARD -> forwardMapping(source, target, where);
-    };
+    return mapper != null ? registeredMapping(mapper) : forwardMapping(source, target, where);
   }
 
   private Mapper<?, ?> registered(final Class<?> source, final Class<?> target) {
@@ -224,59 +172,6 @@ public class TelescopeRestEndpoints {
   private BodyValidation bodyValidation() {
     final var bean = beans.resolve(beans.getBeans(BodyValidation.class));
     return (BodyValidation) beans.getReference(bean, BodyValidation.class, beans.createCreationalContext(bean));
-  }
-
-  private Bean<?> usingBean(final Class<?> projectionType) {
-    final var candidates = beans.getBeans(projectionType, Any.Literal.INSTANCE);
-    if (candidates.isEmpty()) throw new IllegalArgumentException(
-      "no " + projectionType.getSimpleName() + " bean. Is it annotated with @TelescopeMapper?"
-    );
-    try {
-      return beans.resolve(candidates);
-    } catch (final AmbiguousResolutionException ambiguous) {
-      final var names = new ArrayList<String>(candidates.size());
-      for (final var candidate : candidates) names.add(candidate.getBeanClass().getSimpleName());
-      throw new IllegalArgumentException(
-        candidates.size() +
-          " " +
-          projectionType.getSimpleName() +
-          " beans: " +
-          String.join(", ", names) +
-          ". Keep one bean of that type, or mark one @Alternative with a @Priority."
-      );
-    }
-  }
-
-  // The bean's TelescopeProjection<S, T> type arguments, either of them null when it is not a
-  // projection or the argument is not a class.
-  private static Class<?>[] pairOf(final Bean<?> bean) {
-    for (final var type : bean.getTypes())
-      if (type instanceof ParameterizedType parameterized && parameterized.getRawType() == TelescopeProjection.class) {
-        final var arguments = parameterized.getActualTypeArguments();
-        return new Class<?>[] { classOrNull(arguments[0]), classOrNull(arguments[1]) };
-      }
-    return new Class<?>[2];
-  }
-
-  private static Class<?> classOrNull(final Type type) {
-    return type instanceof Class<?> raw ? raw : null;
-  }
-
-  private static String label(final Bean<?> bean) {
-    final var type = bean.getBeanClass();
-    for (final var face : type.getInterfaces())
-      if (TelescopeProjection.class.isAssignableFrom(face)) return face.getSimpleName();
-    return type.getSimpleName();
-  }
-
-  @SuppressWarnings("unchecked")
-  private Function<Object, Object> projectionMapping(final Bean<?> bean, final Class<?> type) {
-    final var projection = (TelescopeProjection<Object, Object>) beans.getReference(
-      bean,
-      type,
-      beans.createCreationalContext(bean)
-    );
-    return projection::map;
   }
 
   @SuppressWarnings("unchecked")
@@ -303,27 +198,71 @@ public class TelescopeRestEndpoints {
 
   /**
    * The {@code forward} of the bean the extension registers for the {@code @Bridge} field declaring
-   * {@code source -> target}, whichever kind of mapper the field is, where its rows call a service,
-   * or null.
+   * {@code source -> target}, whichever kind of mapper the field is, or null where no provider
+   * ServiceLoader finds declares the pair or the container holds no bean of the field. The bean is
+   * named by the field's class's binary name where another field shares its simple name, and by the
+   * simple name otherwise. Which bean maps the body is logged at DEBUG; a provider found for the
+   * pair is one a native image holds.
+   *
+   * @throws IllegalArgumentException where two fields declare the pair
    */
-  private Function<Object, Object> fieldBean(final Class<?> source, final Class<?> target) {
-    for (final var provider : BridgeRegistry.serviceFields(source.getClassLoader())) {
+  private Function<Object, Object> fieldBean(final Class<?> source, final Class<?> target, final String where) {
+    BridgeProvider found = null;
+    for (final var provider : BridgeRegistry.fields(source.getClassLoader())) {
       if (provider.sourceType() != source || provider.targetType() != target) continue;
-      final var candidates = beans.getBeans(BridgeRegistry.beanName(provider));
-      if (candidates.isEmpty()) return null;
-      final var bean = beans.resolve(candidates);
-      return ServiceNeeds.forwardOf(beans.getReference(bean, Object.class, beans.createCreationalContext(bean)));
+      if (found != null) throw new IllegalArgumentException(
+        EndpointMappers.fieldsDeclareOnePair(
+          source,
+          target,
+          BridgeRegistry.fullBeanName(found),
+          BridgeRegistry.fullBeanName(provider)
+        )
+      );
+      found = provider;
+    }
+    if (found == null) return null;
+    final var provider = found;
+    for (final var name : List.of(BridgeRegistry.fullBeanName(provider), BridgeRegistry.beanName(provider))) {
+      for (final var bean : beans.getBeans(name)) {
+        if (!declares(bean, provider)) continue;
+        LOGGER.log(
+          Level.DEBUG,
+          () ->
+            where +
+            " maps " +
+            source.getSimpleName() +
+            " -> " +
+            target.getSimpleName() +
+            " through the bean of the @Bridge field " +
+            name +
+            ", whose generated provider is registered"
+        );
+        return ServiceNeeds.forwardOf(beans.getReference(bean, Object.class, beans.createCreationalContext(bean)));
+      }
     }
     return null;
   }
 
-  // Telescope.mapperForward, as the Spring starter maps a pair with no projection or mapper bean:
-  // the bridge holder beside the source, then a bridge a provider registers for the pair, then
-  // the same-name runtime mapping, refused when it pairs no property. Whether ServiceLoader finds a
-  // provider for the pair is logged at DEBUG, so a native image that holds none says so.
+  // Whether the bean has the type of the field the provider records: its mapper type over the pair.
+  private static boolean declares(final Bean<?> bean, final BridgeProvider provider) {
+    for (final var type : bean.getTypes())
+      if (
+        type instanceof ParameterizedType parameterized &&
+        parameterized.getRawType() == provider.fieldType() &&
+        parameterized.getActualTypeArguments()[0] == provider.sourceType() &&
+        parameterized.getActualTypeArguments()[1] == provider.targetType()
+      ) return true;
+    return false;
+  }
+
+  // The bean of the @Bridge field declaring the pair, else Telescope.mapperForward, as the Spring
+  // starter maps a pair with no mapper bean: the bridge holder beside the source, then a bridge a
+  // provider registers for the pair, then the same-name runtime mapping, refused when it pairs no
+  // property. Whether ServiceLoader finds a provider for the pair is logged at DEBUG, so a native
+  // image that holds none says so.
   @SuppressWarnings("unchecked")
   private Function<Object, Object> forwardMapping(final Class<?> source, final Class<?> target, final String where) {
-    final var bound = fieldBean(source, target);
+    final var bound = fieldBean(source, target, where);
     if (bound != null) return bound;
     final var provided = BridgeRegistry.find(source, target, source.getClassLoader()).isPresent();
     EndpointMappers.checkForwardPairs(source, target, provided);
