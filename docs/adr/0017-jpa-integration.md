@@ -1,7 +1,7 @@
 # ADR-0017: `telescope-jpa` — persistence-aware container copies and proxy handling
 
 **Status:** Accepted, amended · **Date:** 2026-10-08 · **Accepted:** 2026-11-11 · **Amended:** 2026-11-12, 2026-11-19,
-2026-11-26
+2026-11-26, 2026-12-04
 
 ## Context
 
@@ -240,3 +240,17 @@ an `@Id` or `@EmbeddedId` with `@GeneratedValue` or a Hibernate generator annota
 (ADR-0026) counts them as accounted for and no conversion of any pair it writes writes them, so they need no setter, and
 the processor reads the same annotations by name, so both paths need no row for them; the merge reads a sent element's
 identifier from the source's element. An assigned identifier still needs a row.
+
+## Amendment (2026-12-04): a change to a `mappedBy` collection moves the version
+
+The provider increments an entity's version when a collection the entity maps changes, and a `@OneToMany(mappedBy)`
+collection is mapped by its elements, so an edit changing only such a collection left the owner's version where it was,
+and two edits made against one version both passed the version check. A refill that changes such a collection of a
+versioned entity, its members or the state of an element written in place, now has the owner incremented once: the owner
+is recorded, and at the end of the session's next flush it is locked with `PESSIMISTIC_FORCE_INCREMENT`, which writes
+the version at once. Hibernate upgrades a lock only to a stronger mode and holds an entity its flush updated at one as
+strong, so an owner whose own columns changed is incremented by its UPDATE alone. A transaction that rolls back flushes
+nothing, so no response mapped in it reads a version the database will not hold. The listener is Hibernate's
+`SessionEventListener`, added to the session holding the collection, so this one class of the module links Hibernate,
+loaded only where Hibernate is present; `ContainerCopy.Refill` carries no entity manager, and an edit mapper is bound to
+one only where it makes a reference. With another provider, or a collection no session holds, nothing is incremented.

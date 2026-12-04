@@ -123,6 +123,16 @@ public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class
 | response | `S`, `List<S>`, `Collection<S>`, `Set<S>`, `Optional<S>`, a `RestResponse` of one of those, and a `Uni`, `CompletionStage` or `CompletableFuture` of any of these |
 | request  | `T`, `List<T>`, `Collection<T>`, `Set<T>`, or `TelescopeRequest<S, T>`                                                                                            |
 
+A resource method that runs in a transaction, `@Transactional` on the method or on its class, has its response mapped
+inside that transaction, before it commits: the persistence contexts joined to it are flushed, then the value is mapped
+while they are still open. A response type that reads a lazy collection or a lazy `@ManyToOne` reads it there, and it
+carries what the commit writes, such as the version the flush increments. An interceptor bound to every resource class
+that routes a mapped method does it, at a priority inside the one of `@Transactional`. A value a `Uni` or a
+`CompletionStage` completes with is mapped when it arrives, before the transaction ends, on a thread Quarkus propagates
+the transaction to. A transaction marked for rollback is not flushed, and a method that runs in no transaction has its
+response mapped where it is written. A transaction begun in the method body, with `QuarkusTransaction`, has ended by the
+time the method returns, so its response is mapped after it; put `@Transactional` on the method instead.
+
 The mapper for each pair is found the way the Spring starter finds it: the `Mapper` bean the registry holds for it, else
 the bean of the `@Bridge` field declaring the pair, else `Telescope.mapperForward`, which takes a generated `@Bridge` or
 the same-name forward mapping. A same-name forward mapping where no property of the target is named like a property of

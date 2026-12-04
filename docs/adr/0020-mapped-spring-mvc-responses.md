@@ -2,6 +2,16 @@
 
 **Status:** Accepted · **Date:** 2026-10-11 (amended 2026-11-20, 2026-12-04)
 
+> **Amendment (2026-12-04, inside the transaction).** A handler whose transaction a proxy applies, `@Transactional` on
+> the method or its class, has its value mapped inside that transaction: an advice placed in the controller's proxy
+> right after the transaction interceptor flushes the persistence context, unless the transaction is read-only, maps the
+> value the method returned, and hands the mapped value to the return-value handler, which writes it for that same
+> instance. Mapping where Spring MVC writes the body ran after the commit had closed the persistence context, so a
+> response type reading a lazy association failed with the change already committed. The advice goes in by position, not
+> by advisor order, since Spring Boot's transaction advisor is ordered last and advisors of equal order have no fixed
+> sort. A mapped handler that declares a transaction its proxy cannot take the advice for is logged at startup. The Java
+> return value is still never changed.
+
 > **Amendment (2026-12-04, no projections).** The `@TelescopeMapper` projection beans and the `using` attribute are
 > removed (ADR-0027's amendment). The lookup takes the `Mapper` bean the registry holds for the pair, else the bean of
 > the `@Bridge` field declaring it, else `Telescope.mapperForward`; `to` is required, since nothing else supplies the

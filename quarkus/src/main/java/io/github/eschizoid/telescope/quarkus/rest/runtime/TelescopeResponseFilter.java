@@ -17,8 +17,19 @@ import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveContainerRequestCo
  * produced from an exception, by an exception mapper or by Quarkus REST itself, is written as it
  * is, whatever the shape of its body. A method this filter is bound to whose mapping was not
  * resolved at startup fails the request, naming the method, so its value is never written as it is.
+ * A value {@link MappingInsideTransaction} already mapped inside the method's transaction is
+ * written as it was mapped there, and is not mapped again.
  */
 public class TelescopeResponseFilter implements ContainerResponseFilter {
+
+  /** The request property holding the value mapped inside the method's transaction. */
+  static final String MAPPED = TelescopeResponseFilter.class.getName() + ".MAPPED";
+
+  /**
+   * A value mapped inside the method's transaction: the body it was mapped from, compared by
+   * identity with the body the response carries, and what it was mapped to.
+   */
+  record Mapped(Object returned, Object value) {}
 
   private final TelescopeRestEndpoints endpoints;
 
@@ -46,6 +57,13 @@ public class TelescopeResponseFilter implements ContainerResponseFilter {
         ": @TelescopeResponse has no mapping resolved at startup, so the response is refused rather than written unmapped"
     );
     if (!mapping.accepts(entity)) return;
-    response.setEntity(new GenericEntity<>(mapping.apply(entity), mapping.mappedType()));
+    response.setEntity(new GenericEntity<>(mapped(request, mapping, entity), mapping.mappedType()));
+  }
+
+  /** The value mapped inside the transaction from this very body, else this body mapped now. */
+  private static Object mapped(final ContainerRequestContext request, final ResolvedBody mapping, final Object entity) {
+    final var early = request.getProperty(MAPPED);
+    request.removeProperty(MAPPED);
+    return early instanceof Mapped inside && inside.returned() == entity ? inside.value() : mapping.apply(entity);
   }
 }

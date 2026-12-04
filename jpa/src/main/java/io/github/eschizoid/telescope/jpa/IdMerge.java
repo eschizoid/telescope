@@ -4,7 +4,9 @@ import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.internal.Beans;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -98,13 +100,61 @@ final class IdMerge {
     return false;
   }
 
-  /** Writes {@code refill}, merged by identifier where it applies and refilled where not. */
-  static void refill(final ContainerCopy.Refill refill) {
+  /**
+   * What a write did to the collection held: whether its members changed, the collection then
+   * holding other elements or the same ones in another order, and the held elements it wrote in
+   * place, whose own state may have changed.
+   *
+   * @param members whether the members changed
+   * @param inPlace the held elements written in place
+   */
+  record Change(boolean members, List<Object> inPlace) {
+    /** Whether the write may have changed the collection, in its members or in an element. */
+    boolean any() {
+      return members || !inPlace.isEmpty();
+    }
+  }
+
+  /**
+   * Writes {@code refill}, merged by identifier where it applies and refilled where not, and
+   * answers what it did to the collection held. The members a refill without a merge leaves are
+   * compared with the ones before only where {@code tracked} asks, since that copies them first.
+   */
+  static Change refill(final ContainerCopy.Refill refill, final boolean tracked) {
     final var prepared = refill.prepared();
     final var plan =
       prepared == STANDARD ? null : prepared instanceof Plan known && known.fits(refill) ? known : plan(refill);
-    if (plan == null) refill.standard();
-    else write(refill, plan);
+    if (plan != null) return write(refill, plan);
+    final var before = tracked ? members(refill.held()) : null;
+    refill.standard();
+    return new Change(before == null || !sameMembers(before, refill.held()), List.of());
+  }
+
+  /**
+   * The elements {@code held} holds, in its order, or null where it is not a collection the
+   * provider has loaded, whose members are not read.
+   */
+  private static List<Object> members(final Object held) {
+    return held instanceof Collection<?> collection && LoadStates.loaded(collection)
+      ? new ArrayList<>(collection)
+      : null;
+  }
+
+  /**
+   * Whether {@code held} holds the elements {@code before} lists, the very instances: in the same
+   * order for any collection but a set, whose order is not its own.
+   */
+  private static boolean sameMembers(final List<Object> before, final Object held) {
+    if (!(held instanceof Collection<?> after) || after.size() != before.size()) return false;
+    if (after instanceof Set<?>) {
+      final var known = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>(before.size() * 2));
+      known.addAll(before);
+      for (final var element : after) if (!known.contains(element)) return false;
+      return true;
+    }
+    final Iterator<?> elements = after.iterator();
+    for (final var element : before) if (elements.next() != element) return false;
+    return true;
   }
 
   /**
@@ -312,16 +362,21 @@ final class IdMerge {
   }
 
   /** Writes the merge {@code plan} matched. */
-  private static void write(final ContainerCopy.Refill refill, final Plan plan) {
+  private static Change write(final ContainerCopy.Refill refill, final Plan plan) {
     final var held = plan.held();
     final var elements = plan.elements();
     final var matched = plan.matched();
+    final var inPlace = new ArrayList<Object>(plan.matches());
     for (var at = 0; at < elements.size(); at++) {
       final var kept = matched[at];
       final var element = elements.get(at);
-      if (kept != null && kept != element) refill.writeElement(kept, element, plan.sentAt(at));
+      if (kept == null || kept == element) continue;
+      refill.writeElement(kept, element, plan.sentAt(at));
+      inPlace.add(kept);
     }
-    if (plan.matches() == held.size() && plan.matches() == elements.size() && holdsAlready(held, matched)) return;
+    if (
+      plan.matches() == held.size() && plan.matches() == elements.size() && holdsAlready(held, matched)
+    ) return new Change(false, inPlace);
     held.clear();
     for (var at = 0; at < elements.size(); at++) {
       final var kept = matched[at];
@@ -331,6 +386,7 @@ final class IdMerge {
     if (held instanceof Set && !refill.throughAdder() && held.size() < elements.size()) throw refill.refused(
       becameEqual()
     );
+    return new Change(true, inPlace);
   }
 
   /**

@@ -291,6 +291,35 @@ returned. `ResponseBodyAdvice`, `@JsonView` and content negotiation see the resp
 it. With springdoc on the classpath, the API documentation shows the response type, in the default document and in every
 `GroupedOpenApi` group.
 
+### In a transaction
+
+A handler that runs in a transaction, `@Transactional` on the method or on its class, has its response mapped inside
+that transaction, before it commits: the persistence context is flushed, then the value is mapped while it is still
+open. A response type that reads a lazy collection or a lazy `@ManyToOne` reads it there, with `spring.jpa.open-in-view`
+off, and it carries what the commit writes, such as the version the flush increments and the identifiers of new
+elements. A read-only transaction is not flushed, nor one marked for rollback, so the response carries no version the
+database will not hold. The handler still returns the entity; only the body Spring MVC writes is the mapped value.
+
+```java
+@Transactional
+@TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
+Order change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
+  return edits.patchInto(orders.findByNumber(number), changes); // OrderDto reads the lazy lines in the transaction
+}
+```
+
+The starter adds its advice to the controller's transaction proxy, immediately inside the transaction interceptor,
+whatever order `@EnableTransactionManagement` declares. Where it cannot, the response is mapped after the transaction
+ends, where Spring MVC writes it, and a lazy association the response type reads needs the persistence context open past
+the transaction. At startup each mapped handler that declares a transaction and cannot be advised is logged at `WARN`
+under `io.github.eschizoid.telescope.spring.web.TransactionalResponses`, with the reason: its proxy is frozen, or its
+transaction is woven rather than applied by a proxy, as with `@EnableTransactionManagement(mode = AdviceMode.ASPECTJ)`.
+
+A transaction the handler begins in its own body, with a `TransactionTemplate` or by calling a `@Transactional` service,
+has ended by the time the handler returns, so the response is mapped after it, and nothing is logged, since it cannot be
+seen from outside the method. Put `@Transactional` on the handler instead, so the transaction spans the method and the
+mapping.
+
 ### On the module path
 
 On the module path, open the package that holds your controllers and the types they return and map to every module, with

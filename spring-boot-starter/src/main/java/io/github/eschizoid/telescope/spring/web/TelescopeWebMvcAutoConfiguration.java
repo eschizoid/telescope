@@ -78,6 +78,36 @@ public class TelescopeWebMvcAutoConfiguration {
     return new TelescopeResponseHandlers(responses, requests);
   }
 
+  /**
+   * Maps a mapped response inside the transaction of a handler a transaction proxy wraps, when
+   * Spring's transaction support is on the classpath.
+   */
+  @Configuration(proxyBeanMethods = false)
+  @ConditionalOnClass(name = "org.springframework.transaction.interceptor.TransactionInterceptor")
+  public static class Transactions {
+
+    /** Creates the configuration; Spring instantiates it. */
+    public Transactions() {}
+
+    /**
+     * Places the mapping inside the transaction advice of each proxied controller, and logs each
+     * mapped handler declaring a transaction it could not place it in. Static, so the
+     * post-processor is created before this configuration class itself.
+     *
+     * @param beanFactory the factory the handler mappings and controllers are looked up in
+     * @param responses the resolved response mappings, fetched when a proxied controller is
+     *     initialised
+     * @return the post-processor
+     */
+    @Bean
+    public static TransactionalResponses telescopeTransactionalResponses(
+      final ConfigurableListableBeanFactory beanFactory,
+      final ObjectProvider<TelescopeResponses> responses
+    ) {
+      return new TransactionalResponses(beanFactory, responses);
+    }
+  }
+
   /** Answers an edit refused as stale with 409 when the persistence API is on the classpath. */
   @Configuration(proxyBeanMethods = false)
   @ConditionalOnClass(

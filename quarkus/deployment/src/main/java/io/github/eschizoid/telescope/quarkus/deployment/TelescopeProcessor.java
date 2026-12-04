@@ -8,12 +8,14 @@ import io.github.eschizoid.telescope.conversion.ProxyResolver;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.MappedEndpoint;
+import io.github.eschizoid.telescope.quarkus.rest.runtime.MappedInTransaction;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRequestBodyReader;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeResponseFilter;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRestEndpoints;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
 import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldCreator;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
+import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
 import io.quarkus.arc.deployment.ExcludedTypeBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
@@ -43,6 +45,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import org.jboss.jandex.AnnotationTransformation;
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.ParameterizedType;
@@ -80,6 +83,10 @@ class TelescopeProcessor {
     "META-INF/native-image/io.github.eschizoid/telescope-quarkus/serialization-config.json";
   // Named rather than loaded, because an application without the persistence API cannot load the
   // exception telescope-jpa refuses a stale edit with.
+  private static final String MAPPING_INSIDE_TRANSACTION =
+    "io.github.eschizoid.telescope.quarkus.rest.runtime.MappingInsideTransaction";
+  private static final String ENTITY_MANAGER_FLUSH =
+    "io.github.eschizoid.telescope.quarkus.rest.runtime.EntityManagerFlush";
   private static final String OPTIMISTIC_LOCK = "jakarta.persistence.OptimisticLockException";
   private static final String STALE_EDIT = "io.github.eschizoid.telescope.jpa.edits.StaleEditException";
   // Named rather than loaded, because an application without telescope-jackson or the Quarkus
@@ -231,6 +238,40 @@ class TelescopeProcessor {
     final var found = bridgeHolders(bodies.bodies());
     if (!found.isEmpty()) holders.produce(
       ReflectiveClassBuildItem.builder(found.toArray(String[]::new)).fields().build()
+    );
+  }
+
+  // A mapped response is mapped inside the transaction of the method that returned it, by an
+  // interceptor bound to every resource class that routes a mapped method; the interceptor maps
+  // only the method the request is handled by. It needs the transaction manager and the resolved
+  // mappings, so it is registered only where the application has transactions and mapped responses,
+  // and the flush before mapping only where it has Hibernate ORM. An interceptor is a bean wherever
+  // the extension's index is read, so elsewhere it is excluded.
+  @BuildStep
+  void mapInsideTransactions(
+    final MappedBodiesBuildItem bodies,
+    final Capabilities capabilities,
+    final BuildProducer<AdditionalBeanBuildItem> beans,
+    final BuildProducer<AnnotationsTransformerBuildItem> transformers,
+    final BuildProducer<ExcludedTypeBuildItem> excluded
+  ) {
+    if (!bodies.hasResponses() || !capabilities.isPresent(Capability.TRANSACTIONS)) {
+      excluded.produce(new ExcludedTypeBuildItem(MAPPING_INSIDE_TRANSACTION));
+      return;
+    }
+    final var classes = new ArrayList<String>(List.of(MappedInTransaction.class.getName(), MAPPING_INSIDE_TRANSACTION));
+    if (capabilities.isPresent(Capability.HIBERNATE_ORM)) classes.add(ENTITY_MANAGER_FLUSH);
+    beans.produce(AdditionalBeanBuildItem.builder().addBeanClasses(classes).setUnremovable().build());
+    final var routing = new TreeSet<String>();
+    for (final var body : bodies.bodies())
+      if (!body.request()) for (final var methodId : body.methodIds())
+        routing.add(methodId.substring(0, methodId.indexOf('#')));
+    transformers.produce(
+      new AnnotationsTransformerBuildItem(
+        AnnotationTransformation.forClasses()
+          .whenClass(type -> routing.contains(type.name().toString()))
+          .transform(context -> context.add(MappedInTransaction.class))
+      )
     );
   }
 

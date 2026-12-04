@@ -5,10 +5,10 @@ an entity never loads a lazy collection the mapping only copies, and never throw
 inside a session or after it has closed. It also lets core read a lazy Hibernate proxy as the entity class it stands
 for.
 
-The module is written against the Jakarta Persistence API alone, so it serves any provider that implements it. It has
-nothing to call, and exports one package, holding the exception it refuses a stale edit with: putting it on the class
-path is the whole setup. Both of its providers are inactive where what they consult is absent, so it costs nothing in an
-application without JPA.
+The module is written against the Jakarta Persistence API, so it serves any provider that implements it; the version
+increment of a `mappedBy` collection alone is made through Hibernate. It has nothing to call, and exports one package,
+holding the exception it refuses a stale edit with: putting it on the class path is the whole setup. Both of its
+providers are inactive where what they consult is absent, so it costs nothing in an application without JPA.
 
 ## Install
 
@@ -224,6 +224,20 @@ OrderLine change(@PathVariable final Long id, @Valid @RequestBody final LineChan
   `to`, `via`, `compute`, `constant`, `toOrElse` or one under `when`, is refused on all three paths:
   `OrderLine.version is the version the persistence provider writes; send it as 'version' to check it against the held one, or drop the row.`
 - **Opting out.** `drop(LineChanges::version)` reads it nowhere and checks nothing.
+- **A change to a `mappedBy` collection.** The provider increments an entity's version when a collection the entity maps
+  changes, and a `@OneToMany(mappedBy)` collection is mapped by its elements, so a change to it alone would leave the
+  owner's version where it was, and two edits made against one version would both pass the check. An `into` or
+  `patchInto` that changes such a collection of a versioned entity therefore increments the entity's version, on both
+  paths, once: a change is an element added, removed or moved, or a held element written in place whose state differs
+  from what was loaded. Sending the elements the entity already holds, as they are, or no elements where it holds none,
+  changes nothing and leaves the version alone. The increment is made at the end of the next flush, once the entity's
+  own columns are written, through `LockModeType.PESSIMISTIC_FORCE_INCREMENT` on the Hibernate session holding the
+  collection: an entity whose own columns changed is incremented by its UPDATE alone, and Hibernate takes the version up
+  no further, so a PATCH of a property and the lines moves it once. A response mapped after a flush in the same
+  transaction reads the new version; a transaction that rolls back flushes nothing, and the entity keeps the version the
+  database holds. Nothing is incremented for a collection no Hibernate session holds, such as one a new entity holds,
+  nor with another provider, and a collection Hibernate's `@OptimisticLock(excluded = false)` already includes is
+  incremented by Hibernate alone. `InverseVersionTest` pins it.
 - **`explain()`** reports it as `checked against the held version, never written`.
 - **What it does not cover.** The check compares the version the entity held when the edit ran. A concurrent update
   committed between the check and the flush is caught by the provider itself, which writes the version into the UPDATE's

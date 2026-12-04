@@ -17,7 +17,7 @@ Every Java service carries the same data in three shapes: the JSON a REST endpoi
 service works with, and the entities it persists. Today each crossing takes a different tool. A JSON library covers the
 wire with its own annotations. A mapper generator covers DTOs, with field names written as strings. Nothing covers the
 rest, so every team writes it by hand: the PATCH that must change only what the client sent, the entity update that must
-not replace a managed collection, the response that must not load a lazy one.
+not replace a managed collection, the response that must read a lazy one before the session closes.
 
 Telescope covers all three crossings with one model. You write the relation between two types once, as an ordinary Java
 expression made of method references. The compiler checks every field it names, and an annotation processor turns it
@@ -97,6 +97,7 @@ class OrderController {
   private final OrderRepository orders;
   private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, bound to the Catalog bean
 
+  @Transactional
   @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
   Order change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
     final var order = orders.findByNumber(number);
@@ -110,7 +111,8 @@ That is the whole PATCH endpoint. When a client sends one:
 
 - `patchInto` writes only what the client sent, here the delivery and the lines, and never what the `keep` row names
   ([edit mappers](docs/type-conversion.md#which-factory)).
-- A stale `version` is refused with 409 before anything is written
+- A stale `version` is refused with 409 before anything is written, and a change to the lines alone moves the order's
+  version on, so two PATCHes made against one version cannot both write
   ([version checks](jpa/README.md#a-version-the-client-sends-is-checked)).
 - Each line goes through `LINE`, found by its pair, and is priced by the `Catalog` bean the starter bound to `EDITS` at
   startup, which fails without one ([rows that call a service](docs/type-conversion.md#rows-that-call-a-service)).
@@ -118,25 +120,26 @@ That is the whole PATCH endpoint. When a client sends one:
   ([back-references](jpa/README.md#a-new-element-points-back-at-its-owner),
   [generated ids](docs/type-conversion.md#which-factory)).
 - The response goes through `DTO`, found by its pair at startup, and a field of `OrderDto` that shares a name with one
-  of `Order` is filled from it, so the client sees what `OrderDto` declares and no internal notes
-  ([mapped responses](spring-boot-starter/README.md#mapped-responses)).
+  of `Order` is filled from it, so the client sees what `OrderDto` declares and no internal notes. In a transactional
+  handler it is mapped inside the transaction, after a flush, so the lazy lines and customer are read and the version is
+  the one the commit writes ([mapped responses](spring-boot-starter/README.md#mapped-responses)).
 - Every field is a method reference and the processor compiles each mapper into plain Java, so a typo fails the build,
   and so does a field added to `Order`, `OrderLine`, `OrderChanges` or `LineDto` that `EDITS` or `LINE` does not account
   for ([codegen](docs/codegen.md#a-generated-mapper-declared-on-its-field-bridge)).
 
 ## What you stop writing
 
-| Today, by hand or with a second tool                                    | With telescope                                                                          |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| a PATCH handler full of `if (x != null) entity.setX(x)`                 | `edits.patchInto(entity, changes)`                                                      |
-| comparing the version the client read with the entity's before writing  | the same call: a stale PATCH answers 409, and nothing is written                        |
-| clearing and refilling a `@OneToMany` list, setting each back-reference | the same call, through the entity's own `addLine`                                       |
-| a `LazyInitializationException` when a mapper touches a lazy collection | an unloaded collection is never read                                                    |
-| deleting and reinserting every child row to change one of them          | with ids on the elements, the changed row gets one UPDATE and the others are left alone |
-| a controller that converts every return value to a DTO                  | `@TelescopeGetMapping(to = OrderDto.class)` on a handler returning the entity           |
-| a 200 full of nulls because an annotation names the wrong DTO           | the application fails at startup, with the method named                                 |
-| field names as strings in mapper annotations                            | method references the compiler checks and the IDE renames                               |
-| a reflective mapper for convenience, a generated one for speed          | one mapper that runs both ways, tested to give the same result                          |
+| Today, by hand or with a second tool                                    | With telescope                                                                                              |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| a PATCH handler full of `if (x != null) entity.setX(x)`                 | `edits.patchInto(entity, changes)`                                                                          |
+| comparing the version the client read with the entity's before writing  | the same call: a stale PATCH answers 409, and nothing is written                                            |
+| clearing and refilling a `@OneToMany` list, setting each back-reference | the same call, through the entity's own `addLine`                                                           |
+| a `LazyInitializationException` when a mapper touches a lazy collection | a collection only copied is never loaded, and one the DTO converts is read inside the handler's transaction |
+| deleting and reinserting every child row to change one of them          | with ids on the elements, the changed row gets one UPDATE and the others are left alone                     |
+| a controller that converts every return value to a DTO                  | `@TelescopeGetMapping(to = OrderDto.class)` on a handler returning the entity                               |
+| a 200 full of nulls because an annotation names the wrong DTO           | the application fails at startup, with the method named                                                     |
+| field names as strings in mapper annotations                            | method references the compiler checks and the IDE renames                                                   |
+| a reflective mapper for convenience, a generated one for speed          | one mapper that runs both ways, tested to give the same result                                              |
 
 ## What one mapper gives you
 
@@ -182,6 +185,7 @@ JAX-RS annotations:
 ```java
 @PATCH
 @Path("/{number}")
+@Transactional
 @TelescopeResponse(to = OrderDto.class)
 public Order change(@PathParam("number") String number, @Valid OrderChanges changes) {
   return desk.change(number, changes);
@@ -226,9 +230,11 @@ if (changes.lines() != null) {
 // and one more branch for each field anyone adds later, if they remember
 ```
 
-With `telescope-jpa` on the classpath, mapping an entity never loads a lazy collection and never throws
-`LazyInitializationException` for one, and a lazy Hibernate proxy is read as the entity it stands for. Both starters
-bring it.
+With `telescope-jpa` on the classpath, mapping an entity never loads a lazy collection the mapping only copies, and a
+lazy Hibernate proxy is read as the entity it stands for. A collection or an association the response type converts is
+read, so the starters map the response of a handler that runs in a transaction inside that transaction, while its
+persistence context is open ([mapped responses in a transaction](spring-boot-starter/README.md#in-a-transaction)). Both
+starters bring it.
 
 The lines in this example carry no id, so a PATCH replaces them. When the elements a client sends do carry their `@Id`,
 `telescope-jpa` merges the collection: an element that did not change issues no SQL, a changed one issues exactly one

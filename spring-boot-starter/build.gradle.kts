@@ -65,6 +65,7 @@ dependencies {
     // Optional integrations: each is guarded by @ConditionalOnClass, so none reaches a consumer's classpath.
     compileOnly(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
     compileOnly("org.springframework:spring-webmvc")
+    compileOnly("org.springframework:spring-tx")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
     compileOnly("org.springframework.data:spring-data-commons")
     // The exception telescope-jpa refuses a stale edit with extends the persistence API's own, which
@@ -228,6 +229,34 @@ tasks.jacocoTestReport {
     executionData(testWithJpa.get())
 }
 
+// Mapped handlers that run in a transaction of their own, served over Hibernate and H2 with the persistence context closed
+// once the transaction ends, so a response type that reads a lazy association reads it only if it is mapped inside it.
+val withHibernate by sourceSets.creating {
+    compileClasspath += sourceSets.test.get().compileClasspath
+    runtimeClasspath += sourceSets.test.get().runtimeClasspath
+}
+
+dependencies {
+    "withHibernateImplementation"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
+    "withHibernateImplementation"("org.springframework.boot:spring-boot-starter-data-jpa")
+    "withHibernateRuntimeOnly"(libs.h2)
+    "withHibernateAnnotationProcessor"(project(":codegen"))
+}
+
+val testWithHibernate by tasks.registering(Test::class) {
+    description = "Runs the transactional mapped handlers over Hibernate and H2."
+    group = "verification"
+    testClassesDirs = withHibernate.output.classesDirs
+    classpath = withHibernate.runtimeClasspath
+}
+
+tasks.named("check") { dependsOn(testWithHibernate) }
+
+tasks.jacocoTestReport {
+    dependsOn(testWithHibernate)
+    executionData(testWithHibernate.get())
+}
+
 // A consumer that depends on the starter alone: the README's entities, edit mappers and PATCH controller, compiled with
 // the processor against the class path the starter's published dependencies give a consumer. Compiling them is the
 // check that the generated identifiers, the version and the back-reference need no row there, which takes telescope-jpa
@@ -240,6 +269,7 @@ dependencies {
     "consumerCompileOnly"(libs.lombok)
     "consumerCompileOnly"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
     "consumerCompileOnly"("org.springframework:spring-web")
+    "consumerCompileOnly"("org.springframework:spring-tx")
     "consumerCompileOnly"("jakarta.validation:jakarta.validation-api")
     "consumerAnnotationProcessor"(libs.lombok)
     "consumerAnnotationProcessor"(project(":codegen"))
