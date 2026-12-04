@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -23,6 +24,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.context.request.async.DeferredResult;
 
 class ResponseShapeTest {
 
@@ -59,6 +61,10 @@ class ResponseShapeTest {
     Stream<User> stream();
 
     CompletableFuture<User> future();
+
+    DeferredResult<User> deferred();
+
+    Callable<User> callable();
 
     List<?> wildcard();
 
@@ -166,6 +172,8 @@ class ResponseShapeTest {
       "array",
       "stream",
       "future",
+      "deferred",
+      "callable",
       "wildcard",
       "raw",
       "nestedEntity",

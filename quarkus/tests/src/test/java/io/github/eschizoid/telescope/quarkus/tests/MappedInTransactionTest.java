@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Customer;
@@ -22,7 +23,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 /**
  * Mapped resource methods in a transaction of their own, over Hibernate ORM and H2: each response
  * type reads the order's lazy customer and lazy lines, which only the open persistence context of
- * the method's transaction can load, and carries the version the commit writes.
+ * the method's transaction can load, and carries the version the commit writes. A stage completed
+ * after the method returned, on a thread without the transaction, is mapped after it, and reads
+ * only what the method loaded.
  */
 class MappedInTransactionTest {
 
@@ -186,5 +189,53 @@ class MappedInTransactionTest {
     given().get("/orders").then().statusCode(200).body("customerName", contains("Ada Lovelace"));
     given().get("/orders/SO-1/uni").then().statusCode(200).body("lines.sku", contains("A", "B"));
     given().get("/orders/SO-1/stage").then().statusCode(200).body("customerName", equalTo("Ada Lovelace"));
+  }
+
+  @Test
+  @DisplayName("a Uni whose value arrives after the method returned is mapped in the transaction Mutiny propagates")
+  void aLateUniIsMappedInTheTransaction() {
+    given()
+      .get("/orders/SO-1/later-uni")
+      .then()
+      .statusCode(200)
+      .body("customerName", equalTo("Ada Lovelace"))
+      .body("lines.sku", contains("A", "B"));
+  }
+
+  @Test
+  @DisplayName("a stage capturing the context, completed after the method returned, is mapped in the transaction")
+  void aLateCapturedStageIsMappedInTheTransaction() {
+    given()
+      .get("/orders/SO-1/later-captured")
+      .then()
+      .statusCode(200)
+      .body("customerName", equalTo("Ada Lovelace"))
+      .body("lines.sku", contains("A", "B"));
+  }
+
+  @Test
+  @DisplayName("a stage completed after the method returned, on another thread, is mapped after its transaction")
+  void aLateStageIsMappedAfterTheTransaction() {
+    given()
+      .get("/orders/SO-1/later")
+      .then()
+      .statusCode(200)
+      .body("customerName", equalTo("Ada Lovelace"))
+      .body("lines.sku", contains("A", "B"));
+    given()
+      .contentType(ContentType.JSON)
+      .body("{\"version\":0,\"delivery\":\"EXPRESS\"}")
+      .patch("/orders/SO-1/later")
+      .then()
+      .statusCode(200)
+      .body("delivery", equalTo("EXPRESS"))
+      .body("version", equalTo(1));
+    assertThat(stored().getVersion()).isEqualTo(1L);
+  }
+
+  @Test
+  @DisplayName("a stage completed after its transaction has no session to load a lazy association the response reads")
+  void aLateStageCannotReadALazyAssociation() {
+    given().get("/orders/SO-1/later-lazy").then().statusCode(500).body(containsString("LazyInitializationException"));
   }
 }

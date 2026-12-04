@@ -28,9 +28,17 @@ import org.jboss.resteasy.reactive.server.core.ResteasyReactiveRequestContext;
  *
  * <p>Its priority places it inside the interceptor of {@code @Transactional}, which runs at {@code
  * PLATFORM_BEFORE + 200}, and outside every interceptor of the application, so it maps the value
- * the transaction's own call returns. A value a {@code Uni} or {@code CompletionStage} completes
- * with is mapped when it arrives, before the transaction's interceptor ends the transaction;
- * Quarkus propagates the transaction to the thread it arrives on, where the flush finds it.
+ * the transaction's own call returns.
+ *
+ * <p>A value is mapped here only on a thread the open transaction is associated with, since the
+ * persistence contexts can be flushed and read only there. A value a {@code Uni} or {@code
+ * CompletionStage} completes with is mapped where it arrives: on the calling thread when it is
+ * already there as the method returns, and on another thread when context propagation installs the
+ * transaction there, as it does for a {@code Uni}. Once the method returns, the interceptor of
+ * {@code @Transactional} suspends the transaction from the calling thread and keeps it open until
+ * the value arrives, so a value that arrives later on a thread without it, as a plain {@code
+ * CompletableFuture} completed elsewhere does, is not mapped here; the response filter maps it
+ * after the transaction has ended.
  *
  * <p>It maps only the method the request is being handled by, and only while a transaction is open;
  * any other call, a Java caller's outside a request among them, is passed through, and its value
@@ -66,14 +74,15 @@ public class MappingInsideTransaction {
    *
    * @param invocation the call
    * @return what the method returned, or for a {@code Uni} or {@code CompletionStage} one that
-   *     completes with the same value once it is mapped
+   *     completes with the same value once it has arrived, and been mapped where the transaction is
+   *     on its thread
    * @throws Exception what the method throws
    */
   @AroundInvoke
   public Object mapInside(final InvocationContext invocation) throws Exception {
     final var returned = invocation.proceed();
     if (returned == null) return null;
-    final var transaction = transactions.getTransaction();
+    final var transaction = current();
     if (!open(transaction) || !Arc.container().requestContext().isActive()) return returned;
     final var request = CurrentRequestManager.get();
     if (request == null) return returned;
@@ -98,7 +107,8 @@ public class MappingInsideTransaction {
   /**
    * Flushes the persistence contexts while the transaction is active, then maps the value the
    * method returned and leaves it on the request. A {@code RestResponse} is mapped by its entity,
-   * and one with no entity is passed through.
+   * and one with no entity is passed through, as is a value on a thread the open transaction is not
+   * associated with.
    */
   private void map(
     final ResteasyReactiveRequestContext request,
@@ -107,12 +117,21 @@ public class MappingInsideTransaction {
     final Object returned
   ) {
     final var value = returned instanceof RestResponse<?> response ? response.getEntity() : returned;
-    if (value == null) return;
+    if (value == null || !transaction.equals(current()) || !open(transaction)) return;
     if (status(transaction) == Status.STATUS_ACTIVE) for (final var flush : flushes) flush.flush();
     request.setProperty(
       TelescopeResponseFilter.MAPPED,
       new TelescopeResponseFilter.Mapped(value, mapping.apply(value))
     );
+  }
+
+  /** The transaction associated with the calling thread, or {@code null}. */
+  private Transaction current() {
+    try {
+      return transactions.getTransaction();
+    } catch (final SystemException unknown) {
+      throw new IllegalStateException(unknown);
+    }
   }
 
   private static int status(final Transaction transaction) {

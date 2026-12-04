@@ -127,14 +127,26 @@ A resource method that runs in a transaction, `@Transactional` on the method or 
 inside that transaction, before it commits: the persistence contexts joined to it are flushed, then the value is mapped
 while they are still open. A response type that reads a lazy collection or a lazy `@ManyToOne` reads it there, and it
 carries what the commit writes, such as the version the flush increments. An interceptor bound to every resource class
-that routes a mapped method does it, at a priority inside the one of `@Transactional`. A value a `Uni` or a
-`CompletionStage` completes with is mapped when it arrives, before the transaction ends, on a thread Quarkus propagates
-the transaction to. A transaction marked for rollback is not flushed, and a method that runs in no transaction has its
-response mapped where it is written. A transaction begun in the method body, with `QuarkusTransaction` or by calling a
-`@Transactional` service, has ended by the time the method returns, so its response is mapped after it. Quarkus closes
-the session with the transaction and has no Open Session In View, so a response type that reads a lazy field then fails
-with a `LazyInitializationException`. Put `@Transactional` on the method or its class instead, and a service it calls
-joins that transaction.
+that routes a mapped method does it, at a priority inside the one of `@Transactional`. A transaction marked for rollback
+is not flushed, and a method that runs in no transaction has its response mapped where it is written. A transaction
+begun in the method body, with `QuarkusTransaction` or by calling a `@Transactional` service, has ended by the time the
+method returns, so its response is mapped after it. Quarkus closes the session with the transaction and has no Open
+Session In View, so a response type that reads a lazy field then fails with a `LazyInitializationException`. Put
+`@Transactional` on the method or its class instead, and a service it calls joins that transaction.
+
+An asynchronous method's response is mapped inside its transaction only where the value arrives on a thread that holds
+the transaction, and otherwise after the transaction. `@Transactional` keeps the transaction of a method returning a
+`Uni` or a `CompletionStage` open until the value arrives, and commits it then, but suspends it from the calling thread
+when the method returns, and the persistence contexts can be flushed and read only on a thread that holds it. A value
+already there when the method returns is mapped inside the transaction, as is the value of a `Uni` wherever it arrives,
+since Quarkus propagates the transaction along a Mutiny pipeline, and of a stage made with
+`ThreadContext.withContextCapture`. A plain `CompletionStage` carries no context, so the value of one that another
+thread completes after the method has returned is mapped after the transaction, where it is written. It carries what the
+commit wrote, but a response type that reads a lazy field the method did not load fails with a
+`LazyInitializationException`, and the client gets 500 for a change that was committed. Whether a stage another thread
+completes, one from `CompletableFuture.supplyAsync` for example, is already done when the method returns depends on
+timing, so such a response can read its lazy fields in tests and fail under load. Load what the response reads in the
+method, with a `join fetch` for example, or return a `Uni`.
 
 The mapper for each pair is found the way the Spring starter finds it: the `Mapper` bean the registry holds for it, else
 the bean of the `@Bridge` field declaring the pair, else `Telescope.mapperForward`, which takes a generated `@Bridge` or
