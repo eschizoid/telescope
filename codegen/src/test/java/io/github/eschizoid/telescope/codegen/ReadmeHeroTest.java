@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.codegen;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -24,8 +25,9 @@ import org.junit.jupiter.api.Test;
  * mapper field with a renamed field, a field read through a nested object, a field computed from
  * the whole source and a dropped field. The processor must compile every row, and the generated
  * mapper must give what the runtime mapper built from the same rows gives. The hero's order PATCH
- * keeps the properties its one keep row names and sends the version its client read, and both paths
- * refuse a stale one before writing anything.
+ * keeps the properties its one keep row names and sends the version its client read, both paths
+ * refuse a stale one before writing anything, and both hand back the order they wrote into, which
+ * the handler returns.
  */
 class ReadmeHeroTest {
 
@@ -143,14 +145,37 @@ class ReadmeHeroTest {
 
   @Test
   @DisplayName(
-    "the hero's order keeps what its keep row names and sends its version, and a stale PATCH is refused before" +
-      " anything is written"
+    "the hero's order keeps what its keep row names and sends its version, a stale PATCH is refused before" +
+      " anything is written, and the handler returns the order patchInto wrote into"
   )
   void heroRefusesAStalePatch() throws Exception {
     final var readme = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
     assertTrue(readme.contains("  @Version private Long version;"), "README no longer shows the order's version");
+    // ORDER is an SQL keyword, so a table named after the class is refused by the database.
+    assertTrue(
+      readme.contains("@Entity @Table(name = \"orders\") @Getter @Setter\npublic class Order {"),
+      "README's order has no table name"
+    );
     assertTrue(readme.contains("public record OrderChanges(@NotNull Long version,"), "README no longer sends it");
     assertTrue(readme.contains("public record OrderDto(String number, Long version,"), "README no longer returns it");
+    final var handler = "return edits.patchInto(orders.findByNumber(number), changes);";
+    assertEquals(
+      2,
+      readme
+        .lines()
+        .filter(l -> l.strip().equals(handler))
+        .count(),
+      "README's Spring and Quarkus handlers no longer return what patchInto writes into"
+    );
+    // A change to a managed entity reaches the database only when a transaction around it commits.
+    assertTrue(
+      readme.contains("  @Transactional\n  @TelescopePatchMapping("),
+      "README's Spring handler is not transactional"
+    );
+    assertTrue(
+      readme.contains("@Transactional\n@TelescopeResponse(to = OrderDto.class)\npublic Order change(@PathParam"),
+      "README's Quarkus handler is not transactional"
+    );
     for (final var line : ORDER_MAPPERS.lines()
       .filter(l -> l.contains("EDITS = ") || l.contains("keep("))
       .toList()) {
@@ -190,7 +215,8 @@ class ReadmeHeroTest {
         order.getClass().getMethod("setNumber", String.class).invoke(order, "SO-1001");
         order.getClass().getMethod("setInternalNotes", String.class).invoke(order, "call first");
         final var reread = dto.forward(order);
-        edits.patchInto(order, changes.newInstance(reread.getClass().getMethod("version").invoke(reread), "EXPRESS"));
+        final var fresh = changes.newInstance(reread.getClass().getMethod("version").invoke(reread), "EXPRESS");
+        assertSame(order, edits.patchInto(order, fresh), "patchInto returns the order it wrote into");
         assertEquals("EXPRESS", order.getClass().getMethod("getDelivery").invoke(order));
         assertEquals("SO-1001", order.getClass().getMethod("getNumber").invoke(order));
         assertEquals("call first", order.getClass().getMethod("getInternalNotes").invoke(order));

@@ -9,7 +9,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The README's PATCH endpoint, with the constructor Lombok writes for its two fields. */
+/**
+ * The README's PATCH endpoint, with the constructor Lombok writes for its two fields. The change to
+ * the managed order is flushed when the handler's transaction commits.
+ */
 @RestController
 @RequiredArgsConstructor
 class OrderController {
@@ -20,8 +23,6 @@ class OrderController {
   @Transactional
   @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
   Order change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
-    final var order = orders.findByNumber(number);
-    edits.patchInto(order, changes);
-    return order;
+    return edits.patchInto(orders.findByNumber(number), changes);
   }
 }

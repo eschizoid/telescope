@@ -136,9 +136,9 @@ public interface BridgeFn<A, B> {
 
   /**
    * Codegen-support seam: write into {@code target} every property an edit mapper accounts for,
-   * from {@code source}, as {@link EditMapper#into} does, and answer {@code target}. A bridge
-   * {@code @Bridge} generates for a field initialised by {@code Telescope.edits} answers with its
-   * own {@code into}.
+   * from {@code source}, as {@link EditMapper#into} does, and answer {@code target} itself, never a
+   * copy. A bridge {@code @Bridge} generates for a field initialised by {@code Telescope.edits}
+   * answers with its own {@code into}.
    *
    * @throws UnsupportedOperationException by default, for a bridge no edit mapper declares
    */
@@ -148,7 +148,7 @@ public interface BridgeFn<A, B> {
 
   /**
    * Codegen-support seam: write into {@code target} what {@code partial} sends, as {@link
-   * EditMapper#patchInto} does, and answer {@code target}.
+   * EditMapper#patchInto} does, and answer {@code target} itself, never a copy.
    *
    * @throws UnsupportedOperationException by default, for a bridge no edit mapper declares
    */

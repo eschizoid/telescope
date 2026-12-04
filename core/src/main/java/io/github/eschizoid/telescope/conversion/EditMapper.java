@@ -21,6 +21,10 @@ import java.util.function.Supplier;
  * final Order created = EDITS.forward(request);
  * }</pre>
  *
+ * <p>{@code into} and {@code patchInto} return the target they were handed, the same instance and
+ * never a copy, so a handler can return what it wrote into: {@code return
+ * EDITS.patchInto(orders.findByNumber(number), changes);}.
+ *
  * <p>The mapper is strict on both sides. When it is built, every property of {@code E} that a
  * member can write is filled by a row, by the property of its name on {@code P}, or by the
  * collection write as the back-reference of an element, or a {@code keep} row says no edit writes
@@ -241,7 +245,7 @@ public class EditMapper<P, E> {
    * collection keeps its identity. A target path is written into the objects {@code target} holds
    * along it, building an object only where it holds null.
    *
-   * @return {@code target}
+   * @return {@code target} itself, never a copy
    * @throws NullPointerException if {@code target} or {@code source} is null
    * @throws UnsupportedOperationException if {@code target} is a record
    * @throws IllegalArgumentException if {@code target}'s class has no setter for a property the
@@ -269,7 +273,7 @@ public class EditMapper<P, E> {
    * EDITS.patchInto(order, changes);
    * }</pre>
    *
-   * @return {@code target}
+   * @return {@code target} itself, never a copy
    * @throws NullPointerException if {@code target} is null
    * @throws UnsupportedOperationException if {@code target} is a record
    * @throws IllegalArgumentException as {@link #into} throws, for a property the partial sends
