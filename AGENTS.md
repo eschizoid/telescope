@@ -598,7 +598,9 @@ this build the Quarkus application plugin finds the deployment project through a
 `quarkus/build.gradle.kts` declares itself, with the getters the plugin reads, because the Quarkus extension plugin
 cannot be stored in the configuration cache. The descriptor is written by a task of the same file into the jar only, and
 `META-INF/quarkus-extension.yaml` gets its `artifact` key, which dev mode's Dev UI reads, when resources are processed.
-The extension supports Quarkus 4 only. A method reference written in a static initializer, as a `@Bridge` field's rows
+The extension supports Quarkus 4 only, and both its modules compile their main sources with `-Werror`, so neither uses a
+deprecated Quarkus API: build-time results reach the runtime through `ServiceRegistrar` services and ArC `BeanCreator`
+classes, never through the recorder API. A method reference written in a static initializer, as a `@Bridge` field's rows
 are, has no declaring method Quarkus's `LambdaReflectionBuildItem` can name, so `TelescopeProcessor` writes the classes
 whose method references telescope decodes as the `lambdaCapturingTypes` of a generated `serialization-config.json`,
 which native-image registers whole.
@@ -616,11 +618,18 @@ and so run the build without the customizer.
 with the same names and attributes as the Spring ones. The deployment's `TelescopeProcessor` scans the Jandex index
 (`MappedBodies`), refuses a misconfigured method with the method named, registers `TelescopeResponseFilter` bound to
 `@TelescopeResponse` and `TelescopeRequestBodyReader` only when some method needs them, keeps projection beans and the
-registry unremovable, registers each wire type for reflection, and records the bodies through `TelescopeRestRecorder`.
-At startup `TelescopeRestEndpoints` finds each body's mapper through `EndpointMappers` and fails the application with
-the method named, also when the same-name forward mapping a pair falls back to pairs no property. The runtime classes
-live in the unexported `quarkus.rest.runtime` package; they compile against Quarkus REST and Hibernate Validator, whose
-jars carry no module name, by reading the unnamed module.
+registry unremovable, registers each wire type for reflection, and hands the bodies, as `MappedEndpoint` records, to a
+service it defines through Quarkus's `ServiceRegistrar`, which requires the `BeanContainer` and runs before ArC's
+startup-event service. A service waits only for the services it requires, not for the build steps before it, so it can
+run before the beans the container initialises at run time exist; it only hands the bodies over.
+`TelescopeRestEndpoints` resolves them in a `StartupEvent` observer, which fires once those beans exist and before the
+HTTP server takes a request, finding each body's mapper through `EndpointMappers` and failing the application with the
+method named, also when the same-name forward mapping a pair falls back to pairs no property. A `@TelescopeResponse`
+method or a request body the build found with no mapping resolved answers 500 naming the method, never writing the
+unmapped value or binding the body to the parameter's type unmapped, and bodies not yet handed over when the startup
+event fires fail startup naming both services. The runtime classes live in the unexported `quarkus.rest.runtime`
+package; they compile against Quarkus REST and Hibernate Validator, whose jars carry no module name, by reading the
+unnamed module.
 
 With `quarkus-smallrye-openapi` present, `TelescopeOpenApiProcessor` documents the mapped bodies with their wire types.
 `WireResources` generates, in memory, one resource class per mapped method whose method carries `@APIResponse` and
@@ -663,14 +672,15 @@ each service. The fields come from `BridgeRegistry.serviceFields`, the generated
 the value from `BridgeProvider.field()`, so nothing is scanned or read reflectively. Spring registers the definitions in
 `TelescopeBridgeFields`, a static `BeanDefinitionRegistryPostProcessor` reading the bean class loader; Quarkus registers
 a synthetic bean per field of a class in the application's index in the deployment's `fieldBeans` step, created at
-startup by `TelescopeFieldRecorder` through `Arc.container()`, and keeps the service beans from removal. No bean of a
-service, two with none primary, and two fields of one name fail startup in `EndpointMappers`' words. A `Mapper` field
-bean joins the registry; a mapped body whose pair a `ForwardMapper` or `EditMapper` field with services declares
-converts through its bean's `forward`, and a mapper the lookup finds still unbound fails startup naming the method and
-the row. A generated `@TelescopeMapper` bean whose bridge takes services converts through the field's bean, injected
-optionally (Spring `@Autowired(required = false)`, a CDI `Instance` resolved once in a `@PostConstruct` callback), and
-through the bridge's refusing form where there is none. Whether the bridge takes services is read from the bridge as
-`BridgeProcessor` wrote it, so `TelescopeMapperProcessor` waits a round for a field's bridge, until the final one.
+startup by `TelescopeFieldCreator`, the ArC `BeanCreator` each is configured with and handed the bean's name as a
+parameter, through `Arc.container()`, and keeps the service beans from removal. No bean of a service, two with none
+primary, and two fields of one name fail startup in `EndpointMappers`' words. A `Mapper` field bean joins the registry;
+a mapped body whose pair a `ForwardMapper` or `EditMapper` field with services declares converts through its bean's
+`forward`, and a mapper the lookup finds still unbound fails startup naming the method and the row. A generated
+`@TelescopeMapper` bean whose bridge takes services converts through the field's bean, injected optionally (Spring
+`@Autowired(required = false)`, a CDI `Instance` resolved once in a `@PostConstruct` callback), and through the bridge's
+refusing form where there is none. Whether the bridge takes services is read from the bridge as `BridgeProcessor` wrote
+it, so `TelescopeMapperProcessor` waits a round for a field's bridge, until the final one.
 
 **Generated beans, both starters.** `@TelescopeMapper` and `@TelescopeTransformer` are core annotations on interfaces
 that extend core's `inject` contracts. `TelescopeMapperProcessor` in `:codegen` emits one `<Interface>Impl` per

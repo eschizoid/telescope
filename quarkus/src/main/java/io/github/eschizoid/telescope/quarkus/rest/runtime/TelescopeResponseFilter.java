@@ -15,7 +15,8 @@ import org.jboss.resteasy.reactive.server.spi.ResteasyReactiveContainerRequestCo
  * written: the entity is replaced with a {@link GenericEntity} of the mapped value and its type, so
  * the writer is chosen for the mapped type, and status and headers stay as they were. A response
  * produced from an exception, by an exception mapper or by Quarkus REST itself, is written as it
- * is, whatever the shape of its body.
+ * is, whatever the shape of its body. A method this filter is bound to whose mapping was not
+ * resolved at startup fails the request, naming the method, so its value is never written as it is.
  */
 public class TelescopeResponseFilter implements ContainerResponseFilter {
 
@@ -38,7 +39,13 @@ public class TelescopeResponseFilter implements ContainerResponseFilter {
     final var info = server.getResteasyReactiveResourceInfo();
     if (info == null) return;
     final var mapping = endpoints.response(info.getMethodId());
-    if (mapping == null || !mapping.accepts(entity)) return;
+    if (mapping == null) throw new IllegalStateException(
+      info.getResourceClass().getSimpleName() +
+        "#" +
+        info.getName() +
+        ": @TelescopeResponse has no mapping resolved at startup, so the response is refused rather than written unmapped"
+    );
+    if (!mapping.accepts(entity)) return;
     response.setEntity(new GenericEntity<>(mapping.apply(entity), mapping.mappedType()));
   }
 }

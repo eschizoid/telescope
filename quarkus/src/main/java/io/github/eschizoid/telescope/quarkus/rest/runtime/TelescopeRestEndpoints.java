@@ -8,6 +8,8 @@ import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.inject.TelescopeProjection;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
+import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.AmbiguousResolutionException;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.spi.Bean;
@@ -33,9 +35,18 @@ import java.util.function.Function;
  */
 public class TelescopeRestEndpoints {
 
+  /** The name of the service that hands the bodies the build found to this bean. */
+  public static final String HAND_OVER = "io.github.eschizoid.telescope.quarkus.rest-endpoints";
+
+  /** The name of the service ArC fires the startup event in, which the hand-over runs before. */
+  public static final String STARTUP_EVENT = "io.quarkus.arc.startup-event";
+
   private static final Logger LOGGER = System.getLogger(TelescopeRestEndpoints.class.getName());
 
   private final BeanManager beans;
+  // Null until the build's bodies are handed over, which happens before the startup event.
+  private volatile List<MappedEndpoint> found;
+  private volatile Map<String, MappedEndpoint> listedRequests = Map.of();
   private volatile Map<String, ResolvedBody> responses = Map.of();
   private volatile Map<String, ResolvedBody> requests = Map.of();
 
@@ -57,20 +68,51 @@ public class TelescopeRestEndpoints {
     return requests.get(methodId);
   }
 
+  /** The request body the build found on the resource method with this id, or {@code null}. */
+  MappedEndpoint listedRequest(final String methodId) {
+    return listedRequests.get(methodId);
+  }
+
   /**
-   * Resolves the mapper of every body the build recorded.
+   * Takes the bodies the build found. Their mappers are resolved when the application starts, once
+   * every bean the container initialises at run time exists, since a mapper may be bound to one.
    *
    * @param endpoints the bodies the build found
-   * @throws IllegalStateException naming the first body whose mapper cannot be resolved
    */
-  public void install(final List<MappedEndpoint> endpoints) {
+  public void found(final List<MappedEndpoint> endpoints) {
+    final var listed = new HashMap<String, MappedEndpoint>();
+    for (final var endpoint : endpoints) if (endpoint.request()) listed.put(endpoint.methodId(), endpoint);
+    found = List.copyOf(endpoints);
+    listedRequests = Map.copyOf(listed);
+  }
+
+  /**
+   * Resolves the mapper of every body the build found. The startup event fires after every bean the
+   * container initialises at run time exists, and before the HTTP server takes a request. The bean
+   * exists only in an application with mapped bodies, so bodies not yet handed over when the event
+   * fires mean the hand-over ran out of order, which fails startup rather than serve the bodies
+   * unmapped.
+   *
+   * @param event the startup event
+   * @throws IllegalStateException naming the first body whose mapper cannot be resolved, or the
+   *     order when no bodies were handed over
+   */
+  void install(@Observes final StartupEvent event) {
+    final var endpoints = found;
+    if (endpoints == null) throw new IllegalStateException(
+      "The mapped bodies were not handed over before the startup event fired: the service " +
+        HAND_OVER +
+        " must run before the service " +
+        STARTUP_EVENT +
+        ", which fires the startup event"
+    );
     final var responseIndex = new HashMap<String, ResolvedBody>();
     final var requestIndex = new HashMap<String, ResolvedBody>();
     BodyValidation validation = null;
     for (final var endpoint : endpoints) {
-      if (endpoint.isValidated() && validation == null) validation = bodyValidation();
-      final var resolved = resolve(endpoint, endpoint.isValidated() ? validation : null);
-      (endpoint.isRequest() ? requestIndex : responseIndex).put(endpoint.getMethodId(), resolved);
+      if (endpoint.validated() && validation == null) validation = bodyValidation();
+      final var resolved = resolve(endpoint, endpoint.validated() ? validation : null);
+      (endpoint.request() ? requestIndex : responseIndex).put(endpoint.methodId(), resolved);
     }
     responses = Map.copyOf(responseIndex);
     requests = Map.copyOf(requestIndex);
@@ -78,14 +120,14 @@ public class TelescopeRestEndpoints {
 
   private ResolvedBody resolve(final MappedEndpoint endpoint, final BodyValidation validation) {
     try {
-      final var using = endpoint.getUsing();
-      Class<?> source = endpoint.getSource();
-      Class<?> target = endpoint.getTarget();
+      final var using = endpoint.using();
+      Class<?> source = endpoint.source();
+      Class<?> target = endpoint.target();
       final Function<Object, Object> element;
       if (using != null) {
         final var bean = usingBean(using);
         final var pair = pairOf(bean);
-        if (endpoint.isRequest()) {
+        if (endpoint.request()) {
           if (source == null) source = pair[0];
           EndpointMappers.checkProjection(
             using.getSimpleName(),
@@ -110,10 +152,10 @@ public class TelescopeRestEndpoints {
         }
         element = projectionMapping(bean, using);
       } else {
-        element = forPair(source, target, endpoint.getAnnotation(), endpoint.getWhere());
+        element = forPair(source, target, endpoint.annotation(), endpoint.where());
       }
-      final var shape = endpoint.getShape();
-      if (!endpoint.isRequest()) return new ResolvedBody(
+      final var shape = endpoint.shape();
+      if (!endpoint.request()) return new ResolvedBody(
         shape,
         source,
         element,
@@ -125,21 +167,21 @@ public class TelescopeRestEndpoints {
         null,
         null
       );
-      final Type wireType = endpoint.isHolder() ? source : shape.type(source);
+      final Type wireType = endpoint.holder() ? source : shape.type(source);
       return new ResolvedBody(
         shape,
         source,
         element,
-        endpoint.isHolder() ? target : shape.type(target),
+        endpoint.holder() ? target : shape.type(target),
         source,
         wireType,
-        endpoint.isHolder(),
-        endpoint.isRequired(),
+        endpoint.holder(),
+        endpoint.required(),
         validation,
-        endpoint.getValidationPath()
+        endpoint.validationPath()
       );
     } catch (final RuntimeException e) {
-      throw new IllegalStateException(endpoint.getWhere() + ": " + e.getMessage(), e);
+      throw new IllegalStateException(endpoint.where() + ": " + e.getMessage(), e);
     }
   }
 

@@ -14,21 +14,20 @@ import io.github.eschizoid.telescope.quarkus.rest.runtime.MappedEndpoint;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRequestBodyReader;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeResponseFilter;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRestEndpoints;
-import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRestRecorder;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
-import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldRecorder;
+import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldCreator;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
-import io.quarkus.arc.deployment.BeanContainerBuildItem;
+import io.quarkus.arc.deployment.ExcludedTypeBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
 import io.quarkus.arc.processor.BuiltinScope;
+import io.quarkus.arc.runtime.BeanContainer;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
+import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
 import io.quarkus.deployment.Capability;
 import io.quarkus.deployment.annotations.BuildProducer;
 import io.quarkus.deployment.annotations.BuildStep;
-import io.quarkus.deployment.annotations.ExecutionTime;
-import io.quarkus.deployment.annotations.Record;
 import io.quarkus.deployment.builditem.AdditionalIndexedClassesBuildItem;
 import io.quarkus.deployment.builditem.CombinedIndexBuildItem;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -62,7 +61,7 @@ import org.jboss.jandex.Type;
  * generated bridges; and they find every mapped request and response body of Quarkus REST in the
  * application's index, refuse a misconfigured one with the method named, register the response
  * filter and the body reader for them, register every type a body is read or written as for
- * reflection, and record the bodies for the runtime, which resolves their mappers at startup. In an
+ * reflection, and hand the bodies to the runtime, which resolves their mappers at startup. In an
  * application holding telescope-jackson and the Quarkus Jackson extension, they also install
  * telescope-jackson's module in the {@code JsonMapper} Quarkus builds.
  */
@@ -155,13 +154,12 @@ class TelescopeProcessor {
    * Registers, for every {@code @Bridge} field whose rows call a service, one singleton bean of the
    * field's declared type, named after the field as its class writes it, built when the application
    * starts from the field's mapper bound to the container's bean of each service, which are kept
-   * from removal. The fields are read from the providers the {@code @Bridge} processor generated;
+   * from removal. The container builds each through {@link TelescopeFieldCreator}, handed the
+   * bean's name. The fields are read from the providers the {@code @Bridge} processor generated;
    * reading what they record initialises no declaring class.
    */
   @BuildStep
-  @Record(ExecutionTime.RUNTIME_INIT)
   void fieldBeans(
-    final TelescopeFieldRecorder recorder,
     final CombinedIndexBuildItem index,
     final BuildProducer<SyntheticBeanBuildItem> synthetic,
     final BuildProducer<UnremovableBeanBuildItem> unremovable
@@ -199,8 +197,8 @@ class TelescopeProcessor {
           .scope(Singleton.class)
           .unremovable()
           .startup()
-          .setRuntimeInit()
-          .createWith(recorder.field(name))
+          .creator(TelescopeFieldCreator.class)
+          .param(TelescopeFieldCreator.NAME, name)
           .done()
       );
     }
@@ -212,6 +210,14 @@ class TelescopeProcessor {
     return new MappedBodiesBuildItem(
       MappedBodies.scan(index.getIndex(), capabilities.isPresent(Capability.HIBERNATE_VALIDATOR))
     );
+  }
+
+  // A class that declares an observer method is a bean wherever its index is read, and
+  // TelescopeRestEndpoints observes the startup event, where it fails startup when no bodies were
+  // handed over. An application with no mapped bodies hands none over, so the class is left out.
+  @BuildStep
+  void endpointsBean(final MappedBodiesBuildItem bodies, final BuildProducer<ExcludedTypeBuildItem> excluded) {
+    if (bodies.bodies().isEmpty()) excluded.produce(new ExcludedTypeBuildItem(TelescopeRestEndpoints.class.getName()));
   }
 
   @BuildStep
@@ -282,13 +288,16 @@ class TelescopeProcessor {
     );
   }
 
+  // A service hands the bodies to the runtime, and the startup event resolves their mappers. A
+  // service waits only for the services it requires, not for the build steps before it, so it may
+  // run before the beans the container initialises at run time, such as Vert.x, exist; the startup
+  // event waits for them, and a mapper may be bound to a service built from one. This service
+  // requires the bean container and runs before the startup event, so the bodies are in place when
+  // it fires, and the HTTP server takes no request until it has. The lambda's body runs in the
+  // application, so it names only runtime classes, and what it captures is rebuilt there from
+  // constants.
   @BuildStep
-  @Record(ExecutionTime.RUNTIME_INIT)
-  void install(
-    final MappedBodiesBuildItem bodies,
-    final TelescopeRestRecorder recorder,
-    final BeanContainerBuildItem container
-  ) {
+  void install(final MappedBodiesBuildItem bodies, final ServiceRegistrar services) {
     if (bodies.bodies().isEmpty()) return;
     final var endpoints = new ArrayList<MappedEndpoint>();
     for (final var body : bodies.bodies())
@@ -309,7 +318,12 @@ class TelescopeProcessor {
             body.validationPath()
           )
         );
-    recorder.install(endpoints);
+    final var found = List.copyOf(endpoints);
+    services
+      .forService(TelescopeRestEndpoints.HAND_OVER)
+      .before(TelescopeRestEndpoints.STARTUP_EVENT)
+      .require(BeanContainer.class)
+      .onStart((context, container) -> container.beanInstance(TelescopeRestEndpoints.class).found(found));
   }
 
   // A lambda written in a static initializer has no declaring method a lambda descriptor can name,
