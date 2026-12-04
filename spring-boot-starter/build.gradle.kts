@@ -269,7 +269,9 @@ dependencies {
     "consumerCompileOnly"(libs.lombok)
     "consumerCompileOnly"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
     "consumerCompileOnly"("org.springframework:spring-web")
+    "consumerCompileOnly"("org.springframework:spring-context")
     "consumerCompileOnly"("org.springframework:spring-tx")
+    "consumerCompileOnly"("org.springframework.data:spring-data-jpa")
     "consumerCompileOnly"("jakarta.validation:jakarta.validation-api")
     "consumerAnnotationProcessor"(libs.lombok)
     "consumerAnnotationProcessor"(project(":codegen"))
@@ -277,8 +279,8 @@ dependencies {
 
 tasks.named("check") { dependsOn(tasks.named("compileConsumerJava")) }
 
-// The README's PATCH endpoint served by a real server over Hibernate and H2, from the consumer's own classes: what a
-// request writes is read back in a transaction of its own.
+// The README's order resource served by a real server over Hibernate and H2, from the consumer's own classes: each
+// verb's response, and what a request writes read back in a transaction of its own.
 val consumerTest by sourceSets.creating {
     compileClasspath += consumer.output
     runtimeClasspath += consumer.output
@@ -298,7 +300,7 @@ dependencies {
 }
 
 val testConsumer by tasks.registering(Test::class) {
-    description = "Runs the README's PATCH endpoint on a real server over Hibernate and H2."
+    description = "Runs the README's order resource on a real server over Hibernate and H2."
     group = "verification"
     testClassesDirs = consumerTest.output.classesDirs
     classpath = consumerTest.runtimeClasspath

@@ -317,8 +317,29 @@ transaction is woven rather than applied by a proxy, as with `@EnableTransaction
 
 A transaction the handler begins in its own body, with a `TransactionTemplate` or by calling a `@Transactional` service,
 has ended by the time the handler returns, so the response is mapped after it, and nothing is logged, since it cannot be
-seen from outside the method. Put `@Transactional` on the handler instead, so the transaction spans the method and the
-mapping.
+seen from outside the method. The value is then mapped in the persistence context Open Session In View keeps open for
+the request, which Spring Boot turns on by default (`spring.jpa.open-in-view`): a lazy association the response type
+reads is loaded there, and the version is the one the service's commit wrote. Spring Boot logs a warning at startup
+while the property is left to its default; setting `spring.jpa.open-in-view=true` yourself silences it. With it off,
+that read fails with a `LazyInitializationException` after the service has committed: a POST or a PATCH is written, but
+the client gets 500, so it cannot tell the write succeeded. Put `@Transactional` on the handler too, so the transaction
+spans the method and the mapping.
+
+```java
+@Service
+@Transactional
+class OrderService {
+
+  Order change(String number, OrderChanges changes) {
+    return edits.patchInto(orders.findByNumber(number), changes);
+  }
+}
+
+@TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
+Order change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
+  return service.change(number, changes); // OrderDto reads the lazy lines through Open Session In View
+}
+```
 
 ### On the module path
 

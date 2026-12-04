@@ -281,9 +281,14 @@ signing {
 // generated identifiers and the back-reference need no row there, which takes telescope-jpa at compile time.
 val consumer by sourceSets.creating {
     // The same sources as the Spring starter's consumer, so both starters are held to one hero; the
-    // README's controller is a Spring MVC one, which only the Spring starter's consumer compiles.
-    java.srcDir(rootProject.file("spring-boot-starter/src/consumer/java"))
-    java.exclude("**/OrderController.java")
+    // README's controller, service and repository are Spring ones, which only the Spring starter's
+    // consumer compiles.
+    val springConsumer = rootProject.file("spring-boot-starter/src/consumer/java")
+    val springOnly = setOf("OrderController.java", "OrderService.java", "OrderRepository.java")
+    java.srcDir(springConsumer)
+    java.exclude { it.file.startsWith(springConsumer) && it.name in springOnly }
+    // The README's Quarkus repository, service and resource, in place of the Spring ones.
+    java.srcDir("src/consumer/java")
 }
 
 dependencies {
@@ -291,6 +296,11 @@ dependencies {
     "consumerCompileOnly"(libs.jakartaPersistenceApi)
     "consumerCompileOnly"(platform("io.quarkus.platform:quarkus-bom:$quarkusVersion"))
     "consumerCompileOnly"("jakarta.validation:jakarta.validation-api")
+    "consumerCompileOnly"("io.quarkus:quarkus-hibernate-orm-panache")
+    "consumerCompileOnly"("io.quarkus:quarkus-rest")
+    "consumerCompileOnly"("io.quarkus:quarkus-narayana-jta")
+    "consumerCompileOnly"(libs.lombok)
+    "consumerAnnotationProcessor"(libs.lombok)
     "consumerAnnotationProcessor"(project(":codegen"))
 }
 

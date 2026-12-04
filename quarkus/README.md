@@ -130,8 +130,11 @@ carries what the commit writes, such as the version the flush increments. An int
 that routes a mapped method does it, at a priority inside the one of `@Transactional`. A value a `Uni` or a
 `CompletionStage` completes with is mapped when it arrives, before the transaction ends, on a thread Quarkus propagates
 the transaction to. A transaction marked for rollback is not flushed, and a method that runs in no transaction has its
-response mapped where it is written. A transaction begun in the method body, with `QuarkusTransaction`, has ended by the
-time the method returns, so its response is mapped after it; put `@Transactional` on the method instead.
+response mapped where it is written. A transaction begun in the method body, with `QuarkusTransaction` or by calling a
+`@Transactional` service, has ended by the time the method returns, so its response is mapped after it. Quarkus closes
+the session with the transaction and has no Open Session In View, so a response type that reads a lazy field then fails
+with a `LazyInitializationException`. Put `@Transactional` on the method or its class instead, and a service it calls
+joins that transaction.
 
 The mapper for each pair is found the way the Spring starter finds it: the `Mapper` bean the registry holds for it, else
 the bean of the `@Bridge` field declaring the pair, else `Telescope.mapperForward`, which takes a generated `@Bridge` or
