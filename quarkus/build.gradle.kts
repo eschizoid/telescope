@@ -51,9 +51,18 @@ tasks.withType<JavaCompile>().configureEach {
 // The Quarkus REST and Hibernate Validator jars carry no module name, so Gradle puts them on the
 // class path. The classes of the mapped REST bodies compile against them by reading the unnamed
 // module; a Quarkus application runs on the class path, where the module descriptor is not read.
-val readsUnnamed = listOf("--add-reads", "io.github.eschizoid.telescope.quarkus=ALL-UNNAMED")
+// Every warning fails the runtime's compilation, a deprecated Quarkus API among them, so none is
+// used. The one warning left out is `requires-automatic`: quarkus-core, which holds the startup
+// event, names no module of its own.
 tasks.compileJava {
-    options.compilerArgs.addAll(readsUnnamed)
+    options.compilerArgs.addAll(
+        listOf(
+            "--add-reads",
+            "io.github.eschizoid.telescope.quarkus=ALL-UNNAMED",
+            "-Xlint:-requires-automatic",
+            "-Werror",
+        )
+    )
 }
 
 // The runtime jar's extension descriptor names the deployment artifact, which Quarkus resolves at

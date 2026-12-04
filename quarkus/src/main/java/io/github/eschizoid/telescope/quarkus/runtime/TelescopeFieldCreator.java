@@ -4,31 +4,28 @@ import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import io.quarkus.arc.Arc;
+import io.quarkus.arc.BeanCreator;
 import io.quarkus.arc.SyntheticCreationalContext;
-import io.quarkus.runtime.annotations.Recorder;
 import java.util.ArrayList;
-import java.util.function.Function;
 
 /**
- * Builds, at startup, the bean of each {@code @Bridge} field whose rows call a service: the field's
- * mapper, read from the provider the {@code @Bridge} processor generated for it, bound to the one
- * bean of each service the container holds. A service with no bean, or with several, fails startup
- * naming the field, the row and the service.
+ * Builds the bean of a {@code @Bridge} field whose rows call a service: the field's mapper, read
+ * from the provider the {@code @Bridge} processor generated for it, bound to the one bean of each
+ * service the container holds. A service with no bean, or with several, fails the bean's creation
+ * naming the field, the row and the service. The container makes one for each creation and hands it
+ * the field's bean name as the {@link #NAME} parameter.
  */
-@Recorder
-public class TelescopeFieldRecorder {
+public final class TelescopeFieldCreator implements BeanCreator<Object> {
 
-  /** Default constructor invoked by the Quarkus bytecode recorder. */
-  public TelescopeFieldRecorder() {}
+  /** The parameter holding the bean's name, the field as its class writes it. */
+  public static final String NAME = "name";
 
-  /**
-   * The creation of the bean named {@code name}, the field as its class writes it.
-   *
-   * @param name the bean's name, {@code OrderMappers.EDITS}
-   * @return what the container calls to build the bean
-   */
-  public Function<SyntheticCreationalContext<Object>, Object> field(final String name) {
-    return context -> bound(name);
+  /** Made by the bean the container generates for each field. */
+  public TelescopeFieldCreator() {}
+
+  @Override
+  public Object create(final SyntheticCreationalContext<Object> context) {
+    return bound((String) context.getParams().get(NAME));
   }
 
   private static Object bound(final String name) {

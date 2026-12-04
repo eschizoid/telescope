@@ -19,7 +19,10 @@ import org.jboss.resteasy.reactive.server.spi.ServerRequestContext;
  * Reads the body parameter of a resource method the build found as the wire type, and hands the
  * method the mapped value. It claims only those parameters, so every other body goes to the reader
  * Quarkus REST would have chosen. The body is read by the reader Quarkus REST chooses for the wire
- * type, validated as read when the parameter asks for it, and then mapped.
+ * type, validated as read when the parameter asks for it, and then mapped. A body the build found
+ * whose mapping was not resolved at startup fails the request, naming the method and parameter,
+ * since declining it would let the reader Quarkus REST chooses bind the body to the parameter's
+ * type unmapped.
  */
 public class TelescopeRequestBodyReader implements ServerMessageBodyReader<Object> {
 
@@ -45,7 +48,17 @@ public class TelescopeRequestBodyReader implements ServerMessageBodyReader<Objec
     final ResteasyReactiveResourceInfo lazyMethod,
     final MediaType mediaType
   ) {
-    return lazyMethod != null && endpoints.request(lazyMethod.getMethodId()) != null;
+    if (lazyMethod == null) return false;
+    final var methodId = lazyMethod.getMethodId();
+    if (endpoints.request(methodId) != null) return true;
+    final var listed = endpoints.listedRequest(methodId);
+    if (listed == null) return false;
+    throw new IllegalStateException(
+      listed.where() +
+        ": " +
+        listed.annotation() +
+        " has no mapping resolved at startup, so the body is refused rather than read unmapped"
+    );
   }
 
   // Only the Quarkus REST variant above claims a body, because only it names the method.

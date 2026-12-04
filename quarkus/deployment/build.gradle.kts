@@ -29,6 +29,15 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-options,-serial", "-parameters"))
 }
 
+// Every warning fails the build steps' compilation, a deprecated Quarkus API among them, so none is
+// used. Two sources of warnings lie outside this module's code: the MicroProfile OpenAPI class files
+// carry an annotation whose class is not on the class path (`classfile`), and the extension
+// processor warns that a Gradle build gives it no Maven coordinates to document configuration
+// under, which `generateDoc=false` skips; the module declares no configuration to document.
+tasks.compileJava {
+    options.compilerArgs.addAll(listOf("-Xlint:-classfile", "-AgenerateDoc=false", "-Werror"))
+}
+
 tasks.withType<Javadoc>().configureEach {
     (options as StandardJavadocDocletOptions).apply {
         addStringOption("Xdoclint:all,-missing", "-quiet")
