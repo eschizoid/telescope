@@ -276,3 +276,37 @@ dependencies {
 }
 
 tasks.named("check") { dependsOn(tasks.named("compileConsumerJava")) }
+
+// The README's PATCH endpoint served by a real server over Hibernate and H2, from the consumer's own classes: what a
+// request writes is read back in a transaction of its own.
+val consumerTest by sourceSets.creating {
+    compileClasspath += consumer.output
+    runtimeClasspath += consumer.output
+}
+
+dependencies {
+    "consumerTestImplementation"(project(path))
+    "consumerTestImplementation"(platform(libs.junitBom))
+    "consumerTestImplementation"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
+    "consumerTestImplementation"(libs.junitJupiter)
+    "consumerTestRuntimeOnly"(libs.junitPlatformLauncher)
+    "consumerTestImplementation"("org.springframework.boot:spring-boot-starter-test")
+    "consumerTestImplementation"("org.springframework.boot:spring-boot-starter-web")
+    "consumerTestImplementation"("org.springframework.boot:spring-boot-starter-data-jpa")
+    "consumerTestImplementation"("org.springframework.boot:spring-boot-starter-validation")
+    "consumerTestRuntimeOnly"(libs.h2)
+}
+
+val testConsumer by tasks.registering(Test::class) {
+    description = "Runs the README's PATCH endpoint on a real server over Hibernate and H2."
+    group = "verification"
+    testClassesDirs = consumerTest.output.classesDirs
+    classpath = consumerTest.runtimeClasspath
+}
+
+tasks.named("check") { dependsOn(testConsumer) }
+
+tasks.jacocoTestReport {
+    dependsOn(testConsumer)
+    executionData(testConsumer.get())
+}

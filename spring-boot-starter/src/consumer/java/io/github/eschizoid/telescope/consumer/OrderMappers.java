@@ -1,18 +1,23 @@
 package io.github.eschizoid.telescope.consumer;
 
 import static io.github.eschizoid.telescope.Telescope.edits;
+import static io.github.eschizoid.telescope.Telescope.mapperForward;
+import static io.github.eschizoid.telescope.Telescope.path;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.drop;
 import static io.github.eschizoid.telescope.mapping.Mapping.keep;
 import static io.github.eschizoid.telescope.mapping.Mapping.service;
+import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
 
 /**
- * The README's edit mappers, compiled with the starter alone on the class path: no row names the
+ * The README's mapper fields, compiled with the starter alone on the class path: no row names the
  * generated identifiers or the back-reference, which telescope-jpa, a dependency of the starter,
- * accounts for at compile time as it does at run time.
+ * accounts for at compile time as it does at run time, and the response reads the customer's name
+ * through the lazy reference.
  */
 public final class OrderMappers {
 
@@ -31,5 +36,12 @@ public final class OrderMappers {
     OrderLine.class,
     compute(OrderLine::getUnitPrice, service(Catalog::price)),
     drop(LineDto::unitPrice)
+  );
+
+  @Bridge
+  public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(
+    Order.class,
+    OrderDto.class,
+    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)
   );
 }

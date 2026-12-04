@@ -47,6 +47,9 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // ReadmeHeroTest reads the root README, so an edit to it alone has to rerun the tests rather than
+    // take their outcome from the build cache.
+    inputs.file(rootProject.file("README.md")).withPathSensitivity(PathSensitivity.NONE)
     testLogging {
         events("passed", "failed", "skipped")
     }

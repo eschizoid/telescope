@@ -30,7 +30,7 @@ client receives.
 
 <!-- prettier-ignore -->
 ```java
-@Entity @Getter @Setter
+@Entity @Table(name = "orders") @Getter @Setter
 public class Order {
   @Id @GeneratedValue private Long id;
   @Version private Long version; // Hibernate increments it on every update
@@ -100,17 +100,15 @@ class OrderController {
   @Transactional
   @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
   Order change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
-    final var order = orders.findByNumber(number);
-    edits.patchInto(order, changes);
-    return order;
+    return edits.patchInto(orders.findByNumber(number), changes);
   }
 }
 ```
 
 That is the whole PATCH endpoint. When a client sends one:
 
-- `patchInto` writes only what the client sent, here the delivery and the lines, and never what the `keep` row names
-  ([edit mappers](docs/type-conversion.md#which-factory)).
+- `patchInto` writes only what the client sent, here the delivery and the lines, and never what the `keep` row names,
+  and returns the order it wrote into, never a copy ([edit mappers](docs/type-conversion.md#which-factory)).
 - A stale `version` is refused with 409 before anything is written, and a change to the lines alone moves the order's
   version on, so two PATCHes made against one version cannot both write
   ([version checks](jpa/README.md#a-version-the-client-sends-is-checked)).
@@ -188,7 +186,7 @@ JAX-RS annotations:
 @Transactional
 @TelescopeResponse(to = OrderDto.class)
 public Order change(@PathParam("number") String number, @Valid OrderChanges changes) {
-  return desk.change(number, changes);
+  return edits.patchInto(orders.findByNumber(number), changes);
 }
 ```
 

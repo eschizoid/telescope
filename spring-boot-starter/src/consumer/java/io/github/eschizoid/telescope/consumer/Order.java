@@ -1,9 +1,13 @@
 package io.github.eschizoid.telescope.consumer;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +17,7 @@ import java.util.List;
  * lines.
  */
 @Entity
+@Table(name = "orders")
 public class Order {
 
   @Id
@@ -23,11 +28,14 @@ public class Order {
   private Long version;
 
   private String number;
-  private String customer;
+
+  @ManyToOne(fetch = FetchType.LAZY)
+  private Customer customer;
+
   private String internalNotes;
   private String delivery;
 
-  @OneToMany(mappedBy = "order")
+  @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
   private List<OrderLine> lines = new ArrayList<>();
 
   public Long getId() {
@@ -50,11 +58,11 @@ public class Order {
     this.number = number;
   }
 
-  public String getCustomer() {
+  public Customer getCustomer() {
     return customer;
   }
 
-  public void setCustomer(final String customer) {
+  public void setCustomer(final Customer customer) {
     this.customer = customer;
   }
 
