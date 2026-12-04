@@ -17,7 +17,6 @@ public class OrderLine {
   private String sku;
   private int quantity;
   private BigDecimal unitPrice;
-  private BigDecimal costPrice;
 
   @ManyToOne
   private Order order;
@@ -52,14 +51,6 @@ public class OrderLine {
 
   public void setUnitPrice(final BigDecimal unitPrice) {
     this.unitPrice = unitPrice;
-  }
-
-  public BigDecimal getCostPrice() {
-    return costPrice;
-  }
-
-  public void setCostPrice(final BigDecimal costPrice) {
-    this.costPrice = costPrice;
   }
 
   public Order getOrder() {

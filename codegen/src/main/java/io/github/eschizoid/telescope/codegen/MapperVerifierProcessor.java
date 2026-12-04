@@ -1618,9 +1618,9 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           continue;
         }
         if (!MAPPING_FQN.equals(ownerFqn)) return;
-        final var entry = keyedRow(row, rowExec, srcEl, tgtEl, strict);
-        if (entry == null) return;
-        keyed.add(entry);
+        final var entries = keyedRows(row, rowExec, srcEl, tgtEl, strict);
+        if (entries == null) return;
+        keyed.addAll(entries);
       }
       final var rows = new ArrayList<PairWalk.KeyedRow<TypeMirror>>(keyed.size());
       final var rowsAt = new IdentityHashMap<PairWalk.KeyedRow<TypeMirror>, Tree>();
@@ -1784,36 +1784,35 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           if (!NULL_HINT_FQN.equals(owner)) callRowsComplete = false;
           continue;
         }
-        final var keyed = keyedRow(row, rowExec, srcEl, tgtEl, strict);
-        if (keyed == null) {
+        final var keyedAll = keyedRows(row, rowExec, srcEl, tgtEl, strict);
+        if (keyedAll == null) {
           callRowsComplete = false;
           continue;
         }
-        if (keyed.kind() == PairWalk.RowKind.DROP && row.getArguments().size() == 1) topLevelDrops.add(keyed);
-        final var key = pairKey(keyed.source(), keyed.target());
-        final var sharedRow = shared(keyed);
-        all.add(sharedRow);
-        final var oneHop = keyed.kind() == PairWalk.RowKind.PATH && readsOneSourceProperty(row, rowExec);
-        if (oneHop) oneHopReads.add(sharedRow);
-        if (keyed.kind() == PairWalk.RowKind.PATH && !writesOneTargetProperty(row, tgtEl)) callPathWritesKnown = false;
-        if (
-          keyed.kind() == PairWalk.RowKind.PATH &&
-          keyed.sourceMethod() == null &&
-          keyed.sourcePathStart() == null &&
-          readsThroughSourcePath(row)
-        ) {
-          callPathReadsKnown = false;
-        }
-        if (keyed.kind() == PairWalk.RowKind.PATH && !plainTargetPath(row, tgtEl)) callTargetPathsPlain = false;
-        if (key.equals(pairKey(srcEl, tgtEl))) continue;
-        final var names = claims.computeIfAbsent(key, __ -> new HashSet<>());
-        if (keyed.kind() == PairWalk.RowKind.PASS_THROUGH || keyed.kind() == PairWalk.RowKind.CONVERTING) {
-          names.add(propertyName(keyed.targetMethod(), keyed.target()));
-        }
-        final var read = readsAt(keyed.kind(), keyed.sourceMethod(), keyed.sourcePathStart(), keyed.source());
-        if (read != null) sourceClaims.computeIfAbsent(key, __ -> new HashSet<>()).add(read);
-        if (read != null && (keyed.kind() != PairWalk.RowKind.PATH || oneHop)) {
-          consumed.computeIfAbsent(key, __ -> new HashSet<>()).add(read);
+        for (final var keyed : keyedAll) {
+          final var topLevel = row.getArguments().size() == 1 || rowExec.isVarArgs();
+          if (keyed.kind() == PairWalk.RowKind.DROP && topLevel) topLevelDrops.add(keyed);
+          final var key = pairKey(keyed.source(), keyed.target());
+          final var sharedRow = shared(keyed);
+          all.add(sharedRow);
+          final var path = keyed.kind() == PairWalk.RowKind.PATH;
+          final var oneHop = path && readsOneSourceProperty(row, rowExec);
+          if (oneHop) oneHopReads.add(sharedRow);
+          if (path && !writesOneTargetProperty(row, tgtEl)) callPathWritesKnown = false;
+          if (path && keyed.sourceMethod() == null && keyed.sourcePathStart() == null && readsThroughSourcePath(row)) {
+            callPathReadsKnown = false;
+          }
+          if (path && !plainTargetPath(row, tgtEl)) callTargetPathsPlain = false;
+          if (key.equals(pairKey(srcEl, tgtEl))) continue;
+          final var names = claims.computeIfAbsent(key, __ -> new HashSet<>());
+          if (keyed.kind() == PairWalk.RowKind.PASS_THROUGH || keyed.kind() == PairWalk.RowKind.CONVERTING) {
+            names.add(propertyName(keyed.targetMethod(), keyed.target()));
+          }
+          final var read = readsAt(keyed.kind(), keyed.sourceMethod(), keyed.sourcePathStart(), keyed.source());
+          if (read != null) sourceClaims.computeIfAbsent(key, __ -> new HashSet<>()).add(read);
+          if (read != null && (!path || oneHop)) {
+            consumed.computeIfAbsent(key, __ -> new HashSet<>()).add(read);
+          }
         }
       }
       return claims;
@@ -2547,6 +2546,36 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     }
 
     /**
+     * The rows construction reads {@code row} as, each keyed as {@link #keyedRow} keys it: one per
+     * property a {@code keep} or {@code drop} naming several names, at that property's accessor,
+     * and otherwise the row itself; null when one of them cannot be read from the call.
+     */
+    private List<KeyedRow> keyedRows(
+      final MethodInvocationTree row,
+      final ExecutableElement rowExec,
+      final TypeElement srcEl,
+      final TypeElement tgtEl,
+      final boolean strict
+    ) {
+      final var name = rowExec.getSimpleName().toString();
+      if (!rowExec.isVarArgs() || !(name.equals("keep") || name.equals("drop"))) {
+        final var one = keyedRow(row, rowExec, srcEl, tgtEl, strict);
+        return one == null ? null : List.of(one);
+      }
+      final var rows = new ArrayList<KeyedRow>(row.getArguments().size());
+      for (final var arg : row.getArguments()) {
+        final var prop = accessorProp(arg);
+        if (prop == null) return null;
+        rows.add(
+          name.equals("keep")
+            ? new KeyedRow(arg, srcEl, prop.owner(), PairWalk.RowKind.KEEP, null, prop.method())
+            : new KeyedRow(arg, prop.owner(), tgtEl, PairWalk.RowKind.DROP, prop.method(), null)
+        );
+      }
+      return rows;
+    }
+
+    /**
      * The pair construction keys {@code row} to and what the row does there, or null when that
      * cannot be read from the call: an accessor that is no method reference, a factory this does
      * not know, or a forward-only row on a strict factory, which construction refuses first.
@@ -3027,31 +3056,41 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           return true;
         }
         case "keep" -> {
-          final var tgt = accessorProp(rowArgs.isEmpty() ? null : rowArgs.get(0));
-          if (tgt == null) return false;
-          if (!callEdits) {
-            report(
-              row,
-              PairingMessages.keepOutsideEdits(
-                forwardOnly ? "Telescope.mapperForward" : "Telescope.mapper",
-                srcSimple,
-                tgtSimple,
-                tgt.name()
-              )
-            );
-            return true;
-          }
-          if (!callKept.add(tgt.name()) || callComputed.contains(tgt.name()) || !claimedTgt.add(tgt.name())) {
-            report(row, PairingMessages.keepBesideWrite(srcSimple, tgtSimple, tgt.name()));
+          if (rowArgs.isEmpty()) return false;
+          for (final var arg : rowArgs) {
+            final var tgt = accessorProp(arg);
+            if (tgt == null) return false;
+            final Tree at = rowArgs.size() == 1 ? row : arg;
+            if (!callEdits) {
+              report(
+                at,
+                PairingMessages.keepOutsideEdits(
+                  forwardOnly ? "Telescope.mapperForward" : "Telescope.mapper",
+                  srcSimple,
+                  tgtSimple,
+                  tgt.name()
+                )
+              );
+              return true;
+            }
+            if (!callKept.add(tgt.name()) || callComputed.contains(tgt.name()) || !claimedTgt.add(tgt.name())) {
+              report(at, PairingMessages.keepBesideWrite(srcSimple, tgtSimple, tgt.name()));
+            }
           }
           return true;
         }
         case "drop" -> {
-          final var src = accessorProp(rowArgs.isEmpty() ? null : rowArgs.get(0));
-          if (src == null) return false;
-          if (!types.isSameType(types.erasure(src.owner().asType()), types.erasure(srcType))) return true;
-          if (!writes.drop(src.name(), row, true) && !claimedSrc.add(src.name())) {
-            report(row, PairingMessages.duplicateSourceRow(srcSimple, tgtSimple, src.name()));
+          if (rowArgs.isEmpty()) return false;
+          // drop(src, Target.class) keys one property to a nested pair; drop(a, b...) names several
+          final var named = rowExec.isVarArgs() ? rowArgs : rowArgs.subList(0, 1);
+          for (final var arg : named) {
+            final var src = accessorProp(arg);
+            if (src == null) return false;
+            if (!types.isSameType(types.erasure(src.owner().asType()), types.erasure(srcType))) continue;
+            final Tree at = rowArgs.size() == 1 ? row : arg;
+            if (!writes.drop(src.name(), at, true) && !claimedSrc.add(src.name())) {
+              report(at, PairingMessages.duplicateSourceRow(srcSimple, tgtSimple, src.name()));
+            }
           }
           return true;
         }

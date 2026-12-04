@@ -939,6 +939,26 @@ public final class PairingMessages {
     );
   }
 
+  /**
+   * The accessor at {@code position} of a {@code keep} or {@code drop} naming several properties,
+   * which is a lambda taking {@code taken} rather than a method reference. javac writes one for
+   * each accessor when it types their class as two unrelated types at once, such as a class and an
+   * interface the class does not implement.
+   */
+  public static String severalAccessorsNotReferences(final String row, final int position, final String taken) {
+    return (
+      row +
+      "(...) names properties of one class, and its accessor " +
+      position +
+      " is a lambda taking " +
+      taken +
+      ", not a method reference. javac writes a lambda for each accessor when they name a class and an" +
+      " interface it does not implement; write a " +
+      row +
+      "(...) row for each class."
+    );
+  }
+
   /** A {@code keep} row beside a row of the same edit mapper that writes the same property. */
   public static String keepBesideWrite(final String source, final String target, final String property) {
     return (

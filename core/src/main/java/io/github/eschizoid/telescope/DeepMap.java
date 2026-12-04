@@ -51,6 +51,7 @@ import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.MergeStep;
 import io.github.eschizoid.telescope.mapping.NullHint;
+import io.github.eschizoid.telescope.mapping.Rows;
 import io.github.eschizoid.telescope.mapping.SameTypedTo;
 import io.github.eschizoid.telescope.mapping.Served;
 import io.github.eschizoid.telescope.mapping.TelescopeTo;
@@ -858,6 +859,7 @@ public final class DeepMap {
         case NullHint nh -> nullHints.add(nh);
         case Cases c -> caseRows.add(c);
         case BackReference<?, ?> b -> backReferences.add(b);
+        case Rows __ -> throw new IllegalStateException("every factory spreads a row naming several properties");
       }
     }
     final var nullStrategy = extractNullStrategy(nullHints);

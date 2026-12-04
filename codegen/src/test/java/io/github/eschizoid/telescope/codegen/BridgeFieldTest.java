@@ -910,7 +910,12 @@ class BridgeFieldTest {
         "constant(UserDto::userId, 5)",
         "the value 5 is int, which the long property 'userId' does not hold; write it as a long value",
       },
-      new String[] { "drop(User::secret), drop(User::secret)", "a property is dropped once, by a row of its own" },
+      new String[] { "drop(User::secret), drop(User::secret)", "a property is dropped once" },
+      new String[] { "drop(User::secret, User::nick, User::secret)", "drop(...) of 'secret', which this mapper drops" },
+      new String[] {
+        "drop(User::secret, User::name), to(User::name, UserDto::name)",
+        PairingMessages.droppedAndWritten("User", "UserDto", "name"),
+      },
       new String[] {
         "to(User::name, UserDto::name), drop(User::name)",
         PairingMessages.droppedAndWritten("User", "UserDto", "name"),
@@ -3346,6 +3351,42 @@ class BridgeFieldTest {
     );
     assertFalse(twice.success());
     assertTrue(twice.hasError(PairingMessages.keepBesideWrite("EdChanges", "EdItem", "price")), twice::errorMessages);
+  }
+
+  @Test
+  @DisplayName("the processor reads a keep naming several properties as a keep of each, refused at the one at fault")
+  void readsAKeepNamingSeveralProperties() throws IOException {
+    final var kept = editRows(
+      "  @Bridge public static final EditMapper<EdChanges, EdItem> M = Telescope.edits(EdChanges.class, EdItem.class," +
+        " drop(EdChanges::sku, EdChanges::parts), keep(EdItem::getSku, EdItem::getPrice));\n"
+    );
+    assertTrue(kept.success(), kept::errorMessages);
+    final var oneByOne = editRows(
+      "  @Bridge public static final EditMapper<EdChanges, EdItem> M = Telescope.edits(EdChanges.class, EdItem.class," +
+        " drop(EdChanges::sku), drop(EdChanges::parts), keep(EdItem::getSku), keep(EdItem::getPrice));\n"
+    );
+    assertTrue(oneByOne.success(), oneByOne::errorMessages);
+    assertEquals(oneByOne.generated(), kept.generated());
+    final var beside = editRows(
+      "  @Bridge public static final EditMapper<EdChanges, EdItem> M = Telescope.edits(EdChanges.class, EdItem.class," +
+        " drop(EdChanges::sku, EdChanges::parts), compute(EdItem::getPrice, EdPrices::of)," +
+        " keep(EdItem::getSku, EdItem::getPrice));\n"
+    );
+    final var message = PairingMessages.keepBesideWrite("EdChanges", "EdItem", "price");
+    assertTrue(beside.hasError(message), beside::errorMessages);
+    for (final var refusal : beside.errors()) {
+      if (!refusal.getMessage(null).contains(message)) continue;
+      final var text = refusal.getSource().getCharContent(true).toString();
+      assertTrue(text.startsWith("EdItem::getPrice", (int) refusal.getStartPosition()), beside::errorMessages);
+    }
+    final var outside = editRows(
+      "  @Bridge public static final Mapper<EdChanges, EdItem> M = Telescope.mapper(EdChanges.class, EdItem.class," +
+        " drop(EdChanges::parts), keep(EdItem::getPrice, EdItem::getSku));\n"
+    );
+    assertTrue(
+      outside.hasError(PairingMessages.keepOutsideEdits("Telescope.mapper", "EdChanges", "EdItem", "price")),
+      outside::errorMessages
+    );
   }
 
   @Test

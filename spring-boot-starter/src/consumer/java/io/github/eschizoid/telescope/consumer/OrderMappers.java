@@ -22,9 +22,7 @@ public final class OrderMappers {
   public static final EditMapper<OrderChanges, Order> EDITS = edits(
     OrderChanges.class,
     Order.class,
-    keep(Order::getNumber),
-    keep(Order::getCustomer),
-    keep(Order::getInternalNotes)
+    keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes)
   );
 
   @Bridge
@@ -32,7 +30,6 @@ public final class OrderMappers {
     LineDto.class,
     OrderLine.class,
     compute(OrderLine::getUnitPrice, service(Catalog::price)),
-    compute(OrderLine::getCostPrice, service(Catalog::cost)),
     drop(LineDto::unitPrice)
   );
 }

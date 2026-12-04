@@ -32,6 +32,7 @@ import io.github.eschizoid.telescope.mapping.MapExtractStep;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.MergeStep;
+import io.github.eschizoid.telescope.mapping.Rows;
 import io.github.eschizoid.telescope.runtime.instances.CompletableFutureK;
 import io.github.eschizoid.telescope.runtime.instances.EitherK;
 import io.github.eschizoid.telescope.runtime.instances.OptionalK;
@@ -1150,7 +1151,7 @@ public sealed class Telescope<
    *
    * @param source the source root class — record or POJO (root of the recursion)
    * @param target the target root class — record or POJO (root of the recursion)
-   * @param steps {@code Mapping} field overrides and/or {@code WriteHint} construction directives
+   * @param rows {@code Mapping} field overrides and/or {@code WriteHint} construction directives
    * @param <A> the source root type
    * @param <B> the target root type
    * @see #mapper(Class, Class, MapStep...)
@@ -1160,7 +1161,8 @@ public sealed class Telescope<
    */
   // No @SafeVarargs needed: MapStep is reifiable (no type parameter), so this varargs method does
   // not produce heap-pollution warnings for callers.
-  public static <A, B> Telescope<A, B> map(final Class<A> source, final Class<B> target, final MapStep... steps) {
+  public static <A, B> Telescope<A, B> map(final Class<A> source, final Class<B> target, final MapStep... rows) {
+    final var steps = Rows.spread(rows);
     // Mirror the rejection that .mapper(...) does — a forward-only row would silently corrupt the
     // returned Telescope's backward leg (set/update through a path whose constituent Iso has a
     // throwing inverse). Catching it at the factory boundary keeps the diagnostic at the call site.
@@ -1177,7 +1179,8 @@ public sealed class Telescope<
    *
    * @see #map(Class, Class, MapStep...)
    */
-  public static <A, B> Mapper<A, B> mapper(final Class<A> source, final Class<B> target, final MapStep... steps) {
+  public static <A, B> Mapper<A, B> mapper(final Class<A> source, final Class<B> target, final MapStep... rows) {
+    final var steps = Rows.spread(rows);
     rejectForwardOnlyRows(source, target, steps, "Telescope.mapper");
     // A @Bridge field of the calling class declares this mapper when the processor generated a
     // bridge from its rows; the caller is read here, in the factory the field's initializer calls.
@@ -1309,8 +1312,9 @@ public sealed class Telescope<
   public static <A, B> ForwardMapper<A, B> mapperForward(
     final Class<A> source,
     final Class<B> target,
-    final MapStep... steps
+    final MapStep... rows
   ) {
+    final var steps = Rows.spread(rows);
     // Forward-only: lenient by default. Unmatched target fields silently take JLS defaults,
     // unmatched source fields are silently ignored — no `drop()` / `constant()` rows required
     // for the common "small DTO → large entity" migration shape. Matches MapStruct's default.
@@ -1388,11 +1392,12 @@ public sealed class Telescope<
    *
    * @param source the class an edit sends
    * @param target the class it writes into
-   * @param steps rows written from {@code source} to {@code target}
+   * @param rows rows written from {@code source} to {@code target}
    * @param <P> what an edit sends
    * @param <E> what it writes into
    */
-  public static <P, E> EditMapper<P, E> edits(final Class<P> source, final Class<E> target, final MapStep... steps) {
+  public static <P, E> EditMapper<P, E> edits(final Class<P> source, final Class<E> target, final MapStep... rows) {
+    final var steps = Rows.spread(rows);
     final var caller = initialisingCaller();
     final var declaration = DeepMap.declaration(caller, source, target, steps);
     return declaration.provider() != null

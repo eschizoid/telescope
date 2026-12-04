@@ -8,12 +8,14 @@ import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.EnumCorrespondence;
+import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import java.io.Serializable;
 import java.text.DecimalFormat;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAccessor;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BiFunction;
@@ -1027,6 +1029,42 @@ public sealed interface Mapping<A, B>
   }
 
   /**
+   * Drop several source fields in one row: {@code drop(LineDto::unitPrice, LineDto::note)} reads as
+   * {@code drop(LineDto::unitPrice)} and {@code drop(LineDto::note)} written one after the other,
+   * and every factory, the generated bridge and the verifier refuse each field by its own name. The
+   * accessors name fields of one class or of the classes it extends, each keyed as {@link
+   * #drop(Accessor)} keys it, to the top-level pair.
+   *
+   * <pre>{@code
+   * edits(LineDto.class, OrderLine.class,
+   *     compute(OrderLine::getUnitPrice, service(Catalog::price)),
+   *     drop(LineDto::unitPrice, LineDto::note)); // neither is written into the line
+   * }</pre>
+   */
+  @SafeVarargs
+  static <A> MapStep drop(final Accessor<A, ?> src, final Accessor<A, ?>... more) {
+    final var rows = new ArrayList<Mapping<?, ?>>(more.length + 1);
+    rows.add(drop(referenceOf("drop", 1, src)));
+    for (final var next : more) rows.add(drop(referenceOf("drop", rows.size() + 1, next)));
+    return new Rows(rows);
+  }
+
+  /**
+   * {@code accessor}, the accessor at {@code position} of a {@code row} naming several properties,
+   * refused when it is null or a lambda. javac writes a lambda in place of each method reference
+   * when it types the accessors' class as two unrelated types at once, such as a class and an
+   * interface the class does not implement, and a lambda names no property.
+   */
+  private static <C> Accessor<C, ?> referenceOf(final String row, final int position, final Accessor<C, ?> accessor) {
+    Objects.requireNonNull(accessor, () -> row + "(...) accessor " + position);
+    final var argument = LambdaIntrospection.argumentOf(accessor);
+    if (argument != null && argument.name() == null) throw new IllegalArgumentException(
+      PairingMessages.severalAccessorsNotReferences(row, position, argument.taken().getSimpleName())
+    );
+    return accessor;
+  }
+
+  /**
    * Keep a property of an edit mapper's target: no operation writes it. {@code into} and {@code
    * patchInto} leave the value the target holds, {@code patch} the value the base holds, and {@code
    * forward} the value a new target is built with. An edit mapper is strict, so a target property
@@ -1045,6 +1083,26 @@ public sealed interface Mapping<A, B>
    */
   static <A, B, X> Mapping<A, B> keep(final Accessor<B, X> tgt) {
     return new Keep<>(Objects.requireNonNull(tgt, "tgt"));
+  }
+
+  /**
+   * Keep several properties of an edit mapper's target in one row: {@code keep(Order::getNumber,
+   * Order::getCustomer)} reads as {@code keep(Order::getNumber)} and {@code
+   * keep(Order::getCustomer)} written one after the other, and the mapper, the generated bridge and
+   * the verifier refuse each property by its own name. The accessors name properties of one class
+   * or of the classes it extends, whatever type each returns.
+   *
+   * <pre>{@code
+   * edits(OrderChanges.class, Order.class,
+   *     keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
+   * }</pre>
+   */
+  @SafeVarargs
+  static <B> MapStep keep(final Accessor<B, ?> tgt, final Accessor<B, ?>... more) {
+    final var rows = new ArrayList<Mapping<?, ?>>(more.length + 1);
+    rows.add(keep(referenceOf("keep", 1, tgt)));
+    for (final var next : more) rows.add(keep(referenceOf("keep", rows.size() + 1, next)));
+    return new Rows(rows);
   }
 
   /**

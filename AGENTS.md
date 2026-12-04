@@ -198,10 +198,12 @@ common core rather than the full surface — `iso`, `bridge`, `asList`/`asSet`/`
 - **Convert — declarative mapping (recommended):** `Telescope.map(A.class, B.class, MapStep...)`. Source and target
   classes are mandatory head arguments, never inferred. **Same-name backfill is the default, not a row** — passing no
   rows at all recurses the pair and lines every component up by name; rows are overrides layered on top. `MapStep` is
-  the sealed varargs type (`permits Mapping, WriteHint, NullHint, Cases`), and the row factories are `to`, `via`,
-  `drop`, `toOneWay`, `constant`, `compute`, `when`, `enumTo`, `toOrElse`, `toOrElseGet`, `zip`, plus `cases`, which
-  pairs a case of a sealed source with a case of a sealed target. Two sealed interfaces convert case by case, each case
-  paired by a `cases` row or by its own `@Bridge`. Sibling `Telescope.mapper(...)` returns `Mapper<A, B>` for
+  the sealed varargs type (`permits Mapping, WriteHint, NullHint, Cases, BackReference, Rows`), and the row factories
+  are `to`, `via`, `drop`, `toOneWay`, `constant`, `compute`, `when`, `enumTo`, `toOrElse`, `toOrElseGet`, `zip`, plus
+  `cases`, which pairs a case of a sealed source with a case of a sealed target. A `keep` or `drop` naming several
+  properties is a `Rows`, which each factory spreads into a row per property before reading its rows (`Rows.spread`),
+  and which `FieldRows` and the verifier read argument by argument. Two sealed interfaces convert case by case, each
+  case paired by a `cases` row or by its own `@Bridge`. Sibling `Telescope.mapper(...)` returns `Mapper<A, B>` for
   patch/nestability. The fluent alternative is `Telescope.mapperBuilder(A.class, B.class)` with `.add(...)` /
   `.inherit(...)` then `.build()` or `.buildTelescope()`. Symmetrical with `Telescope.all(Edit<S>...)`.
   - **Class inference internals:** `Mapping#sourceClass()` / `targetClass()` use `LambdaIntrospection.receiverClassOf`

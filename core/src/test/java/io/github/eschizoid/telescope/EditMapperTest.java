@@ -468,6 +468,86 @@ class EditMapperTest {
     );
   }
 
+  /** What {@link Item} has the getter of, without implementing it. */
+  public interface Labelled {
+    String getLabel();
+  }
+
+  @Test
+  @DisplayName("a row naming a class and an interface it does not implement is refused, naming the accessor's class")
+  void aClassAndAnUnrelatedInterfaceAreRefused() {
+    final var kept = assertThrows(IllegalArgumentException.class, () -> keep(Item::getCode, Labelled::getLabel));
+    assertEquals(PairingMessages.severalAccessorsNotReferences("keep", 1, "Item"), kept.getMessage());
+    final var dropped = assertThrows(IllegalArgumentException.class, () -> drop(Item::getSku, Labelled::getLabel));
+    assertEquals(PairingMessages.severalAccessorsNotReferences("drop", 1, "Item"), dropped.getMessage());
+  }
+
+  /** A change sending two properties more than {@link Plain} holds. */
+  public record WideChanges(String name, int size, String note, String tag) {}
+
+  @Test
+  @DisplayName("one keep or drop row naming several properties is each of them written one by one")
+  void oneRowNamesSeveralProperties() {
+    final var several = edits(
+      ItemChanges.class,
+      Item.class,
+      keep(Item::getCode, Item::getPrice, Item::getSku),
+      drop(ItemChanges::sku, ItemChanges::price)
+    );
+    final var oneByOne = edits(
+      ItemChanges.class,
+      Item.class,
+      keep(Item::getCode),
+      keep(Item::getPrice),
+      keep(Item::getSku),
+      drop(ItemChanges::sku),
+      drop(ItemChanges::price)
+    );
+    assertEquals(oneByOne.explain().toString(), several.explain().toString());
+    final var item = new Item();
+    item.setCode("C");
+    item.setSku("old");
+    item.setPrice(5);
+    item.setLabel("plain");
+    several.patchInto(item, new ItemChanges("new", "gift", 9));
+    assertEquals(
+      List.of("C", "old", 5, "gift"),
+      List.of(item.getCode(), item.getSku(), item.getPrice(), item.getLabel())
+    );
+  }
+
+  @Test
+  @DisplayName("every factory reads a row naming several properties as one row per property")
+  void everyFactorySpreadsSeveralProperties() {
+    final var dropped = drop(WideChanges::note, WideChanges::tag);
+    final var wide = new WideChanges("shelf", 3, "n", "t");
+    final var plain = new Plain("shelf", 3);
+    assertEquals(plain, Telescope.map(WideChanges.class, Plain.class, dropped).read(wide));
+    assertEquals(plain, Telescope.mapper(WideChanges.class, Plain.class, dropped).forward(wide));
+    assertEquals(plain, Telescope.mapperForward(WideChanges.class, Plain.class, dropped).forward(wide));
+    assertEquals(plain, edits(WideChanges.class, Plain.class, dropped).forward(wide));
+  }
+
+  @Test
+  @DisplayName("a row naming several properties is refused by the property at fault, wherever it stands in the row")
+  void severalPropertiesAreRefusedByName() {
+    final var beside = assertThrows(IllegalArgumentException.class, () ->
+      edits(OwnerChanges.class, Plain.class, keep(Plain::size, Plain::name), to(OwnerChanges::name, Plain::name))
+    );
+    assertEquals(PairingMessages.keepBesideWrite("OwnerChanges", "Plain", "name"), beside.getMessage());
+    final var outside = assertThrows(IllegalArgumentException.class, () ->
+      Telescope.mapperForward(OwnerChanges.class, Plain.class, keep(Plain::size, Plain::name))
+    );
+    assertEquals(
+      PairingMessages.keepOutsideEdits("Telescope.mapperForward", "OwnerChanges", "Plain", "size"),
+      outside.getMessage()
+    );
+    final var twice = assertThrows(IllegalArgumentException.class, () ->
+      Telescope.mapper(WideChanges.class, Plain.class, drop(WideChanges::note, WideChanges::tag, WideChanges::note))
+    );
+    assertEquals(PairingMessages.duplicateSourceRow("WideChanges", "Plain", "note"), twice.getMessage());
+  }
+
   @Test
   @DisplayName("explain reports a kept property")
   void explainsAKeptProperty() {
