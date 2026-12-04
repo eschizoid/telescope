@@ -5,9 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.PlainProjection;
 import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.UpperMapperBean;
-import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.UpperProjection;
 import io.github.eschizoid.telescope.spring.web.fixtures.Account;
 import io.github.eschizoid.telescope.spring.web.fixtures.AccountView;
 import io.github.eschizoid.telescope.spring.web.fixtures.CityRecord;
@@ -19,9 +17,6 @@ import io.github.eschizoid.telescope.spring.web.fixtures.User;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserCard;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserView;
-import io.github.eschizoid.telescope.spring.web.fixtures.plain.PlainUserDtoProjection;
-import io.github.eschizoid.telescope.spring.web.fixtures.upper.UpperUserDtoProjection;
-import io.github.eschizoid.telescope.spring.web.fixtures.upper.UpperUserDtoProjectionImpl;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,15 +58,6 @@ class TelescopeResponsesTest {
     }
   }
 
-  @RestController
-  static class UsingController {
-
-    @TelescopeGetMapping(value = "/upper/{id}", using = UpperUserDtoProjection.class)
-    User user(@PathVariable final String id) {
-      return ADA;
-    }
-  }
-
   interface UserApi {
     @TelescopeGetMapping(value = "/api/users/{id}", to = UserView.class)
     User user(@PathVariable String id);
@@ -82,24 +68,6 @@ class TelescopeResponsesTest {
 
     @Override
     public User user(final String id) {
-      return ADA;
-    }
-  }
-
-  @RestController
-  static class WrongSourceController {
-
-    @TelescopeGetMapping(value = "/wrong-source/{id}", using = PlainUserDtoProjection.class)
-    Account user(@PathVariable final String id) {
-      return new Account(id, "Ada", "hash");
-    }
-  }
-
-  @RestController
-  static class WrongTargetController {
-
-    @TelescopeGetMapping(value = "/wrong-target/{id}", to = UserView.class, using = PlainUserDtoProjection.class)
-    User user(@PathVariable final String id) {
       return ADA;
     }
   }
@@ -122,7 +90,7 @@ class TelescopeResponsesTest {
     }
   }
 
-  // No projection or Mapper bean for the pair, and a same-named component the forward mapping
+  // No Mapper bean for the pair, and a same-named component the forward mapping
   // cannot convert.
   @RestController
   static class LedgerController {
@@ -242,28 +210,10 @@ class TelescopeResponsesTest {
   }
 
   @Test
-  void projectionForThePairIsFound() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, DtoController.class)
-      .run(context -> assertThat(response(context, DtoController.class).apply(ADA)).isEqualTo(new UserDto("1", "Ada")));
-  }
-
-  @Test
   void mapperBeanForThePairIsFound() {
     WebMvcTestSupport.runner()
       .withUserConfiguration(UpperMapperBean.class, DtoController.class)
       .run(context -> assertThat(response(context, DtoController.class).apply(ADA)).isEqualTo(new UserDto("1", "ADA")));
-  }
-
-  @Test
-  void usingChoosesBetweenTwoProjectionsAndSuppliesTheTarget() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, UpperProjection.class, UsingController.class)
-      .run(context -> {
-        final var response = response(context, UsingController.class);
-        assertThat(response.apply(ADA)).isEqualTo(new UserDto("1", "ADA"));
-        assertThat(response.mappedType()).isEqualTo(UserDto.class);
-      });
   }
 
   @Test
@@ -284,98 +234,14 @@ class TelescopeResponsesTest {
   }
 
   @Test
-  void twoProjectionsWithoutUsingFailStartup() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, UpperProjection.class, DtoController.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining("DtoController#user: 2 mappers for User -> UserDto: ")
-          .hasStackTraceContaining("PlainUserDtoProjection")
-          .hasStackTraceContaining("UpperUserDtoProjection")
-          .hasStackTraceContaining("Add using = ... to @TelescopeGetMapping to choose one.")
-      );
-  }
-
-  @Test
-  void projectionAndMapperBeanFailStartup() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, UpperMapperBean.class, DtoController.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining("DtoController#user: 2 mappers for User -> UserDto: ")
-          .hasStackTraceContaining("PlainUserDtoProjection, a Mapper<User, UserDto> bean")
-      );
-  }
-
-  @Test
-  void usingWithTheWrongSourceFailsStartup() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, WrongSourceController.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining(
-            "WrongSourceController#user: PlainUserDtoProjection maps User, but the method returns Account"
-          )
-      );
-  }
-
-  @Test
-  void usingWithTheWrongTargetFailsStartup() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, WrongTargetController.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining(
-            "WrongTargetController#user: PlainUserDtoProjection maps to UserDto, but to = UserView"
-          )
-      );
-  }
-
-  @Test
-  void usingWithNoBeanFailsStartup() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(UsingController.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining("UsingController#user: no UpperUserDtoProjection bean")
-      );
-  }
-
-  @Test
-  void usingWithSeveralBeansListsThemAtStartup() {
-    WebMvcTestSupport.runner()
-      .withUserConfiguration(UpperProjection.class, UsingController.class)
-      .withBean("secondUpper", UpperUserDtoProjectionImpl.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining("UsingController#user: 2 UpperUserDtoProjection beans: ")
-          .hasStackTraceContaining("upperUserDtoProjectionImpl")
-          .hasStackTraceContaining("secondUpper")
-          .hasStackTraceContaining("Mark one @Primary, or keep one bean of that type.")
-      );
-  }
-
-  @Test
-  void neitherToNorUsingFailsStartup() {
+  void noTargetFailsStartup() {
     WebMvcTestSupport.runner()
       .withUserConfiguration(NoTargetController.class)
       .run(context ->
         assertThat(context)
           .hasFailed()
           .getFailure()
-          .hasStackTraceContaining("NoTargetController#user: set to or using on @TelescopeGetMapping")
+          .hasStackTraceContaining("NoTargetController#user: set to on @TelescopeGetMapping")
       );
   }
 
@@ -416,7 +282,7 @@ class TelescopeResponsesTest {
           .hasStackTraceContaining(
             "UnrelatedController#user: User -> Unrelated pairs nothing: no field of Unrelated (zzz, yyy) is named" +
               " like a field of User (id, name), so the mapping would leave each at its default. Check the type" +
-              " the endpoint names, or map the pair with a TelescopeProjection, a Mapper bean or a @Bridge."
+              " the endpoint names, or map the pair with a Mapper bean or a @Bridge."
           )
       );
   }

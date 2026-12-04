@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.eschizoid.telescope.spring.web.fixtures.request.CreateUserRequest;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUser;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUserView;
-import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserProjection;
+import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserMappers;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import java.util.List;
@@ -39,8 +39,8 @@ class MappedRequestBodyMvcTest {
   private static final String ADA = "{\"displayName\":\"Ada\",\"emailAddress\":\"ADA@EXAMPLE.ORG\"}";
 
   @Configuration(proxyBeanMethods = false)
-  @ComponentScan(basePackageClasses = NewUserProjection.class)
-  static class RequestProjection {}
+  @ComponentScan(basePackageClasses = NewUserMappers.class)
+  static class RequestMappers {}
 
   interface InterfaceApi {
     @PostMapping("/api/users")
@@ -221,7 +221,7 @@ class MappedRequestBodyMvcTest {
   @Test
   void bodyDeclaredOnAnInterfaceParameterIsMapped() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(RequestProjection.class, InterfaceController.class)
+      .withUserConfiguration(RequestMappers.class, InterfaceController.class)
       .run(context ->
         mockMvc(context)
           .perform(json("/api/users", ADA))
@@ -243,7 +243,7 @@ class MappedRequestBodyMvcTest {
 
   private static void runWithController(final ControllerCheck check) {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(RequestProjection.class, UserController.class)
+      .withUserConfiguration(RequestMappers.class, UserController.class)
       .run(context -> check.check(mockMvc(context), context.getBean(UserController.class)));
   }
 

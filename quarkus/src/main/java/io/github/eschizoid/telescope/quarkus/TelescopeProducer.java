@@ -1,19 +1,20 @@
 package io.github.eschizoid.telescope.quarkus;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.quarkus.arc.All;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Any;
+import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Produces;
-import java.util.List;
+import java.util.ArrayList;
 
 /**
  * CDI producer for {@link TelescopeMapperRegistry}. Activates whenever the {@code telescope-
  * quarkus} extension is on the classpath — analogue of the Spring Boot starter's auto-config.
  *
- * <p>The {@code @All List<Mapper<?, ?>>} parameter is Quarkus ArC's collector pattern. It resolves
- * the way {@code @Any Instance<Mapper<?, ?>>} does: qualifiers do not filter it, and ArC
- * disambiguates the whole set of {@link Mapper} beans, dropping a {@code @DefaultBean} mapper once
- * any non-default one exists and keeping only the highest-priority alternatives once an
+ * <p>The {@code @Any Instance<Mapper<?, ?>>} parameter's handles give every {@link Mapper} bean
+ * with its name, which the refusal of two mappers of one pair names: qualifiers do not filter it,
+ * and ArC disambiguates the whole set of {@link Mapper} beans, dropping a {@code @DefaultBean}
+ * mapper once any non-default one exists and keeping only the highest-priority alternatives once an
  * {@code @Alternative} is present. No extra wiring needed — declare a producer method or producer
  * field of type {@code Mapper<A, B>} and it shows up in the registry. {@code Mapper} is final with
  * no public constructor, so a producer is the only way to declare one.
@@ -29,17 +30,22 @@ public class TelescopeProducer {
   public TelescopeProducer() {}
 
   /**
-   * Build the {@link TelescopeMapperRegistry} from the {@link Mapper} beans ArC resolves. The
-   * {@code @All} annotation is Quarkus-specific and collects the disambiguated CDI beans of the
-   * parameter type into a {@link List} — without it, CDI would only inject one (and fail at startup
-   * if multiple candidates exist).
+   * Build the {@link TelescopeMapperRegistry} from the {@link Mapper} beans ArC resolves, each read
+   * through its handle, which also names the bean.
    */
   @Produces
   @ApplicationScoped
   public TelescopeMapperRegistry telescopeMapperRegistry(
-    @All final List<Mapper<?, ?>> mappers,
+    @Any final Instance<Mapper<?, ?>> mappers,
     final TelescopeConfig config
   ) {
-    return new TelescopeMapperRegistry(mappers, config.registry().failFast());
+    final var values = new ArrayList<Mapper<?, ?>>();
+    final var names = new ArrayList<String>();
+    for (final var handle : mappers.handles()) {
+      final var bean = handle.getBean();
+      values.add(handle.get());
+      names.add(bean.getName() != null ? bean.getName() : bean.getBeanClass().getName());
+    }
+    return new TelescopeMapperRegistry(values, names, config.registry().failFast());
   }
 }

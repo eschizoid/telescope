@@ -4,31 +4,47 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
-import java.util.HashMap;
 import java.util.List;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanClassLoaderAware;
+import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
+import org.springframework.beans.factory.aot.BeanRegistrationAotProcessor;
+import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
+import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.core.ResolvableType;
 
 /**
- * Registers, for every {@code @Bridge} field whose rows call a service, its own or through a mapper
- * it converts through, one singleton bean of the field's declared type, {@code
- * EditMapper<OrderChanges, Order>}, {@code ForwardMapper<Order, OrderDto>} or {@code Mapper<Order,
- * OrderDto>}, holding the field's mapper bound to the one bean of each service. The fields are the
- * ones the {@code @Bridge} processor recorded in its generated providers, which {@code
- * ServiceLoader} finds; the field's value is read from its provider, so nothing is scanned or read
- * reflectively.
+ * Registers, for every {@code @Bridge} field, one singleton bean of the field's declared type,
+ * {@code EditMapper<OrderChanges, Order>}, {@code ForwardMapper<Order, OrderDto>} or {@code
+ * Mapper<Order, OrderDto>}. Where the field's rows call a service, their own or through a mapper
+ * they convert through, the bean holds the field's mapper bound to the one bean of each service,
+ * and is built with the other singletons at startup; any other field's bean is the field's own
+ * value, built only when something injects it. The fields are the ones the {@code @Bridge}
+ * processor recorded in its generated providers, which {@code ServiceLoader} finds; the field's
+ * value is read from its provider, so nothing is scanned or read reflectively. A private field has
+ * no bean, since no provider can read it.
  *
- * <p>Each bean is named after the field as its class writes it, {@code OrderMappers.EDITS}, which a
- * {@code @Qualifier} takes. A service with no bean, or with two beans and none primary, fails
- * startup naming the field, the row and the service; two fields giving one name fail startup naming
- * both declaring classes.
+ * <p>Each bean is named after the field as its class writes it, {@code OrderMappers.EDITS}, where
+ * no other field of the application gives that name, and by its class's binary name, {@code
+ * shop.OrderMappers.EDITS}, where one does; the binary name is always an alias. Either name is what
+ * a {@code @Qualifier} takes. It is an ordinary bean of its type: another bean of that type the
+ * application declares makes an unqualified injection point ambiguous, and another {@code Mapper}
+ * bean for the pair fails the registry, as two {@code Mapper} beans for one pair do. A service with
+ * no bean, or with two beans and none primary, fails startup naming the field, the row and the
+ * service.
+ *
+ * <p>Each definition calls a static factory method of this class with the field's binary name as a
+ * string, never a class literal, so Spring AOT writes code for it whatever the access of the class
+ * that declares the field; this registrar itself is left out of the AOT-processed context, whose
+ * definitions already hold the beans.
  */
-public final class TelescopeBridgeFields implements BeanDefinitionRegistryPostProcessor, BeanClassLoaderAware {
+public final class TelescopeBridgeFields
+  implements BeanDefinitionRegistryPostProcessor, BeanClassLoaderAware, BeanRegistrationAotProcessor
+{
 
   private ClassLoader loader = TelescopeBridgeFields.class.getClassLoader();
 
@@ -42,20 +58,26 @@ public final class TelescopeBridgeFields implements BeanDefinitionRegistryPostPr
 
   @Override
   public void postProcessBeanDefinitionRegistry(final BeanDefinitionRegistry registry) throws BeansException {
-    final var named = new HashMap<String, Class<?>>();
-    final var factory = (ConfigurableListableBeanFactory) registry;
-    for (final var provider : BridgeRegistry.serviceFields(loader)) {
-      final var name = BridgeRegistry.beanName(provider);
-      final var taken = named.putIfAbsent(name, provider.declaringType());
-      if (taken != null) throw new IllegalStateException(
-        EndpointMappers.fieldBeanNamedTwice(name, taken.getName(), provider.declaringType().getName())
-      );
-      final var definition = new RootBeanDefinition();
+    for (final var named : BridgeRegistry.beanNames(BridgeRegistry.fields(loader)).entrySet()) {
+      final var provider = named.getKey();
+      final var name = named.getValue();
+      final var definition = new RootBeanDefinition(TelescopeBridgeFields.class);
       definition.setTargetType(
         ResolvableType.forClassWithGenerics(provider.fieldType(), provider.sourceType(), provider.targetType())
       );
-      definition.setInstanceSupplier(() -> bound(provider, name, factory));
+      final var arguments = definition.getConstructorArgumentValues();
+      arguments.addIndexedArgumentValue(0, BridgeRegistry.fullBeanName(provider));
+      definition.setAutowireMode(AutowireCapableBeanFactory.AUTOWIRE_CONSTRUCTOR);
+      if (provider.services().isEmpty()) {
+        definition.setFactoryMethodName("field");
+        definition.setLazyInit(true);
+      } else {
+        definition.setFactoryMethodName("bound");
+        arguments.addIndexedArgumentValue(1, name);
+      }
       registry.registerBeanDefinition(name, definition);
+      final var full = BridgeRegistry.fullBeanName(provider);
+      if (!full.equals(name)) registry.registerAlias(name, full);
     }
   }
 
@@ -64,25 +86,58 @@ public final class TelescopeBridgeFields implements BeanDefinitionRegistryPostPr
     // Every definition is registered in postProcessBeanDefinitionRegistry.
   }
 
-  /**
-   * The name of the bean this registrar registers for the {@code @Bridge} field declaring {@code
-   * source -> target}, a {@code Mapper}, {@code ForwardMapper} or {@code EditMapper}, or null where
-   * no such field calls a service.
-   */
-  public static String beanFor(final ClassLoader loader, final Class<?> source, final Class<?> target) {
-    for (final var provider : BridgeRegistry.serviceFields(loader)) {
-      if (provider.sourceType() == source && provider.targetType() == target) return BridgeRegistry.beanName(provider);
-    }
+  /** Contributes nothing: the definitions this registrar registers are what AOT processes. */
+  @Override
+  public BeanRegistrationAotContribution processAheadOfTime(final RegisteredBean registeredBean) {
     return null;
   }
 
-  /** The field's mapper bound to the one bean of each of its services. */
-  private static Object bound(
-    final BridgeProvider provider,
-    final String name,
-    final ConfigurableListableBeanFactory factory
-  ) {
-    final var field = provider.field();
+  /**
+   * The name every bean this registrar registers for the {@code @Bridge} field declaring {@code
+   * source -> target} answers to, its class's binary name and the field's, or null where no field
+   * declares the pair.
+   *
+   * @throws IllegalArgumentException where two fields declare the pair
+   */
+  public static String beanFor(final ClassLoader loader, final Class<?> source, final Class<?> target) {
+    BridgeProvider found = null;
+    for (final var provider : BridgeRegistry.fields(loader)) {
+      if (provider.sourceType() != source || provider.targetType() != target) continue;
+      if (found != null) throw new IllegalArgumentException(
+        EndpointMappers.fieldsDeclareOnePair(
+          source,
+          target,
+          BridgeRegistry.fullBeanName(found),
+          BridgeRegistry.fullBeanName(provider)
+        )
+      );
+      found = provider;
+    }
+    return found == null ? null : BridgeRegistry.fullBeanName(found);
+  }
+
+  /**
+   * The value of the {@code @Bridge} field {@code field}, its class's binary name and the field's,
+   * {@code shop.OrderMappers.DTO}, read through the provider the processor generated for it; the
+   * bean of a field whose rows call no service. The class is loaded through {@code factory}'s bean
+   * class loader.
+   *
+   * @throws IllegalStateException where no provider records the field
+   */
+  public static Object field(final String field, final ConfigurableListableBeanFactory factory) {
+    return providerOf(field, factory).field();
+  }
+
+  /**
+   * The mapper of the {@code @Bridge} field {@code field}, named as {@link #field} names it, bound
+   * to the one bean of each of its services in {@code factory}; the bean, named {@code name}, of a
+   * field whose rows call a service.
+   *
+   * @throws IllegalStateException where a service has no bean, or several with none primary
+   */
+  public static Object bound(final String field, final String name, final ConfigurableListableBeanFactory factory) {
+    final var provider = providerOf(field, factory);
+    final var mapper = provider.field();
     final var services = provider.services();
     final var values = new Object[services.size()];
     for (var i = 0; i < values.length; i++) {
@@ -92,7 +147,7 @@ public final class TelescopeBridgeFields implements BeanDefinitionRegistryPostPr
       // primary one.
       final var bean = names.length == 0 ? null : factory.getBeanProvider(service).getIfUnique();
       if (bean == null) {
-        final var need = ServiceNeeds.needOf(field, service);
+        final var need = ServiceNeeds.needOf(mapper, service);
         final var row = need == null ? null : need.row();
         final var in = need == null ? null : need.in();
         throw new IllegalStateException(
@@ -103,6 +158,21 @@ public final class TelescopeBridgeFields implements BeanDefinitionRegistryPostPr
       }
       values[i] = bean;
     }
-    return ServiceNeeds.withServices(field, values);
+    return ServiceNeeds.withServices(mapper, values);
+  }
+
+  private static BridgeProvider providerOf(final String field, final ConfigurableListableBeanFactory factory) {
+    final var dot = field.lastIndexOf('.');
+    final Class<?> declaring;
+    try {
+      declaring = Class.forName(field.substring(0, dot), false, factory.getBeanClassLoader());
+    } catch (final ClassNotFoundException e) {
+      throw new IllegalStateException("The class of the @Bridge field " + field + " cannot be loaded", e);
+    }
+    final var provider = BridgeRegistry.field(declaring, field.substring(dot + 1));
+    if (provider == null) throw new IllegalStateException(
+      "No @Bridge field provider records " + field + "; re-run the @Bridge processor"
+    );
+    return provider;
   }
 }

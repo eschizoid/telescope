@@ -112,9 +112,8 @@ final Telescope<Bean, String> name = path(Bean::getInner, Inner::getName);
 final var same = Telescope.<Bean, Inner, String>path(Bean::getInner, Inner::getName);
 ```
 
-Inside a class that implements `TelescopePath` or `TelescopeTransformation`, the inherited `path()` method hides a
-static import of `Telescope.path`, as any member method hides a static import of its name; write `Telescope.path(...)`
-there.
+Inside a class that declares or inherits a method named `path`, that method hides a static import of `Telescope.path`,
+as any member method hides a static import of its name; write `Telescope.path(...)` there.
 
 ### Every element of a collection inside a record
 

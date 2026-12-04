@@ -14,7 +14,7 @@ import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.CreateUserRequest;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUser;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUserView;
-import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserProjection;
+import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserMappers;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -53,7 +53,7 @@ class TelescopeModuleIntegrationTest {
 
   @SpringBootConfiguration
   @EnableAutoConfiguration
-  @ComponentScan(basePackageClasses = NewUserProjection.class)
+  @ComponentScan(basePackageClasses = NewUserMappers.class)
   @Import(Endpoints.class)
   static class App {
 

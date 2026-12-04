@@ -1527,10 +1527,10 @@ registry is built; telescope.registry.fail-fast decides whether a lookup for an 
 null). Caveat: there is no dedicated plain-Jakarta-EE/jsr330 module — the Quarkus module's auto-collection uses ArC's
 @All — but a Mapper is an ordinary object producible from a standard CDI @Produces method in any container.
 
-**Generated path:** a `@Bridge` field's mapper is a `Mapper` value too, so
-`@Bean Mapper<UserEntity, UserDto> userMapper() { return UserMappers.DTO; }` registers the generated mapper, in the
-registry included. A `@TelescopeMapper` interface is implemented by a generated Spring `@Component`, or by an
-`@ApplicationScoped` CDI bean under Quarkus, that calls the source's generated bridge when one exists.
+**Generated path:** both starters register every `@Bridge` field as a bean of the field's own type, named after it, so
+`UserMappers.DTO` injects as a `Mapper<UserEntity, UserDto>` and joins the registry with no bean method of the
+application's own; a `@Bean` method returning the field would be a second `Mapper` for the pair, which the registry
+refuses.
 
 <sub>Evidence: spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeAutoConfiguration.java,
 `telescopeMapperRegistry` (@AutoConfiguration builds TelescopeMapperRegistry from every Mapper bean; the class javadoc
@@ -1540,10 +1540,10 @@ quarkus/src/main/java/io/github/eschizoid/telescope/quarkus/TelescopeMapperRegis
 pairs throw) and `get` (fail-fast on a missing pair);
 quarkus/src/main/java/io/github/eschizoid/telescope/quarkus/TelescopeProducer.java (@ApplicationScoped producer, ArC
 @All `List<Mapper<?, ?>>` collector); README.md, the `telescope-spring-boot-starter` and `telescope-quarkus` rows of
-"Published artifacts"; codegen/src/main/java/io/github/eschizoid/telescope/codegen/TelescopeMapperProcessor.java (the
-generated Spring component, which reads the bridge a carrier class or a `@Bridge` field declares);
-spring-boot-starter/src/test/java/io/github/eschizoid/telescope/spring/TelescopeSpringProcessorTest.java, the test 'a
-mapper and a projection written a round after a carrier find the carrier's bridge'</sub>
+"Published artifacts"; spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeBridgeFields.java
+(a bean of each `@Bridge` field's own type);
+spring-boot-starter/src/test/java/io/github/eschizoid/telescope/spring/web/FieldBeansTest.java, the test 'a Mapper field
+calling no service joins the registry as its own value'</sub>
 
 ### Enum mapping
 

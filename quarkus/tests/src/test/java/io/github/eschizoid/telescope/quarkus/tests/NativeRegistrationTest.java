@@ -10,7 +10,6 @@ import io.github.eschizoid.telescope.quarkus.tests.fixtures.OrderDto;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrder;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.RequestMappers;
-import io.github.eschizoid.telescope.quarkus.tests.fixtures.ShoutCustomer;
 import io.quarkus.builder.BuildContext;
 import io.quarkus.builder.BuildStep;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -37,8 +36,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * What the build registers for a native image: each type a body is read or written as, which no
  * resource signature names; the generated bridge holder of each pair, which the forward mapping
  * finds by name; every telescope service provider, which ServiceLoader finds only when registered;
- * and the classes whose method references the providers' rows and the generated beans decode. The
- * registrations are read off the build, so the test runs on the JVM.
+ * and the classes whose method references the providers' rows decode. The registrations are read
+ * off the build, so the test runs on the JVM.
  */
 class NativeRegistrationTest {
 
@@ -151,16 +150,10 @@ class NativeRegistrationTest {
 
   @Test
   @DisplayName(
-    "the classes holding the lambdas a @Bridge field's rows and a generated transformer's path hold are written as" +
-      " lambda capturing types to the serialization metadata native-image reads"
+    "the classes holding the lambdas a @Bridge field's rows hold are written as lambda capturing types to the" +
+      " serialization metadata native-image reads"
   )
   void methodReferencesAreRegistered() {
-    assertThat(registered(LAMBDAS)).contains(RequestMappers.class.getName(), ShoutCustomer.class.getName());
-  }
-
-  @Test
-  @DisplayName("a generated bean that writes no method reference of its own is not registered for lambda serialization")
-  void aBeanWithNoMethodReferenceIsNotRegistered() {
-    assertThat(registered(LAMBDAS)).doesNotContain(ShoutCustomer.class.getName() + "Impl");
+    assertThat(registered(LAMBDAS)).contains(RequestMappers.class.getName());
   }
 }

@@ -103,10 +103,10 @@ applied to, or the first parameter of a static method. The mapper field stays a 
 through: `services()` lists them all, each class once, its own rows' first.
 
 A mapper whose rows call a service runs only once it is bound. On either starter the container registers each `@Bridge`
-field whose rows call a service as a bean of the field's own type, `EditMapper<OrderChanges, Order>`, bound to the
-application's bean of each service once at startup and named after the field, `OrderMappers.EDITS`; a class takes it by
-constructor injection. No bean of a service, or two the container cannot choose between, fails startup naming the field,
-the row and the service. Elsewhere `with(services...)` returns a bound copy:
+field as a bean of the field's own type, `EditMapper<OrderChanges, Order>`, named after the field, `OrderMappers.EDITS`;
+the bean of a field whose rows call a service is bound to the application's bean of each service once at startup, and a
+class takes it by constructor injection. No bean of a service, or two the container cannot choose between, fails startup
+naming the field, the row and the service. Elsewhere `with(services...)` returns a bound copy:
 
 ```java
 final var edits = OrderMappers.EDITS.with(new Catalog(products)); // in a test

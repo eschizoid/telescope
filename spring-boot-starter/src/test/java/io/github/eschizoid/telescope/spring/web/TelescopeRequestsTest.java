@@ -4,13 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
-import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.CreateUserRequest;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUser;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUserView;
-import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserProjection;
-import io.github.eschizoid.telescope.spring.web.fixtures.request.shout.ShoutingNewUserProjection;
+import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserMappers;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
@@ -30,12 +27,8 @@ class TelescopeRequestsTest {
   private static final String ADA = "{\"displayName\":\"Ada\",\"emailAddress\":\"ADA@EXAMPLE.ORG\"}";
 
   @Configuration(proxyBeanMethods = false)
-  @ComponentScan(basePackageClasses = NewUserProjection.class)
-  static class PlainRequestProjection {}
-
-  @Configuration(proxyBeanMethods = false)
-  @ComponentScan(basePackageClasses = ShoutingNewUserProjection.class)
-  static class ShoutingRequestProjection {}
+  @ComponentScan(basePackageClasses = NewUserMappers.class)
+  static class PlainRequestMappers {}
 
   @RestController
   static class PlainController {
@@ -43,25 +36,6 @@ class TelescopeRequestsTest {
     @PostMapping("/plain")
     NewUser create(@TelescopeRequestBody(from = CreateUserRequest.class) final NewUser user) {
       return user;
-    }
-  }
-
-  @RestController
-  static class UsingController {
-
-    @PostMapping("/shout")
-    NewUser create(@TelescopeRequestBody(using = ShoutingNewUserProjection.class) final NewUser user) {
-      return user;
-    }
-
-    @PostMapping("/shout/holder")
-    NewUser holder(
-      @TelescopeRequestBody(using = ShoutingNewUserProjection.class) final TelescopeRequest<
-        CreateUserRequest,
-        NewUser
-      > request
-    ) {
-      return request.mapped();
     }
   }
 
@@ -141,60 +115,9 @@ class TelescopeRequestsTest {
     }
   }
 
-  // The source type argument is still a variable, so nothing names the wire type.
-  interface OpenProjection<S> extends TelescopeProjection<S, NewUser> {}
-
-  @RestController
-  static class OpenUsingController {
-
-    @PostMapping("/open")
-    NewUser create(@TelescopeRequestBody(using = OpenProjection.class) final NewUser user) {
-      return user;
-    }
-  }
-
-  @RestController
-  static class WrongUsingController {
-
-    @PostMapping("/wrong")
-    UserDto create(@TelescopeRequestBody(using = NewUserProjection.class) final UserDto user) {
-      return user;
-    }
-  }
-
   @Test
-  void twoProjectionsForTheBodyFailStartup() {
-    runner()
-      .withUserConfiguration(PlainRequestProjection.class, ShoutingRequestProjection.class, PlainController.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining("PlainController#create(user): 2 mappers for CreateUserRequest -> NewUser: ")
-          .hasStackTraceContaining("NewUserProjection")
-          .hasStackTraceContaining("ShoutingNewUserProjection")
-          .hasStackTraceContaining("Add using = ... to @TelescopeRequestBody to choose one.")
-      );
-  }
-
-  @Test
-  void usingPicksTheProjectionAndSuppliesTheWireType() {
-    runner()
-      .withUserConfiguration(PlainRequestProjection.class, ShoutingRequestProjection.class, UsingController.class)
-      .run(context -> {
-        final var mvc = MockMvcBuilders.webAppContextSetup(context.getSourceApplicationContext()).build();
-        mvc
-          .perform(post("/shout").contentType(MediaType.APPLICATION_JSON).content(ADA))
-          .andExpect(content().json("{\"name\":\"ADA\",\"email\":\"ADA@EXAMPLE.ORG\"}", true));
-        mvc
-          .perform(post("/shout/holder").contentType(MediaType.APPLICATION_JSON).content(ADA))
-          .andExpect(content().json("{\"name\":\"ADA\",\"email\":\"ADA@EXAMPLE.ORG\"}", true));
-      });
-  }
-
-  @Test
-  void neitherFromNorUsingFailsStartup() {
-    failsWith(NoFromController.class, "NoFromController#create(user): set from or using on @TelescopeRequestBody.");
+  void noFromFailsStartup() {
+    failsWith(NoFromController.class, "NoFromController#create(user): set from on @TelescopeRequestBody.");
   }
 
   @Test
@@ -228,28 +151,6 @@ class TelescopeRequestsTest {
     failsWith(
       BothAnnotationsController.class,
       "BothAnnotationsController#create(user): remove @RequestBody; @TelescopeRequestBody reads the body."
-    );
-  }
-
-  @Test
-  void usingWhoseTargetIsNotTheParameterFailsStartup() {
-    runner()
-      .withUserConfiguration(PlainRequestProjection.class, WrongUsingController.class)
-      .run(context ->
-        assertThat(context)
-          .hasFailed()
-          .getFailure()
-          .hasStackTraceContaining(
-            "WrongUsingController#create(user): NewUserProjection maps to NewUser, but the parameter is UserDto"
-          )
-      );
-  }
-
-  @Test
-  void usingWhoseTypeArgumentsDoNotResolveFailsStartup() {
-    failsWith(
-      OpenUsingController.class,
-      "OpenUsingController#create(user): OpenProjection does not resolve its TelescopeProjection type arguments"
     );
   }
 
@@ -289,7 +190,7 @@ class TelescopeRequestsTest {
 
   private static void failsWith(final Class<?> controller, final String message) {
     runner()
-      .withUserConfiguration(PlainRequestProjection.class, controller)
+      .withUserConfiguration(PlainRequestMappers.class, controller)
       .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining(message));
   }
 }

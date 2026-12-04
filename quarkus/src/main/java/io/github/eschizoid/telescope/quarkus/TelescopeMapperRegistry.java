@@ -2,7 +2,9 @@ package io.github.eschizoid.telescope.quarkus;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -35,25 +37,26 @@ import java.util.Optional;
  *
  * <h2>Construction</h2>
  *
- * <p>{@link TelescopeProducer} injects the {@code Mapper<?, ?>} beans via the {@code @All
- * List<Mapper<?, ?>>} CDI pattern and hands them to the registry constructor. Mappers built via
- * {@link io.github.eschizoid.telescope.Telescope#mapper Telescope.mapper(...)} expose {@link
- * Mapper#sourceClass()} / {@link Mapper#targetClass()} that the registry reads to build the index.
+ * <p>{@link TelescopeProducer} injects the {@code Mapper<?, ?>} beans as {@code @Any
+ * Instance<Mapper<?, ?>>} and hands them, with their bean names, to the registry constructor.
+ * Mappers built via {@link io.github.eschizoid.telescope.Telescope#mapper Telescope.mapper(...)}
+ * expose {@link Mapper#sourceClass()} / {@link Mapper#targetClass()} that the registry reads to
+ * build the index.
  *
  * <p>The registry holds one mapper per {@code (sourceClass, targetClass)} pair, and two {@code
  * Mapper} beans for the same pair make the constructor throw {@link IllegalStateException}. {@code
  * telescope.registry.fail-fast} does not change this; it governs only lookups of a missing pair.
  *
- * <p>{@code @All} with no other qualifier resolves the way {@code @Any Instance<Mapper<?, ?>>}
- * does, so {@code @Named} or a {@code @Qualifier} does not filter it. ArC does disambiguate the
- * whole set of {@code Mapper} beans, across every pair: a {@code @DefaultBean} mapper is dropped
- * once any non-default {@code Mapper} bean exists, and once an {@code @Alternative} with a priority
- * is among two or more non-default beans, only the highest-priority alternatives are kept. A second
- * mapper for a registered pair therefore stays out of the registry when it is declared with
- * {@code @DefaultBean} and injected by its qualifier, wrapped in a type of the application's own,
- * or built where it is used. {@code @Alternative} is not a way to do that, because it drops every
- * other {@code Mapper} bean. The same rule drops a {@code @DefaultBean} mapper that is alone on its
- * pair whenever any other {@code Mapper} bean exists.
+ * <p>{@code @Any Instance<Mapper<?, ?>>} is not filtered by {@code @Named} or a {@code @Qualifier}.
+ * ArC does disambiguate the whole set of {@code Mapper} beans, across every pair: a
+ * {@code @DefaultBean} mapper is dropped once any non-default {@code Mapper} bean exists, and once
+ * an {@code @Alternative} with a priority is among two or more non-default beans, only the
+ * highest-priority alternatives are kept. A second mapper for a registered pair therefore stays out
+ * of the registry when it is declared with {@code @DefaultBean} and injected by its qualifier,
+ * wrapped in a type of the application's own, or built where it is used. {@code @Alternative} is
+ * not a way to do that, because it drops every other {@code Mapper} bean. The same rule drops a
+ * {@code @DefaultBean} mapper that is alone on its pair whenever any other {@code Mapper} bean
+ * exists.
  *
  * <p>{@link Mapper} is a final class with no public constructor, so a {@code Mapper} bean comes
  * from a CDI producer method or producer field, never from a bean class.
@@ -64,23 +67,43 @@ public class TelescopeMapperRegistry {
   private final boolean failFast;
 
   public TelescopeMapperRegistry(final Collection<Mapper<?, ?>> mappers, final boolean failFast) {
+    this(List.copyOf(mappers), Collections.nCopies(mappers.size(), null), failFast);
+  }
+
+  /**
+   * As {@link #TelescopeMapperRegistry(Collection, boolean)}, with {@code names} holding the bean
+   * name of the mapper at the same place in {@code mappers}, or null, for the refusal of two
+   * mappers of one pair to name both.
+   */
+  TelescopeMapperRegistry(final List<Mapper<?, ?>> mappers, final List<String> names, final boolean failFast) {
     this.failFast = failFast;
     final var index = new HashMap<TypePair, Mapper<?, ?>>(mappers.size() * 2);
-    for (final var mapper : mappers) {
+    final var named = new HashMap<TypePair, String>(mappers.size() * 2);
+    for (var i = 0; i < mappers.size(); i++) {
+      final var mapper = mappers.get(i);
       final var key = new TypePair(mapper.sourceClass(), mapper.targetClass());
       final var prior = index.put(key, mapper);
+      final var priorName = named.put(key, names.get(i));
       if (prior != null) throw new IllegalStateException(
         "Duplicate Mapper for type pair " +
           mapper.sourceClass().getName() +
           " -> " +
           mapper.targetClass().getName() +
+          beans(priorName, names.get(i)) +
           ". The registry holds one Mapper per type pair, and @Named or a @Qualifier does not keep a Mapper bean" +
           " out of it. Keep one Mapper bean for the pair, and declare the other with @DefaultBean and inject it by its" +
           " qualifier, wrap it in a type of your own, or build it where it is used. @Alternative does not help: it" +
-          " drops every other Mapper bean from the registry."
+          " drops every other Mapper bean from the registry." +
+          " A @Bridge field's mapper is a bean of its own, named after the field, so a bean of your own that" +
+          " returns the field is a second Mapper for the pair: remove it and inject the field's bean."
       );
     }
     this.mappers = Map.copyOf(index);
+  }
+
+  /** The beans the refusal of two mappers of one pair names, where their names are known. */
+  private static String beans(final String first, final String second) {
+    return first == null || second == null ? "" : ", the beans " + first + " and " + second;
   }
 
   /**

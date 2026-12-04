@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.spring.web;
 
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -92,13 +91,4 @@ public @interface TelescopePostMapping {
    */
   @AliasFor(annotation = TelescopeResponse.class)
   Class<?> to() default Void.class;
-
-  /**
-   * See {@link TelescopeResponse#using()}.
-   *
-   * @return the projection interface to map through
-   */
-  @SuppressWarnings("rawtypes")
-  @AliasFor(annotation = TelescopeResponse.class)
-  Class<? extends TelescopeProjection> using() default TelescopeProjection.class;
 }

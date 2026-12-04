@@ -1,12 +1,10 @@
 package io.github.eschizoid.telescope.spring.web;
 
-import io.github.eschizoid.telescope.inject.TelescopeProjection;
 import io.github.eschizoid.telescope.spring.TelescopeMapperRegistry;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
@@ -22,8 +20,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 /**
  * The request-body mapping of every handler parameter that carries {@link TelescopeRequestBody} or
  * has the type {@link TelescopeRequest}, resolved once every singleton exists. A parameter whose
- * mapping cannot be resolved, or resolves to more than one mapper, fails startup with the parameter
- * named.
+ * mapping cannot be resolved fails startup with the parameter named.
  */
 final class TelescopeRequests implements SmartInitializingSingleton {
 
@@ -88,10 +85,8 @@ final class TelescopeRequests implements SmartInitializingSingleton {
       );
       final var annotation = parameter.getParameterAnnotation(TelescopeRequestBody.class);
       final Class<?> from = annotation == null ? Void.class : annotation.from();
-      final Class<?> using = annotation == null ? TelescopeProjection.class : annotation.using();
       final var required = annotation == null || annotation.required();
       final var hasFrom = from != Void.class;
-      final var hasUsing = using != TelescopeProjection.class;
       final var holder = parameter.getParameterType() == TelescopeRequest.class;
 
       final ResponseShape shape;
@@ -110,14 +105,12 @@ final class TelescopeRequests implements SmartInitializingSingleton {
         wire = original;
       } else {
         shape = parameterShape(parameter.getGenericParameterType());
-        if (!hasFrom && !hasUsing) throw new IllegalArgumentException("set from or using on " + ANNOTATION + ".");
-        wire = hasFrom ? from : MapperLookup.pairOf(using)[0];
+        if (!hasFrom) throw new IllegalArgumentException("set from on " + ANNOTATION + ".");
+        wire = from;
       }
 
       final var target = shape.source();
-      final Function<Object, Object> element;
-      if (hasUsing) element = mappers.using(using, wire, "the body is read as", target, "the parameter is");
-      else element = mappers.forPair(wire, target, ANNOTATION);
+      final var element = mappers.forPair(wire, target);
       final Type wireType = holder ? wire : shape.mappedType(wire);
       final var view = new WireParameter(parameter, wireType, ResolvableType.forType(wireType).toClass(), required);
       view.initParameterNameDiscovery(new DefaultParameterNameDiscoverer());

@@ -80,14 +80,14 @@ members before they read a Lombok class. The JPMS setup is in [docs/codegen.md](
 The jar registers six processors. You do not pick them one by one. Each one acts only on its own annotation, except the
 mapper verifier, which checks every class it compiles.
 
-| Processor                  | Trigger                                                   | Generates                                                                         |
-| -------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `FocusProcessor`           | `@Focus` on a record                                      | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder                           |
-| `BeanFocusProcessor`       | `@BeanFocus` on a POJO                                    | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder                           |
-| `BridgeProcessor`          | `@Bridge` on a type (or `@Bridges`), or on a mapper field | `<Source>Bridge` or `<Source>To<Target>Bridge` converter                          |
-| `FromMapProcessor`         | `@FromMap` on a record or POJO                            | `<X>FromMap` binder from `Map<String, Object>`                                    |
-| `TelescopeMapperProcessor` | `@TelescopeMapper` or `@TelescopeTransformer`             | a Spring `@Component`, see the [Spring starter](../spring-boot-starter/README.md) |
-| `MapperVerifierProcessor`  | any `Telescope.map`, `mapper` or `mapperForward` call     | compile errors for mappings the runtime would refuse                              |
+| Processor                 | Trigger                                                   | Generates                                                |
+| ------------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
+| `FocusProcessor`          | `@Focus` on a record                                      | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder  |
+| `BeanFocusProcessor`      | `@BeanFocus` on a POJO                                    | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder  |
+| `BridgeProcessor`         | `@Bridge` on a type (or `@Bridges`), or on a mapper field | `<Source>Bridge` or `<Source>To<Target>Bridge` converter |
+| `FromMapProcessor`        | `@FromMap` on a record or POJO                            | `<X>FromMap` binder from `Map<String, Object>`           |
+| `FromJsonProcessor`       | telescope-jackson's `@FromJson` on a record or POJO       | `<X>FromJson` binder read from a `JsonParser`            |
+| `MapperVerifierProcessor` | any `Telescope.map`, `mapper` or `mapperForward` call     | compile errors for mappings the runtime would refuse     |
 
 All annotations have source retention, so they leave nothing in the compiled classes. An annotated type must be a
 top-level record or class, and the processor reports a nested one as a compile error.

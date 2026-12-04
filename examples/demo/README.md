@@ -210,29 +210,27 @@ return ImportedOrderFromJson.BINDER.read(json);
 The binder holds the payload to the keys `@FromMap(required = ...)` names on `ImportedOrder`, and reads each value only
 from the JSON kind the record declares. A partner who sends a quantity as the number `2` where the feed promises text
 gets a 400 that says so, `'lines[0].quantity' got 2, not a String, at line 1, column 74`, instead of a guess. Every
-field has the name the service uses, so `RequestMappers.IMPORT` has no rows: the built-in conversions turn `"2"` into an
-`int`, `"EXPRESS"` into the `Delivery` enum and `"true"` into a `boolean`. Partners also type SKUs by hand, so a
-`@TelescopeTransformer` cleans them before the mapping, and a `@TelescopeMapper` interface runs both. The processor
-writes each as a Spring bean or a CDI bean, and the import handler calls it. The import reads with `JsonBinder` rather
-than through the module because a partner's text has to be checked key by key, with the position of each refusal, before
+field has the name the service uses, so `RequestMappers.IMPORT` has no rows: the built-in conversions turn `"EXPRESS"`
+into the `Delivery` enum and `"true"` into a `boolean`. Each line converts through `IMPORT_LINE`, the mapper of its own
+pair, which turns `"2"` into an `int`. Partners also type SKUs by hand, so its one row cleans each SKU as it is mapped.
+Both starters register every `@Bridge` field as a bean of its own type, and the import handler injects
+`ForwardMapper<ImportedOrder, PlaceOrder>` and calls its `forward`. The import reads with `JsonBinder` rather than
+through the module because a partner's text has to be checked key by key, with the position of each refusal, before
 anything is mapped; the module serves types that the application's own JSON mapper reads and writes for a handler.
 
 ```java
-@TelescopeTransformer
-public interface SkuCleanup extends TelescopeTransformation<ImportedOrder, String> {
-  default Telescope<ImportedOrder, String> path() {
-    return Telescope.of(ImportedOrder.class).each(ImportedOrder::lines).field(ImportedLine::sku);
-  }
+@Bridge
+public static final ForwardMapper<ImportedOrder, PlaceOrder> IMPORT = mapperForward(
+  ImportedOrder.class,
+  PlaceOrder.class
+);
 
-  default Transformation<String> transform() {
-    return new Transformation<>(null, (sku) -> sku.strip().toUpperCase(Locale.ROOT));
-  }
-}
-
-@TelescopeMapper(from = ImportedOrder.class, to = PlaceOrder.class, transformers = SkuCleanup.class)
-public interface OrderImports {
-  PlaceOrder map(ImportedOrder imported);
-}
+@Bridge
+public static final ForwardMapper<ImportedLine, NewLine> IMPORT_LINE = mapperForward(
+  ImportedLine.class,
+  NewLine.class,
+  toOneWay(ImportedLine::sku, NewLine::sku, Skus::clean)
+);
 ```
 
 **A partner's order is refused, and they need to know why.** The import's 400 response carries the `trace()` of
@@ -404,7 +402,7 @@ fails naming `buyerEmail`.
 | `telescope-jackson`'s `TelescopeModule` reading and writing `Customer` | the Spring app's `OrderApiTest`                                         |
 | `telescope-jpa` leaving the dashboard's unloaded tags unloaded         | the Spring app's `DashboardTest` and `DashboardWithoutTelescopeJpaTest` |
 | `explain()`                                                            | `OrderDeskTest`, `OrderRun`                                             |
-| `@TelescopeMapper`, `@TelescopeTransformer`                            | both apps' `OrderApiTest`                                               |
+| an injected `@Bridge` field bean, its line mapper cleaning each SKU    | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | `@TelescopeGetMapping`, `@TelescopeRequestBody`                        | the Spring app's `OrderApiTest`                                         |
 | `@TelescopeResponse`, `@TelescopeRequestBody` on Quarkus REST          | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
 | a runtime mapper over a lazy Hibernate proxy                           | the Spring app's `CustomerProxyTest`                                    |

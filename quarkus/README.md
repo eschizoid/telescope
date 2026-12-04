@@ -4,11 +4,10 @@
 registry, `TelescopeMapperRegistry`, that finds a `Mapper<A, B>` by its source class and target class, and it maps
 request and response bodies on Quarkus REST: a resource method returns its domain type and `@TelescopeResponse` names
 the type the client receives; see [Mapped request and response bodies](#mapped-request-and-response-bodies). Both are
-the Quarkus counterparts of the [Spring Boot starter](../spring-boot-starter/README.md)'s. With `telescope-codegen` on
-the annotation processor path, `@TelescopeMapper` and `@TelescopeTransformer` interfaces also become CDI beans; see
-[Generated mapper and transformer beans](#generated-mapper-and-transformer-beans). With
-[`telescope-jackson`](../jackson/README.md) in the application, it installs that module's `TelescopeModule` in the
-`JsonMapper` Quarkus builds; see [Jackson](#jackson).
+the Quarkus counterparts of the [Spring Boot starter](../spring-boot-starter/README.md)'s. Every `@Bridge` mapper field
+of the application is a CDI bean of the field's own type; see
+[Every mapper field is a bean](#every-mapper-field-is-a-bean). With [`telescope-jackson`](../jackson/README.md) in the
+application, it installs that module's `TelescopeModule` in the `JsonMapper` Quarkus builds; see [Jackson](#jackson).
 
 The extension's build steps ship in `telescope-quarkus-deployment`, which Quarkus resolves on its own from the runtime
 jar's extension descriptor. An application adds only `telescope-quarkus`, and needs no annotation to switch it on and no
@@ -124,34 +123,34 @@ public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class
 | response | `S`, `List<S>`, `Collection<S>`, `Set<S>`, `Optional<S>`, a `RestResponse` of one of those, and a `Uni`, `CompletionStage` or `CompletableFuture` of any of these |
 | request  | `T`, `List<T>`, `Collection<T>`, `Set<T>`, or `TelescopeRequest<S, T>`                                                                                            |
 
-The mapper for each pair is found the way the Spring starter finds it: the projection `using` names, else the one
-`TelescopeProjection` bean for the pair, else the `Mapper` bean the registry holds for it, else
-`Telescope.mapperForward`, which takes a generated `@Bridge` or the same-name forward mapping. Two candidates are
-refused unless `using` picks one. So is a same-name forward mapping where no property of the target is named like a
-property of the source, since every body would carry only defaults; a pair where some property pairs maps, and leaves
-the others at their defaults.
+The mapper for each pair is found the way the Spring starter finds it: the `Mapper` bean the registry holds for it, else
+the bean of the `@Bridge` field declaring the pair, else `Telescope.mapperForward`, which takes a generated `@Bridge` or
+the same-name forward mapping. A same-name forward mapping where no property of the target is named like a property of
+the source is refused, since every body would carry only defaults; a pair where some property pairs maps, and leaves the
+others at their defaults. `@TelescopeResponse` names its type with `to`, and `@TelescopeRequestBody` its wire type with
+`from`; the build refuses one that leaves it out.
 
 The build reads the annotations from the Jandex index and refuses a misconfigured method with the method named, for
 example a bare `Response`, which names no entity type (return `RestResponse<S>`), or a `Multi`, whose elements are
-written as they arrive (return `Uni<List<S>>`). The mappers are resolved once, at startup, and a missing or ambiguous
-one fails the application with the method named. In dev and test mode the build runs when the application boots, so
+written as they arrive (return `Uni<List<S>>`). The mappers are resolved once, at startup, and one that cannot be
+resolved fails the application with the method named. In dev and test mode the build runs when the application boots, so
 every refusal is a boot failure there.
 
 The build registers each type a body is read or written as for reflection, and the generated bridge of each pair, so a
 native image writes an `OrderV2Dto` that no resource signature names with no reflection configuration of the
 application's own. In any application, mapped bodies or not, it also registers telescope's service providers, which a
-Quarkus native image finds only when registered, and the method references a `@Bridge` field's rows and the generated
-`@TelescopeMapper` and `@TelescopeTransformer` beans decode, so every `@Bridge` field runs its generated bridge there. A
-class of the application's own whose method references telescope reads at run time, such as one building a mapper with
-`Telescope.mapper(...)` outside a `@Bridge` field, is the application's to register: list it under
-`lambdaCapturingTypes` in a `META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a
-`types` array, `{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
+Quarkus native image finds only when registered, and the method references a `@Bridge` field's rows decode, so every
+`@Bridge` field runs its generated bridge there. A class of the application's own whose method references telescope
+reads at run time, such as one building a mapper with `Telescope.mapper(...)` outside a `@Bridge` field, is the
+application's to register: list it under `lambdaCapturingTypes` in a
+`META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a `types` array,
+`{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
 `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which a
-reference in a static initializer does not have. A pair with no projection or mapper bean maps through
-`Telescope.mapperForward`, as on the Spring side, and at startup each such body logs at DEBUG, under
-`io.github.eschizoid.telescope.quarkus.rest`, whether a generated bridge's provider is registered for its pair. Quarkus
-walks a registered type's nested records through its Jandex index, so DTOs in a module that carries no index need it
-indexed, for example with `quarkus.index-dependency`, as any registration does.
+reference in a static initializer does not have. A pair with no mapper bean maps through `Telescope.mapperForward`, as
+on the Spring side, and at startup each such body logs at DEBUG, under `io.github.eschizoid.telescope.quarkus.rest`,
+whether a generated bridge's provider is registered for its pair. Quarkus walks a registered type's nested records
+through its Jandex index, so DTOs in a module that carries no index need it indexed, for example with
+`quarkus.index-dependency`, as any registration does.
 
 With `quarkus-smallrye-openapi` in the application, `/q/openapi` documents each mapped endpoint with the type the client
 sees: the success response with the response's wire type, and the request body with the type it is read as, the
@@ -175,7 +174,8 @@ The module adds these public types:
 - `TelescopeMapperRegistry` holds the `Mapper<?, ?>` beans in the application, keyed by its source class and target
   class.
 - `TelescopeProducer` is an `@ApplicationScoped` bean with a producer method that builds the registry as an
-  `@ApplicationScoped` bean. The method receives the `Mapper` beans through ArC's `@All List<Mapper<?, ?>>` injection.
+  `@ApplicationScoped` bean. The method receives the `Mapper` beans through an `@Any Instance<Mapper<?, ?>>` injection,
+  whose handles also name each bean.
 - `TelescopeConfig` is a `@ConfigMapping(prefix = "telescope")` interface that holds the `telescope.registry.fail-fast`
   setting.
 - `TelescopeResponse`, `TelescopeRequestBody` and `TelescopeRequest`, in `io.github.eschizoid.telescope.quarkus.rest`,
@@ -218,12 +218,14 @@ behave the same either way.
 ## Two mappers for the same pair
 
 Each source and target pair can have only one mapper. If two `Mapper` beans share a pair, building the registry throws
-`IllegalStateException` with a message that starts `Duplicate Mapper for type pair`. Qualifiers don't help, because
-`@All` collects `Mapper` beans whatever their qualifiers. Keep one `Mapper` bean per pair, and either declare the other
-with `@DefaultBean` and inject it by its qualifier, wrap it in your own type, or build it where it's used.
+`IllegalStateException` with a message that starts `Duplicate Mapper for type pair` and names both beans. Qualifiers
+don't help, because `@Any` collects `Mapper` beans whatever their qualifiers. A `Mapper` field's bean is one of them, so
+a producer of your own that returns the field is a second `Mapper` for the pair: remove it. Keep one `Mapper` bean per
+pair, and either declare the other with `@DefaultBean` and inject it by its qualifier, wrap it in your own type, or
+build it where it's used.
 
-`@All` resolves the whole set of `Mapper` beans at once, across every pair. A `@DefaultBean` mapper is dropped whenever
-any other `Mapper` bean exists, so a `@DefaultBean` mapper that is alone on its pair is missing from the registry too.
+ArC resolves the whole set of `Mapper` beans at once, across every pair. A `@DefaultBean` mapper is dropped whenever any
+other `Mapper` bean exists, so a `@DefaultBean` mapper that is alone on its pair is missing from the registry too.
 `@Alternative` doesn't help either: once an alternative is present, every `Mapper` bean that is not one is dropped.
 
 ## Replacing the registry
@@ -232,13 +234,10 @@ any other `Mapper` bean exists, so a `@DefaultBean` mapper that is alone on its 
 ambiguous and Quarkus fails at build time. To supply your own registry, annotate your producer method with
 `@Alternative` and `@Priority`, which makes CDI choose it over the one in this module.
 
-## Mappers whose rows call a service
+## Every mapper field is a bean
 
-A row can call a bean of the application, `compute(OrderLine::getUnitPrice, service(Catalog::price))`, while the mapper
-field stays a `static final` declaration. For every `@Bridge` field of a class in the application's index whose rows
-call a service, its own or through a mapper it converts through, the extension registers one synthetic `@Singleton` bean
-of the field's declared type, created when the application starts and bound to the container's bean of each service. A
-resource takes it by injection:
+For every `@Bridge` field of a class in the application's index, the extension registers one synthetic `@Singleton` bean
+of the field's declared type. A resource takes it by injection:
 
 ```java
 @Path("/orders")
@@ -255,13 +254,37 @@ public class OrderResource {
 ```
 
 - The deployment reads the fields from the providers the `@Bridge` processor generated, and the bean reads the field's
-  value through its provider, so nothing is scanned or read reflectively. The service beans the fields call are kept
-  from removal.
-- No bean of a service type, or two, fails startup naming the field, the row and the service. A service only a mapper
-  built at run time needs is the application's to keep with `@Unremovable`.
-- The bean is `@Named` after the field, `OrderMappers.EDITS`. A `Mapper<A, B>` field's bean joins the registry, and a
-  mapped body whose pair a `ForwardMapper` or `EditMapper` field with services declares converts through that field's
-  bean's `forward`, as a generated `@TelescopeMapper` bean over the pair does.
+  value through its provider, so nothing is scanned or read reflectively. A `private` field has no bean, since no
+  provider can read it.
+- Put `telescope-codegen` on the annotation processor path: the processor writes the provider that records the field,
+  and a field it never compiled has no bean.
+- A field whose rows call no service is a bean holding the field's own value, created when something first uses it, so a
+  field nothing injects costs nothing beyond its bean's metadata. A `Mapper` field's bean is created when the registry
+  is, since the registry takes every `Mapper` bean.
+- The bean is `@Named` after the field as its class writes it, `OrderMappers.EDITS`, where no other field of the
+  application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one does, as two classes
+  named `OrderMappers` in two packages do. It also injects by its type alone. A bean of the same type the application
+  produces as well stands beside it, so an injection point of that type with no qualifier fails the build with ArC's
+  ambiguity error, which lists both beans; `@Named("OrderMappers.EDITS")` picks the field's. Remove the producer of your
+  own; the field's bean is the same mapper.
+- A CDI bean has one name, so the short name lasts only while it is unique: once another class of the same simple name
+  declares a field of the same name, the bean is named `shop.OrderMappers.EDITS` and an injection point
+  `@Named("OrderMappers.EDITS")` fails the build. Where that can happen, qualify by the full name.
+- A `Mapper<A, B>` field's bean joins the registry, so a `Mapper` bean of your own for the same pair fails startup, as
+  two `Mapper` beans for one pair do. A mapped body whose pair a field declares converts through the field's bean. Two
+  fields for one pair, which only two separate compilations can declare, fail startup naming both where a body maps the
+  pair.
+
+### Rows that call a service
+
+A row can call a bean of the application, `compute(OrderLine::getUnitPrice, service(Catalog::price))`, while the mapper
+field stays a `static final` declaration. The bean of a field whose rows call a service, its own or through a mapper it
+converts through, holds the field's mapper bound to the container's bean of each service, and is created when the
+application starts.
+
+- The service beans the fields call are kept from removal. No bean of a service type, or two, fails startup naming the
+  field, the row and the service. A service only a mapper built at run time needs is the application's to keep with
+  `@Unremovable`.
 - The field's bean holds the service bean the container hands it at startup, once. A normal-scoped service, such as
   `@RequestScoped` or `@ApplicationScoped`, is handed as its client proxy, so each call reaches the current instance. A
   `@Dependent` service is created once, for the field's bean, and lives as long as it does; every call goes through that
@@ -302,68 +325,6 @@ mapped: an `OptimisticLockException` the application or Hibernate raises, which 
 check and the flush surfaces, is answered as Quarkus REST answers any exception no mapper takes, 500, unless the
 application maps it.
 
-## Generated mapper and transformer beans
-
-`@TelescopeMapper` and `@TelescopeTransformer` turn an interface into an injectable bean, the same way they do in the
-[Spring Boot starter](../spring-boot-starter/README.md#generated-mapper-and-transformer-beans), which describes the
-annotations, `TelescopeProjection`, `translate` and transformers in full. Add `telescope-codegen` as an annotation
-processor:
-
-```kotlin
-// Gradle
-dependencies {
-    implementation("io.github.eschizoid:telescope-quarkus:2.3.0")
-    annotationProcessor("io.github.eschizoid:telescope-codegen:2.3.0")
-}
-```
-
-With CDI on the classpath and Spring absent, the processor writes `<Interface>Impl` next to each annotated interface as
-an `@ApplicationScoped` bean. You inject the interface:
-
-```java
-@TelescopeMapper("customers")
-public interface CustomerProjection extends TelescopeProjection<Customer, CustomerDto> {}
-
-@ApplicationScoped
-public class CustomerResource {
-
-  @Inject
-  CustomerProjection customers;
-}
-```
-
-The beans behave as the Spring ones do:
-
-- A mapper maps through the source's generated `@Bridge` when there is one and `translate` is not overridden, and
-  otherwise builds a core `Mapper` once, when the bean is created.
-- A transformer builds its `path()` and `transform()` once per bean, and never for the client proxy in front of it.
-- The annotation's value becomes a `@Named` qualifier. The bean still injects by its type alone.
-- A projection collects every `TelescopeCustomizer<P>` bean for its own interface through ArC's `@All`, after the
-  transformers declared on `@TelescopeMapper`. ArC sorts that list by priority, highest first, so `@Priority` orders the
-  customizers. Once the bean is created its transformers are fixed, and `addTransformer` throws.
-
-```java
-@Singleton
-public class CustomerCustomizers {
-
-  @Produces
-  @Priority(10)
-  TelescopeCustomizer<CustomerProjection> trimFirst(CustomerNameTransformer trim) {
-    return (projection) -> projection.addTransformer(trim);
-  }
-}
-```
-
-The generated beans are not `Mapper` beans, so `TelescopeMapperRegistry` does not hold them. Quarkus finds them through
-their `@ApplicationScoped` annotation when it indexes your application. The pre-built index in this module's jar covers
-only the module's own classes. An interface declared in a separate library jar needs that jar indexed, as any bean there
-does, for example with the Jandex Gradle or Maven plugin or `quarkus.index-dependency`.
-
-The processor picks the container by the telescope starter on the classpath, so with this module present it writes a CDI
-bean even when the Spring annotations are on the classpath as well, for example through Quarkus's Spring compatibility
-extensions. A module with both telescope starters is refused until you choose the bean model with
-`-Atelescope.beans=cdi` or `-Atelescope.beans=spring`, and that option overrides the starter in any build.
-
 ## Jackson
 
 Quarkus 4 builds its `JsonMapper` on Jackson 3, the Jackson [`telescope-jackson`](../jackson/README.md) is written for.
@@ -390,11 +351,11 @@ build registers the types a resource method names, and the wire type is named on
 
 The module has no `telescope.default-write-strategy` setting.
 
-The tests in this module are unit tests of `TelescopeMapperRegistry`, which is plain Java with no CDI dependency, and
-`@QuarkusComponentTest` classes that run `TelescopeProducer` and the generated beans in an ArC container. The mapped
-bodies are tested in [`tests`](tests/), where each test class boots a Quarkus REST application with
-`QuarkusExtensionTest`: one for the return shapes, one for the request bodies and their validation, one for the places a
-mapper comes from, one for the Jackson module, and one for each refusal. The
+The tests in this module are unit tests of `TelescopeMapperRegistry`, which is plain Java with no CDI dependency, and a
+`@QuarkusComponentTest` class that runs `TelescopeProducer` in an ArC container. The mapped bodies are tested in
+[`tests`](tests/), where each test class boots a Quarkus REST application with `QuarkusExtensionTest`: one for the
+return shapes, one for the request bodies and their validation, one for the places a mapper comes from, one for the
+beans of the `@Bridge` fields, one for the Jackson module, and one for each refusal. The
 [order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its `@QuarkusTest` starts the app
 and calls its mapped endpoints, and the native-image workflow makes the same calls on the app built as a native
 executable.

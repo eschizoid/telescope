@@ -35,7 +35,7 @@ public class TelescopeWebMvcAutoConfiguration {
    * Resolves every mapped handler's mapping once the context's singletons exist.
    *
    * @param beanFactory the factory the handler mappings and mappers are looked up in
-   * @param registry the {@code Mapper} bean registry, consulted after projection beans
+   * @param registry the {@code Mapper} bean registry, consulted before the field beans
    * @return the resolved mappings, keyed by handler method
    */
   @Bean
@@ -50,7 +50,7 @@ public class TelescopeWebMvcAutoConfiguration {
    * Resolves every mapped request-body parameter once the context's singletons exist.
    *
    * @param beanFactory the factory the handler mappings and mappers are looked up in
-   * @param registry the {@code Mapper} bean registry, consulted after projection beans
+   * @param registry the {@code Mapper} bean registry, consulted before the field beans
    * @return the resolved mappings, keyed by handler parameter
    */
   @Bean

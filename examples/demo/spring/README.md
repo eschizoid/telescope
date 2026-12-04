@@ -43,11 +43,10 @@ Order ship(@PathVariable final String number) {
 
 Two handlers convert by hand. `GET /orders/{number}` returns `orders.get(number).toOrderDto()`, through the entity's
 generated `OrderMappings`. The partner import reads the body as text through `PartnerFeed`, telescope-jackson's
-streaming binder, and calls [`OrderImports`](src/main/java/io/github/eschizoid/telescope/demo/spring/OrderImports.java),
-a `@TelescopeMapper` interface, which runs
-[`SkuCleanup`](src/main/java/io/github/eschizoid/telescope/demo/spring/SkuCleanup.java), a `@TelescopeTransformer`, and
-then the import's bridge. `telescope-codegen` writes both as Spring components. When the service refuses an imported
-order, the handler answers with a problem response whose `trace` property says how each field of the payload was read.
+streaming binder, and converts it through the injected `ForwardMapper<ImportedOrder, PlaceOrder>`, the bean the starter
+registers for the `@Bridge` field `RequestMappers.IMPORT`, whose line mapper cleans each SKU. When the service refuses
+an imported order, the handler answers with a problem response whose `trace` property says how each field of the payload
+was read.
 
 The mobile app's cart sends version 2's request shape. `@TelescopeRequestBody` reads the body as `PlaceOrderV2`, through
 Spring's own `@RequestBody` machinery, and maps it to the `PlaceOrder` the service takes before the handler runs:

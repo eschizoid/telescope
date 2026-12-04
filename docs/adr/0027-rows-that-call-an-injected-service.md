@@ -1,6 +1,33 @@
 # ADR-0027: Rows that call an injected service
 
-**Status:** Accepted · **Date:** 2026-11-26
+**Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04)
+
+> **Amendment (2026-12-04, every field is a bean).** Decision 4 registers a bean only for a field whose rows call a
+> service. Both starters now register a bean for every `@Bridge` field the processor compiled, a `Telescope.merge` field
+> included, of the field's declared generic type. The bean is named after the field as its class writes it where no
+> other field of the application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one
+> does, so two classes of one simple name in two packages start where decision 4 refused them; on Spring the binary name
+> is always an alias. Each Spring definition calls a static factory method with the field's binary name as a string,
+> never a class literal, so Spring AOT writes code for it whatever the access of the field's class. A field whose rows
+> call no service is a bean holding the field's own value, built only when something injects it, so a field nothing
+> injects costs nothing beyond its definition; a field whose rows call a service is bound and built at startup as
+> decision 4 says. A private field has no bean, since its provider cannot read it. The bean is an ordinary bean of its
+> type: a bean of the same type the application declares stands beside it, so an unqualified injection point fails with
+> the container's own ambiguity error and the field's name picks the field's, and a `Mapper` field's bean joins the
+> registry, whose refusal of two `Mapper` beans for one pair applies and names both beans. The mapped-body lookup takes
+> the `Mapper` bean the registry holds for the pair, else the bean of the field declaring the pair, else
+> `Telescope.mapperForward`; two fields for one pair, which only separate compilations declare, are refused there naming
+> both.
+>
+> The `@TelescopeMapper` and `@TelescopeTransformer` interface beans are removed, with the `inject` contracts they
+> implemented (`TelescopeProjection`, `TelescopeTransformation`, `TelescopePath`, `Transformation`,
+> `TelescopeCustomizer`), the processor that wrote them and its `-Atelescope.beans` option, and the `using` attribute of
+> the mapped-body annotations, which named a projection. A mapper bean was a second declaration of a pair a field
+> already declares, and the processor had to know which container the application ran to write it; the field's bean
+> needs neither. A transformer's normalization is a row on the field,
+> `toOneWay(ImportedLine::sku, NewLine::sku, Skus::clean)` on the mapper of the pair that holds the value, which runs on
+> both paths and in every operation of the field. The last alternative below, which rejected generated beans per field
+> because the processor would have to know the container, holds for the removed interface beans as well.
 
 ## Context
 

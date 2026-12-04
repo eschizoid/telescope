@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.demo.api;
 import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
+import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
@@ -34,12 +35,24 @@ public final class RequestMappers {
 
   /**
    * A partner sends every value as text, and every field has the name the service uses, so the
-   * mapper needs no row: the quantity converts to an {@code int}, the delivery to the enum by its
-   * constant's name and the gift wrap flag to a {@code boolean}.
+   * mapper needs no row: the delivery converts to the enum by its constant's name and the gift wrap
+   * flag to a {@code boolean}, and each line converts through {@link #IMPORT_LINE}, found by its
+   * pair.
    */
   @Bridge
   public static final ForwardMapper<ImportedOrder, PlaceOrder> IMPORT = mapperForward(
     ImportedOrder.class,
     PlaceOrder.class
+  );
+
+  /**
+   * One line of a partner's order. Partners type SKUs by hand, with stray spaces and in lower case,
+   * so each is cleaned the way the service writes one; the quantity converts to an {@code int}.
+   */
+  @Bridge
+  public static final ForwardMapper<ImportedLine, NewLine> IMPORT_LINE = mapperForward(
+    ImportedLine.class,
+    NewLine.class,
+    toOneWay(ImportedLine::sku, NewLine::sku, Skus::clean)
   );
 }

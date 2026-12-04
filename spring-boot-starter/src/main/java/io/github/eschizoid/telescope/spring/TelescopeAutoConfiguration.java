@@ -3,6 +3,8 @@ package io.github.eschizoid.telescope.spring;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -53,9 +55,9 @@ public class TelescopeAutoConfiguration {
   }
 
   /**
-   * Registers a bean of each {@code @Bridge} field whose rows call a service, of the field's own
-   * type and bound to the context's beans, as {@link TelescopeBridgeFields} describes. Static, so
-   * it runs before the other beans' definitions are read.
+   * Registers a bean of each {@code @Bridge} field, of the field's own type and, where its rows
+   * call a service, bound to the context's beans, as {@link TelescopeBridgeFields} describes.
+   * Static, so it runs before the other beans' definitions are read.
    *
    * @return the registrar
    */
@@ -66,10 +68,10 @@ public class TelescopeAutoConfiguration {
 
   /**
    * Build the {@link TelescopeMapperRegistry} from every {@link Mapper} bean the context can
-   * resolve. Spring injects the {@code Collection} parameter with the live list of {@code Mapper}
-   * beans regardless of how many or how few are registered — an empty graph yields an empty
-   * registry (still usable; {@code get()} would throw or return {@code null} per {@code
-   * fail-fast}).
+   * resolve. Spring injects the {@code Map} parameter with the {@code Mapper} beans by name,
+   * regardless of how many or how few are registered, and the names let the refusal of two mappers
+   * of one pair name both beans — an empty graph yields an empty registry (still usable; {@code
+   * get()} would throw or return {@code null} per {@code fail-fast}).
    *
    * <p>The {@code Map.copyOf} defensive snapshot inside the registry constructor isolates it from
    * any later modification of the collection Spring hands over.
@@ -78,10 +80,14 @@ public class TelescopeAutoConfiguration {
   @ConditionalOnMissingBean
   @SuppressWarnings("rawtypes")
   public TelescopeMapperRegistry telescopeMapperRegistry(
-    final Collection<Mapper> mappers,
+    final Map<String, Mapper> mappers,
     final TelescopeProperties properties
   ) {
-    return new TelescopeMapperRegistry(eraseToWildcardCollection(mappers), properties.getRegistry().isFailFast());
+    return new TelescopeMapperRegistry(
+      List.copyOf(eraseToWildcardCollection(mappers.values())),
+      List.copyOf(mappers.keySet()),
+      properties.getRegistry().isFailFast()
+    );
   }
 
   /**

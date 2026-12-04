@@ -9,7 +9,7 @@ import io.github.eschizoid.telescope.spring.web.TelescopeRequestBody;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.CreateUserRequest;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUser;
 import io.github.eschizoid.telescope.spring.web.fixtures.request.NewUserView;
-import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserProjection;
+import io.github.eschizoid.telescope.spring.web.fixtures.request.plain.NewUserMappers;
 import jakarta.validation.Valid;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -40,7 +40,7 @@ class MappedRequestBodyIntegrationTest {
 
   @SpringBootConfiguration
   @EnableAutoConfiguration
-  @ComponentScan(basePackageClasses = NewUserProjection.class)
+  @ComponentScan(basePackageClasses = NewUserMappers.class)
   @Import(UserController.class)
   static class App {}
 

@@ -1,6 +1,13 @@
 # ADR-0025: Mapped request and response bodies on Quarkus REST
 
-**Status:** Accepted · **Date:** 2026-11-19 (amended 2026-11-20)
+**Status:** Accepted · **Date:** 2026-11-19 (amended 2026-11-20, 2026-12-04)
+
+> **Amendment (2026-12-04, no projections).** The `@TelescopeMapper` projection beans and the `using` attribute are
+> removed (ADR-0027's amendment). The lookup takes the `Mapper` bean the registry holds for the pair, else the bean of
+> the `@Bridge` field declaring it, else `Telescope.mapperForward`; `to` on `@TelescopeResponse` and `from` on
+> `@TelescopeRequestBody` are required, since nothing else supplies the type. The build no longer indexes the projection
+> contracts or registers their lambdas. Where this record speaks of a projection, of `using` or of two candidates for
+> one pair, it describes the lookup before this amendment.
 
 > **Amendment (2026-11-20, a pair that pairs nothing).** A body whose pair falls back to `Telescope.mapperForward`, has
 > no generated bridge, and pairs no property of the target with a property of the source by name fails startup with the

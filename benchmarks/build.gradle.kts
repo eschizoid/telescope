@@ -34,10 +34,6 @@ val jpaUnregistered = tasks.register<Jar>("jpaUnregistered") {
 
 dependencies {
     implementation(project(":core"))
-    jmhImplementation(project(":spring-boot-starter")) {
-        // The starter brings telescope-jpa with its registrations; the copy below is the one wanted.
-        exclude(module = "jpa")
-    }
     jmhImplementation(project(":jackson"))
     jmhImplementation(libs.jacksonDatabind)
     jmhAnnotationProcessor(project(":codegen"))

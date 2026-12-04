@@ -30,7 +30,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * the type a client sends, which names the customer {@code buyer}, and the method receives the
  * {@link PlaceOrder} it works with. Each method echoes what it received, so a response shows what
  * the mapping handed it. The wire type's mapping is a {@code @Bridge} field's, so each body maps
- * through the bridge it generated, and the startup log says the bridge's provider is registered.
+ * through the field's bean, and the startup log names the field, whose provider is registered.
  */
 class MappedRequestBodyTest {
 
@@ -48,8 +48,8 @@ class MappedRequestBodyTest {
       assertThat(records)
         .extracting(LogRecord::getMessage)
         .contains(
-          "Orders#place(command) maps PlaceOrderRequest -> PlaceOrder through Telescope.mapperForward, with a" +
-            " generated bridge's provider registered for the pair"
+          "Orders#place(command) maps PlaceOrderRequest -> PlaceOrder through the bean of the @Bridge field" +
+            " RequestMappers.PLACE, whose generated provider is registered"
         )
     );
 

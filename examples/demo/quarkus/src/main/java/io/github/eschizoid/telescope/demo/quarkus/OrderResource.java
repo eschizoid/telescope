@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedLine;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
@@ -36,8 +37,8 @@ import tools.jackson.databind.ObjectMapper;
  * The order API, version 1. Most methods return the entity the desk gave them, and {@link
  * TelescopeResponse} names the DTO the client receives: the starter maps the value where Quarkus
  * REST writes the body. {@code GET /orders/{number}} converts otherwise, through the entity's
- * generated {@code toOrderDto()}, and the partner import calls the {@link OrderImports} bean before
- * the desk places the order.
+ * generated {@code toOrderDto()}, and the partner import converts through the bean of {@code
+ * RequestMappers.IMPORT} before the desk places the order.
  *
  * <p>A refused import's trace replays the payload through a runtime {@code fromMap} mapper, which
  * reads {@link ImportedOrder} and {@link ImportedLine} by reflection; a native image holds that
@@ -53,7 +54,7 @@ public class OrderResource {
   OrderDesk desk;
 
   @Inject
-  OrderImports imports;
+  ForwardMapper<ImportedOrder, PlaceOrder> imports;
 
   @Inject
   ObjectMapper json;
@@ -121,7 +122,7 @@ public class OrderResource {
   public RestResponse<Order> importOrder(final String body) {
     final Order order;
     try {
-      order = desk.place(imports.map(PartnerFeed.read(body)));
+      order = desk.place(imports.forward(PartnerFeed.read(body)));
     } catch (final IllegalArgumentException refused) {
       throw new ImportRefusedException(refused, ImportTrace.of(payload(body)));
     }

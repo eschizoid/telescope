@@ -4,7 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.PlainProjection;
+import io.github.eschizoid.telescope.spring.web.WebMvcTestSupport.PlainMapperBean;
 import io.github.eschizoid.telescope.spring.web.fixtures.User;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
 import org.junit.jupiter.api.Test;
@@ -61,7 +61,7 @@ class MappedResponseAdviceTest {
   @Test
   void scopedAdviceStillAppliesToAnInheritedMappedMethod() {
     WebMvcTestSupport.runner()
-      .withUserConfiguration(PlainProjection.class, AdvisedController.class, StampAdvice.class)
+      .withUserConfiguration(PlainMapperBean.class, AdvisedController.class, StampAdvice.class)
       .run(context ->
         MockMvcBuilders.webAppContextSetup(context.getSourceApplicationContext())
           .build()

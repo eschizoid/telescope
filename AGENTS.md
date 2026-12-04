@@ -123,8 +123,8 @@ module won't compile).
 
 ### `:core` — public surface (`io.github.eschizoid.telescope`)
 
-Seven exported packages (`module-info.java`): the root, `annotations`, `conversion`, `effects`, `inject`,
-`introspection`, `mapping`. `runtime.instances` stays unexported (core-internal effect witnesses).
+Six exported packages (`module-info.java`): the root, `annotations`, `conversion`, `effects`, `introspection`,
+`mapping`. `runtime.instances` stays unexported (core-internal effect witnesses).
 
 | File / package               | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -136,10 +136,9 @@ Seven exported packages (`module-info.java`): the root, `annotations`, `conversi
 | `effects/`                   | `Either`, `Validated` — the sealed sum types backing `updateEither` / `updateValidated`                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `mapping/`                   | `Mapping` (the sealed row interface for `Telescope.map(to(...), via(...), auto())`) + its row impls (`SameTypedTo`, `TypedTransformTo`, `Via`, `Compute`, `Constant`, `Conditional`, `Drop`, `Extract`, …) and `NullHint`/`WriteHint`                                                                                                                                                                                                                                                    |
 | `conversion/`                | `Mapper` / `MapperBuilder` (forward/backward/patch), `Match` (sealed-root dispatch), `BridgeFn` / `BridgeProvider` / `BridgeRegistry` (codegen-bridge SPI, ADR-0011), `ContainerCopy` (the same-typed container copy and refill both paths call, with its `Policy` SPI and the `Links` tying a collection's elements to their owner) and `ProxyResolver` (the proxy-to-entity-class SPI), both `ServiceLoader`-registered and implemented by telescope-jpa, `From`/`To`, `MappingTraces` |
-| `inject/`                    | the contracts container-generated beans implement: `TelescopeProjection` (a mapper bean over a core `Mapper`), `TelescopeTransformation` / `TelescopePath` / `Transformation` (a typed normalization before mapping), `TelescopeCustomizer` (construction-time registration). No container dependency.                                                                                                                                                                                   |
 | `introspection/`             | `explain()` / `trace()` support — `OpticNode`, `OpticReport`, `Trace`, `TraceLimits` (ADR-0013/0014)                                                                                                                                                                                                                                                                                                                                                                                     |
 | `runtime/instances/`         | the `*K` effect witnesses (`CompletableFutureK`, `OptionalK`, `EitherK`, `ValidatedK`) — see Effectful update machinery                                                                                                                                                                                                                                                                                                                                                                  |
-| `annotations/`               | `@Focus` (records → navigator), `@BeanFocus` (POJOs), `@Bridge`/`@Bridges` (type-pair conversion), `@FromMap` (untyped ingestion), `@TelescopeMapper` / `@TelescopeTransformer` (injectable beans, generated as Spring components or CDI beans), and `@UncheckedMapping` (a per-site verifier exemption). Per-field overrides are rows on a `@Bridge` mapper field, and `WriteStrategy` is an enum passed to `@Bridge`, not an annotation                                                |
+| `annotations/`               | `@Focus` (records → navigator), `@BeanFocus` (POJOs), `@Bridge`/`@Bridges` (type-pair conversion), `@FromMap` (untyped ingestion), and `@UncheckedMapping` (a per-site verifier exemption). Per-field overrides are rows on a `@Bridge` mapper field, and `WriteStrategy` is an enum passed to `@Bridge`, not an annotation                                                                                                                                                              |
 
 `Telescope.java` is the single point where the DSL is exposed. It wraps a `Traversal<S, A>` from the internal lattice
 **plus a `Function<S, S> chain`** (defaults to identity) that accumulates multi-edit work. The vocabulary below is the
@@ -366,13 +365,13 @@ from "compile-checked" to "runtime-checked" is a regression.
   rows. `EditMapper.engineOf` hands a `via` row the mapper an edit mapper runs, and `ContainerCopy.Policy.generated` the
   properties a persistence module says no edit writes.
 - `BridgeFn.serviceNeeds()` and `bind(services)`, `BridgeProvider.fieldName()`, `fieldType()`, `services()` and
-  `field()`, and `BridgeRegistry.serviceFields(loader)` and `beanName(provider)`: what a bridge whose rows call a
-  service takes, the bound copy of its `BridgeFn`, which holds the services in final fields, and what a field's provider
-  records so a starter registers the field's bean without reading the field reflectively. `ServiceNeeds` in `conversion`
-  is the seam a mapper holds its services through; `withServices` and `needOf` are what the starters call. The bridge's
-  static operations take the services after their own arguments, named by `FieldRows.serviceVariable` in every bridge,
-  and `ServiceThreading` threads them through the bridge's text once the round settles each bridge's services; each
-  public operation keeps a refusing form without them.
+  `field()`, and `BridgeRegistry.fields(loader)` and `beanName(provider)`: what a bridge whose rows call a service
+  takes, the bound copy of its `BridgeFn`, which holds the services in final fields, and what a field's provider records
+  so a starter registers the field's bean without reading the field reflectively. `ServiceNeeds` in `conversion` is the
+  seam a mapper holds its services through; `withServices` and `needOf` are what the starters call. The bridge's static
+  operations take the services after their own arguments, named by `FieldRows.serviceVariable` in every bridge, and
+  `ServiceThreading` threads them through the bridge's text once the round settles each bridge's services; each public
+  operation keeps a refusing form without them.
 - The protected `Mapper(Mapper, BridgeGrant)` and `ForwardMapper(ForwardMapper, BridgeGrant)` constructors: the class
   the processor writes for a `@Bridge` field extends one and overrides `forward` (and `backward` / `patch`) with one
   call through the bridge's `BRIDGE_FN`; every other method of both classes is final. `BridgeGrant` has no public
@@ -433,22 +432,21 @@ class declaring the field, named in full.
 
 ### Files
 
-| File                                                      | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AbstractTelescopeProcessor.java`                         | **public abstract** base. Holds the shared emit pipeline (`emitBeanNavigator`), the `javax.lang.model` probes (setter/builder discovery, traversal-shape detection, navigable-type lookup), and the forwarder block. Subclassed by `FocusProcessor`, `BeanFocusProcessor`, `BridgeProcessor`, `FromMapProcessor`, `FromJsonProcessor`, and out of tree by `LombokFocusProcessor`.                                                                                                                                                                                                                   |
-| `FocusProcessor.java`                                     | scans `@Focus`, emits the record version of the Telescope navigator (canonical-ctor rebuild).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `BeanFocusProcessor.java`                                 | scans `@BeanFocus`, delegates to `emitBeanNavigator` (builder, all-args constructor or setters rebuild, in the shared `BeanWriteStrategy.AUTO_ORDER`).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `BridgeProcessor.java`                                    | scans `@Bridge`, generates the bidirectional Iso class plus the BRIDGE static constant. Handles all type-pair combinations (record↔record, record↔POJO, POJO↔POJO).                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `FieldRows.java`                                          | reads the rows of a `@Bridge` field's `Telescope.mapper(...)` or `Telescope.merge(...)` call through the javac tree API in a processing round, into the configuration `BridgeProcessor` emits from (ADR-0022). Converters and suppliers become small generated `BridgeFn` / `Supplier` classes; every other row is refused by name on the row.                                                                                                                                                                                                                                                      |
-| `MappingsInterfaces.java`                                 | the `<Type>Mappings` interfaces `BridgeProcessor` writes for each type a `@Bridge` field converts (ADR-0023), in the round the field is first seen so an `implements` clause compiled with them resolves. Each default method calls the field's `forward` or `backward`.                                                                                                                                                                                                                                                                                                                            |
-| `FromMapProcessor.java`                                   | scans `@FromMap`, emits the reflection-free `Map<String, Object>` → record binder (ADR-0010). Uses the sealed `Coercion` taxonomy for per-component conversion.                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `FromJsonProcessor.java`                                  | scans telescope-jackson's `@FromJson` by name and emits `<X>FromJson`, whose `BINDER` comes from `JsonBinder.generated`: one parser method per object level, reading through `JsonReads`, keys from the shared `JsonPropertyKeys`, beans built through the shared rebuilds (ADR-0016).                                                                                                                                                                                                                                                                                                              |
-| `MapperVerifierProcessor.java`                            | compile-time mapper pairing verification (ADR-0012) via the shared `pairing` spec. Extends plain `AbstractProcessor`, not the navigator base. Controlled by `-Atelescope.verify=error\|warn\|off`. Also checks a `with(...)` on a `@Bridge` field against the services its rows call.                                                                                                                                                                                                                                                                                                               |
-| `ServiceThreading.java`                                   | threads the services a bridge's rows, or the bridges it calls, call through the bridge's source: every static operation takes them, every call hands them on, and the `BridgeFn` holds them in final fields with its `bind`.                                                                                                                                                                                                                                                                                                                                                                        |
-| `TelescopeMapperProcessor.java`                           | scans core's `@TelescopeMapper` / `@TelescopeTransformer` interfaces and emits a Spring `@Component` or a CDI `@ApplicationScoped` implementation for each, as the telescope starter on the classpath, else the container annotation, or `-Atelescope.beans` decides. Refuses on the interface when neither container is on the classpath, and when both starters are and the option is unset. Covered by `:codegen`'s `ProcessorHarness` tests, with each container's annotations declared as sources, and by both starters' tests against the real containers; all three JaCoCo reports count it. |
-| `Coercion.java`, `MirrorProps.java`                       | the per-component conversion taxonomy and the `javax.lang.model` side of the pairing `PropertySystem`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `MirrorLinks.java`                                        | the `javax.lang.model` side of `CollectionLinks`: a bean's adder and remover and the `@OneToMany(mappedBy)` it reads by the annotation's name, for `BridgeProcessor`'s links constants, its `explain()` nodes and refusals, and the verifier's notes and refusals; and the `@ManyToOne` or owning `@OneToOne` an edit writes as a reference, read the same way, with its `ReferenceShapes` decision.                                                                                                                                                                                                |
-| `META-INF/services/javax.annotation.processing.Processor` | SPI registration for all seven processors.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| File                                                      | Role                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AbstractTelescopeProcessor.java`                         | **public abstract** base. Holds the shared emit pipeline (`emitBeanNavigator`), the `javax.lang.model` probes (setter/builder discovery, traversal-shape detection, navigable-type lookup), and the forwarder block. Subclassed by `FocusProcessor`, `BeanFocusProcessor`, `BridgeProcessor`, `FromMapProcessor`, `FromJsonProcessor`, and out of tree by `LombokFocusProcessor`.                    |
+| `FocusProcessor.java`                                     | scans `@Focus`, emits the record version of the Telescope navigator (canonical-ctor rebuild).                                                                                                                                                                                                                                                                                                        |
+| `BeanFocusProcessor.java`                                 | scans `@BeanFocus`, delegates to `emitBeanNavigator` (builder, all-args constructor or setters rebuild, in the shared `BeanWriteStrategy.AUTO_ORDER`).                                                                                                                                                                                                                                               |
+| `BridgeProcessor.java`                                    | scans `@Bridge`, generates the bidirectional Iso class plus the BRIDGE static constant. Handles all type-pair combinations (record↔record, record↔POJO, POJO↔POJO).                                                                                                                                                                                                                                  |
+| `FieldRows.java`                                          | reads the rows of a `@Bridge` field's `Telescope.mapper(...)` or `Telescope.merge(...)` call through the javac tree API in a processing round, into the configuration `BridgeProcessor` emits from (ADR-0022). Converters and suppliers become small generated `BridgeFn` / `Supplier` classes; every other row is refused by name on the row.                                                       |
+| `MappingsInterfaces.java`                                 | the `<Type>Mappings` interfaces `BridgeProcessor` writes for each type a `@Bridge` field converts (ADR-0023), in the round the field is first seen so an `implements` clause compiled with them resolves. Each default method calls the field's `forward` or `backward`.                                                                                                                             |
+| `FromMapProcessor.java`                                   | scans `@FromMap`, emits the reflection-free `Map<String, Object>` → record binder (ADR-0010). Uses the sealed `Coercion` taxonomy for per-component conversion.                                                                                                                                                                                                                                      |
+| `FromJsonProcessor.java`                                  | scans telescope-jackson's `@FromJson` by name and emits `<X>FromJson`, whose `BINDER` comes from `JsonBinder.generated`: one parser method per object level, reading through `JsonReads`, keys from the shared `JsonPropertyKeys`, beans built through the shared rebuilds (ADR-0016).                                                                                                               |
+| `MapperVerifierProcessor.java`                            | compile-time mapper pairing verification (ADR-0012) via the shared `pairing` spec. Extends plain `AbstractProcessor`, not the navigator base. Controlled by `-Atelescope.verify=error\|warn\|off`. Also checks a `with(...)` on a `@Bridge` field against the services its rows call.                                                                                                                |
+| `ServiceThreading.java`                                   | threads the services a bridge's rows, or the bridges it calls, call through the bridge's source: every static operation takes them, every call hands them on, and the `BridgeFn` holds them in final fields with its `bind`.                                                                                                                                                                         |
+| `Coercion.java`, `MirrorProps.java`                       | the per-component conversion taxonomy and the `javax.lang.model` side of the pairing `PropertySystem`.                                                                                                                                                                                                                                                                                               |
+| `MirrorLinks.java`                                        | the `javax.lang.model` side of `CollectionLinks`: a bean's adder and remover and the `@OneToMany(mappedBy)` it reads by the annotation's name, for `BridgeProcessor`'s links constants, its `explain()` nodes and refusals, and the verifier's notes and refusals; and the `@ManyToOne` or owning `@OneToOne` an edit writes as a reference, read the same way, with its `ReferenceShapes` decision. |
+| `META-INF/services/javax.annotation.processing.Processor` | SPI registration for all six processors.                                                                                                                                                                                                                                                                                                                                                             |
 
 ### Conventions for any new processor
 
@@ -587,25 +585,25 @@ symmetric classes per module:
 
 Duplicate `(srcClass, tgtClass)` pairs throw `IllegalStateException` at construction, and a qualifier doesn't avoid it,
 because neither side filters by qualifier. Keep one `Mapper` bean per pair. What does keep a bean out differs by
-container: Spring collects only default autowire candidates, so `@Bean(defaultCandidate = false)` works there; ArC's
-`@All` disambiguates the whole `Mapper` set, so a `@DefaultBean` mapper is dropped once any other `Mapper` exists, and
-an `@Alternative` mapper drops every non-alternative one.
+container: Spring collects only default autowire candidates, so `@Bean(defaultCandidate = false)` works there; ArC
+disambiguates the whole `Mapper` set an `@Any Instance` holds, so a `@DefaultBean` mapper is dropped once any other
+`Mapper` exists, and an `@Alternative` mapper drops every non-alternative one.
 
-**Quarkus specifics.** `@ApplicationScoped` registry; `TelescopeProducer` uses ArC's `@All List<Mapper<?, ?>>`
-collector; `TelescopeConfig` is `@ConfigMapping(prefix = "telescope")`. Jar ships a pre-built `META-INF/jandex.idx` to
-skip Quarkus's startup bytecode scan. The starter is a Quarkus extension: `telescope-quarkus` is its runtime artifact
-and `telescope-quarkus-deployment` holds its `@BuildStep`s, which the runtime jar's
-`META-INF/quarkus-extension.properties` names. The registry needs no build step; the mapped REST bodies below do. Inside
-this build the Quarkus application plugin finds the deployment project through a `quarkusExtension` extension
-`quarkus/build.gradle.kts` declares itself, with the getters the plugin reads, because the Quarkus extension plugin
-cannot be stored in the configuration cache. The descriptor is written by a task of the same file into the jar only, and
-`META-INF/quarkus-extension.yaml` gets its `artifact` key, which dev mode's Dev UI reads, when resources are processed.
-The extension supports Quarkus 4 only, and both its modules compile their main sources with `-Werror`, so neither uses a
-deprecated Quarkus API: build-time results reach the runtime through `ServiceRegistrar` services and ArC `BeanCreator`
-classes, never through the recorder API. A method reference written in a static initializer, as a `@Bridge` field's rows
-are, has no declaring method Quarkus's `LambdaReflectionBuildItem` can name, so `TelescopeProcessor` writes the classes
-whose method references telescope decodes as the `lambdaCapturingTypes` of a generated `serialization-config.json`,
-which native-image registers whole.
+**Quarkus specifics.** `@ApplicationScoped` registry; `TelescopeProducer` reads the `Mapper` beans through the handles
+of an `@Any Instance<Mapper<?, ?>>`, which name each bean for the duplicate-pair refusal; `TelescopeConfig` is
+`@ConfigMapping(prefix = "telescope")`. Jar ships a pre-built `META-INF/jandex.idx` to skip Quarkus's startup bytecode
+scan. The starter is a Quarkus extension: `telescope-quarkus` is its runtime artifact and `telescope-quarkus-deployment`
+holds its `@BuildStep`s, which the runtime jar's `META-INF/quarkus-extension.properties` names. The registry needs no
+build step; the mapped REST bodies below do. Inside this build the Quarkus application plugin finds the deployment
+project through a `quarkusExtension` extension `quarkus/build.gradle.kts` declares itself, with the getters the plugin
+reads, because the Quarkus extension plugin cannot be stored in the configuration cache. The descriptor is written by a
+task of the same file into the jar only, and `META-INF/quarkus-extension.yaml` gets its `artifact` key, which dev mode's
+Dev UI reads, when resources are processed. The extension supports Quarkus 4 only, and both its modules compile their
+main sources with `-Werror`, so neither uses a deprecated Quarkus API: build-time results reach the runtime through
+`ServiceRegistrar` services and ArC `BeanCreator` classes, never through the recorder API. A method reference written in
+a static initializer, as a `@Bridge` field's rows are, has no declaring method Quarkus's `LambdaReflectionBuildItem` can
+name, so `TelescopeProcessor` writes the classes whose method references telescope decodes as the `lambdaCapturingTypes`
+of a generated `serialization-config.json`, which native-image registers whole.
 
 **Quarkus only: Jackson.** With telescope-jackson and the Quarkus Jackson extension in the application, the deployment
 registers `TelescopeJsonMapperCustomizer`, a `JsonMapperBuilderCustomizer` in the unexported `quarkus.jackson.runtime`
@@ -619,19 +617,18 @@ and so run the build without the customizer.
 `@TelescopeResponse` (a JAX-RS `@NameBinding` on a resource method), `@TelescopeRequestBody` and `TelescopeRequest`,
 with the same names and attributes as the Spring ones. The deployment's `TelescopeProcessor` scans the Jandex index
 (`MappedBodies`), refuses a misconfigured method with the method named, registers `TelescopeResponseFilter` bound to
-`@TelescopeResponse` and `TelescopeRequestBodyReader` only when some method needs them, keeps projection beans and the
-registry unremovable, registers each wire type for reflection, and hands the bodies, as `MappedEndpoint` records, to a
-service it defines through Quarkus's `ServiceRegistrar`, which requires the `BeanContainer` and runs before ArC's
-startup-event service. A service waits only for the services it requires, not for the build steps before it, so it can
-run before the beans the container initialises at run time exist; it only hands the bodies over.
-`TelescopeRestEndpoints` resolves them in a `StartupEvent` observer, which fires once those beans exist and before the
-HTTP server takes a request, finding each body's mapper through `EndpointMappers` and failing the application with the
-method named, also when the same-name forward mapping a pair falls back to pairs no property. A `@TelescopeResponse`
-method or a request body the build found with no mapping resolved answers 500 naming the method, never writing the
-unmapped value or binding the body to the parameter's type unmapped, and bodies not yet handed over when the startup
-event fires fail startup naming both services. The runtime classes live in the unexported `quarkus.rest.runtime`
-package; they compile against Quarkus REST and Hibernate Validator, whose jars carry no module name, by reading the
-unnamed module.
+`@TelescopeResponse` and `TelescopeRequestBodyReader` only when some method needs them, keeps the registry unremovable,
+registers each wire type for reflection, and hands the bodies, as `MappedEndpoint` records, to a service it defines
+through Quarkus's `ServiceRegistrar`, which requires the `BeanContainer` and runs before ArC's startup-event service. A
+service waits only for the services it requires, not for the build steps before it, so it can run before the beans the
+container initialises at run time exist; it only hands the bodies over. `TelescopeRestEndpoints` resolves them in a
+`StartupEvent` observer, which fires once those beans exist and before the HTTP server takes a request, finding each
+body's mapper through `EndpointMappers` and failing the application with the method named, also when the same-name
+forward mapping a pair falls back to pairs no property. A `@TelescopeResponse` method or a request body the build found
+with no mapping resolved answers 500 naming the method, never writing the unmapped value or binding the body to the
+parameter's type unmapped, and bodies not yet handed over when the startup event fires fail startup naming both
+services. The runtime classes live in the unexported `quarkus.rest.runtime` package; they compile against Quarkus REST
+and Hibernate Validator, whose jars carry no module name, by reading the unnamed module.
 
 With `quarkus-smallrye-openapi` present, `TelescopeOpenApiProcessor` documents the mapped bodies with their wire types.
 `WireResources` generates, in memory, one resource class per mapped method whose method carries `@APIResponse` and
@@ -647,9 +644,9 @@ references followed, and copies the rest under its name with the next free numbe
 when the SmallRye OpenAPI extension consumes its build item.
 
 **Spring specifics.** `TelescopeAutoConfiguration` is `@AutoConfiguration` registered via
-`META-INF/spring/...AutoConfiguration.imports`. Injects a raw `Collection<Mapper>` and narrows it internally — Spring's
-autowiring will not match `Collection<Mapper<?, ?>>` against parametric beans, which is why this side differs from
-Quarkus's `@All List<Mapper<?, ?>>`. Exposes the registry as `@Bean @ConditionalOnMissingBean`, guarded by
+`META-INF/spring/...AutoConfiguration.imports`. Injects a raw `Map<String, Mapper>`, the beans by name, and narrows it
+internally — Spring's autowiring will not match `Mapper<?, ?>` against parametric beans, which is why this side differs
+from Quarkus's `@Any Instance<Mapper<?, ?>>`. Exposes the registry as `@Bean @ConditionalOnMissingBean`, guarded by
 `@ConditionalOnClass(Telescope.class)`. `TelescopeProperties` is `@ConfigurationProperties(prefix = "telescope")` with
 `failFast` on a nested `Registry` type, so the resolved key is the same `telescope.registry.fail-fast`.
 `telescope.default-write-strategy` is read through `WriteStrategyConverter`, a `@ConfigurationPropertiesBinding`
@@ -667,48 +664,31 @@ REST takes the mapper of the closest exception type whatever its priority, so th
 tests of it run in the starter's `testWithJpa` suite, since the main suite holds telescope-jpa's providers inactive by
 running without the persistence API.
 
-**Field beans, both starters (ADR-0027).** For every `@Bridge` field whose rows call a service, its own or through a
-mapper it converts through, each starter registers one singleton bean of the field's declared generic type, named after
-the field as its class writes it (`OrderMappers.EDITS`), holding the field's mapper bound to the container's one bean of
-each service. The fields come from `BridgeRegistry.serviceFields`, the generated providers `ServiceLoader` lists, and
-the value from `BridgeProvider.field()`, so nothing is scanned or read reflectively. Spring registers the definitions in
-`TelescopeBridgeFields`, a static `BeanDefinitionRegistryPostProcessor` reading the bean class loader; Quarkus registers
-a synthetic bean per field of a class in the application's index in the deployment's `fieldBeans` step, created at
-startup by `TelescopeFieldCreator`, the ArC `BeanCreator` each is configured with and handed the bean's name as a
-parameter, through `Arc.container()`, and keeps the service beans from removal. No bean of a service, two with none
-primary, and two fields of one name fail startup in `EndpointMappers`' words. A `Mapper` field bean joins the registry;
-a mapped body whose pair a `ForwardMapper` or `EditMapper` field with services declares converts through its bean's
-`forward`, and a mapper the lookup finds still unbound fails startup naming the method and the row. A generated
-`@TelescopeMapper` bean whose bridge takes services converts through the field's bean, injected optionally (Spring
-`@Autowired(required = false)`, a CDI `Instance` resolved once in a `@PostConstruct` callback), and through the bridge's
-refusing form where there is none. Whether the bridge takes services is read from the bridge as `BridgeProcessor` wrote
-it, so `TelescopeMapperProcessor` waits a round for a field's bridge, until the final one.
-
-**Generated beans, both starters.** `@TelescopeMapper` and `@TelescopeTransformer` are core annotations on interfaces
-that extend core's `inject` contracts. `TelescopeMapperProcessor` in `:codegen` emits one `<Interface>Impl` per
-interface, a Spring `@Component` or an `@ApplicationScoped` CDI bean. The telescope starter on the classpath of the
-declaring module decides first, found by a class only it has: `spring.TelescopeAutoConfiguration` gives Spring and
-`quarkus.TelescopeProducer` gives CDI, whatever container annotations arrive beside it. Both starters are refused until
-`-Atelescope.beans=spring` or `-Atelescope.beans=cdi` chooses. With neither starter the bare annotation decides:
-`org.springframework.stereotype.Component` gives Spring, also when `jakarta.enterprise.context.ApplicationScoped` is
-beside it, and the CDI annotation alone gives CDI. With neither annotation it refuses on the interface. The option
-overrides every case, and is refused when it names a model whose annotation is absent. The types live in core because
-none of them imports a container, only the generated class does, and the processor sits in `:codegen` like every other
-codegen annotation's. A mapper calls the source's generated `@Bridge` when one exists and no `translate` override
-replaces it, and otherwise builds a core `Mapper` at construction. A transformer caches its `path()` and `transform()`
-once. Transformers registered from configuration come from `TelescopeCustomizer<P>` beans keyed by the projection type,
-never by bean name, and the list is fixed once the bean is constructed: Spring streams them in `@Order` order through an
-`ObjectProvider`, and the CDI bean takes them as ArC's `@All List`, highest `@Priority` first, so a CDI projection needs
-`io.quarkus.arc.All` on the classpath and is refused by name without it. The bean name becomes `@Component("name")` or
-`@Named("name")`. These beans are deliberately not in either `TelescopeMapperRegistry`: a projection is not a `Mapper`.
-
-The CDI form differs from the Spring one only where a client proxy makes it: ArC builds the proxy of a normal-scoped
-bean as a subclass, through the no-argument constructor, so every field initializer runs once more for the proxy. The
-CDI class is therefore not `final`, builds its state in the `@Inject` constructor and carries a `protected` no-argument
-constructor that builds nothing, and a transformer, which has nothing to inject, caches its path in a `@PostConstruct`
-callback the container calls on the bean instance only. ArC discovers the generated class through its bean-defining
-`@ApplicationScoped` in the application's own index; the starter's pre-built `META-INF/jandex.idx` covers only the
-starter's classes and plays no part in it.
+**Field beans, both starters (ADR-0027).** For every `@Bridge` field, a `Telescope.merge` field included, each starter
+registers one singleton bean of the field's declared generic type. The fields come from `BridgeRegistry.fields`, the
+generated providers `ServiceLoader` lists, every field but a private one, which no provider reads, and the value from
+`BridgeProvider.field()`, so nothing is scanned or read reflectively. `BridgeRegistry.beanNames` names each bean after
+the field as its class writes it (`OrderMappers.EDITS`) where no other field of the application gives that name, and by
+its class's binary name (`shop.OrderMappers.EDITS`) where one does, so two classes of one simple name never fail
+startup. A field whose rows call a service, its own or through a mapper it converts through, holds the field's mapper
+bound to the container's one bean of each service and is built at startup; any other field's bean is the field's own
+value, built only when something uses it, a `Mapper` field's when the registry is. Spring registers the definitions in
+`TelescopeBridgeFields`, a static `BeanDefinitionRegistryPostProcessor` reading the bean class loader: each calls the
+static factory `field(String, ConfigurableListableBeanFactory)` or, with services,
+`bound(String, String, ConfigurableListableBeanFactory)`, handed the field's binary name as a string and never a class
+literal, so Spring AOT writes code for it whatever the access of the field's class, the binary name is always an alias,
+and the registrar, a `BeanRegistrationAotProcessor`, is left out of the AOT-processed context. Quarkus registers a
+synthetic bean per field of a class in the application's index in the deployment's `fieldBeans` step, `@Named` by the
+same rule over the indexed fields, built by `TelescopeFieldCreator`, the ArC `BeanCreator` each is configured with and
+handed the field's class, its name and the bean's, which finds the provider through `BridgeRegistry.field` and the
+loader of the field's class, whichever thread builds it; the ones with services are built at startup, and the service
+beans are kept from removal. No bean of a service, and two with none primary, fail startup in `EndpointMappers`' words.
+A field's bean is an ordinary bean of its type: a bean of the same type the application declares stands beside it, so an
+unqualified injection point is the container's own ambiguity error and the field's name picks it, and a `Mapper` field
+bean joins the registry, whose refusal of two `Mapper` beans for one pair names both beans and says a field's is one
+already. A mapped body whose pair a field declares converts through its bean; two fields for one pair, which only
+separate compilations declare, are refused where a body maps the pair, naming both; and a mapper the lookup finds still
+unbound fails startup naming the method and the row.
 
 **Spring only: mapped responses (ADR-0020).** Package `io.github.eschizoid.telescope.spring.web`. The five composed
 annotations (`@TelescopeGetMapping` …) are meta-annotated with `@RequestMapping(method = ...)` and `@TelescopeResponse`;
@@ -728,27 +708,28 @@ behind a class condition.
 
 **Not here:** no `@EnableTelescope`. The registries wrap whichever `Mapper` shape the user brings — reflective or
 codegen-generated. The registries are covered by unit tests, the Spring registry also through
-`ApplicationContextRunner`, the Quarkus producer by a `@QuarkusComponentTest` in an ArC container, and the generated
-Spring beans by the in-memory `ProcessorHarness` plus `ApplicationContextRunner`, and the generated CDI beans by
-`ProcessorHarness` plus `@QuarkusComponentTest`. Mapped responses are covered by `MockMvc` over a
-`WebApplicationContextRunner`, and by the starter's only `@SpringBootTest` classes, under `spring/web/it`, which call a
-real server and read springdoc's `/v3/api-docs`. Two tasks in `check` start the web auto-configuration from a named
-application module (`src/moduleSmoke`) with the starter jar and every dependency on the module path: `moduleSmokeRun`
-without Spring Data and springdoc, and `moduleSmokeFullRun` with both, which loads the springdoc configuration and
-serves a `Page`. Both register the configuration classes the jar's auto-configuration imports list, read through Spring
-Boot's `ImportCandidates`. They are what catch a `@Bean` method or a configuration class Spring cannot reach because the
-package is exported but not opened. Keep the configuration classes, their constructors, their nested `@Configuration`
-classes and their bean methods public. The Quarkus REST bodies are covered by `QuarkusExtensionTest` applications in
-`:telescope-quarkus-tests`, a module that applies the Quarkus application plugin because the harness boots from the
-application model it writes: one per return shape and request form, one per lookup route, and one per refusal. SmallRye
-OpenAPI is on that module's class path, so each of them builds its document too, and two read `/q/openapi`; the demo
-application has no OpenAPI, so its tests cover an application without it. Hibernate ORM over H2 is on it too, so
-`ReferenceFieldBeanTest` can bind an edit mapper that makes a reference to the ORM extension's `EntityManager`; an
-application with no entity leaves it inactive. Their execution data counts toward the runtime and the deployment
-module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the annotated endpoints, and `OrderApiIT` makes the
-same calls on the native executable in the native-image workflow, including the shipping label, whose `@Bridge` field
-sits in the demo's `shop.warehouse` package, outside the telescope packages an image initializes at build time, so its
-recipient is filled only when ServiceLoader finds the generated bridge's provider in the image.
+`ApplicationContextRunner`, and the Quarkus producer by a `@QuarkusComponentTest` in an ArC container. The field beans
+are covered on Spring by a model compiled with the in-memory `ProcessorHarness` into a loader of its own and run under
+`ApplicationContextRunner`, and on Quarkus by `QuarkusExtensionTest` applications. Mapped responses are covered by
+`MockMvc` over a `WebApplicationContextRunner`, and by the starter's only `@SpringBootTest` classes, under
+`spring/web/it`, which call a real server and read springdoc's `/v3/api-docs`. Two tasks in `check` start the web
+auto-configuration from a named application module (`src/moduleSmoke`) with the starter jar and every dependency on the
+module path: `moduleSmokeRun` without Spring Data and springdoc, and `moduleSmokeFullRun` with both, which loads the
+springdoc configuration and serves a `Page`. Both register the configuration classes the jar's auto-configuration
+imports list, read through Spring Boot's `ImportCandidates`. They are what catch a `@Bean` method or a configuration
+class Spring cannot reach because the package is exported but not opened. Keep the configuration classes, their
+constructors, their nested `@Configuration` classes and their bean methods public. The Quarkus REST bodies are covered
+by `QuarkusExtensionTest` applications in `:telescope-quarkus-tests`, a module that applies the Quarkus application
+plugin because the harness boots from the application model it writes: one per return shape and request form, one per
+lookup route, and one per refusal. SmallRye OpenAPI is on that module's class path, so each of them builds its document
+too, and two read `/q/openapi`; the demo application has no OpenAPI, so its tests cover an application without it.
+Hibernate ORM over H2 is on it too, so `ReferenceFieldBeanTest` can bind an edit mapper that makes a reference to the
+ORM extension's `EntityManager`; an application with no entity leaves it inactive. Their execution data counts toward
+the runtime and the deployment module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the annotated
+endpoints, and `OrderApiIT` makes the same calls on the native executable in the native-image workflow, including the
+shipping label, whose `@Bridge` field sits in the demo's `shop.warehouse` package, outside the telescope packages an
+image initializes at build time, so its recipient is filled only when ServiceLoader finds the generated bridge's
+provider in the image.
 
 ---
 
@@ -1061,10 +1042,9 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     Spring starter's lookup, shared as `EndpointMappers`. `telescope-quarkus` becomes an extension whose deployment
     artifact resolves the shapes at build time and registers the wire types for reflection; mappers are resolved at
     startup. In every application the extension also registers telescope's `ServiceLoader` providers and the method
-    references `@Bridge` rows and generated beans decode, so a native image runs the generated bridges. With SmallRye
-    OpenAPI, a generated resource class per mapped method and a second scan through SmallRye's public builder document
-    each body as its wire type. Amended: a same-name fallback that pairs no property is refused at startup, as on
-    Spring.
+    references `@Bridge` rows decode, so a native image runs the generated bridges. With SmallRye OpenAPI, a generated
+    resource class per mapped method and a second scan through SmallRye's public builder document each body as its wire
+    type. Amended: a same-name fallback that pairs no property is refused at startup, as on Spring.
 26. **0026 — A mapper whose direction is the edit's.** (Accepted, shipped.) `Telescope.edits(P.class, E.class, rows...)`
     builds an `EditMapper<P, E>` from what an edit sends to what it writes into, with `forward`, `into`, `patch` and
     `patchInto` and no `backward`, so `compute` and `constant` run on the way into an entity and a PATCH needs no
@@ -1078,21 +1058,24 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     written as `EntityManager.getReference`, the `EntityManager` a service the mapper needs, with no row and no query;
     and a version the source sends is compared with the held entity's before anything is written, a stale one refused
     with `StaleEditException`, which both starters answer with 409.
-27. **0027 — Rows that call an injected service.** (Accepted, shipped.) `service(Catalog::price)` marks a row's function
-    as a call on a service bean, the class the function takes first:
+27. **0027 — Rows that call an injected service.** (Accepted, shipped; amended 2026-12-04.) `service(Catalog::price)`
+    marks a row's function as a call on a service bean, the class the function takes first:
     `compute(OrderLine::getUnitPrice, service(Catalog::price))`, also for `compute`'s supplier, `when`'s predicate,
     `toOrElseGet` and `toOneWay`; `constant`, `via` and two-way conversions take none, and a mapper a `via` row names,
     or an element pair converts through, brings its services along. Unlike a literal-free overload, the wrapper leaves
     every row written before it resolving as it did, and unlike a class literal it repeats no class. The field stays
-    `static final`. Both starters register each `@Bridge` field whose rows call services as a bean of the field's own
-    generic type (`EditMapper<OrderChanges, Order>`), bound to the container's beans once at startup, named after the
-    field for a qualifier, with no bean or two beans for a service refused naming the row in `EndpointMappers`' words; a
-    handler injects it like a repository and never calls `with`. A `Mapper` field bean joins `TelescopeMapperRegistry`,
-    which stays keyed by pair, and a mapped body whose pair a `ForwardMapper` or `EditMapper` field with services
-    declares converts through its bean. `with(services...)` returns a bound copy for code with no container and for
-    tests, and a call on an unbound mapper is refused naming the field, the row and the mapper the row is in, before
-    anything is written. The generated bridge takes the services as arguments and calls them directly, so a native image
-    needs nothing beyond the container's bean lookup.
+    `static final`. Both starters register every `@Bridge` field as a bean of the field's own generic type
+    (`EditMapper<OrderChanges, Order>`), named after the field, or by its class's binary name where two fields share the
+    simple one; a field whose rows call a service is bound to the container's beans once at startup, with no bean or two
+    beans for a service refused naming the row in `EndpointMappers`' words, and any other field's bean is the field's
+    own value. A handler injects the bean like a repository and never calls `with`. A `Mapper` field bean joins
+    `TelescopeMapperRegistry`, which stays keyed by pair, and a mapped body whose pair a field declares converts through
+    its bean. `with(services...)` returns a bound copy for code with no container and for tests, and a call on an
+    unbound mapper is refused naming the field, the row and the mapper the row is in, before anything is written. The
+    generated bridge takes the services as arguments and calls them directly, so a native image needs nothing beyond the
+    container's bean lookup. The amendment makes every field a bean and removes the `@TelescopeMapper` and
+    `@TelescopeTransformer` interface beans, the `inject` contracts and the `using` attribute of the mapped-body
+    annotations.
 
 When making a load-bearing design choice that future-you might want to re-litigate, add a numbered ADR rather than
 burying the rationale in a code comment.

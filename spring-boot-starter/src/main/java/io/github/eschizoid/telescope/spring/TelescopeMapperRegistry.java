@@ -2,7 +2,9 @@ package io.github.eschizoid.telescope.spring;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -56,23 +58,43 @@ public class TelescopeMapperRegistry {
   private final boolean failFast;
 
   public TelescopeMapperRegistry(final Collection<Mapper<?, ?>> mappers, final boolean failFast) {
+    this(List.copyOf(mappers), Collections.nCopies(mappers.size(), null), failFast);
+  }
+
+  /**
+   * As {@link #TelescopeMapperRegistry(Collection, boolean)}, with {@code names} holding the bean
+   * name of the mapper at the same place in {@code mappers}, or null, for the refusal of two
+   * mappers of one pair to name both.
+   */
+  TelescopeMapperRegistry(final List<Mapper<?, ?>> mappers, final List<String> names, final boolean failFast) {
     this.failFast = failFast;
     final var index = new HashMap<TypePair, Mapper<?, ?>>(mappers.size() * 2);
-    for (final var mapper : mappers) {
+    final var named = new HashMap<TypePair, String>(mappers.size() * 2);
+    for (var i = 0; i < mappers.size(); i++) {
+      final var mapper = mappers.get(i);
       final var key = new TypePair(mapper.sourceClass(), mapper.targetClass());
       final var prior = index.put(key, mapper);
+      final var priorName = named.put(key, names.get(i));
       if (prior != null) throw new IllegalStateException(
         "Duplicate Mapper for type pair " +
           mapper.sourceClass().getName() +
           " -> " +
           mapper.targetClass().getName() +
+          beans(priorName, names.get(i)) +
           ". The registry holds one Mapper per type pair and collects every default-candidate Mapper bean, qualified or" +
           " not, so a @Qualifier does not keep the second one out. Keep one Mapper bean for the pair, and declare the" +
           " other with @Bean(defaultCandidate = false) and inject it by its qualifier, wrap it in a type of your own, or" +
-          " build it where it is used."
+          " build it where it is used." +
+          " A @Bridge field's mapper is a bean of its own, named after the field, so a bean of your own that" +
+          " returns the field is a second Mapper for the pair: remove it and inject the field's bean."
       );
     }
     this.mappers = Map.copyOf(index);
+  }
+
+  /** The beans the refusal of two mappers of one pair names, where their names are known. */
+  private static String beans(final String first, final String second) {
+    return first == null || second == null ? "" : ", the beans " + first + " and " + second;
   }
 
   /**

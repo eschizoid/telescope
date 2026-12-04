@@ -183,7 +183,9 @@ class OrderDeskTest {
   }
 
   @Test
-  @DisplayName("an untyped partner payload binds to a record and converts its text to the request's types")
+  @DisplayName(
+    "an untyped partner payload binds to a record, converts its text to the request's types and cleans each SKU"
+  )
   void anUntypedPayloadImports() {
     final Map<String, Object> payload = Map.of(
       "customerEmail",
@@ -193,7 +195,7 @@ class OrderDeskTest {
       "giftWrap",
       "true",
       "lines",
-      List.of(Map.of("sku", "CAP-03", "quantity", "4"))
+      List.of(Map.of("sku", " cap-03 ", "quantity", "4"))
     );
     final var command = RequestMappers.IMPORT.forward(ImportedOrderFromMap.fromMap(payload));
     assertThat(command.delivery()).isEqualTo(Delivery.EXPRESS);

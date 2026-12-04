@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.spring;
 
-import io.github.eschizoid.telescope.annotations.TelescopeMapper;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -17,8 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  *
  * <p>None of these properties are required — defaults match the behaviour you'd get from importing
  * telescope directly. {@code telescope.default-write-strategy} is reserved for a future bean
- * construction shortcut. The Spring {@link TelescopeMapper} annotation delegates to an existing
- * generated {@code @Bridge} and does not use it; mappers built explicitly via {@link
+ * construction shortcut; mappers built explicitly via {@link
  * io.github.eschizoid.telescope.Telescope#mapper Telescope.mapper(...)} use their own {@code
  * writeBeans(...)} / {@code writeBean(...)} rows.
  */
@@ -30,8 +28,8 @@ public class TelescopeProperties {
 
   /**
    * Reserved default {@link WriteStrategy} for a future bean construction shortcut. Currently no
-   * auto-configuration path consumes this setting, including {@link TelescopeMapper}, which
-   * delegates to a generated bridge. {@code ADDERS} is refused at startup, with the reason.
+   * auto-configuration path consumes this setting. {@code ADDERS} is refused at startup, with the
+   * reason.
    */
   private WriteStrategy defaultWriteStrategy;
 

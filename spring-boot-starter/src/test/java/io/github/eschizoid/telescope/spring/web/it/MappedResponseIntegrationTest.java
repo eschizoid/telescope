@@ -2,26 +2,33 @@ package io.github.eschizoid.telescope.spring.web.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
 import io.github.eschizoid.telescope.spring.web.TelescopePostMapping;
 import io.github.eschizoid.telescope.spring.web.fixtures.Account;
 import io.github.eschizoid.telescope.spring.web.fixtures.AccountView;
+import io.github.eschizoid.telescope.spring.web.fixtures.Ledger;
+import io.github.eschizoid.telescope.spring.web.fixtures.Unrelated;
 import io.github.eschizoid.telescope.spring.web.fixtures.User;
 import io.github.eschizoid.telescope.spring.web.fixtures.UserDto;
-import io.github.eschizoid.telescope.spring.web.fixtures.plain.PlainUserDtoProjection;
-import io.github.eschizoid.telescope.spring.web.fixtures.upper.UpperUserDtoProjection;
+import io.github.eschizoid.telescope.spring.web.fixtures.bridged.LedgerMappers;
+import io.github.eschizoid.telescope.spring.web.fixtures.plain.PlainUserDtoMappers;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.ResolvableType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,26 +48,21 @@ class MappedResponseIntegrationTest {
 
   @SpringBootConfiguration
   @EnableAutoConfiguration
-  @ComponentScan(basePackageClasses = { PlainUserDtoProjection.class, UpperUserDtoProjection.class })
+  @ComponentScan(basePackageClasses = PlainUserDtoMappers.class)
   @Import(UserController.class)
   static class App {}
 
   @RestController
   static class UserController {
 
-    @TelescopeGetMapping(value = "/users/{id}", using = PlainUserDtoProjection.class)
+    @TelescopeGetMapping(value = "/users/{id}", to = UserDto.class)
     User user(@PathVariable final String id) {
       return "1".equals(id) ? ADA : BEA;
     }
 
-    @TelescopeGetMapping(value = "/users", using = PlainUserDtoProjection.class)
+    @TelescopeGetMapping(value = "/users", to = UserDto.class)
     List<User> users() {
       return List.of(ADA, BEA);
-    }
-
-    @TelescopeGetMapping(value = "/users/{id}/upper", using = UpperUserDtoProjection.class)
-    User upper(@PathVariable final String id) {
-      return ADA;
     }
 
     @TelescopeGetMapping(value = "/accounts/{id}", to = AccountView.class)
@@ -68,7 +70,7 @@ class MappedResponseIntegrationTest {
       return Optional.of(new Account(id, "Ada", "secret-hash"));
     }
 
-    @TelescopePostMapping(value = "/users", using = PlainUserDtoProjection.class)
+    @TelescopePostMapping(value = "/users", to = UserDto.class)
     ResponseEntity<User> create() {
       return ResponseEntity.status(HttpStatus.CREATED).header("X-Trace", "abc").body(BEA);
     }
@@ -76,6 +78,9 @@ class MappedResponseIntegrationTest {
 
   @LocalServerPort
   private int port;
+
+  @Autowired
+  private ApplicationContext context;
 
   private RestClient client() {
     return RestClient.create("http://localhost:" + port);
@@ -95,8 +100,11 @@ class MappedResponseIntegrationTest {
   }
 
   @Test
-  void usingPicksTheProjectionOverHttp() {
-    assertThat(client().get().uri("/users/1/upper").retrieve().body(UserDto.class)).isEqualTo(new UserDto("1", "ADA"));
+  @DisplayName("a @Bridge field on the class path is a bean of its own type, named after it, holding the field's value")
+  void bridgeFieldIsABean() {
+    final var type = ResolvableType.forClassWithGenerics(ForwardMapper.class, Ledger.class, Unrelated.class);
+    assertThat(context.getBeanProvider(type).getObject()).isSameAs(LedgerMappers.UNRELATED);
+    assertThat(context.getBean("LedgerMappers.UNRELATED")).isSameAs(LedgerMappers.UNRELATED);
   }
 
   // Read as a map: the unmapped body would carry passwordHash, which a typed read of AccountView
