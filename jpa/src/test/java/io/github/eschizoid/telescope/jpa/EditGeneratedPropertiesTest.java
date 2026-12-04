@@ -137,7 +137,7 @@ class EditGeneratedPropertiesTest {
           assertEquals("rioja", held.getWine(), name);
           assertEquals(1L, held.getVersion(), name + ": the provider's increment of the version the client sent");
           assertEquals(0L, added.getVersion(), name + ": the provider's first version, not the client's 55");
-          assertEquals(0, barrel.getVersion(), name + ": the barrel's own fields did not change");
+          assertEquals(1, barrel.getVersion(), name + ": a flask was added, which moves the barrel's version on");
           return null;
         });
       }

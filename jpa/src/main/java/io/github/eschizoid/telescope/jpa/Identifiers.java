@@ -226,6 +226,11 @@ final class Identifiers {
     return VERSIONS.get(type).contains(property);
   }
 
+  /** Whether {@code type} declares a {@link Version}, in the class or a superclass. */
+  static boolean versioned(final Class<?> type) {
+    return !VERSIONS.get(type).isEmpty();
+  }
+
   private static boolean generatedValue(final AnnotatedElement member) {
     return member.isAnnotationPresent(Version.class) || (identifies(member) && generates(member));
   }

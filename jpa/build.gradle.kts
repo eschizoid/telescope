@@ -122,6 +122,9 @@ dependencies {
     // The Jakarta Persistence API alone, and only at compile time: an application with JPA brings
     // it, and one without it gets a module whose providers stay inactive.
     compileOnly(libs.jakartaPersistenceApi)
+    // Hibernate's session increments the version of an entity whose mappedBy collection an edit
+    // changed; the one class naming it is linked only where Hibernate is on the class path.
+    compileOnly(libs.hibernateCore)
 
     testImplementation(platform(libs.junitBom))
     testImplementation(libs.junitJupiter)

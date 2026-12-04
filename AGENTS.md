@@ -516,10 +516,11 @@ with Lombok loaded from a processor path.
 
 ## Module: `:jpa` (telescope-jpa)
 
-The entity end of the mapping layer, written against the Jakarta Persistence API alone (`compileOnly`,
-`requires static transitive jakarta.persistence`) with no provider at compile time. It exports one package, `edits`,
-holding `StaleEditException`, an `OptimisticLockException` an edit made against a stale `@Version` is refused with, and
-registers two providers through `ServiceLoader`, each inactive where what it consults is absent:
+The entity end of the mapping layer, written against the Jakarta Persistence API (`compileOnly`,
+`requires static transitive jakarta.persistence`), with Hibernate at compile time for `HibernateVersions` alone
+(`requires static org.hibernate.orm.core`), a class linked only where Hibernate is present. It exports one package,
+`edits`, holding `StaleEditException`, an `OptimisticLockException` an edit made against a stale `@Version` is refused
+with, and registers two providers through `ServiceLoader`, each inactive where what it consults is absent:
 
 | Class              | Core SPI               | Role                                                                                                                                                                                                                                                                                                                                 |
 | ------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -541,9 +542,13 @@ needs, bound as ADR-0027 binds every service, and `Policy.manages` refuses one w
 entity when it is bound. A back-reference sent by identifier, a primitive identifier and a source naming no entity are
 refused by name. `Policy.version` answers a `@Version`, which an edit compares with the version its source sends before
 anything is written, and `Policy.staleVersion` refuses a mismatch with a `StaleEditException` naming the entity by the
-identifier `Policy.identifier` reads. Because both paths copy and write through `ContainerCopy`, the runtime mapper and
-every generated bridge take the policy alike. Three test tasks run in `check`: `test`, `imageTest` (the `imagecode`
-property set, so the proxy accessors run as `MhAccessors` closures), and `testWithoutTheModule`, which runs
+identifier `Policy.identifier` reads. A write that changes a `mappedBy` collection of a versioned entity, its members or
+an element written in place, has the owner incremented once (`InverseVersions`), at the end of the next flush, through
+`LockModeType.PESSIMISTIC_FORCE_INCREMENT` on the Hibernate session holding the collection, since the provider
+increments it only for a collection the owner maps; `HibernateVersions` is the module's one class linking Hibernate,
+loaded only where it is present. Because both paths copy and write through `ContainerCopy`, the runtime mapper and every
+generated bridge take the policy alike. Three test tasks run in `check`: `test`, `imageTest` (the `imagecode` property
+set, so the proxy accessors run as `MhAccessors` closures), and `testWithoutTheModule`, which runs
 `WithoutTheModuleTest` with the module's classes and resources off the class path, so the same Hibernate statistics
 count what a mapping costs with no policy registered.
 
@@ -626,8 +631,14 @@ body's mapper through `EndpointMappers` and failing the application with the met
 forward mapping a pair falls back to pairs no property. A `@TelescopeResponse` method or a request body the build found
 with no mapping resolved answers 500 naming the method, never writing the unmapped value or binding the body to the
 parameter's type unmapped, and bodies not yet handed over when the startup event fires fail startup naming both
-services. The runtime classes live in the unexported `quarkus.rest.runtime` package; they compile against Quarkus REST
-and Hibernate Validator, whose jars carry no module name, by reading the unnamed module.
+services. With transactions present, the deployment adds the `MappedInTransaction` binding to every resource class
+routing a mapped method, and `MappingInsideTransaction`, at `PLATFORM_BEFORE + 300` inside Narayana's
+`PLATFORM_BEFORE + 200`, flushes the persistence contexts while the transaction is active (`EntityManagerFlush`,
+registered only with Hibernate ORM), maps the value of the method the request is handled by, and leaves it as a request
+property `TelescopeResponseFilter` writes only for the same instance; a `Uni` or `CompletionStage` value is mapped on
+arrival, before Narayana ends the transaction, which Quarkus propagates to that thread. The runtime classes live in the
+unexported `quarkus.rest.runtime` package; they compile against Quarkus REST and Hibernate Validator, whose jars carry
+no module name, by reading the unnamed module.
 
 With `quarkus-smallrye-openapi` present, `TelescopeOpenApiProcessor` documents the mapped bodies with their wire types.
 `WireResources` generates, in memory, one resource class per mapped method whose method carries `@APIResponse` and
@@ -697,10 +708,17 @@ mapping and `ResponseShape` at startup and fails startup with the method named; 
 `BeanPostProcessor` that wraps the adapter's `RequestResponseBodyMethodProcessor`, `ResponseEntityReturnValueHandler`
 and `HttpEntityMethodProcessor` so the value is mapped, and the declared type swapped through `MappedReturnType`, before
 a converter is chosen; and, with springdoc present, `TelescopeOpenApiCustomizer`, a global customizer that documents the
-response type in every document. The handler's Java return value is never changed. Request bodies are the same feature
-in the other direction (ADR-0021): `@TelescopeRequestBody` on a parameter, or a `TelescopeRequest<S, T>` parameter;
-`TelescopeRequests` resolves each at startup, and `TelescopeRequestBodyResolver`, placed first among the adapter's
-argument resolvers, reads the body through Spring's `RequestResponseBodyMethodProcessor` as the wire type
+response type in every document. The handler's Java return value is never changed. With spring-tx present,
+`TransactionalResponses`, a post-processor with no order, adds `MappingInsideTransaction` to a controller's proxy at the
+position right after its innermost `TransactionInterceptor`, never by advisor order, which ties at Boot's
+`LOWEST_PRECEDENCE`; it flushes through the transaction's status unless read-only or marked for rollback, maps the
+handler's value while the persistence context is open, and leaves the mapped value as a request attribute that
+`MappingReturnValueHandler` writes only for the same instance. Once every singleton exists it advises a proxy handed out
+early, and logs at `WARNING` each mapped handler declaring a transaction it could not advise, passing over a scoped
+proxy, whose targets it advises as they are created, and a lazy controller not created yet. Request bodies are the same
+feature in the other direction (ADR-0021): `@TelescopeRequestBody` on a parameter, or a `TelescopeRequest<S, T>`
+parameter; `TelescopeRequests` resolves each at startup, and `TelescopeRequestBodyResolver`, placed first among the
+adapter's argument resolvers, reads the body through Spring's `RequestResponseBodyMethodProcessor` as the wire type
 (`WireParameter`, which carries a synthesized `@RequestBody` and the parameter's own `@Valid`) before mapping it. Both
 directions find their mapper through `MapperLookup`. Spring MVC, Spring Data and springdoc are `compileOnly`, each
 behind a class condition.
@@ -995,15 +1013,16 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     mappers it is given and which the Spring Boot starter installs; a streaming `JsonBinder` over `jackson-core`; and
     `@FromJson`, whose processor in telescope-codegen writes a reflection-free binder that reads through the runtime
     binder's own `JsonReads`. Amended: the Quarkus extension installs the module on Quarkus 4, which ships Jackson 3.
-17. **0017 — `telescope-jpa`.** (Accepted, amended 2026-11-12, 2026-11-19 and 2026-11-26; decisions 1, 3 and 4 shipped.)
-    Persistence-aware container copies through a `ContainerCopy` SPI (an unloaded lazy collection is shared, not
-    loaded), proxy unwrapping moved out of core into a `ProxyResolver`, and starters that carry the module, inactive
+17. **0017 — `telescope-jpa`.** (Accepted, amended 2026-11-12, 2026-11-19, 2026-11-26 and 2026-12-04; decisions 1, 3 and
+    4 shipped.) Persistence-aware container copies through a `ContainerCopy` SPI (an unloaded lazy collection is shared,
+    not loaded), proxy unwrapping moved out of core into a `ProxyResolver`, and starters that carry the module, inactive
     without `jakarta.persistence`, all against the Jakarta Persistence API. The first amendment drops decision 2
     (leaving an unloaded held collection alone on `into`) and keeps `patch` pure: in-place updates are `into`'s alone.
     The second merges a managed collection by `@Id` on `into` and `patchInto`, on both paths, wherever the elements
     convert through a conversion that can write in place. The third answers `mappedBy` as the back-reference through
     `Policy.backReference`, taken by a generated bridge only where the runtime takes it, and clears it on an element a
-    write takes out. The `share(src, tgt)` row is not built.
+    write takes out. The fourth increments the owner's version once when a write changes a `mappedBy` collection, at the
+    end of the next flush. The `share(src, tgt)` row is not built.
 18. **0018 — Generated mapper parity with MapStruct.** (Accepted, shipped.) Closes the gaps on the `@Bridge` path in
     order: cycle guard, enum to enum, conversion on a renamed field, values computed from the source, nested paths,
     update in place. Each step is decided in the shared spec and held to both paths by `CrossPathCorpusTest`.
@@ -1016,7 +1035,8 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
 20. **0020 — Mapped Spring MVC responses.** (Accepted, shipped.) `@TelescopeGetMapping` and its siblings: the handler
     declares the type it returns and the annotation names the response type; the value is mapped where Spring MVC writes
     the body, never in the Java call. Resolved at startup; a fixed set of return shapes. Amended: a pair whose same-name
-    fallback pairs no property is refused at startup, on both starters.
+    fallback pairs no property is refused at startup, on both starters; a handler whose transaction a proxy applies has
+    its value mapped inside the transaction, after a flush.
 21. **0021 — Mapped Spring MVC request bodies.** (Accepted, shipped.) `@TelescopeRequestBody(from = Wire.class)` or a
     `TelescopeRequest<S, T>` parameter: the body is read and validated as the wire type by Spring's own `@RequestBody`
     processor, then mapped before the handler runs.
@@ -1044,7 +1064,8 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     startup. In every application the extension also registers telescope's `ServiceLoader` providers and the method
     references `@Bridge` rows decode, so a native image runs the generated bridges. With SmallRye OpenAPI, a generated
     resource class per mapped method and a second scan through SmallRye's public builder document each body as its wire
-    type. Amended: a same-name fallback that pairs no property is refused at startup, as on Spring.
+    type. Amended: a same-name fallback that pairs no property is refused at startup, as on Spring; a method in a
+    transaction has its response mapped inside it by an interceptor, after a flush.
 26. **0026 — A mapper whose direction is the edit's.** (Accepted, shipped.) `Telescope.edits(P.class, E.class, rows...)`
     builds an `EditMapper<P, E>` from what an edit sends to what it writes into, with `forward`, `into`, `patch` and
     `patchInto` and no `backward`, so `compute` and `constant` run on the way into an entity and a PATCH needs no

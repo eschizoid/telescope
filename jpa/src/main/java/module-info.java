@@ -1,6 +1,8 @@
 /**
  * telescope-jpa: mapping JPA entities without loading what the mapping does not read. Written
- * against the Jakarta Persistence API alone, so it serves any provider that implements it.
+ * against the Jakarta Persistence API, so it serves any provider that implements it; the version
+ * increment of a {@code mappedBy} collection alone is made through Hibernate, in one class linked
+ * only where Hibernate is present.
  *
  * <p>The module exports one package, {@code edits}, holding the exception it refuses an edit made
  * against a stale version with, for a handler to catch. It registers two providers with {@code
@@ -17,9 +19,10 @@
  * <p>Both are inactive where what they consult is absent, so the module costs nothing in an
  * application without JPA.
  */
-module io.github.eschizoid.telescope.jpa {
+@SuppressWarnings("requires-automatic") module io.github.eschizoid.telescope.jpa {
   requires io.github.eschizoid.telescope;
   requires static transitive jakarta.persistence;
+  requires static org.hibernate.orm.core;
 
   exports io.github.eschizoid.telescope.jpa.edits;
 

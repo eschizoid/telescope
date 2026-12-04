@@ -205,6 +205,9 @@ dependencies {
     // only in one that uses Hibernate Validator.
     compileOnly("io.quarkus:quarkus-rest")
     compileOnly("io.quarkus:quarkus-hibernate-validator")
+    // A mapped response is mapped inside the transaction of the method returning it, only in an
+    // application that uses transactions.
+    compileOnly("io.quarkus:quarkus-narayana-jta")
     // A stale edit is answered with 409 in an application holding the persistence API, which the
     // exception telescope-jpa refuses one with extends.
     compileOnly(libs.jakartaPersistenceApi)

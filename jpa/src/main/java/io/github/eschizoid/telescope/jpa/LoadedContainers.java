@@ -13,13 +13,15 @@ import java.util.ServiceLoader;
  * into it in place, a new one is added and a held one nothing matches is removed, so a row that did
  * not change is not written. The back-reference of a collection's elements is the property
  * {@code @OneToMany(mappedBy)} names on it, which a write sets to the owner where no adder does and
- * clears on an element it takes out where the owner has no remover. An identifier with a generator
- * and a version are what an edit mapper never writes into an entity it is handed; a version the
- * edit sends is compared with the one that entity holds, and a mismatch refused with a {@code
- * StaleEditException} before anything is written. A many-to-one or an owning one-to-one that
- * cascades no persist is written as a reference to the entity the edit names by identifier, made
- * through {@code EntityManager.getReference}. Every mapper and every generated bridge copies and
- * writes through {@link ContainerCopy}, so the runtime and generated paths take this policy alike.
+ * clears on an element it takes out where the owner has no remover. A write that changes the
+ * members of such a collection increments its owner's version, which the provider does not do for a
+ * collection its elements map. An identifier with a generator and a version are what an edit mapper
+ * never writes into an entity it is handed; a version the edit sends is compared with the one that
+ * entity holds, and a mismatch refused with a {@code StaleEditException} before anything is
+ * written. A many-to-one or an owning one-to-one that cascades no persist is written as a reference
+ * to the entity the edit names by identifier, made through {@code EntityManager.getReference}.
+ * Every mapper and every generated bridge copies and writes through {@link ContainerCopy}, so the
+ * runtime and generated paths take this policy alike.
  *
  * <p>A shared container is the provider's own. Reading it after its session has closed throws, as
  * reading the entity's property would: the policy changes when a collection loads, not whether
@@ -47,7 +49,9 @@ public final class LoadedContainers implements ContainerCopy.Policy {
 
   @Override
   public void refill(final ContainerCopy.Refill refill) {
-    IdMerge.refill(refill);
+    final var tracked = InverseVersions.tracks(refill.owner(), refill.property());
+    final var change = IdMerge.refill(refill, tracked);
+    if (tracked) InverseVersions.changed(refill.owner(), refill.held(), change);
   }
 
   @Override

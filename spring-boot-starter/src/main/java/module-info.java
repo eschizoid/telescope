@@ -14,6 +14,8 @@ module io.github.eschizoid.telescope.spring {
   requires spring.core;
   requires static spring.web;
   requires static spring.webmvc;
+  requires static spring.aop;
+  requires static spring.tx;
   requires static jakarta.servlet;
   requires static spring.data.commons;
   requires static io.github.eschizoid.telescope.jpa;

@@ -2,6 +2,14 @@
 
 **Status:** Accepted · **Date:** 2026-11-19 (amended 2026-11-20, 2026-12-04)
 
+> **Amendment (2026-12-04, inside the transaction).** A resource method that runs in a transaction has its response
+> mapped inside it, by a CDI interceptor the build binds to every resource class routing a mapped method, at a priority
+> inside the one of `@Transactional`: it flushes the persistence contexts while the transaction is active, maps the
+> value, and leaves it for the response filter, which writes it for that same instance. A `Uni` or `CompletionStage`
+> value is mapped when it arrives, before the transaction ends, on a thread Quarkus propagates the transaction to.
+> Mapping in the filter ran after the commit had closed the persistence context, so a response type reading a lazy
+> association failed with the change committed.
+
 > **Amendment (2026-12-04, no projections).** The `@TelescopeMapper` projection beans and the `using` attribute are
 > removed (ADR-0027's amendment). The lookup takes the `Mapper` bean the registry holds for the pair, else the bean of
 > the `@Bridge` field declaring it, else `Telescope.mapperForward`; `to` on `@TelescopeResponse` and `from` on

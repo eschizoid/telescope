@@ -16,6 +16,8 @@ module io.github.eschizoid.telescope.quarkus {
   requires static io.quarkus.core;
   requires static transitive jakarta.ws.rs;
   requires static jakarta.validation;
+  requires static jakarta.transaction;
+  requires static io.smallrye.mutiny;
   requires static io.github.eschizoid.telescope.jpa;
   requires static jakarta.persistence;
   requires static transitive io.github.eschizoid.telescope.jackson;
