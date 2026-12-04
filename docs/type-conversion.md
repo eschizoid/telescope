@@ -30,8 +30,7 @@ written in the direction the edit flows, so a `compute` or a `constant` row runs
 public static final EditMapper<OrderChanges, Order> EDITS = edits(
   OrderChanges.class,
   Order.class,
-  keep(Order::getNumber), // no edit writes these
-  keep(Order::getCustomer)
+  keep(Order::getNumber, Order::getCustomer) // no edit writes these
 );
 
 // The lines of EDITS go through it, found by its pair.
@@ -54,7 +53,8 @@ public static final EditMapper<LineDto, OrderLine> LINE = edits(
 An edit mapper is strict on both sides, as `mapper` is. Every property of `E` that a member can write is filled by a
 row, by the property of its name on `P`, or as the back-reference of an element by the collection write that holds it,
 or `keep(E::x)` says no edit writes it; every property of `P` is read by a row or by the property of its name, or
-`drop(P::x)` leaves it out. A `keep` beside a row writing the same property is refused by name. With `telescope-jpa`, an
+`drop(P::x)` leaves it out. One `keep(E::x, E::y)` or `drop(P::x, P::y)` names several properties of one class, and
+reads as a row of each. A `keep` beside a row writing the same property is refused by name. With `telescope-jpa`, an
 `@Id` with a generator and a `@Version` count as accounted for: no conversion of any pair the mapper writes writes them,
 at any level, into a new `E` or one it is handed, whatever the source sends under their name, so they need no setter. A
 merge by `@Id` matches an element by the identifier the source's element sends under the property's name, and a version
@@ -105,7 +105,8 @@ through: `services()` lists them all, each class once, its own rows' first.
 A mapper whose rows call a service runs only once it is bound. On either starter the container registers each `@Bridge`
 field whose rows call a service as a bean of the field's own type, `EditMapper<OrderChanges, Order>`, bound to the
 application's bean of each service once at startup and named after the field, `OrderMappers.EDITS`; a class takes it by
-constructor injection. Elsewhere `with(services...)` returns a bound copy:
+constructor injection. No bean of a service, or two the container cannot choose between, fails startup naming the field,
+the row and the service. Elsewhere `with(services...)` returns a bound copy:
 
 ```java
 final var edits = OrderMappers.EDITS.with(new Catalog(products)); // in a test
@@ -249,7 +250,7 @@ recursion caches each type pair as it descends, and re-entry returns the in-prog
 | `compute(tgt, supplier)`      | Forward-only supplier-computed value                                                            | `@Mapping(expression = "java(...)")`        |
 | `compute(tgt, Names::full)`   | Forward-only value computed from the whole source                                               | `@Mapping(expression = "java(...)")`        |
 | `compute(tgt, service(C::m))` | Forward-only value a service bean computes from the source, `c.m(source)`                       | a `@Context` parameter or a `uses` mapper   |
-| `drop(src)`                   | Skip the source field; backward fills it with null (references) or the JLS default (primitives) | `@Mapping(ignore = true)`                   |
+| `drop(src)`, `drop(a, b)`     | Skip source fields; backward fills each with null (references), or the JLS default (primitives) | `@Mapping(ignore = true)`                   |
 
 Example — three of those rows together:
 

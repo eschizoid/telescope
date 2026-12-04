@@ -37,11 +37,11 @@ public class Order {
   private String number;
   @ManyToOne(fetch = FetchType.LAZY) private Customer customer;
   private Delivery delivery;
-  private String internalNotes; // stays inside the service
+  private String internalNotes;
   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
   private List<OrderLine> lines = new ArrayList<>();
 
-  public void addLine(OrderLine line) { line.setOrder(this); lines.add(line); } // sets the back-reference
+  public void addLine(OrderLine line) { line.setOrder(this); lines.add(line); }
 }
 
 @Entity @Getter @Setter
@@ -50,108 +50,79 @@ public class OrderLine {
   private String sku;
   private int quantity;
   private BigDecimal unitPrice;
-  private BigDecimal costPrice; // what the shop paid, stays inside the service
   @ManyToOne private Order order;
 }
 
 public record OrderChanges(@NotNull Long version, // the version the client read
-                           Delivery delivery, List<LineDto> lines) {} // a field the client leaves out is null
+                           Delivery delivery, List<LineDto> lines) {}
 
 public record OrderDto(String number, Long version, String customerName, Delivery delivery,
                        List<LineDto> lines, BigDecimal total) {}
-public record LineDto(String sku, int quantity, BigDecimal unitPrice) {} // a line on the wire, both ways
+public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
 ```
 
 Three mapper fields say how those types relate, and the PATCH handler uses them:
 
+<!-- prettier-ignore -->
 ```java
-import static io.github.eschizoid.telescope.Telescope.*; // edits, mapperForward, path
-import static io.github.eschizoid.telescope.mapping.Mapping.*; // every row: to, via, compute, service, drop, keep
+import static io.github.eschizoid.telescope.Telescope.*;
+import static io.github.eschizoid.telescope.mapping.Mapping.*;
 
 public final class OrderMappers {
+  // PATCH: what a client may change on an Order
+  @Bridge public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class,
+      keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
 
-  // A PATCH: how an OrderChanges is written into an Order.
-  @Bridge
-  public static final EditMapper<OrderChanges, Order> EDITS = edits(
-    OrderChanges.class,
-    Order.class,
-    keep(Order::getNumber), // the fields a PATCH may never change
-    keep(Order::getCustomer),
-    keep(Order::getInternalNotes)
-  );
+  // each line the client sends, priced from the Catalog bean
+  @Bridge public static final EditMapper<LineDto, OrderLine> LINE = edits(LineDto.class, OrderLine.class,
+      compute(OrderLine::getUnitPrice, service(Catalog::price)),
+      drop(LineDto::unitPrice)); // a price the client sends is ignored
 
-  // A line as a PATCH sends it, which EDITS finds by its pair. The price and the cost come from the catalog bean.
-  @Bridge
-  public static final EditMapper<LineDto, OrderLine> LINE = edits(
-    LineDto.class,
-    OrderLine.class,
-    compute(OrderLine::getUnitPrice, service(Catalog::price)), // catalog.price(line)
-    compute(OrderLine::getCostPrice, service(Catalog::cost)),
-    drop(LineDto::unitPrice) // a price the client sends is ignored
-  );
-
-  // The response: what a client sees of an Order. @TelescopePatchMapping(to = OrderDto.class) finds it by its pair.
-  @Bridge
-  public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(
-    Order.class,
-    OrderDto.class,
-    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName),
-    compute(OrderDto::total, Pricing::total) // Pricing.total(order) sums the lines
-  );
+  @Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
+      to(path(Order::getCustomer, Customer::getName), OrderDto::customerName),
+      compute(OrderDto::total, Pricing::total));
 }
 
 @Service // @ApplicationScoped on Quarkus
 @RequiredArgsConstructor
 public class Catalog {
-
   private final ProductRepository products;
 
-  public BigDecimal price(LineDto line) {
-    return products.bySku(line.sku()).getPrice();
-  }
-
-  public BigDecimal cost(LineDto line) {
-    return products.bySku(line.sku()).getCost();
-  }
+  public BigDecimal price(LineDto line) { return products.bySku(line.sku()).getPrice(); }
 }
 
 @RestController
 @RequiredArgsConstructor
 class OrderController {
-
   private final OrderRepository orders;
   private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, bound to the Catalog bean
 
-  @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class) // the response goes through OrderMappers.DTO
+  @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
   Order change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
-    final var order = orders.findByNumber(number); // the entity JPA manages
-    edits.patchInto(order, changes); // writes only the fields the client sent, pricing each line it sends
+    final var order = orders.findByNumber(number);
+    edits.patchInto(order, changes);
     return order;
   }
 }
 ```
 
-That is the whole PATCH endpoint. Lombok writes the getters and setters the rows name, and the constructors. An edit
-mapper's rows read from what the client sends and write into the entity, so `compute` runs on the way in:
-`service(Catalog::price)` is `catalog.price(line)` on the `Catalog` bean, which looks the product up by the line's SKU,
-for every line the client sends. The mapper fields stay `static final` declarations of rows. The starter registers each
-field whose rows call a service as a bean of the field's own type, bound to the application's beans once at startup, so
-the controller takes `EditMapper<OrderChanges, Order>` the way it takes its repository; with no `Catalog` bean, the
-application fails to start, naming the field, the row and the service. `EDITS` names no row for the lines: the pair
-`LineDto` to `OrderLine` has its own edit mapper, `LINE`, declared in the same class, so each line goes through it,
-before or after `EDITS`, and `EDITS` needs the `Catalog` `LINE` calls. An element pair's own edit mapper is found in the
-owner's class or in the pair's two classes; one declared anywhere else is named in a `via(...)` row, and the processor
-refuses it otherwise. The delivery and the lines change, and a field the client left out keeps its value. The new lines
-go through `order.addLine(...)`, the method `Order` declares to take an `OrderLine`, into the `@OneToMany` list the
-entity already holds, so Hibernate keeps tracking it and each line gets its back-reference. No row says so: the mapper
-finds the adder by its type, and with `telescope-jpa` the generated `@Id`s and the `mappedBy` back-reference need no row
-either. The response is built by `DTO`, so it carries the customer's name and a computed total, and never the cost price
-or the internal notes. The annotation finds `DTO` by its pair, `Order` to `OrderDto`, when the application starts, and
-startup fails if no mapper or two mappers claim it. Every field is a method reference, so a typo is a compile error, and
-a field added to `Order`, `OrderLine`, `OrderChanges` or `LineDto` later fails the build until someone decides what an
-edit does with it. The `telescope-codegen` processor compiles every mapper into plain Java with no reflection; the
-generated bridge takes the catalog as a parameter and calls it directly. A test with no container binds the mapper
-itself: `OrderMappers.EDITS.with(new Catalog(products))`.
+That is the whole PATCH endpoint. When a client sends one:
+
+- `patchInto` writes only what the client sent, here the delivery and the lines, and never what the `keep` row names
+  ([edit mappers](docs/type-conversion.md#which-factory)).
+- A stale `version` is refused with 409 before anything is written
+  ([version checks](jpa/README.md#a-version-the-client-sends-is-checked)).
+- Each line goes through `LINE`, found by its pair, and is priced by the `Catalog` bean the starter bound to `EDITS` at
+  startup, which fails without one ([rows that call a service](docs/type-conversion.md#rows-that-call-a-service)).
+- A new line goes through `order.addLine` into the list Hibernate tracks, and its id and back-reference need no row
+  ([back-references](jpa/README.md#a-new-element-points-back-at-its-owner),
+  [generated ids](docs/type-conversion.md#which-factory)).
+- The response goes through `DTO`, found by its pair at startup, and a field of `OrderDto` that shares a name with one
+  of `Order` is filled from it, so the client sees what `OrderDto` declares and no internal notes
+  ([mapped responses](spring-boot-starter/README.md#mapped-responses)).
+- Every field is a method reference and the processor compiles each mapper into plain Java, so a typo fails the build,
+  and so does a field added to `Order`, `OrderLine`, `OrderChanges` or `LineDto` that `EDITS` or `LINE` does not account
+  for ([codegen](docs/codegen.md#a-generated-mapper-declared-on-its-field-bridge)).
 
 ## What you stop writing
 

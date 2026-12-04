@@ -17923,6 +17923,21 @@ class CrossPathCorpusTest {
 
   private static final List<EditRow> EDIT_ROWS = List.of(
     new EditRow(
+      "a keep and a drop each naming two properties, read as a row of each",
+      List.of(
+        sampled("%1$sSrc", "String name, Integer rank, String note", "new %1$sSrc(\"new\", 9, \"n\")"),
+        EDIT_TARGET,
+        editField(MAPPING + "keep(%1$sTgt::getCode, %1$sTgt::getRank)", MAPPING + "drop(%1$sSrc::rank, %1$sSrc::note)"),
+        editRuntime(
+          MAPPING + "keep(%1$sTgt::getCode, %1$sTgt::getRank)",
+          MAPPING + "drop(%1$sSrc::rank, %1$sSrc::note)"
+        )
+      ),
+      "forward #0(code=null, name=\"new\", rank=0); into #0(code=\"C\", name=\"new\", rank=3);" +
+        " patchInto #0(code=\"C\", name=\"new\", rank=3); patch #0(code=\"C\", name=\"new\", rank=3)" +
+        " over #0(code=\"C\", name=\"old\", rank=3)"
+    ),
+    new EditRow(
       "properties by name, one sent and one left null, and a kept one",
       List.of(
         sampled("%1$sSrc", "String name, Integer rank", "new %1$sSrc(\"new\", null)"),

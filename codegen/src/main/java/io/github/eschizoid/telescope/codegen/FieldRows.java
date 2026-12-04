@@ -1127,19 +1127,32 @@ final class FieldRows {
       return false;
     }
 
-    /** A {@code keep(Target::property)} row: a target property no edit writes. */
+    /**
+     * A {@code keep(Target::property, ...)} row: each target property it names is one no edit
+     * writes, read as a row of its own and refused at its own accessor.
+     */
     private Refused keep(final MethodInvocationTree row) {
-      final var tgt = accessor(row.getArguments().getFirst(), target);
+      final var args = row.getArguments();
+      for (final var arg : args) {
+        final var refused = keepOne(arg, args.size() == 1 ? row : arg);
+        if (refused != null) return refused;
+      }
+      return null;
+    }
+
+    /** The {@code keep} of the property {@code arg} names, refused at {@code at}. */
+    private Refused keepOne(final ExpressionTree arg, final Tree at) {
+      final var tgt = accessor(arg, target);
       if (tgt instanceof Refused refused) return refused;
       final var t = (Accessor) tgt;
       if (!edits) return new Refused(
-        row,
+        at,
         PairingMessages.keepOutsideEdits(factory(), simple(source), simple(target), t.property())
       );
       if (!keeps.add(t.property())) {
-        return new Refused(row, PairingMessages.keepBesideWrite(simple(source), simple(target), t.property()));
+        return new Refused(at, PairingMessages.keepBesideWrite(simple(source), simple(target), t.property()));
       }
-      keptAt.put(t.property(), row);
+      keptAt.put(t.property(), at);
       rowKinds.add("Keep");
       rowAccessors.add(">" + t.method());
       return null;
@@ -1266,7 +1279,7 @@ final class FieldRows {
         case "when" -> gated(row);
         case "toFormatted", "toFormattedOneWay", "toFormattedNumber", "toFormattedNumberOneWay" -> formatted(row, kind);
         case "via" -> via(row);
-        case "drop" -> drop(row);
+        case "drop" -> drop(row, rowExec);
         case "keep" -> keep(row);
         case "constant" -> filled(row, true);
         case "compute" -> ComputeForms.FROM_SOURCE_FQN.equals(computeForm) ? computedFrom(row) : filled(row, false);
@@ -2887,21 +2900,34 @@ final class FieldRows {
       return element == null ? type.toString() : element.getSimpleName().toString();
     }
 
-    private Refused drop(final MethodInvocationTree row) {
+    /**
+     * A {@code drop(Source::property, ...)} row: each source property it names is read by no row,
+     * read as a row of its own and refused at its own accessor.
+     */
+    private Refused drop(final MethodInvocationTree row, final ExecutableElement rowExec) {
       final var args = row.getArguments();
-      if (args.size() != 1) return new Refused(row, "drop(...) keyed to a nested pair has no generated form yet");
-      final var src = accessor(args.get(0), source);
+      if (!rowExec.isVarArgs() && args.size() != 1) return new Refused(
+        row,
+        "drop(...) keyed to a nested pair has no generated form yet"
+      );
+      for (final var arg : args) {
+        final var refused = dropOne(arg, args.size() == 1 ? row : arg);
+        if (refused != null) return refused;
+      }
+      return null;
+    }
+
+    /** The {@code drop} of the property {@code arg} names, refused at {@code at}. */
+    private Refused dropOne(final ExpressionTree arg, final Tree at) {
+      final var src = accessor(arg, source);
       if (src instanceof Refused refused) return refused;
       final var property = ((Accessor) src).property();
       final var claimed = sourceWrites.drop(property);
-      if (claimed != null) return new Refused(row, claimed);
+      if (claimed != null) return new Refused(at, claimed);
       if (!drops.add(property)) {
         return new Refused(
-          row,
-          "drop(...) of '" +
-            property +
-            "', which another row of this mapper also names; a property is dropped once, by a row of" +
-            " its own"
+          at,
+          "drop(...) of '" + property + "', which this mapper drops already; a property is dropped once"
         );
       }
       rowKinds.add("Drop");

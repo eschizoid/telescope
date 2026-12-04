@@ -9,6 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.tools.Diagnostic;
@@ -2193,6 +2195,108 @@ class MapperVerifierProcessorTest {
         keptFirst.hasError(PairingMessages.keepBesideWrite("LineChanges", "Line", "price")),
         keptFirst::errorMessages
       );
+    }
+
+    @Test
+    @DisplayName("a keep naming several properties keeps each, and is refused at the property another row writes")
+    void aKeepNamingSeveralPropertiesKeepsEach() {
+      final var kept = verifyEdits(
+        "class Holder { static final Object M = Telescope.edits(LineChanges.class, Line.class," +
+          " drop(LineChanges::sku), keep(Line::getSku, Line::getPrice)); }\n"
+      );
+      assertTrue(kept.success(), kept::errorMessages);
+      final var beside = verifyEdits(
+        "class Holder { static final Object M = Telescope.edits(LineChanges.class, Line.class," +
+          " drop(LineChanges::sku), compute(Line::getPrice, Prices::of), keep(Line::getSku, Line::getPrice)); }\n"
+      );
+      final var message = PairingMessages.keepBesideWrite("LineChanges", "Line", "price");
+      assertTrue(beside.hasError(message), beside::errorMessages);
+      for (final var refusal : beside.errors()) {
+        if (!refusal.getMessage(null).contains(message)) continue;
+        assertTrue(
+          sourceAt(refusal).startsWith("Line::getPrice", (int) refusal.getStartPosition()),
+          beside::errorMessages
+        );
+      }
+    }
+
+    @Test
+    @DisplayName("a drop naming several properties drops each, and a property dropped twice is refused by name")
+    void aDropNamingSeveralPropertiesDropsEach() {
+      final var dropped = verifyWide("drop(Wide::note, Wide::tag, Wide::rest)");
+      assertTrue(dropped.success(), dropped::errorMessages);
+      final var unread = verifyWide("drop(Wide::note, Wide::tag)");
+      assertTrue(
+        unread.hasError(PairingMessages.noSameNameTarget("Wide", "Narrow", "field", "field", "rest")),
+        unread::errorMessages
+      );
+      final var twice = verifyWide("drop(Wide::note, Wide::tag, Wide::rest, Wide::tag)");
+      assertTrue(twice.hasError(PairingMessages.duplicateSourceRow("Wide", "Narrow", "tag")), twice::errorMessages);
+    }
+
+    @Test
+    @DisplayName(
+      "a keep or drop naming several properties of a class the mapper never reaches is refused as each would be"
+    )
+    void severalPropertiesOfAnUnreachedClassAreRefusedAsEach() {
+      final var several = verifyUnreached("drop(Inner::a, Inner::b)", "keep(Held::getA, Held::getB)");
+      final var each = verifyUnreached("drop(Inner::a), drop(Inner::b)", "keep(Held::getA), keep(Held::getB)");
+      assertTrue(each.hasError("never visits"), each::errorMessages);
+      assertEquals(each.errorMessages(), several.errorMessages());
+    }
+
+    /**
+     * A mapper and an edit mapper between two records that hold no {@code Inner} or {@code Held}.
+     */
+    private ProcessorHarness.Compilation verifyUnreached(final String drops, final String keeps) {
+      return verify(
+        """
+          package demo;
+          import static io.github.eschizoid.telescope.mapping.Mapping.*;
+          import io.github.eschizoid.telescope.Telescope;
+          record Inner(String a, String b) {}
+          class Held {
+            private String a; private String b;
+            public Held() {}
+            public String getA() { return a; } public void setA(String v) { a = v; }
+            public String getB() { return b; } public void setB(String v) { b = v; }
+          }
+          record Outer(String name) {}
+          record OuterDto(String name) {}
+          """ +
+          "class Holder {\n" +
+          "  static final Object DROPS = Telescope.mapper(Outer.class, OuterDto.class, " +
+          drops +
+          ");\n" +
+          "  static final Object KEEPS = Telescope.edits(Outer.class, OuterDto.class, " +
+          keeps +
+          ");\n}\n"
+      );
+    }
+
+    /** A mapper from a record of four properties to one of the first, given {@code rows}. */
+    private ProcessorHarness.Compilation verifyWide(final String rows) {
+      return verify(
+        """
+          package demo;
+          import static io.github.eschizoid.telescope.mapping.Mapping.*;
+          import io.github.eschizoid.telescope.Telescope;
+          record Wide(String name, String note, String tag, String rest) {}
+          record Narrow(String name) {}
+          """ +
+          "class Holder { static final Object M = Telescope.mapper(Wide.class, Narrow.class, " +
+          rows +
+          "); }\n"
+      );
+    }
+
+    /** The text of the source a diagnostic is reported in. */
+    private static String sourceAt(final Diagnostic<? extends JavaFileObject> refusal) {
+      try {
+        return refusal.getSource().getCharContent(true).toString();
+      } catch (final IOException e) {
+        throw new UncheckedIOException(e);
+      }
     }
 
     @Test

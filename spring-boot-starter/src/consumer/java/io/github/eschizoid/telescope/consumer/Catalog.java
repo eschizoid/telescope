@@ -8,8 +8,4 @@ public class Catalog {
   public BigDecimal price(final LineDto line) {
     return BigDecimal.TEN;
   }
-
-  public BigDecimal cost(final LineDto line) {
-    return BigDecimal.ONE;
-  }
 }
