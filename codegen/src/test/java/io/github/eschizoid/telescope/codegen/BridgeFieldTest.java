@@ -492,9 +492,6 @@ class BridgeFieldTest {
     );
     assertTrue(c.success(), c::errorMessages);
     assertTrue(c.generated().containsKey("fb.SourcesToMergedProfileBridge"), c.generated()::toString);
-    // A merge converts forward only from the bag, so the target gains no Mappings method back to
-    // it.
-    assertFalse(c.generated().containsKey("fb.MergedProfileMappings"), () -> c.generated().keySet().toString());
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
       final var generated = (Mapper<Object, Object>) field(loader, "fb.MergeMappers", "PROFILE");

@@ -6,6 +6,7 @@ import io.github.eschizoid.telescope.demo.api.OrderRow;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.order.Order;
 import io.github.eschizoid.telescope.demo.order.OrderDesk;
+import io.github.eschizoid.telescope.demo.order.OrderMappers;
 import io.github.eschizoid.telescope.demo.order.OrderStatus;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -40,7 +41,9 @@ public class OrderService {
   public Page<OrderRow> dashboard(final OrderStatus status, final Pageable pageable, final boolean withTags) {
     final var page = repository.findByStatus(status, pageable);
     if (withTags && page.hasContent()) repository.loadTags(page.getContent());
-    return page.map(order -> withTags ? order.toOrderRow() : order.toOrderRow().withoutTags());
+    return page.map(order ->
+      withTags ? OrderMappers.ROW.forward(order) : OrderMappers.ROW.forward(order).withoutTags()
+    );
   }
 
   @Transactional(readOnly = true)

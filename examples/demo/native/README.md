@@ -16,10 +16,10 @@ The output ends like this, one line per step:
 
 ```text
 === a day at the shop (native image) ===
-PASS  the public view hides what only the shop sees, through order.toOrderDto()
+PASS  the public view hides what only the shop sees, through OrderMappers.DTO
 PASS  a PATCH changes only what it sends, written into the entity in place
 ...
-ALL 23 STEPS PASSED
+ALL 25 STEPS PASSED
 ```
 
 This module compiles the [order-service demo](../README.md) to a GraalVM native image. It is a command, not a server, so
@@ -35,10 +35,10 @@ The run has two parts.
 The first part opens the shop with its two sample orders and runs the service over its own generated mappers, hop by
 hop:
 
-1. **REST ↔ service.** The public, summary, dashboard and version 2 views go through the generated `OrderMappings`; the
-   mobile app's version 2 order maps to the service's request; the partner's map binds through the generated
-   `ImportedOrderFromMap`, the import's trace builds the same binding at run time and finds each line's binder through
-   `ServiceLoader`, and the partner's JSON text reads through telescope-jackson's streaming binder.
+1. **REST ↔ service.** The public, summary, dashboard and version 2 views go through the `@Bridge` fields of
+   `OrderMappers`; the mobile app's version 2 order maps to the service's request; the partner's map binds through the
+   generated `ImportedOrderFromMap`, the import's trace builds the same binding at run time and finds each line's binder
+   through `ServiceLoader`, and the partner's JSON text reads through telescope-jackson's streaming binder.
 2. **Service.** The PATCH lays the client's changes over the order's state with `patch`, an order is paid and shipped
    and only then shows its tracking number through the `when` row, a shipped order refuses a cancel, the invoice is
    merged from four sources and the total is computed.

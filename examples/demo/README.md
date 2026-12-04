@@ -103,9 +103,9 @@ public static final ForwardMapper<BankTransfer, BankTransferDto> BANK = mapperFo
 **The customer's name lives on another entity.** `path` reads it through the order's customer:
 `to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)`.
 
-**An order converts itself.** The processor writes an `OrderMappings` interface with one method per field whose source
-is an order. `Order implements OrderMappings`, so code that holds an order writes `order.toOrderDto()`,
-`order.toOrderSummary()` or `order.toOrderV2Dto()`.
+**Code that holds an order converts it through the field.** A test or a service writes
+`OrderMappers.DTO.forward(order)`; a handler that returns the order names the DTO in its mapped-response annotation
+instead.
 
 **The list endpoint returns summaries, and the handler returns entities.** On Spring, `@TelescopeGetMapping` names the
 response type and the starter maps the value where Spring MVC writes the body, so the handler does not convert it:
@@ -394,7 +394,6 @@ fails naming `buyerEmail`.
 | `toOrElse`, `toFormatted`, `toFormattedNumber`, built-in conversions   | `OrderDeskTest`, both apps' `OrderApiTest`                              |
 | `via` with methods and with a class, sealed cases                      | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | `merge`, with a lazy customer proxy among the sources                  | `OrderDeskTest`, both apps' `OrderApiTest`                              |
-| `OrderMappings` (`order.toOrderDto()`)                                 | every test                                                              |
 | `patchInto` through the entity's adders                                | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | the order lifecycle and its 409s                                       | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | `@FromMap`, `trace()` in the import's 400                              | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |

@@ -55,9 +55,7 @@ public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class
 }
 ```
 
-`GET /orders/{number}` converts otherwise, through the `OrderMappings` interface the processor generates for `Order`, as
-on Spring: `desk.get(number).toOrderDto()`. A misconfigured method, such as one that returns a bare `Response`, stops
-the app at boot with the method named.
+A misconfigured method, such as one that returns a bare `Response`, stops the app at boot with the method named.
 
 The partner import converts through `RequestMappers.IMPORT`, whose line mapper cleans each SKU, as on Spring. The
 extension registers every `@Bridge` field as a CDI bean of its own type, and

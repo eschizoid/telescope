@@ -39,10 +39,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The order API. Most handlers return the entity the service gave them, and the {@code Telescope*}
  * mapping annotations name the DTO the client receives: the starter maps the value where Spring MVC
- * writes the body. Three handlers convert otherwise: {@code GET /orders/{number}} calls the
- * entity's generated {@code toOrderDto()}, the dashboard gets its rows from the service, which
- * decides per request whether they carry tags, and the partner import converts through the bean of
- * {@code RequestMappers.IMPORT} before the service places the order.
+ * writes the body. Two handlers convert otherwise: the dashboard gets its rows from the service,
+ * which decides per request whether they carry tags, and the partner import converts through the
+ * bean of {@code RequestMappers.IMPORT} before the service places the order.
  */
 @RestController
 class OrderController {
@@ -84,10 +83,10 @@ class OrderController {
     return orders.dashboard(OrderStatus.named(status), pageable, expand.contains("tags"));
   }
 
-  /** One order. The entity converts itself through the generated {@code OrderMappings}. */
-  @GetMapping("/orders/{number}")
-  OrderDto get(@PathVariable final String number) {
-    return orders.get(number).toOrderDto();
+  /** One order, as {@link OrderDto}. */
+  @TelescopeGetMapping(value = "/orders/{number}", to = OrderDto.class)
+  Order get(@PathVariable final String number) {
+    return orders.get(number);
   }
 
   @TelescopePostMapping(value = "/orders", to = OrderDto.class)

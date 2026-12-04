@@ -2,8 +2,8 @@ name: Native Image Verification
 
 # Proves telescope's runtime + codegen substrate survives a GraalVM native-image build under the
 # closed-world assumption, on the order-service demo users read: the generated @Bridge fields the
-# service maps through (found by StackWalker and ServiceLoader), the generated Mappings, @FromMap
-# and class-level @Bridge code, the SerializedLambda field-name decode behind .field(Type::accessor)
+# service maps through (found by StackWalker and ServiceLoader), the generated @FromMap and
+# class-level @Bridge code, the SerializedLambda field-name decode behind .field(Type::accessor)
 # and the generated navigators, and the runtime record→record, record→bean and record→builder
 # mappers that reach accessors through method handles.
 #
