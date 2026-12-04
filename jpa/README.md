@@ -383,6 +383,13 @@ its getter, so every element the owner holds after the write points back at it b
 `mappedBy` is unidirectional, so no element is pointed back, even through a property of the owner's type, unless a
 `backReference(Line::getOrder)` row names it. The full rule is in [docs/pojos.md](../docs/pojos.md).
 
+The same holds for a new owner `forward` builds as for one `into` or `patchInto` writes into, so an entity needs no
+adder for its children: an `Order` whose `lines` are `mappedBy = "order"` with `CascadeType.ALL`, built by an edit
+mapper's `forward` and saved, inserts each line with the order's foreign key, and a line `patchInto` adds to a managed
+order is inserted the same way. With no adder, the collection needs a setter, for `forward` and `patchInto` alike: an
+edit mapper refuses a collection property that neither an adder nor a setter writes, such as the one Lombok's `@Setter`
+adds.
+
 An element a write takes out of the collection goes through the owner's remover, a method whose name starts with
 `remove` taking the element class, where it has one, and otherwise has its back-reference cleared where it still points
 at the owner. What the flush then issues depends on the association:

@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.consumer;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -13,8 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The README's order: a generated identifier, a version, fields a PATCH may never change, and its
- * lines.
+ * The README's order: a generated identifier, a version, a lazy customer, fields a PATCH may never
+ * change, and its lines, with no method that adds one: the back-reference {@code mappedBy} names is
+ * set by the mapper's write.
  */
 @Entity
 @Table(name = "orders")
@@ -27,13 +29,14 @@ public class Order {
   @Version
   private Long version;
 
+  @Column(unique = true)
   private String number;
 
   @ManyToOne(fetch = FetchType.LAZY)
   private Customer customer;
 
   private String internalNotes;
-  private String delivery;
+  private Delivery delivery;
 
   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
   private List<OrderLine> lines = new ArrayList<>();
@@ -74,11 +77,11 @@ public class Order {
     this.internalNotes = internalNotes;
   }
 
-  public String getDelivery() {
+  public Delivery getDelivery() {
     return delivery;
   }
 
-  public void setDelivery(final String delivery) {
+  public void setDelivery(final Delivery delivery) {
     this.delivery = delivery;
   }
 
@@ -86,9 +89,7 @@ public class Order {
     return lines;
   }
 
-  /** Adds a line and points it back at this order. */
-  public void addLine(final OrderLine line) {
-    line.setOrder(this);
-    lines.add(line);
+  public void setLines(final List<OrderLine> lines) {
+    this.lines = lines;
   }
 }

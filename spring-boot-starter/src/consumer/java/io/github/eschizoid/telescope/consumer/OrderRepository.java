@@ -1,6 +1,9 @@
 package io.github.eschizoid.telescope.consumer;
 
-/** Finds the order the README's PATCH endpoint changes. */
-public interface OrderRepository {
-  Order findByNumber(String number);
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+/** The orders the README's resource reads and saves. */
+public interface OrderRepository extends JpaRepository<Order, Long> {
+  Optional<Order> findByNumber(String number);
 }

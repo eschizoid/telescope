@@ -33,6 +33,11 @@ dependencies {
     // ORM extension provides.
     implementation("io.quarkus:quarkus-hibernate-orm")
     implementation("io.quarkus:quarkus-jdbc-h2")
+    // The README's Quarkus repository is a Panache one, and its service and resource take Lombok's
+    // constructor.
+    implementation("io.quarkus:quarkus-hibernate-orm-panache")
+    testCompileOnly(libs.lombok)
+    testAnnotationProcessor(libs.lombok)
 
     testImplementation(platform(libs.junitBom))
     testImplementation(libs.junitJupiter)
@@ -45,6 +50,17 @@ dependencies {
     testImplementation("io.rest-assured:rest-assured")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testAnnotationProcessor(project(":codegen"))
+}
+
+// The README's Quarkus resource as the Quarkus consumer compiles it, which HeroResourceTest runs: the
+// entities, requests and mapper fields both starters share, with the Quarkus repository, service and
+// resource in place of the Spring ones.
+sourceSets.test {
+    val springConsumer = rootProject.file("spring-boot-starter/src/consumer/java")
+    val springOnly = setOf("OrderController.java", "OrderService.java", "OrderRepository.java")
+    java.srcDir(springConsumer)
+    java.srcDir(rootProject.file("quarkus/src/consumer/java"))
+    java.exclude { it.file.startsWith(springConsumer) && it.name in springOnly }
 }
 
 tasks.withType<JavaCompile>().configureEach {

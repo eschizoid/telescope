@@ -107,6 +107,9 @@ dependencies {
     // over sources that carry the persistence annotations, with the module's policy registered.
     testImplementation(libs.jakartaPersistenceApi)
     testRuntimeOnly(project(":jpa"))
+    // ReadmeHeroTest persists the README's order through each path and counts the statements.
+    testImplementation(libs.hibernateCore)
+    testRuntimeOnly(libs.h2)
     testImplementation(platform(libs.junitBom))
     testImplementation(libs.junitJupiter)
     testRuntimeOnly(libs.junitPlatformLauncher)

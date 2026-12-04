@@ -15,13 +15,20 @@ import io.github.eschizoid.telescope.conversion.ForwardMapper;
 
 /**
  * The README's mapper fields, compiled with the starter alone on the class path: no row names the
- * generated identifiers or the back-reference, which telescope-jpa, a dependency of the starter,
- * accounts for at compile time as it does at run time, and the response reads the customer's name
- * through the lazy reference.
+ * generated identifiers, the version, the back-reference or the customer sent by its identifier,
+ * which telescope-jpa, a dependency of the starter, accounts for at compile time as it does at run
+ * time.
  */
 public final class OrderMappers {
 
   private OrderMappers() {}
+
+  @Bridge
+  public static final EditMapper<PlaceOrder, Order> PLACE = edits(
+    PlaceOrder.class,
+    Order.class,
+    keep(Order::getInternalNotes)
+  );
 
   @Bridge
   public static final EditMapper<OrderChanges, Order> EDITS = edits(
@@ -42,6 +49,7 @@ public final class OrderMappers {
   public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(
     Order.class,
     OrderDto.class,
-    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)
+    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName),
+    compute(OrderDto::total, Pricing::total)
   );
 }
