@@ -1,9 +1,12 @@
 package io.github.eschizoid.telescope.spring.web;
 
+import io.github.eschizoid.telescope.introspection.EndpointMapper;
 import io.github.eschizoid.telescope.spring.TelescopeMapperRegistry;
 import java.lang.reflect.Method;
 import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -15,6 +18,7 @@ import org.springframework.util.ClassUtils;
 import org.springframework.validation.annotation.ValidationAnnotationUtils;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 /**
@@ -28,7 +32,9 @@ final class TelescopeRequests implements SmartInitializingSingleton {
 
   private final ConfigurableListableBeanFactory beanFactory;
   private final MapperLookup mappers;
-  private volatile Map<Key, ResolvedRequest> resolved = Map.of();
+  // Null until the handlers are resolved, once.
+  private volatile Map<Key, ResolvedRequest> resolved;
+  private volatile List<EndpointMapper> endpoints = List.of();
 
   TelescopeRequests(
     final ConfigurableListableBeanFactory beanFactory,
@@ -40,7 +46,13 @@ final class TelescopeRequests implements SmartInitializingSingleton {
 
   /** The mapping for the handler parameter, or {@code null} when it is not a mapped body. */
   ResolvedRequest find(final Method method, final int index) {
-    return resolved.get(new Key(method, index));
+    final var found = resolved;
+    return found == null ? null : found.get(new Key(method, index));
+  }
+
+  /** The mapper of each mapped request body, once the handlers are resolved, in no set order. */
+  List<EndpointMapper> endpoints() {
+    return endpoints;
   }
 
   /** Whether the parameter asks for a mapped body, by its annotation or by its type. */
@@ -51,34 +63,40 @@ final class TelescopeRequests implements SmartInitializingSingleton {
     );
   }
 
+  /** Resolves every mapped request-body parameter, the first time it is called. */
   @Override
-  public void afterSingletonsInstantiated() {
+  public synchronized void afterSingletonsInstantiated() {
+    if (resolved != null) return;
     final var index = new HashMap<Key, ResolvedRequest>();
+    final var found = new ArrayList<EndpointMapper>();
     for (final var mapping : beanFactory.getBeansOfType(RequestMappingHandlerMapping.class).values()) {
-      for (final var handler : mapping.getHandlerMethods().values()) {
+      for (final var entry : mapping.getHandlerMethods().entrySet()) {
+        final var handler = entry.getValue();
         for (final var parameter : handler.getMethodParameters()) {
           if (!isMappedBody(parameter)) continue;
           final var key = new Key(handler.getMethod(), parameter.getParameterIndex());
           // A method held by more than one handler mapping is resolved once.
-          if (!index.containsKey(key)) index.put(key, resolve(handler, parameter));
+          if (index.containsKey(key)) continue;
+          final var mapped = resolve(handler, entry.getKey(), parameter);
+          index.put(key, mapped.request());
+          found.add(mapped.endpoint());
         }
       }
     }
+    endpoints = List.copyOf(found);
     resolved = Map.copyOf(index);
   }
 
-  private ResolvedRequest resolve(final HandlerMethod handler, final MethodParameter parameter) {
+  private record Mapped(ResolvedRequest request, EndpointMapper endpoint) {}
+
+  private Mapped resolve(final HandlerMethod handler, final RequestMappingInfo info, final MethodParameter parameter) {
     final var named = parameter.clone();
     named.initParameterNameDiscovery(new DefaultParameterNameDiscoverer());
     final var name =
       named.getParameterName() == null ? "arg" + parameter.getParameterIndex() : named.getParameterName();
-    final var where =
-      ClassUtils.getUserClass(handler.getBeanType()).getSimpleName() +
-      "#" +
-      handler.getMethod().getName() +
-      "(" +
-      name +
-      ")";
+    final var method =
+      ClassUtils.getUserClass(handler.getBeanType()).getSimpleName() + "#" + handler.getMethod().getName();
+    final var where = method + "(" + name + ")";
     try {
       if (parameter.hasParameterAnnotation(RequestBody.class)) throw new IllegalArgumentException(
         "remove @RequestBody; " + ANNOTATION + " reads the body."
@@ -110,11 +128,14 @@ final class TelescopeRequests implements SmartInitializingSingleton {
       }
 
       final var target = shape.source();
-      final var element = mappers.forPair(wire, target);
+      final var found = mappers.forPair(wire, target, Route.of(info, method, name, EndpointMapper.Direction.REQUEST));
       final Type wireType = holder ? wire : shape.mappedType(wire);
       final var view = new WireParameter(parameter, wireType, ResolvableType.forType(wireType).toClass(), required);
       view.initParameterNameDiscovery(new DefaultParameterNameDiscoverer());
-      return new ResolvedRequest(shape, element, wireType, view, holder, required, validationHints(parameter));
+      return new Mapped(
+        new ResolvedRequest(shape, found.element(), wireType, view, holder, required, validationHints(parameter)),
+        found.endpoint()
+      );
     } catch (final RuntimeException e) {
       throw new IllegalStateException(where + ": " + e.getMessage(), e);
     }

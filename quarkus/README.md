@@ -155,6 +155,30 @@ the source is refused, since every body would carry only defaults; a pair where 
 others at their defaults. `@TelescopeResponse` names its type with `to`, and `@TelescopeRequestBody` its wire type with
 `from`; the build refuses one that leaves it out.
 
+Nothing at the resource method names the mapper, so when the application starts the extension logs one block at `INFO`
+under `io.github.eschizoid.telescope.quarkus.rest.TelescopeEndpoints`, one line per mapped body, and only where the
+application has one:
+
+```text
+Mapped bodies and the mapper each converts through:
+  GET /orders OrderResource#list → OrderMappers.DTO (Order → OrderDto, generated)
+  POST /orders OrderResource#create → OrderMappers.DTO (Order → OrderDto, generated)
+  GET /orders/{number} OrderResource#get → OrderMappers.DTO (Order → OrderDto, generated)
+  PATCH /orders/{number} OrderResource#change → OrderMappers.DTO (Order → OrderDto, generated)
+```
+
+For the same application the lines match the
+[Spring starter's](../spring-boot-starter/README.md#which-mapper-each-body-uses), which lists what each mapper name
+means, except where the two routers treat a path differently: Quarkus REST ignores a trailing slash, so the line has
+none, where Spring MVC writes the path as declared. The path is the one Quarkus REST serves the method under, through
+every sub-resource locator above it, without the root path, `quarkus.rest.path` or an `@ApplicationPath`. The handler is
+the resource class routing the method, also for a method an interface or a base class declares, and a request body names
+its parameter, as `OrderResource#place(command)`. A `Mapper` bean of the application's own is named by its `@Named`
+value, else by its producer, as `bean OrderConfig#orderDto`. Inject `TelescopeEndpoints`, in
+`io.github.eschizoid.telescope.quarkus.rest`, to ask the same from a test: `all()` lists each body as an
+`EndpointMapper` record, sorted by path, then HTTP method, then handler, and `toString()` is the block. The bean is in
+every application, and lists nothing in one without Quarkus REST.
+
 The build reads the annotations from the Jandex index and refuses a misconfigured method with the method named, for
 example a bare `Response`, which names no entity type (return `RestResponse<S>`), or a `Multi`, whose elements are
 written as they arrive (return `Uni<List<S>>`). The mappers are resolved once, at startup, and one that cannot be
@@ -171,10 +195,9 @@ application's to register: list it under `lambdaCapturingTypes` in a
 `META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a `types` array,
 `{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
 `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which a
-reference in a static initializer does not have. A pair with no mapper bean maps through `Telescope.mapperForward`, as
-on the Spring side, and at startup each such body logs at DEBUG, under `io.github.eschizoid.telescope.quarkus.rest`,
-whether a generated bridge's provider is registered for its pair. Quarkus walks a registered type's nested records
-through its Jandex index, so DTOs in a module that carries no index need it indexed, for example with
+reference in a static initializer does not have. A field whose provider a native image does not hold has no bean, so the
+startup block lists its pair as the `same-name mapping` there. Quarkus walks a registered type's nested records through
+its Jandex index, so DTOs in a module that carries no index need it indexed, for example with
 `quarkus.index-dependency`, as any registration does.
 
 With `quarkus-smallrye-openapi` in the application, `/q/openapi` documents each mapped endpoint with the type the client
@@ -204,7 +227,8 @@ The module adds these public types:
 - `TelescopeConfig` is a `@ConfigMapping(prefix = "telescope")` interface that holds the `telescope.registry.fail-fast`
   setting.
 - `TelescopeResponse`, `TelescopeRequestBody` and `TelescopeRequest`, in `io.github.eschizoid.telescope.quarkus.rest`,
-  declare the mapped bodies.
+  declare the mapped bodies, and `TelescopeEndpoints`, a bean in every application, lists the mapper each one converts
+  through.
 - `TelescopeModuleCustomizer`, in `io.github.eschizoid.telescope.quarkus.jackson`, names the mappers telescope-jackson's
   module carries.
 

@@ -124,6 +124,23 @@ public final class BridgeRegistry {
    * these fields and is passed over. Reading them initialises no declaring class.
    */
   public static List<BridgeProvider> fields(final ClassLoader loader) {
+    return fields(providers(loader));
+  }
+
+  /** As {@link #fields(ClassLoader)}, among {@code providers}, already read. */
+  public static List<BridgeProvider> fields(final List<BridgeProvider> providers) {
+    final var found = new ArrayList<BridgeProvider>();
+    for (final var provider : providers)
+      if (provider.fieldName() != null && provider.fieldType() != null) found.add(provider);
+    return List.copyOf(found);
+  }
+
+  /**
+   * Every provider {@code loader} lists, read once, for a caller that looks up many pairs. A
+   * registration that cannot be loaded is reported and passed over. A null loader, which a
+   * bootstrap class reports, reads through the loader of this class.
+   */
+  public static List<BridgeProvider> providers(final ClassLoader loader) {
     final var found = new ArrayList<BridgeProvider>();
     final var providers = ServiceLoader.load(
       BridgeProvider.class,
@@ -138,7 +155,7 @@ public final class BridgeRegistry {
         passedOver(broken);
         continue;
       }
-      if (provider.fieldName() != null && provider.fieldType() != null) found.add(provider);
+      found.add(provider);
     }
     return List.copyOf(found);
   }
@@ -189,49 +206,57 @@ public final class BridgeRegistry {
    *     than one provider claims the pair
    */
   public static Optional<Object> find(final Class<?> source, final Class<?> target, final ClassLoader loader) {
-    // A bootstrap/JDK source type reports a null loader; ServiceLoader.load(svc, null) would search
-    // only the bootstrap loader and miss the app-registered provider. Fall back to a loader that
-    // can
-    // see it. (Unreachable for a real carrier source — always an app-loaded record/POJO — but
-    // cheap.)
-    final var effective = loader != null ? loader : BridgeRegistry.class.getClassLoader();
-    Object match = null;
-    final var providers = ServiceLoader.load(BridgeProvider.class, effective).iterator();
-    while (true) {
-      final BridgeProvider provider;
-      try {
-        if (!providers.hasNext()) break;
-        provider = providers.next();
-      } catch (final ServiceConfigurationError broken) {
-        // An entry naming a class this loader cannot load says nothing of this pair, as for the
-        // bridges a class declares.
-        passedOver(broken);
-        continue;
-      }
-      if (provider.sourceType() != source || provider.targetType() != target) continue;
-      if (match != null) {
-        throw new IllegalStateException(
-          "Ambiguous @Bridge providers for (" +
-            source.getName() +
-            ", " +
-            target.getName() +
-            ") — two carrier @Bridge declarations target the same pair. Remove one, or pass the bridge " +
-            "explicitly via from(source).to(target).using(...)."
-        );
-      }
+    return provider(source, target, loader).map(provider -> {
       final var bridge = provider.bridge();
-      if (bridge == null) {
-        throw new IllegalStateException(
-          "@Bridge provider " +
-            provider.getClass().getName() +
-            " for (" +
-            source.getName() +
-            ", " +
-            target.getName() +
-            ") has a null bridge constant. Re-run the @Bridge processor — the generated class is malformed."
-        );
-      }
-      match = bridge;
+      if (bridge == null) throw new IllegalStateException(
+        "@Bridge provider " +
+          provider.getClass().getName() +
+          " for (" +
+          source.getName() +
+          ", " +
+          target.getName() +
+          ") has a null bridge constant. Re-run the @Bridge processor — the generated class is malformed."
+      );
+      return bridge;
+    });
+  }
+
+  /**
+   * The unique {@link BridgeProvider} registered for {@code (source, target)} on {@code loader}, or
+   * {@link Optional#empty()} when none is registered.
+   *
+   * @throws IllegalStateException if more than one provider claims the pair
+   */
+  public static Optional<BridgeProvider> provider(
+    final Class<?> source,
+    final Class<?> target,
+    final ClassLoader loader
+  ) {
+    return provider(source, target, providers(loader));
+  }
+
+  /**
+   * As {@link #provider(Class, Class, ClassLoader)}, among {@code providers}, already read.
+   *
+   * @throws IllegalStateException if more than one provider claims the pair
+   */
+  public static Optional<BridgeProvider> provider(
+    final Class<?> source,
+    final Class<?> target,
+    final List<BridgeProvider> providers
+  ) {
+    BridgeProvider match = null;
+    for (final var provider : providers) {
+      if (provider.sourceType() != source || provider.targetType() != target) continue;
+      if (match != null) throw new IllegalStateException(
+        "Ambiguous @Bridge providers for (" +
+          source.getName() +
+          ", " +
+          target.getName() +
+          ") — two carrier @Bridge declarations target the same pair. Remove one, or pass the bridge " +
+          "explicitly via from(source).to(target).using(...)."
+      );
+      match = provider;
     }
     return Optional.ofNullable(match);
   }

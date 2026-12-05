@@ -62,6 +62,21 @@ public class TelescopeWebMvcAutoConfiguration {
   }
 
   /**
+   * Lists the mapper each mapped body converts through, and logs the list at startup.
+   *
+   * @param responses the resolved response mappings
+   * @param requests the resolved request-body mappings
+   * @return the list
+   */
+  @Bean
+  public static TelescopeEndpoints telescopeEndpoints(
+    final TelescopeResponses responses,
+    final TelescopeRequests requests
+  ) {
+    return new TelescopeEndpoints(responses, requests);
+  }
+
+  /**
    * Wraps the body-writing return-value handlers. Static, so the post-processor is created before
    * this configuration class itself.
    *

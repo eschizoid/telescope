@@ -93,30 +93,6 @@ public final class TelescopeBridgeFields
   }
 
   /**
-   * The name every bean this registrar registers for the {@code @Bridge} field declaring {@code
-   * source -> target} answers to, its class's binary name and the field's, or null where no field
-   * declares the pair.
-   *
-   * @throws IllegalArgumentException where two fields declare the pair
-   */
-  public static String beanFor(final ClassLoader loader, final Class<?> source, final Class<?> target) {
-    BridgeProvider found = null;
-    for (final var provider : BridgeRegistry.fields(loader)) {
-      if (provider.sourceType() != source || provider.targetType() != target) continue;
-      if (found != null) throw new IllegalArgumentException(
-        EndpointMappers.fieldsDeclareOnePair(
-          source,
-          target,
-          BridgeRegistry.fullBeanName(found),
-          BridgeRegistry.fullBeanName(provider)
-        )
-      );
-      found = provider;
-    }
-    return found == null ? null : BridgeRegistry.fullBeanName(found);
-  }
-
-  /**
    * The value of the {@code @Bridge} field {@code field}, its class's binary name and the field's,
    * {@code shop.OrderMappers.DTO}, read through the provider the processor generated for it; the
    * bean of a field whose rows call no service. The class is loaded through {@code factory}'s bean

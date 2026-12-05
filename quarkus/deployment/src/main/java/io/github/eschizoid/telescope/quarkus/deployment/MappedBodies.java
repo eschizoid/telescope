@@ -7,10 +7,12 @@ import io.github.eschizoid.telescope.quarkus.rest.runtime.ValueShape;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.AnnotationTarget;
 import org.jboss.jandex.AnnotationValue;
@@ -43,6 +45,7 @@ final class MappedBodies {
   private static final DotName OPTIONAL = DotName.createSimple("java.util.Optional");
   private static final DotName VALID = DotName.createSimple("jakarta.validation.Valid");
   private static final DotName HTTP_METHOD = DotName.createSimple("jakarta.ws.rs.HttpMethod");
+  private static final DotName PATH = DotName.createSimple("jakarta.ws.rs.Path");
   private static final DotName RESPONSE_TYPE = DotName.createSimple("jakarta.ws.rs.core.Response");
   private static final DotName REST_RESPONSE = DotName.createSimple("org.jboss.resteasy.reactive.RestResponse");
   private static final DotName MULTI = DotName.createSimple("io.smallrye.mutiny.Multi");
@@ -128,6 +131,7 @@ final class MappedBodies {
       return new MappedBody(
         methodIds(index, method),
         where,
+        "",
         RESPONSE_NAME,
         false,
         shape.shape(),
@@ -197,6 +201,7 @@ final class MappedBodies {
         return new MappedBody(
           methodIds(index, method),
           where,
+          name,
           REQUEST_BODY_NAME,
           true,
           ValueShape.VALUE,
@@ -214,6 +219,7 @@ final class MappedBodies {
       return new MappedBody(
         methodIds(index, method),
         where,
+        name,
         REQUEST_BODY_NAME,
         true,
         shape.shape(),
@@ -317,6 +323,107 @@ final class MappedBodies {
       if (type != null && type.hasDeclaredAnnotation(HTTP_METHOD)) return true;
     }
     return false;
+  }
+
+  /**
+   * The HTTP methods Quarkus REST routes {@code method} by, sorted: the name of its JAX-RS method
+   * annotation, or the value of the {@code @HttpMethod} on an annotation of the application's own.
+   */
+  static List<String> httpMethods(final IndexView index, final MethodInfo method) {
+    final var methods = new TreeSet<String>();
+    for (final var each : method.declaredAnnotations()) {
+      if (each.target().kind() != AnnotationTarget.Kind.METHOD) continue;
+      if (HTTP_METHODS.contains(each.name().toString())) methods.add(each.name().withoutPackagePrefix());
+      else {
+        final var type = index.getClassByName(each.name());
+        final var declared = type == null ? null : type.declaredAnnotation(HTTP_METHOD);
+        if (declared != null) methods.add(declared.value().asString());
+      }
+    }
+    return List.copyOf(methods);
+  }
+
+  /**
+   * The paths {@code method} is served under as a member of {@code resource}, sorted: the path of
+   * {@code resource}, then the method's own {@code @Path}, each written as {@code /orders/{number}}
+   * with no trailing slash, as Quarkus REST matches it. A root resource's path is its
+   * {@code @Path}, or that of the nearest interface or superclass declaring one; a sub-resource's
+   * is the path of each locator returning it, under the paths of the locator's class, at any depth.
+   */
+  static List<String> paths(final IndexView index, final ClassInfo resource, final MethodInfo method) {
+    final var own = method.declaredAnnotation(PATH);
+    final var paths = new TreeSet<String>();
+    for (final var prefix : resourcePaths(index, resource, new HashSet<>()))
+      paths.add(joined(prefix, own == null ? "" : own.value().asString()));
+    return paths.isEmpty() ? List.of(joined("", own == null ? "" : own.value().asString())) : List.copyOf(paths);
+  }
+
+  // The paths a resource class is served under: a root resource's own, else one per locator that
+  // returns it or a supertype of it, under each path of the class declaring the locator or of a
+  // concrete class inheriting it. A class a locator chain returns to is not followed again.
+  private static Set<String> resourcePaths(final IndexView index, final ClassInfo resource, final Set<DotName> seen) {
+    final var root = classPath(index, resource);
+    if (root != null) return Set.of(root);
+    if (resource == null || !seen.add(resource.name())) return Set.of();
+    final var returned = supertypes(index, resource);
+    final var found = new TreeSet<String>();
+    for (final var annotation : index.getAnnotations(PATH)) {
+      if (annotation.target().kind() != AnnotationTarget.Kind.METHOD) continue;
+      final var locator = annotation.target().asMethod();
+      if (routed(index, locator) || !returned.contains(locator.returnType().name())) continue;
+      for (final var parent : routing(index, locator.declaringClass()))
+        for (final var prefix : resourcePaths(index, parent, seen))
+          found.add(joined(prefix, annotation.value().asString()));
+    }
+    seen.remove(resource.name());
+    return found;
+  }
+
+  // The @Path of the class, else of the nearest interface or superclass declaring one, else null.
+  private static String classPath(final IndexView index, final ClassInfo type) {
+    if (type == null) return null;
+    final var own = type.declaredAnnotation(PATH);
+    if (own != null) return own.value().asString();
+    for (final var each : type.interfaceNames()) {
+      final var found = classPath(index, index.getClassByName(each));
+      if (found != null) return found;
+    }
+    return type.superName() == null ? null : classPath(index, index.getClassByName(type.superName()));
+  }
+
+  // The class itself and every class or interface it extends or implements that the index holds.
+  private static Set<DotName> supertypes(final IndexView index, final ClassInfo type) {
+    final var found = new HashSet<DotName>();
+    final var pending = new ArrayList<DotName>(List.of(type.name()));
+    while (!pending.isEmpty()) {
+      final var name = pending.removeLast();
+      if (!found.add(name)) continue;
+      final var info = index.getClassByName(name);
+      if (info == null) continue;
+      pending.addAll(info.interfaceNames());
+      if (info.superName() != null) pending.add(info.superName());
+    }
+    return found;
+  }
+
+  // The class declaring a locator and every concrete class inheriting it, which each route it.
+  private static List<ClassInfo> routing(final IndexView index, final ClassInfo declaring) {
+    final var classes = new ArrayList<ClassInfo>();
+    classes.add(declaring);
+    classes.addAll(
+      declaring.isInterface()
+        ? index.getAllKnownImplementations(declaring.name())
+        : index.getAllKnownSubclasses(declaring.name())
+    );
+    return classes;
+  }
+
+  // The segments of both paths, each behind one slash, or a lone slash where neither has one.
+  private static String joined(final String prefix, final String path) {
+    final var joined = new StringBuilder();
+    for (final var segment : List.of(prefix, path))
+      for (final var part : segment.split("/")) if (!part.isEmpty()) joined.append('/').append(part);
+    return joined.isEmpty() ? "/" : joined.toString();
   }
 
   private static void requireRouted(final IndexView index, final MethodInfo method, final String annotation) {

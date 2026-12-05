@@ -11,6 +11,7 @@ import org.jboss.jandex.MethodInfo;
  * @param methodIds the method's id for each resource class that routes it, as Quarkus REST keys a
  *     resource method
  * @param where the method, and for a request the parameter, as a refusal names it
+ * @param parameter the parameter a request body is read into, or empty for a response
  * @param annotation the annotation's name as a refusal names it
  * @param request whether this is a request body rather than a response
  * @param shape where the values sit in the body
@@ -26,6 +27,7 @@ import org.jboss.jandex.MethodInfo;
 public record MappedBody(
   List<String> methodIds,
   String where,
+  String parameter,
   String annotation,
   boolean request,
   ValueShape shape,

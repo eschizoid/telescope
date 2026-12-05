@@ -1,22 +1,27 @@
 package io.github.eschizoid.telescope.quarkus.rest.runtime;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
+import io.github.eschizoid.telescope.introspection.EndpointMapper;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
+import io.github.eschizoid.telescope.quarkus.rest.TelescopeEndpoints;
+import io.quarkus.arc.InjectableBean;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.spi.Bean;
 import jakarta.enterprise.inject.spi.BeanManager;
+import jakarta.enterprise.util.TypeLiteral;
 import jakarta.inject.Inject;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,7 +42,8 @@ public class TelescopeRestEndpoints {
   /** The name of the service ArC fires the startup event in, which the hand-over runs before. */
   public static final String STARTUP_EVENT = "io.quarkus.arc.startup-event";
 
-  private static final Logger LOGGER = System.getLogger(TelescopeRestEndpoints.class.getName());
+  // Named after the public bean that lists the mappers, so the block is configured under that name.
+  private static final Logger LOGGER = System.getLogger(TelescopeEndpoints.class.getName());
 
   private final BeanManager beans;
   // Null until the build's bodies are handed over, which happens before the startup event.
@@ -45,6 +51,8 @@ public class TelescopeRestEndpoints {
   private volatile Map<String, MappedEndpoint> listedRequests = Map.of();
   private volatile Map<String, ResolvedBody> responses = Map.of();
   private volatile Map<String, ResolvedBody> requests = Map.of();
+  private volatile List<EndpointMapper> endpointMappers = List.of();
+  private volatile Map<String, String> producers = Map.of();
 
   /**
    * @param beans the container the mappers are looked up in
@@ -70,12 +78,25 @@ public class TelescopeRestEndpoints {
   }
 
   /**
+   * The mapper of every mapped body, in {@link EndpointMapper#ROUTE_ORDER}, once the application
+   * has started; empty before.
+   *
+   * @return the bodies, each with the mapper it converts through
+   */
+  public List<EndpointMapper> endpointMappers() {
+    return endpointMappers;
+  }
+
+  /**
    * Takes the bodies the build found. Their mappers are resolved when the application starts, once
    * every bean the container initialises at run time exists, since a mapper may be bound to one.
    *
    * @param endpoints the bodies the build found
+   * @param producers the producer of each {@code Mapper} bean with no name, as {@code
+   *     OrderConfig#orderDto}, by the bean's identifier
    */
-  public void found(final List<MappedEndpoint> endpoints) {
+  public void found(final List<MappedEndpoint> endpoints, final Map<String, String> producers) {
+    this.producers = Map.copyOf(producers);
     final var listed = new HashMap<String, MappedEndpoint>();
     for (final var endpoint : endpoints) if (endpoint.request()) listed.put(endpoint.methodId(), endpoint);
     found = List.copyOf(endpoints);
@@ -83,11 +104,12 @@ public class TelescopeRestEndpoints {
   }
 
   /**
-   * Resolves the mapper of every body the build found. The startup event fires after every bean the
-   * container initialises at run time exists, and before the HTTP server takes a request. The bean
-   * exists only in an application with mapped bodies, so bodies not yet handed over when the event
-   * fires mean the hand-over ran out of order, which fails startup rather than serve the bodies
-   * unmapped.
+   * Resolves the mapper of every body the build found, and logs at {@code INFO} the block that
+   * lists them, under the name of {@link TelescopeEndpoints}. The startup event fires after every
+   * bean the container initialises at run time exists, and before the HTTP server takes a request.
+   * The bean exists only in an application with mapped bodies, so bodies not yet handed over when
+   * the event fires mean the hand-over ran out of order, which fails startup rather than serve the
+   * bodies unmapped.
    *
    * @param event the startup event
    * @throws IllegalStateException naming the first body whose mapper cannot be resolved, or the
@@ -104,21 +126,38 @@ public class TelescopeRestEndpoints {
     );
     final var responseIndex = new HashMap<String, ResolvedBody>();
     final var requestIndex = new HashMap<String, ResolvedBody>();
+    final var listed = new ArrayList<EndpointMapper>();
+    // The fields and bridges each class loader registers, read once for every body it loads.
+    final var resolutions = new HashMap<ClassLoader, EndpointMapper.Resolution>();
     BodyValidation validation = null;
     for (final var endpoint : endpoints) {
       if (endpoint.validated() && validation == null) validation = bodyValidation();
-      final var resolved = resolve(endpoint, endpoint.validated() ? validation : null);
+      final var found = forPair(
+        endpoint,
+        resolutions.computeIfAbsent(endpoint.source().getClassLoader(), EndpointMapper::resolution)
+      );
+      final var resolved = resolve(endpoint, found.element(), endpoint.validated() ? validation : null);
       (endpoint.request() ? requestIndex : responseIndex).put(endpoint.methodId(), resolved);
+      listed.add(found.endpoint());
     }
     responses = Map.copyOf(responseIndex);
     requests = Map.copyOf(requestIndex);
+    listed.sort(EndpointMapper.ROUTE_ORDER);
+    endpointMappers = List.copyOf(listed);
+    if (!listed.isEmpty()) LOGGER.log(Level.INFO, () -> EndpointMapper.report(endpointMappers));
   }
 
-  private ResolvedBody resolve(final MappedEndpoint endpoint, final BodyValidation validation) {
+  /** A body's element mapping, and which mapper it is, as the startup block lists it. */
+  private record Found(Function<Object, Object> element, EndpointMapper endpoint) {}
+
+  private ResolvedBody resolve(
+    final MappedEndpoint endpoint,
+    final Function<Object, Object> element,
+    final BodyValidation validation
+  ) {
     try {
       final Class<?> source = endpoint.source();
       final Class<?> target = endpoint.target();
-      final var element = forPair(source, target, endpoint.where());
       final var shape = endpoint.shape();
       if (!endpoint.request()) return new ResolvedBody(
         shape,
@@ -150,21 +189,65 @@ public class TelescopeRestEndpoints {
     }
   }
 
-  private Function<Object, Object> forPair(final Class<?> source, final Class<?> target, final String where) {
-    final var mapper = registered(source, target);
-    return mapper != null ? registeredMapping(mapper) : forwardMapping(source, target, where);
+  // The mapper of the body: the Mapper bean the registry holds for its pair, else the bean of the
+  // @Bridge field declaring it, else Telescope.mapperForward. A failure names the body.
+  private Found forPair(final MappedEndpoint endpoint, final EndpointMapper.Resolution resolution) {
+    try {
+      final var registry = registry();
+      final var mapper = registry == null ? null : registry.find(endpoint.source(), endpoint.target()).orElse(null);
+      if (mapper == null) return forwardMapping(endpoint, resolution);
+      return new Found(
+        registeredMapping(mapper),
+        resolution.ofBean(
+          endpoint.httpMethods(),
+          endpoint.paths(),
+          endpoint.handler(),
+          endpoint.parameter(),
+          direction(endpoint),
+          mapper,
+          beanName(mapper)
+        )
+      );
+    } catch (final RuntimeException e) {
+      throw new IllegalStateException(endpoint.where() + ": " + e.getMessage(), e);
+    }
   }
 
-  private Mapper<?, ?> registered(final Class<?> source, final Class<?> target) {
+  private static EndpointMapper.Direction direction(final MappedEndpoint endpoint) {
+    return endpoint.request() ? EndpointMapper.Direction.REQUEST : EndpointMapper.Direction.RESPONSE;
+  }
+
+  /**
+   * The name of the {@code Mapper} bean declared for {@code mapper}'s pair: its {@code @Named}
+   * value, else its producer as {@code OrderConfig#orderDto}, else its class's simple name; null
+   * where no {@code Mapper} bean declares the pair, as for a registry the application built itself
+   * from mappers of its own.
+   */
+  private String beanName(final Mapper<?, ?> mapper) {
+    final var handles = beans
+      .createInstance()
+      .select(new TypeLiteral<Mapper<?, ?>>() {}, Any.Literal.INSTANCE)
+      .handles();
+    for (final var handle : handles) {
+      final var bean = handle.getBean();
+      if (!declares(bean, Mapper.class, mapper.sourceClass(), mapper.targetClass())) continue;
+      if (bean.getName() != null) return bean.getName();
+      final var producer =
+        bean instanceof InjectableBean<?> injectable ? producers.get(injectable.getIdentifier()) : null;
+      return producer != null ? producer : bean.getBeanClass().getSimpleName();
+    }
+    return null;
+  }
+
+  private TelescopeMapperRegistry registry() {
     final var candidates = beans.getBeans(TelescopeMapperRegistry.class);
     if (candidates.isEmpty()) return null;
     final var bean = beans.resolve(candidates);
-    final var registry = (TelescopeMapperRegistry) beans.getReference(
+    return (TelescopeMapperRegistry) beans.getReference(
       bean,
       TelescopeMapperRegistry.class,
       beans.createCreationalContext(bean)
     );
-    return registry.find(source, target).orElse(null);
   }
 
   // The build registers the implementation only where Hibernate Validator is present, and records a
@@ -198,59 +281,50 @@ public class TelescopeRestEndpoints {
 
   /**
    * The {@code forward} of the bean the extension registers for the {@code @Bridge} field declaring
-   * {@code source -> target}, whichever kind of mapper the field is, or null where no provider
-   * ServiceLoader finds declares the pair or the container holds no bean of the field. The bean is
-   * named by the field's class's binary name where another field shares its simple name, and by the
-   * simple name otherwise. Which bean maps the body is logged at DEBUG; a provider found for the
-   * pair is one a native image holds.
+   * the body's pair, whichever kind of mapper the field is, or null where no provider ServiceLoader
+   * finds declares the pair or the container holds no bean of the field. The bean is named by the
+   * field's class's binary name where another field shares its simple name, and by the simple name
+   * otherwise; the startup block names the field by the bean's name. A provider found for the pair
+   * is one a native image holds.
    *
    * @throws IllegalArgumentException where two fields declare the pair
    */
-  private Function<Object, Object> fieldBean(final Class<?> source, final Class<?> target, final String where) {
-    BridgeProvider found = null;
-    for (final var provider : BridgeRegistry.fields(source.getClassLoader())) {
-      if (provider.sourceType() != source || provider.targetType() != target) continue;
-      if (found != null) throw new IllegalArgumentException(
-        EndpointMappers.fieldsDeclareOnePair(
-          source,
-          target,
-          BridgeRegistry.fullBeanName(found),
-          BridgeRegistry.fullBeanName(provider)
-        )
-      );
-      found = provider;
-    }
-    if (found == null) return null;
-    final var provider = found;
+  private Found fieldBean(final MappedEndpoint endpoint, final EndpointMapper.Resolution resolution) {
+    final var provider = resolution.field(endpoint.source(), endpoint.target());
+    if (provider == null) return null;
     for (final var name : List.of(BridgeRegistry.fullBeanName(provider), BridgeRegistry.beanName(provider))) {
       for (final var bean : beans.getBeans(name)) {
-        if (!declares(bean, provider)) continue;
-        LOGGER.log(
-          Level.DEBUG,
-          () ->
-            where +
-            " maps " +
-            source.getSimpleName() +
-            " -> " +
-            target.getSimpleName() +
-            " through the bean of the @Bridge field " +
-            name +
-            ", whose generated provider is registered"
+        if (!declares(bean, provider.fieldType(), provider.sourceType(), provider.targetType())) continue;
+        return new Found(
+          ServiceNeeds.forwardOf(beans.getReference(bean, Object.class, beans.createCreationalContext(bean))),
+          resolution.ofField(
+            endpoint.httpMethods(),
+            endpoint.paths(),
+            endpoint.handler(),
+            endpoint.parameter(),
+            direction(endpoint),
+            provider,
+            bean.getName() == null ? name : bean.getName()
+          )
         );
-        return ServiceNeeds.forwardOf(beans.getReference(bean, Object.class, beans.createCreationalContext(bean)));
       }
     }
     return null;
   }
 
-  // Whether the bean has the type of the field the provider records: its mapper type over the pair.
-  private static boolean declares(final Bean<?> bean, final BridgeProvider provider) {
+  // Whether the bean has the type raw<source, target>, as a field's bean has its field's type.
+  private static boolean declares(
+    final Bean<?> bean,
+    final Class<?> raw,
+    final Class<?> source,
+    final Class<?> target
+  ) {
     for (final var type : bean.getTypes())
       if (
         type instanceof ParameterizedType parameterized &&
-        parameterized.getRawType() == provider.fieldType() &&
-        parameterized.getActualTypeArguments()[0] == provider.sourceType() &&
-        parameterized.getActualTypeArguments()[1] == provider.targetType()
+        parameterized.getRawType() == raw &&
+        parameterized.getActualTypeArguments()[0] == source &&
+        parameterized.getActualTypeArguments()[1] == target
       ) return true;
     return false;
   }
@@ -258,29 +332,29 @@ public class TelescopeRestEndpoints {
   // The bean of the @Bridge field declaring the pair, else Telescope.mapperForward, as the Spring
   // starter maps a pair with no mapper bean: the bridge holder beside the source, then a bridge a
   // provider registers for the pair, then the same-name runtime mapping, refused when it pairs no
-  // property. Whether ServiceLoader finds a provider for the pair is logged at DEBUG, so a native
-  // image that holds none says so.
+  // property. A native image that holds no provider for a field's pair lists the body as the
+  // same-name mapping.
   @SuppressWarnings("unchecked")
-  private Function<Object, Object> forwardMapping(final Class<?> source, final Class<?> target, final String where) {
-    final var bound = fieldBean(source, target, where);
+  private Found forwardMapping(final MappedEndpoint endpoint, final EndpointMapper.Resolution resolution) {
+    final var bound = fieldBean(endpoint, resolution);
     if (bound != null) return bound;
-    final var provided = BridgeRegistry.find(source, target, source.getClassLoader()).isPresent();
+    final Class<?> source = endpoint.source();
+    final Class<?> target = endpoint.target();
+    final var provided = resolution.bridge(source, target).isPresent();
     EndpointMappers.checkForwardPairs(source, target, provided);
     final var forward = (ForwardMapper<Object, Object>) (ForwardMapper<?, ?>) Telescope.mapperForward(source, target);
     refuseUnbound(forward, "ForwardMapper<" + source.getSimpleName() + ", " + target.getSimpleName() + ">");
-    LOGGER.log(
-      Level.DEBUG,
-      () ->
-        where +
-        " maps " +
-        source.getSimpleName() +
-        " -> " +
-        target.getSimpleName() +
-        " through Telescope.mapperForward, " +
-        (provided
-          ? "with a generated bridge's provider registered for the pair"
-          : "with no provider registered for the pair")
+    return new Found(
+      forward::forward,
+      resolution.ofFallback(
+        endpoint.httpMethods(),
+        endpoint.paths(),
+        endpoint.handler(),
+        endpoint.parameter(),
+        direction(endpoint),
+        source,
+        target
+      )
     );
-    return forward::forward;
   }
 }

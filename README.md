@@ -228,7 +228,10 @@ exist, and the starter maps the body:
 
 - Every `to = OrderDto.class` sends the body through `DTO`, found by its pair at startup: one order, or a `Page` of them
   row by row. A field of `OrderDto` that shares a name with one of `Order` is filled from it, so the client sees what
-  `OrderDto` declares and no internal notes ([mapped responses](spring-boot-starter/README.md#mapped-responses)).
+  `OrderDto` declares and no internal notes ([mapped responses](spring-boot-starter/README.md#mapped-responses)). At
+  startup the starter logs one line per mapped body naming the mapper it found, as
+  `GET /orders/{number} OrderController#get → OrderMappers.DTO (Order → OrderDto, generated)`
+  ([which mapper each body uses](spring-boot-starter/README.md#which-mapper-each-body-uses)).
 - The service owns the transaction, and the response is mapped once it has committed, so it carries the version the
   commit wrote. The lazy customer and lines load through Open Session In View, which Spring Boot turns on by default;
   setting `spring.jpa.open-in-view=true` yourself silences the warning Spring Boot logs about it at startup. With it
