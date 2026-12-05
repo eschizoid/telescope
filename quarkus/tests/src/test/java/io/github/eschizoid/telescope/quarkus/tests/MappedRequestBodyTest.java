@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.quarkus.rest.TelescopeEndpoints;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequest;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequestBody;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
@@ -30,7 +31,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * the type a client sends, which names the customer {@code buyer}, and the method receives the
  * {@link PlaceOrder} it works with. Each method echoes what it received, so a response shows what
  * the mapping handed it. The wire type's mapping is a {@code @Bridge} field's, so each body maps
- * through the field's bean, and the startup log names the field, whose provider is registered.
+ * through the field's bean, and the startup block names the field, which has a bean only where its
+ * provider is registered.
  */
 class MappedRequestBodyTest {
 
@@ -42,14 +44,14 @@ class MappedRequestBodyTest {
         .addPackage(Order.class.getPackage())
         .addAsResource("META-INF/services/" + BridgeProvider.class.getName())
     )
-    .overrideConfigKey("quarkus.log.category.\"io.github.eschizoid.telescope.quarkus.rest\".level", "DEBUG")
-    .setLogRecordPredicate(record -> record.getLoggerName().startsWith("io.github.eschizoid.telescope.quarkus.rest"))
+    .setLogRecordPredicate(record -> record.getLoggerName().equals(TelescopeEndpoints.class.getName()))
     .assertLogRecords(records ->
       assertThat(records)
         .extracting(LogRecord::getMessage)
+        .singleElement()
+        .asString()
         .contains(
-          "Orders#place(command) maps PlaceOrderRequest -> PlaceOrder through the bean of the @Bridge field" +
-            " RequestMappers.PLACE, whose generated provider is registered"
+          "\n  POST /orders Orders#place(command) → RequestMappers.PLACE (PlaceOrderRequest → PlaceOrder, generated)\n"
         )
     );
 

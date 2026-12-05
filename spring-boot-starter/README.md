@@ -268,6 +268,51 @@ static final ForwardMapper<UserDto, UserRestDto> REST = mapperForward(
 
 A mapped response always names its type with `to`; one that leaves it out fails startup with the method named.
 
+### Which mapper each body uses
+
+Nothing at the handler names the mapper, so once every handler is resolved the starter logs one block at `INFO` under
+`io.github.eschizoid.telescope.spring.web.TelescopeEndpoints`, one line per mapped response and request body, and only
+where the application has one. For the order resource of the [top-level README](../README.md):
+
+```text
+Mapped bodies and the mapper each converts through:
+  GET /orders OrderController#list → OrderMappers.DTO (Order → OrderDto, generated)
+  POST /orders OrderController#create → OrderMappers.DTO (Order → OrderDto, generated)
+  GET /orders/{number} OrderController#get → OrderMappers.DTO (Order → OrderDto, generated)
+  PATCH /orders/{number} OrderController#change → OrderMappers.DTO (Order → OrderDto, generated)
+```
+
+Each line gives the HTTP method, `*` for a handler whose `@RequestMapping` names none, and the path the handler
+declares, as Spring MVC matches it and without the context path, then the controller class and the method, the concrete
+class also for a method an interface or a base class declares, and for a request body the parameter it is read into, as
+`OrderController#create(order)`. After the arrow comes the mapper, whose kind `EndpointMapper.Kind` names:
+
+| The line names                | Kind        | When                                                                                    |
+| ----------------------------- | ----------- | --------------------------------------------------------------------------------------- |
+| `OrderMappers.DTO`            | `FIELD`     | the bean of the `@Bridge` field declaring the pair, by the bean's name                  |
+| `bean orderMapper`            | `BEAN`      | a `Mapper` bean of the application's own, by the bean's name                            |
+| `a Mapper the registry holds` | `REGISTRY`  | a `Mapper` a `TelescopeMapperRegistry` the application built itself holds, with no name |
+| `OrderBridge`                 | `BRIDGE`    | the generated bridge of a `@Bridge` on a class, which a pair with no bean falls back to |
+| `same-name mapping`           | `SAME_NAME` | the runtime mapping that pairs properties by name, where nothing else maps the pair     |
+
+In brackets come the pair, `generated` where the mapper runs a generated bridge and `runtime` where it runs the runtime
+mapper, which a `@Bridge` field's bean also does when the bridge on the class path was generated from other rows than
+the field holds, and the services a field's bean is bound to, as `bound to Catalog`. Raise the logger's level to `WARN`
+to leave the block out.
+
+Inject `TelescopeEndpoints` to ask the same from a test or a debugger: `all()` lists each body as an `EndpointMapper`
+record holding the line's parts, sorted by path, then HTTP method, then handler, and `toString()` is the block.
+
+```java
+@Test
+void everyOrderResponseRunsTheGeneratedDto(@Autowired TelescopeEndpoints endpoints) {
+  assertThat(endpoints.all())
+    .filteredOn((endpoint) -> endpoint.target() == OrderDto.class)
+    .extracting(EndpointMapper::kind, EndpointMapper::name, EndpointMapper::runs)
+    .containsOnly(tuple(EndpointMapper.Kind.FIELD, "OrderMappers.DTO", OpticNode.Runs.GENERATED));
+}
+```
+
 ### Return types
 
 | The method returns          | The client receives                                                   |

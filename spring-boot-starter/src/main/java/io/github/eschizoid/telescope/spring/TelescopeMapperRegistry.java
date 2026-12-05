@@ -55,6 +55,7 @@ import java.util.Optional;
 public class TelescopeMapperRegistry {
 
   private final Map<TypePair, Mapper<?, ?>> mappers;
+  private final Map<TypePair, String> names;
   private final boolean failFast;
 
   public TelescopeMapperRegistry(final Collection<Mapper<?, ?>> mappers, final boolean failFast) {
@@ -90,6 +91,8 @@ public class TelescopeMapperRegistry {
       );
     }
     this.mappers = Map.copyOf(index);
+    named.values().removeIf(Objects::isNull);
+    this.names = Map.copyOf(named);
   }
 
   /** The beans the refusal of two mappers of one pair names, where their names are known. */
@@ -131,6 +134,17 @@ public class TelescopeMapperRegistry {
     Objects.requireNonNull(sourceClass, "sourceClass");
     Objects.requireNonNull(targetClass, "targetClass");
     return Optional.ofNullable((Mapper<A, B>) mappers.get(new TypePair(sourceClass, targetClass)));
+  }
+
+  /**
+   * The name of the bean registered for {@code (sourceClass, targetClass)}, or {@link
+   * Optional#empty()} where no mapper is registered for the pair or the registry was built without
+   * the names of its beans.
+   */
+  public Optional<String> beanName(final Class<?> sourceClass, final Class<?> targetClass) {
+    Objects.requireNonNull(sourceClass, "sourceClass");
+    Objects.requireNonNull(targetClass, "targetClass");
+    return Optional.ofNullable(names.get(new TypePair(sourceClass, targetClass)));
   }
 
   /** The number of mappers indexed by the registry. */

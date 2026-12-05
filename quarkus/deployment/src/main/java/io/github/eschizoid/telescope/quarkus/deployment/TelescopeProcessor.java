@@ -4,6 +4,7 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.FromMapProvider;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
@@ -16,6 +17,7 @@ import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapp
 import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldCreator;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.AnnotationsTransformerBuildItem;
+import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
 import io.quarkus.arc.deployment.ExcludedTypeBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
@@ -43,9 +45,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import org.jboss.jandex.AnnotationTransformation;
+import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.ParameterizedType;
@@ -64,6 +69,8 @@ import org.jboss.jandex.Type;
 class TelescopeProcessor {
 
   private static final String FEATURE = "telescope";
+
+  private static final DotName MAPPER = DotName.createSimple(Mapper.class);
   // Named rather than loaded, because the class links against Hibernate Validator, which an
   // application that validates nothing does not have.
   private static final String WIRE_VALIDATION = "io.github.eschizoid.telescope.quarkus.rest.runtime.WireValidation";
@@ -300,7 +307,12 @@ class TelescopeProcessor {
   // application, so it names only runtime classes, and what it captures is rebuilt there from
   // constants.
   @BuildStep
-  void install(final MappedBodiesBuildItem bodies, final ServiceRegistrar services) {
+  void install(
+    final MappedBodiesBuildItem bodies,
+    final CombinedIndexBuildItem index,
+    final BeanDiscoveryFinishedBuildItem discovery,
+    final ServiceRegistrar services
+  ) {
     if (bodies.bodies().isEmpty()) return;
     final var endpoints = new ArrayList<MappedEndpoint>();
     for (final var body : bodies.bodies())
@@ -309,6 +321,10 @@ class TelescopeProcessor {
           new MappedEndpoint(
             methodId,
             body.where(),
+            MappedBodies.httpMethods(index.getIndex(), body.method()),
+            MappedBodies.paths(index.getIndex(), routing(index, methodId), body.method()),
+            routing(index, methodId).simpleName() + "#" + body.method().name(),
+            body.parameter(),
             body.annotation(),
             body.request(),
             body.shape(),
@@ -321,11 +337,40 @@ class TelescopeProcessor {
           )
         );
     final var found = List.copyOf(endpoints);
+    final var producers = mapperProducers(discovery);
     services
       .forService(TelescopeRestEndpoints.HAND_OVER)
       .before(TelescopeRestEndpoints.STARTUP_EVENT)
       .require(BeanContainer.class)
-      .onStart((context, container) -> container.beanInstance(TelescopeRestEndpoints.class).found(found));
+      .onStart((context, container) -> container.beanInstance(TelescopeRestEndpoints.class).found(found, producers));
+  }
+
+  // The producer of each Mapper bean with no name, as ProducerClass#member, by the bean's
+  // identifier: the startup block names a Mapper bean of the application's own by it.
+  private static Map<String, String> mapperProducers(final BeanDiscoveryFinishedBuildItem discovery) {
+    final var producers = new TreeMap<String, String>();
+    for (final var bean : discovery.getBeans()) {
+      if (bean.getName() != null || !(bean.isProducerMethod() || bean.isProducerField())) continue;
+      if (
+        bean
+          .getTypes()
+          .stream()
+          .noneMatch(type -> type.name().equals(MAPPER))
+      ) continue;
+      final var target = bean.getTarget().orElseThrow();
+      producers.put(
+        bean.getIdentifier(),
+        bean.isProducerMethod()
+          ? target.asMethod().declaringClass().simpleName() + "#" + target.asMethod().name()
+          : target.asField().declaringClass().simpleName() + "#" + target.asField().name()
+      );
+    }
+    return Map.copyOf(producers);
+  }
+
+  // The resource class a method id names, which routes the method.
+  private static ClassInfo routing(final CombinedIndexBuildItem index, final String methodId) {
+    return index.getIndex().getClassByName(methodId.substring(0, methodId.indexOf('#')));
   }
 
   // A lambda written in a static initializer has no declaring method a lambda descriptor can name,

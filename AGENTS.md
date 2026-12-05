@@ -136,7 +136,7 @@ Six exported packages (`module-info.java`): the root, `annotations`, `conversion
 | `effects/`                   | `Either`, `Validated` — the sealed sum types backing `updateEither` / `updateValidated`                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `mapping/`                   | `Mapping` (the sealed row interface for `Telescope.map(to(...), via(...), auto())`) + its row impls (`SameTypedTo`, `TypedTransformTo`, `Via`, `Compute`, `Constant`, `Conditional`, `Drop`, `Extract`, …) and `NullHint`/`WriteHint`                                                                                                                                                                                                                                                    |
 | `conversion/`                | `Mapper` / `MapperBuilder` (forward/backward/patch), `Match` (sealed-root dispatch), `BridgeFn` / `BridgeProvider` / `BridgeRegistry` (codegen-bridge SPI, ADR-0011), `ContainerCopy` (the same-typed container copy and refill both paths call, with its `Policy` SPI and the `Links` tying a collection's elements to their owner) and `ProxyResolver` (the proxy-to-entity-class SPI), both `ServiceLoader`-registered and implemented by telescope-jpa, `From`/`To`, `MappingTraces` |
-| `introspection/`             | `explain()` / `trace()` support — `OpticNode`, `OpticReport`, `Trace`, `TraceLimits` (ADR-0013/0014)                                                                                                                                                                                                                                                                                                                                                                                     |
+| `introspection/`             | `explain()` / `trace()` support — `OpticNode`, `OpticReport`, `Trace`, `TraceLimits` (ADR-0013/0014), and `EndpointMapper`, the line both starters log at startup for each mapped body                                                                                                                                                                                                                                                                                                   |
 | `runtime/instances/`         | the `*K` effect witnesses (`CompletableFutureK`, `OptionalK`, `EitherK`, `ValidatedK`) — see Effectful update machinery                                                                                                                                                                                                                                                                                                                                                                  |
 | `annotations/`               | `@Focus` (records → navigator), `@BeanFocus` (POJOs), `@Bridge`/`@Bridges` (type-pair conversion), `@FromMap` (untyped ingestion), and `@UncheckedMapping` (a per-site verifier exemption). Per-field overrides are rows on a `@Bridge` mapper field, and `WriteStrategy` is an enum passed to `@Bridge`, not an annotation                                                                                                                                                              |
 
@@ -364,6 +364,12 @@ from "compile-checked" to "runtime-checked" is a regression.
   into the bridge; an operation it lacks, and a target of a subclass, run on the runtime edit mapper built from the same
   rows. `EditMapper.engineOf` hands a `via` row the mapper an edit mapper runs, and `ContainerCopy.Policy.generated` the
   properties a persistence module says no edit writes.
+- `EndpointMapper.resolution(loader)`, whose `Resolution` reads every `BridgeProvider` once and answers the field and
+  the bridge of each pair (`field`, `beanName`, `bridge`) and the `ofField`, `ofBean` and `ofFallback` descriptions,
+  with `BridgeRegistry.providers` and the list forms of `fields` and `provider`, and the Spring registry's `beanName`:
+  how both starters describe the mapper a body converts through, so their startup blocks read alike. `ofBean` names a
+  bean called after a `@Bridge` field as the field and a bean with no name `REGISTRY`, and a `generated` or `runtime`
+  comes from the field's own `explain().declared()`.
 - `BridgeFn.serviceNeeds()` and `bind(services)`, `BridgeProvider.fieldName()`, `fieldType()`, `services()` and
   `field()`, and `BridgeRegistry.fields(loader)` and `beanName(provider)`: what a bridge whose rows call a service
   takes, the bound copy of its `BridgeFn`, which holds the services in final fields, and what a field's provider records
@@ -581,11 +587,11 @@ framework's native bean discovery. Both carry telescope-jpa as a `runtimeOnly` d
 `jakarta.persistence` on the class path gets its providers with no setup, and one without it gets them inactive. Three
 symmetric classes per module:
 
-| Quarkus class             | Spring class                 | Role                                                                                                   |
-| ------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `TelescopeMapperRegistry` | `TelescopeMapperRegistry`    | `(srcClass, tgtClass) → Mapper<?, ?>` index. `get(...)` + `find(...) → Optional<Mapper<?, ?>>`.        |
-| `TelescopeProducer`       | `TelescopeAutoConfiguration` | Collects the `Mapper<?, ?>` beans the container resolves, builds the registry.                         |
-| `TelescopeConfig`         | `TelescopeProperties`        | `telescope.registry.fail-fast` (default `true`); Spring also binds `telescope.default-write-strategy`. |
+| Quarkus class             | Spring class                 | Role                                                                                                                         |
+| ------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `TelescopeMapperRegistry` | `TelescopeMapperRegistry`    | `(srcClass, tgtClass) → Mapper<?, ?>` index. `get(...)` + `find(...) → Optional<Mapper<?, ?>>`; Spring also `beanName(...)`. |
+| `TelescopeProducer`       | `TelescopeAutoConfiguration` | Collects the `Mapper<?, ?>` beans the container resolves, builds the registry.                                               |
+| `TelescopeConfig`         | `TelescopeProperties`        | `telescope.registry.fail-fast` (default `true`); Spring also binds `telescope.default-write-strategy`.                       |
 
 Duplicate `(srcClass, tgtClass)` pairs throw `IllegalStateException` at construction, and a qualifier doesn't avoid it,
 because neither side filters by qualifier. Keep one `Mapper` bean per pair. What does keep a bean out differs by
@@ -628,19 +634,25 @@ service waits only for the services it requires, not for the build steps before 
 container initialises at run time exist; it only hands the bodies over. `TelescopeRestEndpoints` resolves them in a
 `StartupEvent` observer, which fires once those beans exist and before the HTTP server takes a request, finding each
 body's mapper through `EndpointMappers` and failing the application with the method named, also when the same-name
-forward mapping a pair falls back to pairs no property. A `@TelescopeResponse` method or a request body the build found
-with no mapping resolved answers 500 naming the method, never writing the unmapped value or binding the body to the
-parameter's type unmapped, and bodies not yet handed over when the startup event fires fail startup naming both
-services. With transactions present, the deployment adds the `MappedInTransaction` binding to every resource class
-routing a mapped method, and `MappingInsideTransaction`, at `PLATFORM_BEFORE + 300` inside Narayana's
-`PLATFORM_BEFORE + 200`, flushes the persistence contexts while the transaction is active (`EntityManagerFlush`,
-registered only with Hibernate ORM), maps the value of the method the request is handled by, and leaves it as a request
-property `TelescopeResponseFilter` writes only for the same instance. A `Uni` or `CompletionStage` value is mapped there
-on arrival only on a thread that holds the transaction: Narayana suspends it from the calling thread when the method
-returns and ends it once the value arrives, Mutiny's context propagation carries it to the thread a `Uni`'s value
-arrives on, and a plain stage completed later on another thread has its value mapped by the filter after the commit. The
-runtime classes live in the unexported `quarkus.rest.runtime` package; they compile against Quarkus REST and Hibernate
-Validator, whose jars carry no module name, by reading the unnamed module.
+forward mapping a pair falls back to pairs no property. It then logs `EndpointMapper.report` at `INFO` under the name of
+the public `TelescopeEndpoints` in `quarkus.rest`, an unremovable singleton in every application that lists the same
+records, and none where the application maps no body. Each `MappedEndpoint` carries the HTTP methods, the routing
+resource class and the path the build read from the `@Path` annotations through every sub-resource locator above the
+method (`MappedBodies.httpMethods` and `path`), and the hand-over carries the producer of each unnamed `Mapper` bean
+(`ProducerClass#member`, by bean identifier, from `BeanDiscoveryFinishedBuildItem`), which names an application's own
+`Mapper` bean in the block. A `@TelescopeResponse` method or a request body the build found with no mapping resolved
+answers 500 naming the method, never writing the unmapped value or binding the body to the parameter's type unmapped,
+and bodies not yet handed over when the startup event fires fail startup naming both services. With transactions
+present, the deployment adds the `MappedInTransaction` binding to every resource class routing a mapped method, and
+`MappingInsideTransaction`, at `PLATFORM_BEFORE + 300` inside Narayana's `PLATFORM_BEFORE + 200`, flushes the
+persistence contexts while the transaction is active (`EntityManagerFlush`, registered only with Hibernate ORM), maps
+the value of the method the request is handled by, and leaves it as a request property `TelescopeResponseFilter` writes
+only for the same instance. A `Uni` or `CompletionStage` value is mapped there on arrival only on a thread that holds
+the transaction: Narayana suspends it from the calling thread when the method returns and ends it once the value
+arrives, Mutiny's context propagation carries it to the thread a `Uni`'s value arrives on, and a plain stage completed
+later on another thread has its value mapped by the filter after the commit. The runtime classes live in the unexported
+`quarkus.rest.runtime` package; they compile against Quarkus REST and Hibernate Validator, whose jars carry no module
+name, by reading the unnamed module.
 
 With `quarkus-smallrye-openapi` present, `TelescopeOpenApiProcessor` documents the mapped bodies with their wire types.
 `WireResources` generates, in memory, one resource class per mapped method whose method carries `@APIResponse` and
@@ -722,8 +734,11 @@ feature in the other direction (ADR-0021): `@TelescopeRequestBody` on a paramete
 parameter; `TelescopeRequests` resolves each at startup, and `TelescopeRequestBodyResolver`, placed first among the
 adapter's argument resolvers, reads the body through Spring's `RequestResponseBodyMethodProcessor` as the wire type
 (`WireParameter`, which carries a synthesized `@RequestBody` and the parameter's own `@Valid`) before mapping it. Both
-directions find their mapper through `MapperLookup`. Spring MVC, Spring Data and springdoc are `compileOnly`, each
-behind a class condition.
+directions find their mapper through `MapperLookup`, which also describes it as an `EndpointMapper`. The public
+`TelescopeEndpoints`, a `SmartInitializingSingleton` that first runs both resolutions itself (each runs once, whichever
+callback comes first), lists every body's `EndpointMapper` in `ROUTE_ORDER` and logs `EndpointMapper.report` at `INFO`
+under its own name, only where some body is mapped. Spring MVC, Spring Data and springdoc are `compileOnly`, each behind
+a class condition.
 
 **Not here:** no `@EnableTelescope`. The registries wrap whichever `Mapper` shape the user brings — reflective or
 codegen-generated. The registries are covered by unit tests, the Spring registry also through

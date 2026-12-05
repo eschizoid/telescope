@@ -13,6 +13,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.LogRecord;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,7 @@ class UnresolvedResponseRefusedTest {
   public static class Forget {
 
     void forget(@Observes @Priority(1) final StartupEvent event, final TelescopeRestEndpoints endpoints) {
-      endpoints.found(List.of());
+      endpoints.found(List.of(), Map.of());
     }
   }
 

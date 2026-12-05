@@ -1,5 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.rest.runtime;
 
+import java.util.List;
+
 /**
  * One mapped body as the build found it: a response of a resource method annotated with {@code
  * TelescopeResponse}, or the body parameter of one carrying {@code TelescopeRequestBody} or typed
@@ -14,6 +16,11 @@ package io.github.eschizoid.telescope.quarkus.rest.runtime;
  * @param methodId the method's id as Quarkus REST keys a resource method: resource class, name and
  *     erased parameter types
  * @param where the method, and for a request the parameter, as a refusal names it
+ * @param httpMethods the HTTP methods the method is routed by, sorted
+ * @param paths the paths the method is served under as Quarkus REST matches them, as {@code
+ *     [/orders/{number}]}, sorted
+ * @param handler the resource class routing the method and the method, as {@code OrderResource#get}
+ * @param parameter the parameter a request body is read into, or empty for a response
  * @param annotation the annotation's name as a refusal names it, such as {@code
  *     "@TelescopeResponse"}
  * @param request whether this is a request body rather than a response
@@ -29,6 +36,10 @@ package io.github.eschizoid.telescope.quarkus.rest.runtime;
 public record MappedEndpoint(
   String methodId,
   String where,
+  List<String> httpMethods,
+  List<String> paths,
+  String handler,
+  String parameter,
   String annotation,
   boolean request,
   ValueShape shape,

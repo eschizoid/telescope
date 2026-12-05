@@ -1,12 +1,11 @@
 package io.github.eschizoid.telescope.spring.web;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
-import io.github.eschizoid.telescope.spring.TelescopeBridgeFields;
+import io.github.eschizoid.telescope.introspection.EndpointMapper;
 import io.github.eschizoid.telescope.spring.TelescopeMapperRegistry;
 import java.util.function.Function;
 import org.springframework.beans.factory.ObjectProvider;
@@ -25,6 +24,8 @@ final class MapperLookup {
 
   private final ConfigurableListableBeanFactory beanFactory;
   private final ObjectProvider<TelescopeMapperRegistry> registry;
+  // Read once, by the first body resolved; resolution runs on one thread, at startup.
+  private EndpointMapper.Resolution resolution;
 
   MapperLookup(
     final ConfigurableListableBeanFactory beanFactory,
@@ -34,11 +35,35 @@ final class MapperLookup {
     this.registry = registry;
   }
 
-  /** The mapper the lookup order finds for the pair. */
-  Function<Object, Object> forPair(final Class<?> source, final Class<?> target) {
+  /**
+   * A body's element mapping, and which mapper it is, as the line the startup report gives the
+   * body.
+   */
+  record Found(Function<Object, Object> element, EndpointMapper endpoint) {}
+
+  /** The mapper the lookup order finds for the pair, for the body {@code route} names. */
+  Found forPair(final Class<?> source, final Class<?> target, final Route route) {
     final var registered = registry.getIfAvailable();
     final var mapper = registered == null ? null : registered.find(source, target).orElse(null);
-    return mapper != null ? registeredMapping(mapper) : forwardMapping(source, target);
+    if (mapper == null) return forwardMapping(source, target, route);
+    return new Found(
+      registeredMapping(mapper),
+      resolution().ofBean(
+        route.methods(),
+        route.paths(),
+        route.handler(),
+        route.parameter(),
+        route.direction(),
+        mapper,
+        registered.beanName(source, target).orElse(null)
+      )
+    );
+  }
+
+  // The fields and bridges the bean class loader registers, read the first time a body asks.
+  private EndpointMapper.Resolution resolution() {
+    if (resolution == null) resolution = EndpointMapper.resolution(beanFactory.getBeanClassLoader());
+    return resolution;
   }
 
   @SuppressWarnings("unchecked")
@@ -57,17 +82,37 @@ final class MapperLookup {
    * no field's bean declares it.
    */
   @SuppressWarnings("unchecked")
-  private Function<Object, Object> forwardMapping(final Class<?> source, final Class<?> target) {
-    final var field = TelescopeBridgeFields.beanFor(beanFactory.getBeanClassLoader(), source, target);
-    if (field != null && beanFactory.containsBean(field)) return ServiceNeeds.forwardOf(beanFactory.getBean(field));
-    EndpointMappers.checkForwardPairs(
-      source,
-      target,
-      BridgeRegistry.find(source, target, source.getClassLoader()).isPresent()
+  private Found forwardMapping(final Class<?> source, final Class<?> target, final Route route) {
+    final var resolution = resolution();
+    final var field = resolution.field(source, target);
+    final var name = field == null ? null : resolution.beanName(field);
+    if (name != null && beanFactory.containsBean(name)) return new Found(
+      ServiceNeeds.forwardOf(beanFactory.getBean(name)),
+      resolution.ofField(
+        route.methods(),
+        route.paths(),
+        route.handler(),
+        route.parameter(),
+        route.direction(),
+        field,
+        name
+      )
     );
+    EndpointMappers.checkForwardPairs(source, target, resolution.bridge(source, target).isPresent());
     final var forward = (ForwardMapper<Object, Object>) (ForwardMapper<?, ?>) Telescope.mapperForward(source, target);
     refuseUnbound(forward, "ForwardMapper<" + source.getSimpleName() + ", " + target.getSimpleName() + ">");
-    return forward::forward;
+    return new Found(
+      forward::forward,
+      resolution.ofFallback(
+        route.methods(),
+        route.paths(),
+        route.handler(),
+        route.parameter(),
+        route.direction(),
+        source,
+        target
+      )
+    );
   }
 
   /**

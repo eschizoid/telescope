@@ -75,7 +75,10 @@ public sealed interface OpticNode {
     REFUSES,
   }
 
-  /** The path a mapper a {@code @Bridge} field declares runs on. See {@link Declared}. */
+  /**
+   * The path a mapper a {@code @Bridge} field declares runs on, see {@link Declared}, and the path
+   * the mapper of a mapped REST body runs on, see {@link EndpointMapper}.
+   */
   enum Runs {
     /** The bridge the processor generated from the field's rows. */
     GENERATED,
