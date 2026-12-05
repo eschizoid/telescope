@@ -1,0 +1,12 @@
+package io.github.eschizoid.telescope.consumer;
+
+import io.github.eschizoid.telescope.consumer.byhand.ByHandApplication;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+
+/**
+ * The README's resource written by hand, with no telescope mapper and no telescope
+ * auto-configuration, held to every answer the resource telescope maps gives.
+ */
+@SpringBootTest(classes = ByHandApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
+class ByHandOrderResourceTest extends OrderResourceContract {}

@@ -31,9 +31,11 @@ import org.junit.jupiter.api.Test;
  * The README's examples, held to what the code does. The {@code Invoice} record's {@code @Bridge}
  * field compiles every row, and its generated mapper gives what the runtime mapper built from the
  * same rows gives. The hero's order resource is the code both starters' consumer source sets
- * compile, line for line in both directions. On both paths its PATCH keeps what the keep row names,
- * refuses a stale version before writing anything and hands back the order it wrote into, and a
- * line a POST or a PATCH adds is persisted pointing at its order with no adder on the entity.
+ * compile, and the same resource written by hand the code the consumer tests compile, line for line
+ * in both directions, and the line counts the README gives for the two are the counts of what it
+ * shows. On both paths its PATCH keeps what the keep row names, refuses a stale version before
+ * writing anything and hands back the order it wrote into, and a line a POST or a PATCH adds is
+ * persisted pointing at its order with no adder on the entity.
  */
 class ReadmeHeroTest {
 
@@ -222,127 +224,234 @@ class ReadmeHeroTest {
     }
   }
 
-  /** The consumer sources both starters compile, which the README's resource shows. */
-  private static final List<String> HERO_SOURCES = List.of(
-    "spring-boot-starter/src/consumer/java/io/github/eschizoid/telescope/consumer/OrderRepository.java",
-    "spring-boot-starter/src/consumer/java/io/github/eschizoid/telescope/consumer/OrderService.java",
-    "spring-boot-starter/src/consumer/java/io/github/eschizoid/telescope/consumer/OrderController.java",
-    "quarkus/src/consumer/java/io/github/eschizoid/telescope/consumer/OrderRepository.java",
-    "quarkus/src/consumer/java/io/github/eschizoid/telescope/consumer/OrderService.java",
-    "quarkus/src/consumer/java/io/github/eschizoid/telescope/consumer/OrderResource.java"
+  private static final String SPRING = "spring-boot-starter/src/consumer/java/io/github/eschizoid/telescope/consumer/";
+  private static final String QUARKUS = "quarkus/src/consumer/java/io/github/eschizoid/telescope/consumer/";
+  private static final String BY_HAND =
+    "spring-boot-starter/src/consumerTest/java/io/github/eschizoid/telescope/consumer/byhand/";
+
+  /**
+   * Each Java fence of the README's resource, found by the words before it, and the directory the
+   * classes it declares compile from: the Spring consumer's for the hero, the Quarkus consumer's
+   * for its folded block, and the consumer tests' for the resource written by hand.
+   */
+  private static final List<List<String>> HERO_FENCES = List.of(
+    List.of("Four mapper fields say how", SPRING),
+    List.of("The controller hands each request", SPRING),
+    List.of("The types it maps between", SPRING),
+    List.of("<summary>The same resource on Quarkus</summary>", QUARKUS),
+    List.of("<summary>The same resource without a mapping library</summary>", BY_HAND)
   );
 
   @Test
   @DisplayName(
-    "the README's resource shows each verb, its service and its repository as both starters' consumers compile them," +
-      " the Quarkus ones inside its collapsed block"
+    "every class the README's resource declares, by hand and on Quarkus too, is the class of its name the consumers" +
+      " compile: each README line is in it in order, and each line of it is in the README in order"
   )
   void readmeShowsTheCompiledResource() throws IOException {
     final var root = Path.of(System.getProperty("user.dir")).getParent();
     final var readme = Files.readString(root.resolve("README.md"));
-    final var block = readme.indexOf("<details>\n<summary>The same resource on Quarkus</summary>\n\n");
-    assertTrue(block > 0, "README no longer folds the Quarkus resource into a block of its own");
-    final var spring = readme.substring(0, block).replace("final ", "");
-    final var quarkus = readme.substring(block, readme.indexOf("</details>", block)).replace("final ", "");
-    for (final var source : HERO_SOURCES) {
-      final var shown = source.startsWith("quarkus/") ? quarkus : spring;
-      // In the source's order, so a line the README drops cannot be matched by a copy of it
-      // elsewhere.
-      var at = 0;
-      for (final var line : Files.readAllLines(root.resolve(source))) {
-        final var code = line.strip().replace("final ", "");
-        if (!isCode(code)) continue;
-        final var found = shown.indexOf(code, at);
-        assertTrue(found >= 0, () -> "README no longer shows, in this order, from " + source + ": " + code);
-        at = found + code.length();
+    assertTrue(
+      readme.contains("<details>\n<summary>The same resource on Quarkus</summary>\n\n"),
+      "README no longer folds the Quarkus resource into a block of its own"
+    );
+    assertTrue(
+      readme.contains("<details>\n<summary>The same resource without a mapping library</summary>\n\n"),
+      "README no longer folds the resource written by hand into a block of its own"
+    );
+    final var shown = new ArrayList<String>();
+    for (final var fence : HERO_FENCES) {
+      for (final var declaration : declarations(fenceAfter(readme, fence.get(0)))) {
+        final var name = nameOf(declaration);
+        final var source = fence.get(1) + name + ".java";
+        shown.add(source);
+        final var compiled = Files.readString(root.resolve(source));
+        if (name.equals("Catalog")) {
+          // The README's catalog reads a product table the consumer has no need of; the consumer's
+          // prices every line alike, behind the same method.
+          assertTrue(
+            squashed(compiled).contains(squashed("public BigDecimal price(LineDto line)")),
+            "README's Catalog#price is not the consumer's"
+          );
+          continue;
+        }
+        final var readmeCode = withoutLombok(String.join("\n", declaration));
+        assertInOrder(readmeCode.lines().toList(), squashed(compiled), "README shows what " + source + " does not");
+        final var lombok = !readmeCode.equals(String.join("\n", declaration));
+        assertInOrder(ownLines(compiled, lombok), squashed(readmeCode), "README no longer shows, from " + source + ",");
       }
+    }
+    for (final var source : List.of(
+      SPRING + "OrderMappers.java",
+      SPRING + "OrderController.java",
+      SPRING + "OrderService.java",
+      SPRING + "OrderRepository.java",
+      SPRING + "Order.java",
+      SPRING + "OrderLine.java",
+      SPRING + "Customer.java",
+      SPRING + "PlaceOrder.java",
+      SPRING + "OrderChanges.java",
+      SPRING + "OrderDto.java",
+      SPRING + "LineDto.java",
+      SPRING + "Pricing.java",
+      QUARKUS + "OrderRepository.java",
+      QUARKUS + "OrderService.java",
+      QUARKUS + "OrderResource.java",
+      BY_HAND + "OrderService.java",
+      BY_HAND + "OrderController.java"
+    )) {
+      assertTrue(shown.contains(source), () -> "README no longer shows " + source);
     }
     for (final var verb : List.of(
       "@TelescopeGetMapping(value",
       "@TelescopeGetMapping(to",
       "@TelescopePostMapping(to"
     )) {
-      assertTrue(spring.contains(verb), () -> "README's controller has no " + verb);
+      assertTrue(
+        fenceAfter(readme, "The controller hands each request").contains(verb),
+        () -> "README's controller has no " + verb
+      );
     }
   }
 
   @Test
   @DisplayName(
-    "every line of the README's repository, service and controller, Spring's and Quarkus's, is in the class of its name" +
-      " that both starters' consumers compile, in the same order"
+    "the line counts the README gives, where it opens and above the fold, for its resource and for the same resource" +
+      " without a mapping library are the counts of the code it shows"
   )
-  void readmeInventsNoCode() throws IOException {
-    final var root = Path.of(System.getProperty("user.dir")).getParent();
-    final var readme = Files.readString(root.resolve("README.md"));
-    final var fences = List.of(
-      List.of(
-        fenceAfter(readme, "The application has three layers."),
-        "spring-boot-starter/src/consumer/java/io/github/eschizoid/telescope/consumer/"
-      ),
-      List.of(
-        fenceAfter(readme, "<summary>The same resource on Quarkus</summary>"),
-        "quarkus/src/consumer/java/io/github/eschizoid/telescope/consumer/"
-      )
-    );
-    for (final var fence : fences) {
-      for (final var declaration : declarations(fence.get(0))) {
-        final var name = DECLARED.matcher(String.join("\n", declaration));
-        assertTrue(name.find(), () -> "README declares no class in: " + declaration);
-        final var source = fence.get(1) + name.group(2) + ".java";
-        final var compiled = flattened(Files.readString(root.resolve(source)));
-        // In the README's order, so a line it adds cannot be matched by a copy elsewhere in the
-        // class.
-        var at = 0;
-        for (final var line : declaration) {
-          final var code = flattened(line);
-          if (code.isEmpty() || code.equals("}")) continue;
-          final var found = compiled.indexOf(code, at);
-          assertTrue(found >= 0, () -> "README shows what " + source + " does not compile: " + code);
-          at = found + code.length();
-        }
-      }
+  void readmeCountsTheCodeItShows() throws IOException {
+    final var readme = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
+    final var telescope =
+      lines(readme, "Four mapper fields say how", "OrderMappers") +
+      lines(readme, "The controller hands each request", "OrderController") +
+      lines(readme, "The controller hands each request", "OrderService");
+    final var byHand =
+      lines(readme, "<summary>The same resource without a mapping library</summary>", "OrderService") +
+      lines(readme, "<summary>The same resource without a mapping library</summary>", "OrderController");
+    final var prose = readme.replaceAll("\\s+", " ");
+    for (final var said : List.of(
+      "That takes " + telescope + " lines with telescope against " + byHand + " by hand,",
+      "the mapper fields, the service and the controller above are " +
+        telescope +
+        " lines; the hand-written service and controller are " +
+        byHand +
+        "."
+    )) {
+      assertTrue(prose.contains(said), () -> "README no longer says: " + said);
     }
   }
 
-  private static final Pattern DECLARED = Pattern.compile("\\b(class|interface) (\\w+)");
+  /**
+   * The lines of class {@code name} in the fence after {@code marker} that are code: neither blank,
+   * nor a comment alone, nor an import.
+   */
+  private static int lines(final String readme, final String marker, final String name) {
+    final var declaration = declarations(fenceAfter(readme, marker))
+      .stream()
+      .filter(d -> nameOf(d).equals(name))
+      .findFirst()
+      .orElseThrow(() -> new AssertionError("README's fence after " + marker + " declares no " + name));
+    return (int) declaration
+      .stream()
+      .map(String::strip)
+      .filter(l -> !l.isEmpty() && !l.startsWith("//") && !l.startsWith("import "))
+      .count();
+  }
 
-  /** The body of the first Java fence after {@code marker}. */
+  /** Each of {@code lines}, squashed, is in {@code text} after the one before it. */
+  private static void assertInOrder(final List<String> lines, final String text, final String message) {
+    var at = 0;
+    for (final var line : lines) {
+      final var code = squashed(line);
+      if (code.isEmpty() || code.equals("}")) continue;
+      final var found = text.indexOf(code, at);
+      assertTrue(found >= 0, () -> message + ": " + line.strip());
+      at = found + code.length();
+    }
+  }
+
+  /**
+   * The code lines of a compiled class. For an entity the README writes with Lombok, only its
+   * annotations and fields: the accessors that follow are the ones Lombok writes.
+   */
+  private static List<String> ownLines(final String compiled, final boolean lombok) {
+    final var own = new ArrayList<String>();
+    for (final var line : compiled.lines().toList()) {
+      final var code = line.strip();
+      if (lombok && ACCESSOR.matcher(code).matches()) break;
+      if (isCode(code)) own.add(code);
+    }
+    return own;
+  }
+
+  private static final Pattern ACCESSOR = Pattern.compile("public \\S+ (get|set)\\w*\\(.*\\) \\{");
+
+  private static final Pattern DECLARED = Pattern.compile("\\b(class|interface|record|enum) (\\w+)");
+
+  private static String nameOf(final List<String> declaration) {
+    final var name = DECLARED.matcher(String.join("\n", declaration));
+    assertTrue(name.find(), () -> "README declares no type in: " + declaration);
+    return name.group(2);
+  }
+
+  /**
+   * {@code code} without the Lombok annotations that stand for accessors the consumer writes out.
+   */
+  private static String withoutLombok(final String code) {
+    return code.replaceAll(" ?@(Getter|Setter)\\b", "");
+  }
+
+  /** The body of the first Java fence after {@code marker}, wherever the prose wraps it. */
   private static String fenceAfter(final String readme, final String marker) {
-    final var at = readme.indexOf(marker);
-    assertTrue(at >= 0, () -> "README no longer says: " + marker);
-    final var start = readme.indexOf("```java\n", at) + "```java\n".length();
+    final var said = Pattern.compile(Pattern.quote(marker).replace(" ", "\\E\\s+\\Q")).matcher(readme);
+    assertTrue(said.find(), () -> "README no longer says: " + marker);
+    final var start = readme.indexOf("```java\n", said.end()) + "```java\n".length();
     return readme.substring(start, readme.indexOf("\n```", start));
   }
 
-  /** A fence's top-level declarations, each with the annotations above it, line by line. */
+  /**
+   * A fence's top-level declarations, each with the annotations, and for the first the imports,
+   * above it, line by line. A declaration ends on the line its braces close on.
+   */
   private static List<List<String>> declarations(final String fence) {
     final var all = new ArrayList<List<String>>();
     var current = new ArrayList<String>();
+    var depth = 0L;
     for (final var line : fence.lines().toList()) {
-      if (line.isBlank() && !current.isEmpty() && current.getLast().equals("}")) {
+      if (current.isEmpty() && line.isBlank()) continue;
+      current.add(line);
+      final var code = line.replaceAll("\"(?:[^\"\\\\]|\\\\.)*\"", "").replaceAll("//.*", "");
+      depth +=
+        code
+          .chars()
+          .filter(c -> c == '{')
+          .count() -
+        code
+          .chars()
+          .filter(c -> c == '}')
+          .count();
+      if (code.contains("}") && depth == 0) {
         all.add(current);
         current = new ArrayList<>();
-      } else if (!line.isBlank() || !current.isEmpty()) {
-        current.add(line);
       }
     }
-    if (!current.isEmpty()) all.add(current);
+    assertTrue(current.stream().allMatch(String::isBlank), () -> "README's fence ends inside: " + fence);
     return all;
   }
 
   /**
-   * {@code code} with its comments, imports, package, {@code final} modifiers and runs of
-   * whitespace taken out, so a method the README writes on one line reads as the source's over
-   * several.
+   * {@code code} with its comments, imports, package and {@code final} modifiers taken out, and
+   * then every space, a trailing comma before a closing bracket and a comma that ends it, so a line
+   * the README writes as one reads as the source's over several, however the formatter broke it.
    */
-  private static String flattened(final String code) {
+  private static String squashed(final String code) {
     return code
       .replaceAll("(?s)/\\*.*?\\*/", "")
       .replaceAll("//[^\\n]*", "")
       .replaceAll("(?m)^\\s*(import|package) [^\\n]*$", "")
       .replace("final ", "")
-      .replaceAll("\\s+", " ")
-      .strip();
+      .replaceAll("\\s+", "")
+      .replaceAll(",([})])", "$1")
+      .replaceAll(",$", "");
   }
 
   /** A line of a class body: not blank, a comment, an import, the package or a closing brace. */

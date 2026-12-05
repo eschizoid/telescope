@@ -1,0 +1,81 @@
+package io.github.eschizoid.telescope.consumer.byhand;
+
+import static jakarta.persistence.LockModeType.PESSIMISTIC_FORCE_INCREMENT;
+
+import io.github.eschizoid.telescope.consumer.Catalog;
+import io.github.eschizoid.telescope.consumer.Customer;
+import io.github.eschizoid.telescope.consumer.LineDto;
+import io.github.eschizoid.telescope.consumer.Order;
+import io.github.eschizoid.telescope.consumer.OrderChanges;
+import io.github.eschizoid.telescope.consumer.OrderLine;
+import io.github.eschizoid.telescope.consumer.OrderRepository;
+import io.github.eschizoid.telescope.consumer.PlaceOrder;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.OptimisticLockException;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The README's service written without telescope: it builds the order a POST sends, writes what a
+ * PATCH sends into the order it reads, and prices each line, with no mapper.
+ */
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class OrderService {
+
+  private final OrderRepository orders;
+  private final EntityManager entities;
+  private final Catalog catalog;
+
+  public Optional<Order> get(final String number) {
+    return orders.findByNumber(number);
+  }
+
+  public Page<Order> list(final Pageable page) {
+    return orders.findAll(page);
+  }
+
+  public Order create(final PlaceOrder request) {
+    final var order = new Order();
+    order.setNumber(request.number());
+    order.setCustomer(entities.getReference(Customer.class, request.customer()));
+    order.setDelivery(request.delivery());
+    request.lines().forEach(line -> order.getLines().add(line(line, order)));
+    return orders.save(order);
+  }
+
+  public Optional<Order> change(final String number, final OrderChanges changes) {
+    return orders
+      .findByNumber(number)
+      .map(order -> {
+        if (!order.getVersion().equals(changes.version())) throw new OptimisticLockException(
+          "Order " + number + " is at version " + order.getVersion() + ", and the edit sends " + changes.version(),
+          null,
+          order
+        );
+        if (changes.delivery() != null) order.setDelivery(changes.delivery());
+        if (changes.lines() != null) {
+          order.getLines().clear();
+          changes.lines().forEach(line -> order.getLines().add(line(line, order)));
+          // Hibernate moves the version on for the order's own columns, not for its lines.
+          entities.flush();
+          if (order.getVersion().equals(changes.version())) entities.lock(order, PESSIMISTIC_FORCE_INCREMENT);
+        }
+        return order;
+      });
+  }
+
+  private OrderLine line(final LineDto sent, final Order order) {
+    final var line = new OrderLine();
+    line.setSku(sent.sku());
+    line.setQuantity(sent.quantity());
+    line.setUnitPrice(catalog.price(sent)); // never the price the client sent
+    line.setOrder(order);
+    return line;
+  }
+}

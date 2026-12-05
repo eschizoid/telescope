@@ -35,8 +35,8 @@ public class Order {
   @ManyToOne(fetch = FetchType.LAZY)
   private Customer customer;
 
-  private String internalNotes;
   private Delivery delivery;
+  private String internalNotes;
 
   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
   private List<OrderLine> lines = new ArrayList<>();

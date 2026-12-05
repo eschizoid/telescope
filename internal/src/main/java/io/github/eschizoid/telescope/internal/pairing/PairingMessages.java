@@ -4067,4 +4067,22 @@ public final class PairingMessages {
       ". Read it again and resend the edit."
     );
   }
+
+  /**
+   * What a REST client is told of an edit refused as stale: the kind of entity, as words, and both
+   * versions, but neither its identifier nor the name of its version property, which belong to the
+   * database and not to the API. {@code entity} is the entity's class name, or null where it is not
+   * known.
+   */
+  public static String staleVersionDetail(final String entity, final Object held, final Object sent) {
+    return (
+      "The " +
+      (entity == null ? "entity" : entity.replaceAll("(?<=[a-z0-9])(?=[A-Z])", " ").toLowerCase(Locale.ROOT)) +
+      " has changed since you read it: it is at version " +
+      held +
+      ", and the edit sends version " +
+      sent +
+      ". Read it again and resend the edit."
+    );
+  }
 }

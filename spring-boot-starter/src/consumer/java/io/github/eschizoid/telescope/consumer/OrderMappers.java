@@ -21,8 +21,6 @@ import io.github.eschizoid.telescope.conversion.ForwardMapper;
  */
 public final class OrderMappers {
 
-  private OrderMappers() {}
-
   @Bridge
   public static final EditMapper<PlaceOrder, Order> PLACE = edits(
     PlaceOrder.class,
