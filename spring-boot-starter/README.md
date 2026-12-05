@@ -298,7 +298,10 @@ that transaction, before it commits: the persistence context is flushed, then th
 open. A response type that reads a lazy collection or a lazy `@ManyToOne` reads it there, with `spring.jpa.open-in-view`
 off, and it carries what the commit writes, such as the version the flush increments and the identifiers of new
 elements. A read-only transaction is not flushed, nor one marked for rollback, so the response carries no version the
-database will not hold. The handler still returns the entity; only the body Spring MVC writes is the mapped value.
+database will not hold. The handler still returns the entity; only the body Spring MVC writes is the mapped value. A
+mapped handler cannot be asynchronous: a `CompletableFuture`, `DeferredResult` or `Callable` return type is refused at
+startup, as is every generic type but the shapes a mapped response takes, a reactive one included, so its value is
+always there while its transaction is, and is mapped on the thread that holds it.
 
 ```java
 @Transactional

@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import org.eclipse.microprofile.context.ThreadContext;
 import org.jboss.resteasy.reactive.RestResponse;
 
 /** Mapped resource methods, each in a transaction of its own, one per return shape. */
@@ -33,6 +34,9 @@ public class Orders {
 
   @Inject
   TransactionManager transactions;
+
+  @Inject
+  ThreadContext threadContext;
 
   @PATCH
   @Path("{number}")
@@ -98,8 +102,71 @@ public class Orders {
   @Transactional
   @TelescopeResponse(to = OrderDto.class)
   public CompletionStage<Order> stage(@PathParam("number") final String number) {
-    final var order = find(number);
-    return CompletableFuture.supplyAsync(() -> order, Infrastructure.getDefaultWorkerPool());
+    return CompletableFuture.completedFuture(find(number));
+  }
+
+  @GET
+  @Path("{number}/later")
+  @Blocking
+  @Transactional
+  @CompletesAfterReturn
+  @TelescopeResponse(to = OrderDto.class)
+  public CompletionStage<Order> later(@PathParam("number") final String number) {
+    return AfterReturn.later(fetched(number));
+  }
+
+  @PATCH
+  @Path("{number}/later")
+  @Blocking
+  @Transactional
+  @CompletesAfterReturn
+  @TelescopeResponse(to = OrderDto.class)
+  public CompletionStage<Order> changeLater(@PathParam("number") final String number, final OrderChanges changes) {
+    return AfterReturn.later(OrderMappers.EDITS.patchInto(fetched(number), changes));
+  }
+
+  @GET
+  @Path("{number}/later-lazy")
+  @Blocking
+  @Transactional
+  @CompletesAfterReturn
+  @TelescopeResponse(to = OrderDto.class)
+  public CompletionStage<Order> laterLazy(@PathParam("number") final String number) {
+    return AfterReturn.later(find(number));
+  }
+
+  @GET
+  @Path("{number}/later-uni")
+  @Blocking
+  @Transactional
+  @CompletesAfterReturn
+  @TelescopeResponse(to = OrderDto.class)
+  public Uni<Order> laterUni(@PathParam("number") final String number) {
+    return Uni.createFrom().completionStage(AfterReturn.later(find(number)));
+  }
+
+  @GET
+  @Path("{number}/later-captured")
+  @Blocking
+  @Transactional
+  @CompletesAfterReturn
+  @TelescopeResponse(to = OrderDto.class)
+  public CompletionStage<Order> laterCaptured(@PathParam("number") final String number) {
+    return threadContext.withContextCapture(AfterReturn.later(find(number)));
+  }
+
+  /**
+   * The order with its customer and lines loaded, so a response mapped after the transaction reads
+   * them.
+   */
+  private Order fetched(final String number) {
+    return entityManager
+      .createQuery(
+        "select o from Order o join fetch o.customer join fetch o.lines where o.number = :number",
+        Order.class
+      )
+      .setParameter("number", number)
+      .getSingleResult();
   }
 
   private Order find(final String number) {

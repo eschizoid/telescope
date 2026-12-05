@@ -635,10 +635,12 @@ services. With transactions present, the deployment adds the `MappedInTransactio
 routing a mapped method, and `MappingInsideTransaction`, at `PLATFORM_BEFORE + 300` inside Narayana's
 `PLATFORM_BEFORE + 200`, flushes the persistence contexts while the transaction is active (`EntityManagerFlush`,
 registered only with Hibernate ORM), maps the value of the method the request is handled by, and leaves it as a request
-property `TelescopeResponseFilter` writes only for the same instance; a `Uni` or `CompletionStage` value is mapped on
-arrival, before Narayana ends the transaction, which Quarkus propagates to that thread. The runtime classes live in the
-unexported `quarkus.rest.runtime` package; they compile against Quarkus REST and Hibernate Validator, whose jars carry
-no module name, by reading the unnamed module.
+property `TelescopeResponseFilter` writes only for the same instance. A `Uni` or `CompletionStage` value is mapped there
+on arrival only on a thread that holds the transaction: Narayana suspends it from the calling thread when the method
+returns and ends it once the value arrives, Mutiny's context propagation carries it to the thread a `Uni`'s value
+arrives on, and a plain stage completed later on another thread has its value mapped by the filter after the commit. The
+runtime classes live in the unexported `quarkus.rest.runtime` package; they compile against Quarkus REST and Hibernate
+Validator, whose jars carry no module name, by reading the unnamed module.
 
 With `quarkus-smallrye-openapi` present, `TelescopeOpenApiProcessor` documents the mapped bodies with their wire types.
 `WireResources` generates, in memory, one resource class per mapped method whose method carries `@APIResponse` and
