@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
+import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.BridgeHolderProbe;
 import io.github.eschizoid.telescope.internal.Reflective;
 import java.lang.reflect.Type;
@@ -11,13 +12,31 @@ import java.util.Set;
  * container integration: the {@code Mapper} bean registered for the pair, else the bean of the
  * {@code @Bridge} field declaring it, else {@code Telescope.mapperForward}. A pair the fallback
  * would map by name alone is refused when no property of the target pairs with one of the source.
- * The container finds the beans; this class words every refusal.
+ * The container finds the beans; this class words every refusal, and what a client is told of an
+ * edit refused as stale.
  */
 public final class EndpointMappers {
 
   private static final PairingRules<Type> RULES = new PairingRules<>(new ReflectionProps());
 
   private EndpointMappers() {}
+
+  /**
+   * The {@code detail} of the problem both starters answer an edit refused as stale with: the kind
+   * of {@code entity}, its class as the persistence provider maps it, and both versions.
+   *
+   * @param entity the entity the edit wrote into, or null where it is not known
+   * @param held the version the entity holds
+   * @param sent the version the edit sends
+   * @return the detail
+   */
+  public static String staleVersionDetail(final Object entity, final Object held, final Object sent) {
+    return PairingMessages.staleVersionDetail(
+      entity == null ? null : Beans.persistentClassOf(entity).getSimpleName(),
+      held,
+      sent
+    );
+  }
 
   /**
    * The refusal of the bean of the {@code @Bridge} field {@code field}, whose {@code row}, in the

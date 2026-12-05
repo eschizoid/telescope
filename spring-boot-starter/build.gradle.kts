@@ -280,7 +280,8 @@ dependencies {
 tasks.named("check") { dependsOn(tasks.named("compileConsumerJava")) }
 
 // The README's order resource served by a real server over Hibernate and H2, from the consumer's own classes: each
-// verb's response, and what a request writes read back in a transaction of its own.
+// verb's response, and what a request writes read back in a transaction of its own. The same behaviour is held against
+// the README's resource written by hand, in package byhand, which uses Lombok as the README does.
 val consumerTest by sourceSets.creating {
     compileClasspath += consumer.output
     runtimeClasspath += consumer.output
@@ -297,6 +298,8 @@ dependencies {
     "consumerTestImplementation"("org.springframework.boot:spring-boot-starter-data-jpa")
     "consumerTestImplementation"("org.springframework.boot:spring-boot-starter-validation")
     "consumerTestRuntimeOnly"(libs.h2)
+    "consumerTestCompileOnly"(libs.lombok)
+    "consumerTestAnnotationProcessor"(libs.lombok)
 }
 
 val testConsumer by tasks.registering(Test::class) {
@@ -304,6 +307,9 @@ val testConsumer by tasks.registering(Test::class) {
     group = "verification"
     testClassesDirs = consumerTest.output.classesDirs
     classpath = consumerTest.runtimeClasspath
+    // ReadmeExchangeTest reads the root README, so an edit to it alone has to rerun the tests rather
+    // than take their outcome from the build cache.
+    inputs.file(rootProject.file("README.md")).withPathSensitivity(PathSensitivity.NONE)
 }
 
 tasks.named("check") { dependsOn(testConsumer) }

@@ -11,58 +11,53 @@
 [![Javadoc](https://javadoc.io/badge2/io.github.eschizoid/telescope-core/javadoc.svg?color=purple)](https://javadoc.io/doc/io.github.eschizoid/telescope-core)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**One typed mapping layer for the whole request path: JSON, service and entity.**
+**Services that just map.** The typed mapping layer for Java REST services: JSON, service and JPA entity in one model.
 
-Every Java service carries the same data in three shapes: the JSON a REST endpoint reads and writes, the types the
-service works with, and the entities it persists. Today each crossing takes a different tool. A JSON library covers the
-wire with its own annotations. A mapper generator covers DTOs, with field names written as strings. Nothing covers the
-rest, so every team writes it by hand: the PATCH that must change only what the client sent, the entity update that must
-not replace a managed collection, the response that must read a lazy one before the session closes.
+A Java service carries its data in three shapes, the JSON at its REST edge, the types it works with and the JPA entities
+it stores, and the hard parts between them are written by hand: the PATCH that changes only what the client sent, the
+stale version refused before anything is written, the managed collection refilled in place. Telescope writes each
+crossing once, as method references the compiler checks, and an annotation processor turns it into plain Java.
 
-Telescope covers all three crossings with one model. You write the relation between two types once, as an ordinary Java
-expression made of method references. The compiler checks every field it names, and an annotation processor turns it
-into plain Java that runs in the time of hand-written code. That one definition then does every job the pair needs: it
-converts in both directions, applies a partial update, updates a managed entity in place, maps the REST request and
-response, and documents the API.
-
-The example is a small order service: two JPA entities written with Lombok, the bodies a POST and a PATCH send, and the
-DTO the client receives.
+The example is an order service on Spring Boot. A client places an order for a customer it names by id, changes its
+delivery, sends the same change again, and asks for an order that does not exist:
 
 <!-- prettier-ignore -->
-```java
-@Entity @Table(name = "orders") @Getter @Setter
-public class Order {
-  @Id @GeneratedValue private Long id;
-  @Version private Long version; // Hibernate increments it on every update
-  @Column(unique = true) private String number;
-  @ManyToOne(fetch = FetchType.LAZY) private Customer customer;
-  private Delivery delivery;
-  private String internalNotes;
-  @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
-  private List<OrderLine> lines = new ArrayList<>();
-}
+```http
+POST /orders
+{"number": "SO-1002", "customer": 1, "delivery": "EXPRESS",
+ "lines": [{"sku": "BAG-04", "quantity": 3, "unitPrice": 99}]}
 
-@Entity @Getter @Setter
-public class OrderLine {
-  @Id @GeneratedValue private Long id;
-  private String sku;
-  private int quantity;
-  private BigDecimal unitPrice;
-  @ManyToOne private Order order;
-}
+HTTP/1.1 201 Created
+Location: /orders/SO-1002
+{"number": "SO-1002", "version": 0, "customerName": "Ada Lovelace", "delivery": "EXPRESS",
+ "lines": [{"sku": "BAG-04", "quantity": 3, "unitPrice": 10}], "total": 30}
 
-public record PlaceOrder(@NotBlank String number, @NotNull Long customer, // the customer's id
-                         Delivery delivery, @NotEmpty List<LineDto> lines) {}
+PATCH /orders/SO-1002
+{"version": 0, "delivery": "STANDARD"}
 
-public record OrderChanges(@NotNull Long version, // the version the client read
-                           Delivery delivery, List<LineDto> lines) {}
+HTTP/1.1 200 OK
+{"number": "SO-1002", "version": 1, "customerName": "Ada Lovelace", "delivery": "STANDARD", …}
 
-public record OrderDto(String number, Long version, String customerName, Delivery delivery,
-                       List<LineDto> lines, BigDecimal total) {}
-public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
+PATCH /orders/SO-1002
+{"version": 0, "delivery": "STANDARD"}
+
+HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+{"detail": "The order has changed since you read it: it is at version 1, and the edit sends version 0. Read it again and resend the edit.",
+ "status": 409, "title": "Conflict", "heldVersion": 1, "sentVersion": 0}
+
+GET /orders/SO-9999
+
+HTTP/1.1 404 Not Found
 ```
 
-Four mapper fields say how those types relate:
+Telescope priced the line from the catalog, so the client's `unitPrice: 99` came back as `10`, turned customer id `1`
+into `"Ada Lovelace"`, and refused the replayed PATCH before anything was written. That takes 45 lines with telescope
+against 72 by hand, and both pass the same tests
+([the same resource without a mapping library](#without-a-mapping-library)).
+
+The code below gives those answers, and apart from the products `Catalog` looks prices up in, it is all the code. Four
+mapper fields say how the requests, the entities and the response relate:
 
 <!-- prettier-ignore -->
 ```java
@@ -97,34 +92,11 @@ public class Catalog {
 }
 ```
 
-The application has three layers. The repository stores orders, the service owns the transaction and turns requests into
-entities, and the controller turns entities into responses:
+The controller hands each request to the service and returns the entity it gets back, and its annotations name the type
+the client receives. The service owns the transaction, and the repository finds and stores orders:
 
 <!-- prettier-ignore -->
 ```java
-public interface OrderRepository extends JpaRepository<Order, Long> {
-  Optional<Order> findByNumber(String number);
-}
-
-@Service
-@Transactional
-@RequiredArgsConstructor
-public class OrderService {
-  private final OrderRepository orders;
-  private final EditMapper<PlaceOrder, Order> place;   // OrderMappers.PLACE, as a bean
-  private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, as a bean
-
-  public Optional<Order> get(String number) { return orders.findByNumber(number); }
-
-  public Page<Order> list(Pageable page) { return orders.findAll(page); }
-
-  public Order create(PlaceOrder order) { return orders.save(place.forward(order)); }
-
-  public Optional<Order> change(String number, OrderChanges changes) {
-    return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
-  }
-}
-
 @RestController
 @RequestMapping("/orders")
 @RequiredArgsConstructor
@@ -146,6 +118,81 @@ class OrderController {
   @TelescopePatchMapping(value = "/{number}", to = OrderDto.class)
   ResponseEntity<Order> change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
     return ResponseEntity.of(service.change(number, changes));
+  }
+}
+
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class OrderService {
+  private final OrderRepository orders;
+  private final EditMapper<PlaceOrder, Order> place;   // OrderMappers.PLACE, as a bean
+  private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, as a bean
+
+  public Optional<Order> get(String number) { return orders.findByNumber(number); }
+
+  public Page<Order> list(Pageable page) { return orders.findAll(page); }
+
+  public Order create(PlaceOrder order) { return orders.save(place.forward(order)); }
+
+  public Optional<Order> change(String number, OrderChanges changes) {
+    return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+  }
+}
+
+public interface OrderRepository extends JpaRepository<Order, Long> {
+  Optional<Order> findByNumber(String number);
+}
+```
+
+The types it maps between are three JPA entities written with Lombok, the bodies a POST and a PATCH send, and the DTO
+the client receives, whose total `Pricing` adds up:
+
+<!-- prettier-ignore -->
+```java
+@Entity @Table(name = "orders") @Getter @Setter
+public class Order {
+  @Id @GeneratedValue private Long id;
+  @Version private Long version; // Hibernate increments it on every update
+  @Column(unique = true) private String number;
+  @ManyToOne(fetch = FetchType.LAZY) private Customer customer;
+  private Delivery delivery;
+  private String internalNotes;
+  @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+  private List<OrderLine> lines = new ArrayList<>();
+}
+
+@Entity @Getter @Setter
+public class OrderLine {
+  @Id @GeneratedValue private Long id;
+  private String sku;
+  private int quantity;
+  private BigDecimal unitPrice;
+  @ManyToOne private Order order;
+}
+
+@Entity @Getter @Setter
+public class Customer {
+  @Id @GeneratedValue private Long id;
+  private String name;
+}
+
+public enum Delivery { STANDARD, EXPRESS }
+
+public record PlaceOrder(@NotBlank String number, @NotNull Long customer, // the customer's id
+                         Delivery delivery, @NotEmpty List<LineDto> lines) {}
+
+public record OrderChanges(@NotNull Long version, // the version the client read
+                           Delivery delivery, List<LineDto> lines) {}
+
+public record OrderDto(String number, Long version, String customerName, Delivery delivery,
+                       List<LineDto> lines, BigDecimal total) {}
+public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
+
+public final class Pricing {
+  public static BigDecimal total(Order order) {
+    return order.getLines().stream().map(l -> l.getUnitPrice().multiply(BigDecimal.valueOf(l.getQuantity())))
+      .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 }
 ```
@@ -224,14 +271,20 @@ public class OrderResource {
 </details>
 
 That is the whole resource. Each handler returns the entity the service hands back, or 404 for an order that does not
-exist, and the starter maps the body:
+exist, and the starter maps the body. Every `to = OrderDto.class` sends the body through `DTO`, found by its pair at
+startup: one order, or a `Page` of them row by row. A field of `OrderDto` that shares a name with one of `Order` is
+filled from it, so the client sees what `OrderDto` declares and no internal notes
+([mapped responses](spring-boot-starter/README.md#mapped-responses)). At startup the starter logs which mapper each
+mapped body goes through ([which mapper each body uses](spring-boot-starter/README.md#which-mapper-each-body-uses)):
 
-- Every `to = OrderDto.class` sends the body through `DTO`, found by its pair at startup: one order, or a `Page` of them
-  row by row. A field of `OrderDto` that shares a name with one of `Order` is filled from it, so the client sees what
-  `OrderDto` declares and no internal notes ([mapped responses](spring-boot-starter/README.md#mapped-responses)). At
-  startup the starter logs one line per mapped body naming the mapper it found, as
-  `GET /orders/{number} OrderController#get → OrderMappers.DTO (Order → OrderDto, generated)`
-  ([which mapper each body uses](spring-boot-starter/README.md#which-mapper-each-body-uses)).
+```text
+Mapped bodies and the mapper each converts through:
+  GET /orders OrderController#list → OrderMappers.DTO (Order → OrderDto, generated)
+  POST /orders OrderController#create → OrderMappers.DTO (Order → OrderDto, generated)
+  GET /orders/{number} OrderController#get → OrderMappers.DTO (Order → OrderDto, generated)
+  PATCH /orders/{number} OrderController#change → OrderMappers.DTO (Order → OrderDto, generated)
+```
+
 - The service owns the transaction, and the response is mapped once it has committed, so it carries the version the
   commit wrote. The lazy customer and lines load through Open Session In View, which Spring Boot turns on by default;
   setting `spring.jpa.open-in-view=true` yourself silences the warning Spring Boot logs about it at startup. With it
@@ -253,6 +306,114 @@ exist, and the starter maps the body:
 - Every field is a method reference and the processor compiles each mapper into plain Java, so a typo fails the build,
   and so does a field added to an entity or a request that `PLACE`, `EDITS` or `LINE` does not account for
   ([codegen](docs/codegen.md#a-generated-mapper-declared-on-its-field-bridge)).
+
+<a id="without-a-mapping-library"></a>
+
+The same resource written without a mapping library is below. Counted as this page shows them, leaving out blank lines,
+comment-only lines and imports, the mapper fields, the service and the controller above are 45 lines; the hand-written
+service and controller are 72. The entities, records, repository and `Catalog` are the same in both and not counted. The
+hand-written resource compiles, and the tests of the resource's answers run against both:
+
+<details>
+<summary>The same resource without a mapping library</summary>
+
+The service writes each field a PATCH sends, refuses a stale version before anything is written, refills the lines
+pointing each at its order, and moves the version on when only the lines change. It flushes and locks the order for that
+last step because Hibernate does not move an owner's version for a change to an inverse collection, one `mappedBy`
+names, unless `@OptimisticLock(excluded = false)` is on it. The controller converts each order it returns and answers a
+stale edit with 409. MapStruct would take over the DTO assembly and the null-checked setters, but not the version check,
+refilling the lines with their back-references, the catalog pricing or the forced version bump.
+
+<!-- prettier-ignore -->
+```java
+@Service
+@Transactional
+@RequiredArgsConstructor
+public class OrderService {
+  private final OrderRepository orders;
+  private final EntityManager entities;
+  private final Catalog catalog;
+
+  public Optional<Order> get(String number) { return orders.findByNumber(number); }
+
+  public Page<Order> list(Pageable page) { return orders.findAll(page); }
+
+  public Order create(PlaceOrder request) {
+    final var order = new Order();
+    order.setNumber(request.number());
+    order.setCustomer(entities.getReference(Customer.class, request.customer()));
+    order.setDelivery(request.delivery());
+    request.lines().forEach(line -> order.getLines().add(line(line, order)));
+    return orders.save(order);
+  }
+
+  public Optional<Order> change(String number, OrderChanges changes) {
+    return orders.findByNumber(number).map(order -> {
+      if (!order.getVersion().equals(changes.version())) throw new OptimisticLockException(
+        "Order " + number + " is at version " + order.getVersion() + ", and the edit sends " + changes.version(),
+        null, order);
+      if (changes.delivery() != null) order.setDelivery(changes.delivery());
+      if (changes.lines() != null) {
+        order.getLines().clear();
+        changes.lines().forEach(line -> order.getLines().add(line(line, order)));
+        // Hibernate moves the version on for the order's own columns, not for its lines.
+        entities.flush();
+        if (order.getVersion().equals(changes.version())) entities.lock(order, PESSIMISTIC_FORCE_INCREMENT);
+      }
+      return order;
+    });
+  }
+
+  private OrderLine line(LineDto sent, Order order) {
+    final var line = new OrderLine();
+    line.setSku(sent.sku());
+    line.setQuantity(sent.quantity());
+    line.setUnitPrice(catalog.price(sent)); // never the price the client sent
+    line.setOrder(order);
+    return line;
+  }
+}
+
+@RestController
+@RequestMapping("/orders")
+@RequiredArgsConstructor
+class OrderController {
+  private final OrderService service;
+
+  @GetMapping("/{number}")
+  ResponseEntity<OrderDto> get(@PathVariable String number) {
+    return ResponseEntity.of(service.get(number).map(OrderController::dto));
+  }
+
+  @GetMapping
+  Page<OrderDto> list(Pageable page) { return service.list(page).map(OrderController::dto); }
+
+  @PostMapping
+  ResponseEntity<OrderDto> create(@Valid @RequestBody PlaceOrder order) {
+    final var placed = service.create(order);
+    return ResponseEntity.created(URI.create("/orders/" + placed.getNumber())).body(dto(placed));
+  }
+
+  @PatchMapping("/{number}")
+  ResponseEntity<OrderDto> change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
+    return ResponseEntity.of(service.change(number, changes).map(OrderController::dto));
+  }
+
+  @ExceptionHandler(OptimisticLockException.class)
+  ProblemDetail stale(OptimisticLockException stale) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, stale.getMessage());
+  }
+
+  private static OrderDto dto(Order order) {
+    return new OrderDto(order.getNumber(), order.getVersion(),
+      order.getCustomer() == null ? null : order.getCustomer().getName(), order.getDelivery(),
+      order.getLines().stream().map(l -> new LineDto(l.getSku(), l.getQuantity(), l.getUnitPrice())).toList(),
+      Pricing.total(order));
+  }
+}
+```
+
+</details>
 
 ## What you stop writing
 

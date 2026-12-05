@@ -186,14 +186,18 @@ Outside a container, `OrderMappers.EDITS.with(catalog)` returns the bound copy a
 An edit mapper with telescope-jpa compares the version a request sends with the one the entity it writes into holds, and
 refuses a stale edit with telescope-jpa's `StaleEditException` before writing anything, as
 [telescope-jpa's README](../jpa/README.md) shows. The starter answers that exception `409 Conflict`, with a
-`ProblemDetail` whose `detail` is the refusal's message:
+`ProblemDetail` whose `detail` names the kind of entity and both versions, and whose `heldVersion` and `sentVersion`
+properties carry the two versions. The entity's identifier and the name of its version property belong to the database,
+so they stay in the exception's message, which is what a log shows:
 
 ```json
 {
   "type": "about:blank",
   "title": "Conflict",
   "status": 409,
-  "detail": "OrderLine 42 has changed since the edit read it: OrderLine.version is 4, and the edit sends 3. Read it again and resend the edit."
+  "detail": "The order line has changed since you read it: it is at version 4, and the edit sends version 3. Read it again and resend the edit.",
+  "heldVersion": 4,
+  "sentVersion": 3
 }
 ```
 

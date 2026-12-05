@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.spring.web;
 
+import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import java.lang.reflect.Method;
 import org.springframework.core.Ordered;
@@ -13,11 +14,13 @@ import org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHan
 
 /**
  * Answers an edit telescope-jpa refused as stale, a {@link StaleEditException}, with {@code 409
- * Conflict} and a problem detail whose {@code detail} is the refusal's message, which names the
- * entity, its identifier and both versions, also where another layer wrapped it, as persistence
- * exception translation does, and it is one of the causes. It handles that exception alone, so an
- * exception the application raises itself, an optimistic-locking failure at flush included, is
- * answered as it was before.
+ * Conflict} and a problem detail whose {@code detail} names the kind of entity and both versions,
+ * but not the entity's identifier or the name of its version property, which the refusal's message
+ * keeps for the log, and whose properties {@code heldVersion} and {@code sentVersion} carry the two
+ * versions. It answers so also where another layer wrapped the refusal, as persistence exception
+ * translation does, and it is one of the causes. It handles that exception alone, so an exception
+ * the application raises itself, an optimistic-locking failure at flush included, is answered as it
+ * was before.
  *
  * <p>A resolver of its own, ordered after the one Spring MVC resolves every {@code
  * ExceptionHandler} with, so any handler the application declares that takes this exception, in a
@@ -53,12 +56,17 @@ public class TelescopeStaleEdits extends ExceptionHandlerExceptionResolver {
    * The answer to a stale edit.
    *
    * @param stale the refusal
-   * @return {@code 409 Conflict} with the refusal's message as its detail
+   * @return {@code 409 Conflict} with a detail naming the kind of entity and both versions, and the
+   *     versions as the properties {@code heldVersion} and {@code sentVersion}
    */
   public ResponseEntity<ProblemDetail> conflict(final StaleEditException stale) {
-    return ResponseEntity.status(HttpStatus.CONFLICT).body(
-      ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, stale.getMessage())
+    final var problem = ProblemDetail.forStatusAndDetail(
+      HttpStatus.CONFLICT,
+      EndpointMappers.staleVersionDetail(stale.getEntity(), stale.getHeldVersion(), stale.getSentVersion())
     );
+    problem.setProperty("heldVersion", stale.getHeldVersion());
+    problem.setProperty("sentVersion", stale.getSentVersion());
+    return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
   }
 
   // A handler method is a Method by Spring MVC's contract, so this one is looked up once.

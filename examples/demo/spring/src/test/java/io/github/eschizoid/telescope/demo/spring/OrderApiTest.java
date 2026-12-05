@@ -184,11 +184,15 @@ class OrderApiTest {
 
     final var stale = send(HttpMethod.PATCH, path, Map.of("version", read, "delivery", "STANDARD", "giftWrap", true));
     assertThat(stale.getStatusCode().value()).isEqualTo(409);
-    assertThat(JsonPath.<String>read(stale.getBody(), "$.detail"))
-      .startsWith("Order ")
-      .contains(
-        "has changed since the edit read it: Order.version is " + (read + 1) + ", and the edit sends " + read + "."
-      );
+    assertThat(JsonPath.<String>read(stale.getBody(), "$.detail")).isEqualTo(
+      "The order has changed since you read it: it is at version " +
+        (read + 1) +
+        ", and the edit sends version " +
+        read +
+        ". Read it again and resend the edit."
+    );
+    assertThat(JsonPath.<Number>read(stale.getBody(), "$.heldVersion").longValue()).isEqualTo(read + 1);
+    assertThat(JsonPath.<Number>read(stale.getBody(), "$.sentVersion").longValue()).isEqualTo(read);
     final var afterStale = send(HttpMethod.GET, path, null).getBody();
     assertThat(versionOf(afterStale)).isEqualTo(read + 1);
     assertThat(JsonPath.<String>read(afterStale, "$.delivery")).isEqualTo("EXPRESS");

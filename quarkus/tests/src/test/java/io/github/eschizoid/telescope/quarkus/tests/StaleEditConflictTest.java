@@ -23,8 +23,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * In an application that maps no exception a stale edit is an instance of, a PATCH an edit mapper
- * refuses as stale answers 409 with a problem detail naming the entity and both versions, and
- * leaves the row as it was; a current one is written; and an optimistic-locking failure the
+ * refuses as stale answers 409 with a problem detail naming the kind of entity and both versions,
+ * and leaves the row as it was; a current one is written; and an optimistic-locking failure the
  * application raises itself is answered as Quarkus REST answers any exception no mapper takes, 500.
  * A generic abstract base of the application's mappers, and an exception mapper a resource declares
  * for itself, answer no stale edit of another resource, so neither keeps the extension's mapper
@@ -102,12 +102,12 @@ class StaleEditConflictTest {
       .body(
         "detail",
         equalTo(
-          "Counter " +
-            id +
-            " has changed since the edit read it: Counter.version is 1, and the edit sends 0. Read it again and" +
-            " resend the edit."
+          "The counter has changed since you read it: it is at version 1, and the edit sends version 0. Read it" +
+            " again and resend the edit."
         )
-      );
+      )
+      .body("heldVersion", equalTo(1))
+      .body("sentVersion", equalTo(0));
     assertThat(stored(id).getCount()).isEqualTo(1);
     assertThat(stored(id).getVersion()).isEqualTo(1L);
   }
