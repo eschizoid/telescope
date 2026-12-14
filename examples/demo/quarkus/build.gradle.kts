@@ -1,6 +1,6 @@
 plugins {
     java
-    id("io.quarkus") version "4.0.1"
+    id("io.quarkus") version "4.0.2"
 }
 
 description = "telescope demo — the order service on Quarkus 4, through the Quarkus starter"
@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
+    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.2"))
     // The extension comes before every other dependency that reaches a telescope project, and in the
     // variant that carries telescope-jackson, so dev mode loads them all beside the extension; the
     // variant's declaration in the extension's build file says why.

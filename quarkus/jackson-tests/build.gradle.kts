@@ -1,7 +1,7 @@
 plugins {
     java
     jacoco
-    id("io.quarkus") version "4.0.1"
+    id("io.quarkus") version "4.0.2"
 }
 
 description = "telescope-quarkus Jackson tests — Quarkus applications that hold telescope-jackson beside the extension"
@@ -21,7 +21,7 @@ java {
 }
 
 dependencies {
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
+    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.2"))
     // The extension in the variant that carries telescope-jackson, ahead of every other dependency, so
     // the applications load telescope-jackson beside the extension; the variant's declaration in the
     // extension's build file says why.
