@@ -1,7 +1,7 @@
 plugins {
     java
     jacoco
-    id("io.quarkus") version "4.0.1"
+    id("io.quarkus") version "4.0.2"
 }
 
 description = "telescope-quarkus tests — Quarkus applications that exercise the extension's build steps and runtime"
@@ -21,7 +21,7 @@ java {
 }
 
 dependencies {
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.1"))
+    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.2"))
     // The extension ahead of every other dependency, so the applications load the telescope projects
     // beside it; the declaration of its with-jackson variant in its build file says why.
     implementation(project(":quarkus"))
