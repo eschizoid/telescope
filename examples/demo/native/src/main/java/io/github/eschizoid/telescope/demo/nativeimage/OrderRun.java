@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.demo.nativeimage;
 import static io.github.eschizoid.telescope.Edit.over;
 
 import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
@@ -33,7 +34,10 @@ import io.github.eschizoid.telescope.demo.order.Seller;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.jackson.TelescopeJson;
 import io.github.eschizoid.telescope.mapping.Mapping;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -140,6 +144,12 @@ public final class OrderRun {
       step(
         "a shelf is restocked through a generated edit mapper bound to its service, with no registration",
         OrderRun::shelfRestock
+      )
+    );
+    results.add(
+      step(
+        "the processor's record of each @Bridge field is in the image, to name a provider it cannot find",
+        OrderRun::bridgeFieldRecord
       )
     );
     return results;
@@ -537,6 +547,22 @@ public final class OrderRun {
 
   private static String runtime() {
     return System.getProperty("org.graalvm.nativeimage.imagecode") != null ? "native image" : "JVM";
+  }
+
+  // A @Bridge field whose provider ServiceLoader cannot find is warned on, naming the bridge, from
+  // this record; inside an image the fields themselves are not read.
+  private static void bridgeFieldRecord() {
+    final var name = BridgeProvider.BRIDGE_FIELDS_PREFIX + OrderMappers.class.getName();
+    try (final var in = OrderMappers.class.getClassLoader().getResourceAsStream(name)) {
+      expect(in != null, "the image carries no " + name);
+      final var record = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+      expect(
+        record.lines().anyMatch(line -> line.startsWith("DTO " + Order.class.getName() + " -> ")),
+        "the record names no DTO field: " + record
+      );
+    } catch (final IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private static void expect(final boolean condition, final String message) {

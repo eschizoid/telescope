@@ -89,8 +89,10 @@ mapper verifier, which checks every class it compiles.
 | `FromJsonProcessor`       | telescope-jackson's `@FromJson` on a record or POJO       | `<X>FromJson` binder read from a `JsonParser`            |
 | `MapperVerifierProcessor` | any `Telescope.map`, `mapper` or `mapperForward` call     | compile errors for mappings the runtime would refuse     |
 
-All annotations have source retention, so they leave nothing in the compiled classes. An annotated type must be a
-top-level record or class, and the processor reports a nested one as a compile error.
+Every annotation but `@Bridge` has source retention, so it leaves nothing in the compiled classes. `@Bridge` is kept at
+run time, so a mapper field that runs on the runtime path can say whether it asked for generated code (see
+[Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs)). An annotated type must be a top-level record
+or class, and the processor reports a nested one as a compile error.
 
 ## Navigators: `@Focus` and `@BeanFocus`
 

@@ -1,0 +1,255 @@
+package io.github.eschizoid.telescope;
+
+import io.github.eschizoid.telescope.annotations.Bridge;
+import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.internal.NativeImage;
+import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
+import io.github.eschizoid.telescope.introspection.OpticNode;
+import java.io.IOException;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
+import java.lang.reflect.MalformedParameterizedTypeException;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * What a mapper factory a static initialiser called says when it builds the runtime mapper, because
+ * no bridge generated from its rows was found for the pair.
+ *
+ * <p>A mapper built in a method, a lambda or a test is never a field and never a bean, so it is the
+ * runtime mapper on purpose and nothing is said of it. Neither is a field filled through a helper
+ * method, {@code static final Mapper<A, B> M = make();}, since the factory's caller is then the
+ * helper, not the static initialiser. A static initialiser that calls a factory in a field's own
+ * initializer builds that field's mapper. When the field carries {@code @Bridge}, it asked for
+ * generated code, so the factory warns once per class and pair, saying why it did not get it: the
+ * processor did not compile the class, it did and {@code ServiceLoader} finds no provider for the
+ * bridge, the bridge on the class path was generated from other rows, or the class was compiled
+ * without the javac tree API. A field without {@code @Bridge} never asked, and is not warned on.
+ *
+ * <p>With the system property {@value BridgeRegistry#REQUIRE_GENERATED} set to {@code true} on the
+ * JVM, every such field that would run on the runtime path, with or without {@code @Bridge}, is
+ * refused with an {@link IllegalStateException} naming the field, the pair and the fix, which the
+ * static initialiser fails with.
+ *
+ * <p>The fields of a class are read by reflection once, and only here, once a factory has already
+ * missed. Inside a native image they are not read; what the processor recorded of the class's
+ * {@code @Bridge} fields is read instead, from a resource the image carries, so there a field is
+ * warned on and refused only when the record names its pair and no provider is found for it.
+ */
+final class RuntimePaths {
+
+  private RuntimePaths() {}
+
+  private static final Logger LOGGER = System.getLogger(Telescope.class.getName());
+
+  /** The types a mapper factory returns, which a starter registers a field of as a bean. */
+  private static final Set<Class<?>> MAPPER_TYPES = Set.of(Mapper.class, ForwardMapper.class, EditMapper.class);
+
+  /** A static field of a mapper type for a pair, and whether it carries {@code @Bridge}. */
+  record MapperField(String name, Class<?> source, Class<?> target, boolean bridged) {}
+
+  /**
+   * A field the processor recorded generating a bridge for: its name, the binary names of its pair
+   * and of the provider registering the bridge.
+   */
+  record Recorded(String field, String source, String target, String provider) {}
+
+  /**
+   * The static fields of a mapper type for a pair a class declares, read once per class; empty when
+   * they cannot be read, as inside a native image.
+   */
+  private static final ClassValue<Optional<List<MapperField>>> FIELDS = new ClassValue<>() {
+    @Override
+    protected Optional<List<MapperField>> computeValue(final Class<?> type) {
+      if (NativeImage.IN_IMAGE) return Optional.empty();
+      try {
+        final var found = new ArrayList<MapperField>();
+        for (final var field : type.getDeclaredFields()) {
+          if (!Modifier.isStatic(field.getModifiers())) continue;
+          if (!(field.getGenericType() instanceof ParameterizedType declared)) continue;
+          if (!MAPPER_TYPES.contains(declared.getRawType())) continue;
+          final var arguments = declared.getActualTypeArguments();
+          if (!(arguments[0] instanceof Class<?> source) || !(arguments[1] instanceof Class<?> target)) continue;
+          found.add(new MapperField(field.getName(), source, target, field.isAnnotationPresent(Bridge.class)));
+        }
+        return Optional.of(List.copyOf(found));
+      } catch (
+        final SecurityException
+        | LinkageError
+        | TypeNotPresentException
+        | MalformedParameterizedTypeException e
+      ) {
+        return Optional.empty();
+      }
+    }
+  };
+
+  /** What the processor recorded of a class's {@code @Bridge} fields, read once per class. */
+  private static final ClassValue<List<Recorded>> RECORDED = new ClassValue<>() {
+    @Override
+    protected List<Recorded> computeValue(final Class<?> type) {
+      final var loader = type.getClassLoader() != null ? type.getClassLoader() : RuntimePaths.class.getClassLoader();
+      final var resource = loader.getResource(BridgeProvider.BRIDGE_FIELDS_PREFIX + type.getName());
+      if (resource == null) return List.of();
+      try (final var in = resource.openStream()) {
+        final var found = new ArrayList<Recorded>();
+        for (final var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList()) {
+          final var parts = line.strip().split(" ");
+          if (parts.length == 5 && parts[2].equals("->")) found.add(
+            new Recorded(parts[0], parts[1], parts[3], parts[4])
+          );
+        }
+        return List.copyOf(found);
+      } catch (final IOException e) {
+        return List.of();
+      }
+    }
+  };
+
+  /** The pairs warned of, per class, so each is warned of once. */
+  private static final ClassValue<Set<String>> WARNED = new ClassValue<>() {
+    @Override
+    protected Set<String> computeValue(final Class<?> type) {
+      return ConcurrentHashMap.newKeySet();
+    }
+  };
+
+  /**
+   * Says why the mapper {@code caller}'s static initialiser builds for the pair runs on the runtime
+   * path, and refuses it when generated code is required, as the class describes. {@code declared}
+   * is the node the declaration found, when it found a reason already. Returns the node {@code
+   * explain()} reports: {@code declared}, or a runtime node naming why a {@code @Bridge} field got
+   * no bridge, or null.
+   *
+   * @throws IllegalStateException when {@value BridgeRegistry#REQUIRE_GENERATED} is set and the
+   *     mapper is a field's
+   */
+  static OpticNode.Declared onRuntimePath(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final OpticNode.Declared declared
+  ) {
+    if (caller == null) return declared;
+    final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
+    final var known = FIELDS.get(caller).map(fields -> {
+      final var matching = new ArrayList<MapperField>();
+      for (final var field : fields) if (field.source() == source && field.target() == target) matching.add(field);
+      return List.copyOf(matching);
+    });
+    final var recorded = new ArrayList<Recorded>();
+    for (final var each : RECORDED.get(caller))
+      if (each.source().equals(source.getName()) && each.target().equals(target.getName())) recorded.add(each);
+    final var bridgedNames = new ArrayList<String>();
+    known.ifPresent(fields -> {
+      for (final var field : fields) if (field.bridged()) bridgedNames.add(field.name());
+    });
+    if (bridgedNames.isEmpty()) for (final var each : recorded) bridgedNames.add(each.field());
+
+    if (declared != null) {
+      final var subject = bridgedFields(caller, bridgedNames);
+      refuseIfRequired(subject + " (" + pair + ")", declared.why() + ".");
+      warnOnce(caller, source, target, subject, bridgedNames.size() > 1, pair, declared.why() + ".");
+      return declared;
+    }
+    if (!recorded.isEmpty() || !bridgedNames.isEmpty()) {
+      final var subject = bridgedFields(caller, bridgedNames);
+      final var plural = bridgedNames.size() > 1;
+      final String why;
+      final String fix;
+      if (!recorded.isEmpty()) {
+        final var provider = recorded.getFirst().provider();
+        why =
+          "telescope-codegen generated " +
+          provider.replaceFirst("Provider$", "") +
+          " from " +
+          (plural ? "their" : "its") +
+          " rows, but ServiceLoader finds no provider for it";
+        fix =
+          "Keep META-INF/services/" +
+          BridgeProvider.class.getName() +
+          " in the jar and in the native image, and in a named module declare " +
+          provider +
+          " in its provides directive.";
+      } else {
+        why =
+          "telescope-codegen did not compile " +
+          caller.getName() +
+          ", so no bridge was generated from " +
+          (plural ? "their" : "its") +
+          " rows";
+        fix = "Put telescope-codegen on the annotation processor path of the module that compiles it.";
+      }
+      refuseIfRequired(subject + " (" + pair + ")", why + ". " + fix);
+      warnOnce(caller, source, target, subject, plural, pair, why + ". " + fix);
+      return new OpticNode.Declared(caller.getName(), OpticNode.Runs.RUNTIME, why);
+    }
+    // A class whose fields cannot be read, as inside a native image, with no record of the pair is
+    // left alone: nothing says the mapper is a field's, nor that it asked for generated code.
+    if (known.isEmpty() || known.get().isEmpty()) return null;
+    final var names = new ArrayList<String>();
+    for (final var field : known.get()) names.add(caller.getName() + "." + field.name());
+    refuseIfRequired(
+      "the mapper " + (names.size() > 1 ? "fields " : "field ") + String.join(" and ", names) + " (" + pair + ")",
+      (names.size() > 1 ? "the fields have" : "the field has") +
+        " no @Bridge, so no bridge is generated from " +
+        (names.size() > 1 ? "their" : "its") +
+        " rows. Add @Bridge to the field, with telescope-codegen on the annotation processor path of the" +
+        " module that compiles it."
+    );
+    return null;
+  }
+
+  /**
+   * Logs, once per class and pair, that {@code subject} runs on the runtime path, saying {@code
+   * whyAndFix}.
+   */
+  private static void warnOnce(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final String subject,
+    final boolean plural,
+    final String pair,
+    final String whyAndFix
+  ) {
+    if (!WARNED.get(caller).add(source.getName() + " -> " + target.getName())) return;
+    LOGGER.log(
+      Level.WARNING,
+      () -> capitalised(subject) + " (" + pair + ") " + (plural ? "run" : "runs") + " on the runtime path: " + whyAndFix
+    );
+  }
+
+  /**
+   * {@code the @Bridge field shop.Mappers.DTO}, its plural, or a field of the class when unnamed.
+   */
+  private static String bridgedFields(final Class<?> caller, final List<String> names) {
+    if (names.isEmpty()) return "a @Bridge field of " + caller.getName();
+    final var qualified = new ArrayList<String>();
+    for (final var name : names) qualified.add(caller.getName() + "." + name);
+    return "the @Bridge " + (names.size() > 1 ? "fields " : "field ") + String.join(" and ", qualified);
+  }
+
+  /**
+   * Refuses the mapper of {@code subject} when generated code is required, saying {@code why} it
+   * would run on the runtime path and the fix.
+   */
+  private static void refuseIfRequired(final String subject, final String whyAndFix) {
+    if (!Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) return;
+    throw new IllegalStateException(PairingMessages.requireGeneratedRefusal(subject, whyAndFix));
+  }
+
+  private static String capitalised(final String text) {
+    return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+  }
+}

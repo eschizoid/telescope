@@ -67,6 +67,18 @@ public class TelescopeAutoConfiguration {
   }
 
   /**
+   * With the {@code telescope.require-generated} system property set, initialises every class
+   * holding a {@code @Bridge} field before any singleton is built, as {@link
+   * TelescopeRequireGenerated} describes. Static, so it runs before the other beans are built.
+   *
+   * @return the post-processor
+   */
+  @Bean
+  public static TelescopeRequireGenerated telescopeRequireGenerated() {
+    return new TelescopeRequireGenerated();
+  }
+
+  /**
    * Build the {@link TelescopeMapperRegistry} from every {@link Mapper} bean the context can
    * resolve. Spring injects the {@code Map} parameter with the {@code Mapper} beans by name,
    * regardless of how many or how few are registered, and the names let the refusal of two mappers

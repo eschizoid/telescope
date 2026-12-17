@@ -164,6 +164,51 @@ class OrderController {
 - Each bean's definition calls a static factory method with the field's binary name as a string, so Spring AOT writes
   code for it whatever the access of the field's class, the bound beans of fields whose rows call a service included.
 
+### A mapper with no bean
+
+A field without `@Bridge`, or one in a module whose build lost `telescope-codegen`, has no bean, so an injection point
+asking for its type fails startup. When no bean at all has the injection point's type, the starter's failure analysis
+says why, in place of Spring Boot's generic missing bean report:
+
+```text
+Parameter 1 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.EditMapper<shop.OrderChanges, shop.Order>' that could not be found.
+
+telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order.
+
+Action:
+
+Mark the static final field holding the EditMapper<OrderChanges, Order> with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
+```
+
+A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `Mapper`,
+`ForwardMapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one
+with `@Qualifier` and its bean name when two share a type:
+
+```text
+Parameter 0 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.Mapper<shop.Order, shop.OrderDto>' that could not be found.
+
+The @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type ForwardMapper<Order, OrderDto>.
+
+Action:
+
+Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a Mapper<Order, OrderDto>.
+```
+
+Two beans of the type, or a bean whose qualifier does not match, are reported by Spring Boot as before.
+
+### Which path each field runs
+
+A `@Bridge` field on the runtime path logs one `WARNING` naming the field and why. Starting the JVM with
+`-Dtelescope.require-generated=true` turns that into a failure for every mapper field on the runtime path, with or
+without `@Bridge`, naming the field, the pair and the fix. It is a JVM switch, not a starter setting, since a class is
+initialised once, often before the context reads its configuration. With it set, the starter initialises, before any
+bean is built, the classes the processor recorded and the class each registered provider declares its field in, so a
+refused field there fails startup rather than the first request. A class the processor never ran on is in neither, so it
+is refused when it is first initialised, as is a field without `@Bridge` in any other class. In a native image the
+listed classes are not registered for reflection, so the startup initialisation can pass them over there, and they are
+refused at their first initialisation. A static mapper field in a test class is refused too, so set it in production JVM
+flags or in a test task of its own. See [Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
+
 ### Rows that call a service
 
 A row can call a bean of the application, `compute(OrderLine::getUnitPrice, service(Catalog::price))`, while the mapper

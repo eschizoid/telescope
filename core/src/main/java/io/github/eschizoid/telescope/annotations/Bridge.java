@@ -69,6 +69,13 @@ import java.lang.annotation.Target;
  * is built; when the processor did not run, the factory builds the runtime mapper from the same
  * rows.
  *
+ * <p>The annotation is kept at run time so that a factory which found no generated bridge can tell
+ * a field asking for one from a plain mapper field: a {@code @Bridge} field on the runtime path is
+ * logged once at {@code WARNING}, naming the field and why, and with the system property {@code
+ * telescope.require-generated} set to {@code true} on the JVM, every mapper field whose own
+ * initializer calls a factory and that would run on the runtime path, with or without the
+ * annotation, fails its class's initialisation naming the field and the fix.
+ *
  * <pre>{@code
  * import static io.github.eschizoid.telescope.Telescope.mapper;
  * import static io.github.eschizoid.telescope.mapping.Mapping.*;
@@ -102,7 +109,7 @@ import java.lang.annotation.Target;
  * @see io.github.eschizoid.telescope.Telescope#map(Class, Class,
  *     io.github.eschizoid.telescope.mapping.MapStep...)
  */
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.RUNTIME)
 @Target({ ElementType.TYPE, ElementType.FIELD })
 @Repeatable(Bridges.class)
 public @interface Bridge {

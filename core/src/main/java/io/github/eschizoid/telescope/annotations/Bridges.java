@@ -26,7 +26,7 @@ import java.lang.annotation.Target;
  * multiple targets, the long {@code <Source>To<Target>Bridge} naming is used uniformly so the
  * emitted class names stay unambiguous.
  */
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 public @interface Bridges {
   Bridge[] value();

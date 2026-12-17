@@ -28,6 +28,20 @@ public interface BridgeProvider {
    */
   String UNREAD_ROWS_PREFIX = "META-INF/telescope/unread-bridge-fields/";
 
+  /**
+   * The resource path, followed by a class's binary name, under which the processor lists the
+   * {@code @Bridge} fields of the class it generated a bridge for, one {@code FIELD source ->
+   * target provider} line each, with the binary names of the pair and of the provider.
+   */
+  String BRIDGE_FIELDS_PREFIX = "META-INF/telescope/bridge-fields/";
+
+  /**
+   * The resource under which the processor lists, one binary name per line, every class it wrote a
+   * record of under {@link #BRIDGE_FIELDS_PREFIX} or {@link #UNREAD_ROWS_PREFIX}, one list per
+   * compilation.
+   */
+  String BRIDGE_FIELD_CLASSES = "META-INF/telescope/bridge-field-classes";
+
   /** The bridge's source type — the {@code A} in {@code Telescope<A, B>}. */
   Class<?> sourceType();
 

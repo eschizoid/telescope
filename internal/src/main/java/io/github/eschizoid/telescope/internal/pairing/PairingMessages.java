@@ -16,6 +16,27 @@ public final class PairingMessages {
 
   private PairingMessages() {}
 
+  /**
+   * The system property that, set to {@code true} on the JVM, refuses a mapper field on the runtime
+   * path.
+   */
+  public static final String REQUIRE_GENERATED = "telescope.require-generated";
+
+  private static final String REQUIRE_GENERATED_REFUSAL = REQUIRE_GENERATED + " is set, and ";
+
+  /**
+   * The refusal of {@code subject}, a mapper field on the runtime path while {@link
+   * #REQUIRE_GENERATED} is set, saying why and the fix in {@code whyAndFix}.
+   */
+  public static String requireGeneratedRefusal(final String subject, final String whyAndFix) {
+    return REQUIRE_GENERATED_REFUSAL + subject + " would run on the runtime path: " + whyAndFix;
+  }
+
+  /** Whether {@code message} is a refusal {@link #requireGeneratedRefusal} wrote. */
+  public static boolean isRequireGeneratedRefusal(final String message) {
+    return message != null && message.startsWith(REQUIRE_GENERATED_REFUSAL);
+  }
+
   /** A {@code writeBean} hint targeting a record — the hint can never apply. */
   public static String writeBeanTargetsRecord(final String binaryName) {
     return (
