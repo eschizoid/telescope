@@ -2191,8 +2191,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Plans and writes the bridge of the pair of {@code source} and {@code target}. While a bridge a
-   * {@code @Bridge} field declares is planned, every refusal is reported on that field's mapper
-   * call, which is where its rows are, rather than on a side or in a generated file.
+   * {@code @Bridge} field declares is planned, every refusal is reported in that field's mapper
+   * call, which is where its rows are, rather than on a side or in a generated file: on the one row
+   * reading the source property a refusal is about where there is one, and on the call otherwise.
    */
   private void generate(
     final TypeElement source,
@@ -2215,6 +2216,22 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private String fieldOrigin;
 
+  /** The source property the refusal being reported is about, or null. */
+  private String refusedProperty;
+
+  /**
+   * Reports {@code message}, a refusal about {@code property} of the source, as {@link #error}
+   * does, on the row of a {@code @Bridge} field that reads the property where one row does.
+   */
+  private void errorOnProperty(final Element element, final String property, final String message) {
+    refusedProperty = property;
+    try {
+      error(element, message);
+    } finally {
+      refusedProperty = null;
+    }
+  }
+
   @Override
   protected void error(final Element element, final String message) {
     final var field = fieldOrigin == null ? null : fieldNamed(fieldOrigin);
@@ -2229,7 +2246,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       super.error(field, message);
       return;
     }
-    final var call = new FieldRows(processingEnv, trees).initializerCall(field);
+    final var rows = new FieldRows(processingEnv, trees);
+    final var row = refusedProperty == null ? null : rows.rowReading(field, refusedProperty);
+    final var call = row != null ? row : rows.initializerCall(field);
     final var text =
       "In the rows of @Bridge field " +
       field.getEnclosingElement().getSimpleName() +
@@ -6534,8 +6553,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         plans.put(sf.name(), FieldPlan.recurse(subBridgeName));
         continue;
       }
-      error(
+      errorOnProperty(
         source,
+        sf.name(),
         "@Bridge " +
           source.getSimpleName() +
           " -> " +
@@ -7881,7 +7901,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         forwardOnly
       );
       if (unfit != null) {
-        error(source, unfit);
+        errorOnProperty(source, field, unfit);
         return null;
       }
       final var uncalled =
@@ -7905,7 +7925,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // instance method is one it cannot call, though javac would bind it on an instance.
       for (final var name : List.of("forward", "backward")) {
         if (viaCandidates(mapper, name, bridgePackage).isEmpty()) {
-          error(source, unboundRefusal(site, mapper, name, sourceOwn, sourceHeld, bridgePackage));
+          errorOnProperty(source, field, unboundRefusal(site, mapper, name, sourceOwn, sourceHeld, bridgePackage));
           return null;
         }
       }
@@ -7916,7 +7936,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           ? unboundRefusal(site, mapper, "forward", sourceOwn, sourceHeld, bridgePackage)
           : viaResultRefusal(site, mapper, "forward", forward, source, target, targetRebuild, tgtName, bridgePackage);
       if (refusal != null) {
-        error(source, refusal);
+        errorOnProperty(source, field, refusal);
         return null;
       }
       if (forward.cast() != null) forwardCasts.put(field, forward.cast());
@@ -7928,7 +7948,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           ? unboundRefusal(site, mapper, "backward", targetOwn, targetHeld, bridgePackage)
           : viaResultRefusal(site, mapper, "backward", backward, source, target, sourceRebuild, field, bridgePackage);
       if (backRefusal != null) {
-        error(source, backRefusal);
+        errorOnProperty(source, field, backRefusal);
         return null;
       }
       if (backward.cast() != null) backwardCasts.put(field, backward.cast());

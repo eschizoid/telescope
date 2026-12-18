@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.codegen;
 
+import com.sun.source.tree.BlockTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ExpressionTree;
@@ -9,6 +10,7 @@ import com.sun.source.tree.LiteralTree;
 import com.sun.source.tree.MemberReferenceTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.JavacTask;
@@ -936,6 +938,33 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       }
     }
 
+    /**
+     * Reports the mistake {@link RowMistakes} names in {@code row}, a row javac could not type, on
+     * the argument that is wrong, beside javac's own error. The rows of a {@code @Bridge} field are
+     * named by the bridge processor, before javac types them.
+     */
+    private void reportRowMistake(final MethodInvocationTree row, final TypeElement srcEl, final TypeElement tgtEl) {
+      final var parent = getCurrentPath().getParentPath();
+      if (
+        parent != null && trees.getElement(parent) instanceof VariableElement field && FieldRows.annotatedBridge(field)
+      ) return;
+      // A class named in a method or a lambda may be one declared there, which the lookup by name
+      // does not see, so a name javac did not resolve there is left unknown.
+      TypeElement enclosing = null;
+      for (var at = getCurrentPath(); at != null && enclosing == null; at = at.getParentPath()) {
+        final var leaf = at.getLeaf();
+        if (leaf instanceof MethodTree || leaf instanceof LambdaExpressionTree || leaf instanceof BlockTree) break;
+        if (leaf instanceof ClassTree && trees.getElement(at) instanceof TypeElement type) enclosing = type;
+      }
+      final var unit = getCurrentPath().getCompilationUnit();
+      final var within = enclosing;
+      final var mistake = new RowMistakes(types, elements).of(row, srcEl, tgtEl, qualifier -> {
+        if (elementAt(qualifier) instanceof TypeElement type && type.asType().getKind() != TypeKind.ERROR) return type;
+        return navigators.scopedType(unit, qualifier, within);
+      });
+      if (mistake != null) report(mistake.at(), mistake.message());
+    }
+
     private boolean suppressed() {
       for (var path = getCurrentPath(); path != null; path = path.getParentPath()) {
         final var kind = path.getLeaf().getKind();
@@ -1025,6 +1054,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           !(rowMethod instanceof ExecutableElement rowExec) ||
           !(rowExec.getEnclosingElement() instanceof TypeElement rowOwner)
         ) {
+          reportRowMistake(row, srcEl, tgtEl);
           analyzable = false;
           continue;
         }
