@@ -309,6 +309,45 @@ the existing emitter without a second one.
   accessors decodes each method reference; an image is built from one compilation, where the provider and the rows
   cannot disagree.
 
+## Amendment (2026-12-16): saying which path a field runs, and requiring the generated one
+
+A call site that keeps working when the processor is removed hides the removal: the mapper runs at the runtime path's
+speed and, since the starters register beans from the generated providers, the field has no bean. So the runtime path of
+a field now speaks.
+
+- `@Bridge` is kept at run time. A factory called from a static initialiser that finds no generated bridge reads the
+  caller's static fields once, by reflection, to find the mapper field of the pair and whether it carries `@Bridge`.
+  This runs only after the miss, never on a mapper that runs generated code. Only a field whose own initializer calls
+  the factory is seen; one filled through a helper method has the helper as the factory's caller.
+- A `@Bridge` field on the runtime path is logged once per class and pair at `WARNING`, naming the field and why: the
+  processor did not compile the class, it did and `ServiceLoader` finds no provider, the bridge on the class path was
+  generated from other rows, or the class was compiled without the javac tree API. The processor records the fields it
+  generated a bridge for under `META-INF/telescope/bridge-fields/`, which tells the first two apart, and lists the
+  classes it recorded in `META-INF/telescope/bridge-field-classes`. `telescope-core` includes both in a native image,
+  where the fields are not read, so there a field is warned on and refused only when the record names its pair and no
+  provider is found. A plain mapper field and a mapper built in a method are runtime mappers on purpose and are not
+  warned on.
+- The system property `telescope.require-generated`, set on the JVM at launch, refuses every mapper field on the runtime
+  path, with or without `@Bridge`, failing its class's initialisation with the field, the pair and the fix named. It
+  covers a field without the annotation because that is the field that silently has no bean; it leaves a mapper built in
+  a method alone, since that is never a field or a bean, but refuses a static mapper field in a test class like any
+  other, so it belongs in production JVM flags or a test task of its own. With it set, both starters initialise at
+  startup the classes the processor listed and the class each registered provider declares its field in, so a refused
+  field there fails startup rather than the first request. A class the processor never ran on is in neither and is
+  refused when it is first initialised, as is a field without `@Bridge` in any other class. The Quarkus build registers
+  the listed classes for reflection, the class alone; Spring registers nothing for them. A processor sees only the
+  classes it is given an annotation on, so a field missing `@Bridge` cannot fail the compilation.
+- No starter setting turns it on. A container reads its configuration after some classes are initialised, and a class is
+  initialised once, so a setting would hold for only some fields; Spring AOT leaves out the registrar that would read
+  it; a JVM-global property set by one context stays set for every later context and test in the JVM; and a Quarkus
+  dev-mode restart could not turn it off again.
+- An injection point asking for a `Mapper`, `ForwardMapper` or `EditMapper` that no bean has a type matching is
+  explained by each starter, naming `@Bridge` and the processor, or the `@Bridge` field of the pair when it is declared
+  as another of the three types: a failure analyzer on Spring, which answers only when the context holds no bean of the
+  type, so two beans or an unmatched qualifier keep Spring Boot's report; and on Quarkus a build failure raised once
+  every bean is registered and before ArC resolves injection points, by ArC's assignability, since ArC stops at its
+  first unsatisfied point.
+
 ## Alternatives considered
 
 - **Key the generated bridge by a fingerprint of the rows.** Rejected: computing the fingerprint at run time means

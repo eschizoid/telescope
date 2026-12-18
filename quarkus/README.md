@@ -324,6 +324,40 @@ public class OrderResource {
   fields for one pair, which only two separate compilations can declare, fail startup naming both where a body maps the
   pair.
 
+### A mapper with no bean
+
+A field without `@Bridge`, or one in a module whose build lost `telescope-codegen`, has no bean, so an injection point
+asking for its type fails the build. ArC would report `Unsatisfied dependency` with no word of `@Bridge`; when no bean
+has a type assignable to the point's mapper type, the extension fails the build first, with a report that says why:
+
+```text
+No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
+```
+
+A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `Mapper`,
+`ForwardMapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one
+with `@Named` and its bean name when two share a type:
+
+```text
+No bean of type Mapper<Order, OrderDto> for parameter 'dtos' of shop.OrderResource constructor: the @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type ForwardMapper<Order, OrderDto>. Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a Mapper<Order, OrderDto>.
+```
+
+A point some bean's type is assignable to, wildcards included, is left to ArC, whatever its qualifiers.
+
+### Which path each field runs
+
+A `@Bridge` field on the runtime path logs one `WARNING` naming the field and why. Starting the JVM, or the native
+executable, with `-Dtelescope.require-generated=true` turns that into a failure for every mapper field on the runtime
+path, with or without `@Bridge`, naming the field, the pair and the fix. It is a JVM switch, not an extension setting,
+since a class is initialised once, often before configuration is read, and a dev-mode restart could not turn it off.
+With it set, the extension initialises before the startup event the classes the processor recorded and the class each
+registered provider declares its field in, and a refused field there fails startup rather than the first request. The
+build registers those classes for reflection, the class alone. A class the processor never ran on is in neither, so it
+is refused when it is first initialised, as is a field without `@Bridge` in any other class. A static mapper field in a
+test class is refused too, so set it in production JVM flags or in a test task of its own. In a native executable a
+field is refused only when the processor's record names its pair and no provider is found for it. See
+[Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
+
 ### Rows that call a service
 
 A row can call a bean of the application, `compute(OrderLine::getUnitPrice, service(Catalog::price))`, while the mapper

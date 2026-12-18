@@ -236,7 +236,7 @@ public final class DeepMap {
           OpticNode.Runs.RUNTIME,
           caller.getName() +
             " was compiled without the javac tree API, so the rows of its @Bridge fields were not" +
-            " compiled into a bridge"
+            " compiled into a bridge; compile it with javac to generate one"
         )
       );
     }
@@ -247,19 +247,7 @@ public final class DeepMap {
         stale +
         "; re-run the annotation processor on " +
         caller.getName();
-      LOGGER.log(
-        Level.WARNING,
-        () ->
-          "The @Bridge mapper of " +
-          PairingMessages.className(source) +
-          " -> " +
-          PairingMessages.className(target) +
-          " in " +
-          caller.getName() +
-          " runs on the runtime path: " +
-          why +
-          "."
-      );
+      // The factory that builds the runtime mapper warns on it, naming the field.
       return new Declaration(null, new OpticNode.Declared(caller.getName(), OpticNode.Runs.RUNTIME, why));
     }
     final var bridgeName = provider.getClass().getName().replaceFirst("Provider$", "");

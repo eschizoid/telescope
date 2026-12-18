@@ -625,6 +625,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /** The pairs of the {@code @Bridge} fields no processor read rows from, by their class. */
   private final Map<TypeElement, Set<String>> unreadRows = new LinkedHashMap<>();
 
+  /**
+   * The {@code @Bridge} fields a bridge was generated for, as {@code FIELD source -> target
+   * provider} lines, by their class.
+   */
+  private final Map<TypeElement, Set<String>> bridgeFields = new LinkedHashMap<>();
+
   // Set true around the deferred drain in processingOver() so sub-pair discovery inside
   // generate(...) / generateSealed(...) / planFieldSubBridges(...) / planElementSubBridge(...)
   // doesn't re-defer (we're ALREADY in the final pass — Lombok is patched).
@@ -1424,6 +1430,81 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
+   * Records that the bridge {@code provider} registers was generated for the {@code @Bridge} field
+   * {@code field} of {@code carrier}, converting {@code source} to {@code target}. The records are
+   * written once, per class, in the final round ({@link #writeBridgeFields}).
+   */
+  private void recordBridgeField(
+    final TypeElement carrier,
+    final String field,
+    final String source,
+    final String target,
+    final String provider
+  ) {
+    bridgeFields
+      .computeIfAbsent(carrier, unused -> new LinkedHashSet<>())
+      .add(field + " " + source + " -> " + target + " " + provider);
+  }
+
+  /**
+   * Writes, for each class recorded by {@link #recordBridgeField}, the resource listing its fields
+   * a bridge was generated for. A mapper factory that finds no provider for such a field reads it
+   * to say that the registration, not the processor, is missing.
+   */
+  private void writeBridgeFields() {
+    for (final var entry : bridgeFields.entrySet()) {
+      final var name = binaryName(entry.getKey());
+      try {
+        final var file = processingEnv
+          .getFiler()
+          .createResource(
+            StandardLocation.CLASS_OUTPUT,
+            "",
+            BridgeProvider.BRIDGE_FIELDS_PREFIX + name,
+            entry.getKey()
+          );
+        try (final var out = file.openWriter()) {
+          for (final var line : entry.getValue()) out.write(line + "\n");
+        }
+      } catch (final IOException e) {
+        // The record only names why a field runs on the runtime path; the mapper runs without it.
+      }
+    }
+    bridgeFields.clear();
+  }
+
+  /**
+   * Writes the list of every class whose {@code @Bridge} fields {@link #writeBridgeFields} or
+   * {@link #writeUnreadRows} records, which a container initialises at startup when generated code
+   * is required, so a field on the runtime path fails startup rather than the first request.
+   */
+  private void writeRecordedClasses() {
+    final var classes = new LinkedHashSet<TypeElement>(bridgeFields.keySet());
+    classes.addAll(unreadRows.keySet());
+    if (classes.isEmpty()) return;
+    try {
+      final var file = processingEnv
+        .getFiler()
+        .createResource(
+          StandardLocation.CLASS_OUTPUT,
+          "",
+          BridgeProvider.BRIDGE_FIELD_CLASSES,
+          classes.toArray(TypeElement[]::new)
+        );
+      try (final var out = file.openWriter()) {
+        for (final var type : classes) out.write(binaryName(type) + "\n");
+      }
+    } catch (final IOException e) {
+      // The list only lets a container initialise the classes early; each is checked when it is.
+    }
+  }
+
+  /** The binary name of {@code type}, as {@link Class#getName()} gives it. */
+  private String binaryName(final TypeElement type) {
+    return processingEnv.getElementUtils().getBinaryName(type).toString();
+  }
+
+  /**
    * Writes, for each class recorded by {@link #recordUnreadRows}, the resource listing the pairs
    * whose rows no processor read, which {@code explain()} on those mappers reports.
    */
@@ -2102,6 +2183,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       bridgeProviders.add(qualifiedProvider);
       fieldProviders.put(qualifiedProvider, carrier);
+      recordBridgeField(carrier, field.getSimpleName().toString(), bag, binaryName(target), qualifiedProvider);
     } catch (final IOException e) {
       error(carrier, "Failed to write " + qualifiedProvider + ": " + e.getMessage());
     }
@@ -10138,7 +10220,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         )
       );
       bridgeProviders.add(qualifiedProvider);
-      if (carrier != null) fieldProviders.put(qualifiedProvider, carrier);
+      if (carrier != null) {
+        fieldProviders.put(qualifiedProvider, carrier);
+        recordBridgeField(carrier, cfg.declaringField(), binaryName(source), binaryName(target), qualifiedProvider);
+      }
     }
   }
 
@@ -10636,7 +10721,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private void writeBridgeServices() {
     reportUndeclaredFieldProviders();
+    writeRecordedClasses();
     writeUnreadRows();
+    writeBridgeFields();
     if (bridgeProviders.isEmpty()) return;
     final var service = "io.github.eschizoid.telescope.conversion.BridgeProvider";
     try {

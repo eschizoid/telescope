@@ -1,15 +1,22 @@
 package io.github.eschizoid.telescope.conversion;
 
+import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.Set;
 
 /**
  * Package-agnostic lookup of a {@code @Bridge}-generated converter by its {@code (source, target)}
@@ -31,6 +38,113 @@ public final class BridgeRegistry {
   private BridgeRegistry() {}
 
   private static final Logger LOGGER = System.getLogger(BridgeRegistry.class.getName());
+
+  /**
+   * The system property that, set to {@code true} on the JVM, refuses every mapper field that would
+   * run on the runtime path: a {@code static} field whose own initializer calls {@code
+   * Telescope.mapper}, {@code mapperForward}, {@code edits} or {@code merge} and for which no
+   * bridge generated from its rows is found, with or without {@code @Bridge}. The field's class
+   * then fails to initialise with an {@link IllegalStateException} naming the field, the pair and
+   * the fix. A mapper built in a method, or a field filled through a helper method, is not seen and
+   * never refused. Inside a native image a field is refused only when the processor's record names
+   * its pair and no provider is found for it.
+   */
+  public static final String REQUIRE_GENERATED = PairingMessages.REQUIRE_GENERATED;
+
+  /**
+   * Codegen-support seam: the binary names of the classes a container initialises at startup when
+   * {@link #REQUIRE_GENERATED} is set: every class the processor listed in {@link
+   * BridgeProvider#BRIDGE_FIELD_CLASSES} on {@code loader}, and the class each provider {@code
+   * loader} lists declares its field in. A class the processor never ran on is in neither. Reading
+   * them initialises no class.
+   */
+  public static Set<String> recordedClasses(final ClassLoader loader) {
+    final var effective = loader != null ? loader : BridgeRegistry.class.getClassLoader();
+    final var names = new LinkedHashSet<String>();
+    try {
+      for (final var list : Collections.list(effective.getResources(BridgeProvider.BRIDGE_FIELD_CLASSES))) {
+        try (final var in = list.openStream()) {
+          for (final var line : new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList())
+            if (!line.isBlank()) names.add(line.strip());
+        }
+      }
+    } catch (final IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    for (final var provider : providers(effective)) {
+      final var declaring = provider.declaringType();
+      if (declaring != null) names.add(declaring.getName());
+    }
+    return Collections.unmodifiableSet(names);
+  }
+
+  /**
+   * Codegen-support seam: when {@link #REQUIRE_GENERATED} is set, initialises each of the {@link
+   * #recordedClasses} of {@code loader}, so a container fails startup on a field there that would
+   * run on the runtime path, rather than the first request that reaches it. A class the processor
+   * never ran on is not among them and is refused when it is first initialised, as is a plain
+   * mapper field without {@code @Bridge} in another class. When the property is not set, it does
+   * nothing. A listed class {@code loader} cannot find says nothing of the others and is passed
+   * over; a class whose initialisation already failed is not, and is answered as that failure was.
+   *
+   * @throws IllegalStateException telescope's refusal of the first field on the runtime path,
+   *     naming it, with the error its class failed with as the cause, whether the class failed now
+   *     or in an earlier initialisation
+   * @throws ExceptionInInitializerError as a listed class's static initialiser failed, unchanged,
+   *     when it failed for any other reason
+   * @throws NoClassDefFoundError as the JVM throws it, unchanged, for a class whose earlier
+   *     initialisation failed for any other reason
+   */
+  public static void initialiseRecorded(final ClassLoader loader) {
+    if (!Boolean.getBoolean(REQUIRE_GENERATED)) return;
+    final var effective = loader != null ? loader : BridgeRegistry.class.getClassLoader();
+    for (final var name : recordedClasses(effective)) {
+      try {
+        Class.forName(name, true, effective);
+      } catch (final ExceptionInInitializerError failed) {
+        if (failed.getCause() instanceof IllegalStateException refused) refuseIfOurs(refused.getMessage(), failed);
+        throw failed;
+      } catch (final NoClassDefFoundError failed) {
+        // A class whose initialisation already failed is not initialised again: the JVM throws
+        // this instead, with the earlier failure recorded in its cause chain.
+        final var earlier = earlierInitialisation(failed);
+        if (earlier == null) continue;
+        refuseIfOurs(recordedMessage(earlier), failed);
+        throw failed;
+      } catch (final ClassNotFoundException | LinkageError missing) {
+        // A list from another compilation can name a class this loader does not hold.
+      }
+    }
+  }
+
+  /** Throws telescope's refusal when {@code message} is one, caused by {@code failed}. */
+  private static void refuseIfOurs(final String message, final Error failed) {
+    if (PairingMessages.isRequireGeneratedRefusal(message)) throw new IllegalStateException(message, failed);
+  }
+
+  /**
+   * The {@link ExceptionInInitializerError} of an earlier initialisation in {@code failed}'s cause
+   * chain, or null when it holds none and the class was not found.
+   */
+  private static ExceptionInInitializerError earlierInitialisation(final NoClassDefFoundError failed) {
+    for (Throwable cause = failed.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof ExceptionInInitializerError earlier) return earlier;
+    }
+    return null;
+  }
+
+  /**
+   * The message the static initialiser failed with, from {@code earlier}: its cause's when it keeps
+   * one, else the JVM's record of it, {@code Exception <class>: <message> [in thread "<name>"]}.
+   */
+  private static String recordedMessage(final ExceptionInInitializerError earlier) {
+    if (earlier.getCause() != null) return earlier.getCause().getMessage();
+    final var recorded = earlier.getMessage();
+    final var lead = "Exception " + IllegalStateException.class.getName() + ": ";
+    if (recorded == null || !recorded.startsWith(lead)) return null;
+    final var thread = recorded.lastIndexOf(" [in thread ");
+    return recorded.substring(lead.length(), thread < 0 ? recorded.length() : thread);
+  }
 
   /**
    * The providers registered for bridges that {@code @Bridge} fields of a class declare, by that

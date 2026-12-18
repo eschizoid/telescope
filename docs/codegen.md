@@ -195,9 +195,112 @@ either, is a compile error; build such a mapper in another class.
 The rows are read through the javac tree API. Under a compiler without it, Eclipse's for one, the processor warns on
 each `@Bridge` field and the mapper runs on the runtime path from the same rows.
 
+## Which path a mapper runs
+
+A `@Bridge` field runs the bridge generated from its rows when `telescope-codegen` compiled its class, and builds the
+same mapper from its rows at run time when it did not. The call site is the same either way, so a build that lost the
+processor keeps working at the runtime path's speed, and on Spring and Quarkus the field has no bean. Three things say
+which path runs:
+
+- `explain()` on a `@Bridge` field's mapper starts `Runs: generated` or `Runs: runtime`, with the reason when it is the
+  runtime path, and each starter's startup block prints `generated` or `runtime` for the mapper each mapped endpoint
+  converts through.
+- A `@Bridge` field on the runtime path logs one `WARNING` per class and pair, under the
+  `io.github.eschizoid.telescope.Telescope` logger, naming the field, the pair, why and the fix. Two fields of one pair
+  in one class are named in one warning. There are four reasons. The processor did not compile the class:
+
+  ```text
+  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: telescope-codegen did not compile shop.OrderMappers, so no bridge was generated from its rows. Put telescope-codegen on the annotation processor path of the module that compiles it.
+  ```
+
+  The processor compiled the class, but `ServiceLoader` finds no provider for the bridge, as when a shaded jar drops
+  `META-INF/services` or a native image leaves the registration out:
+
+  ```text
+  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: telescope-codegen generated shop.OrderChangesToOrderBridge from its rows, but ServiceLoader finds no provider for it. Keep META-INF/services/io.github.eschizoid.telescope.conversion.BridgeProvider in the jar and in the native image, and in a named module declare shop.OrderChangesToOrderBridgeProvider in its provides directive.
+  ```
+
+  The bridge on the class path was generated from other rows, as when an IDE build stopped running the processor and an
+  older bridge stayed behind:
+
+  ```text
+  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: the bridge on the class path was generated from the rows [SameTypedTo], but the mapper is built from [SameTypedTo, Drop]; re-run the annotation processor on shop.OrderMappers.
+  ```
+
+  The class was compiled by a compiler without the javac tree API, such as Eclipse's, so the processor could not read
+  the rows:
+
+  ```text
+  The @Bridge field shop.OrderMappers.EDITS (OrderChanges → Order) runs on the runtime path: shop.OrderMappers was compiled without the javac tree API, so the rows of its @Bridge fields were not compiled into a bridge; compile it with javac to generate one.
+  ```
+
+- A mapper built in a method, a lambda or a test is the runtime mapper on purpose, and so is a `static` mapper field
+  without `@Bridge`, which never asked for generated code: neither is warned on.
+
+`@Bridge` is kept at run time for this. The factory reads the static fields of the class whose static initialiser called
+it, once, only after it has found no generated bridge, to tell a `@Bridge` field from a plain one. Only a field whose
+own initializer calls `Telescope.mapper`, `mapperForward`, `edits` or `merge` is seen: a field filled through a helper
+method, `static final Mapper<Order, OrderDto> DTO = make();`, has the helper as the factory's caller, and is neither
+warned on nor refused. The field is found by its type and its pair, so a static initialiser's other call for a pair one
+of the class's mapper fields declares, such as
+`static final Function<Order, OrderDto> VIEW = mapperForward(Order.class, OrderDto.class)::forward;` beside that field,
+is taken as the field's. The processor also records, under `META-INF/telescope/bridge-fields/`, the fields it generated
+a bridge for, which is how a missing provider is told from a processor that never ran.
+
+Inside a native image the fields are not read; the record is, and `telescope-core` includes it in the image. So there a
+field is warned on, and refused when generated code is required, only when the record names its pair and no provider is
+found for it. A class the processor recorded nothing of is left alone in an image, which is why a field the JVM refuses
+for having no `@Bridge`, or for a processor that never ran, is not refused there; the JVM run of the same build is where
+those are caught.
+
+### Requiring the generated path
+
+Start the JVM with `-Dtelescope.require-generated=true` to refuse every mapper field that would run on the runtime path,
+with or without `@Bridge`. The field's class then fails to initialise with an `IllegalStateException` naming the field,
+the pair and the fix. A `@Bridge` field is refused with its warning's reason, as
+`telescope.require-generated is set, and the @Bridge field … would run on the runtime path: …`, and a field without
+`@Bridge` with:
+
+```text
+telescope.require-generated is set, and the mapper field shop.OrderMappers.EDITS (OrderChanges → Order) would run on the runtime path: the field has no @Bridge, so no bridge is generated from its rows. Add @Bridge to the field, with telescope-codegen on the annotation processor path of the module that compiles it.
+```
+
+It is a switch on the JVM, set at launch, and no starter setting turns it on. A class is initialised once, often before
+a container reads its configuration, so only a property the JVM starts with holds for every class. With it set, both
+starters initialise at startup, before the beans are built, the classes the processor recorded, listed in
+`META-INF/telescope/bridge-field-classes`, and the class each registered `BridgeProvider` declares its field in. So a
+refused field of a class the processor compiled, such as one whose provider is missing, fails startup rather than the
+first request that reaches it. A class the processor never ran on is in neither list, so it is refused when it is first
+initialised, which can be at the first request; so is a field without `@Bridge` in any class the starters did not
+initialise.
+
+`META-INF/telescope/bridge-field-classes` has one fixed name in every jar, so a shaded or uber jar must merge it like
+`META-INF/services`, by appending, or the classes of the lists it drops are refused at their first use instead of at
+startup.
+
+The Quarkus build registers the listed classes for reflection, the class alone, since its startup initialisation finds
+them by name; nothing verifies that initialisation inside a native executable. Spring registers nothing for it, so in a
+Spring native image a listed class can be passed over at startup, and is then refused when it is first initialised.
+
+A mapper built in a method is not a field and is never refused, but a static mapper field is refused wherever it is
+declared, a test class included. So turn it on in production JVM flags or in a test task of its own that runs the tests
+of the classes holding mapper fields, not on every test JVM:
+
+```kotlin
+val requireGenerated by tasks.registering(Test::class) {
+  testClassesDirs = sourceSets["test"].output.classesDirs
+  classpath = sourceSets["test"].runtimeClasspath
+  filter { includeTestsMatching("*MapperFieldsTest") }
+  systemProperty("telescope.require-generated", "true")
+}
+```
+
+No processor runs on a class without a `@Bridge` field, so a missing annotation cannot fail the compilation itself; such
+a task is how the build fails on it.
+
 ## Installing the processor
 
-Add the processor only if you use the `@Focus` path. It's inert otherwise — the annotation is source-retention.
+Add the processor only if you use the `@Focus` path. It's inert otherwise — `@Focus` is source-retention.
 
 Gradle (Kotlin DSL):
 

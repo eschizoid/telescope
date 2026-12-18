@@ -1061,7 +1061,10 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     `Telescope.mapper(...)` compiles that call's rows into the generated bridge; the factory finds the bridge by its
     calling class and pair, once, and builds the runtime mapper from the same rows when the processor did not run. Rows
     the bridge cannot express are refused by name. Retires the string-keyed per-field annotations and amends ADR-0018's
-    steps 3 to 6.
+    steps 3 to 6. Amended: `@Bridge` is kept at run time, a `@Bridge` field on the runtime path is warned on naming why
+    (`RuntimePaths`), the JVM switch `-Dtelescope.require-generated=true` refuses every mapper field on that path, with
+    both starters initialising the classes the processor listed at startup (`BridgeRegistry.initialiseRecorded`), and
+    both starters explain an injection point asking for a mapper no bean provides.
 23. **0023 — A generated `Mappings` interface.** (Superseded 2026-12-04.) The processor generated `<Source>Mappings`
     with a default method `to<Target>()` per `@Bridge` field, so a type that implemented it converted itself. Removed:
     an entity implementing a conversion to its wire type couples the entity layer to the REST layer, and a mapper whose

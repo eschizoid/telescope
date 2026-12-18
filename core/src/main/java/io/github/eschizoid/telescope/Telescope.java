@@ -1187,7 +1187,8 @@ public sealed class Telescope<
     final var caller = initialisingCaller();
     final var declaration = DeepMap.declaration(caller, source, target, steps);
     if (declaration.provider() != null) return DeepMap.declaredMapper(declaration, source, target, steps);
-    return DeepMap.resolveMapper(source, target, steps, declaration.node(), caller);
+    final var node = RuntimePaths.onRuntimePath(caller, source, target, declaration.node());
+    return DeepMap.resolveMapper(source, target, steps, node, caller);
   }
 
   /**
@@ -1339,7 +1340,8 @@ public sealed class Telescope<
         return DeepMap.needingServices(ForwardMapper.create(bridge::read, source, target), bridge, source, target);
       }
     }
-    return DeepMap.resolveForwardMapper(source, target, steps, declaration.node(), caller);
+    final var node = RuntimePaths.onRuntimePath(caller, source, target, declaration.node());
+    return DeepMap.resolveForwardMapper(source, target, steps, node, caller);
   }
 
   /**
@@ -1400,9 +1402,9 @@ public sealed class Telescope<
     final var steps = Rows.spread(rows);
     final var caller = initialisingCaller();
     final var declaration = DeepMap.declaration(caller, source, target, steps);
-    return declaration.provider() != null
-      ? DeepMap.declaredEditMapper(declaration, source, target, steps, caller)
-      : DeepMap.resolveEditMapper(source, target, steps, declaration.node(), caller);
+    if (declaration.provider() != null) return DeepMap.declaredEditMapper(declaration, source, target, steps, caller);
+    final var node = RuntimePaths.onRuntimePath(caller, source, target, declaration.node());
+    return DeepMap.resolveEditMapper(source, target, steps, node, caller);
   }
 
   /**
@@ -1566,8 +1568,11 @@ public sealed class Telescope<
   public static <T> Mapper<Sources, T> merge(final Class<T> target, final MergeStep<T>... steps) {
     // A @Bridge field of the calling class declares this mapper when the processor generated a
     // bridge from its rows; the caller is read here, in the factory the field's initializer calls.
-    final var declaration = DeepMap.mergeDeclaration(initialisingCaller(), target, steps);
-    if (declaration.provider() == null) return Merge.build(target, steps, declaration.node());
+    final var caller = initialisingCaller();
+    final var declaration = DeepMap.mergeDeclaration(caller, target, steps);
+    if (declaration.provider() == null) {
+      return Merge.build(target, steps, RuntimePaths.onRuntimePath(caller, Sources.class, target, declaration.node()));
+    }
     final var fn = (BridgeFn<Sources, T>) bridgeFnOf(declaration.provider().bridge());
     return (Mapper<Sources, T>) BridgeRegistry.specialise(
       declaration.provider(),

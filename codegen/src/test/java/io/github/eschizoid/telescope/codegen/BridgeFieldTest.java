@@ -1209,7 +1209,12 @@ class BridgeFieldTest {
     try (final var loader = load(runtime)) {
       @SuppressWarnings("unchecked")
       final var mapper = (Mapper<Object, Object>) packageField(loader, "fb.Ticket", "TO_VIEW");
-      assertTrue(mapper.explain().declared().isEmpty());
+      final var declared = mapper.explain().declared().orElseThrow();
+      assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
+      assertEquals(
+        "telescope-codegen did not compile fb.Ticket, so no bridge was generated from its rows",
+        declared.why()
+      );
       final var t = loader.loadClass("fb.Ticket").getConstructors()[0].newInstance(5L, " Ada ", "s");
       assertEquals(fromGenerated, mapper.forward(t).toString());
       assertEquals(back, mapper.backward(mapper.forward(t)).toString());
