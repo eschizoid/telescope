@@ -829,8 +829,29 @@ public sealed class Telescope<
         LambdaIntrospection.methodNameOf(first) +
         " is applied to a primitive or an array; start the path at a class with properties"
     );
-    final var typed = (Class<A>) root;
-    return root.isRecord() ? of(typed) : ofBean(typed);
+    return chainRoot((Class<A>) root);
+  }
+
+  // The path Edit.over(Accessor, fn) edits: the one property, from the root path(...) starts at. A
+  // lambda or a class implementing Accessor fails reading its SerializedLambda, in the words
+  // field(...) refuses it with.
+  @SuppressWarnings("unchecked")
+  static <A, B> Telescope<A, B> propertyPath(final Accessor<A, B> accessor) {
+    Objects.requireNonNull(accessor, "Edit.over(...): accessor is null");
+    final var root = LambdaIntrospection.instantiatedReceiverOf(accessor);
+    if (root == null) throw new IllegalArgumentException(
+      "Edit.over(...) edits a property of the class its accessor is applied to, and " +
+        LambdaIntrospection.implClassNameOf(accessor) +
+        "::" +
+        LambdaIntrospection.methodNameOf(accessor) +
+        " is applied to a primitive or an array; name a property of a class"
+    );
+    return chainRoot((Class<A>) root).field(accessor);
+  }
+
+  // A hand-written chain starts at of for a record and at ofBean for any other class.
+  private static <A> Telescope<A, A> chainRoot(final Class<A> root) {
+    return root.isRecord() ? of(root) : ofBean(root);
   }
 
   /**

@@ -731,7 +731,7 @@ constructors that pass every untouched field through by hand. Several edits on t
 ```java
 Telescope<Company, Company> normalize = Telescope.all(
   over(EMAILS, String::toLowerCase),
-  over(Telescope.of(Company.class).field(Company::name), String::strip)
+  over(Company::name, String::strip)
 );
 
 Company cleaned = normalize.apply(company);
