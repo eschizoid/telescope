@@ -19,6 +19,7 @@ inventory lives here as a reference; pick what you need by what you're trying to
 | `Telescope.ofBean(Class<P>)`                                       | Start a native POJO telescope — `.field`/`.each` navigate the bean directly, rebuilding via strategy (see [Working with POJOs](pojos.md)).                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `.field(Class::accessor)`                                          | Descend into a record field via method reference. **Compile-checked.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `Telescope.path(A::b, B::c, ...)`                                  | Shorthand for `Telescope.of(A.class).field(A::b).field(B::c)` (`ofBean` when `A` is not a record), two to five accessors. Same lens, `explain()` nodes and fusion; the root is the class the first accessor is applied to where it is written. **Compile-checked.**                                                                                                                                                                                                                                                                                                |
+| `Telescope.traverse(A::items, B::c, ...)`                          | Shorthand for `Telescope.of(A.class).each(A::items)` followed by a step per accessor: `.each` for one returning an `Iterable`, `.field` for any other; two to five accessors. Same traversal, `explain()` nodes and fusion. `Optional` and `Map` values keep their long forms. **Compile-checked.**                                                                                                                                                                                                                                                                |
 | `.fieldByName(String)`                                             | Descend by field name — the runtime escape hatch for late-binding (config-driven paths). **Runtime-checked:** wrong name → runtime error. A wrong name surfaces at the first operation, not at path build.                                                                                                                                                                                                                                                                                                                                                         |
 | `.fieldByName(String, Class<B>)`                                   | Same as above with an inline type witness for cleaner `var` inference. The `Class<B>` is inference sugar, **not validated** against the actual field.                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `.each(Class::collectionAccessor)`                                 | Descend into a `List`/`Set`/`Iterable` field and broadcast over elements. Element type inferred from the method ref. **Compile-checked.**                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -126,6 +127,34 @@ final Telescope<Team, String> userNames = Telescope.of(Team.class)
 userNames.update(team, String::toUpperCase);
 userNames.toList(team);                       // List<String>
 ```
+
+`Telescope.traverse` writes the same path as the accessors it steps through. It steps into the collection the first
+accessor reads, and after that into every accessor whose method returns an `Iterable`, and through every other one. It
+takes two to five accessors and builds the same telescope as the chain, so the two read, write, explain and fuse in
+`Telescope.all` alike:
+
+```java
+import static io.github.eschizoid.telescope.Telescope.traverse;
+
+final Telescope<Team, String> userNames = traverse(Team::users, User::name);
+
+final Telescope<Company, String> emails = traverse(
+  Company::departments, // each
+  Department::teams, // each
+  Team::users, // each
+  User::email // field
+);
+```
+
+Java picks the step from each accessor's return type, so a `traverse` cannot end at a collection after its first
+accessor; end it at the owner and continue with `.field(...)`, or write the chain. It covers `Iterable` only: an
+`Optional` or a `Map` after the first accessor is stepped through, its value itself the focus, and stepping into one
+keeps the long form, `.whenPresent(...)` or `.eachValue(...)`. Overloading on an accessor's return type is where Java's
+resolution of method references turns ambiguous: it cannot read the return type of a reference naming an overloaded
+method, so such a reference after the first is taken as a step into a collection. Give it its type with a cast,
+`(Accessor<Team, String>) Team::getName`, or write the chain. The root is chosen as `path(...)` chooses it, and a first
+accessor that is a lambda is refused by name. It is not named `each`, since a static `each` called through a telescope
+would compile and drop the path the telescope holds.
 
 ### Sealed-type case
 
@@ -267,22 +296,23 @@ folds them into a reusable `Telescope<S, S>` whose `.apply(s)` runs every edit i
 
 ```java
 import static io.github.eschizoid.telescope.Edit.over;
+import static io.github.eschizoid.telescope.Telescope.traverse;
 
-static final Telescope<Company, String> EMAILS = Telescope.of(Company.class)
-  .each(Company::departments)
-  .each(Department::teams)
-  .each(Team::users)
-  .field(User::email);
+static final Telescope<Company, String> EMAILS = traverse(
+  Company::departments,
+  Department::teams,
+  Team::users,
+  User::email
+);
 
-static final Telescope<Company, String> DEPT_NAMES = Telescope.of(Company.class)
-  .each(Company::departments)
-  .field(Department::name);
+static final Telescope<Company, String> DEPT_NAMES = traverse(Company::departments, Department::name);
 
-static final Telescope<Company, String> USER_NAMES = Telescope.of(Company.class)
-  .each(Company::departments)
-  .each(Department::teams)
-  .each(Team::users)
-  .field(User::name);
+static final Telescope<Company, String> USER_NAMES = traverse(
+  Company::departments,
+  Department::teams,
+  Team::users,
+  User::name
+);
 
 final Telescope<Company, Company> normalize = Telescope.all(
   over(EMAILS, String::toLowerCase),

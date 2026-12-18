@@ -105,6 +105,18 @@ public sealed class Telescope<
   @FunctionalInterface
   public interface Accessor<A, B> extends Function<A, B>, Serializable {}
 
+  /**
+   * An {@link Accessor} of a property holding an {@link Iterable}, the form {@link
+   * #traverse(Accessor, IterableAccessor)} and its overloads take for a step into a collection.
+   *
+   * <p>Users never write the name: a method reference whose method returns an {@code Iterable},
+   * such as {@code Department::teams}, converts to it, and Java picks the overload taking it over
+   * the one taking a plain {@code Accessor}, so the step goes into the elements. It exists because
+   * two overloads differing only in an {@code Accessor}'s type arguments erase to one method.
+   */
+  @FunctionalInterface
+  public interface IterableAccessor<A, E> extends Accessor<A, Iterable<E>> {}
+
   // Package-private — read by the conversion-builder classes in this same package (e.g.
   // BeanTo's iso-unwrap check, Mapper's asTelescope) AND by the holder-extraction helpers below
   // (singleHolderLens, holderReadersFor) which unwrap codegen-emitted Telescope constants to
@@ -743,7 +755,7 @@ public sealed class Telescope<
    * @throws NullPointerException when an accessor is null
    */
   public static <A, B, C> Telescope<A, C> path(final Accessor<A, B> first, final Accessor<B, C> second) {
-    return pathRoot(first, second).field(first).field(second);
+    return pathRoot("path", first, second).field(first).field(second);
   }
 
   /**
@@ -759,7 +771,7 @@ public sealed class Telescope<
     final Accessor<B, C> second,
     final Accessor<C, D> third
   ) {
-    return pathRoot(first, second, third).field(first).field(second).field(third);
+    return pathRoot("path", first, second, third).field(first).field(second).field(third);
   }
 
   /**
@@ -776,7 +788,7 @@ public sealed class Telescope<
     final Accessor<C, D> third,
     final Accessor<D, E> fourth
   ) {
-    return pathRoot(first, second, third, fourth).field(first).field(second).field(third).field(fourth);
+    return pathRoot("path", first, second, third, fourth).field(first).field(second).field(third).field(fourth);
   }
 
   /**
@@ -794,7 +806,7 @@ public sealed class Telescope<
     final Accessor<D, E> fourth,
     final Accessor<E, F> fifth
   ) {
-    return pathRoot(first, second, third, fourth, fifth)
+    return pathRoot("path", first, second, third, fourth, fifth)
       .field(first)
       .field(second)
       .field(third)
@@ -802,55 +814,881 @@ public sealed class Telescope<
       .field(fifth);
   }
 
-  // The root a path(...) starts at: of for a record, ofBean for any other class, as a hand-written
-  // chain starts there. The class is the receiver the first accessor's instantiation names, which
-  // is the class written at the use site; the class declaring the method may be a superclass.
-  @SuppressWarnings("unchecked")
-  private static <A> Telescope<A, A> pathRoot(final Accessor<A, ?> first, final Accessor<?, ?>... rest) {
-    Objects.requireNonNull(first, "Telescope.path(...): accessor 1 is null");
+  /**
+   * A path that steps into every element of a collection and then through the property after it,
+   * written as the accessors it steps through. {@code traverse(Order::lines, Line::sku)} is the
+   * path {@code Telescope.of(Order.class).each(Order::lines).field(Line::sku)} builds, or {@code
+   * Telescope.ofBean(Order.class)} in place of {@code of} when {@code Order} is not a record: the
+   * same traversal, the same {@code explain()} nodes, and the same hops {@link #all(Edit[])} fuses
+   * by, so the two forms fuse with each other.
+   *
+   * <pre>{@code
+   * final Telescope<Order, String> skus = traverse(Order::lines, Line::sku);
+   * final Order upper = skus.update(order, String::toUpperCase);
+   *
+   * Telescope.all(
+   *     over(traverse(Order::lines, Line::sku), String::strip),
+   *     over(path(Order::customer, Customer::email), String::toLowerCase));
+   * }</pre>
+   *
+   * <p>The first accessor reads an {@link Iterable}, and the path steps into each of its elements.
+   * Each accessor after it is a step of its own: one whose method returns an {@code Iterable} is
+   * stepped into, as {@link #each(Accessor)} steps, and any other is stepped through, as {@link
+   * #field(Accessor)} steps. {@code traverse(Company::departments, Department::teams, Team::users,
+   * User::email)} reaches every user's email. Java picks the overload from the accessors' return
+   * types, so a path written this way cannot end at a collection after the first; end it at the
+   * collection's owner and continue with {@code .field(...)}, or write the chain. Overloads take
+   * two to five accessors, with either step at every position after the first.
+   *
+   * <p>It steps into an {@code Iterable} only. An {@link Optional} and a {@link Map} are stepped
+   * through, so {@code traverse(Order::lines, Line::discount)} focuses each line's {@code Optional}
+   * itself; step into them with the chain, {@code
+   * Telescope.of(Order.class).each(Order::lines).whenPresent(Line::discount)} and {@link
+   * #eachValue(Accessor)}. Overloading on an accessor's return type is where Java's resolution of
+   * method references turns ambiguous: it cannot read the return type of a method reference naming
+   * an overloaded method, so such a reference after the first is taken as a step into a collection.
+   * Give it its type with a cast, {@code (Accessor<Team, String>) Team::getName}, or write the
+   * chain.
+   *
+   * <p>It is not named {@code each}, because {@code each} is also an instance method, and a static
+   * method of that name called through a telescope would compile and drop the path the telescope
+   * holds. Each accessor is a method reference, as {@link #field(Accessor)} takes one; a first
+   * accessor that is a lambda, or a class implementing {@link Accessor}, is refused by name, since
+   * the path needs the class it starts at, and the class a path starts at is read as {@link
+   * #path(Accessor, Accessor)} reads it.
+   *
+   * @param first the accessor of a collection the class the path starts at holds
+   * @param second the accessor of a property of the collection's elements
+   * @return the path through every element's property
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded,
+   *     which inside a native image happens for a class not registered for reflection
+   * @throws NullPointerException when an accessor is null
+   */
+  // Overloads differing only in the functional interface one position takes are ambiguous for an
+  // implicitly typed lambda there, which javac's overloads lint reports. Every traverse overload
+  // takes method references, and the path refuses a lambda.
+  @SuppressWarnings("overloads")
+  public static <A, B, C> Telescope<A, C> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second
+  ) {
+    return pathRoot("traverse", first, second).each(first).field(second);
+  }
+
+  /**
+   * A path through two accessors that steps into every element of the collections the first and
+   * second accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code Telescope.of(A.class).each(first).each(second)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C> Telescope<A, C> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second
+  ) {
+    return pathRoot("traverse", first, second).each(first).each(second);
+  }
+
+  /**
+   * A path through three accessors that steps into every element of the collection the first
+   * accessor reads; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code Telescope.of(A.class).each(first).field(second).field(third)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D> Telescope<A, D> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final Accessor<C, D> third
+  ) {
+    return pathRoot("traverse", first, second, third).each(first).field(second).field(third);
+  }
+
+  /**
+   * A path through three accessors that steps into every element of the collections the first and
+   * third accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code Telescope.of(A.class).each(first).field(second).each(third)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D> Telescope<A, D> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final IterableAccessor<C, D> third
+  ) {
+    return pathRoot("traverse", first, second, third).each(first).field(second).each(third);
+  }
+
+  /**
+   * A path through three accessors that steps into every element of the collections the first and
+   * second accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code Telescope.of(A.class).each(first).each(second).field(third)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D> Telescope<A, D> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final Accessor<C, D> third
+  ) {
+    return pathRoot("traverse", first, second, third).each(first).each(second).field(third);
+  }
+
+  /**
+   * A path through three accessors that steps into every element of the collections the first,
+   * second and third accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code Telescope.of(A.class).each(first).each(second).each(third)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D> Telescope<A, D> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final IterableAccessor<C, D> third
+  ) {
+    return pathRoot("traverse", first, second, third).each(first).each(second).each(third);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collection the first
+   * accessor reads; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).field(third).field(fourth)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final Accessor<C, D> third,
+    final Accessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).field(second).field(third).field(fourth);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collections the first and
+   * fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).field(third).each(fourth)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final Accessor<C, D> third,
+    final IterableAccessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).field(second).field(third).each(fourth);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collections the first and
+   * third accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).each(third).field(fourth)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final Accessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).field(second).each(third).field(fourth);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collections the first, third
+   * and fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).each(third).each(fourth)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final IterableAccessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).field(second).each(third).each(fourth);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collections the first and
+   * second accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).field(third).field(fourth)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final Accessor<C, D> third,
+    final Accessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).each(second).field(third).field(fourth);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collections the first,
+   * second and fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).field(third).each(fourth)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final Accessor<C, D> third,
+    final IterableAccessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).each(second).field(third).each(fourth);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collections the first,
+   * second and third accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).each(third).field(fourth)} builds, {@code
+   * ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final Accessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).each(second).each(third).field(fourth);
+  }
+
+  /**
+   * A path through four accessors that steps into every element of the collections the first,
+   * second, third and fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).each(third).each(fourth)} builds, {@code ofBean}
+   * in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E> Telescope<A, E> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final IterableAccessor<D, E> fourth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth).each(first).each(second).each(third).each(fourth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collection the first
+   * accessor reads; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).field(third).field(fourth).field(fifth)}
+   * builds, {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final Accessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .field(third)
+      .field(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first and
+   * fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).field(third).field(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final Accessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .field(third)
+      .field(fourth)
+      .each(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first and
+   * fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).field(third).each(fourth).field(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final Accessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .field(third)
+      .each(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * fourth and fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).field(third).each(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final Accessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .field(third)
+      .each(fourth)
+      .each(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first and
+   * third accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).each(third).field(fourth).field(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .each(third)
+      .field(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first, third
+   * and fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).each(third).field(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .each(third)
+      .field(fourth)
+      .each(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first, third
+   * and fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).each(third).each(fourth).field(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .each(third)
+      .each(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * third, fourth and fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).field(second).each(third).each(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final Accessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .field(second)
+      .each(third)
+      .each(fourth)
+      .each(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first and
+   * second accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).field(third).field(fourth).field(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final Accessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .field(third)
+      .field(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * second and fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).field(third).field(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final Accessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .field(third)
+      .field(fourth)
+      .each(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * second and fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).field(third).each(fourth).field(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final Accessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .field(third)
+      .each(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * second, fourth and fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).field(third).each(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final Accessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .field(third)
+      .each(fourth)
+      .each(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * second and third accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).each(third).field(fourth).field(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .each(third)
+      .field(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * second, third and fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).each(third).field(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final Accessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .each(third)
+      .field(fourth)
+      .each(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * second, third and fourth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).each(third).each(fourth).field(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final Accessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .each(third)
+      .each(fourth)
+      .field(fifth);
+  }
+
+  /**
+   * A path through five accessors that steps into every element of the collections the first,
+   * second, third, fourth and fifth accessors read; see {@link #traverse(Accessor, Accessor)}.
+   *
+   * <p>Builds the path {@code
+   * Telescope.of(A.class).each(first).each(second).each(third).each(fourth).each(fifth)} builds,
+   * {@code ofBean} in place of {@code of} when {@code A} is not a record.
+   *
+   * @throws IllegalArgumentException when {@code first} is not a method reference, or is applied to
+   *     a primitive or an array
+   * @throws IllegalStateException when the class {@code first} is applied to cannot be loaded
+   * @throws NullPointerException when an accessor is null
+   */
+  @SuppressWarnings("overloads")
+  public static <A, B, C, D, E, F> Telescope<A, F> traverse(
+    final Accessor<A, ? extends Iterable<B>> first,
+    final IterableAccessor<B, C> second,
+    final IterableAccessor<C, D> third,
+    final IterableAccessor<D, E> fourth,
+    final IterableAccessor<E, F> fifth
+  ) {
+    return pathRoot("traverse", first, second, third, fourth, fifth)
+      .each(first)
+      .each(second)
+      .each(third)
+      .each(fourth)
+      .each(fifth);
+  }
+
+  // The root a path(...) or traverse(...) starts at, as rootAt decides it. Each refusal names the
+  // factory the caller wrote, and a first accessor that is not a method reference is refused with
+  // what the path needs it for.
+  private static <A> Telescope<A, A> pathRoot(
+    final String factory,
+    final Accessor<A, ?> first,
+    final Accessor<?, ?>... rest
+  ) {
+    Objects.requireNonNull(first, "Telescope." + factory + "(...): accessor 1 is null");
     for (var i = 0; i < rest.length; i++) {
-      Objects.requireNonNull(rest[i], "Telescope.path(...): accessor " + (i + 2) + " is null");
+      Objects.requireNonNull(rest[i], "Telescope." + factory + "(...): accessor " + (i + 2) + " is null");
     }
-    final Class<?> root;
+    final var starts = "Telescope." + factory + "(...) starts at the class its first accessor is applied to";
+    final Class<?> receiver;
     try {
-      root = LambdaIntrospection.instantiatedReceiverOf(first);
+      receiver = LambdaIntrospection.instantiatedReceiverOf(first);
     } catch (final IllegalArgumentException e) {
       throw new IllegalArgumentException(
-        "Telescope.path(...) starts at the class its first accessor is applied to, so that accessor must" +
-          " be a method reference such as Invoice::customer; " +
-          e.getMessage(),
+        starts + ", so that accessor must be a method reference such as Invoice::customer; " + e.getMessage(),
         e
       );
     }
-    if (root == null) throw new IllegalArgumentException(
-      "Telescope.path(...) starts at the class its first accessor is applied to, and " +
+    return rootAt(receiver, first, starts, "start the path at a class with properties");
+  }
+
+  // The path Edit.over(Accessor, fn) edits: the one property, from the root rootAt decides. A
+  // lambda or a class implementing Accessor fails reading its SerializedLambda, in the words
+  // field(...) refuses it with.
+  static <A, B> Telescope<A, B> propertyPath(final Accessor<A, B> accessor) {
+    Objects.requireNonNull(accessor, "Edit.over(...): accessor is null");
+    final var receiver = LambdaIntrospection.instantiatedReceiverOf(accessor);
+    return rootAt(
+      receiver,
+      accessor,
+      "Edit.over(...) edits a property of the class its accessor is applied to",
+      "name a property of a class"
+    ).field(accessor);
+  }
+
+  // The root every path written as accessors starts at, as a hand-written chain starts there: the
+  // receiver the first accessor's instantiation names, which is the class written at the use site
+  // while the class declaring the method may be a superclass, through of for a record and ofBean
+  // for any other class. A receiver that is a primitive or an array names no class to start at.
+  @SuppressWarnings("unchecked")
+  private static <A> Telescope<A, A> rootAt(
+    final Class<?> receiver,
+    final Accessor<A, ?> first,
+    final String starts,
+    final String remedy
+  ) {
+    if (receiver == null) throw new IllegalArgumentException(
+      starts +
+        ", and " +
         LambdaIntrospection.implClassNameOf(first) +
         "::" +
         LambdaIntrospection.methodNameOf(first) +
-        " is applied to a primitive or an array; start the path at a class with properties"
+        " is applied to a primitive or an array; " +
+        remedy
     );
-    return chainRoot((Class<A>) root);
-  }
-
-  // The path Edit.over(Accessor, fn) edits: the one property, from the root path(...) starts at. A
-  // lambda or a class implementing Accessor fails reading its SerializedLambda, in the words
-  // field(...) refuses it with.
-  @SuppressWarnings("unchecked")
-  static <A, B> Telescope<A, B> propertyPath(final Accessor<A, B> accessor) {
-    Objects.requireNonNull(accessor, "Edit.over(...): accessor is null");
-    final var root = LambdaIntrospection.instantiatedReceiverOf(accessor);
-    if (root == null) throw new IllegalArgumentException(
-      "Edit.over(...) edits a property of the class its accessor is applied to, and " +
-        LambdaIntrospection.implClassNameOf(accessor) +
-        "::" +
-        LambdaIntrospection.methodNameOf(accessor) +
-        " is applied to a primitive or an array; name a property of a class"
-    );
-    return chainRoot((Class<A>) root).field(accessor);
-  }
-
-  // A hand-written chain starts at of for a record and at ofBean for any other class.
-  private static <A> Telescope<A, A> chainRoot(final Class<A> root) {
+    final var root = (Class<A>) receiver;
     return root.isRecord() ? of(root) : ofBean(root);
   }
 

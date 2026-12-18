@@ -714,19 +714,23 @@ A mapper is built from paths, and a path works on its own too. A path points at 
 You can read through it, or rebuild the whole structure with one change, without mutating anything.
 
 ```java
-static final Telescope<Company, String> EMAILS = Telescope.of(Company.class)
-  .each(Company::departments)
-  .each(Department::teams)
-  .each(Team::users)
-  .field(User::email);
+static final Telescope<Company, String> EMAILS = traverse(
+  Company::departments,
+  Department::teams,
+  Team::users,
+  User::email
+);
 
 Company lowered = EMAILS.update(company, String::toLowerCase); // a new Company, every email lowercased
 
 List<String> all = EMAILS.toList(company);
 ```
 
-Without telescope, the same update rebuilds every record on the way down, with nested `stream().map(...)` calls and
-constructors that pass every untouched field through by hand. Several edits on the same structure fold into one pass:
+`traverse` steps into each collection its accessors hold and through every other property, so the path above is
+`Telescope.of(Company.class).each(Company::departments).each(Department::teams).each(Team::users).field(User::email)`
+written short. Without telescope, the same update rebuilds every record on the way down, with nested `stream().map(...)`
+calls and constructors that pass every untouched field through by hand. Several edits on the same structure fold into
+one pass:
 
 ```java
 Telescope<Company, Company> normalize = Telescope.all(
