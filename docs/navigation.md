@@ -57,10 +57,11 @@ inventory lives here as a reference; pick what you need by what you're trying to
 
 Multi-edit packing (static factories — see [Multi-edit](#multi-edit)):
 
-| Method                                       | Returns                                                                                                                           |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `Telescope.all(Edit<S>...)`                  | Reusable `Telescope<S, S>` normalizer that runs every edit, in argument order, on `apply(s)`. **Compile-checked.**                |
-| `Edit.over(Telescope<S, X>, Function<X, X>)` | Pair a pre-built path with its per-leaf transformation. Static-import-friendly: `import static …Edit.over;`. **Compile-checked.** |
+| Method                                       | Returns                                                                                                                                                               |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Telescope.all(Edit<S>...)`                  | Reusable `Telescope<S, S>` normalizer that runs every edit, in argument order, on `apply(s)`. **Compile-checked.**                                                    |
+| `Edit.over(Telescope<S, X>, Function<X, X>)` | Pair a pre-built path with its per-leaf transformation. Static-import-friendly: `import static …Edit.over;`. **Compile-checked.**                                     |
+| `Edit.over(Owner::property, Function<X, X>)` | Edit one property of the root, named by its accessor: the edit `over(Telescope.of(Owner.class).field(Owner::property), fn)` builds, fused alike. **Compile-checked.** |
 
 ---
 
@@ -294,6 +295,22 @@ normalize.apply(companyB);   // reusable across sources
 
 `over(path, fn)` ties a `Telescope<S, X>` to a `Function<X, X>`; `javac` enforces the leaf type match. Each edit lives
 on its own line, the count is visible at a glance, and there is no chain-blur between paths.
+
+**One property of the root.** `over(Owner::property, fn)` edits one property, named by its accessor, with no path to
+build first:
+
+```java
+final Telescope<Company, Company> tidy = Telescope.all(
+  over(Company::name, String::strip),
+  over(EMAILS, String::toLowerCase)
+);
+```
+
+It is the edit `over(Telescope.of(Company.class).field(Company::name), String::strip)` builds, so it records the same
+hop and `Telescope.all` fuses it with the long form and with any other edit sharing the root. The edit starts where
+`path(...)` starts: at the class the accessor is applied to where it is written, through `Telescope.of` for a record and
+`Telescope.ofBean` for any other class. A lambda is refused as `field(...)` refuses one. For a property further down,
+pass a path: `over(path(User::address, Address::city), String::strip)`.
 
 **Single-edit shortcut.** For one edit, just call `update` on the path:
 
