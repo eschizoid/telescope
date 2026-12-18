@@ -5,7 +5,6 @@ import io.github.eschizoid.telescope.consumer.Order;
 import io.github.eschizoid.telescope.consumer.OrderChanges;
 import io.github.eschizoid.telescope.consumer.OrderDto;
 import io.github.eschizoid.telescope.consumer.PlaceOrder;
-import io.github.eschizoid.telescope.consumer.Pricing;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -73,7 +72,7 @@ class OrderController {
         .stream()
         .map(l -> new LineDto(l.getSku(), l.getQuantity(), l.getUnitPrice()))
         .toList(),
-      Pricing.total(order)
+      order.getTotal()
     );
   }
 }

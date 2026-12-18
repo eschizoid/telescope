@@ -47,7 +47,6 @@ public final class OrderMappers {
   public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(
     Order.class,
     OrderDto.class,
-    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName),
-    compute(OrderDto::total, Pricing::total)
+    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)
   );
 }

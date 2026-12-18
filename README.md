@@ -52,7 +52,7 @@ HTTP/1.1 404 Not Found
 ```
 
 Telescope priced the line from the catalog, so the client's `unitPrice: 99` came back as `10`, turned customer id `1`
-into `"Ada Lovelace"`, and refused the replayed PATCH before anything was written. That takes 45 lines with telescope
+into `"Ada Lovelace"`, and refused the replayed PATCH before anything was written. That takes 44 lines with telescope
 against 72 by hand, and both pass the same tests
 ([the same resource without a mapping library](#without-a-mapping-library)).
 
@@ -79,8 +79,7 @@ public final class OrderMappers {
       drop(LineDto::unitPrice)); // a price the client sends is ignored
 
   @Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
-      to(path(Order::getCustomer, Customer::getName), OrderDto::customerName),
-      compute(OrderDto::total, Pricing::total));
+      to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
 }
 
 @Service
@@ -146,7 +145,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 ```
 
 The types it maps between are three JPA entities written with Lombok, the bodies a POST and a PATCH send, and the DTO
-the client receives, whose total `Pricing` adds up:
+the client receives. The order adds up its own total from its lines, so the DTO's `total` maps by name with no row:
 
 <!-- prettier-ignore -->
 ```java
@@ -160,6 +159,11 @@ public class Order {
   private String internalNotes;
   @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
   private List<OrderLine> lines = new ArrayList<>();
+
+  public BigDecimal getTotal() {
+    return lines.stream().map(l -> l.getUnitPrice().multiply(BigDecimal.valueOf(l.getQuantity())))
+      .reduce(BigDecimal.ZERO, BigDecimal::add);
+  }
 }
 
 @Entity @Getter @Setter
@@ -188,13 +192,6 @@ public record OrderChanges(@NotNull Long version, // the version the client read
 public record OrderDto(String number, Long version, String customerName, Delivery delivery,
                        List<LineDto> lines, BigDecimal total) {}
 public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
-
-public final class Pricing {
-  public static BigDecimal total(Order order) {
-    return order.getLines().stream().map(l -> l.getUnitPrice().multiply(BigDecimal.valueOf(l.getQuantity())))
-      .reduce(BigDecimal.ZERO, BigDecimal::add);
-  }
-}
 ```
 
 <details>
@@ -310,7 +307,7 @@ Mapped bodies and the mapper each converts through:
 <a id="without-a-mapping-library"></a>
 
 The same resource written without a mapping library is below. Counted as this page shows them, leaving out blank lines,
-comment-only lines and imports, the mapper fields, the service and the controller above are 45 lines; the hand-written
+comment-only lines and imports, the mapper fields, the service and the controller above are 44 lines; the hand-written
 service and controller are 72. The entities, records, repository and `Catalog` are the same in both and not counted. The
 hand-written resource compiles, and the tests of the resource's answers run against both:
 
@@ -408,7 +405,7 @@ class OrderController {
     return new OrderDto(order.getNumber(), order.getVersion(),
       order.getCustomer() == null ? null : order.getCustomer().getName(), order.getDelivery(),
       order.getLines().stream().map(l -> new LineDto(l.getSku(), l.getQuantity(), l.getUnitPrice())).toList(),
-      Pricing.total(order));
+      order.getTotal());
   }
 }
 ```
