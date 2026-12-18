@@ -1149,8 +1149,9 @@ public final class PairingMessages {
 
   /**
    * An edit mapper's {@code patchInto} handed a {@code bean} with no setter that takes {@code
-   * property}, a property the partial supplies. {@code patchInto} updates the object it is given
-   * through its setters, as {@code into} does, so it cannot update that property in place.
+   * property}, a property it writes because the partial sends it or a row fills it. {@code
+   * patchInto} updates the object it is given through its setters, as {@code into} does, so it
+   * cannot update that property in place.
    */
   public static String patchIntoPropertyUnwritable(
     final String source,
@@ -1165,7 +1166,7 @@ public final class PairingMessages {
       target +
       ": patchInto writes '" +
       property +
-      "', which the partial supplies, into the " +
+      "' into the " +
       bean +
       " it is given through a setter, and " +
       bean +
