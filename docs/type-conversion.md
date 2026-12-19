@@ -290,3 +290,33 @@ Telescope.of(EntityPage.class)
 For lossy or one-way conversions (dropping fields, non-invertible transforms), use `from/to/using` with hand-written
 functions. Telescope still won't auto-discover anything fuzzy — recursion only follows exact name matches plus the
 same-shape container rule.
+
+## Reading a compile error
+
+A row is a method call, so a row with the wrong types or the wrong shape is a compile error. With `telescope-codegen` on
+the annotation processor path, the rows of a `@Bridge` field are read before javac types them, and the first error is on
+the row, naming the property, the side or the type that is wrong:
+
+```text
+error: path(...) does not chain: Order::customer gives Customer, so the step after it reads a property of Customer, and Address::city reads one of Address
+```
+
+On a mapper call that is not a `@Bridge` field, the processor's verifier adds such a line after javac's own error for
+two of these mistakes only: a two-way `to` given one function, and two-way functions that do not convert between the two
+properties where javac reports that error on the row rather than on the mapper call. For every other mistake on such a
+call, and for every mistake without the processor, javac's error is the only one. javac tries every form of the row's
+factory and lists why each does not apply, so the lines to read are the first one and the reason given for the form
+meant. The number javac appends to an inference variable, as in `B#4`, counts the forms it tried.
+
+| javac's error starts with                           | and gives as the reason                  | What is wrong                                                                                                   | Fix                                                                                                 |
+| --------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `no suitable method found for path(`                | `has incompatible bounds`                | a step of the path reads a property of a class the step before it does not give                                 | start each step at the class the step before it returns: `path(Order::customer, Customer::address)` |
+| `no suitable method found for to(`                  | `BridgeFn is not a functional interface` | a two-way `to` is given one function                                                                            | give it a forward and a backward function, or write `toOneWay(...)` in a `mapperForward` or `edits` |
+| `no suitable method found for to(`                  | `has incompatible bounds`                | the forward or the backward function does not convert between the two properties, often the two written swapped | forward comes first and takes what the source property holds; backward takes what the target holds  |
+| `incompatible types: cannot infer type-variable(s)` | `invalid method reference`               | the same, where both functions have overloads; javac reports it on the mapper call, not on the row              | as above; the method after `no suitable method found for` is the function that does not fit         |
+| `cannot find symbol`                                | `location: variable o of type Object`    | a lambda stands where the row names a property, so nothing tells javac what `o` is                              | write a method reference, `Order::number`: the mapper takes the property's name from it             |
+
+Some mistakes javac accepts, because a row is not tied to the classes the call names: a row may name a nested pair the
+mapper reaches. A row converting a property into one of an unrelated type, a row naming a class the mapper never
+converts or a property of the other side, a `via` class with no `forward` or `backward`, and a `compute` function that
+does not take the source are each refused by the processor on the row, and otherwise when the mapper is built.

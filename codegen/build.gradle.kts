@@ -50,6 +50,8 @@ tasks.withType<Test>().configureEach {
     // ReadmeHeroTest reads the root README, so an edit to it alone has to rerun the tests rather than
     // take their outcome from the build cache.
     inputs.file(rootProject.file("README.md")).withPathSensitivity(PathSensitivity.NONE)
+    // RowMistakeErrorsTest holds javac's messages to the ones the conversion docs quote.
+    inputs.file(rootProject.file("docs/type-conversion.md")).withPathSensitivity(PathSensitivity.NONE)
     testLogging {
         events("passed", "failed", "skipped")
     }

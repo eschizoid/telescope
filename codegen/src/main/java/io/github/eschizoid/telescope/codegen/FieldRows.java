@@ -33,6 +33,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -676,6 +677,73 @@ final class FieldRows {
       : null;
   }
 
+  /**
+   * The one row of {@code field}'s mapper call whose first argument reads {@code property} of the
+   * call's source class, or null where none does or several do.
+   */
+  MethodInvocationTree rowReading(final VariableElement field, final String property) {
+    final var call = initializerCall(field);
+    if (call == null || call.getArguments().size() < 2) return null;
+    final var unit = trees.getPath(field).getCompilationUnit();
+    final var source = classLiteral(unit, call.getArguments().getFirst());
+    if (source == null) return null;
+    final var types = env.getTypeUtils();
+    MethodInvocationTree found = null;
+    for (final var arg : call.getArguments().subList(2, call.getArguments().size())) {
+      if (!(arg instanceof MethodInvocationTree row) || row.getArguments().isEmpty()) continue;
+      if (!(row.getArguments().getFirst() instanceof MemberReferenceTree reference)) continue;
+      if (!(elementAt(unit, reference) instanceof ExecutableElement accessor)) continue;
+      final var declaring = accessor.getEnclosingElement().asType();
+      if (!types.isSubtype(types.erasure(source.asType()), types.erasure(declaring))) continue;
+      if (!property(accessor.getSimpleName().toString(), source).equals(property)) continue;
+      if (found != null) return null;
+      found = row;
+    }
+    return found;
+  }
+
+  /**
+   * The first row of a mapper call initialising {@code variable} holding a mistake {@link
+   * RowMistakes} names, read before anything types the call: javac reports a call it cannot type
+   * when it first types it, and the row's own words would then come after its error. Every class
+   * the rows name is looked up as Java looks it up, and a name that lookup is not certain of leaves
+   * the row to javac.
+   */
+  private Refused definiteMistake(
+    final CompilationUnitTree unit,
+    final VariableTree variable,
+    final TypeElement enclosing
+  ) {
+    if (!(variable.getInitializer() instanceof MethodInvocationTree call)) return null;
+    if (!DISPATCHING.contains(selectedName(call)) || call.getArguments().size() < 2) return null;
+    final Function<ExpressionTree, TypeElement> classOf = name -> scopedType(unit, name, enclosing);
+    final var source =
+      call.getArguments().get(0) instanceof MemberSelectTree literal && literal.getIdentifier().contentEquals("class")
+        ? classOf.apply(literal.getExpression())
+        : null;
+    final var target =
+      call.getArguments().get(1) instanceof MemberSelectTree literal && literal.getIdentifier().contentEquals("class")
+        ? classOf.apply(literal.getExpression())
+        : null;
+    if (source == null || target == null) return null;
+    final var mistakes = new RowMistakes(env.getTypeUtils(), env.getElementUtils());
+    for (final var arg : call.getArguments().subList(2, call.getArguments().size())) {
+      if (!(arg instanceof MethodInvocationTree row)) continue;
+      final var mistake = mistakes.of(row, source, target, classOf);
+      if (mistake != null) return new Refused(mistake.at(), mistake.message());
+    }
+    return null;
+  }
+
+  /**
+   * The class a type name written as {@code name} names in {@code unit} inside {@code enclosing},
+   * looked up as Java looks it up, or null where that is not certain.
+   */
+  TypeElement scopedType(final CompilationUnitTree unit, final ExpressionTree name, final TypeElement enclosing) {
+    if (!(name instanceof IdentifierTree) && !(name instanceof MemberSelectTree)) return null;
+    return ScopedTypes.resolve(env.getElementUtils(), unit, name.toString(), enclosing);
+  }
+
   Result read(final VariableElement field) {
     final var fieldTree = trees.getTree(field);
     if (!(fieldTree instanceof VariableTree variable)) {
@@ -691,6 +759,8 @@ final class FieldRows {
           " must be static final: the generated bridge stands for the one mapper the field holds"
       );
     }
+    final var definite = definiteMistake(unit, variable, (TypeElement) field.getEnclosingElement());
+    if (definite != null) return definite;
     final var factory = variable.getInitializer() instanceof MethodInvocationTree call ? factoryOf(unit, call) : null;
     if (
       factory == null &&
@@ -1041,6 +1111,8 @@ final class FieldRows {
     /** The field the rows are read from, as {@code Carrier.FIELD}, which a refusal names. */
     private final String fieldName;
 
+    private final RowMistakes mistakes = new RowMistakes(env.getTypeUtils(), env.getElementUtils());
+
     Rows(
       final CompilationUnitTree unit,
       final TypeElement source,
@@ -1240,6 +1312,11 @@ final class FieldRows {
       }
       final var rowArgs = row.getArguments();
       final var kind = rowExec.getSimpleName().toString();
+      for (var i = 0; i < rowArgs.size(); i++) {
+        if (!(rowArgs.get(i) instanceof LambdaExpressionTree lambda)) continue;
+        final var mistake = mistakes.lambdaAccessor(kind, i, lambda, source, target);
+        if (mistake != null) return new Refused(mistake.at(), mistake.message());
+      }
       final var computeForm = kind.equals("compute") ? ComputeForms.computeForm(rowExec) : null;
       if (ComputeForms.FROM_SOURCE_FQN.equals(computeForm) && rowArgs.get(1) instanceof LambdaExpressionTree lambda) {
         return new Refused(
@@ -3376,6 +3453,22 @@ final class FieldRows {
       final var declaring = (TypeElement) accessor.getEnclosingElement();
       final var types = env.getTypeUtils();
       if (!types.isSubtype(types.erasure(side.asType()), types.erasure(declaring.asType()))) {
+        final var other = side.equals(target) ? source : side.equals(source) ? target : null;
+        if (other != null && types.isSubtype(types.erasure(other.asType()), types.erasure(declaring.asType()))) {
+          return new Refused(
+            arg,
+            "this row names " +
+              declaring.getSimpleName() +
+              "::" +
+              accessor.getSimpleName() +
+              ", a property of the " +
+              (other.equals(source) ? "source " : "target ") +
+              other.getSimpleName() +
+              ", where it takes a property of the " +
+              (side.equals(source) ? "source " : "target ") +
+              side.getSimpleName()
+          );
+        }
         return new Refused(
           arg,
           "this row reads " +
@@ -3398,8 +3491,10 @@ final class FieldRows {
             "; a row names a record component, or a bean's getX() or isX()"
         );
       }
-      final var declared = types.asMemberOf(as, accessor);
-      final var read = ((ExecutableType) declared).getReturnType();
+      // Read as a member of a class the compilation does not have yet, as one a later round writes,
+      // the accessor has no method type; the row is read again once the class exists.
+      if (!(types.asMemberOf(as, accessor) instanceof ExecutableType declared)) return Refused.javacReports(arg);
+      final var read = declared.getReturnType();
       final var type = read.getKind().isPrimitive() ? types.boxedClass((PrimitiveType) read).asType() : read;
       final var method = accessor.getSimpleName().toString();
       return new Accessor(property(method, side), type, read.getKind().isPrimitive(), method, arg);
