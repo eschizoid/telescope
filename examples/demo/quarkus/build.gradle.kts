@@ -1,6 +1,6 @@
 plugins {
     java
-    id("io.quarkus") version "4.0.2"
+    id("io.quarkus") version "4.0.2.1"
 }
 
 description = "telescope demo — the order service on Quarkus 4, through the Quarkus starter"
