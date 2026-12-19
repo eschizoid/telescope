@@ -34,6 +34,10 @@ updates:
         patterns:
           - "com.diffplug.spotless*"
           - "me.champeau.jmh*"
+      # Takes every update the groups above do not; a dependency joins the first group it matches.
+      everything-else:
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"
