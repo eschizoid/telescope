@@ -292,7 +292,6 @@ class ReadmeHeroTest {
       SPRING + "OrderChanges.java",
       SPRING + "OrderDto.java",
       SPRING + "LineDto.java",
-      SPRING + "Pricing.java",
       QUARKUS + "OrderRepository.java",
       QUARKUS + "OrderService.java",
       QUARKUS + "OrderResource.java",
@@ -525,6 +524,7 @@ class ReadmeHeroTest {
     import jakarta.persistence.OneToMany;
     import jakarta.persistence.Table;
     import jakarta.persistence.Version;
+    import java.math.BigDecimal;
     import java.util.ArrayList;
     import java.util.List;
     @Entity
@@ -547,6 +547,10 @@ class ReadmeHeroTest {
       public void setInternalNotes(final String v) { internalNotes = v; }
       public List<OrderLine> getLines() { return lines; }
       public void setLines(final List<OrderLine> v) { lines = v; }
+      public BigDecimal getTotal() {
+        return lines.stream().map(l -> l.getUnitPrice().multiply(BigDecimal.valueOf(l.getQuantity())))
+          .reduce(BigDecimal.ZERO, BigDecimal::add);
+      }
     }
     """;
 
@@ -591,16 +595,23 @@ class ReadmeHeroTest {
     }
     """;
 
-  /** The README's three edit mapper fields, row for row. */
+  /**
+   * The README's mapper fields, row for row. Its response mapper names no row for the total, which
+   * pairs by name with the order's derived {@code getTotal()}.
+   */
   private static final String HERO_MAPPERS = """
     package hero;
     import static io.github.eschizoid.telescope.Telescope.edits;
+    import static io.github.eschizoid.telescope.Telescope.mapperForward;
+    import static io.github.eschizoid.telescope.Telescope.path;
     import static io.github.eschizoid.telescope.mapping.Mapping.compute;
     import static io.github.eschizoid.telescope.mapping.Mapping.drop;
     import static io.github.eschizoid.telescope.mapping.Mapping.keep;
     import static io.github.eschizoid.telescope.mapping.Mapping.service;
+    import static io.github.eschizoid.telescope.mapping.Mapping.to;
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.EditMapper;
+    import io.github.eschizoid.telescope.conversion.ForwardMapper;
     public final class OrderMappers {
       private OrderMappers() {}
       @Bridge public static final EditMapper<PlaceOrder, Order> PLACE = edits(PlaceOrder.class, Order.class,
@@ -610,6 +621,8 @@ class ReadmeHeroTest {
       @Bridge public static final EditMapper<LineDto, OrderLine> LINE = edits(LineDto.class, OrderLine.class,
           compute(OrderLine::getUnitPrice, service(Catalog::price)),
           drop(LineDto::unitPrice));
+      @Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
+          to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
     }
     """;
 
@@ -630,6 +643,10 @@ class ReadmeHeroTest {
       "package hero; public record OrderChanges(Long version, java.util.List<LineDto> lines) {}"
     ),
     ProcessorHarness.source(
+      "hero.OrderDto",
+      "package hero; public record OrderDto(String number, String customerName, java.math.BigDecimal total) {}"
+    ),
+    ProcessorHarness.source(
       "hero.Catalog",
       """
       package hero;
@@ -644,12 +661,21 @@ class ReadmeHeroTest {
   @Test
   @DisplayName(
     "a line a POST's forward or a PATCH's patchInto adds is inserted pointing at its order, on both paths, with no" +
-      " addLine on the order"
+      " addLine on the order, and the response carries the total the order derives from its lines, which Hibernate" +
+      " does not store"
   )
   void heroLinesPointAtTheirOrder() throws Exception {
     final var readme = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
     for (final var line : HERO_MAPPERS.lines()
-      .filter(l -> l.contains(" = edits(") || l.contains("keep(") || l.contains("compute(") || l.contains("drop("))
+      .filter(
+        l ->
+          l.contains(" = edits(") ||
+          l.contains(" = mapperForward(") ||
+          l.contains("keep(") ||
+          l.contains("compute(") ||
+          l.contains("drop(") ||
+          l.contains("to(path(")
+      )
       .toList()) {
       assertTrue(readme.contains(line.strip()), () -> "README no longer shows: " + line.strip());
     }
@@ -665,12 +691,18 @@ class ReadmeHeroTest {
     for (final var compilation : List.of(generated, runtime)) {
       assertTrue(compilation.success(), () -> compilation.diagnostics().toString());
       try (final var loader = load(compilation); final var sessions = sessions(loader, "hero-" + outcomes.size())) {
+        assertEquals(
+          List.of("customer", "id", "internalNotes", "lines", "number", "version"),
+          persisted(loader, sessions),
+          "the identifier on its field gives the order field access, so its derived total is not a column"
+        );
         outcomes.add(heroOutcome(loader, sessions));
       }
     }
     final var owed =
       "POST: 2 INSERT, 0 entities loaded, customer ok, A of the order; " +
-      "PATCH: 1 INSERT, 1 DELETE, version 1, B of the order";
+      "PATCH: 1 INSERT, 1 DELETE, version 1, B of the order, answers OrderDto[number=SO-1, customerName=Ada" +
+      " Lovelace, total=10]";
     assertEquals(List.of(owed, owed), outcomes);
   }
 
@@ -690,17 +722,31 @@ class ReadmeHeroTest {
       .buildSessionFactory();
   }
 
+  /** The persistent attributes Hibernate maps for the hero's order. */
+  private static List<String> persisted(final ClassLoader loader, final SessionFactory sessions)
+    throws ClassNotFoundException {
+    return sessions
+      .getMetamodel()
+      .entity(loader.loadClass("hero.Order"))
+      .getAttributes()
+      .stream()
+      .map(a -> a.getName())
+      .sorted()
+      .toList();
+  }
+
   /**
    * What the hero's POST and PATCH write, run as its service runs them, each in a transaction of
    * its own: the entities each flush inserts and deletes, the entities the POST loads, the
-   * customer's foreign key, the order's version after the PATCH, and the order each new line's
-   * foreign key names.
+   * customer's foreign key, the order's version after the PATCH, the order each new line's foreign
+   * key names, and the response the PATCH answers with.
    */
   @SuppressWarnings("unchecked")
   private static String heroOutcome(final ClassLoader loader, final SessionFactory sessions) throws Exception {
     final var mappers = loader.loadClass("hero.OrderMappers");
     final var place = (EditMapper<Object, Object>) mappers.getField("PLACE").get(null);
     final var edits = (EditMapper<Object, Object>) mappers.getField("EDITS").get(null);
+    final var dto = (ForwardMapper<Object, Object>) mappers.getField("DTO").get(null);
     final var catalog = loader.loadClass("hero.Catalog").getConstructor().newInstance();
     final var lineDto = loader.loadClass("hero.LineDto").getConstructors()[0];
     final var customerClass = loader.loadClass("hero.Customer");
@@ -739,7 +785,7 @@ class ReadmeHeroTest {
       ", A of " +
       ownerOf(sessions, "A", order);
     statistics.clear();
-    sessions.inTransaction(session -> {
+    final Object answered = sessions.fromTransaction(session -> {
       try {
         final var held = session.find(orderClass, order);
         final var changes = loader
@@ -748,7 +794,7 @@ class ReadmeHeroTest {
             orderClass.getMethod("getVersion").invoke(held),
             List.of(lineDto.newInstance("B", 1, null))
           );
-        edits.with(catalog).patchInto(held, changes);
+        return dto.forward(edits.with(catalog).patchInto(held, changes));
       } catch (final ReflectiveOperationException e) {
         throw new IllegalStateException(e);
       }
@@ -761,7 +807,9 @@ class ReadmeHeroTest {
       " DELETE, version " +
       foreignKey(sessions, "select o.version from Order o where o.id = " + order) +
       ", B of " +
-      ownerOf(sessions, "B", order);
+      ownerOf(sessions, "B", order) +
+      ", answers " +
+      answered;
     return posted + "; " + patched;
   }
 
