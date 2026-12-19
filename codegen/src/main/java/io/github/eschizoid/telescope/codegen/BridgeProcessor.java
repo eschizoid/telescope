@@ -3112,6 +3112,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (
           injectedTargetFields.contains(name) || renameTargetNames.contains(name) || sourceMappedTargets.contains(name)
         ) continue;
+        // At a pair an edit mapper writes, its own or one below it, a derived getter takes no
+        // default: it is left out of every write, into, patchInto and the element write included.
+        // No row writes a property that reaches this point: one a rename, a path, a constant or a
+        // compute row writes is among the targets skipped above.
+        if (Unpaired.derivedLeftOut(edits, !lenient, false, () -> noWriteMember(target, name))) continue;
         parsedConstants.put(name, defaultLiteralFor(tf.type()));
         injectedTargetFields.add(name);
       }

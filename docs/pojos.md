@@ -93,10 +93,11 @@ violations surface as compile errors with the identical diagnostic text
 unused-hint checks stay at construction time (both still eager and loud).
 
 A getter the class derives from its other state, such as a `getFull()` joining two names, has no setter, no builder
-member and no constructor parameter of its name. A strict two-way mapper leaves it out of the pairing on either side, on
-both paths and in the verifier: nothing could write it, so the mapper asks for no row that fills or reads it. A
-getter-only property that a builder member or a constructor parameter writes is refused like any other property nothing
-pairs with.
+member and no constructor parameter of its name. A strict two-way mapper leaves it out of the pairing on either side. An
+edit mapper leaves it out on the side it writes, at its own pair and at every pair it converts below it, so `into`,
+`patchInto`, `patch` and an element merged by `@Id` leave it as the class derives it. Both hold on both paths and in the
+verifier: nothing could write the getter, so the mapper asks for no row or `keep` for it. A getter-only property that a
+builder member or a constructor parameter writes is refused like any other property nothing pairs with.
 
 `Mapper.into(target, source)` updates, in place, the properties the mapper writes, through the setters of the object it
 is handed, whatever strategy `forward` builds a new one with. A bean built by a builder or a constructor may have no

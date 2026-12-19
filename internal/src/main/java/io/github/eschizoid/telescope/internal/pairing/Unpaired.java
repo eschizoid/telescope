@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 /**
@@ -72,6 +73,27 @@ public final class Unpaired {
     final Predicate<String> sourceUnwritable
   ) {
     return refusals(sides, sourceNames, match, filled, read, targetUnwritable, sourceUnwritable, true);
+  }
+
+  /**
+   * Whether a target property nothing pairs with by name is a getter its class derives from its
+   * other state, which the mapper leaves out of every write. It is where an edit mapper writes the
+   * pair, its own pair or one it converts below it ({@code editWrites}), or where a mapper that
+   * converts both ways decides the pair's properties ({@code strictBothWays}); where no row writes
+   * the property ({@code rowWritten} false); and where {@code targetUnwritable} answers that its
+   * class has no setter, builder member or constructor parameter to write it. Nothing fills such a
+   * property and nothing could, so {@code forward} takes no step for it, and {@code into}, {@code
+   * patchInto}, {@code patch} and the in-place write of a merged element leave it as the target
+   * derives it. {@code targetUnwritable} is asked only of a property the facts before it leave in
+   * question.
+   */
+  public static boolean derivedLeftOut(
+    final boolean editWrites,
+    final boolean strictBothWays,
+    final boolean rowWritten,
+    final BooleanSupplier targetUnwritable
+  ) {
+    return (editWrites || strictBothWays) && !rowWritten && targetUnwritable.getAsBoolean();
   }
 
   private static List<String> refusals(

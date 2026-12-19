@@ -17915,6 +17915,29 @@ class CrossPathCorpusTest {
 
   private static final List<EditRow> EDIT_ROWS = List.of(
     new EditRow(
+      "a getter the target derives from a collection it holds, with no setter, which no operation writes",
+      List.of(
+        sampled(
+          "%1$sSrc",
+          "String name, java.util.List<Integer> amounts",
+          "new %1$sSrc(null, java.util.List.of(4, 5))"
+        ),
+        "public class %1$sTgt {\n  private String name;\n" +
+          "  private java.util.List<Integer> amounts = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
+          "  public String getName() { return name; }\n  public void setName(final String v) { name = v; }\n" +
+          "  public java.util.List<Integer> getAmounts() { return amounts; }\n" +
+          "  public void setAmounts(final java.util.List<Integer> v) { amounts = v; }\n" +
+          "  public Integer getTotal() { return amounts.stream().mapToInt(Integer::intValue).sum(); }\n" +
+          "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setName(\"old\");\n" +
+          "    t.setAmounts(new java.util.ArrayList<>(java.util.List.of(1, 2))); return t;\n  }\n}\n",
+        editField(),
+        editRuntime()
+      ),
+      "forward #0(amounts=[4, 5], name=null, total=9); into #0(amounts=[4, 5], name=null, total=9);" +
+        " patchInto #0(amounts=[4, 5], name=\"old\", total=9); patch #0(amounts=[4, 5], name=\"old\", total=9)" +
+        " over #0(amounts=[1, 2], name=\"old\", total=3)"
+    ),
+    new EditRow(
       "a keep and a drop each naming two properties, read as a row of each",
       List.of(
         sampled("%1$sSrc", "String name, Integer rank, String note", "new %1$sSrc(\"new\", 9, \"n\")"),
@@ -25656,6 +25679,154 @@ class CrossPathCorpusTest {
           }
         }
       }
+    }
+  }
+
+  /**
+   * A collection of entities an edit mapper merges by identifier, whose element class derives a
+   * getter from its other state, with or without one on the owner: on both paths, {@code into} and
+   * {@code patchInto} write the sent values into the element the collection holds, the same
+   * instance, and leave the derived getters as the classes derive them.
+   */
+  @Nested
+  class DerivedGettersBelowAnEdit {
+
+    private static final String ORDER = """
+      package derived;
+      import java.util.ArrayList;
+      import java.util.List;
+      @jakarta.persistence.Entity
+      public class Order {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        private String label;
+        @jakarta.persistence.OneToMany(mappedBy = "order") private List<Line> lines = new ArrayList<>();
+        public Long getId() { return id; }
+        public void setId(final Long v) { id = v; }
+        public String getLabel() { return label; }
+        public void setLabel(final String v) { label = v; }
+        public List<Line> getLines() { return lines; }
+        public void setLines(final List<Line> v) { lines = v; }
+        %s
+        @Override public String toString() { return "Order(" + id + " " + label + " " + lines + ")"; }
+      }
+      """;
+
+    private static final String TOTAL =
+      "public Integer getTotal() { return lines.stream().mapToInt(Line::getSubtotal).sum(); }";
+
+    private static final String LINE = """
+      package derived;
+      @jakarta.persistence.Entity
+      public class Line {
+        @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+        private int quantity;
+        private int price;
+        @jakarta.persistence.ManyToOne private Order order;
+        public Long getId() { return id; }
+        public void setId(final Long v) { id = v; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(final int v) { quantity = v; }
+        public int getPrice() { return price; }
+        public void setPrice(final int v) { price = v; }
+        public Order getOrder() { return order; }
+        public void setOrder(final Order v) { order = v; }
+        public Integer getSubtotal() { return quantity * price; }
+        @Override public String toString() { return "Line(" + id + " " + quantity + "x" + price + "=" + getSubtotal() + ")"; }
+      }
+      """;
+
+    private static final String SHOP = """
+      package derived;
+      import static io.github.eschizoid.telescope.Telescope.edits;
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.EditMapper;
+      public final class Shop {
+        private Shop() {}
+        @Bridge
+        public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class);
+      }
+      """;
+
+    /** The model, with {@code total} declared on the order. */
+    private static JavaFileObject[] model(final String total) {
+      return new JavaFileObject[] {
+        ProcessorHarness.source("derived.Order", ORDER.formatted(total)),
+        ProcessorHarness.source("derived.Line", LINE),
+        ProcessorHarness.source(
+          "derived.OrderChanges",
+          "package derived; public record OrderChanges(String label, java.util.List<LineChanges> lines) {}"
+        ),
+        ProcessorHarness.source(
+          "derived.LineChanges",
+          "package derived; public record LineChanges(Long id, int quantity, int price) {}"
+        ),
+        ProcessorHarness.source("derived.Shop", SHOP),
+      };
+    }
+
+    /**
+     * Whether {@code into}, or {@code patchInto} where {@code patch} is true, keeps the instance of
+     * line 10 a held order 1 holds when the edit sends line 10 with a new quantity, and the order
+     * after it; or the refusal the call threw.
+     */
+    @SuppressWarnings("unchecked")
+    private static String merged(final ClassLoader l, final boolean patch) throws ReflectiveOperationException {
+      final var order = l.loadClass("derived.Order").getConstructor().newInstance();
+      order.getClass().getMethod("setId", Long.class).invoke(order, 1L);
+      order.getClass().getMethod("setLabel", String.class).invoke(order, "a");
+      final var line = l.loadClass("derived.Line").getConstructor().newInstance();
+      line.getClass().getMethod("setId", Long.class).invoke(line, 10L);
+      line.getClass().getMethod("setQuantity", int.class).invoke(line, 1);
+      line.getClass().getMethod("setPrice", int.class).invoke(line, 3);
+      line.getClass().getMethod("setOrder", order.getClass()).invoke(line, order);
+      final var lines = (List<Object>) order.getClass().getMethod("getLines").invoke(order);
+      lines.add(line);
+      final var sent = l
+        .loadClass("derived.LineChanges")
+        .getConstructor(Long.class, int.class, int.class)
+        .newInstance(10L, 5, 3);
+      final var changes = l
+        .loadClass("derived.OrderChanges")
+        .getConstructor(String.class, List.class)
+        .newInstance("b", List.of(sent));
+      final var edits = (EditMapper<Object, Object>) l.loadClass("derived.Shop").getField("EDITS").get(null);
+      try {
+        if (patch) edits.patchInto(order, changes);
+        else edits.into(order, changes);
+      } catch (final RuntimeException e) {
+        return "refused: " + e.getMessage();
+      }
+      final var now = (List<Object>) order.getClass().getMethod("getLines").invoke(order);
+      return "line 10 " + (now.getFirst() == line ? "merged in place" : "replaced") + ", " + order;
+    }
+
+    private static final String OWED = "line 10 merged in place, Order(1 b [Line(10 5x3=15)])";
+
+    @Test
+    @DisplayName(
+      "an element deriving a getter is merged by identifier in place by into and patchInto on both paths, beside an" +
+        " owner deriving one and an owner deriving none"
+    )
+    void anElementDerivingAGetterIsMergedInPlace() throws Exception {
+      final var failures = new ArrayList<String>();
+      for (final var shape : Map.of("an owner deriving a total", TOTAL, "an owner deriving none", "").entrySet()) {
+        final var sources = model(shape.getValue());
+        for (final var path : Map.of(
+          "generated",
+          ProcessorHarness.compileFully(List.<Processor>of(new BridgeProcessor()), List.of(), sources),
+          "runtime",
+          ProcessorHarness.compileFully(List.of(), List.of(), sources)
+        ).entrySet()) {
+          final var loader = SentVersions.loaderOf(path.getValue(), path.getKey());
+          for (final var patch : List.of(false, true)) {
+            final var gave = merged(loader, patch);
+            if (!gave.equals(OWED)) failures.add(
+              shape.getKey() + ", " + path.getKey() + " " + (patch ? "patchInto" : "into") + " gave " + gave
+            );
+          }
+        }
+      }
+      assertTrue(failures.isEmpty(), () -> String.join("\n", failures));
     }
   }
 }

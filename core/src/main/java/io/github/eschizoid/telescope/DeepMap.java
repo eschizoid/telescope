@@ -2612,15 +2612,16 @@ public final class DeepMap {
         // hop on the target. Elsewhere a field no row fills stays at its default, except a field
         // whose same-named source a row reads, which only a row naming that field lets through.
         if (!byName.contains(name)) {
-          // A getter no member of the target writes is derived from the target's other state. A
-          // strict mapper leaves it out where no row writes it: nothing fills it and nothing could,
-          // so it takes no step, and into, which writes the steps' properties, leaves it alone too.
+          // A getter no member of the target writes is derived from the target's other state. At a
+          // pair an edit mapper writes, or one a two-way mapper decides, it takes no step where no
+          // row writes it, so into, which writes the steps' properties, leaves it alone too.
           if (
-            (editTop || (!lenient && !forwardOnly)) &&
-            !telescopeWritesTgt.contains(name) &&
-            !unknownTgtWrite &&
-            !writtenThroughPath(overrides, target, name) &&
-            Beans.noWriteMember(target, name)
+            Unpaired.derivedLeftOut(
+              editPair,
+              !lenient && !forwardOnly,
+              telescopeWritesTgt.contains(name) || unknownTgtWrite || writtenThroughPath(overrides, target, name),
+              () -> Beans.noWriteMember(target, name)
+            )
           ) continue;
           // Lenient on nested auto-recursed pairs: a pair recursed into from computeAutoIso (no
           // topStepsOut) was never explicitly configured by the user — it was visited because a

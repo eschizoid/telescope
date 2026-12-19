@@ -1,9 +1,12 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -161,4 +164,22 @@ class UnpairedTest {
     assertEquals(List.of("a", "b"), KeptNames.taken(List.of("a", "b", "c"), Set.of("a", "b"), NONE));
     assertEquals(List.of(), KeptNames.taken(List.of("a"), Set.of(), NONE));
   }
+
+  @Test
+  @DisplayName(
+    "a derived getter is left out where an edit mapper writes the pair or a two-way mapper decides it, unless a row" +
+      " writes it, and never where a lenient forward mapper converts it or a member writes it"
+  )
+  void aDerivedGetterIsLeftOutWhereTheMapperIsStrict() {
+    assertTrue(Unpaired.derivedLeftOut(true, false, false, () -> true), "an edit mapper's pair");
+    assertTrue(Unpaired.derivedLeftOut(false, true, false, () -> true), "a two-way mapper's pair");
+    assertFalse(Unpaired.derivedLeftOut(true, true, false, () -> false), "a member writes it");
+    assertFalse(Unpaired.derivedLeftOut(true, true, true, NOT_ASKED), "a row writes it");
+    assertFalse(Unpaired.derivedLeftOut(false, false, false, NOT_ASKED), "a lenient forward mapper's pair");
+  }
+
+  // Fails a test that asks a class for its write members when the other facts already decide.
+  private static final BooleanSupplier NOT_ASKED = () -> {
+    throw new AssertionError("asked whether the class writes the property");
+  };
 }

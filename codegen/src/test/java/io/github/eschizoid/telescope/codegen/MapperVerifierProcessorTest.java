@@ -2092,6 +2092,28 @@ class MapperVerifierProcessorTest {
     }
 
     @Test
+    @DisplayName("a target getter no member writes, derived from the target's other state, needs no keep")
+    void aDerivedTargetGetterNeedsNoKeep() {
+      final var compilation = verify(
+        """
+        package demo;
+        import io.github.eschizoid.telescope.Telescope;
+        import java.util.List;
+        record Changes(List<Integer> amounts) {}
+        class Held {
+          private List<Integer> amounts;
+          public Held() {}
+          public List<Integer> getAmounts() { return amounts; }
+          public void setAmounts(List<Integer> v) { amounts = v; }
+          public Integer getTotal() { return amounts.stream().mapToInt(Integer::intValue).sum(); }
+        }
+        class Holder { static final Object M = Telescope.edits(Changes.class, Held.class); }
+        """
+      );
+      assertTrue(compilation.success(), compilation::errorMessages);
+    }
+
+    @Test
     @DisplayName(
       "an element pair's edit mapper declared where no edit mapper looks is refused for a plain edits call," +
         " naming both fields"
