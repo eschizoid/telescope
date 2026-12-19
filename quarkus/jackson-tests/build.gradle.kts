@@ -1,7 +1,7 @@
 plugins {
     java
     jacoco
-    id("io.quarkus") version "4.0.2"
+    id("io.quarkus") version "4.0.2.1"
 }
 
 description = "telescope-quarkus Jackson tests — Quarkus applications that hold telescope-jackson beside the extension"
