@@ -94,6 +94,26 @@ public class TelescopeWebMvcAutoConfiguration {
   }
 
   /**
+   * The resolver answering a refused value with 422, and a write refused for breaking a unique
+   * constraint telescope-jpa places on one property with 409, writing its problem detail through
+   * the converters and the content negotiation Spring MVC writes response bodies with.
+   *
+   * @param adapter the handler adapter whose message converters write the answer
+   * @param negotiation the content negotiation of Spring MVC, where it has one
+   * @return the resolver
+   */
+  @Bean
+  public TelescopeRefusals telescopeRefusals(
+    final ObjectProvider<RequestMappingHandlerAdapter> adapter,
+    final ObjectProvider<ContentNegotiationManager> negotiation
+  ) {
+    final var resolver = new TelescopeRefusals();
+    adapter.ifAvailable(found -> resolver.setMessageConverters(found.getMessageConverters()));
+    negotiation.ifAvailable(resolver::setContentNegotiationManager);
+    return resolver;
+  }
+
+  /**
    * Maps a mapped response inside the transaction of a handler a transaction proxy wraps, when
    * Spring's transaction support is on the classpath.
    */

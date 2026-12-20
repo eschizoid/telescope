@@ -8,10 +8,12 @@ import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.FromMapProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
 import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.MappedEndpoint;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.MappedInTransaction;
+import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRefusalMapper;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRequestBodyReader;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeResponseFilter;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRestEndpoints;
@@ -108,6 +110,7 @@ class TelescopeProcessor {
   private static final String ENTITY_MANAGER_FLUSH =
     "io.github.eschizoid.telescope.quarkus.rest.runtime.EntityManagerFlush";
   private static final String OPTIMISTIC_LOCK = "jakarta.persistence.OptimisticLockException";
+  private static final String PERSISTENCE_EXCEPTION = "jakarta.persistence.PersistenceException";
   private static final String STALE_EDIT = "io.github.eschizoid.telescope.jpa.edits.StaleEditException";
   // Named rather than loaded, because an application without telescope-jackson or the Quarkus
   // Jackson extension cannot load them.
@@ -519,10 +522,42 @@ class TelescopeProcessor {
   ) {
     if (!capabilities.isPresent(Capability.REST)) return;
     if (!QuarkusClassLoader.isClassPresentAtRuntime(OPTIMISTIC_LOCK)) return;
-    if (StaleEditMappers.declared(index.getIndex())) return;
+    if (StaleEditMappers.declared(index.getIndex(), StaleEditMappers.COVERING)) return;
     mappers.produce(
       new ExceptionMapperBuildItem(TelescopeStaleEditMapper.class.getName(), STALE_EDIT, Priorities.USER, false)
     );
+  }
+
+  // A value telescope refuses, by a row's function or as a reference naming no entity, answers 422,
+  // and a write Hibernate refuses for breaking a unique constraint telescope-jpa places on one
+  // property answers 409, at every endpoint of an application with Quarkus REST. One mapper answers
+  // both, finding the refusal among the causes of what reaches the resource, and throwing on
+  // anything it cannot place. Quarkus REST takes the mapper of the closest type whatever its
+  // priority, so the mapper is registered for each type only where the application declares no
+  // mapper for it or any class it extends: the refusal itself, and the persistence API's base
+  // exception, which Hibernate's refusal reaches a resource wrapped in, at a flush and at a commit
+  // alike. A closer mapper the application declares, such as one for a subclass of the refusal,
+  // answers in its place.
+  @BuildStep
+  void refusals(
+    final Capabilities capabilities,
+    final CombinedIndexBuildItem index,
+    final BuildProducer<ExceptionMapperBuildItem> mappers
+  ) {
+    if (!capabilities.isPresent(Capability.REST)) return;
+    final var answered = new ArrayList<String>();
+    if (!StaleEditMappers.declared(index.getIndex(), StaleEditMappers.REFUSED_VALUE)) {
+      answered.add(RefusedValueException.class.getName());
+    }
+    if (
+      QuarkusClassLoader.isClassPresentAtRuntime(PERSISTENCE_EXCEPTION) &&
+      !StaleEditMappers.declared(index.getIndex(), StaleEditMappers.PERSISTENCE)
+    ) answered.add(PERSISTENCE_EXCEPTION);
+    for (final var exception : answered) {
+      mappers.produce(
+        new ExceptionMapperBuildItem(TelescopeRefusalMapper.class.getName(), exception, Priorities.USER, false)
+      );
+    }
   }
 
   // A service hands the bodies to the runtime, and the startup event resolves their mappers. A

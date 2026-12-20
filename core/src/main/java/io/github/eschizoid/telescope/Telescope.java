@@ -8,6 +8,7 @@ import io.github.eschizoid.telescope.conversion.From;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.MapperBuilder;
 import io.github.eschizoid.telescope.conversion.MappingTraces;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.effects.Either;
 import io.github.eschizoid.telescope.effects.Validated;
 import io.github.eschizoid.telescope.internal.Beans;
@@ -1760,18 +1761,21 @@ public sealed class Telescope<
    * <b>Codegen-support seam — NOT for hand-written call sites.</b> The failure a generated bridge
    * throws when the predicate of a {@code when(...)} row throws {@code failure}, carrying it as its
    * cause: the same words the runtime mapper reports, naming {@code inner}, the class of the row
-   * the predicate gates, and {@code sourceField}, the source property that row reads, or null.
+   * the predicate gates, and {@code sourceField}, the source property that row reads, or null. A
+   * {@link RefusedValueException} is that refusal itself, which travels on as it is, as the runtime
+   * mapper throws it on.
    *
    * @param inner the simple name of the gated row's class, as {@code TelescopeTo}
    * @param sourceField the method name of the source accessor the gated row reads, or null
    * @param failure what the predicate threw
    * @return the failure to throw
    */
-  public static IllegalStateException whenPredicateThrew(
+  public static RuntimeException whenPredicateThrew(
     final String inner,
     final String sourceField,
     final Throwable failure
   ) {
+    if (failure instanceof RefusedValueException refused) return refused;
     return new IllegalStateException(PairingMessages.whenPredicateThrew(inner, sourceField, failure), failure);
   }
 

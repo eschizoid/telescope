@@ -1,6 +1,7 @@
 # ADR-0026: A mapper whose direction is the edit's
 
-**Status:** Accepted, amended · **Date:** 2026-11-26 · **Accepted:** 2026-11-26 · **Amended:** 2026-11-26, 2026-12-03
+**Status:** Accepted, amended · **Date:** 2026-11-26 · **Accepted:** 2026-11-26 · **Amended:** 2026-11-26, 2026-12-03,
+2026-12-18
 
 ## Context
 
@@ -490,3 +491,34 @@ This changes what an existing edit mapper does: one whose source sent a version 
 stale one where it discarded it; one whose source sends it as a primitive, as another type, against a version with no
 getter or whose type the entity leaves a type variable, is refused when it is built; and so is one with a row writing a
 `@Version`.
+
+## Amendment (2026-12-18): a refused value names where the edit sent it
+
+A row's function that cannot accept what it is handed, a catalog asked for a SKU it does not hold, threw whatever it
+threw, and the client got 500 with nothing to act on. The edit knows where each value came from, so the refusal names
+it.
+
+1. **One exported exception.** `RefusedValueException`, in core's `conversion` package beside `EditMapper`: a reason,
+   and the property of the value the row is handed that is refused, where the thrower names one
+   (`new RefusedValueException("sku", "no product with SKU " + sku)`). It lives in core and not in telescope-jpa because
+   a row's function is core's and an application with no persistence API throws it too, and both starters reach core. It
+   extends `RuntimeException` and nothing narrower, so an application handler for `IllegalArgumentException` does not
+   take it from the starters' answer. telescope-jpa refuses a reference naming no entity with it too (ADR-0017,
+   amendment of 2026-12-18).
+2. **Named on the way out.** At every pair an edit mapper writes, the conversion of a nested property, a nested pair, a
+   container, a reference or a transform, runs through `ContainerCopy.located`, which on a refusal adds the source
+   property's name, and the loop converting the elements of a list or a map adds the element's index or the value's key
+   through `ContainerCopy.refusedAt`, as the refusal travels out. Nothing is converted again to find the element, so a
+   row runs once for each element and a row that keeps state names the element it refused. The runtime edit mapper wraps
+   each such slot of the pair it assembles and converts the elements of a container in a loop of its own, giving up the
+   fused one, and the generated edit bridge calls the same methods, so the two paths name a refusal alike. A refusal a
+   `when(...)` predicate throws travels on as it is, not wrapped as a failure of the predicate. A set and an `Optional`
+   add no position, as the existing refusal of a built-in conversion gives them none. Each level throws a new refusal
+   with the longer path, its cause the one it was handed, so a refusal an application holds and throws again is never
+   changed. Mappers that are not edit mappers are unchanged, so the fused conversion of a forward mapper keeps its
+   shape.
+3. **The REST layer.** Both starters answer it `422 Unprocessable Content` with a problem detail whose `detail` is the
+   message, `lines[0].sku: no product with SKU BAG-99`, and whose `field` is the path, at every endpoint, finding it
+   among the causes of what reaches the REST layer, registered as the stale edit's answer is, so an application handler
+   for the exception or a class it extends answers instead; declaring one is how an application opts out. A path names
+   each property by its Java name, not by the name Jackson writes where the two differ.

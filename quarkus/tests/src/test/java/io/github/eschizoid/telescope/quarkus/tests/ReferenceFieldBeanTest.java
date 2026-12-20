@@ -21,8 +21,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 /**
  * The extension registers the bean of an edit mapper field that makes a reference bound to the
  * application's {@code EntityManager}, the Hibernate ORM extension's, as it binds any service: the
- * injected mapper writes the shelf a client names by identifier as a reference, with no query, in
- * the persistence context of the transaction the call runs in.
+ * injected mapper writes the shelf a client names by identifier as a reference, checked by one
+ * query, in the persistence context of the transaction the call runs in.
  */
 class ReferenceFieldBeanTest {
 
@@ -68,7 +68,9 @@ class ReferenceFieldBeanTest {
       assertThat(Hibernate.isInitialized(item.getShelf())).as("the shelf is a reference").isFalse();
       entityManager.flush();
       assertThat(statistics.getEntityLoadCount()).as("nothing is loaded").isZero();
-      assertThat(statistics.getPrepareStatementCount()).as("the one statement is the UPDATE").isEqualTo(1);
+      assertThat(statistics.getPrepareStatementCount())
+        .as("one query checks the referenced entity exists, and the other is the UPDATE")
+        .isEqualTo(2);
     });
     final var shelf = QuarkusTransaction.requiringNew().call(() ->
       entityManager.find(Item.class, ids[1]).getShelf().getId()

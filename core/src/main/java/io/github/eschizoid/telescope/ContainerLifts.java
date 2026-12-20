@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.MhIso;
 import io.github.eschizoid.telescope.internal.optics.Iso;
@@ -83,8 +84,8 @@ final class ContainerLifts {
     final var srcAlloc = copyAllocator(srcCls, kind);
     final var tgtAlloc = copyAllocator(tgtCls, kind);
     return Iso.of(
-      src -> buildConverted(src, tgtAlloc, Function.identity(), tgtCls, null),
-      tgt -> buildConverted(tgt, srcAlloc, Function.identity(), srcCls, null)
+      src -> buildConverted(src, tgtAlloc, Function.identity(), tgtCls, null, false),
+      tgt -> buildConverted(tgt, srcAlloc, Function.identity(), srcCls, null, false)
     );
   }
 
@@ -114,8 +115,8 @@ final class ContainerLifts {
     final var srcAlloc = copyAllocator(srcCls, kind);
     final var tgtAlloc = copyAllocator(tgtCls, kind);
     return Iso.of(
-      src -> buildMap(src, tgtAlloc, Function.identity(), tgtCls, null),
-      tgt -> buildMap(tgt, srcAlloc, Function.identity(), srcCls, null)
+      src -> buildMap(src, tgtAlloc, Function.identity(), tgtCls, null, false),
+      tgt -> buildMap(tgt, srcAlloc, Function.identity(), srcCls, null, false)
     );
   }
 
@@ -152,13 +153,29 @@ final class ContainerLifts {
     final Type tgtType,
     final String componentName
   ) {
+    return liftListIntoTargetRaw(elementIso, srcType, tgtType, componentName, false);
+  }
+
+  /**
+   * {@link #liftListIntoTargetRaw(Iso, Type, Type, String)}, whose forward conversion, where {@code
+   * located} holds, throws a {@link RefusedValueException} an element's conversion throws on at the
+   * element's index, as the conversion of a pair an edit mapper writes does.
+   */
+  static Iso<?, ?> liftListIntoTargetRaw(
+    final Iso<Object, Object> elementIso,
+    final Type srcType,
+    final Type tgtType,
+    final String componentName,
+    final boolean located
+  ) {
     return liftCollectionIntoTargetRaw(
       elementIso,
       srcType,
       tgtType,
       ContainerView.Kind.LIST,
       ContainerView.Kind.LIST,
-      componentName
+      componentName,
+      located
     );
   }
 
@@ -176,13 +193,28 @@ final class ContainerLifts {
     final Type tgtType,
     final String componentName
   ) {
+    return liftSetIntoTargetRaw(elementIso, srcType, tgtType, componentName, false);
+  }
+
+  /**
+   * {@link #liftSetIntoTargetRaw(Iso, Type, Type, String)} of a pair an edit mapper writes where
+   * {@code located} holds; a set gives an element no position to name.
+   */
+  static Iso<?, ?> liftSetIntoTargetRaw(
+    final Iso<Object, Object> elementIso,
+    final Type srcType,
+    final Type tgtType,
+    final String componentName,
+    final boolean located
+  ) {
     return liftCollectionIntoTargetRaw(
       elementIso,
       srcType,
       tgtType,
       ContainerView.Kind.SET,
       ContainerView.Kind.SET,
-      componentName
+      componentName,
+      located
     );
   }
 
@@ -197,9 +229,10 @@ final class ContainerLifts {
     final Type tgtType,
     final ContainerView.Kind srcKind,
     final ContainerView.Kind tgtKind,
-    final String componentName
+    final String componentName,
+    final boolean located
   ) {
-    return liftCollectionIntoTargetRaw(elementIso, srcType, tgtType, srcKind, tgtKind, componentName);
+    return liftCollectionIntoTargetRaw(elementIso, srcType, tgtType, srcKind, tgtKind, componentName, located);
   }
 
   @SuppressWarnings({ "unchecked", "rawtypes" })
@@ -209,7 +242,8 @@ final class ContainerLifts {
     final Type tgtType,
     final ContainerView.Kind srcKind,
     final ContainerView.Kind tgtKind,
-    final String componentName
+    final String componentName,
+    final boolean located
   ) {
     final var srcRaw = rawClassOf(srcType);
     final var tgtRaw = rawClassOf(tgtType);
@@ -232,7 +266,10 @@ final class ContainerLifts {
     // forward half of a sorted-source-to-unsorted-target conversion inserts into a container that
     // orders nothing and can raise no cast for the refusal to describe.
     final var mh = MhIso.liftCollection(elementIso, srcAlloc, tgtAlloc);
-    final boolean loopForward = tgtSet && converts && keepsOrder(tgtRaw);
+    // An element refusing a value is named by its index from inside the loop converting it, so a
+    // located conversion gives the fused loop up in the direction it names refusals in.
+    final boolean loopForward = converts && (located || (tgtSet && keepsOrder(tgtRaw)));
+    final boolean refusalsAt = located && List.class.isAssignableFrom(srcRaw);
     final boolean loopBackward = srcSet && converts && keepsOrder(srcRaw);
     // Whether an element has an index to name is read from the declared type of the side being
     // read, as the generated path reads it, not from the class of the value it holds.
@@ -245,11 +282,11 @@ final class ContainerLifts {
             src ->
               mh != null && !loopForward
                 ? mh.to(src)
-                : buildConverted(src, tgtAlloc, elementIso::to, tgtRaw, forwardIndexed),
+                : buildConverted(src, tgtAlloc, elementIso::to, tgtRaw, forwardIndexed, refusalsAt),
             tgt ->
               mh != null && !loopBackward
                 ? mh.from(tgt)
-                : buildConverted(tgt, srcAlloc, elementIso::from, srcRaw, backwardIndexed)
+                : buildConverted(tgt, srcAlloc, elementIso::from, srcRaw, backwardIndexed, false)
           );
     final var loop = copying(filled, srcCopy, tgtCopy);
     // A comparator is a problem only for the side being built. Carrying one across a conversion
@@ -346,15 +383,28 @@ final class ContainerLifts {
     final Function<Object, Object> alloc,
     final Function<Object, Object> convert,
     final Class<?> outRaw,
-    final String componentName
+    final String componentName,
+    final boolean refusalsAt
   ) {
     if (input == null) return null;
     final var fresh = (Collection) alloc.apply(input);
     final boolean ordered = keepsOrder(outRaw);
     final boolean indexed = componentName != null;
     var index = 0;
+    // The references of the edit converting record where each element is, to name one a reference
+    // in the element is sent from.
+    final var made = refusalsAt ? ContainerCopy.referencesOpen() : null;
     for (final var x : (Collection<?>) input) {
-      final var converted = indexed ? convertAt(convert, x, componentName, index) : convert.apply(x);
+      final Object converted;
+      if (made != null) made.enter(index);
+      try {
+        converted = indexed ? convertAt(convert, x, componentName, index) : convert.apply(x);
+      } catch (final RefusedValueException refused) {
+        if (!refusalsAt) throw refused;
+        throw ContainerCopy.refusedAt(refused, index);
+      } finally {
+        if (made != null) made.leave();
+      }
       index++;
       if (!ordered) {
         fresh.add(converted);
@@ -488,16 +538,27 @@ final class ContainerLifts {
     final Function<Object, Object> alloc,
     final Function<Object, Object> convert,
     final Class<?> outRaw,
-    final String componentName
+    final String componentName,
+    final boolean refusalsAt
   ) {
     if (input == null) return null;
     final var fresh = (Map) alloc.apply(input);
     final boolean ordered = SortedMap.class.isAssignableFrom(outRaw);
+    final var made = refusalsAt ? ContainerCopy.referencesOpen() : null;
     for (final var e : ((Map<?, ?>) input).entrySet()) {
-      final var value =
-        componentName == null
-          ? convert.apply(e.getValue())
-          : convertAt(convert, e.getValue(), componentName, e.getKey());
+      final Object value;
+      if (made != null) made.enter(e.getKey());
+      try {
+        value =
+          componentName == null
+            ? convert.apply(e.getValue())
+            : convertAt(convert, e.getValue(), componentName, e.getKey());
+      } catch (final RefusedValueException refused) {
+        if (!refusalsAt) throw refused;
+        throw ContainerCopy.refusedAt(refused, e.getKey());
+      } finally {
+        if (made != null) made.leave();
+      }
       if (ordered) putOrdered(fresh, e.getKey(), value, outRaw);
       else fresh.put(e.getKey(), value);
     }
@@ -608,6 +669,22 @@ final class ContainerLifts {
     final Type tgtType,
     final String componentName
   ) {
+    return liftMapIntoTargetRaw(elementIso, srcType, tgtType, componentName, false);
+  }
+
+  /**
+   * {@link #liftMapIntoTargetRaw(Iso, Type, Type, String)}, whose forward conversion, where {@code
+   * located} holds, throws a {@link RefusedValueException} a value's conversion throws on at the
+   * value's key, as the conversion of a pair an edit mapper writes does.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  static Iso<?, ?> liftMapIntoTargetRaw(
+    final Iso<Object, Object> elementIso,
+    final Type srcType,
+    final Type tgtType,
+    final String componentName,
+    final boolean located
+  ) {
     final var srcRaw = rawClassOf(srcType);
     final var tgtRaw = rawClassOf(tgtType);
     final var kind = ContainerView.Kind.MAP_VALUES;
@@ -624,14 +701,19 @@ final class ContainerLifts {
     // A side that keeps its keys in order has to see each key it inserts, to name one it cannot
     // order, and the fused loop offers nowhere to stand between the two. Only that side gives the
     // fused loop up.
-    final boolean loopForward = SortedMap.class.isAssignableFrom(tgtRaw);
+    final boolean loopForward = located || SortedMap.class.isAssignableFrom(tgtRaw);
     final boolean loopBackward = SortedMap.class.isAssignableFrom(srcRaw);
     if (mh != null && !loopForward && !loopBackward) return mh;
     return copying(
       Iso.of(
-        src -> mh != null && !loopForward ? mh.to(src) : buildMap(src, tgtAlloc, elementIso::to, tgtRaw, componentName),
+        src ->
+          mh != null && !loopForward
+            ? mh.to(src)
+            : buildMap(src, tgtAlloc, elementIso::to, tgtRaw, componentName, located),
         tgt ->
-          mh != null && !loopBackward ? mh.from(tgt) : buildMap(tgt, srcAlloc, elementIso::from, srcRaw, componentName)
+          mh != null && !loopBackward
+            ? mh.from(tgt)
+            : buildMap(tgt, srcAlloc, elementIso::from, srcRaw, componentName, false)
       ),
       srcCopy,
       tgtCopy

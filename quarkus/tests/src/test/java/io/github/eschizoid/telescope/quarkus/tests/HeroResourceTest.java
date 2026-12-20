@@ -192,6 +192,71 @@ class HeroResourceTest {
     assertThat(stored("SO-1001")).isEqualTo("EXPRESS v1 customer ok [PEN-01 x2 at 1.50 of SO-1001]");
   }
 
+  /** An order of SO-{@code number} for {@code customer}, its second line naming {@code sku}. */
+  private static String order(final String number, final Object customer, final String sku) {
+    return (
+      "{\"number\":\"" +
+      number +
+      "\",\"customer\":" +
+      customer +
+      ",\"delivery\":\"EXPRESS\",\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":1},{\"sku\":\"" +
+      sku +
+      "\",\"quantity\":3}]}"
+    );
+  }
+
+  /** How many orders the database holds. */
+  private long orders() {
+    return QuarkusTransaction.requiringNew().call(() ->
+      entityManager.createQuery("select count(o) from Order o", Long.class).getSingleResult()
+    );
+  }
+
+  @Test
+  @DisplayName("a customer id that names no customer answers 422 naming customer and the id, and writes nothing")
+  void aMissingCustomerIsUnprocessable() {
+    given()
+      .contentType(ContentType.JSON)
+      .body(order("SO-2001", customer + 99, "PEN-01"))
+      .post("/orders")
+      .then()
+      .statusCode(422)
+      .contentType("application/problem+json")
+      .body("detail", equalTo("customer: no Customer with id " + (customer + 99)))
+      .body("field", equalTo("customer"));
+    assertThat(orders()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("a SKU the catalog does not hold answers 422 naming lines[1].sku, and writes nothing")
+  void anUnknownSkuIsUnprocessable() {
+    given()
+      .contentType(ContentType.JSON)
+      .body(order("SO-2002", customer, "BAG-99"))
+      .post("/orders")
+      .then()
+      .statusCode(422)
+      .contentType("application/problem+json")
+      .body("detail", equalTo("lines[1].sku: no product with SKU BAG-99"))
+      .body("field", equalTo("lines[1].sku"));
+    assertThat(orders()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("an order number already taken answers 409 naming number, and writes nothing")
+  void aTakenNumberIsAConflict() {
+    given()
+      .contentType(ContentType.JSON)
+      .body(order("SO-1001", customer, "PEN-01"))
+      .post("/orders")
+      .then()
+      .statusCode(409)
+      .contentType("application/problem+json")
+      .body("detail", equalTo("number: another order has this number"))
+      .body("field", equalTo("number"));
+    assertThat(orders()).isEqualTo(1);
+  }
+
   @Test
   @DisplayName("GET and PATCH of an order that does not exist answer 404")
   void anUnknownOrderIsNotFound() {

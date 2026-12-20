@@ -122,7 +122,7 @@ class ReadmeExchangeTest {
     HeroApplication.seed(transactions, SharedEntityManagerCreator.createSharedEntityManager(factory));
     final var client = HttpClient.newHttpClient();
     final var steps = steps(fence(readme(), "```http\n"));
-    assertThat(steps).extracting(Step::status).containsExactly(201, 200, 409, 404);
+    assertThat(steps).extracting(Step::status).containsExactly(201, 200, 409, 404, 422);
     for (final var step : steps) {
       final var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + step.path()));
       if (step.body().isEmpty()) request.method(step.method(), HttpRequest.BodyPublishers.noBody());

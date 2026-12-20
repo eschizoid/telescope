@@ -412,6 +412,77 @@ mapped: an `OptimisticLockException` the application or Hibernate raises, which 
 check and the flush surfaces, is answered as Quarkus REST answers any exception no mapper takes, 500, unless the
 application maps it.
 
+## A refused value answers 422
+
+A row's function refuses a value it cannot accept by throwing core's `RefusedValueException`, naming the property of
+what it is handed, and an edit mapper with telescope-jpa refuses a reference sent by identifier that names no entity the
+same way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent
+the value: the property of the source holding it, and the position of an element in a list or the key of a value in a
+map. In an application with Quarkus REST, the extension answers it `422 Unprocessable Content`, with an
+`application/problem+json` body whose `detail` is the refusal's message and whose `field` property is that path:
+
+```java
+public BigDecimal price(LineDto line) {
+  return products
+    .bySku(line.sku())
+    .map(Product::getPrice)
+    .orElseThrow(() -> new RefusedValueException("sku", "no product with SKU " + line.sku()));
+}
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "detail": "lines[0].sku: no product with SKU BAG-99",
+  "field": "lines[0].sku"
+}
+```
+
+A path names each property by its Java name, as the request's class names it, not by the name Jackson writes where the
+two differ; an application that needs the JSON name maps the refusal itself. A set and an `Optional` add no position.
+
+## A duplicate answers 409
+
+A write that breaks a unique constraint is refused by the database at the flush, which is after the edit. In an
+application with Quarkus REST and Hibernate ORM, the extension answers it `409 Conflict`, with an
+`application/problem+json` body whose `detail` names the property and whose `field` property is its name, where
+Hibernate reports which constraint failed and telescope-jpa read that constraint from Hibernate's mapping as one
+covering the columns of one property of one entity: a unique constraint or index a `@Table` declares, read from the
+mapping, or one the database named itself, as it names the constraint of a `@Column(unique = true)`, read from the
+database's catalog of unique indexes the first time a refusal names a constraint the mapping does not:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "number: another order has this number",
+  "field": "number"
+}
+```
+
+The property is the entity's, and names what the request sent where the edit mapper pairs the two by name; nothing
+checks that an edit wrote it. A constraint over several properties, a column two entities of one table map, a name
+another persistence unit gives another property, one Hibernate does not name, one another persistence provider reports,
+and every other refusal of a write, a foreign key or a column that may not be null among them, is answered as it was
+before, 500 unless the application maps it.
+
+Both answers apply at every endpoint of the application, not only to the ones whose bodies the extension maps: a
+`persist` of a duplicate in a plain resource, which answered 500 before, answers 409 too, whether the database refuses
+it at a flush or at the commit. Both come from `TelescopeRefusalMapper`, which finds the refusal among the causes of
+what reaches the resource and throws on anything it cannot place, as Quarkus REST throws on an exception no mapper
+takes, so that exception is answered as it was before. Quarkus REST takes the exception mapper of the closest exception
+type whatever its priority, so the extension registers it for `RefusedValueException` and for the persistence API's
+`PersistenceException`, which Hibernate's refusal reaches a resource wrapped in at a flush and at a commit alike, each
+only where the application's index declares no concrete `ExceptionMapper`, and no `@ServerExceptionMapper` outside a
+resource class, for that exception or a class it extends. Declaring a mapper is how an application keeps an answer of
+its own: one of `PersistenceException` keeps the duplicate, one of `RuntimeException` both, and one of a subclass of
+`RefusedValueException` the application throws answers that subclass, though an edit carries it as the cause of the
+refusal it names; the extension finds it among the causes and hands it to that mapper. A refusal the application wraps
+in an exception of another kind is not looked for.
+
 ## Jackson
 
 Quarkus 4 builds its `JsonMapper` on Jackson 3, the Jackson [`telescope-jackson`](../jackson/README.md) is written for.

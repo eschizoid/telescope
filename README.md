@@ -19,7 +19,8 @@ stale version refused before anything is written, the managed collection refille
 crossing once, as method references the compiler checks, and an annotation processor turns it into plain Java.
 
 The example is an order service on Spring Boot. A client places an order for a customer it names by id, changes its
-delivery, sends the same change again, and asks for an order that does not exist:
+delivery, sends the same change again, asks for an order that does not exist, and orders a product the catalog does not
+hold:
 
 <!-- prettier-ignore -->
 ```http
@@ -49,11 +50,20 @@ Content-Type: application/problem+json
 GET /orders/SO-9999
 
 HTTP/1.1 404 Not Found
+
+POST /orders
+{"number": "SO-1003", "customer": 1, "delivery": "EXPRESS",
+ "lines": [{"sku": "BAG-99", "quantity": 1}]}
+
+HTTP/1.1 422 Unprocessable Content
+Content-Type: application/problem+json
+{"detail": "lines[0].sku: no product with SKU BAG-99",
+ "status": 422, "title": "Unprocessable Content", "field": "lines[0].sku"}
 ```
 
 Telescope priced the line from the catalog, so the client's `unitPrice: 99` came back as `10`, turned customer id `1`
-into `"Ada Lovelace"`, and refused the replayed PATCH before anything was written. That takes 44 lines with telescope
-against 72 by hand, and both pass the same tests
+into `"Ada Lovelace"`, refused the replayed PATCH before anything was written, and named the field the catalog refused.
+That takes 44 lines with telescope against 72 by hand, and both pass the same tests
 ([the same resource without a mapping library](#without-a-mapping-library)).
 
 The code below gives those answers, and apart from the products `Catalog` looks prices up in, it is all the code. Four
@@ -87,7 +97,10 @@ public final class OrderMappers {
 public class Catalog {
   private final ProductRepository products;
 
-  public BigDecimal price(LineDto line) { return products.bySku(line.sku()).getPrice(); }
+  public BigDecimal price(LineDto line) {
+    return products.bySku(line.sku()).map(Product::getPrice)
+      .orElseThrow(() -> new RefusedValueException("sku", "no product with SKU " + line.sku()));
+  }
 }
 ```
 
@@ -289,15 +302,20 @@ Mapped bodies and the mapper each converts through:
   write succeeded. Put `@Transactional` on the controller too, and each response is mapped inside the transaction
   ([in a transaction](spring-boot-starter/README.md#in-a-transaction)).
 - `place.forward` builds a new `Order` from the request. The customer, sent as an id, becomes a reference through the
-  `EntityManager` the starter bound to `PLACE`, with no row and no query
+  `EntityManager` the starter bound to `PLACE`, with no row
   ([references by id](jpa/README.md#a-reference-sent-by-identifier-is-written-as-a-reference)), the id is left to the
-  database and the version to Hibernate ([edit mappers](docs/type-conversion.md#which-factory)).
+  database and the version to Hibernate ([edit mappers](docs/type-conversion.md#which-factory)). One query checks the
+  customer exists before anything is written, and an id that names none answers 422 naming `customer` and the id.
 - `patchInto` writes only what the client sent, here the delivery and the lines, never what the `keep` row names, and
   returns the order it wrote into. A stale `version` is refused with 409 before anything is written, and a change to the
   lines alone moves the order's version on ([version checks](jpa/README.md#a-version-the-client-sends-is-checked)).
 - Each line, posted or patched, goes through `LINE`, found by its pair, and is priced by the `Catalog` bean the starter
   bound to `PLACE` and `EDITS` at startup, which fails without one
-  ([rows that call a service](docs/type-conversion.md#rows-that-call-a-service)).
+  ([rows that call a service](docs/type-conversion.md#rows-that-call-a-service)). The `RefusedValueException` the
+  catalog throws for an unknown SKU names `sku`, and telescope adds where the line was, so the client reads
+  `lines[0].sku` ([refused values](spring-boot-starter/README.md#a-refused-value-answers-422)). A second order with a
+  number already taken answers 409 naming `number`, read from the unique constraint Hibernate reports
+  ([duplicates](spring-boot-starter/README.md#a-duplicate-answers-409)).
 - A new line is pointed at its order through the property `mappedBy` names before Hibernate inserts it, so `Order` needs
   no `addLine` and no row says how ([back-references](jpa/README.md#a-new-element-points-back-at-its-owner)).
 - Every field is a method reference and the processor compiles each mapper into plain Java, so a typo fails the build,

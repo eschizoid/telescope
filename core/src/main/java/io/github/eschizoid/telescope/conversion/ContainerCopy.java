@@ -257,6 +257,38 @@ public final class ContainerCopy {
     }
 
     /**
+     * The identifiers among those of {@code references} that name no entity of class {@code
+     * entity}, asked through {@code resolver}, an instance of {@link Reference#resolver()}, once
+     * for each class of entity an edit refers to, with every identifier it sends for one, after the
+     * edit has converted its source and before it writes anything. A persistence module answers
+     * with one query, for the identifiers whose entity it has not loaded. The standard behavior
+     * answers none.
+     *
+     * @param resolver the service the references were made through
+     * @param entity the class of the entities referred to
+     * @param references each identifier the edit sends, none null, with the entity {@link #resolve}
+     *     made for it
+     * @return the identifiers naming no entity, empty where every one names one
+     */
+    default Set<Object> missing(final Object resolver, final Class<?> entity, final Map<Object, Object> references) {
+      return Set.of();
+    }
+
+    /**
+     * The property of an entity a unique constraint covers, where {@code failure}, or an exception
+     * it was caused by, is the persistence provider's refusal of a write that breaks that
+     * constraint, the provider names it, and its mapping places it on the columns of exactly one
+     * property of one entity; null for every other failure. A persistence module answers from the
+     * provider's own mapping. The standard behavior answers null.
+     *
+     * @param failure what a write threw
+     * @return the property, or null
+     */
+    default Unique unique(final Throwable failure) {
+      return null;
+    }
+
+    /**
      * Whether this policy applies in this runtime, such as whether the persistence API it consults
      * is on the class path. A policy that answers false is passed over as if it were not
      * registered, so a module carrying one costs nothing where what it knows about is absent.
@@ -810,6 +842,31 @@ public final class ContainerCopy {
   }
 
   /**
+   * The one property of an entity a unique constraint covers, as {@link Policy#unique} answers it.
+   *
+   * @param entity the class of the entity
+   * @param property the name of its property
+   */
+  public record Unique(Class<?> entity, String property) {
+    public Unique {
+      Objects.requireNonNull(entity, "entity");
+      Objects.requireNonNull(property, "property");
+    }
+  }
+
+  /**
+   * The property the registered {@link Policy} answers a refused write breaks a unique constraint
+   * of, or null where it places the refusal on none. Both starters answer such a refusal with
+   * {@code 409 Conflict} naming the property.
+   *
+   * @param failure what a write threw
+   * @return the property, or null
+   */
+  public static Unique unique(final Throwable failure) {
+    return failure == null ? null : POLICY.unique(failure);
+  }
+
+  /**
    * How the registered {@link Policy} answers that property {@code property} of {@code owner}
    * refers to another entity, or null where it does not.
    *
@@ -849,7 +906,229 @@ public final class ContainerCopy {
   public static Object resolve(final Object resolver, final Class<?> entity, final Object identifier) {
     if (identifier == null) return null;
     Objects.requireNonNull(resolver, "resolver");
-    return POLICY.resolve(resolver, entity, identifier);
+    final var made = REFERENCES.get();
+    final var reference = POLICY.resolve(resolver, entity, identifier);
+    if (made != null) made.add(resolver, entity, identifier, reference);
+    else if (!POLICY.missing(resolver, entity, Map.of(identifier, reference)).isEmpty()) {
+      throw missingReference(entity, identifier);
+    }
+    return reference;
+  }
+
+  /** The refusal of a reference to {@code entity} by {@code identifier}, which names none. */
+  private static RefusedValueException missingReference(final Class<?> entity, final Object identifier) {
+    return new RefusedValueException(PairingMessages.referenceMissing(entity.getSimpleName(), identifier));
+  }
+
+  /** The references the edit converting on this thread has made, or null outside one. */
+  private static final ThreadLocal<References> REFERENCES = new ThreadLocal<>();
+
+  /** One identifier an edit sends for one class of entity, through one service. */
+  private record Sent(Object resolver, Class<?> entity, Object identifier) {}
+
+  /**
+   * The references to other entities one edit makes, checked together once it has converted its
+   * source and before it writes anything: the registered {@link Policy} is asked {@link
+   * Policy#missing} once for each service and class of entity, with every identifier the edit sends
+   * for it. While it is open, each property and element a conversion enters is recorded, so each
+   * reference is recorded with where the edit sent it, and one naming no entity is refused from
+   * there with a {@link RefusedValueException}, as a value refused during the conversion is named,
+   * with nothing converted again.
+   *
+   * <p>Codegen-support seam: a generated bridge whose conversion makes a reference, itself or
+   * through a bridge it calls, opens one around its {@code forward}, as the runtime edit mapper
+   * does, and its element loops enter each element's position:
+   *
+   * <pre>{@code
+   * final var made = ContainerCopy.references();
+   * if (made == null) return converted(source);
+   * try {
+   *   final var out = converted(source);
+   *   if (made.exist()) return out;
+   *   throw made.refusal();
+   * } finally {
+   *   made.close();
+   * }
+   * }</pre>
+   */
+  public static final class References {
+
+    // Each identifier sent, with the entity made for it, by the class of entity it names, by the
+    // service it is made through.
+    private final Map<Object, Map<Class<?>, Map<Object, Object>>> made = new IdentityHashMap<>();
+    // Where the conversion is: a property's name, or an element's position, outermost first.
+    private final ArrayDeque<Object> path = new ArrayDeque<>();
+    // Where each identifier was first sent, in the order sent.
+    private final Map<Sent, Object[]> where = new LinkedHashMap<>();
+    // Those naming no entity, once the check has found any.
+    private Set<Sent> missing;
+
+    private References() {}
+
+    private void add(final Object resolver, final Class<?> entity, final Object identifier, final Object reference) {
+      made
+        .computeIfAbsent(resolver, unused -> new LinkedHashMap<>())
+        .computeIfAbsent(entity, unused -> new LinkedHashMap<>())
+        .putIfAbsent(identifier, reference);
+      where.putIfAbsent(new Sent(resolver, entity, identifier), path.toArray());
+    }
+
+    /** The conversion enters the property {@code property} of the source. */
+    private void under(final String property) {
+      path.addLast(new Property(property));
+    }
+
+    /**
+     * The conversion enters the element at {@code position} of a list, or the value at key {@code
+     * position} of a map.
+     *
+     * @param position the element's index, or the value's key
+     */
+    public void enter(final Object position) {
+      path.addLast(position);
+    }
+
+    /** The conversion leaves the property or element it last entered. */
+    public void leave() {
+      path.removeLast();
+    }
+
+    /**
+     * Whether every reference made since this opened names an entity, asking the policy once for
+     * each service and class of entity.
+     *
+     * @return true where every reference names an entity
+     */
+    public boolean exist() {
+      for (final var byResolver : made.entrySet()) {
+        for (final var byEntity : byResolver.getValue().entrySet()) {
+          final var absent = POLICY.missing(byResolver.getKey(), byEntity.getKey(), byEntity.getValue());
+          if (absent.isEmpty()) continue;
+          if (missing == null) missing = new HashSet<>();
+          for (final var identifier : absent) missing.add(new Sent(byResolver.getKey(), byEntity.getKey(), identifier));
+        }
+      }
+      return missing == null;
+    }
+
+    /**
+     * The refusal of the reference sent first that names no entity, named by where it was sent.
+     *
+     * @return the refusal
+     */
+    public RefusedValueException refusal() {
+      for (final var sent : where.entrySet()) {
+        if (missing == null || !missing.contains(sent.getKey())) continue;
+        var refusal = missingReference(sent.getKey().entity(), sent.getKey().identifier());
+        final var segments = sent.getValue();
+        for (var i = segments.length - 1; i >= 0; i--) {
+          refusal = segments[i] instanceof Property(final var name) ? refusal.under(name) : refusal.at(segments[i]);
+        }
+        return refusal;
+      }
+      throw new IllegalStateException("No reference was found missing");
+    }
+
+    /** Ends the edit's references on this thread. */
+    public void close() {
+      REFERENCES.remove();
+    }
+  }
+
+  /** A property of the source a conversion entered, told from the position of an element. */
+  private record Property(String name) {}
+
+  /**
+   * The references of an edit opened on this thread, or null where one is open already, as it is
+   * while an outer conversion converts a nested one, or where the registered {@link Policy} makes
+   * no reference.
+   *
+   * <p>Codegen-support seam, as {@link References} is.
+   *
+   * @return the references opened, or null
+   */
+  public static References references() {
+    if (POLICY == STANDARD || REFERENCES.get() != null) return null;
+    final var opened = new References();
+    REFERENCES.set(opened);
+    return opened;
+  }
+
+  /**
+   * The references of the edit converting on this thread, which an element loop enters each
+   * element's position in, or null outside one.
+   *
+   * <p>Codegen-support seam, as {@link References} is.
+   *
+   * @return the references open, or null
+   */
+  public static References referencesOpen() {
+    return REFERENCES.get();
+  }
+
+  /**
+   * What {@code conversion} answers, with the references it makes checked together, as {@link
+   * References} describes.
+   *
+   * @param conversion the conversion of an edit's source
+   * @param <T> what it converts into
+   * @return what it answers
+   */
+  public static <T> T referencing(final Supplier<T> conversion) {
+    final var made = references();
+    if (made == null) return conversion.get();
+    try {
+      final var out = conversion.get();
+      if (made.exist()) return out;
+      throw made.refusal();
+    } finally {
+      made.close();
+    }
+  }
+
+  /**
+   * {@code value}, source property {@code property} of a pair an edit writes, converted by {@code
+   * convert}, with a value it refuses thrown on named by the property, as it travels out. Nothing
+   * is converted again: the position of an element refused is added by the loop converting it, as
+   * {@link #refusedAt} adds it. While the references of an edit are open, the property is where a
+   * reference made inside the conversion was sent, as {@link References} records it.
+   *
+   * <p>Codegen-support seam: a generated edit bridge converts each nested property through it, as
+   * the runtime edit mapper does.
+   *
+   * @param value the source's property value
+   * @param convert its conversion
+   * @param property the name of the source's property
+   * @param <S> the property's type
+   * @param <T> what it converts into
+   * @return the converted value
+   * @throws RefusedValueException naming where the refused value was sent
+   */
+  public static <S, T> T located(final S value, final Function<S, T> convert, final String property) {
+    final var made = REFERENCES.get();
+    if (made != null) made.under(property);
+    try {
+      return convert.apply(value);
+    } catch (final RefusedValueException refused) {
+      throw refused.under(property);
+    } finally {
+      if (made != null) made.leave();
+    }
+  }
+
+  /**
+   * A refusal of the value {@code refused} refuses, inside the element at {@code position} of a
+   * list, or the value at key {@code position} of a map, to throw on in its place.
+   *
+   * <p>Codegen-support seam: the element loop of a generated edit bridge names the element whose
+   * conversion refused a value through it, as the runtime edit mapper does.
+   *
+   * @param refused the refusal travelling out
+   * @param position the element's index, or the value's key
+   * @return the refusal naming the position, with {@code refused} as its cause
+   */
+  public static RefusedValueException refusedAt(final RefusedValueException refused, final Object position) {
+    return refused.at(position);
   }
 
   /**
@@ -998,7 +1277,8 @@ public final class ContainerCopy {
     );
     if (write != CollectionWrites.IntoWrite.REFILL || POLICY == STANDARD) return null;
     final var named = new Write(operation, source, target, owner, property, held, links, elements, sent);
-    return POLICY.check(new Refill(named, incoming, null, false, null));
+    // The check may convert sent elements again; the references they make are checked together.
+    return referencing(() -> POLICY.check(new Refill(named, incoming, null, false, null)));
   }
 
   /**
