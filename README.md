@@ -691,8 +691,8 @@ than a sealed one. The [full comparison](docs/mapstruct-comparison.md) and the
 ```kotlin
 // Gradle (Kotlin DSL)
 dependencies {
-  implementation("io.github.eschizoid:telescope-core:2.4.0")
-  annotationProcessor("io.github.eschizoid:telescope-codegen:2.4.0") // optional: generated mappers
+  implementation("io.github.eschizoid:telescope-core:2.5.0")
+  annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0") // optional: generated mappers
 }
 ```
 
@@ -701,7 +701,7 @@ dependencies {
 <dependency>
   <groupId>io.github.eschizoid</groupId>
   <artifactId>telescope-core</artifactId>
-  <version>2.4.0</version>
+  <version>2.5.0</version>
 </dependency>
 ```
 
