@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope;
 
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.optics.Iso;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -192,7 +193,9 @@ final class TelescopeFixups {
           // it gates and the source field that row reads, so the failure points at the when(...)
           // row. The failure's class is named as well as its message, since a predicate commonly
           // throws a NullPointerException with no message on null navigation. A generated bridge
-          // reports it in the same words.
+          // reports it in the same words. A value the predicate refuses for a client is that
+          // refusal, and travels on as it is, to be named by where it was sent.
+          if (predicateFailure instanceof RefusedValueException refused) throw refused;
           final var inner = cond.inner();
           throw new IllegalStateException(
             PairingMessages.whenPredicateThrew(inner.getClass().getSimpleName(), inner.sourceField(), predicateFailure),

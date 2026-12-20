@@ -1,7 +1,7 @@
 # ADR-0017: `telescope-jpa` — persistence-aware container copies and proxy handling
 
 **Status:** Accepted, amended · **Date:** 2026-10-08 · **Accepted:** 2026-11-11 · **Amended:** 2026-11-12, 2026-11-19,
-2026-11-26, 2026-12-04
+2026-11-26, 2026-12-04, 2026-12-18
 
 ## Context
 
@@ -254,3 +254,49 @@ nothing, so no response mapped in it reads a version the database will not hold.
 `SessionEventListener`, added to the session holding the collection, so this one class of the module links Hibernate,
 loaded only where Hibernate is present; `ContainerCopy.Refill` carries no entity manager, and an edit mapper is bound to
 one only where it makes a reference. With another provider, or a collection no session holds, nothing is incremented.
+
+## Amendment (2026-12-18): a reference that names nothing, and a duplicate
+
+`EntityManager.getReference` reads nothing, so a reference whose identifier names no entity was found only at the flush,
+as a foreign key the database refused, after the edit had written into the entity it held, and the client got 500. Two
+ways were open: check the identifiers before the write, or translate the provider's failure at the flush back to the
+field that sent the identifier. They were weighed in this order: the refusal comes before anything is written, as the
+version check's does; it names where the request sent the identifier and the identifier itself; it works on any Jakarta
+Persistence provider; and it costs the fewest queries. The flush fails every one of the first three: the edit has
+written by then, a foreign key's failure names a constraint and no field, and which constraint is reported, and in what
+words, is the provider's and the database's. It costs no query, and checking costs one.
+
+1. **Checked before anything is written.** The references one edit makes are collected while it converts its source
+   (`ContainerCopy.References`, opened by the outermost conversion and joined by every nested one, on both paths), and
+   once the conversion is done, before any write, the policy is asked `Policy.missing` once for each class of entity,
+   with every identifier sent for it. telescope-jpa answers through the Jakarta Persistence API alone: an entity the
+   persistence context holds loaded exists, and the rest are looked up in one query selecting their identifiers, 500 to
+   a query. An identifier naming none is refused with core's `RefusedValueException`, `customer: no Customer with id 7`.
+   A generated bridge on a cycle opens the references in the overload carrying the active path, so a tree of entities is
+   checked in one query on both paths.
+2. **Named where it was sent.** While the references of an edit are open, each property and element the conversion
+   enters is recorded, the property by `ContainerCopy.located` and the element by the loop converting it, on both paths,
+   so each reference is recorded with where it was sent, and a missing one is refused from there once the check has
+   found it, named as every refused value is (ADR-0026, amendment of 2026-12-18). Nothing is converted again, so a row
+   that keeps state cannot place the refusal elsewhere. With no references open, nothing is recorded.
+3. **Measured.** `RefusedValueTest` counts through Hibernate's statistics: an edit sending a warehouse and three
+   products issues two queries before the INSERTs, and none where the persistence context holds each loaded; a missing
+   one is refused with nothing written. `ReferenceByIdTest` and both starters' reference tests count the one query
+   beside the UPDATE. An entity whose identifier has several properties is not checked.
+
+A unique constraint is the database's to enforce, and no check before the write can stand in for it without a race, so
+the provider's refusal at the flush is translated instead, only where it is certain. `HibernateConstraints`, a Hibernate
+`Integrator`, reads the unique constraints and unique indexes of the mapping each session factory is built from, and
+keeps each that covers the columns of exactly one property of one entity. A `@Column(unique = true)` is created with no
+name, so the database names it, and Hibernate reports that name: the first refusal naming a constraint the mapping does
+not declares reads the database's own catalog of unique indexes on the entities' tables, once, and keeps each whose
+columns are one property's. A refusal is placed where one word of the name Hibernate reports, less a schema qualifier,
+is a kept name; names are unique within a schema. `Policy.unique` answers a refusal Hibernate reports as a unique
+violation of such a constraint with that property, and both starters answer it `409 Conflict` naming it; a constraint
+over several properties, a column two entities of one table map, a name two open session factories place on different
+properties, a violation Hibernate does not name, any other provider's refusal and every other refused write are left to
+the application. The property is the entity's, and nothing checks that an edit wrote it. The answer applies at every
+endpoint, a plain `save` of a duplicate included, which answered 500 before; an application handler for the exception or
+a class it extends answers instead, which is how an application opts out. What `HibernateConstraints` reads is kept for
+each session factory until Hibernate disintegrates it, so a development restart that builds a new factory over new
+entity classes neither leaks the old ones nor finds every name twice. `UniqueConstraintTest` pins each answer.

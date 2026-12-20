@@ -22,6 +22,18 @@ public final class EndpointMappers {
   private EndpointMappers() {}
 
   /**
+   * The {@code detail} of the problem both starters answer a write refused for breaking a unique
+   * constraint with: the property, and the kind of {@code entity}.
+   *
+   * @param entity the class of the entity the constraint is on
+   * @param property the property it covers
+   * @return the detail
+   */
+  public static String duplicateDetail(final Class<?> entity, final String property) {
+    return PairingMessages.duplicateDetail(entity.getSimpleName(), property);
+  }
+
+  /**
    * The {@code detail} of the problem both starters answer an edit refused as stale with: the kind
    * of {@code entity}, its class as the persistence provider maps it, and both versions.
    *

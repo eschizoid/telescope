@@ -636,7 +636,7 @@ public final class DeepMap {
     for (final var reference : r.cache.references) trail.add(reference.node(r.cache.services != null));
     final var engine = Mapper.checkingVersions(
       Mapper.ofEdits(
-        r.iso,
+        makesReferences(r.cache) ? referencing(r.iso) : r.iso,
         source,
         target,
         r.patchTable,
@@ -648,6 +648,22 @@ public final class DeepMap {
       r.cache.versions.getOrDefault(new TypePair(source, target), List.of())
     );
     return EditMapper.ofRuntime(engine, trail);
+  }
+
+  /**
+   * Whether the walk of {@code cache} may make a reference to another entity: at one of its own
+   * pairs, or through an edit mapper it converts through, whose field may not hold its value yet.
+   */
+  private static boolean makesReferences(final PairCache cache) {
+    return !cache.references.isEmpty() || cache.convertsThroughFields();
+  }
+
+  /**
+   * {@code iso}, whose forward converts an edit's source with the references it makes checked
+   * together before anything is written, as {@link ContainerCopy#referencing} checks them.
+   */
+  private static <A, B> Iso<A, B> referencing(final Iso<A, B> iso) {
+    return Iso.of(source -> ContainerCopy.referencing(() -> iso.to(source)), iso::from);
   }
 
   static <A, B> Mapper<A, B> resolveMapper(final Class<A> source, final Class<B> target, final MapStep[] steps) {
@@ -2840,7 +2856,16 @@ public final class DeepMap {
         ties.backwardWriter()
       );
       final Iso<S, T> baseIso = ties.pointingBack(
-        assembleIso(source, target, srcRefl, tgtRefl, byTargetName, bySourceName, ties)
+        assembleIso(
+          source,
+          target,
+          srcRefl,
+          tgtRefl,
+          byTargetName,
+          bySourceName,
+          ties,
+          cache instanceof PairCache located && located.edit
+        )
       );
       if (cache instanceof PairCache walked) walked.tied(key, ties);
       cache.put(
@@ -3686,6 +3711,8 @@ public final class DeepMap {
       // lifts
       // see the right shape directly — no extra reach-through — and treat every non-leaf shape the
       // same (plain Java loop).
+      // At a pair an edit mapper writes, an element refusing a value is named by its position.
+      final var located = cache instanceof PairCache edited && edited.edit;
       if (d.src().kind() != d.tgt().kind()) {
         return ContainerLifts.liftReshapedIntoTargetRaw(
           eraseIso(elementIso),
@@ -3693,13 +3720,26 @@ public final class DeepMap {
           tgtType,
           d.src().kind(),
           d.tgt().kind(),
-          componentName
+          componentName,
+          located
         );
       }
       return switch (d.src().kind()) {
-        case LIST -> ContainerLifts.liftListIntoTargetRaw(eraseIso(elementIso), srcType, tgtType, componentName);
-        case SET -> ContainerLifts.liftSetIntoTargetRaw(eraseIso(elementIso), srcType, tgtType, componentName);
-        case MAP_VALUES -> ContainerLifts.liftMapIntoTargetRaw(eraseIso(elementIso), srcType, tgtType, componentName);
+        case LIST -> ContainerLifts.liftListIntoTargetRaw(
+          eraseIso(elementIso),
+          srcType,
+          tgtType,
+          componentName,
+          located
+        );
+        case SET -> ContainerLifts.liftSetIntoTargetRaw(eraseIso(elementIso), srcType, tgtType, componentName, located);
+        case MAP_VALUES -> ContainerLifts.liftMapIntoTargetRaw(
+          eraseIso(elementIso),
+          srcType,
+          tgtType,
+          componentName,
+          located
+        );
         // Optional is final; no subclasses, no allocator needed.
         case OPTIONAL -> Iso.liftOptional(eraseIso(elementIso));
         // Settled against the other side of the pair before the decision was built, so a view
@@ -4168,7 +4208,8 @@ public final class DeepMap {
     final Reflective tgtRefl,
     final Map<String, FieldStep> byTargetName,
     final Map<String, FieldStep> bySourceName,
-    final PairTies ties
+    final PairTies ties,
+    final boolean edit
   ) {
     // Pre-resolve the holder data on the :core side (Telescope is visible here) and pass into
     // Reflective.structuralIso so :internal stays compile-time-oblivious to :core — no callback,
@@ -4178,7 +4219,7 @@ public final class DeepMap {
     // branches inside).
     final var srcNames = srcRefl.names(source);
     final var tgtNames = tgtRefl.names(target);
-    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames);
+    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit);
     final Iso<Object, Object> identity = Iso.identity();
 
     // Composed-handle leaf for record/bean pairs: a direction is one (S)→T or (T)→S MethodHandle —
@@ -4325,7 +4366,8 @@ public final class DeepMap {
     final Map<String, FieldStep> byTargetName,
     final Map<String, FieldStep> bySourceName,
     final String[] srcNames,
-    final String[] tgtNames
+    final String[] tgtNames,
+    final boolean edit
   ) {
     final var srcIndex = indexMap(srcNames);
     final var tgtIndex = indexMap(tgtNames);
@@ -4342,7 +4384,9 @@ public final class DeepMap {
       } else {
         final var srcPos = step.sourceName == null ? null : srcIndex.get(step.sourceName);
         fwdSrcPos[i] = srcPos == null ? -1 : srcPos;
-        fwdIso[i] = (Iso<Object, Object>) step.iso;
+        final var converts = (Iso<Object, Object>) step.iso;
+        fwdIso[i] =
+          edit && step.sourceName != null && converts != identity ? locating(converts, step.sourceName) : converts;
       }
     }
     final var bwdTgtPos = new int[srcArity];
@@ -4359,6 +4403,16 @@ public final class DeepMap {
       }
     }
     return new SlotMaps(srcArity, tgtArity, fwdSrcPos, fwdIso, bwdTgtPos, bwdIso);
+  }
+
+  /**
+   * {@code iso}, the conversion of source property {@code property} at a pair an edit mapper
+   * writes, with a value it refuses thrown on named by the property, as {@link
+   * ContainerCopy#located} names it for both paths; the position of an element refused is named by
+   * the container lift converting it.
+   */
+  private static Iso<Object, Object> locating(final Iso<Object, Object> iso, final String property) {
+    return Iso.of(value -> ContainerCopy.located(value, iso::to, property), iso::from);
   }
 
   private record SlotMaps(

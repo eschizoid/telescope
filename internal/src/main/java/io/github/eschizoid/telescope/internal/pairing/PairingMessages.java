@@ -3851,6 +3851,14 @@ public final class PairingMessages {
     );
   }
 
+  /**
+   * Why a reference an edit sends by identifier is refused where the identifier names no entity:
+   * {@code no Customer with id 7}, which the refusal puts after where it was sent.
+   */
+  public static String referenceMissing(final String entity, final Object identifier) {
+    return "no " + entity + " with id " + identifier;
+  }
+
   /** A reference sent as a value carrying no identifier, which names no entity that exists. */
   public static String referenceSentWithoutIdentifier(
     final ReferenceShapes.Names names,
@@ -4088,6 +4096,21 @@ public final class PairingMessages {
       sent +
       ". Read it again and resend the edit."
     );
+  }
+
+  /**
+   * What a REST client is told of a write refused for breaking a unique constraint on {@code
+   * property} of {@code entity}, a class name: {@code number: another order has this number}.
+   */
+  public static String duplicateDetail(final String entity, final String property) {
+    return property + ": another " + words(entity) + " has this " + words(property);
+  }
+
+  /**
+   * {@code name}, a class or property name, as words: {@code OrderLine} reads {@code order line}.
+   */
+  private static String words(final String name) {
+    return name.replaceAll("(?<=[a-z0-9])(?=[A-Z])", " ").toLowerCase(Locale.ROOT);
   }
 
   /**

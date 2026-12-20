@@ -257,6 +257,70 @@ alone, also where another layer wrapped it, as persistence exception translation
 stale UPDATE at flush into, which is how a concurrent commit between the check and the flush surfaces, is answered as
 Spring answers any exception no handler takes, 500, unless the application maps it.
 
+## A refused value answers 422
+
+A row's function refuses a value it cannot accept by throwing core's `RefusedValueException`, naming the property of
+what it is handed, and an edit mapper with telescope-jpa refuses a reference sent by identifier that names no entity the
+same way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent
+the value: the property of the source holding it, and the position of an element in a list or the key of a value in a
+map. The starter answers it `422 Unprocessable Content`, with a `ProblemDetail` whose `detail` is the refusal's message
+and whose `field` property is that path:
+
+```java
+public BigDecimal price(LineDto line) {
+  return products
+    .bySku(line.sku())
+    .map(Product::getPrice)
+    .orElseThrow(() -> new RefusedValueException("sku", "no product with SKU " + line.sku()));
+}
+```
+
+```json
+{
+  "type": "about:blank",
+  "title": "Unprocessable Content",
+  "status": 422,
+  "detail": "lines[0].sku: no product with SKU BAG-99",
+  "field": "lines[0].sku"
+}
+```
+
+A path names each property by its Java name, as the request's class names it, not by the name Jackson writes where the
+two differ; an application that needs the JSON name maps the refusal itself. A set and an `Optional` add no position.
+
+## A duplicate answers 409
+
+A write that breaks a unique constraint is refused by the database at the flush, which is after the edit. The starter
+answers it `409 Conflict`, with a `ProblemDetail` whose `detail` names the property and whose `field` property is its
+name, where Hibernate reports which constraint failed and telescope-jpa read that constraint from Hibernate's mapping as
+one covering the columns of one property of one entity: a unique constraint or index a `@Table` declares, read from the
+mapping, or one the database named itself, as it names the constraint of a `@Column(unique = true)`, read from the
+database's catalog of unique indexes the first time a refusal names a constraint the mapping does not:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "number: another order has this number",
+  "field": "number"
+}
+```
+
+The property is the entity's, and names what the request sent where the edit mapper pairs the two by name; nothing
+checks that an edit wrote it. A constraint over several properties, a column two entities of one table map, a name
+another persistence unit gives another property, one Hibernate does not name, one another persistence provider reports,
+and every other refusal of a write, a foreign key or a column that may not be null among them, is answered as it was
+before, 500 unless the application maps it.
+
+Both answers apply at every endpoint of the application, not only to the ones whose bodies the starter maps: a
+`repository.save` of a duplicate in a plain controller, which answered 500 before, answers 409 too. They come from
+`TelescopeRefusals`, an exception resolver ordered, as `TelescopeStaleEdits` is, after the resolver that runs the
+application's `@ExceptionHandler` methods, so a handler the application declares for the exception or any class it
+extends, `DataIntegrityViolationException` for a duplicate among them, answers instead, whatever order its advice
+declares; declaring one is how an application keeps an answer of its own. Each is found also where another layer wrapped
+it, as Spring's exception translation wraps the duplicate.
+
 ## Mapped responses
 
 A controller can return what its service produced and let the starter write the response DTO. Replace `@GetMapping` with

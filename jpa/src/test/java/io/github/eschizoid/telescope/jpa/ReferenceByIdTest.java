@@ -40,10 +40,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Pins that an edit mapper writes a many-to-one its source sends by identifier as a reference to
- * the entity, made through the bound {@link EntityManager} with no query, on both paths: the
- * identifier sent under the association's name, a value carrying it, and the identifier renamed by
- * a row. Each write is counted through Hibernate's statistics: the reference loads nothing, and a
- * changed reference is one UPDATE of the foreign key.
+ * the entity, made through the bound {@link EntityManager}, on both paths: the identifier sent
+ * under the association's name, a value carrying it, and the identifier renamed by a row. Each
+ * write is counted through Hibernate's statistics: the reference loads nothing, one query checks
+ * the entity exists, and a changed reference is one UPDATE of the foreign key.
  */
 class ReferenceByIdTest {
 
@@ -136,7 +136,10 @@ class ReferenceByIdTest {
   }
 
   @Test
-  @DisplayName("a reference sent on patchInto is written as the managed proxy, with one UPDATE and nothing loaded")
+  @DisplayName(
+    "a reference sent on patchInto is written as the managed proxy, checked by one query, with one UPDATE and nothing" +
+      " loaded"
+  )
   void patchIntoWritesTheForeignKeyAlone() {
     for (final var shape : shapes()) {
       final var ids = seed();
@@ -153,7 +156,7 @@ class ReferenceByIdTest {
         };
       });
       final var name = shape.name();
-      assertEquals(1, written[0], name + ": the one statement is the UPDATE");
+      assertEquals(2, written[0], name + ": one query checks the product exists, and the other is the UPDATE");
       assertEquals(1, written[1], name + ": the entry is updated");
       assertEquals(0, written[2], name + ": no product is loaded");
       assertEquals(ids[1], productOf(ids[2]), name + ": the foreign key names the product sent");
@@ -315,7 +318,11 @@ class ReferenceByIdTest {
         assertEquals(0, shop.statistics().getEntityLoadCount(), path.getKey());
         return shop.statistics().getPrepareStatementCount();
       });
-      assertEquals(1, statements, path.getKey() + ": the one statement is the UPDATE");
+      assertEquals(
+        2,
+        statements,
+        path.getKey() + ": one query checks the warehouse exists, and the other is the UPDATE"
+      );
       final var warehouse = shop.inSession(session -> session.find(Stock.class, ids[1]).getWarehouse().getId());
       assertEquals(ids[0], warehouse, path.getKey());
     }

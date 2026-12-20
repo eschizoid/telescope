@@ -38,5 +38,7 @@ module io.github.eschizoid.telescope.benchmarks {
       io.github.eschizoid.telescope.benchmarks.IntoFieldWideSrcToIntoWideBridgeProvider,
       io.github.eschizoid.telescope.benchmarks.IntoListSrcToIntoListTgtBridgeProvider,
       io.github.eschizoid.telescope.benchmarks.PatchIntoChangesToPatchIntoEntityBridgeProvider,
-      io.github.eschizoid.telescope.benchmarks.MbOrderFormToMbOrderBridgeProvider;
+      io.github.eschizoid.telescope.benchmarks.MbOrderFormToMbOrderBridgeProvider,
+      io.github.eschizoid.telescope.benchmarks.EcbLineToEcbLineOutBridgeProvider,
+      io.github.eschizoid.telescope.benchmarks.EcbOrderToEcbOrderOutBridgeProvider;
 }

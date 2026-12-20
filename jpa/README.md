@@ -260,7 +260,8 @@ The generated bridge checks the version through the same `ContainerCopy.checkVer
 
 A REST body names another aggregate by its identifier: `{"product": 77}`, or `{"product": {"id": 77}}`. An edit mapper
 writes a `@ManyToOne`, or a `@OneToOne` that owns its association, sent that way as the entity the persistence context
-hands out for the identifier, through `EntityManager.getReference`, with no row and no query.
+hands out for the identifier, through `EntityManager.getReference`, with no row, and checks it names an entity before it
+writes anything.
 
 ```java
 @Entity
@@ -284,7 +285,7 @@ static final EditMapper<LineForm, OrderLine> LINE_FORM = edits(LineForm.class, O
 
 lines.patchInto(line, new LineChanges(77L, null)); // the injected bean
 // line.getProduct() is entityManager.getReference(Product.class, 77L), not loaded.
-// The flush issues one UPDATE of the line's product_id, and no SELECT of the product.
+// One query checks the product exists; the flush issues one UPDATE of the line's product_id.
 ```
 
 Most bodies name the identifier `productId`. A property pairs with the property of its name or through a row, so that
@@ -373,6 +374,25 @@ and for a value carrying the identifier adds `from ProductRef, whose other prope
 
 The generated bridge makes the reference the same way, through `ContainerCopy.resolve`, with the `EntityManager` it
 takes as a service. `ReferenceByIdTest` counts the statements on both paths.
+
+### A reference to an entity that does not exist is refused before anything is written
+
+`getReference` makes a reference without reading the entity, so an identifier that names nothing would surface only at
+the flush, as the foreign key the database refuses, after the edit has written into the entity it holds. An edit mapper
+checks the references an edit makes once it has converted what the edit sends and before it writes anything, as it
+checks a version: one query for each class of entity, selecting the identifiers sent for it, whatever their number, and
+none for an entity the persistence context holds loaded. An identifier that names no entity is refused with core's
+`RefusedValueException`, naming where the edit sent it:
+
+```java
+lines.patchInto(line, new LineChanges(9999L, null));
+// RefusedValueException: product: no Product with id 9999
+// getField() is "product"; a product sent by the third line of an order's lines is "lines[2].product".
+```
+
+Both starters answer it with `422 Unprocessable Content`. The identifiers of one class are looked up 500 to a query, so
+an edit sending more of them costs a query for each 500. An entity whose identifier has several properties is not
+checked.
 
 ## A new element points back at its owner
 

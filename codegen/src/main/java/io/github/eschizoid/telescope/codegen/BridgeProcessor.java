@@ -3277,6 +3277,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // keyed by SOURCE field name; the target side is looked up via the rename map.
     planningBridge = qualifiedBridge;
     planningEdit = cfg.edits() || editPairs.contains(thisPair);
+    final var locatesRefusals = planningEdit;
     planningPinned = cfg.backReferences().get(target.getQualifiedName().toString());
     final var fieldPlans = planFields(
       source,
@@ -3371,13 +3372,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // A primitive local is skipped: it cannot hold null, and `int == null` is not legal Java,
       // so emitting the gate there produces a generated file that does not compile.
       if (plan.userSuppliedBridge() && !sf.type().getKind().isPrimitive()) {
-        final var handed = paired.castInto(viaCasts.forwardCasts(), srcName, read);
-        return "(" + local + " == null ? null : " + applyForward(srcName, plan, handed) + ")";
+        final var located = located(srcName, plan, read, value ->
+          applyForward(srcName, plan, paired.castInto(viaCasts.forwardCasts(), srcName, value))
+        );
+        return "(" + local + " == null ? null : " + located + ")";
       }
       return paired.castInto(
         paired.forwardCasts(),
         targetName,
-        paired.checkedInto(paired.forwardChecks(), targetName, applyForward(srcName, plan, read))
+        paired.checkedInto(
+          paired.forwardChecks(),
+          targetName,
+          located(srcName, plan, read, value -> applyForward(srcName, plan, value))
+        )
       );
     };
     final Function<String, String> readForwardPlain = targetName -> {
@@ -4394,7 +4401,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         // Null in -> null out, matching the runtime structural Iso. Also lets a null container
         // element (subBridge.forward(null) in the container helpers) pass through as null.
         final var pathAccess = guarded ? pathOverloadAccess(source, pkg) : null;
-        emitDirection(out, forwardSuppression, pathAccess, "forward", sourceFq, targetFq, "s", forwardBody);
+        if (locatesRefusals) emitReferencingForward(
+          out,
+          forwardSuppression,
+          pathAccess,
+          sourceFq,
+          targetFq,
+          forwardBody
+        );
+        else emitDirection(out, forwardSuppression, pathAccess, "forward", sourceFq, targetFq, "s", forwardBody);
         // An edit mapper converts forward alone: its bridge's backward refuses, and it has no
         // patch
         // of the source; a bridge converting along an active path keeps the overload its path
@@ -8648,6 +8663,38 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return PairingMessages.heldPhrase(declared.toString(), held.toString());
   }
 
+  /**
+   * The forward conversion {@code convert} writes of {@code read}, the local holding source
+   * property {@code property}: at a pair an edit mapper writes, where the conversion is nested, a
+   * refusal of a value it throws is named by the property and the position of the element refused,
+   * through the same core method the runtime edit mapper names it with; the conversion itself
+   * elsewhere.
+   */
+  private String located(
+    final String property,
+    final FieldPlan plan,
+    final String read,
+    final Function<String, String> convert
+  ) {
+    // A reference to another entity is planned as a conversion of its own, and refuses an
+    // identifier naming no entity; a built-in conversion refuses nothing a client can be named for.
+    final var nested = switch (plan.kind()) {
+      case CONVERT -> plan.userSuppliedBridge() || referenceElements.containsKey(plan.subBridgeName());
+      case IDENTITY, PRIM_WRAPPER, COPY, ENUM -> plan.userSuppliedBridge();
+      default -> true;
+    };
+    if (!planningEdit || !nested) return convert.apply(read);
+    return (
+      "io.github.eschizoid.telescope.conversion.ContainerCopy.located(" +
+      read +
+      ", __v -> " +
+      convert.apply("__v") +
+      ", " +
+      literal(property) +
+      ")"
+    );
+  }
+
   private String applyForward(final String fieldName, final FieldPlan plan, final String readExpr) {
     // A container the inline copy constructor cannot build correctly routes to its self-contained
     // helper; see copiesThroughHelper.
@@ -8890,7 +8937,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       srcContainer,
       plan.kind(),
       identity ? null : subCall(sub, direction, element),
-      plan.kind() == FieldPlan.Kind.MAP_VALUES ? located : indexedComponent(srcContainer, located)
+      plan.kind() == FieldPlan.Kind.MAP_VALUES ? located : indexedComponent(srcContainer, located),
+      refusalPositions(direction)
     );
     out.println("    return out;");
     out.println("  }");
@@ -9531,14 +9579,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     out.println("    if (src == null) return null;");
     out.println(helperOutDeclaration(tgtContainer, FieldPlan.Kind.LIST, false, bridgePkg));
     final var component = indexedComponent(srcContainer, locatedComponent(subBridge));
-    if (component == null) {
+    final var refusals = refusalPositions(direction) && indexedComponent(srcContainer, "") != null;
+    if (component == null && !refusals) {
       out.println("    for (final var x : src) out.add(" + subCall(subBridge, direction, "x") + ");");
     } else {
       out.println("    var __index = 0;");
+      if (refusals) emitReferencesOpen(out, "    ");
       out.println("    for (final var x : src) {");
+      if (refusals) emitEntered(out, "      ", "__index");
       out.println("      try {");
       out.println("        out.add(" + subCall(subBridge, direction, "x") + ");");
-      emitLocatedCatch(out, "      ", component, "__index");
+      emitPositionCatches(out, "      ", component, "__index", refusals);
       out.println("      __index++;");
       out.println("    }");
     }
@@ -9584,6 +9635,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String component,
     final String position
   ) {
+    emitLocatedCatch(out, indent, component, position, true);
+  }
+
+  /**
+   * As {@link #emitLocatedCatch(PrintWriter, String, String, String)}, closing the catch where
+   * {@code close}.
+   */
+  private void emitLocatedCatch(
+    final PrintWriter out,
+    final String indent,
+    final String component,
+    final String position,
+    final boolean close
+  ) {
     elementsLocated = true;
     final var marker = "\u0000";
     final var written = PairingMessages.elementPosition(marker);
@@ -9601,7 +9666,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         literal(written.substring(at + marker.length())) +
         ");"
     );
-    out.println(indent + "}");
+    if (close) out.println(indent + "}");
   }
 
   /**
@@ -9659,7 +9724,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       srcContainer,
       FieldPlan.Kind.SET,
       subCall(subBridge, direction, "x"),
-      indexedComponent(srcContainer, locatedComponent(subBridge))
+      indexedComponent(srcContainer, locatedComponent(subBridge)),
+      refusalPositions(direction)
     );
     out.println("    return out;");
     out.println("  }");
@@ -9685,9 +9751,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror srcContainer,
     final FieldPlan.Kind kind,
     final String convert,
-    final String component
+    final String component,
+    final boolean positions
   ) {
     final var map = kind == FieldPlan.Kind.MAP_VALUES;
+    final var refusals = convert != null && positions && (map || indexedComponent(srcContainer, "") != null);
     final var guarded =
       (kind == FieldPlan.Kind.SET || map) &&
       keepsOrder(concreteImplFqn(tgtContainer, kind), kind) &&
@@ -9695,24 +9763,28 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (!guarded) {
       if (convert == null) {
         out.println(map ? "    out.putAll(src);" : "    out.addAll(src);");
-      } else if (component == null) {
+      } else if (component == null && !refusals) {
         out.println(
           map
             ? "    for (final var e : src.entrySet()) out.put(e.getKey(), " + convert + ");"
             : "    for (final var x : src) out.add(" + convert + ");"
         );
       } else if (map) {
+        if (refusals) emitReferencesOpen(out, "    ");
         out.println("    for (final var e : src.entrySet()) {");
+        if (refusals) emitEntered(out, "      ", "e.getKey()");
         out.println("      try {");
         out.println("        out.put(e.getKey(), " + convert + ");");
-        emitLocatedCatch(out, "      ", component, "e.getKey()");
+        emitPositionCatches(out, "      ", component, "e.getKey()", refusals);
         out.println("    }");
       } else {
         out.println("    var __index = 0;");
+        if (refusals) emitReferencesOpen(out, "    ");
         out.println("    for (final var x : src) {");
+        if (refusals) emitEntered(out, "      ", "__index");
         out.println("      try {");
         out.println("        out.add(" + convert + ");");
-        emitLocatedCatch(out, "      ", component, "__index");
+        emitPositionCatches(out, "      ", component, "__index", refusals);
         out.println("      __index++;");
         out.println("    }");
       }
@@ -9720,7 +9792,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var family = map ? OrderedNouns.MAP : OrderedNouns.SET;
     if (convert != null) {
-      emitOrderedInsert(out, tgtContainer, srcContainer, family, "    ", convert, component);
+      emitOrderedInsert(out, tgtContainer, srcContainer, family, "    ", convert, component, refusals);
       return;
     }
     // addAll and putAll keep a sorted container's linear build from a source sorted the same way.
@@ -9732,7 +9804,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     out.println(map ? "      out.putAll(src);" : "      out.addAll(src);");
     out.println("    } catch (final ClassCastException __unordered) {");
     out.println("      out.clear();");
-    emitOrderedInsert(out, tgtContainer, srcContainer, family, "      ", null, null);
+    emitOrderedInsert(out, tgtContainer, srcContainer, family, "      ", null, null, false);
     out.println("      throw new IllegalStateException(");
     out.println(
       "        " +
@@ -9795,14 +9867,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final OrderedNouns family,
     final String indent,
     final String convert,
-    final String component
+    final String component,
+    final boolean refusals
   ) {
     final var outRaw = binaryNameOf(tgtContainer);
     final var map = family == OrderedNouns.MAP;
-    final var located = convert != null && component != null;
+    final var located = convert != null && (component != null || refusals);
     final String ordered;
     if (map) {
       ordered = "__k";
+      if (refusals) emitReferencesOpen(out, indent);
       if (usedRaw(srcContainer)) {
         // A map used raw yields its entries as Object. Read through a view naming no types, which
         // a raw map is assignable to without a warning, they come back as entries.
@@ -9812,12 +9886,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         out.println(indent + "for (final var e : src.entrySet()) {");
       }
       out.println(indent + "  final var __k = e.getKey();");
+      if (refusals) emitEntered(out, indent + "  ", "__k");
       if (located) out.println(indent + "  try {");
       out.println(indent + "  final var __v = " + (convert == null ? "e.getValue()" : convert) + ";");
     } else {
       ordered = convert == null ? "x" : "__e";
       if (located) out.println(indent + "var __index = 0;");
+      if (refusals) emitReferencesOpen(out, indent);
       out.println(indent + "for (final var x : src) {");
+      if (refusals) emitEntered(out, indent + "  ", "__index");
       if (located) out.println(indent + "  try {");
       if (convert != null) out.println(indent + "  final var __e = " + convert + ";");
     }
@@ -9836,10 +9913,64 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     emitRefusalAdvice(out, family, indent + "      ", "__cast");
     out.println(indent + "  }");
     if (located) {
-      emitLocatedCatch(out, indent + "  ", component, map ? "__k" : "__index");
+      emitPositionCatches(out, indent + "  ", component, map ? "__k" : "__index", refusals);
       if (!map) out.println(indent + "  __index++;");
     }
     out.println(indent + "}");
+  }
+
+  /**
+   * Whether the element loops of a container helper in {@code direction} name the position of an
+   * element whose conversion refuses a value: the forward direction of a pair an edit mapper
+   * writes, as the runtime edit mapper names it.
+   */
+  private boolean refusalPositions(final String direction) {
+    return planningEdit && "forward".equals(direction);
+  }
+
+  /**
+   * Closes the {@code try} an element loop converts one element in: a value refused with {@code
+   * RefusedValueException} is thrown on at the element's {@code position} where {@code refusals}
+   * holds, and a value a built-in conversion refuses for {@code component} is named with it where
+   * that is not null.
+   */
+  private void emitPositionCatches(
+    final PrintWriter out,
+    final String indent,
+    final String component,
+    final String position,
+    final boolean refusals
+  ) {
+    if (refusals) {
+      out.println(
+        indent + "} catch (final io.github.eschizoid.telescope.conversion.RefusedValueException __refusedValue) {"
+      );
+      out.println(
+        indent +
+          "  throw io.github.eschizoid.telescope.conversion.ContainerCopy.refusedAt(__refusedValue, " +
+          position +
+          ");"
+      );
+    }
+    if (component != null) emitLocatedCatch(out, indent, component, position, !refusals);
+    if (refusals) {
+      out.println(indent + "} finally {");
+      out.println(indent + "  if (__made != null) __made.leave();");
+      out.println(indent + "}");
+    } else if (component == null) out.println(indent + "}");
+  }
+
+  /**
+   * Writes, before an element loop naming the position of a refused element, the references of the
+   * edit converting, which the loop enters each element's position in.
+   */
+  private static void emitReferencesOpen(final PrintWriter out, final String indent) {
+    out.println(indent + "final var __made = io.github.eschizoid.telescope.conversion.ContainerCopy.referencesOpen();");
+  }
+
+  /** Writes, before the {@code try} converting one element, its entry at {@code position}. */
+  private static void emitEntered(final PrintWriter out, final String indent, final String position) {
+    out.println(indent + "if (__made != null) __made.enter(" + position + ");");
   }
 
   /**
@@ -9915,7 +10046,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       srcContainer,
       FieldPlan.Kind.MAP_VALUES,
       subCall(subBridge, direction, "e.getValue()"),
-      locatedComponent(subBridge)
+      locatedComponent(subBridge),
+      refusalPositions(direction)
     );
     out.println("    return out;");
     out.println("  }");
@@ -11083,6 +11215,81 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** An empty active path, which starts a conversion of its own. */
   private static final String FRESH_PATH = "new java.util.IdentityHashMap<>()";
+
+  /**
+   * The {@code forward} of a pair an edit mapper writes: the conversion, {@code __forward}, run
+   * with the references to other entities it makes, its own and those of every bridge it calls,
+   * checked together before it answers, as {@code ContainerCopy.References} describes. A forward
+   * called while an outer one converts joins the outer one's references. A bridge on a cycle, whose
+   * {@code pathAccess} is not null, opens them in the overload carrying the active path, which
+   * every call reaches, as {@link #emitDirection} writes the rest of it.
+   */
+  private static void emitReferencingForward(
+    final PrintWriter out,
+    final String suppressRaw,
+    final String pathAccess,
+    final String inFq,
+    final String outFq,
+    final String body
+  ) {
+    final var path = pathAccess != null;
+    final var parameters = path ? "final " + inFq + " s, final " + PATH_TYPE + " __path" : "final " + inFq + " s";
+    final var arguments = path ? "s, __path" : "s";
+    if (path) {
+      out.println(
+        "  private static final Object __FORWARD_PATH = new io.github.eschizoid.telescope.PathKey(" +
+          inFq +
+          ".class, " +
+          outFq +
+          ".class);"
+      );
+      out.println();
+      out.print(suppressRaw);
+      out.println("  public static " + outFq + " forward(final " + inFq + " s) {");
+      out.println("    return s == null ? null : forward(s, " + FRESH_PATH + ");");
+      out.println("  }");
+      out.println();
+    }
+    final var copy = "io.github.eschizoid.telescope.conversion.ContainerCopy";
+    out.print(suppressRaw);
+    out.println("  " + (path ? pathAccess : "public ") + "static " + outFq + " forward(" + parameters + ") {");
+    out.println("    final var __made = " + copy + ".references();");
+    out.println("    if (__made == null) return __forward(" + arguments + ");");
+    out.println("    try {");
+    out.println("      final var __out = __forward(" + arguments + ");");
+    out.println("      if (__made.exist()) return __out;");
+    out.println("      throw __made.refusal();");
+    out.println("    } finally {");
+    out.println("      __made.close();");
+    out.println("    }");
+    out.println("  }");
+    out.println();
+    out.print(suppressRaw);
+    out.println("  private static " + outFq + " __forward(" + parameters + ") {");
+    out.println("    if (s == null) return null;");
+    if (!path) {
+      emitMethodBody(out, body);
+      out.println("  }");
+      out.println();
+      return;
+    }
+    out.println("    final var __active = __path.computeIfAbsent(__FORWARD_PATH, __k -> " + FRESH_PATH + ");");
+    out.println("    if (__active.putIfAbsent(s, Boolean.TRUE) != null) return null;");
+    out.println("    try {");
+    final var inner = new StringWriter();
+    try (var innerOut = new PrintWriter(inner)) {
+      emitMethodBody(innerOut, body);
+    }
+    inner
+      .toString()
+      .lines()
+      .forEach(line -> out.println("  " + line));
+    out.println("    } finally {");
+    out.println("      __active.remove(s);");
+    out.println("    }");
+    out.println("  }");
+    out.println();
+  }
 
   /**
    * One direction of a bridge, null in giving null out. {@code pathAccess} is {@code null} for a

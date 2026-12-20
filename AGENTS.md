@@ -126,19 +126,19 @@ module won't compile).
 Six exported packages (`module-info.java`): the root, `annotations`, `conversion`, `effects`, `introspection`,
 `mapping`. `runtime.instances` stays unexported (core-internal effect witnesses).
 
-| File / package               | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Telescope.java`             | the DSL — every entry point + every terminal op                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `DeepMap.java`               | the runtime deep-mapping engine — caches + composes an `Iso<X, Y>` per type pair, walks components recursively                                                                                                                                                                                                                                                                                                                                                                           |
-| `Merge.java`, `Sources.java` | multi-source `N → 1` merge (`Telescope.merge(Target.class, from(...), ...)`) with the class-keyed source bag                                                                                                                                                                                                                                                                                                                                                                             |
-| `Indexed.java`               | `(int index, A value)` record returned by `toListIndexed` etc.                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `Edit.java`                  | tiny public interface for `Telescope.all(over(...))` — static `over(path, fn)` factory, package-private `EditImpl`                                                                                                                                                                                                                                                                                                                                                                       |
-| `effects/`                   | `Either`, `Validated` — the sealed sum types backing `updateEither` / `updateValidated`                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `mapping/`                   | `Mapping` (the sealed row interface for `Telescope.map(to(...), via(...), auto())`) + its row impls (`SameTypedTo`, `TypedTransformTo`, `Via`, `Compute`, `Constant`, `Conditional`, `Drop`, `Extract`, …) and `NullHint`/`WriteHint`                                                                                                                                                                                                                                                    |
-| `conversion/`                | `Mapper` / `MapperBuilder` (forward/backward/patch), `Match` (sealed-root dispatch), `BridgeFn` / `BridgeProvider` / `BridgeRegistry` (codegen-bridge SPI, ADR-0011), `ContainerCopy` (the same-typed container copy and refill both paths call, with its `Policy` SPI and the `Links` tying a collection's elements to their owner) and `ProxyResolver` (the proxy-to-entity-class SPI), both `ServiceLoader`-registered and implemented by telescope-jpa, `From`/`To`, `MappingTraces` |
-| `introspection/`             | `explain()` / `trace()` support — `OpticNode`, `OpticReport`, `Trace`, `TraceLimits` (ADR-0013/0014), and `EndpointMapper`, the line both starters log at startup for each mapped body                                                                                                                                                                                                                                                                                                   |
-| `runtime/instances/`         | the `*K` effect witnesses (`CompletableFutureK`, `OptionalK`, `EitherK`, `ValidatedK`) — see Effectful update machinery                                                                                                                                                                                                                                                                                                                                                                  |
-| `annotations/`               | `@Focus` (records → navigator), `@BeanFocus` (POJOs), `@Bridge`/`@Bridges` (type-pair conversion), `@FromMap` (untyped ingestion), and `@UncheckedMapping` (a per-site verifier exemption). Per-field overrides are rows on a `@Bridge` mapper field, and `WriteStrategy` is an enum passed to `@Bridge`, not an annotation                                                                                                                                                              |
+| File / package               | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Telescope.java`             | the DSL — every entry point + every terminal op                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `DeepMap.java`               | the runtime deep-mapping engine — caches + composes an `Iso<X, Y>` per type pair, walks components recursively                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `Merge.java`, `Sources.java` | multi-source `N → 1` merge (`Telescope.merge(Target.class, from(...), ...)`) with the class-keyed source bag                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `Indexed.java`               | `(int index, A value)` record returned by `toListIndexed` etc.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `Edit.java`                  | tiny public interface for `Telescope.all(over(...))` — static `over(path, fn)` factory, package-private `EditImpl`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `effects/`                   | `Either`, `Validated` — the sealed sum types backing `updateEither` / `updateValidated`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `mapping/`                   | `Mapping` (the sealed row interface for `Telescope.map(to(...), via(...), auto())`) + its row impls (`SameTypedTo`, `TypedTransformTo`, `Via`, `Compute`, `Constant`, `Conditional`, `Drop`, `Extract`, …) and `NullHint`/`WriteHint`                                                                                                                                                                                                                                                                                                                                                   |
+| `conversion/`                | `Mapper` / `MapperBuilder` (forward/backward/patch), `Match` (sealed-root dispatch), `BridgeFn` / `BridgeProvider` / `BridgeRegistry` (codegen-bridge SPI, ADR-0011), `ContainerCopy` (the same-typed container copy and refill both paths call, with its `Policy` SPI and the `Links` tying a collection's elements to their owner) and `ProxyResolver` (the proxy-to-entity-class SPI), both `ServiceLoader`-registered and implemented by telescope-jpa, `From`/`To`, `MappingTraces`, and `RefusedValueException`, the refusal of a value an edit sends, named by where it was sent |
+| `introspection/`             | `explain()` / `trace()` support — `OpticNode`, `OpticReport`, `Trace`, `TraceLimits` (ADR-0013/0014), and `EndpointMapper`, the line both starters log at startup for each mapped body                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `runtime/instances/`         | the `*K` effect witnesses (`CompletableFutureK`, `OptionalK`, `EitherK`, `ValidatedK`) — see Effectful update machinery                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `annotations/`               | `@Focus` (records → navigator), `@BeanFocus` (POJOs), `@Bridge`/`@Bridges` (type-pair conversion), `@FromMap` (untyped ingestion), and `@UncheckedMapping` (a per-site verifier exemption). Per-field overrides are rows on a `@Bridge` mapper field, and `WriteStrategy` is an enum passed to `@Bridge`, not an annotation                                                                                                                                                                                                                                                             |
 
 `Telescope.java` is the single point where the DSL is exposed. It wraps a `Traversal<S, A>` from the internal lattice
 **plus a `Function<S, S> chain`** (defaults to identity) that accumulates multi-edit work. The vocabulary below is the
@@ -350,6 +350,14 @@ from "compile-checked" to "runtime-checked" is a regression.
   `writeConverted` / `checkConverted` statics it calls, and its `BridgeFn` answers it from `targetWrite`. On the runtime
   path the same conversion is `Mapper.intoElements()`, final, of the element pair's mapper, or of the mapper an edit
   mapper a `via` row names runs.
+- `ContainerCopy.located`, which a generated edit bridge's `forward` converts each nested property through, and
+  `ContainerCopy.refusedAt`, which the element loop of its container helpers calls, so a `RefusedValueException` names
+  the source property and the element's position as it travels out, with nothing converted again, as the runtime edit
+  mapper names it. `ContainerCopy.references()` opens the references of one edit, which a generated edit bridge's
+  `forward` opens around `__forward`, its conversion (in the overload carrying the active path, on a cycle), checks with
+  `exist()` and refuses from with `refusal()`; while it is open, `located` and each element loop, which reaches it
+  through `ContainerCopy.referencesOpen()` and `enter` / `leave`, record where the conversion is, so each reference is
+  recorded with where it was sent and nothing is converted again.
 - `ContainerCopy.checkVersion`, which a generated edit bridge's `into`, `editPatchInto`, `editPatch` and
   `checkConverted` call first among their checks, for each version the source sends, as the runtime mapper does; it asks
   the container policy's `staleVersion` for the refusal, naming the entity by `Policy.identifier`.
@@ -543,15 +551,25 @@ Elements converted by a hand-written class or method pair have no element writer
 getter, which a write sets on every element the owner holds where no adder sets it, and clears on an element it takes
 out where the owner has no remover. `Policy.reference` answers, through `References`, a `@ManyToOne` or a `@OneToOne`
 naming no `mappedBy` that cascades no persist, which an edit mapper writes as the entity its source names by identifier,
-made by `Policy.resolve` through `EntityManager.getReference` with no query; the `EntityManager` is a service the mapper
-needs, bound as ADR-0027 binds every service, and `Policy.manages` refuses one whose unit's metamodel lacks a referenced
-entity when it is bound. A back-reference sent by identifier, a primitive identifier and a source naming no entity are
-refused by name. `Policy.version` answers a `@Version`, which an edit compares with the version its source sends before
-anything is written, and `Policy.staleVersion` refuses a mismatch with a `StaleEditException` naming the entity by the
-identifier `Policy.identifier` reads. A write that changes a `mappedBy` collection of a versioned entity, its members or
-an element written in place, has the owner incremented once (`InverseVersions`), at the end of the next flush, through
+made by `Policy.resolve` through `EntityManager.getReference`; the `EntityManager` is a service the mapper needs, bound
+as ADR-0027 binds every service, and `Policy.manages` refuses one whose unit's metamodel lacks a referenced entity when
+it is bound. The references one edit makes are checked together once it has converted its source and before it writes
+anything (`ContainerCopy.References`): `Policy.missing` is asked once for each class of entity, which `References`
+answers with one query selecting the identifiers whose entity the persistence context has not loaded, and an identifier
+naming none is refused with core's `RefusedValueException` from where it was sent, by converting the source again. A
+back-reference sent by identifier, a primitive identifier and a source naming no entity are refused by name.
+`Policy.version` answers a `@Version`, which an edit compares with the version its source sends before anything is
+written, and `Policy.staleVersion` refuses a mismatch with a `StaleEditException` naming the entity by the identifier
+`Policy.identifier` reads. A write that changes a `mappedBy` collection of a versioned entity, its members or an element
+written in place, has the owner incremented once (`InverseVersions`), at the end of the next flush, through
 `LockModeType.PESSIMISTIC_FORCE_INCREMENT` on the Hibernate session holding the collection, since the provider
-increments it only for a collection the owner maps; `HibernateVersions` is the module's one class linking Hibernate,
+increments it only for a collection the owner maps. `HibernateConstraints`, a Hibernate `Integrator` registered in
+`META-INF/services`, reads from the mapping each session factory is built from the unique constraints and unique indexes
+covering the columns of one property of one entity, and, the first time a refusal names one the mapping does not, the
+same from the database's catalog of unique indexes, which holds the names the database gives a `@Column(unique = true)`;
+`Policy.unique` answers a refused write Hibernate names such a constraint for with that property. What it reads is kept
+for each session factory from `integrate` until `disintegrate`, so a restart that builds a new factory over new entity
+classes lets the old ones go. `HibernateVersions` and `HibernateConstraints` are the module's classes linking Hibernate,
 loaded only where it is present. Because both paths copy and write through `ContainerCopy`, the runtime mapper and every
 generated bridge take the policy alike. Three test tasks run in `check`: `test`, `imageTest` (the `imagecode` property
 set, so the proxy accessors run as `MhAccessors` closures), and `testWithoutTheModule`, which runs
@@ -676,17 +694,32 @@ from Quarkus's `@Any Instance<Mapper<?, ?>>`. Exposes the registry as `@Bean @Co
 `telescope.default-write-strategy` is read through `WriteStrategyConverter`, a `@ConfigurationPropertiesBinding`
 converter that refuses `ADDERS` at startup with the reason.
 
-**Stale edits, both starters.** A `StaleEditException` reaching the REST layer answers `409 Conflict` with an
-`application/problem+json` body whose `detail` is its message; no other exception is mapped, so neither starter changes
-how an application answers an exception it raises itself, a provider's `OptimisticLockException` at flush included.
-Spring registers `TelescopeStaleEdits`, an `ExceptionHandlerExceptionResolver` ordered after the one that runs every
-`@ExceptionHandler` method, from `TelescopeWebMvcAutoConfiguration` where the persistence API is on the class path, so
-an application's handler for the exception or any supertype answers instead, whatever order its advice declares. Quarkus
-REST takes the mapper of the closest exception type whatever its priority, so the deployment registers
-`TelescopeStaleEditMapper` only where the application's index declares no concrete `ExceptionMapper`, and no
-`@ServerExceptionMapper` outside a resource class, for the exception or a supertype (`StaleEditMappers`). The Spring
-tests of it run in the starter's `testWithJpa` suite, since the main suite holds telescope-jpa's providers inactive by
-running without the persistence API.
+**Refusals, both starters.** Three refusals reaching the REST layer answer with an `application/problem+json` body whose
+`detail` is the refusal and whose typed properties carry what it names, at every endpoint of the application, mapped or
+not. Spring finds each among the causes of any exception reaching the REST layer; Quarkus finds one only among the
+causes of a `RefusedValueException` or a `PersistenceException`, so a refusal the application wraps in an exception of
+another kind, an `IllegalStateException` say, answers 500 on Quarkus. A `StaleEditException` answers `409 Conflict` with
+`heldVersion` and `sentVersion`. Core's `RefusedValueException`, which a row's function throws and telescope-jpa refuses
+a reference naming no entity with, answers `422 Unprocessable Content` with `field`, the path where the request sent the
+value, which each level of an edit adds to as the refusal travels out (`ContainerCopy.located` for a property and
+`ContainerCopy.refusedAt` for an element, called alike by the runtime edit mapper and every generated edit bridge). A
+write Hibernate refuses for breaking a unique constraint `Policy.unique` places on one property answers `409 Conflict`
+with `field`, also where the application's own code wrote it, such as a plain `repository.save`, which answered 500
+without telescope; every other refused write, a provider's `OptimisticLockException` at flush included, is answered as
+it was before. An application's own handler for any of these exceptions, or a class one extends, answers instead, which
+is how an application opts out. Spring registers `TelescopeStaleEdits`, where the persistence API is on the class path,
+and `TelescopeRefusals`, both `ExceptionHandlerExceptionResolver`s ordered after the one that runs every
+`@ExceptionHandler` method, from `TelescopeWebMvcAutoConfiguration`, so a handler for the exception or any supertype
+answers instead, whatever order its advice declares. Quarkus REST takes the mapper of the closest exception type
+whatever its priority, so the deployment registers `TelescopeStaleEditMapper` for `StaleEditException`, and
+`TelescopeRefusalMapper` for `RefusedValueException` and for the persistence API's `PersistenceException`, which
+Hibernate's refusal reaches a resource wrapped in, at a flush and at a commit alike, each only where the application's
+index declares no concrete `ExceptionMapper`, and no `@ServerExceptionMapper` outside a resource class, for that
+exception or a supertype (`StaleEditMappers`). It answers a subclass of the refusal the application maps itself, which
+an edit carries as the cause of the refusal it throws, through the application's mapper, found through `Providers`, and
+throws on anything it cannot place, as Quarkus REST throws on an exception no mapper takes, so that exception is
+answered as before. The Spring tests of the stale edit run in the starter's `testWithJpa` suite, since the main suite
+holds telescope-jpa's providers inactive by running without the persistence API.
 
 **Field beans, both starters (ADR-0027).** For every `@Bridge` field, a `Telescope.merge` field included, each starter
 registers one singleton bean of the field's declared generic type. The fields come from `BridgeRegistry.fields`, the
@@ -830,26 +863,27 @@ Allocation (`-Pjmh.profilers=gc`) is deterministic and does not have this proble
 
 ### What each class covers
 
-| Benchmark                                                        | Covers                                                                             |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `MapStructComparisonBenchmark`                                   | codegen and runtime against MapStruct at flat / nested / deep tiers                |
-| `TelescopeBenchmark`                                             | record and bean field updates, mapper reads, hand-rolled baselines                 |
-| `ReadFoldBenchmark`                                              | multi-focus read terminals, and the `read` / `find` head-grab against a loop floor |
-| `ContainerAllocationBenchmark`                                   | mapper container conversion across cardinality                                     |
-| `SameTypedContainerBenchmark`                                    | same-typed List, Set and Map copies by mapper and bridge, against two controls     |
-| `CycleGuardBenchmark`                                            | a self-referencing type by bridge and mapper, chain and ring, against a plain copy |
-| `ContainerWriteBenchmark`                                        | `.each()` / `.eachValue()` rebuilds across cardinality                             |
-| `IntoBenchmark`                                                  | `Mapper.into` runtime and generated, against `forward` and a setter sequence       |
-| `LmfBenchmark`                                                   | the dispatch substrate: LMF vs reflection vs hand-rolled                           |
-| `EffectfulTraversalBenchmark`                                    | `updateOptional` and `updateValidated` against a pure update                       |
-| `MergeBenchmark`, `FromMapBenchmark`, `MultiEditBenchmark`       | the positional-bind and fusion engines                                             |
-| `MapperConstructionBenchmark`                                    | what building a mapper costs, separate from using one                              |
-| `FieldByNameBenchmark`, `HolderDispatchBenchmark`                | the string-keyed escape hatch, and the codegen-holder probe                        |
-| `MatchDispatchBenchmark`                                         | sealed-root dispatch                                                               |
-| `ContainerLoopSpikeBenchmark`, `MethodHandleChainSpikeBenchmark` | spikes kept for the record; not gates                                              |
-| `NavigatorFluencyBenchmark`                                      | navigating a generated navigator, per call                                         |
-| `RawContainerBenchmark`                                          | the default implementation a raw-container helper allocates                        |
-| `ObservationBenchmark`                                           | `observe` on a path, against the same path unobserved                              |
+| Benchmark                                                        | Covers                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `MapStructComparisonBenchmark`                                   | codegen and runtime against MapStruct at flat / nested / deep tiers                 |
+| `TelescopeBenchmark`                                             | record and bean field updates, mapper reads, hand-rolled baselines                  |
+| `ReadFoldBenchmark`                                              | multi-focus read terminals, and the `read` / `find` head-grab against a loop floor  |
+| `ContainerAllocationBenchmark`                                   | mapper container conversion across cardinality                                      |
+| `SameTypedContainerBenchmark`                                    | same-typed List, Set and Map copies by mapper and bridge, against two controls      |
+| `CycleGuardBenchmark`                                            | a self-referencing type by bridge and mapper, chain and ring, against a plain copy  |
+| `ContainerWriteBenchmark`                                        | `.each()` / `.eachValue()` rebuilds across cardinality                              |
+| `IntoBenchmark`                                                  | `Mapper.into` runtime and generated, against `forward` and a setter sequence        |
+| `EditCollectionBenchmark`                                        | an edit mapper's `forward` over a list, runtime and generated, against two controls |
+| `LmfBenchmark`                                                   | the dispatch substrate: LMF vs reflection vs hand-rolled                            |
+| `EffectfulTraversalBenchmark`                                    | `updateOptional` and `updateValidated` against a pure update                        |
+| `MergeBenchmark`, `FromMapBenchmark`, `MultiEditBenchmark`       | the positional-bind and fusion engines                                              |
+| `MapperConstructionBenchmark`                                    | what building a mapper costs, separate from using one                               |
+| `FieldByNameBenchmark`, `HolderDispatchBenchmark`                | the string-keyed escape hatch, and the codegen-holder probe                         |
+| `MatchDispatchBenchmark`                                         | sealed-root dispatch                                                                |
+| `ContainerLoopSpikeBenchmark`, `MethodHandleChainSpikeBenchmark` | spikes kept for the record; not gates                                               |
+| `NavigatorFluencyBenchmark`                                      | navigating a generated navigator, per call                                          |
+| `RawContainerBenchmark`                                          | the default implementation a raw-container helper allocates                         |
+| `ObservationBenchmark`                                           | `observe` on a path, against the same path unobserved                               |
 
 The table lists what exists on `main`. A benchmark added by an open PR is not here until it lands.
 
@@ -1030,16 +1064,19 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     mappers it is given and which the Spring Boot starter installs; a streaming `JsonBinder` over `jackson-core`; and
     `@FromJson`, whose processor in telescope-codegen writes a reflection-free binder that reads through the runtime
     binder's own `JsonReads`. Amended: the Quarkus extension installs the module on Quarkus 4, which ships Jackson 3.
-17. **0017 — `telescope-jpa`.** (Accepted, amended 2026-11-12, 2026-11-19, 2026-11-26 and 2026-12-04; decisions 1, 3 and
-    4 shipped.) Persistence-aware container copies through a `ContainerCopy` SPI (an unloaded lazy collection is shared,
-    not loaded), proxy unwrapping moved out of core into a `ProxyResolver`, and starters that carry the module, inactive
-    without `jakarta.persistence`, all against the Jakarta Persistence API. The first amendment drops decision 2
-    (leaving an unloaded held collection alone on `into`) and keeps `patch` pure: in-place updates are `into`'s alone.
-    The second merges a managed collection by `@Id` on `into` and `patchInto`, on both paths, wherever the elements
-    convert through a conversion that can write in place. The third answers `mappedBy` as the back-reference through
-    `Policy.backReference`, taken by a generated bridge only where the runtime takes it, and clears it on an element a
-    write takes out. The fourth increments the owner's version once when a write changes a `mappedBy` collection, at the
-    end of the next flush. The `share(src, tgt)` row is not built.
+17. **0017 — `telescope-jpa`.** (Accepted, amended 2026-11-12, 2026-11-19, 2026-11-26, 2026-12-04 and 2026-12-18;
+    decisions 1, 3 and 4 shipped.) Persistence-aware container copies through a `ContainerCopy` SPI (an unloaded lazy
+    collection is shared, not loaded), proxy unwrapping moved out of core into a `ProxyResolver`, and starters that
+    carry the module, inactive without `jakarta.persistence`, all against the Jakarta Persistence API. The first
+    amendment drops decision 2 (leaving an unloaded held collection alone on `into`) and keeps `patch` pure: in-place
+    updates are `into`'s alone. The second merges a managed collection by `@Id` on `into` and `patchInto`, on both
+    paths, wherever the elements convert through a conversion that can write in place. The third answers `mappedBy` as
+    the back-reference through `Policy.backReference`, taken by a generated bridge only where the runtime takes it, and
+    clears it on an element a write takes out. The fourth increments the owner's version once when a write changes a
+    `mappedBy` collection, at the end of the next flush. The fifth checks the references an edit makes before it writes,
+    one query for each class of entity, refusing one that names nothing with `RefusedValueException`, and places a
+    unique violation Hibernate names on the one property its mapping gives the constraint. The `share(src, tgt)` row is
+    not built.
 18. **0018 — Generated mapper parity with MapStruct.** (Accepted, shipped.) Closes the gaps on the `@Bridge` path in
     order: cycle guard, enum to enum, conversion on a renamed field, values computed from the source, nested paths,
     update in place. Each step is decided in the shared spec and held to both paths by `CrossPathCorpusTest`.
@@ -1096,9 +1133,11 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     `before` and `after` rows apply in its one direction. `Mapper.patchInto` is removed. Amended: with telescope-jpa a
     generated identifier and a version need no row, and no edit writes them into a held entity; and a `@ManyToOne` or
     owning `@OneToOne` sent by identifier, by its own name, as a value carrying the `@Id` or through a `to` row, is
-    written as `EntityManager.getReference`, the `EntityManager` a service the mapper needs, with no row and no query;
-    and a version the source sends is compared with the held entity's before anything is written, a stale one refused
-    with `StaleEditException`, which both starters answer with 409.
+    written as `EntityManager.getReference`, the `EntityManager` a service the mapper needs, with no row, every
+    reference of an edit checked before it writes; and a version the source sends is compared with the held entity's
+    before anything is written, a stale one refused with `StaleEditException`, which both starters answer with 409; and
+    a value a row's function refuses with core's `RefusedValueException` names where the edit sent it, `lines[0].sku`,
+    which both starters answer with 422.
 27. **0027 — Rows that call an injected service.** (Accepted, shipped; amended 2026-12-04.) `service(Catalog::price)`
     marks a row's function as a call on a service bean, the class the function takes first:
     `compute(OrderLine::getUnitPrice, service(Catalog::price))`, also for `compute`'s supplier, `when`'s predicate,

@@ -21,6 +21,8 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.PersistenceUnitUtil;
 import jakarta.persistence.metamodel.Metamodel;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -24394,6 +24396,27 @@ class CrossPathCorpusTest {
     }
 
     /**
+     * The factory of every entity manager here, whose persistence unit reports each entity it hands
+     * out loaded, as each is an instance, so the check of the references an edit makes asks
+     * nothing.
+     */
+    private static final EntityManagerFactory LOADED = (EntityManagerFactory) Proxy.newProxyInstance(
+      EntityManagerFactory.class.getClassLoader(),
+      new Class<?>[] { EntityManagerFactory.class },
+      (proxy, method, args) -> {
+        if (method.getName().equals("getPersistenceUnitUtil")) return Proxy.newProxyInstance(
+          PersistenceUnitUtil.class.getClassLoader(),
+          new Class<?>[] { PersistenceUnitUtil.class },
+          (util, asked, entity) -> {
+            if (asked.getName().equals("isLoaded") && entity.length == 1) return true;
+            throw new UnsupportedOperationException(asked.getName());
+          }
+        );
+        throw new UnsupportedOperationException(method.getName());
+      }
+    );
+
+    /**
      * An entity manager whose {@code getReference} builds an instance of the class asked for
      * holding the identifier asked for, as a provider's proxy does, and records each call in {@code
      * calls}.
@@ -24435,6 +24458,7 @@ class CrossPathCorpusTest {
             return entity;
           }
           if (method.getName().equals("getMetamodel")) return metamodel;
+          if (method.getName().equals("getEntityManagerFactory")) return LOADED;
           if (method.getName().equals("toString")) return "EntityManager";
           if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
           if (method.getName().equals("equals")) return proxy == args[0];

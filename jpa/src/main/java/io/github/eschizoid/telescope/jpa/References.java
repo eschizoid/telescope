@@ -21,6 +21,7 @@ import java.lang.reflect.TypeVariable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -63,6 +64,37 @@ final class References {
   static Object resolve(final Object resolver, final Class<?> entity, final Object identifier) {
     return ((EntityManager) resolver).getReference(entity, identifier);
   }
+
+  /**
+   * The identifiers among those of {@code references} that name no entity of class {@code entity}
+   * through {@code resolver}, an {@link EntityManager}: an identifier whose reference the
+   * persistence context holds loaded names one, and the rest are looked up together in one query
+   * selecting their identifiers, one query for each {@value #CHUNK} of them, which keeps the list a
+   * query binds within what every database takes. An entity whose identifier has several properties
+   * is not looked up, and none of its identifiers is answered.
+   */
+  static Set<Object> missing(final Object resolver, final Class<?> entity, final Map<Object, Object> references) {
+    final var manager = (EntityManager) resolver;
+    final var loaded = manager.getEntityManagerFactory().getPersistenceUnitUtil();
+    final var unknown = new ArrayList<Object>(references.size());
+    for (final var reference : references.entrySet()) {
+      if (!loaded.isLoaded(reference.getValue())) unknown.add(reference.getKey());
+    }
+    if (unknown.isEmpty()) return Set.of();
+    final var type = manager.getMetamodel().entity(entity);
+    if (!type.hasSingleIdAttribute()) return Set.of();
+    final var id = type.getId(type.getIdType().getJavaType()).getName();
+    final var query = "select e." + id + " from " + type.getName() + " e where e." + id + " in :ids";
+    final var absent = new LinkedHashSet<Object>(unknown);
+    for (var from = 0; from < unknown.size(); from += CHUNK) {
+      final var ids = unknown.subList(from, Math.min(from + CHUNK, unknown.size()));
+      manager.createQuery(query, Object.class).setParameter("ids", ids).getResultList().forEach(absent::remove);
+    }
+    return absent;
+  }
+
+  /** The most identifiers one query looks up. */
+  private static final int CHUNK = 500;
 
   /**
    * Whether the persistence unit of {@code resolver}, an {@link EntityManager}, manages {@code

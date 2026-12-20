@@ -2,7 +2,9 @@ package io.github.eschizoid.telescope.jpa;
 
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.internal.Beans;
+import java.util.Map;
 import java.util.ServiceLoader;
+import java.util.Set;
 
 /**
  * The container policy this module registers. A same-typed container the persistence provider
@@ -38,6 +40,9 @@ import java.util.ServiceLoader;
  * <p>Public only because {@link ServiceLoader} instantiates it; not called directly.
  */
 public final class LoadedContainers implements ContainerCopy.Policy {
+
+  /** Whether Hibernate, whose mapping {@link HibernateConstraints} reads, is on the class path. */
+  private static final boolean HIBERNATE = LoadStates.present("org.hibernate.exception.ConstraintViolationException");
 
   /** Called by {@link ServiceLoader}. */
   public LoadedContainers() {}
@@ -103,6 +108,16 @@ public final class LoadedContainers implements ContainerCopy.Policy {
   @Override
   public Object resolve(final Object resolver, final Class<?> entity, final Object identifier) {
     return References.resolve(resolver, entity, identifier);
+  }
+
+  @Override
+  public Set<Object> missing(final Object resolver, final Class<?> entity, final Map<Object, Object> references) {
+    return References.missing(resolver, entity, references);
+  }
+
+  @Override
+  public ContainerCopy.Unique unique(final Throwable failure) {
+    return HIBERNATE ? HibernateConstraints.of(failure) : null;
   }
 
   @Override

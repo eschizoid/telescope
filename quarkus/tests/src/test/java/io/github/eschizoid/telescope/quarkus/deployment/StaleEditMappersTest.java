@@ -56,6 +56,8 @@ class StaleEditMappersTest {
 
   public static class PersistenceMapper extends Base<PersistenceException> {}
 
+  public static class RuntimeMapper extends Base<RuntimeException> {}
+
   public static class Unbound<E extends Throwable> extends Base<E> {}
 
   public interface Mapping<E extends Throwable> extends ExceptionMapper<E> {}
@@ -116,7 +118,7 @@ class StaleEditMappersTest {
   }
 
   private static boolean declared(final Class<?>... classes) throws IOException {
-    return StaleEditMappers.declared(Index.of(classes));
+    return StaleEditMappers.declared(Index.of(classes), StaleEditMappers.COVERING);
   }
 
   @Test
@@ -149,5 +151,19 @@ class StaleEditMappersTest {
     assertTrue(declared(Base.class, Unbound.class), "a type variable no subclass binds");
     assertTrue(declared(Mapping.class, ThroughAnInterface.class), "an interface extending ExceptionMapper");
     assertTrue(declared(Raw.class), "a raw ExceptionMapper");
+  }
+
+  @Test
+  @DisplayName(
+    "a mapper of any runtime exception keeps both answers out, and a mapper of a persistence failure keeps the answer" +
+      " to a duplicate out alone"
+  )
+  void eachAnswerIsKeptOutByItsOwnExceptions() throws IOException {
+    final var runtime = Index.of(RuntimeMapper.class, Base.class);
+    assertTrue(StaleEditMappers.declared(runtime, StaleEditMappers.PERSISTENCE));
+    assertTrue(StaleEditMappers.declared(runtime, StaleEditMappers.REFUSED_VALUE));
+    final var persistence = Index.of(PersistenceMapper.class, Base.class);
+    assertTrue(StaleEditMappers.declared(persistence, StaleEditMappers.PERSISTENCE));
+    assertFalse(StaleEditMappers.declared(persistence, StaleEditMappers.REFUSED_VALUE));
   }
 }
