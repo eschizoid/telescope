@@ -50,7 +50,7 @@ tasks.withType<Javadoc>().configureEach {
     }
 }
 
-val springBootVersion = "4.2.0"
+val springBootVersion = "4.2.1"
 val springdocVersion = "3.3.0"
 
 dependencies {
