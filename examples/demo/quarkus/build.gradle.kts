@@ -20,7 +20,7 @@ repositories {
 }
 
 dependencies {
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.2"))
+    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.2.1"))
     // The extension comes before every other dependency that reaches a telescope project, and in the
     // variant that carries telescope-jackson, so dev mode loads them all beside the extension; the
     // variant's declaration in the extension's build file says why.
