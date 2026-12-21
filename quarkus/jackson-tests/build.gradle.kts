@@ -21,7 +21,7 @@ java {
 }
 
 dependencies {
-    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.2"))
+    implementation(enforcedPlatform("io.quarkus.platform:quarkus-bom:4.0.2.1"))
     // The extension in the variant that carries telescope-jackson, ahead of every other dependency, so
     // the applications load telescope-jackson beside the extension; the variant's declaration in the
     // extension's build file says why.
