@@ -188,12 +188,21 @@ public sealed interface Mapping<A, B>
    * <pre>{@code
    * to(UserEntity::createdAt, UserDto::createdAtIso, Instant::toString, Instant::parse)
    * }</pre>
+   *
+   * <p>Java types the row by what both functions take and give, so it accepts a {@code backward}
+   * giving a class other than the source property's. A {@code backward} written as a method
+   * reference to a method of fixed arity that declares it returns a primitive or a class with no
+   * type variable, no value of which the property's class can be, such as a {@code Long} for an
+   * {@code int}, is refused by name: in a {@code @Bridge} mapper at compile time, and otherwise
+   * when the mapper is built, or inside a native image when the value is written. A mapper that
+   * never calls {@code backward}, such as one {@link Telescope#mapperForward} builds, accepts the
+   * row.
    */
   static <A, B, X, Y> Mapping<A, B> to(
     final Accessor<A, X> src,
     final Accessor<B, Y> tgt,
-    final Function<? super X, ? extends Y> forward,
-    final Function<? super Y, ? extends X> backward
+    final Converter<? super X, ? extends Y> forward,
+    final Converter<? super Y, ? extends X> backward
   ) {
     return new TypedTransformTo<>(src, tgt, forward, backward);
   }
@@ -241,7 +250,7 @@ public sealed interface Mapping<A, B>
 
   /**
    * Forward-only typed-transform correspondence: same shape as {@link #to(Accessor, Accessor,
-   * Function, Function)} but carries ONLY a forward function — there is no backward field. The
+   * Converter, Converter)} but carries ONLY a forward function — there is no backward field. The
    * factory boundary closes the partial-Iso gap: {@link Telescope#mapper(Class, Class, MapStep...)
    * Telescope.mapper(...)} refuses to build a bidirectional {@link Mapper} when a {@code toOneWay}
    * row is present and tells the caller to use {@link Telescope#mapperForward
@@ -259,7 +268,7 @@ public sealed interface Mapping<A, B>
    * static-imported alongside each other.
    *
    * <p>For the bidirectional variant, supply the inverse explicitly via {@link #to(Accessor,
-   * Accessor, Function, Function)}.
+   * Accessor, Converter, Converter)}.
    */
   static <A, B, X, Y> Mapping<A, B> toOneWay(
     final Accessor<A, X> src,
@@ -345,6 +354,18 @@ public sealed interface Mapping<A, B>
    */
   @FunctionalInterface
   interface WithService<S, A, X> extends BiFunction<S, A, X>, Serializable {}
+
+  /**
+   * A function a two-way {@link #to(Accessor, Accessor, Converter, Converter) to} row converts one
+   * way through, written as a method reference or a lambda: {@code Instant::toString}, {@code
+   * Instant::parse}. It is {@code Serializable} so that building the mapper can read the class a
+   * method reference gives and refuse one the property it writes does not hold.
+   *
+   * @param <A> the value taken
+   * @param <B> the value given
+   */
+  @FunctionalInterface
+  interface Converter<A, B> extends Function<A, B>, Serializable {}
 
   /**
    * A function of a service alone, written as a method reference: {@code Clock::instant}.
@@ -556,7 +577,7 @@ public sealed interface Mapping<A, B>
    * IllegalArgumentException} naming the missing constants so the user sees a clear diff at
    * mapper-build time instead of an {@link IllegalArgumentException} at the first call site that
    * hits the unmatched constant. If your enums genuinely differ in cardinality, use {@link
-   * #to(Accessor, Accessor, Function, Function)} with explicit lambdas that handle the mismatch
+   * #to(Accessor, Accessor, Converter, Converter)} with explicit lambdas that handle the mismatch
    * however you want (default, throw, map-to-null).
    *
    * <p><b>Lattice routing:</b> this is a thin convenience over {@link TypedTransformTo} — the
@@ -624,7 +645,7 @@ public sealed interface Mapping<A, B>
    * <p>Backward direction is identity — the default value, if it lands on the target, round-trips
    * back to the source slot as that same value rather than the original null. Accept the asymmetry
    * when the default is a domain-meaningful sentinel rather than a placeholder; reach for an
-   * explicit 4-arg {@link #to(Accessor, Accessor, Function, Function)} when both directions need
+   * explicit 4-arg {@link #to(Accessor, Accessor, Converter, Converter)} when both directions need
    * bespoke logic.
    */
   static <A, B, X> Mapping<A, B> toOrElse(final Accessor<A, X> src, final Accessor<B, X> tgt, final X defaultValue) {
@@ -645,7 +666,7 @@ public sealed interface Mapping<A, B>
    *
    * <p>Backward direction is identity; the asymmetry of {@link #toOrElse(Accessor, Accessor,
    * Object)} applies here too. Reach for the explicit 4-arg {@link #to(Accessor, Accessor,
-   * Function, Function)} when both directions need bespoke logic.
+   * Converter, Converter)} when both directions need bespoke logic.
    *
    * <p>A {@code @Bridge} field compiles the row when the predicate is a method reference or a
    * {@code static final} field holding one, and tests it only on a value that is not null.

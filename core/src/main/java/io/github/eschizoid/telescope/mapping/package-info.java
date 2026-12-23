@@ -17,9 +17,10 @@
  *       correspondence (record component {@code id} on both sides). The leaf-level Iso is identity.
  *   <li>{@link
  *       io.github.eschizoid.telescope.mapping.Mapping#to(io.github.eschizoid.telescope.Telescope.Accessor,
- *       io.github.eschizoid.telescope.Telescope.Accessor, java.util.function.Function,
- *       java.util.function.Function) Mapping.to(srcAcc, tgtAcc, fwd, bwd)} — typed transform
- *       between differently-typed fields (e.g. {@code String ↔ UUID}).
+ *       io.github.eschizoid.telescope.Telescope.Accessor,
+ *       io.github.eschizoid.telescope.mapping.Mapping.Converter,
+ *       io.github.eschizoid.telescope.mapping.Mapping.Converter) Mapping.to(srcAcc, tgtAcc, fwd,
+ *       bwd)} — typed transform between differently-typed fields (e.g. {@code String ↔ UUID}).
  *   <li>{@link
  *       io.github.eschizoid.telescope.mapping.Mapping#via(io.github.eschizoid.telescope.Telescope.Accessor,
  *       io.github.eschizoid.telescope.Telescope.Accessor,

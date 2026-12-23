@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.MhIso;
 import io.github.eschizoid.telescope.mapping.MapStep;
+import io.github.eschizoid.telescope.mapping.Mapping.Converter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -1174,8 +1175,8 @@ final class MhIsoDifferentialParityTest {
 
   // ---- rename with type conversion (int<->String), including transform returning null ----
   private void fuzzRenameWithConversion() {
-    final Function<Integer, String> fwd = i -> i == null ? null : Integer.toString(i);
-    final Function<String, Integer> bwd = str -> str == null ? null : Integer.parseInt(str);
+    final Converter<Integer, String> fwd = i -> i == null ? null : Integer.toString(i);
+    final Converter<String, Integer> bwd = str -> str == null ? null : Integer.parseInt(str);
     final MapStep row = to(YearEntity::year, YearDto::year, fwd, bwd);
     final List<YearEntity> samples = List.of(
       new YearEntity("a", 2024),

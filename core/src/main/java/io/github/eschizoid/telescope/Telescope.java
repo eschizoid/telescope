@@ -2002,7 +2002,8 @@ public sealed class Telescope<
    *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#to(Accessor, Accessor) to(src, tgt)}
    *       — same-typed rename
    *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#to(Accessor, Accessor,
-   *       java.util.function.Function, java.util.function.Function) to(src, tgt, fwd, bwd)} — typed
+   *       io.github.eschizoid.telescope.mapping.Mapping.Converter,
+   *       io.github.eschizoid.telescope.mapping.Mapping.Converter) to(src, tgt, fwd, bwd)} — typed
    *       transform
    *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor, Mapper)
    *       via(src, tgt, mapper)} — nested mapper

@@ -5,12 +5,12 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import java.util.function.Function;
 
 /**
- * Typed-transform correspondence row from {@link Mapping#to(Accessor, Accessor, Function,
- * Function)}. {@code DeepMap} reads {@link #forward()} / {@link #backward()} and assembles the
- * leaf-level Iso itself, so no internal optic type appears on this record's surface.
+ * Typed-transform correspondence row from {@link Mapping#to(Accessor, Accessor, Mapping.Converter,
+ * Mapping.Converter)}. {@code DeepMap} reads {@link #forward()} / {@link #backward()} and assembles
+ * the leaf-level Iso itself, so no internal optic type appears on this record's surface.
  *
- * <p>Internal — users construct via {@link Mapping#to(Accessor, Accessor, Function, Function)} and
- * never see this type at the call site.
+ * <p>Internal — users construct via {@link Mapping#to(Accessor, Accessor, Mapping.Converter,
+ * Mapping.Converter)} and never see this type at the call site.
  */
 public record TypedTransformTo<A, B, X, Y>(
   Accessor<A, X> src,

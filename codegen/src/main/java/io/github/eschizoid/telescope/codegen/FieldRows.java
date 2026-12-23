@@ -2290,12 +2290,19 @@ final class FieldRows {
       final var forward = call(args.get(2), "v", 1);
       if (forward instanceof Refused refused) return refused;
       final String backward;
+      // A backward certain to give a class the property cannot hold is refused in a mapper that
+      // calls it, and not written for one that does not, which converts the row forward only.
+      final boolean oneWay;
       if (twoWay) {
         final var back = call(args.get(3), "v", 1);
         if (back instanceof Refused refused) return refused;
-        backward = ((Call) back).expression();
+        final var unheld = backwardUnheld(args.get(3), ((Call) back).method(), s);
+        if (unheld != null && strict) return unheld;
+        oneWay = unheld != null;
+        backward = oneWay ? null : ((Call) back).expression();
       } else {
         backward = null;
+        oneWay = true;
       }
       final var refusal = write(row, s.property(), t.property(), ((Call) forward).method());
       if (refusal != null) return refusal;
@@ -2322,7 +2329,7 @@ final class FieldRows {
         if (gives instanceof Refused refused) return refused;
         final var name = bridgeName + camel(s.property()) + "Fn";
         transforms.put(s.property(), qualified(name));
-        if (!twoWay) forwardOnly.add(s.property());
+        if (oneWay) forwardOnly.add(s.property());
         classes.add(bridgeFn(name, from.type(), (TypeMirror) gives, ((Call) forward).expression(), backward));
       }
       rowKinds.add(twoWay ? "TypedTransformTo" : "ForwardOnlyTransformTo");
@@ -2609,6 +2616,95 @@ final class FieldRows {
         forward,
         forward + " gives " + gives + ", which the " + shown(into) + " property '" + into.property() + "' does not hold"
       );
+    }
+
+    /**
+     * The refusal of a two-way row whose {@code backward}, a reference to {@code method}, is
+     * certain to give a class no value of which can be an instance of the source property {@code
+     * from}'s class, in the words the runtime path refuses it with; or null. Java types the row by
+     * what both functions take and give, so it lets {@code backward} give a class the property
+     * cannot hold. It is certain only for a method of fixed arity whose declared return, or a
+     * constructor whose class, is a primitive or a class that declares no type variable, held
+     * against a property whose class is no array, by the rule the runtime path decides it with
+     * ({@link #mayBeInstance}); the decision never reads the type Java infers for the row.
+     */
+    private Refused backwardUnheld(final ExpressionTree backward, final ExecutableElement method, final Accessor from) {
+      final var types = env.getTypeUtils();
+      if (method.isVarArgs()) return null;
+      final var constructor = method.getKind() == ElementKind.CONSTRUCTOR;
+      final var returned = constructor ? method.getEnclosingElement().asType() : method.getReturnType();
+      final TypeMirror gives;
+      if (returned.getKind().isPrimitive()) gives = types.boxedClass((PrimitiveType) returned).asType();
+      else if (
+        returned instanceof DeclaredType declared && ((TypeElement) declared.asElement()).getTypeParameters().isEmpty()
+      ) gives = declared;
+      else return null;
+      final var held = boxedErasure(from.type());
+      if (held.getKind() == TypeKind.ARRAY || mayBeInstance(gives, held)) return null;
+      final var unbound =
+        !constructor &&
+        !method.getModifiers().contains(Modifier.STATIC) &&
+        backward instanceof MemberReferenceTree reference &&
+        elementAt(unit, reference.getQualifierExpression()) instanceof TypeElement;
+      // An unbound method is named by the class the row's type hands it, as the runtime path reads
+      // it from the reference's instantiation.
+      final var taken = unbound ? types.erasure(inferredArgument(backward)) : null;
+      return new Refused(
+        backward,
+        PairingMessages.backwardGivesUnheld(
+          simple(source),
+          simple(target),
+          from.property(),
+          ComputeForms.referenceName(types, method, unbound, taken),
+          simpleNameOf(gives),
+          simpleNameOf(types.erasure(shown(from)))
+        )
+      );
+    }
+
+    /**
+     * Whether one object can be an instance of both {@code a} and {@code b}, two erased classes, as
+     * the runtime path decides it: one extends the other; either is sealed and one of its permitted
+     * cases can be such an instance; or one is an interface and the other is a class neither final
+     * nor an enum, which a subclass can extend to implement it.
+     */
+    private boolean mayBeInstance(final TypeMirror a, final TypeMirror b) {
+      final var types = env.getTypeUtils();
+      if (types.isSubtype(a, b) || types.isSubtype(b, a)) return true;
+      final var aEl = (TypeElement) types.asElement(a);
+      final var bEl = (TypeElement) types.asElement(b);
+      if (aEl.getModifiers().contains(Modifier.SEALED)) {
+        return aEl
+          .getPermittedSubclasses()
+          .stream()
+          .anyMatch(c -> mayBeInstance(types.erasure(c), b));
+      }
+      if (bEl.getModifiers().contains(Modifier.SEALED)) {
+        return bEl
+          .getPermittedSubclasses()
+          .stream()
+          .anyMatch(c -> mayBeInstance(a, types.erasure(c)));
+      }
+      if (aEl.getKind().isInterface()) return extendable(bEl);
+      return bEl.getKind().isInterface() && extendable(aEl);
+    }
+
+    /**
+     * Whether a type that is not sealed can gain a subclass implementing another interface: an
+     * interface or a class neither final nor an enum. A record is final.
+     */
+    private static boolean extendable(final TypeElement type) {
+      return !type.getModifiers().contains(Modifier.FINAL) && type.getKind() != ElementKind.ENUM;
+    }
+
+    /**
+     * The argument type Java infers for a reference converting one value, which an unbound method
+     * is called on. A reference is typed by its functional interface's parameterization, which
+     * names no wildcard, so its first type argument is that type.
+     */
+    private TypeMirror inferredArgument(final ExpressionTree reference) {
+      final var function = (DeclaredType) trees.getTypeMirror(TreePath.getPath(unit, reference));
+      return function.getTypeArguments().getFirst();
     }
 
     /**

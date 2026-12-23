@@ -313,6 +313,46 @@ public final class PairingMessages {
   }
 
   /**
+   * The refusal of a two-way {@code to} row converting {@code property} whose {@code backward},
+   * {@code reference}, gives {@code gives}, a class no value of which the source's {@code
+   * property}, declared {@code held}, holds: Java types the row by what both functions take and
+   * give, which lets {@code backward} be wider than the property, so the row accepts what it can
+   * never write back. Both paths refuse with these words.
+   */
+  public static String backwardGivesUnheld(
+    final String source,
+    final String target,
+    final String property,
+    final String reference,
+    final String gives,
+    final String held
+  ) {
+    return (
+      "Deep map " +
+      source +
+      " → " +
+      target +
+      ": the to(...) row converting '" +
+      property +
+      "' converts it back through " +
+      reference +
+      ", which gives " +
+      gives +
+      ", and the source's '" +
+      property +
+      "' holds " +
+      held +
+      ", which no " +
+      gives +
+      " is. Have backward give " +
+      held +
+      ", or convert '" +
+      property +
+      "' one way with toOneWay(...) in a Telescope.mapperForward(...) mapper."
+    );
+  }
+
+  /**
    * A {@code via} row naming a class whose methods named {@code method} cannot convert {@code
    * property}: {@code why} says how, and finishes the sentence that starts with the method's name.
    * Both paths refuse with these words.
