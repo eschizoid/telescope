@@ -4,7 +4,6 @@ import static jakarta.persistence.LockModeType.PESSIMISTIC_FORCE_INCREMENT;
 
 import io.github.eschizoid.telescope.consumer.Catalog;
 import io.github.eschizoid.telescope.consumer.Customer;
-import io.github.eschizoid.telescope.consumer.LineDto;
 import io.github.eschizoid.telescope.consumer.Order;
 import io.github.eschizoid.telescope.consumer.OrderChanges;
 import io.github.eschizoid.telescope.consumer.OrderLine;
@@ -45,7 +44,14 @@ public class OrderService {
     order.setNumber(request.number());
     order.setCustomer(entities.getReference(Customer.class, request.customer()));
     order.setDelivery(request.delivery());
-    request.lines().forEach(line -> order.getLines().add(line(line, order)));
+    for (final var sent : request.lines()) {
+      final var line = new OrderLine();
+      line.setSku(sent.sku());
+      line.setQuantity(sent.quantity());
+      line.setUnitPrice(catalog.price(sent));
+      line.setOrder(order);
+      order.getLines().add(line);
+    }
     return orders.save(order);
   }
 
@@ -53,29 +59,30 @@ public class OrderService {
     return orders
       .findByNumber(number)
       .map(order -> {
+        // without this, an edit made against an old read overwrites the newer one
         if (!order.getVersion().equals(changes.version())) throw new OptimisticLockException(
-          "Order " + number + " is at version " + order.getVersion() + ", and the edit sends " + changes.version(),
+          "Order " + number + " has changed since you read it",
           null,
           order
         );
+        // a field the client left out is null, and writing it erases the stored value
         if (changes.delivery() != null) order.setDelivery(changes.delivery());
         if (changes.lines() != null) {
-          order.getLines().clear();
-          changes.lines().forEach(line -> order.getLines().add(line(line, order)));
-          // Hibernate moves the version on for the order's own columns, not for its lines.
-          entities.flush();
-          if (order.getVersion().equals(changes.version())) entities.lock(order, PESSIMISTIC_FORCE_INCREMENT);
+          order.getLines().clear(); // setLines(...) would fail the flush, because of orphanRemoval
+          for (final var sent : changes.lines()) {
+            final var line = new OrderLine();
+            line.setSku(sent.sku());
+            line.setQuantity(sent.quantity());
+            line.setUnitPrice(catalog.price(sent));
+            line.setOrder(order); // without this, the line is stored with no order
+            order.getLines().add(line);
+          }
         }
+        entities.flush(); // without this, the response carries the version from before the change
+        // without this, a change to the lines alone leaves the version as it was
+        final var linesAlone = changes.lines() != null && order.getVersion().equals(changes.version());
+        if (linesAlone) entities.lock(order, PESSIMISTIC_FORCE_INCREMENT);
         return order;
       });
-  }
-
-  private OrderLine line(final LineDto sent, final Order order) {
-    final var line = new OrderLine();
-    line.setSku(sent.sku());
-    line.setQuantity(sent.quantity());
-    line.setUnitPrice(catalog.price(sent)); // never the price the client sent
-    line.setOrder(order);
-    return line;
   }
 }

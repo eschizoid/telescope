@@ -35,11 +35,10 @@ public static final EditMapper<OrderChanges, Order> EDITS = edits(
 
 // The lines of EDITS go through it, found by its pair.
 @Bridge
-public static final EditMapper<LineDto, OrderLine> LINE = edits(
-  LineDto.class,
+public static final EditMapper<LineRequest, OrderLine> LINE = edits(
+  LineRequest.class,
   OrderLine.class,
-  compute(OrderLine::getUnitPrice, service(Catalog::price)), // catalog.price(line) on the Catalog bean
-  drop(LineDto::unitPrice) // a price the client sends is ignored
+  compute(OrderLine::getUnitPrice, service(Catalog::price)) // catalog.price(line) on the Catalog bean
 );
 ```
 
@@ -90,13 +89,13 @@ nothing, and a changed one exactly one UPDATE. Only `edits` accepts `keep` and a
 `Catalog` the mapper is bound to. The service is the class the function takes first: the class an instance method is
 applied to, or the first parameter of a static method. The mapper field stays a `static final` declaration of rows.
 
-| Row                                                                       | The function                            |
-| ------------------------------------------------------------------------- | --------------------------------------- |
-| `compute(OrderLine::getUnitPrice, service(Catalog::price))`               | `(Catalog, LineDto) -> BigDecimal`      |
-| `compute(OrderLine::getAddedOn, service(Clock::instant))`                 | `(Clock) -> Instant`                    |
-| `when(service(Promotions::applies), constant(...))`                       | `(Promotions, OrderChanges) -> boolean` |
-| `toOrElseGet(LineDto::sku, OrderLine::getSku, service(Skus::next))`       | `(Skus) -> String`                      |
-| `toOneWay(LineDto::sku, OrderLine::getProduct, service(Products::bySku))` | `(Products, String) -> Product`         |
+| Row                                                                           | The function                            |
+| ----------------------------------------------------------------------------- | --------------------------------------- |
+| `compute(OrderLine::getUnitPrice, service(Catalog::price))`                   | `(Catalog, LineRequest) -> BigDecimal`  |
+| `compute(OrderLine::getAddedOn, service(Clock::instant))`                     | `(Clock) -> Instant`                    |
+| `when(service(Promotions::applies), constant(...))`                           | `(Promotions, OrderChanges) -> boolean` |
+| `toOrElseGet(LineRequest::sku, OrderLine::getSku, service(Skus::next))`       | `(Skus) -> String`                      |
+| `toOneWay(LineRequest::sku, OrderLine::getProduct, service(Products::bySku))` | `(Products, String) -> Product`         |
 
 `constant`, `via`, a two-way `to(src, tgt, fwd, bwd)` and a `via` row naming a hand-written class take none. A mapper a
 `via` row names brings its services to the mapper naming it, and so does the edit mapper an element pair converts
@@ -122,8 +121,8 @@ and none is bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one 
 ```
 
 `explain()` names each row that calls a service and whether one is bound:
-`OrderLine.unitPrice: computed by Catalog.price(LineDto), Catalog bound`. `Telescope.map` returns a `Telescope`, which
-has nothing to bind a service to, and refuses such a row.
+`OrderLine.unitPrice: computed by Catalog.price(LineRequest), Catalog bound`. `Telescope.map` returns a `Telescope`,
+which has nothing to bind a service to, and refuses such a row.
 
 ## Hand-written (`from / to / using`)
 

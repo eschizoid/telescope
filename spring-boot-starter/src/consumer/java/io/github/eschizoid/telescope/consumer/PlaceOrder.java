@@ -10,5 +10,5 @@ public record PlaceOrder(
   @NotBlank String number,
   @NotNull Long customer,
   Delivery delivery,
-  @NotEmpty List<LineDto> lines
+  @NotEmpty List<LineRequest> lines
 ) {}

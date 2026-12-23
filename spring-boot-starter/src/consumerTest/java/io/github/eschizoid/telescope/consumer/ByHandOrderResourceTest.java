@@ -6,7 +6,12 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 
 /**
  * The README's resource written by hand, with no telescope mapper and no telescope
- * auto-configuration, held to every answer the resource telescope maps gives.
+ * auto-configuration, held to every answer the resource telescope maps gives, with Open Session In
+ * View off as well.
  */
-@SpringBootTest(classes = ByHandApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+  classes = ByHandApplication.class,
+  webEnvironment = WebEnvironment.RANDOM_PORT,
+  properties = "spring.jpa.open-in-view=false"
+)
 class ByHandOrderResourceTest extends OrderResourceContract {}

@@ -4,7 +4,6 @@ import static io.github.eschizoid.telescope.Telescope.edits;
 import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.Telescope.path;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.drop;
 import static io.github.eschizoid.telescope.mapping.Mapping.keep;
 import static io.github.eschizoid.telescope.mapping.Mapping.service;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
@@ -36,11 +35,10 @@ public final class OrderMappers {
   );
 
   @Bridge
-  public static final EditMapper<LineDto, OrderLine> LINE = edits(
-    LineDto.class,
+  public static final EditMapper<LineRequest, OrderLine> LINE = edits(
+    LineRequest.class,
     OrderLine.class,
-    compute(OrderLine::getUnitPrice, service(Catalog::price)),
-    drop(LineDto::unitPrice)
+    compute(OrderLine::getUnitPrice, service(Catalog::price))
   );
 
   @Bridge

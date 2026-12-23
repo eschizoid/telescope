@@ -22,13 +22,14 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 /**
- * The README's resource with Open Session In View turned off: the controller holds no transaction,
- * so its response is mapped after the service's has ended, and a response type that reads the lazy
- * customer finds no session to load it from, after a write has already committed. The README states
- * the requirement this shows.
+ * The README's service behind a controller that holds no transaction, with Open Session In View
+ * turned off: each response is mapped after the service's transaction has ended, and a response
+ * type that reads the lazy customer finds no session to load it from, after a write has already
+ * committed. The starter's README states the requirement this shows, which the README's own
+ * controller meets by holding the transaction.
  */
 @SpringBootTest(
-  classes = HeroApplication.class,
+  classes = ServiceTransactionApplication.class,
   webEnvironment = WebEnvironment.RANDOM_PORT,
   properties = "spring.jpa.open-in-view=false"
 )

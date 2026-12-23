@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
@@ -31,11 +33,12 @@ import org.junit.jupiter.api.Test;
  * The README's examples, held to what the code does. The {@code Invoice} record's {@code @Bridge}
  * field compiles every row, and its generated mapper gives what the runtime mapper built from the
  * same rows gives. The hero's order resource is the code both starters' consumer source sets
- * compile, and the same resource written by hand the code the consumer tests compile, line for line
- * in both directions, and the line counts the README gives for the two are the counts of what it
- * shows. On both paths its PATCH keeps what the keep row names, refuses a stale version before
- * writing anything and hands back the order it wrote into, and a line a POST or a PATCH adds is
- * persisted pointing at its order with no adder on the entity.
+ * compile, and the same resource written by hand the code the consumer tests compile: a block that
+ * shows whole classes line for line in both directions, and a block that shows part of a class line
+ * for line in order. On both paths its PATCH keeps what the keep row names, refuses a stale version
+ * before writing anything and hands back the order it wrote into, and a line a POST or a PATCH adds
+ * is persisted pointing at its order with no adder on the entity. A column added to the order fails
+ * the build with the errors the README shows, until the keep row it shows names it.
  */
 class ReadmeHeroTest {
 
@@ -172,14 +175,22 @@ class ReadmeHeroTest {
       readme.contains("@Service\n@Transactional\n@RequiredArgsConstructor\npublic class OrderService {"),
       "README's Spring service holds no transaction"
     );
+    final var quarkus = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve(QUARKUS_README));
     assertTrue(
-      readme.contains("@Path(\"/orders\")\n@Transactional\n@RequiredArgsConstructor\npublic class OrderResource {"),
-      "README's Quarkus resource holds no transaction"
+      quarkus.contains("@Path(\"/orders\")\n@Transactional\n@RequiredArgsConstructor\npublic class OrderResource {"),
+      "the Quarkus guide's resource holds no transaction"
+    );
+    // The Spring controller holds the transaction too, so each response is mapped inside it and
+    // reads
+    // the lazy customer and lines whether Open Session In View is on or off.
+    assertTrue(
+      readme.contains("@RestController\n@RequestMapping(\"/orders\")\n@Transactional\n@RequiredArgsConstructor\nclass"),
+      "README's Spring controller holds no transaction"
     );
     for (final var line : ORDER_MAPPERS.lines()
       .filter(l -> l.contains("EDITS = ") || l.contains("keep("))
       .toList()) {
-      assertTrue(readme.contains(line), () -> "README no longer shows: " + line.strip());
+      assertTrue(readme.contains(line.strip()), () -> "README no longer shows: " + line.strip());
     }
     final var sources = ORDER_MODEL.toArray(JavaFileObject[]::new);
     final var generated = ProcessorHarness.compileFully(
@@ -229,17 +240,44 @@ class ReadmeHeroTest {
   private static final String BY_HAND =
     "spring-boot-starter/src/consumerTest/java/io/github/eschizoid/telescope/consumer/byhand/";
 
+  /** The page the hero is on, and the guide that shows its resource on Quarkus. */
+  private static final String README = "README.md";
+
+  private static final String QUARKUS_README = "quarkus/README.md";
+
   /**
-   * Each Java fence of the README's resource, found by the words before it, and the directory the
-   * classes it declares compile from: the Spring consumer's for the hero, the Quarkus consumer's
-   * for its folded block, and the consumer tests' for the resource written by hand.
+   * Each Java fence of the hero's resource that shows whole classes: the page it is on, the words
+   * before it, and the directory the classes it declares compile from: the Spring consumer's for
+   * the hero, the Quarkus consumer's for the Quarkus guide's block, and the consumer tests' for the
+   * resource written by hand.
    */
   private static final List<List<String>> HERO_FENCES = List.of(
-    List.of("Four mapper fields say how", SPRING),
-    List.of("The controller hands each request", SPRING),
-    List.of("The types it maps between", SPRING),
-    List.of("<summary>The same resource on Quarkus</summary>", QUARKUS),
-    List.of("<summary>The same resource without a mapping library</summary>", BY_HAND)
+    List.of(README, "The request is two records", SPRING),
+    List.of(README, "This catalog holds two products", SPRING),
+    List.of(README, "The response is two records", SPRING),
+    List.of(README, "The controller hands each request", SPRING),
+    List.of(README, "<summary>The entities and the PATCH body</summary>", SPRING),
+    List.of(QUARKUS_README, "on Quarkus. Its entities, records and mapper fields", QUARKUS),
+    List.of(README, "<summary>The same resource without a mapping library</summary>", BY_HAND)
+  );
+
+  /**
+   * The words before the README's fence of the hand-written change method, which the fold of the
+   * resource written by hand leaves to the opening.
+   */
+  private static final String HAND_WRITTEN_CHANGE = "Mappers build DTOs; the PATCH is written by hand";
+
+  /**
+   * Each Java fence of the README's resource that shows part of one class, found by the words
+   * before it, and the source of that class.
+   */
+  private static final List<List<String>> PART_FENCES = List.of(
+    List.of(HAND_WRITTEN_CHANGE, BY_HAND + "OrderService.java"),
+    List.of("Telescope needs neither", SPRING + "OrderMappers.java"),
+    List.of("and one call in the service", SPRING + "OrderService.java"),
+    List.of("is built from the request", SPRING + "OrderMappers.java"),
+    List.of("the annotation names the type the client receives", SPRING + "OrderController.java"),
+    List.of("Its one row reads", SPRING + "OrderMappers.java")
   );
 
   @Test
@@ -249,39 +287,31 @@ class ReadmeHeroTest {
   )
   void readmeShowsTheCompiledResource() throws IOException {
     final var root = Path.of(System.getProperty("user.dir")).getParent();
-    final var readme = Files.readString(root.resolve("README.md"));
-    assertTrue(
-      readme.contains("<details>\n<summary>The same resource on Quarkus</summary>\n\n"),
-      "README no longer folds the Quarkus resource into a block of its own"
-    );
+    final var readme = Files.readString(root.resolve(README));
     assertTrue(
       readme.contains("<details>\n<summary>The same resource without a mapping library</summary>\n\n"),
       "README no longer folds the resource written by hand into a block of its own"
     );
+    final var handWrittenChange = fenceAfter(readme, HAND_WRITTEN_CHANGE);
     final var shown = new ArrayList<String>();
     for (final var fence : HERO_FENCES) {
-      for (final var declaration : declarations(fenceAfter(readme, fence.get(0)))) {
+      final var page = Files.readString(root.resolve(fence.get(0)));
+      for (final var declaration : declarations(fenceAfter(page, fence.get(1)))) {
         final var name = nameOf(declaration);
-        final var source = fence.get(1) + name + ".java";
+        final var source = fence.get(2) + name + ".java";
         shown.add(source);
         final var compiled = Files.readString(root.resolve(source));
-        if (name.equals("Catalog")) {
-          // The README's catalog reads a product table the consumer has no need of; the consumer's
-          // prices every line alike, behind the same method.
-          assertTrue(
-            squashed(compiled).contains(squashed("public BigDecimal price(LineDto line)")),
-            "README's Catalog#price is not the consumer's"
-          );
-          continue;
-        }
         final var readmeCode = withoutLombok(String.join("\n", declaration));
         assertInOrder(readmeCode.lines().toList(), squashed(compiled), "README shows what " + source + " does not");
         final var lombok = !readmeCode.equals(String.join("\n", declaration));
-        assertInOrder(ownLines(compiled, lombok), squashed(readmeCode), "README no longer shows, from " + source + ",");
+        // The hand-written service's change method is the opening's, after the rest of the class.
+        final var whole = source.equals(BY_HAND + "OrderService.java")
+          ? readmeCode + "\n" + handWrittenChange
+          : readmeCode;
+        assertInOrder(ownLines(compiled, lombok), squashed(whole), "README no longer shows, from " + source + ",");
       }
     }
     for (final var source : List.of(
-      SPRING + "OrderMappers.java",
       SPRING + "OrderController.java",
       SPRING + "OrderService.java",
       SPRING + "OrderRepository.java",
@@ -292,6 +322,9 @@ class ReadmeHeroTest {
       SPRING + "OrderChanges.java",
       SPRING + "OrderDto.java",
       SPRING + "LineDto.java",
+      SPRING + "LineRequest.java",
+      SPRING + "Delivery.java",
+      SPRING + "Catalog.java",
       QUARKUS + "OrderRepository.java",
       QUARKUS + "OrderService.java",
       QUARKUS + "OrderResource.java",
@@ -299,6 +332,29 @@ class ReadmeHeroTest {
       BY_HAND + "OrderController.java"
     )) {
       assertTrue(shown.contains(source), () -> "README no longer shows " + source);
+    }
+    for (final var fence : PART_FENCES) {
+      final var part = fenceAfter(readme, fence.get(0));
+      final var compiled = squashed(Files.readString(root.resolve(fence.get(1))));
+      assertInOrder(
+        part.lines().toList(),
+        compiled,
+        "README shows, after " + fence.get(0) + ", what " + fence.get(1) + " does not"
+      );
+    }
+    // The mapper class is shown one field at a time, in the section each field belongs to: every
+    // line
+    // of it but its declaration is in one of those fences.
+    final var mapperFences = new StringBuilder();
+    for (final var fence : PART_FENCES) {
+      if (fence.get(1).endsWith("OrderMappers.java")) mapperFences.append(squashed(fenceAfter(readme, fence.get(0))));
+    }
+    for (final var line : ownLines(Files.readString(root.resolve(SPRING + "OrderMappers.java")), false)) {
+      if (line.startsWith("public final class OrderMappers")) continue;
+      assertTrue(
+        mapperFences.toString().contains(squashed(line)),
+        () -> "README shows no line of OrderMappers: " + line
+      );
     }
     for (final var verb : List.of(
       "@TelescopeGetMapping(value",
@@ -310,50 +366,6 @@ class ReadmeHeroTest {
         () -> "README's controller has no " + verb
       );
     }
-  }
-
-  @Test
-  @DisplayName(
-    "the line counts the README gives, where it opens and above the fold, for its resource and for the same resource" +
-      " without a mapping library are the counts of the code it shows"
-  )
-  void readmeCountsTheCodeItShows() throws IOException {
-    final var readme = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
-    final var telescope =
-      lines(readme, "Four mapper fields say how", "OrderMappers") +
-      lines(readme, "The controller hands each request", "OrderController") +
-      lines(readme, "The controller hands each request", "OrderService");
-    final var byHand =
-      lines(readme, "<summary>The same resource without a mapping library</summary>", "OrderService") +
-      lines(readme, "<summary>The same resource without a mapping library</summary>", "OrderController");
-    final var prose = readme.replaceAll("\\s+", " ");
-    for (final var said : List.of(
-      "That takes " + telescope + " lines with telescope against " + byHand + " by hand,",
-      "the mapper fields, the service and the controller above are " +
-        telescope +
-        " lines; the hand-written service and controller are " +
-        byHand +
-        "."
-    )) {
-      assertTrue(prose.contains(said), () -> "README no longer says: " + said);
-    }
-  }
-
-  /**
-   * The lines of class {@code name} in the fence after {@code marker} that are code: neither blank,
-   * nor a comment alone, nor an import.
-   */
-  private static int lines(final String readme, final String marker, final String name) {
-    final var declaration = declarations(fenceAfter(readme, marker))
-      .stream()
-      .filter(d -> nameOf(d).equals(name))
-      .findFirst()
-      .orElseThrow(() -> new AssertionError("README's fence after " + marker + " declares no " + name));
-    return (int) declaration
-      .stream()
-      .map(String::strip)
-      .filter(l -> !l.isEmpty() && !l.startsWith("//") && !l.startsWith("import "))
-      .count();
   }
 
   /** Each of {@code lines}, squashed, is in {@code text} after the one before it. */
@@ -465,6 +477,128 @@ class ReadmeHeroTest {
       line.equals("}") ||
       line.equals(");")
     );
+  }
+
+  /** The README's model as the Spring consumer compiles it, each class its source on disk. */
+  private static final List<String> CONSUMER_MODEL = List.of(
+    "Order",
+    "OrderLine",
+    "Customer",
+    "Delivery",
+    "LineRequest",
+    "LineDto",
+    "PlaceOrder",
+    "OrderChanges",
+    "OrderDto",
+    "Catalog",
+    "OrderMappers"
+  );
+
+  /** The column the README adds to the order. */
+  private static final String COLUMN = "private String trackingNumber;";
+
+  /**
+   * The consumer's model with the README's column added to its order, and {@code mappers} applied
+   * to its mapper fields. The validation annotations, which this class path does not hold and no
+   * mapper reads, are left out.
+   */
+  private static JavaFileObject[] withTheColumn(final UnaryOperator<String> mappers) throws IOException {
+    final var root = Path.of(System.getProperty("user.dir")).getParent();
+    final var sources = new ArrayList<JavaFileObject>();
+    for (final var name : CONSUMER_MODEL) {
+      var text = Files.readString(root.resolve(SPRING + name + ".java"))
+        .replaceAll("(?m)^import jakarta\\.validation\\.[^\\n]*\\n", "")
+        .replaceAll("@Not(Blank|Null|Empty) ", "");
+      if (name.equals("Order")) text = text.replace(
+        "  public BigDecimal getTotal() {",
+        "  " +
+          COLUMN +
+          "\n  public String getTrackingNumber() { return trackingNumber; }\n" +
+          "  public void setTrackingNumber(final String v) { trackingNumber = v; }\n" +
+          "  public BigDecimal getTotal() {"
+      );
+      if (name.equals("OrderMappers")) text = mappers.apply(text);
+      sources.add(ProcessorHarness.source("io.github.eschizoid.telescope.consumer." + name, text));
+    }
+    return sources.toArray(JavaFileObject[]::new);
+  }
+
+  @Test
+  @DisplayName(
+    "the column the README adds to its order fails the build with the errors the README shows, the mapper refuses it" +
+      " at class load without the processor, and the keep row the README shows lets it compile"
+  )
+  void aNewColumnFailsTheBuild() throws Exception {
+    final var readme = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
+    assertTrue(
+      readme.replaceAll("\\s+", " ").contains("Someone adds `" + COLUMN + "` to `Order`."),
+      "README no longer adds the column"
+    );
+    final var broken = ProcessorHarness.compileFully(
+      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.of(),
+      withTheColumn(UnaryOperator.identity())
+    );
+    assertFalse(broken.success(), "the column compiles with no row for it");
+    final var said = textFence(readme, "the build stops").lines().toList();
+    assertEquals(
+      said,
+      broken
+        .diagnostics()
+        .stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
+        .map(d -> "error: " + d.getMessage(Locale.ROOT))
+        .toList()
+    );
+
+    final var unprocessed = ProcessorHarness.compileFully(
+      List.of(),
+      List.of(),
+      withTheColumn(UnaryOperator.identity())
+    );
+    assertTrue(unprocessed.success(), () -> unprocessed.diagnostics().toString());
+    try (final var loader = load(unprocessed)) {
+      final var refused = assertThrows(ExceptionInInitializerError.class, () ->
+        Class.forName("io.github.eschizoid.telescope.consumer.OrderMappers", true, loader)
+      );
+      assertTrue(String.valueOf(refused.getCause().getMessage()).contains("'trackingNumber'"), () ->
+        String.valueOf(refused.getCause())
+      );
+    }
+
+    // The opening shows the error EDITS reports, shortened: each part between the ellipses is in
+    // it.
+    final var shortened = textFence(readme, "fails the build until").strip();
+    final var reported = said.get(1);
+    assertTrue(reported.startsWith("error: In the rows of @Bridge field OrderMappers.EDITS:"), reported);
+    assertTrue(shortened.startsWith("error: In the rows of @Bridge field OrderMappers.EDITS:"), shortened);
+    for (final var part : shortened.split("…")) {
+      assertTrue(reported.contains(part.strip()), () -> "the error EDITS reports has no: " + part.strip());
+    }
+
+    final var keep = fenceAfter(readme, "If they may not, add it to the").strip();
+    assertTrue(keep.startsWith("keep(") && keep.contains("Order::getTrackingNumber"), keep);
+    final var fixed = ProcessorHarness.compileFully(
+      List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
+      List.of(),
+      withTheColumn(text -> {
+        final var edits = "keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes)";
+        final var place = "keep(Order::getInternalNotes)";
+        assertTrue(text.contains(edits) && text.contains(place), "the consumer's keep rows moved");
+        return text.replace(edits, keep).replace(place, "keep(Order::getInternalNotes, Order::getTrackingNumber)");
+      })
+    );
+    assertTrue(fixed.success(), () -> fixed.diagnostics().toString());
+  }
+
+  /**
+   * The body of the first fence of any language after {@code marker}, wherever the prose wraps it.
+   */
+  private static String textFence(final String readme, final String marker) {
+    final var said = Pattern.compile(Pattern.quote(marker).replace(" ", "\\E\\s+\\Q")).matcher(readme);
+    assertTrue(said.find(), () -> "README no longer says: " + marker);
+    final var start = readme.indexOf('\n', readme.indexOf("```", said.end())) + 1;
+    return readme.substring(start, readme.indexOf("\n```", start));
   }
 
   @Test
@@ -605,7 +739,6 @@ class ReadmeHeroTest {
     import static io.github.eschizoid.telescope.Telescope.mapperForward;
     import static io.github.eschizoid.telescope.Telescope.path;
     import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-    import static io.github.eschizoid.telescope.mapping.Mapping.drop;
     import static io.github.eschizoid.telescope.mapping.Mapping.keep;
     import static io.github.eschizoid.telescope.mapping.Mapping.service;
     import static io.github.eschizoid.telescope.mapping.Mapping.to;
@@ -618,9 +751,8 @@ class ReadmeHeroTest {
           keep(Order::getInternalNotes));
       @Bridge public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class,
           keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
-      @Bridge public static final EditMapper<LineDto, OrderLine> LINE = edits(LineDto.class, OrderLine.class,
-          compute(OrderLine::getUnitPrice, service(Catalog::price)),
-          drop(LineDto::unitPrice));
+      @Bridge public static final EditMapper<LineRequest, OrderLine> LINE = edits(LineRequest.class, OrderLine.class,
+          compute(OrderLine::getUnitPrice, service(Catalog::price)));
       @Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
           to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
     }
@@ -630,17 +762,14 @@ class ReadmeHeroTest {
     ProcessorHarness.source("hero.Order", HERO_ORDER),
     ProcessorHarness.source("hero.OrderLine", HERO_LINE),
     ProcessorHarness.source("hero.Customer", HERO_CUSTOMER),
-    ProcessorHarness.source(
-      "hero.LineDto",
-      "package hero; public record LineDto(String sku, int quantity, java.math.BigDecimal unitPrice) {}"
-    ),
+    ProcessorHarness.source("hero.LineRequest", "package hero; public record LineRequest(String sku, int quantity) {}"),
     ProcessorHarness.source(
       "hero.PlaceOrder",
-      "package hero; public record PlaceOrder(String number, Long customer, java.util.List<LineDto> lines) {}"
+      "package hero; public record PlaceOrder(String number, Long customer, java.util.List<LineRequest> lines) {}"
     ),
     ProcessorHarness.source(
       "hero.OrderChanges",
-      "package hero; public record OrderChanges(Long version, java.util.List<LineDto> lines) {}"
+      "package hero; public record OrderChanges(Long version, java.util.List<LineRequest> lines) {}"
     ),
     ProcessorHarness.source(
       "hero.OrderDto",
@@ -651,7 +780,7 @@ class ReadmeHeroTest {
       """
       package hero;
       public class Catalog {
-        public java.math.BigDecimal price(final LineDto line) { return java.math.BigDecimal.TEN; }
+        public java.math.BigDecimal price(final LineRequest line) { return java.math.BigDecimal.TEN; }
       }
       """
     ),
@@ -673,7 +802,6 @@ class ReadmeHeroTest {
           l.contains(" = mapperForward(") ||
           l.contains("keep(") ||
           l.contains("compute(") ||
-          l.contains("drop(") ||
           l.contains("to(path(")
       )
       .toList()) {
@@ -748,7 +876,7 @@ class ReadmeHeroTest {
     final var edits = (EditMapper<Object, Object>) mappers.getField("EDITS").get(null);
     final var dto = (ForwardMapper<Object, Object>) mappers.getField("DTO").get(null);
     final var catalog = loader.loadClass("hero.Catalog").getConstructor().newInstance();
-    final var lineDto = loader.loadClass("hero.LineDto").getConstructors()[0];
+    final var lineRequest = loader.loadClass("hero.LineRequest").getConstructors()[0];
     final var customerClass = loader.loadClass("hero.Customer");
     final var orderClass = loader.loadClass("hero.Order");
     final var statistics = sessions.getStatistics();
@@ -767,7 +895,7 @@ class ReadmeHeroTest {
       try {
         final var request = loader
           .loadClass("hero.PlaceOrder")
-          .getConstructors()[0].newInstance("SO-1", customer, List.of(lineDto.newInstance("A", 2, null)));
+          .getConstructors()[0].newInstance("SO-1", customer, List.of(lineRequest.newInstance("A", 2)));
         final var placed = place.with(catalog, session).forward(request);
         session.persist(placed);
         return orderClass.getMethod("getId").invoke(placed);
@@ -792,7 +920,7 @@ class ReadmeHeroTest {
           .loadClass("hero.OrderChanges")
           .getConstructors()[0].newInstance(
             orderClass.getMethod("getVersion").invoke(held),
-            List.of(lineDto.newInstance("B", 1, null))
+            List.of(lineRequest.newInstance("B", 1))
           );
         return dto.forward(edits.with(catalog).patchInto(held, changes));
       } catch (final ReflectiveOperationException e) {

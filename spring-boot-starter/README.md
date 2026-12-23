@@ -6,7 +6,7 @@ a `TelescopeMapperRegistry`, so a service can look a mapper up by its source and
 `@TelescopeGetMapping` and its siblings map a controller's response to a DTO, and `@TelescopeRequestBody` maps a request
 body to the type the handler takes, with no mapper at the endpoint.
 
-The starter is compiled and tested against Spring Boot 4.1.1 and needs Java 21 or later. It registers itself through
+The starter is compiled and tested against Spring Boot 4.2.1 and needs Java 21 or later. It registers itself through
 Spring Boot's autoconfiguration, so there is no `@Enable...` annotation to add.
 
 ## Install
@@ -17,7 +17,7 @@ on its own needs only the starter. Use the same telescope version for both artif
 ```kotlin
 // Gradle
 dependencies {
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.1.1"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
     implementation("io.github.eschizoid:telescope-spring-boot-starter:2.5.0")
     annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0")
 }
@@ -267,7 +267,7 @@ map. The starter answers it `422 Unprocessable Content`, with a `ProblemDetail` 
 and whose `field` property is that path:
 
 ```java
-public BigDecimal price(LineDto line) {
+public BigDecimal price(LineRequest line) {
   return products
     .bySku(line.sku())
     .map(Product::getPrice)
@@ -501,6 +501,11 @@ Order change(@PathVariable String number, @Valid @RequestBody OrderChanges chang
   return service.change(number, changes); // OrderDto reads the lazy lines through Open Session In View
 }
 ```
+
+A page of entities is mapped one at a time, so a response type that reads a lazy association reads it per entity:
+mapping a page of orders whose `OrderDto` names each order's customer and lines loads each order's lines with a query of
+its own, and each customer the first time an order of the page names it. Fetch what the response reads in the
+repository's query, with a fetch join or an entity graph, when that matters.
 
 ### On the module path
 

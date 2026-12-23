@@ -14,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -26,10 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The README's controller written without telescope: each handler converts the order the service
  * answers to an {@code OrderDto} itself, and a stale edit is answered with {@code 409} by a handler
- * of its own.
+ * of its own. It holds the transaction, so each conversion reads the lazy customer and lines inside
+ * it.
  */
 @RestController
 @RequestMapping("/orders")
+@Transactional
 @RequiredArgsConstructor
 class OrderController {
 
