@@ -11,8 +11,9 @@
 [![Javadoc](https://javadoc.io/badge2/io.github.eschizoid/telescope-core/javadoc.svg?color=purple)](https://javadoc.io/doc/io.github.eschizoid/telescope-core)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**Telescope writes a REST request into a managed JPA entity, and builds the DTO your service sends back.** It needs Java
-21 or later; the build tests it on Spring Boot 4.2 and Hibernate 7.4. Mappers build DTOs; the PATCH is written by hand:
+**Telescope maps your requests into your entities, and your entities into your DTOs.**
+
+You have written this method before:
 
 <!-- prettier-ignore -->
 ```java
@@ -88,7 +89,7 @@ HTTP/1.1 409 Conflict
 The hand-written version gives both the same status and writes the same rows, with a 409 detail of its own. Only
 telescope answers an unknown SKU or customer with 422. What you stop getting wrong:
 
-- A field the client leaves out is never written, so a PATCH cannot erase it with a null.
+- A field of the order the client leaves out is never written, so a PATCH cannot erase it with a null.
 - When the request carries the version, a stale one is refused before anything is written.
 - Each new line points back at its order, and a change to the lines alone still moves the order's version.
 - A property added to `Order` fails the build until `EDITS` writes it or `keep` names it:
@@ -109,6 +110,8 @@ implementation("io.github.eschizoid:telescope-spring-boot-starter:2.5.0")
 annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0")
 ```
 
+It needs Java 21 or later, and is tested on Spring Boot 4.2 and Hibernate 7.4.
+
 ## The PATCH in detail
 
 The mapper fields live in a class of your own, here `OrderMappers`, which imports `Telescope.*` and `Mapping.*`
@@ -123,7 +126,9 @@ statically.
   moves the order's version with no annotation on the collection.
 - When the elements a client sends carry their `@Id`, `telescope-jpa` merges the collection instead: an element that did
   not change issues no SQL, a changed one issues exactly one UPDATE, and only a removed or a new element costs a DELETE
-  or an INSERT. A repeated id, or a generated id the entity does not hold, is refused before anything is written.
+  or an INSERT. A repeated id, or a generated id the entity does not hold, is refused before anything is written. The
+  list and each element in it are written whole, by a PATCH too: an element the client leaves out is removed, and a
+  field it leaves out of an element is set to null.
 - The starter binds the `Catalog` bean to each mapper whose rows call it at startup, and fails startup without one
   ([every mapper field is a bean](spring-boot-starter/README.md#every-mapper-field-is-a-bean)). In a test with no
   container, `OrderMappers.EDITS.with(catalog)` returns a copy bound to the catalog you pass, and an unbound mapper
