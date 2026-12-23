@@ -265,7 +265,7 @@ class ReadmeHeroTest {
    * The words before the README's fence of the hand-written change method, which the fold of the
    * resource written by hand leaves to the opening.
    */
-  private static final String HAND_WRITTEN_CHANGE = "Mappers build DTOs; the PATCH is written by hand";
+  private static final String HAND_WRITTEN_CHANGE = "You have written this method before";
 
   /**
    * Each Java fence of the README's resource that shows part of one class, found by the words
