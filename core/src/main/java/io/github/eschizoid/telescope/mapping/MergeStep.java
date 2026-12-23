@@ -18,9 +18,9 @@ import io.github.eschizoid.telescope.Telescope.Accessor;
  * below.
  *
  * <p>Note that {@code merge} is forward-only — there is no equivalent of {@link Mapping#to(
- * Accessor, Accessor, java.util.function.Function, java.util.function.Function)}'s typed transform
- * or {@code .via(...)} nested-mapper here because the backward direction is documented as
- * unsupported when more than one source contributes to a single target.
+ * Accessor, Accessor, Mapping.Converter, Mapping.Converter)}'s typed transform or {@code .via(...)}
+ * nested-mapper here because the backward direction is documented as unsupported when more than one
+ * source contributes to a single target.
  *
  * @param <T> the target type
  */

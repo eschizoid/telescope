@@ -18973,6 +18973,149 @@ class CrossPathCorpusTest {
   }
 
   /**
+   * A two-way row converting an {@code int count} to {@code String text} through {@code num}, which
+   * takes any number, and back through {@code back}, which returns {@code type} from {@code body}:
+   * Java accepts it, since it types the row by what both functions take and give. The declarations
+   * take {@code %1$s} as the row's prefix, the last of them the runtime row; {@code forwardOnly}
+   * says whether the mapper is a forward one; and {@code forward} and {@code backward} are what
+   * both paths owe for {@code Src.sample()} forward and {@code Tgt.sample()} backward, both null
+   * where both refuse the row before converting anything.
+   */
+  private record BackwardCell(
+    String name,
+    boolean forwardOnly,
+    List<String> declarations,
+    String forward,
+    String backward
+  ) {}
+
+  /** {@link BackwardCell} for a {@code back} returning {@code type} from {@code body}. */
+  private static BackwardCell countCell(
+    final boolean forwardOnly,
+    final String type,
+    final String body,
+    final String forward,
+    final String backward
+  ) {
+    final var row = "to(%1$sSrc::count, %1$sTgt::text, %1$sConv::num, %1$sConv::back)";
+    return new BackwardCell(
+      (forwardOnly ? "a forward mapper's " : "") + type + " from " + body + " into an int",
+      forwardOnly,
+      List.of(
+        sampled("%1$sSrc", "int count", "new %1$sSrc(3)"),
+        sampled("%1$sTgt", "String text", "new %1$sTgt(\"4\")"),
+        "public class %1$sConv {\n" +
+          "  public static String num(final Number n) { return String.valueOf(n); }\n" +
+          "  public static " +
+          type +
+          " back(final String s) { return " +
+          body +
+          "; }\n}\n",
+        forwardOnly ? forwardFieldBridge("%1$sSrc", "%1$sTgt", row) : fieldBridge("%1$sSrc", "%1$sTgt", row),
+        runtimeMapper(forwardOnly, "", row)
+      ),
+      forward,
+      backward
+    );
+  }
+
+  private static final String WRITTEN_BACK = "#0(count=4)";
+
+  private static final String COUNT_TEXT = "#0(text=\"3\")";
+
+  private static final List<BackwardCell> BACKWARD_CELLS = backwardCells();
+
+  /**
+   * {@link #BACKWARD_CELLS}, built here so the class initializer stays small enough to instrument.
+   */
+  private static List<BackwardCell> backwardCells() {
+    return List.of(
+      countCell(false, "Long", "Long.valueOf(s)", null, null),
+      countCell(false, "long", "Long.parseLong(s)", null, null),
+      countCell(false, "Integer", "Integer.valueOf(s)", COUNT_TEXT, WRITTEN_BACK),
+      countCell(false, "int", "Integer.parseInt(s)", COUNT_TEXT, WRITTEN_BACK),
+      // A forward mapper never calls backward, so a backward no value of which the property holds
+      // is never asked to write one.
+      countCell(true, "Long", "Long.valueOf(s)", COUNT_TEXT, null)
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "a two-way row whose backward gives a class the property cannot hold is refused alike, and one it holds converts alike"
+  )
+  void aBackwardGivingAClassThePropertyCannotHoldIsRefusedAlike() throws ReflectiveOperationException {
+    final var head = "package " + PACKAGE + ";\n";
+    final var failures = new ArrayList<String>();
+    var index = 0;
+    for (final var cell : BACKWARD_CELLS) {
+      final var prefix = "Bwr" + index++;
+      final var name = prefix + " (" + cell.name() + ")";
+      final var all = cell
+        .declarations()
+        .stream()
+        .map(declaration -> declaration.formatted(prefix))
+        .map(code -> source(declaredName(code), head + code))
+        .toList();
+      final var plain = ProcessorHarness.compileFully(List.of(), List.of(), all.toArray(JavaFileObject[]::new));
+      if (!plain.success()) {
+        failures.add(name + ": javac owed the row on both paths: " + plain.errorMessages());
+        continue;
+      }
+      final var processed = bridged(all.subList(0, all.size() - 1).toArray(JavaFileObject[]::new));
+      final var classes = plain.define(MethodHandles.lookup());
+      final Class<Object> src = cast(classes.get(PACKAGE + "." + prefix + "Src"));
+      final Class<Object> tgt = cast(classes.get(PACKAGE + "." + prefix + "Tgt"));
+      final Object built;
+      try {
+        built = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
+      } catch (final InvocationTargetException refused) {
+        final var message = refused.getCause().getMessage();
+        if (cell.forward() != null) failures.add(name + ": the runtime owed a mapper, and refused: " + message);
+        if (processed.success() || !refusedAtTheRow(processed) || !processed.hasError(message)) {
+          failures.add(
+            name + ": the runtime refused with\n    " + message + "\n  the processor " + describe(processed)
+          );
+        }
+        if (!errorsInGenerated(processed).isEmpty()) {
+          failures.add(name + ": and no error inside the generated file: " + errorsInGenerated(processed));
+        }
+        continue;
+      }
+      if (!processed.success()) {
+        failures.add(name + ": the runtime built the mapper and the processor refused it: " + describe(processed));
+        continue;
+      }
+      if (cell.forward() == null) failures.add(name + ": the runtime owed a refusal, and built the mapper");
+      final var bridge = emitted(processed, plain, prefix);
+      final Attempt srcSample = () -> src.getMethod("sample").invoke(null);
+      final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
+      @SuppressWarnings("unchecked")
+      final Function<Object, Object> forward =
+        built instanceof Mapper<?, ?> both
+          ? ((Mapper<Object, Object>) both)::forward
+          : ((ForwardMapper<Object, Object>) built)::forward;
+      final var owed = new ArrayList<String>();
+      final var outcomes = new ArrayList<String>();
+      owed.add(cell.forward());
+      owed.add(cell.forward());
+      outcomes.add(outcomeOf(() -> bridge.getMethod("forward", src).invoke(null, srcSample.get())));
+      outcomes.add(outcomeOf(() -> forward.apply(srcSample.get())));
+      if (!cell.forwardOnly()) {
+        @SuppressWarnings("unchecked")
+        final var mapper = (Mapper<Object, Object>) built;
+        final var backward = String.valueOf(cell.backward()).formatted(prefix);
+        owed.add(backward);
+        owed.add(backward);
+        outcomes.add(outcomeOf(() -> bridge.getMethod("backward", tgt).invoke(null, tgtSample.get())));
+        outcomes.add(outcomeOf(() -> mapper.backward(tgtSample.get())));
+      }
+      if (!owed.equals(outcomes)) failures.add(name + ": owed " + owed + ", generated then runtime gave " + outcomes);
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  /**
    * A pair renaming one source property onto the target of another left under its own name, which
    * then has nowhere to be written: the declarations, each with {@code %1$s} as the row's prefix
    * and the last of them the runtime row, and the property both paths refuse by name. A strict pair

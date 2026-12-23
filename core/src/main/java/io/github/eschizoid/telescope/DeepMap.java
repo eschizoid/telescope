@@ -63,6 +63,7 @@ import io.github.eschizoid.telescope.mapping.ViaMethods;
 import io.github.eschizoid.telescope.mapping.WriteHint;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
 import java.io.IOException;
+import java.io.Serializable;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.invoke.MethodType;
@@ -4017,12 +4018,47 @@ public final class DeepMap {
   private record ResolvedRow(Mapping<?, ?> row, ViaResults.Given forward, ViaResults.Given backward) {}
 
   /**
+   * Refuses a two-way {@code to} row whose {@code backward}, a method reference, is certain to give
+   * a class no value of which can be an instance of the source property's class, declared {@code
+   * srcType}, a primitive counting as its wrapper ({@link #mayBeInstance}). Java types the row by
+   * what both functions take and give, so it lets {@code backward} give a class the property cannot
+   * hold. It is certain only where {@link LambdaIntrospection#resultOf} reads the method's declared
+   * return, and only against a property whose class is no array; the decision never reads the type
+   * Java infers for the row, as the processor decides it for a {@code @Bridge} mapper. Every other
+   * row is left to the check of each value written, as is every function inside a native image,
+   * where reading it needs its capturing class registered.
+   */
+  private static void refuseBackwardUnheld(
+    final TypedTransformTo<?, ?, ?, ?> row,
+    final Type srcType,
+    final RowSides sides
+  ) {
+    if (NativeImage.IN_IMAGE || !(row.backward() instanceof Serializable backward)) return;
+    final var result = LambdaIntrospection.resultOf(backward);
+    if (result == null) return;
+    final var declared = heldClassOf(srcType);
+    if (declared.isArray() || mayBeInstance(result.gives(), boxed(declared))) return;
+    throw new IllegalArgumentException(
+      PairingMessages.backwardGivesUnheld(
+        sides.source().getSimpleName(),
+        sides.target().getSimpleName(),
+        sides.srcField(),
+        result.name(),
+        PairingMessages.className(result.gives()),
+        PairingMessages.className(declared)
+      )
+    );
+  }
+
+  /**
    * {@code row}, or, for a via row naming a class, the via row of the methods the class has for a
    * property the source declares as {@code srcType} and the target as {@code tgtType}; see {@link
    * ViaClasses}. The class's methods are read here, while the runtime path builds a mapper, and
    * nowhere else. A via row of two methods, or one naming a class, carries what its methods return
    * where they convert the property itself. A mapper that is {@code forwardOnly} never calls the
-   * class's {@code backward}.
+   * class's {@code backward}. A two-way {@code to} row whose {@code backward} gives a class the
+   * source property cannot hold is refused here, in a mapper that calls {@code backward}; see
+   * {@link #refuseBackwardUnheld}.
    */
   private static ResolvedRow resolvedRow(
     final Mapping<?, ?> row,
@@ -4031,6 +4067,9 @@ public final class DeepMap {
     final RowSides sides,
     final boolean forwardOnly
   ) {
+    if (!forwardOnly && row instanceof TypedTransformTo<?, ?, ?, ?> transform) {
+      refuseBackwardUnheld(transform, srcType, sides);
+    }
     final var srcView = PAIRING.containerViewOf(srcType);
     final var tgtView = PAIRING.containerViewOf(tgtType);
     final var srcShape = PAIRING.settledAgainst(srcView, tgtView);

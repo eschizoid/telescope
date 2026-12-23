@@ -144,7 +144,7 @@ other rows it has, since the property would have nowhere to be written; a lenien
 it unread instead.
 
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Accessor, Accessor)`
-(same-typed rename) and `to(Accessor, Accessor, Function, Function)` (typed transform for renames that also change
+(same-typed rename) and `to(Accessor, Accessor, Converter, Converter)` (typed transform for renames that also change
 type); core/src/test/java/io/github/eschizoid/telescope/DeepMappingTest.java, the test '5-level nesting with two renames
 — every field threads through correctly' (to(CompanyEntity::founded, CompanyDto::since) rename in 5-level nesting);
 core/src/main/java/io/github/eschizoid/telescope/Telescope.java, the javadoc on `map(Class, Class, MapStep...)` (a
@@ -861,7 +861,7 @@ codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'an object graph that
 leads back to an object being converted maps to the same shape on both paths' (self-loop, two-object and two-type
 cycles, cycles through a List, a nested List, a container subtype and an Optional, forward, backward and patch);
-core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Accessor, Accessor, Function, Function)`
+core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Accessor, Accessor, Converter, Converter)`
 (typed-transform row where a closure captures context);
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java, `Rows.read` (an inline lambda refused on the
 row) and `call` (a converter is a method reference the bridge can name)</sub>
@@ -904,7 +904,7 @@ mapper value of the first example is a `via` row naming another `@Bridge` field 
 
 <sub>Evidence: codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java (a converter a `@Bridge` field
 names by method reference is called from a small generated class, and `via` names what a `via` row may name);
-core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Accessor, Accessor, Function, Function)`
+core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Accessor, Accessor, Converter, Converter)`
 (exact function per row) and `via(Accessor, Accessor, Mapper)` (an exact Mapper instance);
 spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeMapperRegistry.java, the constructor and
 the 'Construction' section of the class javadoc (duplicate (src,tgt) pairs throw with a message naming what keeps a

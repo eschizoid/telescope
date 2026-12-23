@@ -195,6 +195,108 @@ public final class LambdaIntrospection {
   }
 
   /**
+   * What a method reference converting one value gives, and how a message names it, as {@link
+   * #resultOf} reads them.
+   *
+   * @param gives the class the referenced method declares it returns, a primitive as its wrapper,
+   *     or the class a constructor builds
+   * @param name {@code Owner::method} or {@code Owner::new}, as {@link Argument#name()} names it
+   */
+  public record Result(Class<?> gives, String name) {}
+
+  /**
+   * What a function written as a method reference whose functional interface is Serializable is
+   * certain to give, read from its {@code SerializedLambda} and the referenced method's
+   * declaration: a method of fixed arity declaring its return as a primitive or as a class that
+   * declares no type variable and is no array, or a constructor of fixed arity of a class that
+   * declares none. Every value it returns is an instance of that class, whatever the call site's
+   * inference typed the reference as. Null for any other function: a lambda, whose method returns
+   * what the call site's inference typed it as; a method of variable arity; and a method returning
+   * a type variable, a generic class or an array. The classes are loaded by name through the
+   * function's class loader.
+   *
+   * @throws IllegalStateException if a class cannot be loaded
+   */
+  public static Result resultOf(final Serializable function) {
+    if (!function.getClass().isHidden()) return null;
+    final SerializedLambda serialized;
+    try {
+      serialized = serializedOf(function);
+    } catch (final ReflectiveOperationException e) {
+      return null;
+    }
+    final var method = serialized.getImplMethodName();
+    if (method.startsWith("lambda$")) return null;
+    final var loader = function.getClass().getClassLoader();
+    final var implClass = serialized.getImplClass();
+    final var kind = serialized.getImplMethodKind();
+    final Class<?> owner;
+    final MethodType type;
+    try {
+      owner = Class.forName(implClass.replace('/', '.'), false, loader);
+      type = MethodType.fromMethodDescriptorString(serialized.getImplMethodSignature(), loader);
+    } catch (final ClassNotFoundException | TypeNotPresentException e) {
+      throw new IllegalStateException(
+        "Cannot load a class the method reference " +
+          implClass.replace('/', '.') +
+          "::" +
+          method +
+          " names. Inside a native image, register it for reflection.",
+        e
+      );
+    }
+    final var constructor = kind == MethodHandleInfo.REF_newInvokeSpecial;
+    final var declared = constructor ? constructorOf(owner, type) : methodOf(owner, method, type);
+    if (declared == null || declared.isVarArgs()) return null;
+    final Class<?> gives;
+    if (constructor) gives = owner;
+    else if (((Method) declared).getGenericReturnType() instanceof Class<?> returned) gives = returned;
+    else return null;
+    if (gives.isArray() || gives.getTypeParameters().length > 0) return null;
+    final var unbound =
+      (kind == MethodHandleInfo.REF_invokeVirtual || kind == MethodHandleInfo.REF_invokeInterface) &&
+      serialized.getCapturedArgCount() == 0;
+    final var takenName = receiverNameOf(serialized.getInstantiatedMethodType());
+    final var shown =
+      unbound && takenName != null
+        ? takenName.substring(Math.max(takenName.lastIndexOf('.'), takenName.lastIndexOf('$')) + 1)
+        : implClass.substring(Math.max(implClass.lastIndexOf('/'), implClass.lastIndexOf('$')) + 1);
+    return new Result(MethodType.methodType(gives).wrap().returnType(), shown + "::" + (constructor ? "new" : method));
+  }
+
+  /** The constructor of {@code owner} taking what {@code type} takes, or null. */
+  private static Executable constructorOf(final Class<?> owner, final MethodType type) {
+    for (final var candidate : owner.getDeclaredConstructors()) {
+      if (Arrays.equals(candidate.getParameterTypes(), type.parameterArray())) return candidate;
+    }
+    return null;
+  }
+
+  /**
+   * The method {@code name} of {@code owner}, or of a class or interface it extends, taking what
+   * {@code type} takes, or null.
+   */
+  private static Executable methodOf(final Class<?> owner, final String name, final MethodType type) {
+    if (owner == null) return null;
+    for (final var candidate : owner.getDeclaredMethods()) {
+      if (
+        candidate.getName().equals(name) &&
+        !candidate.isBridge() &&
+        Arrays.equals(candidate.getParameterTypes(), type.parameterArray())
+      ) {
+        return candidate;
+      }
+    }
+    final var inherited = methodOf(owner.getSuperclass(), name, type);
+    if (inherited != null) return inherited;
+    for (final var implemented : owner.getInterfaces()) {
+      final var found = methodOf(implemented, name, type);
+      if (found != null) return found;
+    }
+    return null;
+  }
+
+  /**
    * What a function a row calls on a service takes, as {@link #serviceOf} reads it.
    *
    * @param service the class the function takes first, the service
