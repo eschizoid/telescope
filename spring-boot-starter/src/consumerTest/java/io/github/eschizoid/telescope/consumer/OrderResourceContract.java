@@ -23,8 +23,8 @@ import org.springframework.web.client.RestClient;
  * What the README's order resource answers, on a real server over Hibernate and H2 with Spring
  * Boot's defaults, held alike against the resource telescope maps and the same resource written by
  * hand: each verb's status and body, and what a POST or a PATCH writes, read back in a transaction
- * of its own. A response reads the lazy customer and lines through the session Open Session In View
- * keeps open for the request.
+ * of its own. Both controllers hold the transaction, so a response reads the lazy customer and
+ * lines inside it, with Open Session In View off.
  */
 abstract class OrderResourceContract {
 
@@ -134,7 +134,7 @@ abstract class OrderResourceContract {
         "{\"number\":\"SO-1002\",\"customer\":" +
           customer +
           ",\"delivery\":\"EXPRESS\"," +
-          "\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":3,\"unitPrice\":99}]}"
+          "\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":3}]}"
       )
       .retrieve()
       .toEntity(JSON_OBJECT);
@@ -145,8 +145,8 @@ abstract class OrderResourceContract {
       .containsEntry("number", "SO-1002")
       .containsEntry("version", 0)
       .containsEntry("customerName", "Ada Lovelace")
-      .containsEntry("lines", List.of(Map.of("sku", "BAG-04", "quantity", 3, "unitPrice", 10)))
-      .containsEntry("total", 30);
+      .containsEntry("lines", List.of(Map.of("sku", "BAG-04", "quantity", 3, "unitPrice", 10.0)))
+      .containsEntry("total", 30.0);
   }
 
   @Test
@@ -172,15 +172,19 @@ abstract class OrderResourceContract {
   }
 
   @Test
-  @DisplayName("a PATCH sent against a version the order has moved past answers 409, and nothing is written")
+  @DisplayName(
+    "a PATCH answers with the version it wrote, and one sent against the version it moved past answers 409, and" +
+      " nothing is written"
+  )
   void aStalePatchIsAConflict() {
-    client()
+    final var first = client()
       .patch()
       .uri("/orders/SO-1001")
       .contentType(MediaType.APPLICATION_JSON)
       .body("{\"version\":0,\"delivery\":\"EXPRESS\"}")
       .retrieve()
-      .toBodilessEntity();
+      .body(JSON_OBJECT);
+    assertThat(first).containsEntry("version", 1).containsEntry("delivery", "EXPRESS");
     final var replayed = client()
       .patch()
       .uri("/orders/SO-1001")
@@ -206,7 +210,7 @@ abstract class OrderResourceContract {
       .retrieve()
       .body(JSON_OBJECT);
     assertThat(stored("SO-1001")).isEqualTo("STANDARD v1 customer ok [BAG-04 x1 at 10.00 of SO-1001]");
-    assertThat(answered).containsEntry("version", 1).containsEntry("total", 10);
+    assertThat(answered).containsEntry("version", 1).containsEntry("total", 10.0);
   }
 
   @Test
@@ -224,7 +228,7 @@ abstract class OrderResourceContract {
       .containsEntry("delivery", "EXPRESS")
       .containsEntry("version", 1)
       .containsEntry("customerName", "Ada Lovelace")
-      .containsEntry("lines", List.of(Map.of("sku", "BAG-04", "quantity", 3, "unitPrice", 10)))
-      .containsEntry("total", 30);
+      .containsEntry("lines", List.of(Map.of("sku", "BAG-04", "quantity", 3, "unitPrice", 10.0)))
+      .containsEntry("total", 30.0);
   }
 }

@@ -13,7 +13,7 @@ providers are inactive where what they consult is absent, so it costs nothing in
 ## Install
 
 The Spring Boot starter and the Quarkus extension already bring it, so an application that uses either needs nothing
-more. Anywhere else, add it beside `telescope-core`, at the same version. It ships from the first release after 2.2.0.
+more. Anywhere else, add it beside `telescope-core`, at the same version.
 
 ```kotlin
 // Gradle

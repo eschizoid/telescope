@@ -11,106 +11,289 @@
 [![Javadoc](https://javadoc.io/badge2/io.github.eschizoid/telescope-core/javadoc.svg?color=purple)](https://javadoc.io/doc/io.github.eschizoid/telescope-core)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-**Services that just map.** The typed mapping layer for Java REST services: JSON, service and JPA entity in one model.
+**Telescope writes a REST request into a managed JPA entity, and builds the DTO your service sends back.** It needs Java
+21 or later; the build tests it on Spring Boot 4.2 and Hibernate 7.4. Mappers build DTOs; the PATCH is written by hand:
 
-A Java service carries its data in three shapes, the JSON at its REST edge, the types it works with and the JPA entities
-it stores, and the hard parts between them are written by hand: the PATCH that changes only what the client sent, the
-stale version refused before anything is written, the managed collection refilled in place. Telescope writes each
-crossing once, as method references the compiler checks, and an annotation processor turns it into plain Java.
+<!-- prettier-ignore -->
+```java
+public Optional<Order> change(String number, OrderChanges changes) {
+  return orders.findByNumber(number).map(order -> {
+    // without this, an edit made against an old read overwrites the newer one
+    if (!order.getVersion().equals(changes.version()))
+      throw new OptimisticLockException("Order " + number + " has changed since you read it", null, order);
+    // a field the client left out is null, and writing it erases the stored value
+    if (changes.delivery() != null) order.setDelivery(changes.delivery());
+    if (changes.lines() != null) {
+      order.getLines().clear(); // setLines(...) would fail the flush, because of orphanRemoval
+      for (final var sent : changes.lines()) {
+        final var line = new OrderLine();
+        line.setSku(sent.sku());
+        line.setQuantity(sent.quantity());
+        line.setUnitPrice(catalog.price(sent));
+        line.setOrder(order); // without this, the line is stored with no order
+        order.getLines().add(line);
+      }
+    }
+    entities.flush(); // without this, the response carries the version from before the change
+    // without this, a change to the lines alone leaves the version as it was
+    final var linesAlone = changes.lines() != null && order.getVersion().equals(changes.version());
+    if (linesAlone) entities.lock(order, PESSIMISTIC_FORCE_INCREMENT);
+    return order;
+  });
+}
+```
 
-The example is an order service on Spring Boot. A client places an order for a customer it names by id, changes its
-delivery, sends the same change again, asks for an order that does not exist, and orders a product the catalog does not
-hold:
+Hibernate's check at flush misses the stale edit: the order was just loaded, so it carries the current version, and the
+client's is never compared. The usual fix for the last step is `@OptimisticLock(excluded = false)` on the collection.
+Telescope needs neither:
+
+<!-- prettier-ignore -->
+```java
+// edits(sent, written, rows): a row is the rule for one property; others are written from the one of their name
+// @Bridge: the processor writes plain Java for this field; without the processor, the field runs as written
+@Bridge public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class,
+    keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes)); // a PATCH never writes these
+// EDITS finds LINE by its pair, LineRequest to OrderLine, and converts each line through it
+@Bridge public static final EditMapper<LineRequest, OrderLine> LINE = edits(LineRequest.class, OrderLine.class,
+    compute(OrderLine::getUnitPrice, service(Catalog::price))); // writes unitPrice: price(line) on the Catalog bean
+```
+
+and one call in the service:
+
+<!-- prettier-ignore -->
+```java
+public Optional<Order> change(String number, OrderChanges changes) {
+  return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+}
+```
+
+`edits` is the `EDITS` field, which the starter registers as a bean. `patchInto` writes only what the request sends,
+after comparing its `version` with the `@Version` field of `Order`, matched by name. Two clients read version 0 and each
+send a PATCH, and the starter answers telescope's refusal of the second with 409:
+
+```http
+PATCH /orders/SO-1001
+{"version": 0, "delivery": "EXPRESS"}
+
+HTTP/1.1 200 OK
+{"number": "SO-1001", "version": 1, "delivery": "EXPRESS", …}
+
+PATCH /orders/SO-1001
+{"version": 0, "lines": [{"sku": "PEN-01", "quantity": 3}]}
+
+HTTP/1.1 409 Conflict
+{"detail": "The order has changed since you read it: it is at version 1, and the edit sends version 0. Read it again and resend the edit.", …}
+```
+
+The hand-written version gives both the same status and writes the same rows, with a 409 detail of its own. Only
+telescope answers an unknown SKU or customer with 422. What you stop getting wrong:
+
+- A field the client leaves out is never written, so a PATCH cannot erase it with a null.
+- When the request carries the version, a stale one is refused before anything is written.
+- Each new line points back at its order, and a change to the lines alone still moves the order's version.
+- A property added to `Order` fails the build until `EDITS` writes it or `keep` names it:
+
+```text
+error: In the rows of @Bridge field OrderMappers.EDITS: … an edit writes target property 'trackingNumber', and nothing fills it … or keep it with keep(...) when no edit may change it.
+```
+
+Already on MapStruct? Keep it for your DTOs, since both processors run in one build. Telescope adds the client's version
+checked first, the lines refilled with their back-reference, and the owner's version moved on a lines-only edit.
+
+## Getting started
+
+A Spring Boot service needs two dependencies, and [Install](#install) has Maven and the other modules:
+
+```kotlin
+implementation("io.github.eschizoid:telescope-spring-boot-starter:2.5.0")
+annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0")
+```
+
+## The PATCH in detail
+
+The mapper fields live in a class of your own, here `OrderMappers`, which imports `Telescope.*` and `Mapping.*`
+statically.
+
+- The version is compared only when the request has a property with the name of the entity's `@Version` field. A request
+  type with none compiles, and nothing is compared
+  ([version checks](jpa/README.md#a-version-the-client-sends-is-checked)).
+- These lines carry no id, so a PATCH that sends lines clears the list and refills it. With `telescope-jpa`, which both
+  starters bring, each new line points back at its order through the property `mappedBy` names, so `Order` needs no
+  `addLine` ([back-references](jpa/README.md#a-new-element-points-back-at-its-owner)), and a change to the lines alone
+  moves the order's version with no annotation on the collection.
+- When the elements a client sends carry their `@Id`, `telescope-jpa` merges the collection instead: an element that did
+  not change issues no SQL, a changed one issues exactly one UPDATE, and only a removed or a new element costs a DELETE
+  or an INSERT. A repeated id, or a generated id the entity does not hold, is refused before anything is written.
+- The starter binds the `Catalog` bean to each mapper whose rows call it at startup, and fails startup without one
+  ([every mapper field is a bean](spring-boot-starter/README.md#every-mapper-field-is-a-bean)). In a test with no
+  container, `OrderMappers.EDITS.with(catalog)` returns a copy bound to the catalog you pass, and an unbound mapper
+  refuses the call, naming the row ([rows that call a service](docs/type-conversion.md#rows-that-call-a-service)).
+- The 409 for a stale edit, and the 422 and 409 answers further down, are the starter's. A handler the application
+  declares for the same exception answers instead
+  ([a stale edit answers 409](spring-boot-starter/README.md#a-stale-edit-answers-409),
+  [a refused value answers 422](spring-boot-starter/README.md#a-refused-value-answers-422)).
+- The processor writes one class per field, named after its pair, in the package of the class that declares the field:
+  `OrderChangesToOrderBridge` for `EDITS`. Gradle puts it under `build/generated/sources/annotationProcessor`, and Maven
+  under `target/generated-sources/annotations`
+  ([codegen](docs/codegen.md#a-generated-mapper-declared-on-its-field-bridge)).
+
+## Placing an order
+
+A POST names the customer by id, and sends each line as a SKU and a quantity. The server prices each line:
 
 <!-- prettier-ignore -->
 ```http
 POST /orders
-{"number": "SO-1002", "customer": 1, "delivery": "EXPRESS",
- "lines": [{"sku": "BAG-04", "quantity": 3, "unitPrice": 99}]}
+{"number": "SO-1002", "customer": 1, "delivery": "EXPRESS", "lines": [{"sku": "BAG-04", "quantity": 3}]}
 
 HTTP/1.1 201 Created
 Location: /orders/SO-1002
 {"number": "SO-1002", "version": 0, "customerName": "Ada Lovelace", "delivery": "EXPRESS",
- "lines": [{"sku": "BAG-04", "quantity": 3, "unitPrice": 10}], "total": 30}
-
-PATCH /orders/SO-1002
-{"version": 0, "delivery": "STANDARD"}
-
-HTTP/1.1 200 OK
-{"number": "SO-1002", "version": 1, "customerName": "Ada Lovelace", "delivery": "STANDARD", …}
-
-PATCH /orders/SO-1002
-{"version": 0, "delivery": "STANDARD"}
-
-HTTP/1.1 409 Conflict
-Content-Type: application/problem+json
-{"detail": "The order has changed since you read it: it is at version 1, and the edit sends version 0. Read it again and resend the edit.",
- "status": 409, "title": "Conflict", "heldVersion": 1, "sentVersion": 0}
-
-GET /orders/SO-9999
-
-HTTP/1.1 404 Not Found
-
-POST /orders
-{"number": "SO-1003", "customer": 1, "delivery": "EXPRESS",
- "lines": [{"sku": "BAG-99", "quantity": 1}]}
-
-HTTP/1.1 422 Unprocessable Content
-Content-Type: application/problem+json
-{"detail": "lines[0].sku: no product with SKU BAG-99",
- "status": 422, "title": "Unprocessable Content", "field": "lines[0].sku"}
+ "lines": [{"sku": "BAG-04", "quantity": 3, "unitPrice": 10.00}], "total": 30.00}
 ```
 
-Telescope priced the line from the catalog, so the client's `unitPrice: 99` came back as `10`, turned customer id `1`
-into `"Ada Lovelace"`, refused the replayed PATCH before anything was written, and named the field the catalog refused.
-That takes 44 lines with telescope against 72 by hand, and both pass the same tests
-([the same resource without a mapping library](#without-a-mapping-library)).
-
-The code below gives those answers, and apart from the products `Catalog` looks prices up in, it is all the code. Four
-mapper fields say how the requests, the entities and the response relate:
+The request is two records:
 
 <!-- prettier-ignore -->
 ```java
-import static io.github.eschizoid.telescope.Telescope.*;
-import static io.github.eschizoid.telescope.mapping.Mapping.*;
+public record PlaceOrder(@NotBlank String number, @NotNull Long customer, // the customer's id
+                         Delivery delivery, @NotEmpty List<LineRequest> lines) {}
 
-public final class OrderMappers {
-  // POST: a new Order, its customer sent by id
-  @Bridge public static final EditMapper<PlaceOrder, Order> PLACE = edits(PlaceOrder.class, Order.class,
-      keep(Order::getInternalNotes));
+public record LineRequest(String sku, int quantity) {}
+```
 
-  // PATCH: what a client may change on an Order
-  @Bridge public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class,
-      keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
+The service calls `place.forward(order)`, and `PLACE` says how a new `Order` is built from the request:
 
-  // each line the client sends, priced from the Catalog bean
-  @Bridge public static final EditMapper<LineDto, OrderLine> LINE = edits(LineDto.class, OrderLine.class,
-      compute(OrderLine::getUnitPrice, service(Catalog::price)),
-      drop(LineDto::unitPrice)); // a price the client sends is ignored
+<!-- prettier-ignore -->
+```java
+@Bridge public static final EditMapper<PlaceOrder, Order> PLACE = edits(PlaceOrder.class, Order.class,
+    keep(Order::getInternalNotes));
+```
 
-  @Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
-      to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
-}
+The customer id becomes a reference through the `EntityManager`, with no row
+([references by id](jpa/README.md#a-reference-sent-by-identifier-is-written-as-a-reference)). One query checks that the
+customer exists before anything is written, and an id that names none answers 422 naming `customer`. The id is left to
+the database and the version to Hibernate, so no row names them ([edit mappers](docs/type-conversion.md#which-factory)).
+Each line goes through `LINE`. A number already taken answers 409 naming `number`
+([duplicates](spring-boot-starter/README.md#a-duplicate-answers-409)). When the body a client sends differs from the
+type the service takes, `@TelescopeRequestBody(from = PlaceOrderV2.class)` reads and validates the body as that type and
+maps it before the handler runs.
 
-@Service
-@RequiredArgsConstructor
+## A SKU the catalog does not hold
+
+<!-- prettier-ignore -->
+```http
+POST /orders
+{"number": "SO-1003", "customer": 1, "delivery": "EXPRESS",
+ "lines": [{"sku": "BAG-04", "quantity": 1}, {"sku": "BAG-99", "quantity": 1}]}
+
+HTTP/1.1 422 Unprocessable Content
+Content-Type: application/problem+json
+{"detail": "lines[1].sku: no product with SKU BAG-99",
+ "status": 422, "title": "Unprocessable Content", "field": "lines[1].sku"}
+```
+
+Nothing is written. `LINE` asks the `Catalog` bean for each price, and the catalog refuses the SKU, naming only `sku`.
+Telescope adds which line it was ([refused values](spring-boot-starter/README.md#a-refused-value-answers-422)). This
+catalog holds two products:
+
+<!-- prettier-ignore -->
+```java
 public class Catalog {
-  private final ProductRepository products;
+  private static final Map<String, BigDecimal> PRICES =
+    Map.of("BAG-04", new BigDecimal("10.00"), "PEN-01", new BigDecimal("1.50"));
 
-  public BigDecimal price(LineDto line) {
-    return products.bySku(line.sku()).map(Product::getPrice)
-      .orElseThrow(() -> new RefusedValueException("sku", "no product with SKU " + line.sku()));
+  public BigDecimal price(LineRequest line) {
+    final var price = PRICES.get(line.sku());
+    if (price == null) throw new RefusedValueException("sku", "no product with SKU " + line.sku());
+    return price;
   }
 }
 ```
 
-The controller hands each request to the service and returns the entity it gets back, and its annotations name the type
-the client receives. The service owns the transaction, and the repository finds and stores orders:
+## A new column on the entity
+
+Someone adds `private String trackingNumber;` to `Order`. With `telescope-codegen` on the annotation processor path, the
+build stops:
+
+```text
+error: In the rows of @Bridge field OrderMappers.PLACE: Deep map PlaceOrder → Order: an edit writes target property 'trackingNumber', and nothing fills it: no row writes it and the source has no property of its name. Add a row that writes 'trackingNumber', add it to PlaceOrder, or keep it with keep(...) when no edit may change it.
+error: In the rows of @Bridge field OrderMappers.EDITS: Deep map OrderChanges → Order: an edit writes target property 'trackingNumber', and nothing fills it: no row writes it and the source has no property of its name. Add a row that writes 'trackingNumber', add it to OrderChanges, or keep it with keep(...) when no edit may change it.
+```
+
+An edit mapper accounts for every property of the entity it writes into, so a new one needs a decision. If clients may
+set it, add it to the request record. If they may not, add it to the `keep` row of `EDITS`, which leaves the property as
+the entity holds it:
+
+<!-- prettier-ignore -->
+```java
+keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes, Order::getTrackingNumber)
+```
+
+`PLACE` needs the same entry in its own `keep`. Without the processor there is no build error, and the mapper refuses
+the same gap when its class loads ([codegen](docs/codegen.md#a-generated-mapper-declared-on-its-field-bridge)).
+
+## Reading an order back
+
+After Ada's change and the refused one, the order reads back as Ada left it:
+
+<!-- prettier-ignore -->
+```http
+GET /orders/SO-1001
+
+HTTP/1.1 200 OK
+{"number": "SO-1001", "version": 1, "customerName": "Ada Lovelace", "delivery": "EXPRESS",
+ "lines": [{"sku": "PEN-01", "quantity": 2, "unitPrice": 1.50}], "total": 3.00}
+```
+
+The handler returns the entity, and the annotation names the type the client receives:
+
+<!-- prettier-ignore -->
+```java
+// returns the entity; the client receives the OrderDto the annotation names
+@TelescopeGetMapping(value = "/{number}", to = OrderDto.class)
+ResponseEntity<Order> get(@PathVariable String number) { return ResponseEntity.of(service.get(number)); }
+```
+
+The response is two records:
+
+<!-- prettier-ignore -->
+```java
+public record OrderDto(String number, Long version, String customerName, Delivery delivery,
+                       List<LineDto> lines, BigDecimal total) {}
+public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
+```
+
+`DTO` says how an `Order` becomes an `OrderDto`. Its one row reads `customerName` from the customer:
+
+<!-- prettier-ignore -->
+```java
+@Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
+    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
+```
+
+Every other field of `OrderDto` takes the property of `Order` with its name, `total` included, which `Order` adds up
+from its lines. `Order` has internal notes, and `OrderDto` has no field for them, so a client never sees them. A
+`Page<Order>` is mapped one order at a time ([mapped responses](spring-boot-starter/README.md#mapped-responses)).
+
+`DTO` reads the lazy customer and lines, so they are loaded inside the controller's transaction. Each mapped handler is
+resolved at startup: two mappers for one pair, or a response type that shares no property name with the entity, fails
+startup with the method named. With springdoc or SmallRye OpenAPI on the classpath, the API document shows `OrderDto`,
+not the entity.
+
+<details>
+<summary>The controller and the service</summary>
+
+The controller hands each request to the service and returns the entity it gets back. It holds the transaction, so each
+response is mapped inside it, after a flush. Spring Boot turns Open Session In View on by default, and this code works
+with it on or off ([in a transaction](spring-boot-starter/README.md#in-a-transaction)). An order that does not exist
+answers 404.
 
 <!-- prettier-ignore -->
 ```java
 @RestController
 @RequestMapping("/orders")
+@Transactional
 @RequiredArgsConstructor
 class OrderController {
   private final OrderService service;
@@ -157,8 +340,25 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 }
 ```
 
-The types it maps between are three JPA entities written with Lombok, the bodies a POST and a PATCH send, and the DTO
-the client receives. The order adds up its own total from its lines, so the DTO's `total` maps by name with no row:
+At startup the starter logs which mapper each mapped body goes through
+([which mapper each body uses](spring-boot-starter/README.md#which-mapper-each-body-uses)):
+
+```text
+Mapped bodies and the mapper each converts through:
+  GET /orders OrderController#list → OrderMappers.DTO (Order → OrderDto, generated)
+  POST /orders OrderController#create → OrderMappers.DTO (Order → OrderDto, generated)
+  GET /orders/{number} OrderController#get → OrderMappers.DTO (Order → OrderDto, generated)
+  PATCH /orders/{number} OrderController#change → OrderMappers.DTO (Order → OrderDto, generated)
+```
+
+The same resource on Quarkus is in the [Quarkus guide](quarkus/README.md#an-order-resource).
+
+</details>
+
+<details>
+<summary>The entities and the PATCH body</summary>
+
+Three JPA entities written with Lombok, and the record a PATCH sends. A field the client leaves out of a PATCH is null.
 
 <!-- prettier-ignore -->
 ```java
@@ -196,148 +396,26 @@ public class Customer {
 
 public enum Delivery { STANDARD, EXPRESS }
 
-public record PlaceOrder(@NotBlank String number, @NotNull Long customer, // the customer's id
-                         Delivery delivery, @NotEmpty List<LineDto> lines) {}
-
 public record OrderChanges(@NotNull Long version, // the version the client read
-                           Delivery delivery, List<LineDto> lines) {}
-
-public record OrderDto(String number, Long version, String customerName, Delivery delivery,
-                       List<LineDto> lines, BigDecimal total) {}
-public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
-```
-
-<details>
-<summary>The same resource on Quarkus</summary>
-
-The entities, records and mapper fields are the same, and `Catalog` is an `@ApplicationScoped` bean. Quarkus closes the
-session when the transaction ends and has no Open Session In View, so the resource holds the transaction and each
-response is mapped inside it.
-
-<!-- prettier-ignore -->
-```java
-@ApplicationScoped
-public class OrderRepository implements PanacheRepository<Order> {
-  public Optional<Order> findByNumber(String number) { return find("number", number).firstResultOptional(); }
-}
-
-@ApplicationScoped
-@RequiredArgsConstructor
-public class OrderService {
-  private final OrderRepository orders;
-  private final EditMapper<PlaceOrder, Order> place;
-  private final EditMapper<OrderChanges, Order> edits;
-
-  public Optional<Order> get(String number) { return orders.findByNumber(number); }
-
-  public List<Order> list(int page) { return orders.findAll().page(page, 20).list(); }
-
-  public Order create(PlaceOrder order) {
-    final var placed = place.forward(order);
-    orders.persist(placed);
-    return placed;
-  }
-
-  public Optional<Order> change(String number, OrderChanges changes) {
-    return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
-  }
-}
-
-@Path("/orders")
-@Transactional
-@RequiredArgsConstructor
-public class OrderResource {
-  private final OrderService service;
-
-  @GET
-  @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order get(@PathParam("number") String number) {
-    return service.get(number).orElseThrow(NotFoundException::new);
-  }
-
-  @GET
-  @TelescopeResponse(to = OrderDto.class)
-  public List<Order> list(@QueryParam("page") @DefaultValue("0") int page) { return service.list(page); }
-
-  @POST
-  @TelescopeResponse(to = OrderDto.class)
-  public RestResponse<Order> create(@Valid PlaceOrder order) {
-    final var placed = service.create(order);
-    return RestResponse.ResponseBuilder.<Order>created(URI.create("/orders/" + placed.getNumber()))
-      .entity(placed)
-      .build();
-  }
-
-  @PATCH
-  @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order change(@PathParam("number") String number, @Valid OrderChanges changes) {
-    return service.change(number, changes).orElseThrow(NotFoundException::new);
-  }
-}
+                           Delivery delivery, List<LineRequest> lines) {}
 ```
 
 </details>
 
-That is the whole resource. Each handler returns the entity the service hands back, or 404 for an order that does not
-exist, and the starter maps the body. Every `to = OrderDto.class` sends the body through `DTO`, found by its pair at
-startup: one order, or a `Page` of them row by row. A field of `OrderDto` that shares a name with one of `Order` is
-filled from it, so the client sees what `OrderDto` declares and no internal notes
-([mapped responses](spring-boot-starter/README.md#mapped-responses)). At startup the starter logs which mapper each
-mapped body goes through ([which mapper each body uses](spring-boot-starter/README.md#which-mapper-each-body-uses)):
-
-```text
-Mapped bodies and the mapper each converts through:
-  GET /orders OrderController#list → OrderMappers.DTO (Order → OrderDto, generated)
-  POST /orders OrderController#create → OrderMappers.DTO (Order → OrderDto, generated)
-  GET /orders/{number} OrderController#get → OrderMappers.DTO (Order → OrderDto, generated)
-  PATCH /orders/{number} OrderController#change → OrderMappers.DTO (Order → OrderDto, generated)
-```
-
-- The service owns the transaction, and the response is mapped once it has committed, so it carries the version the
-  commit wrote. The lazy customer and lines load through Open Session In View, which Spring Boot turns on by default;
-  setting `spring.jpa.open-in-view=true` yourself silences the warning Spring Boot logs about it at startup. With it
-  off, a response that reads them fails: a POST or a PATCH is committed, but the client gets 500, so it cannot tell the
-  write succeeded. Put `@Transactional` on the controller too, and each response is mapped inside the transaction
-  ([in a transaction](spring-boot-starter/README.md#in-a-transaction)).
-- `place.forward` builds a new `Order` from the request. The customer, sent as an id, becomes a reference through the
-  `EntityManager` the starter bound to `PLACE`, with no row
-  ([references by id](jpa/README.md#a-reference-sent-by-identifier-is-written-as-a-reference)), the id is left to the
-  database and the version to Hibernate ([edit mappers](docs/type-conversion.md#which-factory)). One query checks the
-  customer exists before anything is written, and an id that names none answers 422 naming `customer` and the id.
-- `patchInto` writes only what the client sent, here the delivery and the lines, never what the `keep` row names, and
-  returns the order it wrote into. A stale `version` is refused with 409 before anything is written, and a change to the
-  lines alone moves the order's version on ([version checks](jpa/README.md#a-version-the-client-sends-is-checked)).
-- Each line, posted or patched, goes through `LINE`, found by its pair, and is priced by the `Catalog` bean the starter
-  bound to `PLACE` and `EDITS` at startup, which fails without one
-  ([rows that call a service](docs/type-conversion.md#rows-that-call-a-service)). The `RefusedValueException` the
-  catalog throws for an unknown SKU names `sku`, and telescope adds where the line was, so the client reads
-  `lines[0].sku` ([refused values](spring-boot-starter/README.md#a-refused-value-answers-422)). A second order with a
-  number already taken answers 409 naming `number`, read from the unique constraint Hibernate reports
-  ([duplicates](spring-boot-starter/README.md#a-duplicate-answers-409)).
-- A new line is pointed at its order through the property `mappedBy` names before Hibernate inserts it, so `Order` needs
-  no `addLine` and no row says how ([back-references](jpa/README.md#a-new-element-points-back-at-its-owner)).
-- Every field is a method reference and the processor compiles each mapper into plain Java, so a typo fails the build,
-  and so does a field added to an entity or a request that `PLACE`, `EDITS` or `LINE` does not account for
-  ([codegen](docs/codegen.md#a-generated-mapper-declared-on-its-field-bridge)).
-
-<a id="without-a-mapping-library"></a>
-
-The same resource written without a mapping library is below. Counted as this page shows them, leaving out blank lines,
-comment-only lines and imports, the mapper fields, the service and the controller above are 44 lines; the hand-written
-service and controller are 72. The entities, records, repository and `Catalog` are the same in both and not counted. The
-hand-written resource compiles, and the tests of the resource's answers run against both:
-
 <details>
 <summary>The same resource without a mapping library</summary>
 
-The service writes each field a PATCH sends, refuses a stale version before anything is written, refills the lines
-pointing each at its order, and moves the version on when only the lines change. It flushes and locks the order for that
-last step because Hibernate does not move an owner's version for a change to an inverse collection, one `mappedBy`
-names, unless `@OptimisticLock(excluded = false)` is on it. The controller converts each order it returns and answers a
-stale edit with 409. MapStruct would take over the DTO assembly and the null-checked setters, but not the version check,
-refilling the lines with their back-references, the catalog pricing or the forced version bump.
+The service builds the order a POST sends, and its `change` method is the one at the top of this page. The controller
+converts each order it returns and answers a stale edit with 409. With MapStruct,
+`nullValuePropertyMappingStrategy = IGNORE` replaces the null checks, an abstract mapper with the catalog injected
+prices each line, and an `@AfterMapping` method sets the back-references. The version check before anything is written
+and the forced increment stay code you write.
+
+The tests both resources share cover reading one order and a page of them, placing an order, 404 for an order that does
+not exist, a PATCH, a PATCH of the lines alone moving the version, and 409 with nothing written for a stale PATCH. Only
+the resource telescope maps is tested for the rest of this page: 422 naming `customer` for an unknown customer, 422
+naming `lines[1].sku` for an unknown SKU, and 409 naming `number` for a number already taken. The code below has none of
+those answers.
 
 <!-- prettier-ignore -->
 ```java
@@ -358,39 +436,23 @@ public class OrderService {
     order.setNumber(request.number());
     order.setCustomer(entities.getReference(Customer.class, request.customer()));
     order.setDelivery(request.delivery());
-    request.lines().forEach(line -> order.getLines().add(line(line, order)));
+    for (final var sent : request.lines()) {
+      final var line = new OrderLine();
+      line.setSku(sent.sku());
+      line.setQuantity(sent.quantity());
+      line.setUnitPrice(catalog.price(sent));
+      line.setOrder(order);
+      order.getLines().add(line);
+    }
     return orders.save(order);
   }
 
-  public Optional<Order> change(String number, OrderChanges changes) {
-    return orders.findByNumber(number).map(order -> {
-      if (!order.getVersion().equals(changes.version())) throw new OptimisticLockException(
-        "Order " + number + " is at version " + order.getVersion() + ", and the edit sends " + changes.version(),
-        null, order);
-      if (changes.delivery() != null) order.setDelivery(changes.delivery());
-      if (changes.lines() != null) {
-        order.getLines().clear();
-        changes.lines().forEach(line -> order.getLines().add(line(line, order)));
-        // Hibernate moves the version on for the order's own columns, not for its lines.
-        entities.flush();
-        if (order.getVersion().equals(changes.version())) entities.lock(order, PESSIMISTIC_FORCE_INCREMENT);
-      }
-      return order;
-    });
-  }
-
-  private OrderLine line(LineDto sent, Order order) {
-    final var line = new OrderLine();
-    line.setSku(sent.sku());
-    line.setQuantity(sent.quantity());
-    line.setUnitPrice(catalog.price(sent)); // never the price the client sent
-    line.setOrder(order);
-    return line;
-  }
+  // change(String, OrderChanges) is the method at the top of this page
 }
 
 @RestController
 @RequestMapping("/orders")
+@Transactional
 @RequiredArgsConstructor
 class OrderController {
   private final OrderService service;
@@ -429,136 +491,6 @@ class OrderController {
 ```
 
 </details>
-
-## What you stop writing
-
-| Today, by hand or with a second tool                                    | With telescope                                                                                       |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| a PATCH handler full of `if (x != null) entity.setX(x)`                 | `edits.patchInto(entity, changes)`                                                                   |
-| comparing the version the client read with the entity's before writing  | the same call: a stale PATCH answers 409, and nothing is written                                     |
-| clearing and refilling a `@OneToMany` list, setting each back-reference | the same call, with each back-reference set from `mappedBy`                                          |
-| a `LazyInitializationException` when a mapper touches a lazy collection | a collection only copied is never loaded, and one the DTO converts is read while the session is open |
-| deleting and reinserting every child row to change one of them          | with ids on the elements, the changed row gets one UPDATE and the others are left alone              |
-| a controller that converts every return value to a DTO                  | `@TelescopeGetMapping(to = OrderDto.class)` on a handler returning the entity                        |
-| a 200 full of nulls because an annotation names the wrong DTO           | the application fails at startup, with the method named                                              |
-| field names as strings in mapper annotations                            | method references the compiler checks and the IDE renames                                            |
-| a reflective mapper for convenience, a generated one for speed          | one mapper that runs both ways, tested to give the same result                                       |
-
-## What one mapper gives you
-
-A hand-written converter does one thing, which is to turn an `Order` into an `OrderDto`. A generated mapper method does
-the same. When the service later needs the reverse direction, a PATCH, an update of the entity it already holds, or the
-same conversion at the REST layer, each one is more code, and each copy has to be kept in step with the others by hand.
-
-A telescope mapper is a list of typed rows that the library can read, so one field answers every question a service asks
-about that pair of types.
-
-| From one mapper field                                            | You get                                                                                                                          |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `forward` and `backward`                                         | both directions from the same rows, so there is no second mapper to keep in step                                                 |
-| an edit mapper's `patchInto` and `patch`                         | a partial update that writes only what the client sent, with computed values run on the way in                                   |
-| `into`                                                           | an update of the entity JPA already manages, with its collections refilled in place or merged by `@Id`                           |
-| `@TelescopeGetMapping(to = ...)`, `@TelescopeResponse(to = ...)` | request and response bodies mapped on Spring MVC and Quarkus REST, and the wire type in the OpenAPI document                     |
-| `TelescopeModule`                                                | Jackson reading and writing the domain type in its wire shape                                                                    |
-| the processor and the verifier                                   | plain Java with no reflection, and a build that fails when a two-way mapper's type gains a field and nobody has said how it maps |
-| `explain()` and `trace(input)`                                   | the mapper's own account of which fields it pairs, converts or skips                                                             |
-
-All of them read the same rows, so they cannot drift apart. When you rename a field in the IDE, the conversion, the
-partial update and the response body follow, or the build fails.
-
-## One request, three hops
-
-A client changes an order that has not been paid. The body carries the version the client read, and names only what
-changes: the delivery, and a new list of lines.
-
-```bash
-curl -X PATCH localhost:8080/orders/SO-1001 -H 'Content-Type: application/json' \
-  -d '{"version":3,"delivery":"EXPRESS","lines":[{"sku":"BAG-04","quantity":3}]}'
-```
-
-The request crosses the REST layer, the service and the entity, and the response crosses them again on the way out. The
-code at the top does all three, and this section takes them one at a time.
-
-### In: the handler takes the type the service works with
-
-Spring's Jackson reads the body into `OrderChanges`, and the handler hands it to the service. The handler returns the
-entity the service hands back, and `@TelescopePatchMapping` names the type the client receives. On Quarkus REST,
-`@TelescopeResponse` beside the JAX-RS annotations does the same.
-
-Every mapped method is resolved when the application starts. Two mappers for one pair, a mapper that cannot be resolved,
-or a DTO that shares no property name with the type it maps fails startup with the method named. With springdoc or
-SmallRye OpenAPI on the classpath, the API document shows `OrderDto`, the type the client receives, and not the entity.
-When the wire type differs from the type the service works with, `@TelescopeRequestBody(from = PlaceOrderV2.class)`, on
-either framework, reads and validates the body as the wire type and maps it before the handler runs.
-
-[`telescope-jackson`](jackson/README.md) works inside Jackson in both directions. `@FromJson` generates a binder for
-JSON that comes from outside and has to be checked strictly: it reads the text straight into a record with no
-reflection, honours Jackson's own annotations, and refuses a wrong value by its path and position. `TelescopeModule`
-makes Jackson read and write a domain type in its wire shape, through a mapper you name.
-
-```java
-@FromJson
-public record ImportedOrder(@JsonProperty("customer_email") String customerEmail, List<ImportedLine> lines) {}
-
-public record ImportedLine(String sku, String quantity) {} // the feed sends every value as text
-
-ImportedOrder imported = ImportedOrderFromJson.BINDER.read(body);
-
-// a quantity sent as a number: 'lines[0].quantity' got 2, not a String, at line 1, column 74
-
-JsonMapper json = JsonMapper.builder().addModule(TelescopeModule.of(CustomerCards.CARDS)).build();
-// json.writeValueAsString(customer) writes the customer as its CustomerCard
-```
-
-### Through: the service changes the managed entity in place
-
-`edits.patchInto(order, changes)` stands in for the code every service writes by hand:
-
-```java
-if (changes.delivery() != null) order.setDelivery(changes.delivery());
-if (changes.lines() != null) {
-  order.getLines().clear(); // never setLines(...): Hibernate tracks this list
-  for (final var line : changes.lines()) {
-    final var priced = catalog.line(line); // priced from the catalog bean
-    priced.setOrder(order); // and pointed back at its order, or Hibernate stores no foreign key
-    order.getLines().add(priced);
-  }
-}
-// and one more branch for each field anyone adds later, if they remember
-```
-
-With `telescope-jpa` on the classpath, mapping an entity never loads a lazy collection the mapping only copies, and a
-lazy Hibernate proxy is read as the entity it stands for. A collection or an association the response type converts is
-read, so it has to be read while a persistence context is open. When the handler holds the transaction, the starters map
-its response inside it. When a service holds it, as in the Spring code at the top, the response is mapped after the
-commit, in the persistence context Open Session In View keeps open for the request
-([mapped responses in a transaction](spring-boot-starter/README.md#in-a-transaction)). Both starters bring it.
-
-The lines in this example carry no id, so a PATCH replaces them. When the elements a client sends do carry their `@Id`,
-`telescope-jpa` merges the collection: an element that did not change issues no SQL, a changed one issues exactly one
-UPDATE, and only a removed or a new element costs a DELETE or an INSERT. A repeated id, or a generated id the entity
-does not hold, is refused before anything is written.
-
-### Out: the entity leaves as the public DTO
-
-The starter maps the entity the handler returned through `DTO`, where Spring MVC writes the body. The client receives
-the new lines and the recomputed total, with the customer's name read from another entity:
-
-```text
-{"number":"SO-1001","version":4,"customerName":"Ada Lovelace","delivery":"EXPRESS",
- "lines":[{"sku":"BAG-04","quantity":3,"unitPrice":15.00}],"total":45.00}
-```
-
-The code is condensed from [`examples/demo/`](examples/demo/README.md), an order service that runs on Spring Boot, on
-Quarkus and as a GraalVM native image from the same mappers. Its README walks the rest of the service the same way: an
-older API version the mobile app still calls, a partner feed where every value is text, and an invoice built from
-several objects. To try it, run `./gradlew :examples:demo:spring:bootRun` and send the PATCH above.
-
-| Hop                       | What telescope does there                                                                                                                                          | Guide                                                                                                                      |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| REST endpoint and service | maps response and request bodies on Spring MVC and Quarkus REST, documents the wire type in OpenAPI, binds JSON to a type, registers mappers as Jackson converters | [Spring Boot starter](spring-boot-starter/README.md), [Quarkus](quarkus/README.md), [telescope-jackson](jackson/README.md) |
-| Inside the service        | typed rows on a mapper field, run as `forward`, `backward`, `patch` or `into`                                                                                      | [docs/type-conversion.md](docs/type-conversion.md), [docs/codegen.md](docs/codegen.md)                                     |
-| Service and entity        | `into` and `patchInto` update a managed entity in place, merge its collections by `@Id`, and never load what is lazy                                               | [docs/pojos.md](docs/pojos.md), [telescope-jpa](jpa/README.md)                                                             |
 
 ## A mapper names only what differs
 
@@ -677,6 +609,13 @@ the [`Benchmarks`](.github/workflows/benchmarks.yaml) workflow reproduces them.
 | `@MappingTarget` to update an existing bean                | `into(existingBean, source)`                                     |
 | `unmappedTargetPolicy = ReportingPolicy.ERROR`             | the default for `Telescope.mapper(...)`                          |
 
+The two can share a build. A MapStruct update with `nullValuePropertyMappingStrategy = IGNORE` skips the fields a
+request leaves out, and `unmappedTargetPolicy = ERROR` fails the build on an unmapped property, as an edit mapper does.
+What is not one setting there is the client's version checked before anything is written, the lines refilled with their
+back-reference, and the owner's version moved when only its lines change. Both annotation processors run over one source
+set in [`examples/mapstruct-vs-telescope`](examples/mapstruct-vs-telescope/README.md), so you can keep MapStruct for
+your DTOs and use telescope for the writes.
+
 A MapStruct mapper names its fields in strings inside annotations, because Java annotations only accept constants. Its
 processor checks those strings when it compiles, but a plain IDE rename doesn't update them. Telescope keeps the mapping
 out of the annotation, so every field is a method reference the compiler checks.
@@ -688,16 +627,25 @@ than a sealed one. The [full comparison](docs/mapstruct-comparison.md) and the
 
 ## Install
 
+The two Gradle lines under [Getting started](#getting-started) are what the order service needs: the starter brings
+`telescope-core` and `telescope-jpa`, and the processor generates the mappers and runs the build-time checks. On Maven:
+
+```xml
+<dependency>
+  <groupId>io.github.eschizoid</groupId>
+  <artifactId>telescope-spring-boot-starter</artifactId>
+  <version>2.5.0</version>
+</dependency>
+```
+
+A project without Spring Boot or Quarkus depends on `telescope-core` and the same processor:
+
 ```kotlin
-// Gradle (Kotlin DSL)
-dependencies {
-  implementation("io.github.eschizoid:telescope-core:2.5.0")
-  annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0") // optional: generated mappers
-}
+implementation("io.github.eschizoid:telescope-core:2.5.0")
+annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0")
 ```
 
 ```xml
-<!-- Maven -->
 <dependency>
   <groupId>io.github.eschizoid</groupId>
   <artifactId>telescope-core</artifactId>
@@ -705,9 +653,9 @@ dependencies {
 </dependency>
 ```
 
-On Maven, the processor goes in the compiler plugin's `annotationProcessorPaths`; [docs/codegen.md](docs/codegen.md) has
-that setup. Everything is on Maven Central under `io.github.eschizoid`, and you add a module for each layer you want
-telescope to reach.
+On Maven, the processor goes in the compiler plugin's `annotationProcessorPaths`; the
+[starter's guide](spring-boot-starter/README.md#install) has that setup. Everything is on Maven Central under
+`io.github.eschizoid`, and you add a module for each layer you want telescope to reach.
 
 | Artifact                        | Add it for                                                                                                                                    | Guide                                  |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
@@ -719,9 +667,8 @@ telescope to reach.
 | `telescope-jpa`                 | lazy collections, proxies and merge by `@Id` on JPA entities; both starters bring it                                                          | [guide](jpa/README.md)                 |
 | `telescope-lombok`              | typed navigators for Lombok `@Data`, `@Value` and `@Builder` classes                                                                          | [guide](lombok/README.md)              |
 
-The startup refusal of an endpoint whose types share no property name, and the OpenAPI document on Quarkus REST, arrive
-with the release after 2.3.0. Everything runs in a GraalVM native image, and generated mappers and binders need no
-reflection configuration there; [docs/native-image.md](docs/native-image.md) has the details.
+Everything runs in a GraalVM native image, and generated mappers and binders need no reflection configuration there;
+[docs/native-image.md](docs/native-image.md) has the details.
 
 ## Typed paths, the part underneath
 
@@ -741,24 +688,9 @@ Company lowered = EMAILS.update(company, String::toLowerCase); // a new Company,
 List<String> all = EMAILS.toList(company);
 ```
 
-`traverse` steps into each collection its accessors hold and through every other property, so the path above is
-`Telescope.of(Company.class).each(Company::departments).each(Department::teams).each(Team::users).field(User::email)`
-written short. Without telescope, the same update rebuilds every record on the way down, with nested `stream().map(...)`
-calls and constructors that pass every untouched field through by hand. Several edits on the same structure fold into
-one pass:
-
-```java
-Telescope<Company, Company> normalize = Telescope.all(
-  over(EMAILS, String::toLowerCase),
-  over(Company::name, String::strip)
-);
-
-Company cleaned = normalize.apply(company);
-```
-
-Paths also go through `Optional`, `Map` values and sealed interfaces, work on POJOs through `Telescope.ofBean(...)`, and
-run an update inside a `CompletableFuture`, `Optional`, `Either` or `Validated` result.
-[docs/navigation.md](docs/navigation.md) and [docs/effects.md](docs/effects.md) have the details.
+`traverse` steps into each collection its accessors hold and through every other property. Several edits fold into one
+pass with `Telescope.all(over(...))`, and paths also go through `Optional`, `Map` values and sealed interfaces
+([navigation](docs/navigation.md), [effects](docs/effects.md)).
 
 ## Documentation
 
@@ -780,7 +712,8 @@ run an update inside a `CompletableFuture`, `Optional`, `Either` or `Validated` 
 | Running it                | [docs/perf-mapstruct-comparison.md](docs/perf-mapstruct-comparison.md) | benchmark method, environment and every result                                |
 |                           | [docs/native-image.md](docs/native-image.md)                           | what a GraalVM native image needs                                             |
 
-The design decisions are recorded in [docs/adr/](docs/adr/).
+[`examples/demo/`](examples/demo/README.md) is a fuller order service that runs on Spring Boot, on Quarkus and as a
+GraalVM native image from the same mappers. The design decisions are recorded in [docs/adr/](docs/adr/).
 
 ## Constraints
 

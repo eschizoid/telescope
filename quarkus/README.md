@@ -215,6 +215,79 @@ build the wire schemas the build scans the resource classes holding mapped metho
 only, reading the configuration the default document reads: a schema setting only a named additional document makes is
 not applied to its wire schemas. An application without SmallRye OpenAPI is unaffected.
 
+## An order resource
+
+The order resource of the [root README](../README.md), on Quarkus. Its entities, records and mapper fields are the same,
+and `Catalog` is a CDI bean of the application. Quarkus closes the session when the transaction ends and has no Open
+Session In View, so the resource holds the transaction and each response is mapped inside it.
+
+<!-- prettier-ignore -->
+```java
+@ApplicationScoped
+public class OrderRepository implements PanacheRepository<Order> {
+  public Optional<Order> findByNumber(String number) { return find("number", number).firstResultOptional(); }
+}
+
+@ApplicationScoped
+@RequiredArgsConstructor
+public class OrderService {
+  private final OrderRepository orders;
+  private final EditMapper<PlaceOrder, Order> place;
+  private final EditMapper<OrderChanges, Order> edits;
+
+  public Optional<Order> get(String number) { return orders.findByNumber(number); }
+
+  public List<Order> list(int page) { return orders.findAll().page(page, 20).list(); }
+
+  public Order create(PlaceOrder order) {
+    final var placed = place.forward(order);
+    orders.persist(placed);
+    return placed;
+  }
+
+  public Optional<Order> change(String number, OrderChanges changes) {
+    return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+  }
+}
+
+@Path("/orders")
+@Transactional
+@RequiredArgsConstructor
+public class OrderResource {
+  private final OrderService service;
+
+  @GET
+  @Path("/{number}")
+  @TelescopeResponse(to = OrderDto.class)
+  public Order get(@PathParam("number") String number) {
+    return service.get(number).orElseThrow(NotFoundException::new);
+  }
+
+  @GET
+  @TelescopeResponse(to = OrderDto.class)
+  public List<Order> list(@QueryParam("page") @DefaultValue("0") int page) { return service.list(page); }
+
+  @POST
+  @TelescopeResponse(to = OrderDto.class)
+  public RestResponse<Order> create(@Valid PlaceOrder order) {
+    final var placed = service.create(order);
+    return RestResponse.ResponseBuilder.<Order>created(URI.create("/orders/" + placed.getNumber()))
+      .entity(placed)
+      .build();
+  }
+
+  @PATCH
+  @Path("/{number}")
+  @TelescopeResponse(to = OrderDto.class)
+  public Order change(@PathParam("number") String number, @Valid OrderChanges changes) {
+    return service.change(number, changes).orElseThrow(NotFoundException::new);
+  }
+}
+```
+
+The same requests answer as they do on Spring, a stale PATCH with 409, an unknown SKU or customer with 422 and a taken
+number with 409.
+
 ## What the module contains
 
 The module adds these public types:

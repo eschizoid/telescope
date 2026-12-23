@@ -54,7 +54,7 @@ class HeroResourceTest {
         .addClass(Catalogs.class)
         .addAsServiceProvider(
           BridgeProvider.class.getName(),
-          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineDtoToOrderLine", "OrderToOrderDto")
+          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineRequestToOrderLine", "OrderToOrderDto")
             .map(pair -> Order.class.getPackageName() + "." + pair + "BridgeProvider")
             .toArray(String[]::new)
         )
@@ -147,7 +147,7 @@ class HeroResourceTest {
         "{\"number\":\"SO-1002\",\"customer\":" +
           customer +
           ",\"delivery\":\"EXPRESS\"," +
-          "\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":3,\"unitPrice\":99}]}"
+          "\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":3}]}"
       )
       .post("/orders")
       .then()
@@ -155,7 +155,7 @@ class HeroResourceTest {
       .header("Location", endsWith("/orders/SO-1002"))
       .body("customerName", equalTo("Ada Lovelace"))
       .body("version", equalTo(0))
-      .body("lines.unitPrice", contains(10));
+      .body("lines.unitPrice", contains(10.0f));
     assertThat(stored("SO-1002")).isEqualTo("EXPRESS v0 customer ok [BAG-04 x3 at 10.00 of SO-1002]");
   }
 

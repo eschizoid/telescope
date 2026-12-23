@@ -27,17 +27,19 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The HTTP exchange the README opens with, and the startup block it shows, held to a run of the
- * README's resource. Each request the exchange shows is sent as written, in order, to a fresh
- * database holding the customer Ada Lovelace, and the response must carry the status, every header
- * and every field the README shows for it, with the value shown. A body the README shows whole is
- * the whole body; one it shortens with {@code …} leaves out fields, and holds none the response
- * does not.
+ * The HTTP exchanges the README shows, and the startup block, held to one run of the README's
+ * resource. Each request of every exchange is sent as written, in the order the page shows them, to
+ * a fresh database holding Ada Lovelace's order SO-1001, and the response must carry the status,
+ * every header and every field the README shows for it, with the value shown. A body the README
+ * shows whole is the whole body; one it shortens with {@code …} leaves out fields, and holds none
+ * the response does not.
  */
 @SpringBootTest(
   classes = HeroApplication.class,
   webEnvironment = WebEnvironment.RANDOM_PORT,
-  properties = "spring.datasource.url=jdbc:h2:mem:readme-exchange;DB_CLOSE_DELAY=-1"
+  properties = {
+    "spring.datasource.url=jdbc:h2:mem:readme-exchange;DB_CLOSE_DELAY=-1", "spring.jpa.open-in-view=false",
+  }
 )
 class ReadmeExchangeTest {
 
@@ -63,10 +65,21 @@ class ReadmeExchangeTest {
 
   /** The body of the first fence that opens with {@code opening}, its language line included. */
   private static String fence(final String readme, final String opening) {
-    final var at = readme.indexOf(opening);
-    assertThat(at).as("README has no fence opening with: %s", opening).isGreaterThanOrEqualTo(0);
-    final var start = readme.indexOf('\n', at) + 1;
-    return readme.substring(start, readme.indexOf("\n```", start));
+    final var all = fences(readme, opening);
+    assertThat(all).as("README has no fence opening with: %s", opening).isNotEmpty();
+    return all.getFirst();
+  }
+
+  /**
+   * The bodies of every fence that opens with {@code opening}, in the order the page shows them.
+   */
+  private static List<String> fences(final String readme, final String opening) {
+    final var all = new ArrayList<String>();
+    for (var at = readme.indexOf(opening); at >= 0; at = readme.indexOf(opening, at + 1)) {
+      final var start = readme.indexOf('\n', at) + 1;
+      all.add(readme.substring(start, readme.indexOf("\n```", start)));
+    }
+    return all;
   }
 
   /** One request the exchange shows, and the response it shows for it. */
@@ -115,14 +128,17 @@ class ReadmeExchangeTest {
 
   @Test
   @DisplayName(
-    "each request of the README's exchange, sent in order to the README's resource, answers the status, headers" +
-      " and fields the README shows"
+    "each request of the README's exchanges, sent in page order to the README's resource, answers the status," +
+      " headers and fields the README shows"
   )
   void theExchangeIsARun() throws Exception {
     HeroApplication.seed(transactions, SharedEntityManagerCreator.createSharedEntityManager(factory));
     final var client = HttpClient.newHttpClient();
-    final var steps = steps(fence(readme(), "```http\n"));
-    assertThat(steps).extracting(Step::status).containsExactly(201, 200, 409, 404, 422);
+    final var steps = fences(readme(), "```http\n")
+      .stream()
+      .flatMap(f -> steps(f).stream())
+      .toList();
+    assertThat(steps).extracting(Step::status).containsExactly(200, 409, 201, 422, 200);
     for (final var step : steps) {
       final var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + step.path()));
       if (step.body().isEmpty()) request.method(step.method(), HttpRequest.BodyPublishers.noBody());

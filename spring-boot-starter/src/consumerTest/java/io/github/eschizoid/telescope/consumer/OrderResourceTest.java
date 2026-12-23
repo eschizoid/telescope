@@ -4,8 +4,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 
 /**
- * The README's resource as the consumer compiles it: the service commits, and each response is
- * mapped through {@code DTO} afterwards.
+ * The README's resource as the consumer compiles it, with Open Session In View off: the controller
+ * holds the transaction, and each response is mapped through {@code DTO} inside it.
  */
-@SpringBootTest(classes = HeroApplication.class, webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+  classes = HeroApplication.class,
+  webEnvironment = WebEnvironment.RANDOM_PORT,
+  properties = "spring.jpa.open-in-view=false"
+)
 class OrderResourceTest extends OrderResourceContract {}

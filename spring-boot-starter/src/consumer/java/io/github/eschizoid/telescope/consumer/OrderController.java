@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,16 +18,18 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The README's REST layer: each handler hands the request to the service and returns the entity it
  * answers, 404 where it has none, and the starter maps the body through the response type the
- * annotation names. It holds no transaction, so the mapping runs after the service's has committed,
- * and reads a lazy property through the session Open Session In View keeps open for the request.
+ * annotation names. The controller holds the transaction, so each response is mapped inside it,
+ * after a flush, and reads a lazy property with Open Session In View off.
  */
 @RestController
 @RequestMapping("/orders")
+@Transactional
 @RequiredArgsConstructor
 class OrderController {
 
   private final OrderService service;
 
+  // returns the entity; the client receives the OrderDto the annotation names
   @TelescopeGetMapping(value = "/{number}", to = OrderDto.class)
   ResponseEntity<Order> get(@PathVariable final String number) {
     return ResponseEntity.of(service.get(number));

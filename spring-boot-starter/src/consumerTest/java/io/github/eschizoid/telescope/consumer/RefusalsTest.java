@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(
   classes = HeroApplication.class,
   webEnvironment = WebEnvironment.RANDOM_PORT,
-  properties = "spring.datasource.url=jdbc:h2:mem:refusals;DB_CLOSE_DELAY=-1"
+  properties = { "spring.datasource.url=jdbc:h2:mem:refusals;DB_CLOSE_DELAY=-1", "spring.jpa.open-in-view=false" }
 )
 class RefusalsTest {
 

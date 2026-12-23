@@ -69,7 +69,7 @@ class RefusalApplicationMapperTest {
         .addClasses(Catalogs.class, Refused.class, Failed.class)
         .addAsServiceProvider(
           BridgeProvider.class.getName(),
-          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineDtoToOrderLine", "OrderToOrderDto")
+          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineRequestToOrderLine", "OrderToOrderDto")
             .map(pair -> Order.class.getPackageName() + "." + pair + "BridgeProvider")
             .toArray(String[]::new)
         )

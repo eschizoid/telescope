@@ -165,7 +165,7 @@ class RefusalCauseChainTest {
         .addClasses(OutOfStockMapper.class, Want.class, Kept.class, Basket.class, Filled.class)
         .addAsServiceProvider(
           BridgeProvider.class.getName(),
-          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineDtoToOrderLine", "OrderToOrderDto")
+          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineRequestToOrderLine", "OrderToOrderDto")
             .map(pair -> Order.class.getPackageName() + "." + pair + "BridgeProvider")
             .toArray(String[]::new)
         )
