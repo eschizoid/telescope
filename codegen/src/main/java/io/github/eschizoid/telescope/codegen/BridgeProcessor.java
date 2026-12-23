@@ -41,6 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -145,6 +146,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * has attributed them, by qualified name.
    */
   private final Set<String> fieldCarriers = new HashSet<>();
+
+  /**
+   * For each top-level class whose {@code @Bridge} fields this round has met, by qualified name,
+   * the first class with a supertype the compilation does not have yet that one of them reaches, or
+   * empty where none does. Decided once per class each round.
+   */
+  private final Map<String, Optional<TypeElement>> unwrittenSupertypes = new HashMap<>();
 
   /**
    * Refuses, in each class declaring a {@code @Bridge} field within {@code analysed}, every call
@@ -795,6 +803,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
     // Collect annotated elements from both @Bridge (single use) and @Bridges (the container that
     // javac wraps multiple @Bridge into when the user declares more than one on the same type).
+    unwrittenSupertypes.clear();
     final var elements = new LinkedHashSet<Element>(roundEnv.getElementsAnnotatedWith(anno));
     if (bridgesAnno != null) elements.addAll(roundEnv.getElementsAnnotatedWith(bridgesAnno));
     for (final var retried : fieldRetries) {
@@ -1147,6 +1156,48 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // typing the row before then would type it against a class that is missing.
     if (!roundEnv.processingOver() && rows.namesUnwrittenNavigator(field, initializer)) {
       fieldRetries.add(key);
+      return;
+    }
+    // A field reaching a class whose supertype a later round writes, or declared in a class with
+    // such a field, is read once the supertype exists: read before then, the class lacks every
+    // member it inherits through it. A field still waiting in the final round is left unread. Where
+    // a class of this compilation's sources declares the missing supertype, javac reports it as not
+    // found, a class written in the final round included, since no source entered before then can
+    // name one as a supertype; where a class file declares it, javac reports it only where code
+    // uses
+    // a member it would bring, so the field is refused here.
+    final var outermost = outermost(carrier);
+    final var reached = unwrittenSupertypes.computeIfAbsent(outermost.getQualifiedName().toString(), unused ->
+      Optional.ofNullable(rows.classUnwrittenSupertype(outermost))
+    );
+    if (reached.isPresent()) {
+      if (!roundEnv.processingOver()) fieldRetries.add(key);
+      else {
+        final var own = rows.unwrittenSupertype(field, initializer);
+        final var missing = ScopedTypes.missing(own != null ? own : reached.get());
+        if (missing != null && trees.getTree(missing.declaring()) == null) {
+          final var declaring = missing.declaring().getQualifiedName();
+          processingEnv
+            .getMessager()
+            .printMessage(
+              Diagnostic.Kind.ERROR,
+              "@Bridge field " +
+                carrier.getSimpleName() +
+                "." +
+                field.getSimpleName() +
+                " reaches " +
+                declaring +
+                ", whose supertype " +
+                missing.supertype() +
+                " is not on the class path, so the processor cannot read what " +
+                declaring +
+                " inherits and generates no bridge; put " +
+                missing.supertype() +
+                " on the class path",
+              field
+            );
+        }
+      }
       return;
     }
     final var read = rows.read(field);

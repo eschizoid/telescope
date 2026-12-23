@@ -19,6 +19,7 @@ import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.MergeReaders;
+import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
@@ -487,6 +488,185 @@ final class FieldRows {
     }
       .scan(initializer, null);
     return missing[0];
+  }
+
+  /**
+   * The first class with a supertype the compilation does not have yet that a {@code @Bridge} field
+   * declared in {@code outermost}, a top-level class, or in a class nested in it reaches ({@link
+   * #unwrittenSupertype}), or null where none does. Reading one field's rows can type the
+   * initializers of the others in its class, and javac keeps an error it reports then, so the
+   * fields of such a class are read together, once nothing they reach is missing.
+   */
+  TypeElement classUnwrittenSupertype(final TypeElement outermost) {
+    final var pending = new ArrayList<TypeElement>(List.of(outermost));
+    while (!pending.isEmpty()) {
+      final var type = pending.removeLast();
+      pending.addAll(ElementFilter.typesIn(type.getEnclosedElements()));
+      for (final var declared : ElementFilter.fieldsIn(type.getEnclosedElements())) {
+        if (!(trees.getTree(declared) instanceof VariableTree tree) || !bridgeAnnotated(tree)) continue;
+        final var reached = unwrittenSupertype(declared, initializerCall(declared));
+        if (reached != null) return reached;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The first class with a supertype, at any depth, that the compilation does not have yet, as one
+   * a later round writes, that {@code initializer}, the call initialising {@code field}, reaches,
+   * or null where it reaches none: a class enclosing the field, whose inherited member types the
+   * rows may name; a class the call names as a literal or as a method reference's qualifier, whose
+   * inherited properties the bridge pairs and whose inherited methods a converter may call; a class
+   * a referenced method returns, or a type argument of it, whose inherited accessors a path's next
+   * step may read; or a class of a pair the bridge walks below the call's own pair, through
+   * properties and containers, whose inherited properties that pair's bridge pairs. Such a class
+   * lacks every member it inherits through the missing supertype, and javac reports an error it
+   * meets while typing a row against it even after the supertype is written.
+   *
+   * <p>The classes are looked up by name, so nothing is attributed; a name the lookup is not
+   * certain of reaches none.
+   */
+  TypeElement unwrittenSupertype(final VariableElement field, final MethodInvocationTree initializer) {
+    final var enclosing = (TypeElement) field.getEnclosingElement();
+    for (Element at = enclosing; at instanceof TypeElement type; at = type.getEnclosingElement()) {
+      if (ScopedTypes.incomplete(type)) return type;
+    }
+    if (initializer == null) return null;
+    final var unit = trees.getPath(field).getCompilationUnit();
+    final var reached = new TypeElement[1];
+    new TreeScanner<Void, Void>() {
+      @Override
+      public Void visitMemberReference(final MemberReferenceTree node, final Void unused) {
+        final var named = scopedType(unit, node.getQualifierExpression(), enclosing);
+        if (named != null && reached[0] == null) {
+          if (ScopedTypes.incomplete(named)) reached[0] = named;
+          for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(named))) {
+            if (reached[0] == null && method.getSimpleName().contentEquals(node.getName())) {
+              reached[0] = incompleteIn(method.getReturnType());
+            }
+          }
+        }
+        return super.visitMemberReference(node, unused);
+      }
+
+      @Override
+      public Void visitMemberSelect(final MemberSelectTree node, final Void unused) {
+        if (node.getIdentifier().contentEquals("class")) {
+          final var named = scopedType(unit, node.getExpression(), enclosing);
+          if (reached[0] == null && named != null && ScopedTypes.incomplete(named)) reached[0] = named;
+        }
+        return super.visitMemberSelect(node, unused);
+      }
+    }
+      .scan(initializer, null);
+    return reached[0] != null ? reached[0] : walkReachesIncomplete(unit, initializer, enclosing);
+  }
+
+  /**
+   * The class with a supertype the compilation does not have yet that the bridge of {@code
+   * initializer} walks to, from the pair its first two arguments name as class literals, which the
+   * caller has found complete, as a property's type or a type argument of it; or null. The walk is
+   * the shared {@link PairWalk} with no rows, which follows same-named properties, containers and
+   * optionals; a property a row pairs under another name is reached by the referenced method's
+   * return instead. Each property's type is checked before the walk decides where the property
+   * leads, and the walk stops at the first that reaches such a class: deciding a pair makes type
+   * checks on the class's erasure, which javac keeps from one round into the next, so a subtype
+   * check made on it once the supertype exists would still fail. The walk visits each pair once, so
+   * it ends on a recursive type.
+   */
+  private TypeElement walkReachesIncomplete(
+    final CompilationUnitTree unit,
+    final MethodInvocationTree initializer,
+    final TypeElement enclosing
+  ) {
+    final var args = initializer.getArguments();
+    if (args.size() < 2) return null;
+    final var source = literalClass(unit, args.get(0), enclosing);
+    final var target = literalClass(unit, args.get(1), enclosing);
+    if (source == null || target == null) return null;
+    final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+    try {
+      new PairWalk<>(props).walk(
+        source.asType(),
+        target.asType(),
+        List.of(),
+        false,
+        new PairWalk.Decisions<>() {
+          @Override
+          public boolean ownBridge(
+            final TypeMirror s,
+            final TypeMirror t,
+            final List<PairWalk.Pair<TypeMirror>> around
+          ) {
+            return false;
+          }
+
+          @Override
+          public List<PairWalk.Pair<TypeMirror>> casePairs(final TypeMirror sourceRoot, final TypeMirror targetRoot) {
+            return null;
+          }
+
+          @Override
+          public void fills(final TypeMirror s, final TypeMirror t, final String sourceName, final String targetName) {
+            final var reached = propertyIncompleteIn(props, s, sourceName);
+            if (reached != null) throw new IncompleteReached(reached);
+            final var written = propertyIncompleteIn(props, t, targetName);
+            if (written != null) throw new IncompleteReached(written);
+          }
+        }
+      );
+    } catch (final IncompleteReached reached) {
+      return reached.type;
+    }
+    return null;
+  }
+
+  /**
+   * The incomplete class the type of the property {@code name} of {@code owner} reaches, or null.
+   */
+  private static TypeElement propertyIncompleteIn(final MirrorProps props, final TypeMirror owner, final String name) {
+    for (final var property : props.properties(owner)) {
+      if (property.name().equals(name)) return incompleteIn(property.declared());
+    }
+    return null;
+  }
+
+  /** Ends a pair walk at the first property whose type reaches an incomplete class. */
+  private static final class IncompleteReached extends RuntimeException {
+
+    private static final long serialVersionUID = 1L;
+
+    private final transient TypeElement type;
+
+    private IncompleteReached(final TypeElement type) {
+      super(null, null, false, false);
+      this.type = type;
+    }
+  }
+
+  /** The class {@code arg}, written as a class literal, names, or null. */
+  private TypeElement literalClass(
+    final CompilationUnitTree unit,
+    final ExpressionTree arg,
+    final TypeElement enclosing
+  ) {
+    if (!(arg instanceof MemberSelectTree literal) || !literal.getIdentifier().contentEquals("class")) return null;
+    return scopedType(unit, literal.getExpression(), enclosing);
+  }
+
+  /**
+   * {@code type}'s class, or that of a type argument of it at any depth, where it has a supertype
+   * the compilation does not have yet; or null.
+   */
+  private static TypeElement incompleteIn(final TypeMirror type) {
+    if (!(type instanceof DeclaredType declared)) return null;
+    final var element = (TypeElement) declared.asElement();
+    if (ScopedTypes.incomplete(element)) return element;
+    for (final var argument : declared.getTypeArguments()) {
+      final var found = incompleteIn(argument);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   /**

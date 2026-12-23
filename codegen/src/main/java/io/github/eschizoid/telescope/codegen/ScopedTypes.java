@@ -128,6 +128,14 @@ final class ScopedTypes {
    * known.
    */
   static boolean incomplete(final TypeElement type) {
+    return missing(type) != null;
+  }
+
+  /**
+   * The first supertype of {@code type}, at any depth, that the compilation does not have, with the
+   * class declaring it, or null where every one is known ({@link #incomplete}).
+   */
+  static Missing missing(final TypeElement type) {
     final var seen = new HashSet<TypeElement>();
     final var pending = new ArrayDeque<TypeElement>();
     pending.add(type);
@@ -137,14 +145,17 @@ final class ScopedTypes {
       final var supertypes = new ArrayList<TypeMirror>(next.getInterfaces());
       supertypes.add(next.getSuperclass());
       for (final var supertype : supertypes) {
-        if (supertype.getKind() == TypeKind.ERROR) return true;
+        if (supertype.getKind() == TypeKind.ERROR) return new Missing(next, supertype);
         if (supertype instanceof DeclaredType declared && declared.asElement() instanceof TypeElement element) {
           pending.add(element);
         }
       }
     }
-    return false;
+    return null;
   }
+
+  /** A supertype the compilation does not have, and the class that declares it. */
+  record Missing(TypeElement declaring, TypeMirror supertype) {}
 
   /** The member types of {@code type} named {@code name}, inherited ones included. */
   private static Set<TypeElement> memberTypes(final Elements elements, final TypeElement type, final String name) {
