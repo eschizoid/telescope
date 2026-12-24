@@ -3869,7 +3869,9 @@ public final class DeepMap {
         sealedCases,
         forwardOnly
       );
-      return Iso.liftOptionalToNullable(eraseIso(elementIso)).reverse();
+      // The lift takes the element from the Optional's side, so the element pair is turned round
+      // before it and the lift after it: X ↔ Optional<Y> out of X ↔ Y.
+      return Iso.liftOptionalToNullable(eraseIso(elementIso).reverse()).reverse();
     }
 
     // (c) Both same-kind containers → recurse on the element TYPE so nested containers work
