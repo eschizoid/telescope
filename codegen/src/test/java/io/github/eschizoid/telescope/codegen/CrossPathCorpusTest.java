@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.codegen.ctorbox.BaggedDst;
@@ -43,6 +44,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.TemporalAccessor;
 import java.util.AbstractSet;
@@ -23965,7 +23967,7 @@ class CrossPathCorpusTest {
     void bridgeConstantRefuses() throws Exception {
       generatedOwes(
         "refused IllegalStateException: toOrElseGet(Tag::name, TagDto::name, service(Skus::next)) calls a service, and none is bound." +
-          " Inject the @Bridge field's mapper bean, or bind it with with(...).",
+          " Inject the field's mapper bean, or bind it with with(...).",
         (l, s) -> {
           @SuppressWarnings("unchecked")
           final var bridge = (Telescope<Object, Object>) l
@@ -23981,7 +23983,7 @@ class CrossPathCorpusTest {
       );
       generatedOwes(
         "refused IllegalStateException: compute(Line::getAdded, service(Stamps::now)) calls a service, and none is bound. Inject the" +
-          " @Bridge field's mapper bean, or bind it with with(...).",
+          " field's mapper bean, or bind it with with(...).",
         (l, s) -> {
           @SuppressWarnings("unchecked")
           final var fn = (BridgeFn<Object, Object>) l
@@ -26105,7 +26107,11 @@ class CrossPathCorpusTest {
     );
     add.accept("Inner", "public record $Inner(String a) { public String shout() { return a.toUpperCase(); } }");
     add.accept("InnerDto", "public record $InnerDto(String a) {}");
-    add.accept("Src", "public record $Src(String name, $Inner single, java.util.List<$Inner> many) {}");
+    add.accept(
+      "Src",
+      "public record $Src(String name, $Inner single, java.util.List<$Inner> many) {" +
+        " public $Inner first() { return single; } }"
+    );
     add.accept("T", "public record $T(String name, $InnerDto single, java.util.List<$InnerDto> many) {}");
     add.accept("L1", "public record $L1($L2 next, String v) {}");
     add.accept("L2", "public record $L2($L3 next, String v) {}");
@@ -26182,6 +26188,34 @@ class CrossPathCorpusTest {
         " public String getName() { return name; } public void setName(String n) { name = n; }" +
         " public $TeamDto getTeam() { return team; } public void setTeam($TeamDto t) { team = t; } }"
     );
+    // A ticket whose words take steps of every kind, fall back with orElse and hold fixed values.
+    add.accept("Level", "public enum $Level { LOW, HIGH }");
+    add.accept("LevelView", "public enum $LevelView { LOW, HIGH, NONE }");
+    add.accept("Speed", "public enum $Speed { STANDARD }");
+    add.accept(
+      "Ticket",
+      "public record $Ticket(String note, java.time.LocalDate placed, $Customer customer, $Level level, String code) {}"
+    );
+    add.accept(
+      "Slip",
+      "public record $Slip(String note, String placed, String customerName, $LevelView level, String shop," +
+        " java.math.BigDecimal fee, String code, Integer size) {}"
+    );
+    add.accept(
+      "Texts",
+      "public final class $Texts { public static int blanks; public static String shout(String s) {" +
+        " return s.toUpperCase(); } public static String blank() { blanks++; return \"-\"; } }"
+    );
+    add.accept(
+      "Fees",
+      "public class $Fees { public java.math.BigDecimal fee(final $Ticket t) {" +
+        " return t.code() == null ? null : java.math.BigDecimal.ONE; } }"
+    );
+    add.accept("Dated", "public record $Dated(java.time.LocalDate day) {}");
+    add.accept("CustomerText", "public record $CustomerText(String number, String customer) {}");
+    add.accept("DatedDto", "public record $DatedDto(String day) {}");
+    add.accept("Shipped", "public record $Shipped($Delivery delivery) {}");
+    add.accept("ShippedDto", "public record $ShippedDto($Speed delivery) {}");
     add.accept(
       "Mappers",
       "import static io.github.eschizoid.telescope.Telescope.map;\n" +
@@ -26220,6 +26254,17 @@ class CrossPathCorpusTest {
     ForwardMapper<$Holder, $HolderDto> HOLDER = map($Holder.class).to($HolderDto.class);
     ForwardMapper<$Abstract, $AbstractDto> ABSTRACT = map($Abstract.class).to($AbstractDto.class);
     ForwardMapper<$Graph, $GraphDto> RNODE = map($Graph.class).to($GraphDto.class).set($GraphDto::label).from($Graph::shout);
+    java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    ForwardMapper<$Level, $LevelView> LEVEL = map($Level.class).to($LevelView.class);
+    ForwardMapper<$Ticket, $Slip> SLIP = map($Ticket.class).to($Slip.class)
+      .set($Slip::note).from($Ticket::note, String::trim, String::toLowerCase, String::strip, $Texts::shout)
+      .orElse($Texts::blank)
+      .set($Slip::placed).from($Ticket::placed, DAY::format)
+      .set($Slip::customerName).from($Ticket::customer, $Customer::name, String::strip).orElse("walk-in")
+      .set($Slip::level).from($Ticket::level, LEVEL).orElse($LevelView.NONE)
+      .set($Slip::shop).to("Main street")
+      .set($Slip::fee).using($Fees::fee).orElse(new java.math.BigDecimal("0.50"))
+      .set($Slip::size).from($Ticket::code, String::length);
     """;
 
   @Test
@@ -26267,6 +26312,66 @@ class CrossPathCorpusTest {
       final var fromRuntime = shapeOf(runtime).replace(p + "R", p);
       if (!fromGenerated.equals(owed)) failures.add(cell.field() + " generated gave " + fromGenerated);
       if (!fromRuntime.equals(owed)) failures.add(cell.field() + " runtime gave " + fromRuntime);
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  @Test
+  @DisplayName("a chain's orElse and to hold one object, its supplier runs only where needed, on both paths")
+  @SuppressWarnings("unchecked")
+  void aChainHoldsItsValuesOnBothPaths() throws ReflectiveOperationException {
+    final var p = "McHeld";
+    final var processed = bridged(chainShop(p, CHAIN_SHOP_MAPPERS).toArray(JavaFileObject[]::new));
+    assertTrue(processed.success(), processed::errorMessages);
+    final var plain = ProcessorHarness.compileFully(
+      List.of(),
+      List.of(),
+      chainShop(p + "R", CHAIN_SHOP_MAPPERS).toArray(JavaFileObject[]::new)
+    );
+    assertTrue(plain.success(), plain::errorMessages);
+    final var failures = new ArrayList<String>();
+    for (final var column : List.of(p, p + "R")) {
+      final var classes = (column.equals(p) ? processed : plain).define(MethodHandles.lookup());
+      final Function<String, Class<?>> type = name -> classes.get(PACKAGE + "." + column + name);
+      final var chain = (ForwardMapper<Object, Object>) type.apply("Mappers").getField("SLIP").get(null);
+      final var ticket = type.apply("Ticket").getConstructors()[0];
+      final var fees = type.apply("Fees").getConstructor().newInstance();
+      final var blanks = type.apply("Texts").getField("blanks");
+      // The generated column calls the generated mapper; the runtime column has none to find.
+      final var generated = column.equals(p);
+      final var bridge = generated ? type.apply("TicketTo" + column + "SlipChain") : null;
+      final Function<Object, Object> convert = value -> {
+        try {
+          return generated
+            ? bridge.getMethod("forward", type.apply("Ticket"), type.apply("Fees")).invoke(null, value, fees)
+            : chain.with(fees).forward(value);
+        } catch (final ReflectiveOperationException e) {
+          throw new IllegalStateException(e);
+        }
+      };
+      final var full = convert.apply(ticket.newInstance("a", null, null, null, "c1"));
+      if (blanks.getInt(null) != 0) failures.add(column + ": orElse(Texts::blank) ran where the note was there");
+      final var empty = convert.apply(ticket.newInstance(null, null, null, null, null));
+      if (blanks.getInt(null) != 1) failures.add(
+        column + ": orElse(Texts::blank) ran " + blanks.getInt(null) + " times"
+      );
+      final var fee = empty.getClass().getMethod("fee").invoke(empty);
+      // The value orElse was given is made once, where the chain is declared, and both paths use
+      // it.
+      if (fee != MapChain.given(chain, "fee")) failures.add(column + ": the fee is not the object orElse holds");
+      if (full.getClass().getMethod("fee").invoke(full) == fee) failures.add(column + ": orElse filled a fee");
+      if (generated) continue;
+      // A call with no service bound is refused naming the chain's field and its word.
+      try {
+        chain.forward(ticket.newInstance(null, null, null, null, null));
+        failures.add(column + ": converted with no service bound");
+      } catch (final IllegalStateException refused) {
+        final var owed = (
+          "$Mappers.SLIP needs a bound $Fees for set($Slip::fee).using($Fees::fee), and none is bound. Inject the" +
+          " ForwardMapper<$Ticket, $Slip> bean, or bind one with $Mappers.SLIP.with(#Fees)."
+        ).replace("$", column).replace("#", Character.toLowerCase(column.charAt(0)) + column.substring(1));
+        if (!refused.getMessage().equals(owed)) failures.add(column + ": refused with " + refused.getMessage());
+      }
     }
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
@@ -26413,7 +26518,44 @@ class CrossPathCorpusTest {
     final var down = made.apply("Graph:c");
     parentOf.set(down, up);
     ((List<Object>) kidsOf.get(up)).add(down);
+    final var ticket = type.apply("Ticket").getConstructors()[0];
+    final var high = type.apply("Level").getEnumConstants()[1];
+    final var placed = LocalDate.of(2026, 12, 24);
+    final var fees = type.apply("Fees").getConstructor().newInstance();
+    final var slip = bridge.apply("TicketTo" + p + "SlipChain");
     return List.of(
+      new ChainCell(
+        "SLIP",
+        field.apply("SLIP"),
+        slip,
+        ticket.newInstance("  Hi ", placed, customer.newInstance("Ada ", "a@x"), high, "c1"),
+        new Object[] { fees },
+        "#0(note=\"HI\", placed=\"2026-12-24\", customerName=\"Ada\", level=" +
+          owner +
+          "LevelView.HIGH, shop=\"Main street\", fee=1, code=\"c1\", size=2)"
+      ),
+      // Every value null: no step is called with null, and each orElse fills its property.
+      new ChainCell(
+        "SLIP",
+        field.apply("SLIP"),
+        slip,
+        ticket.newInstance(null, null, null, null, null),
+        new Object[] { fees },
+        "#0(note=\"-\", placed=null, customerName=\"walk-in\", level=" +
+          owner +
+          "LevelView.NONE, shop=\"Main street\", fee=0.50, code=null, size=null)"
+      ),
+      // A null in the middle of a from: the steps after it are not called, and orElse fills.
+      new ChainCell(
+        "SLIP",
+        field.apply("SLIP"),
+        slip,
+        ticket.newInstance("x", placed, customer.newInstance(null, "a@x"), high, "c1"),
+        new Object[] { fees },
+        "#0(note=\"X\", placed=\"2026-12-24\", customerName=\"walk-in\", level=" +
+          owner +
+          "LevelView.HIGH, shop=\"Main street\", fee=1, code=\"c1\", size=2)"
+      ),
       new ChainCell(
         "NAMED",
         field.apply("NAMED"),
@@ -26553,25 +26695,63 @@ class CrossPathCorpusTest {
   }
 
   /** The first line each chain mistake below is refused with, its classes led by {@code $}. */
-  private static final Map<String, String> CHAIN_REFUSALS = Map.of(
-    "GIFT",
-    "$Mappers.GIFT: nothing fills $Gift.giftNote from $Order",
-    "BOXED",
-    "$Mappers.BOXED: nothing fills $Box.bin from $Item",
-    "AMBIGUOUS",
-    "$Mappers.AMBIGUOUS: $Card of $Payment could become $Masked or $Plain of $Twice, since $Card has every property of" +
-      " each",
-    "SALE",
-    "$Mappers.SALE: $Mappers.FULL maps $Order to $Labelled already, and a class declares one mapper per pair",
-    "UNPAIRED",
-    "$Mappers.UNPAIRED: no case of $Elsewhere can take $Card of $Payment, since each has a property $Card lacks",
-    "TWICE",
-    "$Mappers.TWICE: $Labelled.label is filled twice",
-    "EACH",
-    "$Mappers.EACH: each converts $Checkout.items, List<$CartItem>, through a mapper that takes $Item",
-    "LAMBDA",
-    "$Mappers.LAMBDA: from for $Labelled::label is given a lambda, which the generated mapper cannot call and a native" +
-      " image cannot read"
+  private static final Map<String, String> CHAIN_REFUSALS = Map.ofEntries(
+    Map.entry("GIFT", "$Mappers.GIFT: nothing fills $Gift.giftNote from $Order"),
+    Map.entry("BOXED", "$Mappers.BOXED: nothing fills $Box.bin from $Item"),
+    Map.entry(
+      "AMBIGUOUS",
+      "$Mappers.AMBIGUOUS: $Card of $Payment could become $Masked or $Plain of $Twice, since $Card has every property" +
+        " of each"
+    ),
+    Map.entry(
+      "SALE",
+      "$Mappers.SALE: $Mappers.FULL maps $Order to $Labelled already, and a class declares one mapper per pair"
+    ),
+    Map.entry(
+      "UNPAIRED",
+      "$Mappers.UNPAIRED: no case of $Elsewhere can take $Card of $Payment, since each has a property $Card lacks"
+    ),
+    Map.entry("TWICE", "$Mappers.TWICE: $Labelled.label is filled twice"),
+    Map.entry(
+      "EACH",
+      "$Mappers.EACH: each converts $Checkout.items, List<$CartItem>, through a mapper that takes $Item"
+    ),
+    Map.entry(
+      "LAMBDA",
+      "$Mappers.LAMBDA: from for $Labelled::label is given a lambda, which the generated mapper cannot call and a" +
+        " native image cannot read"
+    ),
+    Map.entry("TO_NULL", "$Mappers.TO_NULL: to(null) for $Labelled::label gives the property no value"),
+    Map.entry(
+      "OR_ELSE_NULL",
+      "$Mappers.OR_ELSE_NULL: orElse(null) for $Labelled::label fills nothing, since the property is null already" +
+        " when nothing else fills it"
+    ),
+    Map.entry(
+      "OR_ELSE_LAMBDA",
+      "$Mappers.OR_ELSE_LAMBDA: orElse for $Labelled::label is given a lambda, which the generated mapper cannot call" +
+        " and a native image cannot read"
+    ),
+    Map.entry(
+      "FORMAT",
+      "$Mappers.FORMAT: from for $Labelled::label calls format, a method of a DecimalFormat, which keeps state while" +
+        " it formats and is not safe across threads"
+    ),
+    Map.entry("NOT_SET", "$Mappers.NOT_SET: set($Inner::shout) names $Inner::shout, which is no property of $Inner"),
+    Map.entry("NOT_FROM", "$Mappers.NOT_FROM: from($Src::first, ...) names $Src::first, which is no property of $Src"),
+    Map.entry(
+      "TYPES",
+      "$Mappers.TYPES: Component 'day' pairs java.time.LocalDate with java.lang.String, and text converts to and" +
+        " from a date or time only in a format, which nothing here names."
+    ),
+    Map.entry(
+      "SHAPES",
+      "$Mappers.SHAPES: component 'customer' has incompatible source/target shapes — " +
+        PACKAGE +
+        ".$Customer vs java.lang.String. Shapes must match: same scalar, both records/beans, or both same-kind" +
+        " container."
+    ),
+    Map.entry("ENUMS", "$Mappers.SPEED: nothing says what $Delivery.EXPRESS becomes")
   );
 
   @Test
@@ -26610,6 +26790,50 @@ class CrossPathCorpusTest {
       "ForwardMapper<$Order, $Labelled> LAMBDA = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).from(o -> o.getCustomer().name());\n"
     );
+    mistakes.put(
+      "TO_NULL",
+      "ForwardMapper<$Order, $Labelled> TO_NULL = map($Order.class).to($Labelled.class)\n" +
+        "  .set($Labelled::label).to(null);\n"
+    );
+    mistakes.put(
+      "OR_ELSE_NULL",
+      "ForwardMapper<$Order, $Labelled> OR_ELSE_NULL = map($Order.class).to($Labelled.class)\n" +
+        "  .set($Labelled::label).from($Order::getNumber).orElse((String) null);\n"
+    );
+    mistakes.put(
+      "OR_ELSE_LAMBDA",
+      "ForwardMapper<$Order, $Labelled> OR_ELSE_LAMBDA = map($Order.class).to($Labelled.class)\n" +
+        "  .set($Labelled::label).from($Order::getNumber).orElse(() -> \"none\");\n"
+    );
+    mistakes.put(
+      "FORMAT",
+      "java.text.DecimalFormat MONEY = new java.text.DecimalFormat(\"0.00\");\n" +
+        "ForwardMapper<$Order, $Labelled> FORMAT = map($Order.class).to($Labelled.class)\n" +
+        "  .set($Labelled::label).from($Order::total, MONEY::format);\n"
+    );
+    mistakes.put(
+      "NOT_SET",
+      "ForwardMapper<$InnerDto, $Inner> NOT_SET = map($InnerDto.class).to($Inner.class)\n" +
+        "  .set($Inner::shout).to(\"x\");\n"
+    );
+    mistakes.put(
+      "NOT_FROM",
+      "ForwardMapper<$Inner, $InnerDto> INNER = map($Inner.class).to($InnerDto.class);\n" +
+        "ForwardMapper<$Src, $T> NOT_FROM = map($Src.class).to($T.class)\n" +
+        "  .set($T::single).from($Src::first, INNER).each($T::many, INNER);\n"
+    );
+    mistakes.put("TYPES", "ForwardMapper<$Dated, $DatedDto> TYPES = map($Dated.class).to($DatedDto.class);\n");
+    mistakes.put(
+      "SHAPES",
+      "ForwardMapper<$Order, $CustomerText> SHAPES = map($Order.class).to($CustomerText.class);\n"
+    );
+    // orElse fills a null; a constant nothing maps is still refused, and only that refusal is made.
+    mistakes.put(
+      "ENUMS",
+      "ForwardMapper<$Delivery, $Speed> SPEED = map($Delivery.class).to($Speed.class);\n" +
+        "ForwardMapper<$Shipped, $ShippedDto> ENUMS = map($Shipped.class).to($ShippedDto.class)\n" +
+        "  .set($ShippedDto::delivery).from($Shipped::delivery, SPEED).orElse($Speed.STANDARD);\n"
+    );
     final var failures = new ArrayList<String>();
     var cell = 0;
     for (final var mistake : mistakes.entrySet()) {
@@ -26622,6 +26846,9 @@ class CrossPathCorpusTest {
       final var compiled = processed.errors().isEmpty()
         ? "compiled"
         : processed.errors().getFirst().getMessage(Locale.ROOT);
+      if (processed.errors().size() > 1) {
+        failures.add(mistake.getKey() + ": refused " + processed.errors().size() + " times: " + processed.errors());
+      }
       final var plain = ProcessorHarness.compileFully(
         List.of(),
         List.of(),

@@ -13,8 +13,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.ServiceLoader;
 import java.util.TreeMap;
 import java.util.function.Function;
+import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.DisplayName;
@@ -281,8 +283,8 @@ class MapChainProcessorTest {
     assertTrue(
       warnings.contains(
         "OrderMappers.PICK_LIST: the processor cannot read this chain, since beforeForward(...) is not a word of a" +
-          " chain, which takes set, from, using and each, so no mapper is generated for it and it runs on the" +
-          " runtime path"
+          " chain, which takes set, from, using, to, orElse and each, so no mapper is generated for it and it runs" +
+          " on the runtime path"
       ),
       () -> String.join("\n", warnings)
     );
@@ -311,6 +313,141 @@ class MapChainProcessorTest {
           " set(Receipt::customerName).from(Order::getCustomer, Customer::name)"
       ),
       errors(compiled)
+        .stream()
+        .map(e -> e.replace("\n    ", "\n  "))
+        .toList()
+    );
+  }
+
+  @Test
+  @DisplayName("from of a step and a mapper and from of two steps resolve apart, since ForwardMapper is a class")
+  void forwardMapperIsNoFunctionalInterface() {
+    // Were ForwardMapper an interface of one abstract method, a method reference would fit it, and
+    // from(step, MAPPER) and from(step, step) would be ambiguous for every call of either.
+    assertFalse(ForwardMapper.class.isInterface(), "ForwardMapper must stay a class");
+    final var sources = new ArrayList<>(SHOP);
+    sources.add(
+      ProcessorHarness.source(
+        "shop.OrderMappers",
+        """
+        package shop;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        public interface OrderMappers {
+          ForwardMapper<Payment, PaymentShown> SHOWN = map(Payment.class).to(PaymentShown.class);
+          ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+              .set(Receipt::customerName).from(Order::getCustomer, Customer::name)
+              .set(Receipt::payment).from(Order::getPayment, SHOWN)
+              .set(Receipt::total).from(Order::total);
+        }
+        """
+      )
+    );
+    final var compiled = ProcessorHarness.compileFully(List.of(), List.of(), sources.toArray(JavaFileObject[]::new));
+    assertTrue(compiled.success(), compiled::errorMessages);
+  }
+
+  private static final JavaFileObject TEXTS = ProcessorHarness.source(
+    "shop.Texts",
+    """
+    package shop;
+    public final class Texts {
+      public static java.time.format.DateTimeFormatter day = java.time.format.DateTimeFormatter.ISO_DATE;
+      public static String shout(final String s) { return s.toUpperCase(); }
+      public static String none() { return "-"; }
+      public static io.github.eschizoid.telescope.MapChain.Fallback<String> later() { return Texts::none; }
+    }
+    """
+  );
+
+  @Test
+  @DisplayName("a chain's steps are called directly, a null skips the rest, and a value made in place is read from it")
+  void stepsAreCalledDirectly() {
+    final var compiled = compile(
+      """
+      package shop;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public interface OrderMappers {
+        ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+            .set(Receipt::customerName).from(Order::getCustomer, Customer::name, String::trim).orElse("walk-in")
+            .set(Receipt::number).from(Order::getNumber, Texts::shout).orElse(Texts::none)
+            .set(Receipt::total).to(new java.math.BigDecimal("1.00"));
+      }
+      """,
+      TEXTS
+    );
+    assertTrue(compiled.success(), compiled::errorMessages);
+    final var receipt = compiled.generated().get("shop.OrderToReceiptChain");
+    for (final var line : List.of(
+      "final shop.Customer __s1 = s.getCustomer();",
+      "if (__s1 == null) return null;",
+      "final java.lang.String __s2 = __s1.name();",
+      "if (__s2 == null) return null;",
+      "return __s2.trim();",
+      "return shop.Texts.shout(__s1);",
+      "return value != null ? value : \"walk-in\";",
+      "return value != null ? value : shop.Texts.none();",
+      "static final java.math.BigDecimal __total = (java.math.BigDecimal)" +
+        " io.github.eschizoid.telescope.MapChain.given(shop.OrderMappers.RECEIPT, \"total\");"
+    )) {
+      assertTrue(receipt.lines().map(String::strip).anyMatch(line::equals), () -> line + " in\n" + receipt);
+    }
+  }
+
+  @Test
+  @DisplayName("what the generated mapper cannot repeat is refused by the processor alone, naming what to write")
+  void unrepeatableWordsAreRefused() {
+    final var refusals = new TreeMap<String, String>();
+    refusals.put(
+      ".set(Receipt::customerName).from(Order::getCustomer, Customer::name, Texts.day::format)",
+      "OrderMappers.RECEIPT: from for Receipt::customerName calls Texts.day::format, a method of Texts.day, which is" +
+        " not a static final field, so the generated mapper cannot call it on the same object"
+    );
+    refusals.put(
+      ".set(Receipt::customerName).from(Order::getCustomer, Customer::name).orElse(Texts.later())",
+      "OrderMappers.RECEIPT: orElse(Texts.later()) for Receipt::customerName is given a supplier that is no method" +
+        " reference, and may be a lambda, which a native image cannot read"
+    );
+    for (final var refusal : refusals.entrySet()) {
+      final var compiled = compile(
+        """
+        package shop;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        public interface OrderMappers {
+          ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+              WORD
+              .set(Receipt::total).from(Order::total);
+        }
+        """.replace("WORD", refusal.getKey()),
+        TEXTS
+      );
+      final var errors = errors(compiled);
+      assertEquals(1, errors.size(), () -> refusal.getKey() + ": " + errors);
+      assertEquals(refusal.getValue(), errors.getFirst().lines().findFirst().orElseThrow(), refusal.getKey());
+    }
+    // A value made in place is read from the field holding the chain, which a private field
+    // forbids.
+    final var hidden = compile(
+      """
+      package shop;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public class OrderMappers {
+        private static final ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+            .set(Receipt::customerName).from(Order::getCustomer, Customer::name)
+            .set(Receipt::total).to(new java.math.BigDecimal("1.00"));
+      }
+      """
+    );
+    assertEquals(
+      List.of(
+        "OrderMappers.RECEIPT: to(new java.math.BigDecimal(\"1.00\")) for Receipt::total is made where the mapper is" +
+          " declared, and the generated mapper reads it from RECEIPT, which is private\n  Make RECEIPT" +
+          " package-private, or hold the value in a static final field and write to(VALUE)"
+      ),
+      errors(hidden)
         .stream()
         .map(e -> e.replace("\n    ", "\n  "))
         .toList()
@@ -931,5 +1068,19 @@ class MapChainProcessorTest {
     assertTrue(compiled.success(), compiled::errorMessages);
     final var same = compiled.generated().get("e.SameToSameViewChain");
     assertFalse(same.contains("StatusToStatusChain"), same);
+  }
+
+  @Test
+  @DisplayName("a processor that asks for every type names no annotation beside it, which javac warns on")
+  void noProcessorAsksForEveryTypeAndForAnAnnotation() {
+    final var mixed = ServiceLoader.load(Processor.class)
+      .stream()
+      .map(ServiceLoader.Provider::get)
+      .filter(processor -> processor.getClass().getPackageName().startsWith("io.github.eschizoid.telescope"))
+      .filter(processor -> processor.getSupportedAnnotationTypes().contains("*"))
+      .filter(processor -> processor.getSupportedAnnotationTypes().size() > 1)
+      .map(processor -> processor.getClass().getSimpleName())
+      .toList();
+    assertEquals(List.of(), mixed);
   }
 }

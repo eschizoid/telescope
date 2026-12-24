@@ -117,9 +117,7 @@ import javax.tools.StandardLocation;
  */
 // Every type is offered, so a field initialised by a map(...).to(...) chain is found with no
 // annotation; the processor claims nothing, so every other processor still sees every annotation.
-@SupportedAnnotationTypes(
-  { "io.github.eschizoid.telescope.annotations.Bridge", "io.github.eschizoid.telescope.annotations.Bridges", "*" }
-)
+@SupportedAnnotationTypes("*")
 public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** The shared pairing spec, over the mirror world, consulted for container classification. */
@@ -1079,7 +1077,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         }
       }
     }
-    if (roundEnv.processingOver()) refuseFinalRoundAwaits();
+    if (roundEnv.processingOver()) refuseFinalRoundAwaits(roundEnv.errorRaised());
     // Drain the eager queue, generating bridges for pure record/POJO pairs. Each generate(...) call
     // may discover sub-pairs and add them to `pending` for recursive emission. The `seen` set
     // guards against re-emission (cycle safety + multiple parent bridges sharing the same
@@ -1849,6 +1847,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       parsed.edits(),
       Set.copyOf(parsed.keeps())
     );
+    if (!parsed.chainMethods().isEmpty() || !parsed.throughDefaults().isEmpty()) {
+      chainExtras.put(pair, new ChainExtras(parsed.chainMethods(), parsed.throughDefaults()));
+    }
     if (
       !roundEnv.processingOver() && (carriesLombokTrigger(parsed.source()) || carriesLombokTrigger(parsed.target()))
     ) {
@@ -1865,6 +1866,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   private final Map<TypePair, List<ChainRules.ConstantWord>> enumChains = new HashMap<>();
 
   /**
+   * What the generated mapper of a chain declares for its words beyond what a pair's rows give it:
+   * the static methods a {@code from} of steps and an {@code orElse} stand for, and the orElse each
+   * {@code from(step, MAPPER)} passes the mapper's value through, by target property.
+   */
+  private record ChainExtras(List<String> methods, Map<String, String> throughDefaults) {}
+
+  /** The extras of each chain whose words need any, by its pair. */
+  private final Map<TypePair, ChainExtras> chainExtras = new HashMap<>();
+
+  /**
    * Refuses each field of the final round whose rows convert through a bridge no round wrote, by
    * why that bridge is missing. The bridge of a field whose pair has a side carrying a Lombok
    * annotation is written in the final round, and a bridge calling another is written only once
@@ -1872,9 +1883,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * other bridge a field of this compilation declares is written in a round after that field is
    * read, and javac starts no further round once a round has reported an error, so such a bridge is
    * missing when its field is refused or when an error anywhere in the compilation ended the rounds
-   * first. The processor cannot tell those two apart, so the refusal names both.
+   * first. The processor cannot tell those two apart, so the refusal names both. A chain naming a
+   * mapper that was not generated is refused only where no error was reported before, {@code
+   * errorRaised}, since that error is the one to correct.
    */
-  private void refuseFinalRoundAwaits() {
+  private void refuseFinalRoundAwaits(final boolean errorRaised) {
     final var elements = processingEnv.getElementUtils();
     for (final var entry : finalRoundAwaits.entrySet()) {
       final var unwritten = new ArrayList<String>();
@@ -1887,6 +1900,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (!lombok) unwritten.add(bridge);
       }
       final var field = entry.getKey();
+      final var label = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
+      final var chain = chainFields.contains(
+        ((TypeElement) field.getEnclosingElement()).getQualifiedName() + "#" + field.getSimpleName()
+      );
+      if (chain && !unwritten.isEmpty()) {
+        if (!errorRaised) {
+          super.error(field, ChainWording.namedMapperUngenerated(label, String.join(", ", unwritten)));
+        }
+        continue;
+      }
       if (unwritten.isEmpty()) {
         error(
           field,
@@ -3597,7 +3620,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       for (final var sf : sourceFields) {
         if (effectiveDrops.contains(sf.name())) continue;
         final var mappedTarget = renames.getOrDefault(sf.name(), sf.name());
-        if (!targetFieldNames.contains(mappedTarget) || taken.contains(sf.name())) {
+        // A target property a word of a chain fills takes no source property of its name.
+        final var filledByWord =
+          chainFields.contains(fieldOrigin) && !renames.containsKey(sf.name()) && computed.contains(sf.name());
+        if (!targetFieldNames.contains(mappedTarget) || taken.contains(sf.name()) || filledByWord) {
           // A conversion declared on a property the bridge leaves unread would never run.
           final var conversion = transforms.containsKey(sf.name())
             ? "converting row"
@@ -3939,9 +3965,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     for (final var path : everyTargetPath) {
       writtenTargets.computeIfAbsent(path.row().properties().getFirst(), unused -> new ArrayList<>()).add(path);
     }
+    final var extras = chainExtras.get(thisPair);
+    final var throughDefaults = extras == null ? Map.<String, String>of() : extras.throughDefaults();
     final Function<String, String> readForward = targetName -> {
       final var paths = writtenTargets.get(targetName);
-      if (paths == null) return readForwardPlain.apply(targetName);
+      if (paths == null) {
+        final var read = readForwardPlain.apply(targetName);
+        final var helper = throughDefaults.get(targetName);
+        return helper == null ? read : helper + "(" + read + ")";
+      }
       var written = targetPathRoots.contains(targetName)
         ? defaultLiteralFor(fieldByName(targetFields, targetName).type())
         : readForwardPlain.apply(targetName);
@@ -4878,6 +4910,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           out.println("    return value == null ? fallback : value;");
           out.println("  }");
           out.println();
+        }
+        // The static methods a chain's words stand for: a from of steps, called one after
+        // another,
+        // and an orElse.
+        if (extras != null) {
+          for (final var method : extras.methods()) {
+            out.print(method);
+            out.println();
+          }
         }
         // Per computed property: one static instance of the row's Supplier class, named
         // `__cp_<targetField>`. readForward emits `__cp_<field>.get()` for the forward slot.

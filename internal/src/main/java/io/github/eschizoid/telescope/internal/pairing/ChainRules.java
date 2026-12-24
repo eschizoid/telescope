@@ -197,6 +197,7 @@ public final class ChainRules<T> {
     final var rootTarget = props.rawType(target);
     final var cases = new ArrayList<PairWalk.Pair<T>>();
     final String[] caseRefusal = { null };
+    final String[] typesRefusal = { null };
     final var walk = new PairWalk<>(props).walk(
       source,
       target,
@@ -234,6 +235,11 @@ public final class ChainRules<T> {
         }
 
         @Override
+        public void refused(final String refusal) {
+          if (typesRefusal[0] == null) typesRefusal[0] = refusal;
+        }
+
+        @Override
         public void fills(final T s, final T t, final String sourceProperty, final String targetProperty) {
           filled.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
           if (sourceProperty.equals(targetProperty)) {
@@ -249,6 +255,12 @@ public final class ChainRules<T> {
     final var rootKey = key(props.rawType(source), props.rawType(target));
     final var enumRefusal = enumRefusal(field, walk, byName, rootKey, claimedBy(rows, target), declaredBy);
     if (enumRefusal != null) return new Checked<>(enumRefusal, List.copyOf(cases));
+    // A property of one name whose two types nothing converts is refused here, in the chain's
+    // words,
+    // before either path builds anything.
+    if (typesRefusal[0] != null) {
+      return new Checked<>(ChainWording.inChainWords(field, typesRefusal[0]), List.copyOf(cases));
+    }
     if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     final var claimedAtTop = new HashSet<String>();
     for (final var row : rows) {

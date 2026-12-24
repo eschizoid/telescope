@@ -1,6 +1,6 @@
 # ADR-0028: A mapper declared as a chain, `map(Source.class).to(Target.class)`
 
-**Status:** Accepted · **Date:** 2026-12-23
+**Status:** Accepted · **Date:** 2026-12-23 · **Amended:** 2026-12-24
 
 ## Context
 
@@ -99,6 +99,81 @@ decides all of this for both paths and `ChainWording` words it. The enum rules o
 
 _Note (2026-12-24): `enumTo` has since been removed; a plain `to` row between two enum types converts by constant name
 under the same rules._
+
+## Amendment (2026-12-24): defaults, fixed values and any method as a step
+
+A chain says what MapStruct says with `defaultValue`, `constant`, `dateFormat` and `@Condition`, in its own words:
+
+```java
+interface OrderMappers {
+  DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+  ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+    .to(Receipt.class)
+    .set(Receipt::customerName)
+    .from(Order::getCustomer, Customer::getName)
+    .orElse("walk-in")
+    .set(Receipt::status)
+    .from(Order::getStatus, STATUS)
+    .orElse(StatusView.UNKNOWN)
+    .set(Receipt::note)
+    .from(Order::getNote, String::trim)
+    .orElse(Notes::blank)
+    .set(Receipt::tax)
+    .using(TaxService::taxFor)
+    .orElse(BigDecimal.ZERO)
+    .set(Receipt::shop)
+    .to("Main street")
+    .set(Receipt::placedAt)
+    .from(Order::getPlacedAt, DAY::format)
+    .each(Receipt::items, LINE);
+}
+```
+
+1. **Any method as a step.** After the first, a step of `from` is any method reference taking the value so far: a method
+   of the value (`String::trim`), a static method taking it (`Money::show`), or a method of a constant (`DAY::format`),
+   up to the five steps there are. A null skips the steps after it and the word gives null, so no step is called with
+   null. The generated mapper calls each step directly. A constant is a `static final` field the generated mapper can
+   reach; the processor refuses a method of anything else by name, since it cannot call it on the same object, while the
+   runtime path, which holds only the object, cannot tell where it came from. A step bound to a `java.text.Format` is
+   refused on both paths: a `Format` keeps state while it formats, so one instance is not safe across threads.
+2. **`orElse`.** `orElse(value)` or `orElse(Notes::blank)`, last on a `from` or `using` line, fills the property
+   wherever the word gave null, whichever step gave it. `set(...)` fixes its type, so after a named mapper it is the
+   target's type. The supplier is called only where the value is null. `from` and `using` return a chain that takes one
+   `orElse`, and `orElse` returns a plain chain, so a second does not compile. `orElse(null)` is refused. A condition is
+   a method that gives null where it does not hold, followed by `orElse`.
+3. **`to`.** `set(target).to(value)` fills the property with a value made once, when the mapper is declared. `to(null)`
+   is refused.
+4. **How the generated mapper gets a value written in the source.** A literal, an enum constant and a `static final`
+   field it can reach are written as they are. Any other expression, as `new BigDecimal("0.50")`, is read from the chain
+   the field holds, the first time the generated mapper needs it, through `MapChain.given`, into a holder class the JVM
+   initialises on that first read. Refusing those expressions would leave the two paths apart, since the runtime path
+   holds only the value and cannot tell an expression from a constant; writing the expression into the generated mapper
+   would evaluate it a second time, and once per call if written in place. Reading it keeps one answer on both paths:
+   the expression runs once, where the field is initialised, and both paths use the object it made, which matters for a
+   value with an identity or a side effect. The cost is that the generated mapper reads the field, which it cannot do
+   when the field is private; the processor refuses such a value there, naming the field and the two ways out, while the
+   runtime path runs it. A supplier given to `orElse` must be a method reference written in place: one given by a field
+   or a call may be a lambda, which the runtime path refuses and a native image cannot read, and the processor cannot
+   see which, so it refuses them all.
+5. **Lambdas** stay refused, on `orElse` as on `from` and `using`, with the form to write instead.
+6. **`orElse` fills nulls and hides nothing.** An enum constant with nowhere to go, or a sealed case no case takes, is
+   refused with or without an `orElse`. Where a chain names another that is refused, the refusal of the named one is the
+   only error: the processor no longer adds one about the mapper it could not generate.
+
+A target property a word fills takes nothing from the source property of its name, at the chain's own pair, on both
+paths, so `set(Receipt::placedAt).from(Order::getPlacedAt, DAY::format)` turns a `LocalDate` into the `String` the
+receipt holds. `ChainRules` now also refuses a property of one name whose two types no built-in rule converts, before
+either path builds anything, and a `set` naming a method that is no property, or a `from(step, MAPPER)` whose step is
+none. Every refusal a chain's user can reach is worded in the chain's words, without rows or annotations; a call with no
+service bound names the field and the word, `set(Receipt::tax).using(TaxService::taxFor)`.
+
+`ForwardMapper` stays a class. Were it an interface of one abstract method, a method reference would fit it, and
+`from(step, MAPPER)` and `from(step, step)` would be ambiguous at every call; a compile test pins it.
+
+Not done: an interface as a source, as a Spring Data projection is. The property lookups of both worlds and the shared
+pairing decisions treat an interface as having no properties, and lifting that reaches every factory, not only chains;
+it is left for its own change.
 
 ## Rejected
 

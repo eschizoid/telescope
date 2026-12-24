@@ -154,7 +154,8 @@ final class ServiceRows {
         each.source(),
         each.sourceProperty(),
         each.tgt(),
-        (ForwardMapper<?, ?>) ServiceNeeds.bindFrom(each.mapper(), ServiceNeeds.of(each.mapper()), services)
+        (ForwardMapper<?, ?>) ServiceNeeds.bindFrom(each.mapper(), ServiceNeeds.of(each.mapper()), services),
+        each.orElse()
       );
       case Via via -> new Via(
         via.src(),

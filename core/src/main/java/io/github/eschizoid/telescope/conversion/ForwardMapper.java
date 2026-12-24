@@ -150,7 +150,7 @@ public class ForwardMapper<A, B> {
    * @throws IllegalArgumentException for any class but the chain's own
    */
   protected ForwardMapper(final Class<A> source, final Class<B> target, final Supplier<ForwardMapper<A, B>> built) {
-    if (getClass() != MapChain.class) throw new IllegalArgumentException(
+    if (!(this instanceof MapChain<?, ?>)) throw new IllegalArgumentException(
       "Only a chain started by Telescope.map(...) is built on first use"
     );
     this.forward = a -> built.get().forward(a);

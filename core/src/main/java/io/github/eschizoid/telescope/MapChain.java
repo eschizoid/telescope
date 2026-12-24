@@ -11,31 +11,51 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Cases;
+import io.github.eschizoid.telescope.mapping.Compute;
+import io.github.eschizoid.telescope.mapping.ComputeFromSource;
 import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
+import io.github.eschizoid.telescope.mapping.Served;
+import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Array;
 import java.lang.reflect.Type;
+import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * A mapper declared as a chain of words, started by {@link Telescope#map(Class)}:
  *
  * <pre>{@code
  * ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
- *     .set(Receipt::customerName).from(Order::getCustomer, Customer::getName)
- *     .set(Receipt::total).from(Order::total);
+ *     .set(Receipt::customerName).from(Order::getCustomer, Customer::getName).orElse("walk-in")
+ *     .set(Receipt::note).from(Order::getNote, String::trim).orElse(Notes::blank)
+ *     .set(Receipt::shop).to("Main street")
+ *     .set(Receipt::placedAt).from(Order::getPlacedAt, DAY::format);
  * }</pre>
  *
  * <p>Properties of one name map themselves, at every depth. {@code set(target).from(...)} fills a
- * target property from the source, through one to five properties or a method of the source; a step
- * that gives null gives null. {@code set(target).using(...)} fills it from a method of a bean,
- * taking the source or nothing, bound as a service is. {@code each(target, mapper)} converts each
- * element of a target collection from the source collection of its name through {@code mapper}.
+ * target property from the source through one to five steps: the first a property or method of the
+ * source, each after it any method taking the value so far, written as a method reference, which is
+ * a property or method of that value ({@code String::trim}), a static method taking it ({@code
+ * Money::show}) or a method of a constant ({@code DAY::format}). A step given null is not called:
+ * the word gives null. {@code set(target).from(step, MAPPER)} converts the value through a mapper
+ * the chain names. {@code set(target).using(...)} fills it from a method of a bean, taking the
+ * source or nothing, bound as a service is. {@code set(target).to(value)} fills it with a value
+ * fixed when the mapper is declared. {@code each(target, mapper)} converts each element of a target
+ * collection from the source collection of its name through {@code mapper}.
+ *
+ * <p>{@code orElse(value)} or {@code orElse(Notes::blank)}, last on a {@code from} or {@code
+ * using}, fills the property whenever that word gives null; a supplier runs only then. A condition
+ * is a method that gives null where it does not hold, then {@code orElse}. {@code orElse} fills
+ * nulls alone: an enum constant nothing maps, or a case of a sealed interface nothing takes, is
+ * still refused.
  *
  * <p>Between two enums, constants of one name map themselves, and {@code set(TARGET).from(SOURCE,
  * ...)} sends each source constant it lists to that target constant instead:
@@ -50,11 +70,12 @@ import java.util.Objects;
  * from(step, STATUS)} or {@code each(target, STATUS)}.
  *
  * <p>A target property nothing fills, at any depth, is refused, and so are two words filling one
- * property, an {@code each} whose collections the mapper does not convert, and a lambda given to
- * {@code from} or {@code using}; a source property nothing reads is left alone. Two sealed
- * interfaces convert case by case: a case of the source becomes the one case of the target whose
- * properties are all among its own. A refusal names the field holding the chain, as {@code
- * OrderMappers.RECEIPT}.
+ * property, an {@code each} whose collections the mapper does not convert, a lambda where a word
+ * takes a method reference, {@code to(null)} and {@code orElse(null)}, and a step calling a method
+ * of a {@link Format}, which keeps state while it formats; a source property nothing reads is left
+ * alone. Two sealed interfaces convert case by case: a case of the source becomes the one case of
+ * the target whose properties are all among its own. A refusal names the field holding the chain,
+ * as {@code OrderMappers.RECEIPT}.
  *
  * <p>The telescope processor finds a field declared as a mapper and initialised by a chain, with no
  * annotation, and generates its mapper, refusing at compile time what the runtime path refuses.
@@ -64,7 +85,7 @@ import java.util.Objects;
  * @param <A> the source
  * @param <B> the target
  */
-public final class MapChain<A, B> extends ForwardMapper<A, B> {
+public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.Sourced {
 
   /**
    * What {@code from} reads from the source in one step: a property of it, as {@code
@@ -74,6 +95,15 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
    * @param <X> what it gives
    */
   public interface Read<A, X> extends Accessor<A, X>, Mapping.FromSource<A, X> {}
+
+  /**
+   * What {@code orElse} calls for the value of a property whose word gave null, as {@code
+   * Notes::blank}: a method taking nothing.
+   *
+   * @param <X> what it gives
+   */
+  @FunctionalInterface
+  public interface Fallback<X> extends Supplier<X>, Serializable {}
 
   /**
    * The source of {@link Telescope#map(Class)}, waiting for the target.
@@ -105,7 +135,8 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
 
   /**
    * A target property a {@code set} names, waiting for what fills it. It is no mapper: a {@code
-   * set} without {@code from} or {@code using} does not compile where a mapper is expected.
+   * set} without {@code from}, {@code using} or {@code to} does not compile where a mapper is
+   * expected.
    *
    * @param <A> the source
    * @param <B> the target
@@ -125,46 +156,61 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
      * Fills the property from {@code read}: a property of the source, or a method of it.
      *
      * @param read the property or method, as a method reference
-     * @return the chain
+     * @return the chain, which takes an {@code orElse} next
      */
-    public MapChain<A, B> from(final Read<A, ? extends X> read) {
-      return chain.and(new Word.FromSource(target, List.of(Objects.requireNonNull(read, "read"))));
+    public Sourced<A, B, X> from(final Read<A, ? extends X> read) {
+      return chain.sourced(new Word.FromSource(target, List.of(Objects.requireNonNull(read, "read")), null));
     }
 
     /**
-     * Fills the property from the path {@code first}, then {@code second}; null where a step gives
-     * null.
+     * Fills the property with what {@code second} makes of what {@code first} reads; null where
+     * {@code first} gives null, without calling {@code second}.
+     *
+     * @param first a property or method of the source
+     * @param second a method taking the value: a property or method of it, a static method taking
+     *     it, or a method of a constant
+     * @param <M> what {@code first} gives
+     * @return the chain, which takes an {@code orElse} next
      */
-    public <M> MapChain<A, B> from(final Accessor<A, M> first, final Accessor<M, ? extends X> second) {
+    public <M> Sourced<A, B, X> from(final Accessor<A, M> first, final Accessor<? super M, ? extends X> second) {
       return path(first, second);
     }
 
-    /** Fills the property from the path of three properties given; null where a step gives null. */
-    public <M, N> MapChain<A, B> from(
+    /**
+     * Fills the property through the three steps given, each taking what the one before gives; null
+     * where a step gives null, without calling the steps after it.
+     */
+    public <M, N> Sourced<A, B, X> from(
       final Accessor<A, M> first,
-      final Accessor<M, N> second,
-      final Accessor<N, ? extends X> third
+      final Accessor<? super M, N> second,
+      final Accessor<? super N, ? extends X> third
     ) {
       return path(first, second, third);
     }
 
-    /** Fills the property from the path of four properties given; null where a step gives null. */
-    public <M, N, O> MapChain<A, B> from(
+    /**
+     * Fills the property through the four steps given, each taking what the one before gives; null
+     * where a step gives null, without calling the steps after it.
+     */
+    public <M, N, O> Sourced<A, B, X> from(
       final Accessor<A, M> first,
-      final Accessor<M, N> second,
-      final Accessor<N, O> third,
-      final Accessor<O, ? extends X> fourth
+      final Accessor<? super M, N> second,
+      final Accessor<? super N, O> third,
+      final Accessor<? super O, ? extends X> fourth
     ) {
       return path(first, second, third, fourth);
     }
 
-    /** Fills the property from the path of five properties given; null where a step gives null. */
-    public <M, N, O, P> MapChain<A, B> from(
+    /**
+     * Fills the property through the five steps given, each taking what the one before gives; null
+     * where a step gives null, without calling the steps after it.
+     */
+    public <M, N, O, P> Sourced<A, B, X> from(
       final Accessor<A, M> first,
-      final Accessor<M, N> second,
-      final Accessor<N, O> third,
-      final Accessor<O, P> fourth,
-      final Accessor<P, ? extends X> fifth
+      final Accessor<? super M, N> second,
+      final Accessor<? super N, O> third,
+      final Accessor<? super O, P> fourth,
+      final Accessor<? super P, ? extends X> fifth
     ) {
       return path(first, second, third, fourth, fifth);
     }
@@ -172,22 +218,22 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
     /**
      * Fills the property with what {@code mapper} makes of the source property {@code step} reads,
      * as {@code from(Src::single, INNER)}: the one way a chain converts a value through another
-     * mapper, which it never uses unless named.
+     * mapper, which it never uses unless named. Null where {@code step} gives null.
      *
      * @param step the source property, as a method reference
      * @param mapper the mapper converting its value
      * @param <M> the source property's type
-     * @return the chain
+     * @return the chain, which takes an {@code orElse} next
      */
-    public <M> MapChain<A, B> from(final Accessor<A, M> step, final ForwardMapper<? super M, ? extends X> mapper) {
-      return chain.and(
-        new Word.Through(target, Objects.requireNonNull(step, "step"), Objects.requireNonNull(mapper, "mapper"))
+    public <M> Sourced<A, B, X> from(final Accessor<A, M> step, final ForwardMapper<? super M, ? extends X> mapper) {
+      return chain.sourced(
+        new Word.Through(target, Objects.requireNonNull(step, "step"), Objects.requireNonNull(mapper, "mapper"), null)
       );
     }
 
-    private MapChain<A, B> path(final Accessor<?, ?>... steps) {
+    private Sourced<A, B, X> path(final Accessor<?, ?>... steps) {
       for (final var step : steps) Objects.requireNonNull(step, "step");
-      return chain.and(new Word.FromSource(target, List.of(steps)));
+      return chain.sourced(new Word.FromSource(target, List.of(steps), null));
     }
 
     /**
@@ -197,10 +243,10 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
      *
      * @param method the method, as a method reference
      * @param <S> the bean's class
-     * @return the chain
+     * @return the chain, which takes an {@code orElse} next
      */
-    public <S> MapChain<A, B> using(final Mapping.WithService<S, ? super A, ? extends X> method) {
-      return chain.and(new Word.Using(target, Objects.requireNonNull(method, "method"), false));
+    public <S> Sourced<A, B, X> using(final Mapping.WithService<S, ? super A, ? extends X> method) {
+      return chain.sourced(new Word.Using(target, Objects.requireNonNull(method, "method"), false, null));
     }
 
     /**
@@ -209,11 +255,74 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
      *
      * @param method the method, as a method reference
      * @param <S> the bean's class
-     * @return the chain
+     * @return the chain, which takes an {@code orElse} next
      */
     @SuppressWarnings("overloads")
-    public <S> MapChain<A, B> using(final Mapping.FromService<S, ? extends X> method) {
-      return chain.and(new Word.Using(target, Objects.requireNonNull(method, "method"), true));
+    public <S> Sourced<A, B, X> using(final Mapping.FromService<S, ? extends X> method) {
+      return chain.sourced(new Word.Using(target, Objects.requireNonNull(method, "method"), true, null));
+    }
+
+    /**
+     * Fills the property with {@code value} on every conversion. The value is the one given here,
+     * made once, when the mapper is declared; null is refused.
+     *
+     * @param value what the property always holds
+     * @return the chain
+     */
+    public MapChain<A, B> to(final X value) {
+      return chain.and(new Word.Fixed(target, value));
+    }
+  }
+
+  /**
+   * A chain whose last word is a {@code from} or a {@code using}, which takes one {@code orElse}.
+   * It is a mapper already, and every word of a chain follows it.
+   *
+   * @param <A> the source
+   * @param <B> the target
+   * @param <X> the type of the property the last word fills
+   */
+  public static final class Sourced<A, B, X> extends MapChain<A, B> {
+
+    private Sourced(final MapChain<A, B> chain, final List<Word> words) {
+      super(chain.source, chain.target, chain.caller, words, new Holder<>());
+    }
+
+    /**
+     * Fills the property the last word fills with {@code value} wherever that word gives null,
+     * whichever step gave it. The value is the one given here, made once, when the mapper is
+     * declared; null is refused.
+     *
+     * @param value what the property holds where the word gives null
+     * @return the chain
+     */
+    public MapChain<A, B> orElse(final X value) {
+      return withDefault(new Default(value, null));
+    }
+
+    /**
+     * Fills the property the last word fills with what {@code supplier} gives wherever that word
+     * gives null, as {@code orElse(Notes::blank)}. The supplier runs only then.
+     *
+     * @param supplier a method taking nothing, as a method reference
+     * @return the chain
+     */
+    public MapChain<A, B> orElse(final Fallback<? extends X> supplier) {
+      return withDefault(new Default(null, supplier));
+    }
+
+    private MapChain<A, B> withDefault(final Default given) {
+      final var words = new ArrayList<>(super.words);
+      final var last = words.removeLast();
+      words.add(
+        switch (last) {
+          case Word.FromSource from -> new Word.FromSource(from.target(), from.steps(), given);
+          case Word.Using using -> new Word.Using(using.target(), using.method(), using.supplier(), given);
+          case Word.Through through -> new Word.Through(through.target(), through.step(), through.mapper(), given);
+          default -> throw new IllegalStateException("orElse follows a from or a using");
+        }
+      );
+      return new MapChain<>(super.source, super.target, super.caller, List.copyOf(words), new Holder<>());
     }
   }
 
@@ -252,24 +361,51 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
     }
   }
 
+  /**
+   * What an {@code orElse} gives: {@code value}, or what {@code supplier} gives where it is not
+   * null. Both null is an {@code orElse(null)}.
+   */
+  private record Default(Object value, Fallback<?> supplier) {
+    /** What the {@code orElse} was given: the value, or the supplier. */
+    Object held() {
+      return supplier != null ? supplier : value;
+    }
+
+    /** What fills the property where the word gives null. */
+    Supplier<?> fallback() {
+      if (supplier != null) return supplier;
+      final var held = value;
+      return () -> held;
+    }
+  }
+
   /** One word of a chain after {@code to}. */
   private sealed interface Word {
     /** The target property the word fills, or null for a constant. */
     Accessor<?, ?> target();
 
-    /** {@code set(target).from(steps...)}. */
-    record FromSource(Accessor<?, ?> target, List<Accessor<?, ?>> steps) implements Word {}
+    /** {@code set(target).from(steps...)}, with its {@code orElse} or null. */
+    record FromSource(Accessor<?, ?> target, List<Accessor<?, ?>> steps, Default orElse) implements Word {}
 
     /**
-     * {@code set(target).using(method)}, where {@code supplier} holds for a method taking nothing.
+     * {@code set(target).using(method)}, where {@code supplier} holds for a method taking nothing,
+     * with its {@code orElse} or null.
      */
-    record Using(Accessor<?, ?> target, Serializable method, boolean supplier) implements Word {}
+    record Using(Accessor<?, ?> target, Serializable method, boolean supplier, Default orElse) implements Word {}
 
     /** {@code each(target, mapper)}. */
     record EachOf(Accessor<?, ?> target, ForwardMapper<?, ?> mapper) implements Word {}
 
-    /** {@code set(target).from(step, mapper)}. */
-    record Through(Accessor<?, ?> target, Accessor<?, ?> step, ForwardMapper<?, ?> mapper) implements Word {}
+    /** {@code set(target).from(step, mapper)}, with its {@code orElse} or null. */
+    record Through(
+      Accessor<?, ?> target,
+      Accessor<?, ?> step,
+      ForwardMapper<?, ?> mapper,
+      Default orElse
+    ) implements Word {}
+
+    /** {@code set(target).to(value)}. */
+    record Fixed(Accessor<?, ?> target, Object value) implements Word {}
 
     /** {@code set(constant).from(sources...)}, which names constants rather than a property. */
     record Constants(Object constant, List<Object> sources) implements Word {
@@ -277,6 +413,27 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
       public Accessor<?, ?> target() {
         return null;
       }
+    }
+  }
+
+  /**
+   * The function a {@code from} of several steps, or of one with an {@code orElse}, fills its
+   * property with: each step applied to what the one before gave, none to null, and {@code orElse}
+   * where the last gave null.
+   */
+  private record Steps(List<Accessor<?, ?>> steps, Supplier<?> orElse) implements Mapping.FromSource<Object, Object> {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Object apply(final Object source) {
+      Object at = source;
+      for (final var step : steps) {
+        if (at == null) break;
+        at = ((Function<Object, Object>) step).apply(at);
+      }
+      return at != null || orElse == null ? at : orElse.get();
     }
   }
 
@@ -316,8 +473,16 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
     return new MapChain<>(source, target, caller, List.copyOf(more), new Holder<>());
   }
 
+  /** This chain with {@code word} after its words, waiting for an {@code orElse}. */
+  private <X> Sourced<A, B, X> sourced(final Word word) {
+    final var more = new ArrayList<>(words);
+    more.add(word);
+    return new Sourced<>(this, List.copyOf(more));
+  }
+
   /**
-   * Names the target property {@code target} fills, waiting for {@code from} or {@code using}.
+   * Names the target property {@code target} fills, waiting for {@code from}, {@code using} or
+   * {@code to}.
    *
    * @param target the target property, as a method reference
    * @param <X> its type
@@ -359,6 +524,41 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
   @Override
   public B forward(final A value) {
     return built().forward(value);
+  }
+
+  /**
+   * The value the word of {@code chain} filling the target property its accessor {@code target}
+   * names holds: what {@code to} or {@code orElse} was given, a supplier for {@code
+   * orElse(supplier)}. The mapper generated from a chain reads a value written as anything but a
+   * literal, an enum constant or a {@code static final} field through this, the first time it needs
+   * it, so it uses the one object the chain was given. A seam for generated code, not for
+   * hand-written call sites.
+   *
+   * @param chain the value of the field holding the chain
+   * @param target the name of the target property's accessor, as written after {@code ::}
+   * @return the value or supplier the word holds
+   * @throws IllegalStateException where {@code chain} is null, as when a conversion runs while the
+   *     class declaring the field is initialised, or holds no such word
+   */
+  public static Object given(final ForwardMapper<?, ?> chain, final String target) {
+    if (!(chain instanceof MapChain<?, ?> words)) throw new IllegalStateException(
+      "The mapper generated from a chain read the value of its word for " +
+        target +
+        " before the field holding the chain was set: a conversion ran while the class declaring it was" +
+        " initialised"
+    );
+    for (final var word : words.words) {
+      if (word instanceof Word.Constants || !LambdaIntrospection.methodNameOf(word.target()).equals(target)) continue;
+      final var given = switch (word) {
+        case Word.Fixed fixed -> fixed.value();
+        case Word.FromSource from -> from.orElse() == null ? null : from.orElse().held();
+        case Word.Using using -> using.orElse() == null ? null : using.orElse().held();
+        case Word.Through through -> through.orElse() == null ? null : through.orElse().held();
+        default -> null;
+      };
+      if (given != null) return given;
+    }
+    throw new IllegalStateException("The chain holds no value for " + target + ": re-run the processor");
   }
 
   // ---------------------------------------------------------------- building
@@ -413,13 +613,25 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
       case Word.Using __ -> "Using";
       case Word.EachOf __ -> "Each";
       case Word.Through __ -> "From";
+      case Word.Fixed __ -> "To";
       case Word.Constants __ -> "Constant";
+    };
+  }
+
+  /** Whether {@code word} ends in an {@code orElse}. */
+  private static boolean defaulted(final Word word) {
+    return switch (word) {
+      case Word.FromSource from -> from.orElse() != null;
+      case Word.Using using -> using.orElse() != null;
+      case Word.Through through -> through.orElse() != null;
+      default -> false;
     };
   }
 
   /**
    * The accessors each word names, as the generated provider records them: {@code from}'s steps
-   * joined by dots, then {@code >} and the target's accessor.
+   * joined by dots, then {@code >} and the target's accessor, and {@code ?} after a word ending in
+   * an {@code orElse}.
    */
   private List<String> accessors() {
     final var named = new ArrayList<String>(words.size());
@@ -435,6 +647,7 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
         case Word.Using __ -> "";
         case Word.EachOf __ -> property(word.target(), target);
         case Word.Through through -> LambdaIntrospection.methodNameOf(through.step());
+        case Word.Fixed __ -> "";
         case Word.Constants constants -> {
           final var sources = new ArrayList<String>(constants.sources().size());
           for (final var each : constants.sources()) sources.add(constantName(each));
@@ -445,7 +658,7 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
         word instanceof Word.Constants constants
           ? constantName(constants.constant())
           : LambdaIntrospection.methodNameOf(word.target());
-      named.add(read + ">" + written);
+      named.add(read + ">" + written + (defaulted(word) ? "?" : ""));
     }
     return named;
   }
@@ -465,7 +678,9 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
     for (final var word : words) {
       // A constant word on a chain whose sides are not both enums was refused by constants(...).
       if (word instanceof Word.Constants) continue;
+      refuseNoProperty(name, word);
       refuseLambda(name, word);
+      refuseUnheld(name, word);
       final var written = property(word.target(), target);
       filled.add(written);
       final var tgt = LambdaIntrospection.methodNameOf(word.target());
@@ -478,9 +693,21 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
           rows.add(using(using));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
+        case Word.Fixed fixed -> {
+          rows.add(Mapping.constant((Accessor) fixed.target(), fixed.value()));
+          keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
+        }
         case Word.Through through -> {
           final var read = property(through.step(), source);
-          rows.add(new Each<>(source, read, (Accessor<B, ?>) through.target(), through.mapper()));
+          rows.add(
+            new Each<>(
+              source,
+              read,
+              (Accessor<B, ?>) through.target(),
+              through.mapper(),
+              through.orElse() == null ? null : through.orElse().fallback()
+            )
+          );
           keyed.add(
             new PairWalk.KeyedRow<>(
               source,
@@ -519,7 +746,7 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
       final var all = new ArrayList<MapStep>(rows);
       for (final var pair : checked.casePairs())
         all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
-      return DeepMap.resolveChainMapper(source, target, all.toArray(MapStep[]::new), node, caller);
+      return DeepMap.resolveChainMapper(source, target, all.toArray(MapStep[]::new), node, name);
     } catch (final IllegalStateException | IllegalArgumentException refused) {
       if (refused.getMessage() == null || refused.getMessage().startsWith(name + ": ")) throw refused;
       throw new IllegalStateException(ChainWording.inChainWords(name, refused.getMessage()), refused);
@@ -600,40 +827,82 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
   }
 
   /**
-   * The row a {@code from} stands for. One step is a function of the source, whether it reads a
-   * property or calls another method, so the source property it reads still fills the target
-   * property of its own name; Java has checked that what it gives fits the target property.
+   * The row a {@code from} stands for. One step with no {@code orElse} is a function of the source,
+   * whether it reads a property or calls another method, so the source property it reads still
+   * fills the target property of its own name; several steps, or an {@code orElse}, are one
+   * function of the source calling each step on what the one before gave. Java has checked that
+   * what the last gives fits the target property.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private Mapping<?, ?> fromSource(final Word.FromSource from) {
+  private static Mapping<?, ?> fromSource(final Word.FromSource from) {
     final var steps = from.steps();
     final Accessor tgt = from.target();
-    if (steps.size() == 1) return Mapping.compute(tgt, (Mapping.FromSource) steps.getFirst());
-    final Telescope path = switch (steps.size()) {
-      case 2 -> Telescope.path((Accessor) steps.get(0), (Accessor) steps.get(1));
-      case 3 -> Telescope.path((Accessor) steps.get(0), (Accessor) steps.get(1), (Accessor) steps.get(2));
-      case 4 -> Telescope.path(
-        (Accessor) steps.get(0),
-        (Accessor) steps.get(1),
-        (Accessor) steps.get(2),
-        (Accessor) steps.get(3)
-      );
-      default -> Telescope.path(
-        (Accessor) steps.get(0),
-        (Accessor) steps.get(1),
-        (Accessor) steps.get(2),
-        (Accessor) steps.get(3),
-        (Accessor) steps.get(4)
-      );
-    };
-    return Mapping.to(path, tgt);
+    if (steps.size() == 1 && from.orElse() == null) {
+      return Mapping.compute(tgt, (Mapping.FromSource) steps.getFirst());
+    }
+    return Mapping.compute(tgt, new Steps(steps, from.orElse() == null ? null : from.orElse().fallback()));
   }
 
+  /**
+   * The row a {@code using} stands for: the method of the bean, and where an {@code orElse}
+   * follows, what it gives where the method gives null.
+   */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Mapping<?, ?> using(final Word.Using using) {
     final Accessor tgt = using.target();
-    if (using.supplier()) return Mapping.compute(tgt, Mapping.service((Mapping.FromService) using.method()));
-    return Mapping.compute(tgt, Mapping.service((Mapping.WithService) using.method()));
+    final Mapping<?, ?> row = using.supplier()
+      ? Mapping.compute(tgt, Mapping.service((Mapping.FromService) using.method()))
+      : Mapping.compute(tgt, Mapping.service((Mapping.WithService) using.method()));
+    final var fallback = using.orElse() == null ? null : using.orElse().fallback();
+    return switch (row) {
+      case ComputeFromSource c when c.function() instanceof Served.Value value -> new ComputeFromSource(
+        c.targetTelescope(),
+        fallback == null ? value.using() : value.using().orElse(fallback)
+      );
+      case Compute c when c.supplier() instanceof Served.Supply supply -> new Compute(
+        c.targetTelescope(),
+        fallback == null ? supply.using() : supply.using().orElse(fallback)
+      );
+      default -> throw new IllegalStateException("a using word stands for a row calling a service");
+    };
+  }
+
+  /**
+   * Refuses {@code word} where it holds what no conversion can use or a generated mapper cannot
+   * repeat: {@code to(null)}, {@code orElse(null)}, and a step calling a method of a {@link Format}
+   * it holds, which keeps state while it formats.
+   */
+  private void refuseUnheld(final String name, final Word word) {
+    final var written = target.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(word.target());
+    if (word instanceof Word.Fixed fixed && fixed.value() == null) {
+      throw new IllegalStateException(ChainWording.nullGiven(name, "to", written));
+    }
+    final var given = switch (word) {
+      case Word.FromSource from -> from.orElse();
+      case Word.Using using -> using.orElse();
+      case Word.Through through -> through.orElse();
+      default -> null;
+    };
+    if (given != null && given.value() == null && given.supplier() == null) {
+      throw new IllegalStateException(ChainWording.nullGiven(name, "orElse", written));
+    }
+    final List<Accessor<?, ?>> steps = switch (word) {
+      case Word.FromSource from -> from.steps();
+      case Word.Through through -> List.of(through.step());
+      default -> List.of();
+    };
+    for (final var step : steps) {
+      if (LambdaIntrospection.boundReceiverOf(step) instanceof Format format) {
+        throw new IllegalStateException(
+          ChainWording.formatReceiver(
+            name,
+            LambdaIntrospection.methodNameOf(step),
+            written,
+            format.getClass().getSimpleName()
+          )
+        );
+      }
+    }
   }
 
   /**
@@ -650,7 +919,14 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
       case Word.Using using -> List.of(using.method());
       case Word.EachOf __ -> List.of();
       case Word.Through through -> List.of(through.step());
+      case Word.Fixed __ -> List.of();
       case Word.Constants __ -> List.of();
+    };
+    final var given = switch (word) {
+      case Word.FromSource from -> from.orElse();
+      case Word.Using using -> using.orElse();
+      case Word.Through through -> through.orElse();
+      default -> null;
     };
     for (final var function : functions) {
       if (!LambdaIntrospection.isLambda(function)) continue;
@@ -665,6 +941,39 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
         )
       );
     }
+    if (given != null && given.supplier() != null && LambdaIntrospection.isLambda(given.supplier())) {
+      throw new IllegalStateException(
+        ChainWording.lambdaGiven(name, "orElse", written, "orElse(Owner::method), a method taking nothing")
+      );
+    }
+  }
+
+  /**
+   * Refuses {@code word} where it names a method that is no property: a {@code set} naming one of
+   * the target, or a {@code from(step, MAPPER)} reading one of the source.
+   */
+  private void refuseNoProperty(final String name, final Word word) {
+    if (word instanceof Word.EachOf || LambdaIntrospection.isLambda(word.target())) return;
+    final var written = LambdaIntrospection.methodNameOf(word.target());
+    if (!isProperty(target, property(word.target(), target))) {
+      final var accessor = target.getSimpleName() + "::" + written;
+      throw new IllegalStateException(
+        ChainWording.notAProperty(name, "set(" + accessor + ")", accessor, target.getSimpleName())
+      );
+    }
+    if (word instanceof Word.Through through && !LambdaIntrospection.isLambda(through.step())) {
+      if (isProperty(source, property(through.step(), source))) return;
+      final var accessor = source.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(through.step());
+      throw new IllegalStateException(
+        ChainWording.notAProperty(name, "from(" + accessor + ", ...)", accessor, source.getSimpleName())
+      );
+    }
+  }
+
+  /** Whether {@code owner} has a property named {@code name}. */
+  private static boolean isProperty(final Class<?> owner, final String name) {
+    for (final var property : PROPS.properties(owner)) if (property.name().equals(name)) return true;
+    return false;
   }
 
   /** The property {@code accessor} names on {@code owner}: a record component as written. */

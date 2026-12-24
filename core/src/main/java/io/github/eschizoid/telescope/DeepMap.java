@@ -838,14 +838,16 @@ public final class DeepMap {
 
   /**
    * The forward mapper of a chain's rows: as {@link #resolveForwardMapper(Class, Class, MapStep[],
-   * OpticNode, Class)}, with every pair below the chain's own converted by its names.
+   * OpticNode, Class)}, with every pair below the chain's own converted by its names, and a refusal
+   * of a call made with no service bound naming the chain by {@code name}, as {@code
+   * OrderMappers.RECEIPT}.
    */
   static <A, B> ForwardMapper<A, B> resolveChainMapper(
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
     final OpticNode note,
-    final Class<?> caller
+    final String name
   ) {
     final var r = resolution(source, target, steps, true, false, null, null, true);
     final var mapper = ForwardMapper.create(
@@ -860,11 +862,11 @@ public final class DeepMap {
       mapper,
       ServiceNeeds.unbound(
         () -> ServiceRows.needs(steps),
-        held -> ServiceRows.nameOf(caller, held, type),
+        held -> name,
         type,
         binding ->
           ForwardMapper.withServiceNeeds(
-            resolveChainMapper(source, target, ServiceRows.bind(steps, binding.services()), note, null),
+            resolveChainMapper(source, target, ServiceRows.bind(steps, binding.services()), note, name),
             binding.needs()
           )
       )
@@ -971,6 +973,7 @@ public final class DeepMap {
     final var overrideTable = groupOverridesByPair(overrides.toArray(Mapping<?, ?>[]::new), source, target);
     final var cache = new PairCache(beanRefl, BackReferenceRows.of(backReferences, source, target), edit);
     cache.services = services;
+    cache.chain = byName;
     if (edit) cache.elementMappers(caller, source, target);
     final var topSteps = new LinkedHashMap<String, FieldStep>();
     final var cyclicPairs = new HashSet<TypePair>();
@@ -2646,11 +2649,12 @@ public final class DeepMap {
       final var tgtNames = tgtRefl.names(target);
       final var readSrc = new HashSet<>(claimedSrc);
       readSrc.addAll(pathReadsSrc);
-      // In an edit mapper, a target property a constant or compute row writes takes no source
-      // property of its name, so that value is the row's on every operation and the source's
-      // property of the name is read by nothing unless a row reads it.
+      // In an edit mapper and at a chain's own pair, a target property a constant or compute row
+      // writes takes no source property of its name, so that value is the row's on every operation
+      // and the source's property of the name is read by nothing unless a row reads it.
       final var pairedTargets = new HashSet<>(claimedTgt);
-      if (editTop) for (final var raw : telescopeFixups) {
+      final var chainTop = topStepsOut != null && walking != null && walking.chain;
+      if (editTop || chainTop) for (final var raw : telescopeFixups) {
         final Mapping<?, ?> fixup = raw instanceof Conditional<?, ?> c ? c.inner() : raw;
         final Telescope<?, ?> written = switch (fixup) {
           case Constant<?, ?, ?> c -> c.targetTelescope();
@@ -4007,8 +4011,9 @@ public final class DeepMap {
     final Function<Object, Object> backward = value -> {
       throw new UnsupportedOperationException("each(...) converts forward only");
     };
-    return liftNested(
-      Iso.of(mapper::forward, backward),
+    final Function<Object, Object> forward = value -> value == null ? null : mapper.forward(value);
+    final var lifted = (Iso<Object, Object>) liftNested(
+      Iso.of(forward, backward),
       mapper.sourceClass(),
       mapper.targetClass(),
       srcType,
@@ -4016,6 +4021,15 @@ public final class DeepMap {
       sides,
       null,
       null
+    );
+    final var orElse = row.orElse();
+    if (orElse == null) return lifted;
+    return Iso.of(
+      value -> {
+        final var made = lifted.to(value);
+        return made != null ? made : orElse.get();
+      },
+      backward
     );
   }
 
@@ -5536,6 +5550,8 @@ public final class DeepMap {
     // Whether the resolution builds an edit mapper, which is strict at its own pair and converts
     // forward alone.
     final boolean edit;
+    // Whether the resolution builds a chain's mapper, whose words decide its own pair.
+    transient boolean chain;
     // The target properties of an edit mapper's own pair that no operation writes into a target it
     // is handed, and what its sparse writes need, both decided when that pair is walked.
     final transient Map<TypePair, Set<String>> unedited = new ConcurrentHashMap<>();

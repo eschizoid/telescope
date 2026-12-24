@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.internal.pairing;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * The words a refusal of a mapper declared as a chain, {@code map(Source.class).to(Target.class)},
@@ -162,7 +163,7 @@ public final class ChainWording {
    * and the chain's own words are offered instead.
    */
   public static String inChainWords(final String field, final String message) {
-    final var named = named(field, message);
+    final var named = named(field, BRIDGE_LEAD.matcher(message).replaceFirst(""));
     final var sentences = named.split("(?<=\\.) ");
     // A message whose first sentence names a row is not one this knows how to reword: it comes
     // through as it is, rather than losing its first line.
@@ -176,6 +177,11 @@ public final class ChainWording {
     if (!dropped) return named;
     return kept + "\n  Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type";
   }
+
+  /**
+   * The lead the processor gives a refusal of a {@code @Bridge} pair, as {@code @Bridge A -> B: }.
+   */
+  private static final Pattern BRIDGE_LEAD = Pattern.compile("^(?:@Bridge [\\w$.]+ -> [\\w$.]+|Deep map): ");
 
   /** Whether {@code sentence} offers a row or an annotation a chain does not write. */
   private static boolean namesARow(final String sentence) {
@@ -281,8 +287,180 @@ public final class ChainWording {
       " for " +
       target +
       " is given a lambda, which the generated mapper cannot call and a native image cannot read" +
-      "\n  Write each step as a method reference: " +
+      (word.equals("from") ? "\n  Write each step as a method reference: " : "\n  Write it as a method reference: ") +
       example
+    );
+  }
+
+  /**
+   * {@code word}, as {@code set(Receipt::label)}, naming {@code accessor}, a method of {@code
+   * owner} that is no property of it: neither a record component nor a {@code getX()} or {@code
+   * isX()}.
+   */
+  public static String notAProperty(final String field, final String word, final String accessor, final String owner) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      accessor +
+      ", which is no property of " +
+      owner +
+      "\n  Name a record component of " +
+      owner +
+      ", or a getX() or isX() method"
+    );
+  }
+
+  /**
+   * A {@code to(null)} or {@code orElse(null)}, {@code word}, for the target property {@code
+   * target} names, as {@code Receipt::shop}.
+   */
+  public static String nullGiven(final String field, final String word, final String target) {
+    return word.equals("to")
+      ? field +
+        ": to(null) for " +
+        target +
+        " gives the property no value" +
+        "\n  Write the value it always holds, as set(" +
+        target +
+        ").to(...), or fill it with from(...)"
+      : field +
+        ": orElse(null) for " +
+        target +
+        " fills nothing, since the property is null already when nothing else fills it" +
+        "\n  Leave orElse out, or give it a value";
+  }
+
+  /**
+   * {@code written}, the supplier an {@code orElse} for {@code target} is given, which is not a
+   * method reference written in place: a field or a call, which may give a lambda.
+   */
+  public static String supplierUnwritten(final String field, final String written, final String target) {
+    return (
+      field +
+      ": orElse(" +
+      written +
+      ") for " +
+      target +
+      " is given a supplier that is no method reference, and may be a lambda, which a native image cannot read" +
+      "\n  Write the supplier in place as a method reference taking nothing, as orElse(Owner::method)"
+    );
+  }
+
+  /**
+   * {@code written}, the argument of {@code word} for the property {@code target} names, a value
+   * made where the mapper is declared, which the generated mapper reads from the field holding the
+   * chain, {@code holder}; that field is private, so it cannot.
+   */
+  public static String valueUnreadable(
+    final String field,
+    final String word,
+    final String written,
+    final String target,
+    final String holder
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      "(" +
+      written +
+      ") for " +
+      target +
+      " is made where the mapper is declared, and the generated mapper reads it from " +
+      holder +
+      ", which is private" +
+      "\n  Make " +
+      holder +
+      " package-private, or hold the value in a static final field and write " +
+      word +
+      "(VALUE)"
+    );
+  }
+
+  /**
+   * The step {@code step} of a {@code from} for {@code target}, a method of {@code receiver}, which
+   * the generated mapper cannot call on the same object: {@code why} says why, as that it is not
+   * {@code static final}.
+   */
+  public static String receiverUnreachable(
+    final String field,
+    final String step,
+    final String target,
+    final String receiver,
+    final String why
+  ) {
+    return (
+      field +
+      ": from for " +
+      target +
+      " calls " +
+      step +
+      ", a method of " +
+      receiver +
+      ", which " +
+      why +
+      "\n  Hold " +
+      receiver +
+      " in a static final field the generated mapper can reach, or call a static method"
+    );
+  }
+
+  /**
+   * The step {@code step} of a {@code from} for {@code target}, a method of a {@code
+   * java.text.Format}, {@code type}, which keeps state while it formats.
+   */
+  public static String formatReceiver(final String field, final String step, final String target, final String type) {
+    return (
+      field +
+      ": from for " +
+      target +
+      " calls " +
+      step +
+      ", a method of a " +
+      type +
+      ", which keeps state while it formats and is not safe across threads" +
+      "\n  Use a formatter that is, as java.time.format.DateTimeFormatter, or a static method that makes a " +
+      type +
+      " for each call"
+    );
+  }
+
+  /**
+   * The method {@code method} a word for {@code target} calls, which the generated mapper in the
+   * package {@code pkg} cannot reach.
+   */
+  public static String methodUnreachable(
+    final String field,
+    final String method,
+    final String target,
+    final String pkg
+  ) {
+    return (
+      field +
+      ": the word for " +
+      target +
+      " calls " +
+      method +
+      ", which the generated mapper in package '" +
+      pkg +
+      "' cannot reach" +
+      "\n  Make it public, or move it into that package"
+    );
+  }
+
+  /**
+   * The mapper {@code other} that the chain {@code field} names, which was not generated: {@code
+   * other} is refused, or an error reported first ended the compilation's rounds.
+   */
+  public static String namedMapperUngenerated(final String field, final String other) {
+    return (
+      field +
+      ": the mapper of " +
+      other +
+      ", which this chain names, was not generated" +
+      "\n  Correct the error reported first"
     );
   }
 
@@ -569,8 +747,14 @@ public final class ChainWording {
 
   /** {@code message}, a refusal made where the chain was built, led by the field holding it. */
   public static String named(final String field, final String message) {
-    return message.startsWith(field + ": ") ? message : field + ": " + message;
+    // A refusal of another chain this one names is led by that chain's field already.
+    return message.startsWith(field + ": ") || LED_BY_FIELD.matcher(message).lookingAt()
+      ? message
+      : field + ": " + message;
   }
+
+  /** The start of a refusal led by the field holding a chain, as {@code OrderMappers.STATUS: }. */
+  private static final Pattern LED_BY_FIELD = Pattern.compile("[\\w$]+\\.[\\w$]+: ");
 
   /**
    * The method reference a chain names the property {@code property} of a record ({@code record})

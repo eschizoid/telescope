@@ -45,7 +45,8 @@ interface ShopMappers {
 
   ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
 
-  ForwardMapper<Order, WrongReceipt> WRONG = map(Order.class).to(WrongReceipt.class);
+  // Started in a method, which the processor does not read, so the misfit is refused on first use.
+  ForwardMapper<Order, WrongReceipt> WRONG = wrong();
 
   ForwardMapper<Stage, StageShown> STAGE = map(Stage.class)
     .to(StageShown.class)
@@ -57,4 +58,8 @@ interface ShopMappers {
     .set(ParcelShown::stage)
     .from(Parcel::stage, STAGE)
     .each(ParcelShown::history, STAGE);
+
+  private static ForwardMapper<Order, WrongReceipt> wrong() {
+    return map(Order.class).to(WrongReceipt.class);
+  }
 }

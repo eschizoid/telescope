@@ -89,45 +89,80 @@ A forward mapper can also be declared as a chain of words, with no annotation:
 
 ```java
 interface OrderMappers {
-  ForwardMapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
-
-  ForwardMapper<Checkout, Order> ORDER = map(Checkout.class)
-    .to(Order.class)
-    .each(Order::getItems, ITEM)
-    .set(Order::getMargin)
-    .using(Pricing::margin)
-    .set(Order::getPlacedAt)
-    .using(Clock::instant);
+  DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
   ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
     .to(Receipt.class)
     .set(Receipt::customerName)
     .from(Order::getCustomer, Customer::getName)
-    .set(Receipt::total)
-    .from(Order::total);
-
-  ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+    .orElse("walk-in")
+    .set(Receipt::status)
+    .from(Order::getStatus, STATUS)
+    .orElse(StatusView.UNKNOWN)
+    .set(Receipt::note)
+    .from(Order::getNote, String::trim)
+    .orElse(Notes::blank)
+    .set(Receipt::tax)
+    .using(TaxService::taxFor)
+    .orElse(BigDecimal.ZERO)
+    .set(Receipt::shop)
+    .to("Main street")
+    .set(Receipt::placedAt)
+    .from(Order::getPlacedAt, DAY::format)
+    .each(Receipt::items, LINE);
 }
 ```
 
-| Word                              | Fills the target property from                                           |
-| --------------------------------- | ------------------------------------------------------------------------ |
-| (none)                            | the source property of its name, at every depth, with the built-in rules |
-| `set(B::x).from(A::y)`            | one property of the source, or one method of it                          |
-| `set(B::x).from(A::y, Y::z, ...)` | a path of up to five properties; a step that gives null gives null       |
-| `set(B::x).using(Bean::method)`   | a method of a bean, taking the source or nothing, bound as a service is  |
-| `each(B::xs, MAPPER)`             | each element of the source collection of its name, through `MAPPER`      |
-| `set(B::x).from(A::y, MAPPER)`    | what `MAPPER` makes of one property of the source                        |
+| Word                              | Fills the target property with                                             |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| (none)                            | the source property of its name, at every depth, with the built-in rules   |
+| `set(B::x).from(A::y)`            | one property of the source, or one method of it                            |
+| `set(B::x).from(A::y, step, ...)` | what up to five steps make of it, each taking what the one before gives    |
+| `set(B::x).from(A::y, MAPPER)`    | what `MAPPER` makes of one property of the source                          |
+| `set(B::x).using(Bean::method)`   | a method of a bean, taking the source or nothing, bound as a service is    |
+| `set(B::x).to(value)`             | `value`, made once, where the mapper is declared                           |
+| `.orElse(value)`                  | `value` wherever the `from` or `using` before it gives null                |
+| `.orElse(Owner::method)`          | what a method taking nothing gives, called only where that word gives null |
+| `each(B::xs, MAPPER)`             | each element of the source collection of its name, through `MAPPER`        |
+
+A step after the first is any method reference that takes the value so far: a method of the value (`String::trim`), a
+static method taking it (`Money::show`), or a method of a constant (`DAY::format`). A step is never called with null: a
+null skips the steps after it and the word gives null. The generated mapper calls each step directly. A constant is a
+`static final` field the generated mapper can reach; the processor refuses a method of anything else by name, since the
+generated mapper could not call it on the same object. A step bound to a `java.text.Format`, such as a `DecimalFormat`
+or a `SimpleDateFormat`, is refused on both paths, because a `Format` keeps state while it formats and one instance is
+not safe across threads; use a `java.time.format.DateTimeFormatter`, or a static method that makes a `Format` for each
+call.
+
+`orElse` comes last on a `from` or `using` line, at most once, and has the target property's type, so after
+`from(Order::getStatus, STATUS)` it takes a `StatusView`. It fills the property wherever the word gave null, whichever
+step gave it. A condition is a method that gives null where it does not hold, followed by `orElse`. `orElse` fills nulls
+and nothing else: a constant of an enum with nowhere to go, or a case of a sealed interface no case takes, is still
+refused. `orElse(null)` and `to(null)` are refused; a property nothing fills is null already. A supplier given to
+`orElse` is written in place as a method reference; one given by a field or a call may be a lambda, which a native image
+cannot read, and the processor refuses it.
+
+`to(value)` and `orElse(value)` take a value made once, where the mapper is declared. The generated mapper writes a
+literal, an enum constant and a `static final` field it can reach as they are, and reads any other value, as
+`new BigDecimal("0.50")`, from the chain the field holds, the first time it needs it. Both paths then use the one object
+the expression made, so a value with a side effect or an identity behaves the same on both. The processor cannot read a
+private field, so it refuses such a value there and says to make the field package-private or hold the value in a
+`static final` field.
 
 A chain fills every property of what it builds. A target property nothing fills, at any depth, is refused; a source
-property nothing reads is fine. Two sealed interfaces convert case by case: a case of the source becomes the one case of
-the target whose properties are all among its own. With the processor the refusal is a compile error on the field;
-without it the chain runs on the runtime path and is refused, in the same words, the first time it is used:
+property nothing reads is fine. A property a word fills takes nothing from the source property of its name, so
+`set(Receipt::placedAt).from(Order::getPlacedAt, DAY::format)` turns a `LocalDate` into the `String` the receipt holds.
+Two sealed interfaces convert case by case: a case of the source becomes the one case of the target whose properties are
+all among its own. With the processor the refusal is a compile error on the field; without it the chain runs on the
+runtime path and is refused, in the same words, the first time it is used:
 
 ```
 OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
   Add giftNote to Order, or set(Receipt::giftNote).from(...)
 ```
+
+A property of one name whose two types no built-in rule converts is refused the same way, before anything is built, with
+the reason and the words that fill it instead.
 
 A chain never converts through a mapper it does not name: a pair below its own converts by its names, on both paths,
 whatever other mappers exist. Where the processor sees another chain of such a pair, it refuses the chain and shows the
@@ -138,9 +173,11 @@ constructor the mapper can call, or an abstract class, can be the source, at its
 interface cannot yet. A null written into a primitive property gives the primitive's default, `0` or `false`, on both
 paths, as a `@Bridge` field does.
 
-Two words filling one property, an `each` naming a mapper of other elements, and a lambda given to `from` or `using` are
-refused the same way; write each step as a method reference. A chain's generated mapper converts forward only. A chain
-held in a nested class, or mapping one, is checked by the processor and runs on the runtime path.
+Two words filling one property, an `each` naming a mapper of other elements, a `set` naming a method that is no
+property, and a lambda given to `from`, `using` or `orElse` are refused the same way; write each step as a method
+reference. Where a chain names another chain that is refused, only that refusal is reported. A chain's generated mapper
+converts forward only. A chain held in a nested class, or mapping one, is checked by the processor and runs on the
+runtime path.
 
 ### Enum constants
 

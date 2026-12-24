@@ -686,6 +686,24 @@ public final class LambdaIntrospection {
   }
 
   /**
+   * The receiver a Serializable method reference holds, as {@code DAY} in {@code DAY::format}: the
+   * object an instance method is called on whatever value the function is handed. Null for a
+   * reference holding none, a lambda, and a function that is neither.
+   */
+  public static Object boundReceiverOf(final Serializable function) {
+    try {
+      final var serialized = serializedOf(function);
+      final var kind = serialized.getImplMethodKind();
+      final var instance = kind == MethodHandleInfo.REF_invokeVirtual || kind == MethodHandleInfo.REF_invokeInterface;
+      if (!instance || serialized.getCapturedArgCount() != 1) return null;
+      if (serialized.getImplMethodName().startsWith("lambda$")) return null;
+      return serialized.getCapturedArg(0);
+    } catch (final ReflectiveOperationException e) {
+      return null;
+    }
+  }
+
+  /**
    * The type variable the method {@code name} of {@code owner}, or of a class or interface it
    * extends, declares its return as, or null when it returns no type variable.
    */

@@ -63,6 +63,9 @@ public abstract sealed class Served implements Serializable {
    * compute(OrderLine::getUnitPrice, service(Catalog::price))}.
    */
   public final String describe() {
+    if (row.equals("using")) {
+      return "set(" + named(accessors[accessors.length - 1]) + ").using(" + functionName() + ")";
+    }
     final var out = new StringBuilder(row).append('(');
     for (final var accessor : accessors) out.append(named(accessor)).append(", ");
     out.append("service(").append(functionName()).append(')');
@@ -137,19 +140,46 @@ public abstract sealed class Served implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    // What a chain's orElse gives where the service gives null, or null where it says none.
+    private final transient Supplier<?> orElse;
+
     Value(final Serializable function, final Object service, final String row, final Serializable... accessors) {
+      this(function, service, null, row, accessors);
+    }
+
+    private Value(
+      final Serializable function,
+      final Object service,
+      final Supplier<?> orElse,
+      final String row,
+      final Serializable... accessors
+    ) {
       super(function, service, row, accessors);
+      this.orElse = orElse;
     }
 
     @Override
     public Value bind(final Object service) {
-      return new Value(function(), Objects.requireNonNull(service, "service"), rowName(), accessors());
+      return new Value(function(), Objects.requireNonNull(service, "service"), orElse, rowName(), accessors());
+    }
+
+    /** A copy of this function giving what {@code fallback} gives where the service gives null. */
+    public Value orElse(final Supplier<?> fallback) {
+      return new Value(function(), service(), Objects.requireNonNull(fallback, "fallback"), rowName(), accessors());
+    }
+
+    /**
+     * A copy of this function named as a chain's {@code set(...).using(...)}, which it stands for.
+     */
+    public Value using() {
+      return new Value(function(), service(), orElse, "using", accessors());
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Object apply(final Object value) {
-      return ((BiFunction<Object, Object, Object>) function()).apply(bound(), value);
+      final var given = ((BiFunction<Object, Object, Object>) function()).apply(bound(), value);
+      return given != null || orElse == null ? given : orElse.get();
     }
   }
 
@@ -159,19 +189,46 @@ public abstract sealed class Served implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
 
+    // What a chain's orElse gives where the service gives null, or null where it says none.
+    private final transient Supplier<?> orElse;
+
     Supply(final Serializable function, final Object service, final String row, final Serializable... accessors) {
+      this(function, service, null, row, accessors);
+    }
+
+    private Supply(
+      final Serializable function,
+      final Object service,
+      final Supplier<?> orElse,
+      final String row,
+      final Serializable... accessors
+    ) {
       super(function, service, row, accessors);
+      this.orElse = orElse;
     }
 
     @Override
     public Supply bind(final Object service) {
-      return new Supply(function(), Objects.requireNonNull(service, "service"), rowName(), accessors());
+      return new Supply(function(), Objects.requireNonNull(service, "service"), orElse, rowName(), accessors());
+    }
+
+    /** A copy of this supplier giving what {@code fallback} gives where the service gives null. */
+    public Supply orElse(final Supplier<?> fallback) {
+      return new Supply(function(), service(), Objects.requireNonNull(fallback, "fallback"), rowName(), accessors());
+    }
+
+    /**
+     * A copy of this supplier named as a chain's {@code set(...).using(...)}, which it stands for.
+     */
+    public Supply using() {
+      return new Supply(function(), service(), orElse, "using", accessors());
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Object get() {
-      return ((Function<Object, Object>) function()).apply(bound());
+      final var given = ((Function<Object, Object>) function()).apply(bound());
+      return given != null || orElse == null ? given : orElse.get();
     }
   }
 
