@@ -21,6 +21,7 @@ class Order {
   private Status status;
   private BigDecimal margin; // ours, never the customer's
   private Instant placedAt;
+  private String note; // what the customer wrote at the checkout, if anything
 
   BigDecimal total() {
     return items

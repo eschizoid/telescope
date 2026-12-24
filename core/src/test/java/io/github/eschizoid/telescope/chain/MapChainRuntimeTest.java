@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 import io.github.eschizoid.telescope.chain.Shop.Card;
 import io.github.eschizoid.telescope.chain.Shop.CardShown;
@@ -37,8 +36,6 @@ import org.junit.jupiter.api.Test;
  * field holding the chain.
  */
 class MapChainRuntimeTest {
-
-  private static final boolean IN_IMAGE = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
 
   private static final Instant NOW = Instant.parse("2026-12-23T10:00:00Z");
 
@@ -129,11 +126,11 @@ class MapChainRuntimeTest {
   }
 
   @Test
-  @DisplayName("a property whose type can never fit its namesake is refused by name, naming the field")
+  @DisplayName("a property whose type can never fit its namesake is refused by name, naming the chain")
   void misfitIsRefused() {
-    assumeFalse(IN_IMAGE, "inside a native image the fields of a class are not read, so no field is named");
     final var refused = assertThrows(IllegalStateException.class, () -> ShopMappers.WRONG.forward(new Order()));
-    assertTrue(refused.getMessage().startsWith("ShopMappers.WRONG: "), refused.getMessage());
+    // Started outside a static initialiser, the chain is named by its words rather than a field.
+    assertTrue(refused.getMessage().startsWith("map(Order.class).to(WrongReceipt.class): "), refused.getMessage());
     assertTrue(refused.getMessage().contains("customer"), refused.getMessage());
   }
 }

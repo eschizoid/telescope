@@ -192,7 +192,7 @@ final class ServiceThreading {
     return (
       need.row() +
       (need.in() == null ? "" : " in " + need.in()) +
-      " calls a service, and none is bound. Inject the @Bridge field's mapper bean, or bind it with with(...)."
+      " calls a service, and none is bound. Inject the field's mapper bean, or bind it with with(...)."
     );
   }
 
@@ -281,12 +281,14 @@ final class ServiceThreading {
       final var after = end < n ? text.charAt(end) : ' ';
       if (after == '(') {
         final var close = closing(text, end);
-        final var inside = text.substring(end + 1, close);
-        if (inside.startsWith("final ") || (inside.isEmpty() && text.startsWith(") {", close))) {
+        final var written = text.substring(end + 1, close);
+        if (written.startsWith("final ") || (written.isEmpty() && text.startsWith(") {", close))) {
           out.append(name);
           i = end;
           continue;
         }
+        // A call among the arguments takes the services too.
+        final var inside = calls(written, methods, elements, services, callees);
         out
           .append(name)
           .append('(')

@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.mapping;
 import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import java.util.function.Supplier;
 
 /**
  * The row a chain's {@code each(Order::getItems, ITEM)} stands for: the elements of the target
@@ -16,6 +17,8 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
  * @param sourceProperty the name of the source collection
  * @param tgt the target collection's accessor
  * @param mapper the mapper converting each element
+ * @param orElse for a single value converted through {@code mapper}, what fills the target property
+ *     where the value or what {@code mapper} makes of it is null; null for none
  * @param <A> the source
  * @param <B> the target
  */
@@ -23,8 +26,19 @@ public record Each<A, B>(
   Class<A> source,
   String sourceProperty,
   Accessor<B, ?> tgt,
-  ForwardMapper<?, ?> mapper
+  ForwardMapper<?, ?> mapper,
+  Supplier<?> orElse
 ) implements Mapping<A, B> {
+  /** The row with no {@code orElse}. */
+  public Each(
+    final Class<A> source,
+    final String sourceProperty,
+    final Accessor<B, ?> tgt,
+    final ForwardMapper<?, ?> mapper
+  ) {
+    this(source, sourceProperty, tgt, mapper, null);
+  }
+
   @Override
   public Class<A> sourceClass() {
     return source;

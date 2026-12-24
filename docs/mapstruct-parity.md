@@ -417,8 +417,26 @@ What stays explicit on both paths: text parsed into a date or a number on a forw
 text, `java.util.Date` and `Calendar`, and a date pattern in a locale other than the default, each of which takes a
 `to(src, tgt, forward, backward)` or `toOneWay` row.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `toFormatted`,
-`toFormattedOneWay`, `toFormattedNumber` and `toFormattedNumberOneWay`;
+**In a chain:** a date is formatted by a step that is a method of a `static final` formatter, which the generated mapper
+calls directly; a null date gives null without calling it:
+
+```java
+DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+
+ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+  .to(Receipt.class)
+  .set(Receipt::placedAt)
+  .from(Order::getPlacedAt, DAY::format);
+```
+
+A step bound to a `java.text.Format`, such as a `DecimalFormat`, is refused on both paths, since one instance is not
+safe across threads; a number is formatted by a static method that makes its `DecimalFormat` for each call.
+
+<sub>Evidence: codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a
+map(...).to(...) chain converts the same way on both paths' and 'a map(...).to(...) chain is refused in the same words
+at compile time and on first use' (the chain form);
+core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `toFormatted`, `toFormattedOneWay`,
+`toFormattedNumber` and `toFormattedNumberOneWay`;
 core/src/main/java/io/github/eschizoid/telescope/mapping/Formatted.java (the runtime conversion);
 internal/src/main/java/io/github/eschizoid/telescope/internal/pairing/TextFormats.java (which patterns are accepted, and
 how a number reads back) and PairingMessages.java, `formattedPhrase` and the `format*` refusals;
@@ -520,9 +538,35 @@ it. A value computed in place (`String.valueOf(1)`) is refused with "a value in 
 enum constant", and so is a nested target written as a telescope path on the row; a constant at a nested pair goes on
 that pair's own `@Bridge` field.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `constant(Accessor, Object)`
-(javadoc names the @Mapping constant gap), `constant(Telescope, Object)` (nested target), both `toOrElse` overloads
-(strict-null and predicate-gated), and both `toOrElseGet` overloads (lazy and predicate-gated);
+**In a chain:** a default is `orElse`, last on a `from` or `using` line, and a fixed value is `to`:
+
+```java
+ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+  .to(Receipt.class)
+  .set(Receipt::customerName)
+  .from(Order::getCustomer, Customer::getName)
+  .orElse("walk-in")
+  .set(Receipt::note)
+  .from(Order::getNote, String::trim)
+  .orElse(Notes::blank) // called only where needed
+  .set(Receipt::tax)
+  .using(TaxService::taxFor)
+  .orElse(BigDecimal.ZERO)
+  .set(Receipt::shop)
+  .to("Main street");
+```
+
+`orElse` fills the property wherever the word gives null, whichever step gave it, and has the target property's type.
+`to(value)` and `orElse(value)` take a value made once, where the chain is declared. The generated mapper writes a
+literal, an enum constant and a `static final` field as they are, and reads any other value from the chain the field
+holds, so both paths use the one object; `orElse(null)` and `to(null)` are refused.
+
+<sub>Evidence: codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a
+map(...).to(...) chain converts the same way on both paths' and 'a map(...).to(...) chain is refused in the same words
+at compile time and on first use' (the chain form);
+core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `constant(Accessor, Object)` (javadoc names the
+@Mapping constant gap), `constant(Telescope, Object)` (nested target), both `toOrElse` overloads (strict-null and
+predicate-gated), and both `toOrElseGet` overloads (lazy and predicate-gated);
 core/src/test/java/io/github/eschizoid/telescope/MappingConstantComputeTest.java, the nested class
 'Mapping.constant(Tgt::field, value) — eager literal' (constant stamps the literal; backward drops it to the type
 default); core/src/test/java/io/github/eschizoid/telescope/MappingOrElseTest.java, every test (null->default,
@@ -1388,10 +1432,26 @@ primitive's default, as the runtime does. Any other default tree is refused by n
 record that is not public or declares type parameters, and a bean with a public no-argument constructor or a public
 static `builder()`, whether it is the property's type or a component of a record below it.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `when(Predicate, Mapping)` and its
-javadoc ('closes MapStruct's @Condition for whole-source predicate gating', forward-only, nesting rejected), the
-predicate-gated `toOrElse` (the `missing` predicate — 'Generalises ... to cover empty-string, empty-collection ...
-MapStruct has no equivalent'), and the predicate-gated `toOrElseGet`;
+**In a chain:** a condition is a method that gives null where it does not hold, followed by `orElse`:
+
+```java
+// static String promo(Order o) { return o.getPromoCode() == null || o.getPromoCode().isBlank() ? null : o.getPromoCode(); }
+ForwardMapper<Order, OrderDto> DTO = map(Order.class)
+  .to(OrderDto.class)
+  .set(OrderDto::promoCode)
+  .from(Promos::promo)
+  .orElse("NONE");
+```
+
+The method is plain Java, called directly by the generated mapper, and the condition reads in one place.
+
+<sub>Evidence: codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a
+map(...).to(...) chain converts the same way on both paths' and 'a map(...).to(...) chain is refused in the same words
+at compile time and on first use' (the chain form);
+core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `when(Predicate, Mapping)` and its javadoc
+('closes MapStruct's @Condition for whole-source predicate gating', forward-only, nesting rejected), the predicate-gated
+`toOrElse` (the `missing` predicate — 'Generalises ... to cover empty-string, empty-collection ... MapStruct has no
+equivalent'), and the predicate-gated `toOrElseGet`;
 core/src/main/java/io/github/eschizoid/telescope/mapping/Conditional.java, the compact constructor (construction-time
 rejection of field-iso and nested inners with alternative hints) and the 'Predicate purity AND thread-safety' paragraph
 (predicate evaluated once per top-level forward call);

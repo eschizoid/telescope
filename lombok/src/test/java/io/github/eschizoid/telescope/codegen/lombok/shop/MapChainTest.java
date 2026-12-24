@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.codegen.lombok.shop;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
@@ -44,6 +45,7 @@ class MapChainTest {
     for (final var mapper : List.of(
       OrderMappers.ITEM,
       OrderMappers.ORDER,
+      OrderMappers.LINE,
       OrderMappers.RECEIPT,
       OrderMappers.PICK_LIST
     )) {
@@ -61,7 +63,8 @@ class MapChainTest {
         new Customer("Ada", "ada@example.com"),
         List.of(new CartItem("sku-1", "Mug", 2)),
         new Card("4242", "tok_1"),
-        Delivery.STANDARD
+        Delivery.STANDARD,
+        " gift wrap "
       )
     );
     assertEquals("A-1", order.getNumber());
@@ -72,18 +75,64 @@ class MapChainTest {
     assertEquals(NOW, order.getPlacedAt());
     assertEquals(Delivery.STANDARD, order.getDelivery());
     assertEquals(new Card("4242", "tok_1"), order.getPayment());
+    assertEquals(" gift wrap ", order.getNote());
   }
 
   @Test
-  @DisplayName("an order becomes a receipt: a path, a method of the order, and the card shown without its token")
+  @DisplayName("an order becomes a receipt: what is missing is filled by orElse, the shop is fixed, the day formatted")
   void orderBecomesReceipt() {
+    final var receipt = OrderMappers.RECEIPT.with(new TaxService());
     assertEquals(
-      new Receipt("A-1", "Ada", new BigDecimal("5.00"), new CardShown("4242")),
-      OrderMappers.RECEIPT.forward(order(new Customer("Ada", "a@x"), new Card("4242", "tok_1")))
+      new Receipt(
+        "A-1",
+        "Ada",
+        StatusView.UNKNOWN,
+        "-",
+        BigDecimal.ZERO,
+        "Main street",
+        "2026-12-23",
+        List.of(new LineView("sku-1", "Mug", 2)),
+        new CardShown("4242")
+      ),
+      receipt.forward(order(new Customer("Ada", "a@x"), new Card("4242", "tok_1")))
     );
-    final var anonymous = OrderMappers.RECEIPT.forward(order(null, new PayPal("ada@example.com")));
-    assertNull(anonymous.customerName());
-    assertEquals(new PayPalShown("ada@example.com"), anonymous.payment());
+    final var paid = Order.builder()
+      .number("A-2")
+      .customer(new Customer(null, "a@x"))
+      .items(order(null, null).getItems())
+      .payment(new PayPal("ada@example.com"))
+      .status(Status.ARCHIVED)
+      .note("  gift wrap ")
+      .build();
+    assertEquals(
+      new Receipt(
+        "A-2",
+        "walk-in",
+        StatusView.CLOSED,
+        "gift wrap",
+        BigDecimal.ZERO,
+        "Main street",
+        null,
+        List.of(new LineView("sku-1", "Mug", 2)),
+        new PayPalShown("ada@example.com")
+      ),
+      receipt.forward(paid)
+    );
+    final var taxed = Order.builder().number("A-3").items(order(null, null).getItems()).status(Status.PAID).build();
+    assertEquals(new BigDecimal("1.0000"), receipt.forward(taxed).tax());
+  }
+
+  @Test
+  @DisplayName("a receipt converted with no tax service bound is refused, naming the field and the word")
+  void unboundServiceIsNamed() {
+    final var refused = assertThrows(IllegalStateException.class, () ->
+      OrderMappers.RECEIPT.forward(order(new Customer("Ada", "a@x"), new PayPal("a@x")))
+    );
+    assertEquals(
+      "OrderMappers.RECEIPT needs a bound TaxService for set(Receipt::tax).using(TaxService::taxFor), and none is" +
+        " bound. Inject the ForwardMapper<Order, Receipt> bean, or bind one with OrderMappers.RECEIPT.with(taxService).",
+      refused.getMessage()
+    );
   }
 
   @Test
@@ -143,7 +192,7 @@ class MapChainTest {
   void checkoutPlacesNewOrder() {
     final var mapper = OrderMappers.ORDER.with(new Catalog(), new Pricing(), Clock.fixed(NOW, ZoneOffset.UTC));
     final var order = mapper.forward(
-      new Checkout("A-1", new Customer("Ada", "a@x"), List.of(), new PayPal("a@x"), Delivery.STANDARD)
+      new Checkout("A-1", new Customer("Ada", "a@x"), List.of(), new PayPal("a@x"), Delivery.STANDARD, null)
     );
     assertEquals(Status.NEW, order.getStatus());
   }

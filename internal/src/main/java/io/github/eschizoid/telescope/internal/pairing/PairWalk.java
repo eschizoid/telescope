@@ -124,6 +124,12 @@ public final class PairWalk<T> {
      * sides, other than {@code drop}, and from each same-named property no such row claims.
      */
     default void fills(final T source, final T target, final String sourceProperty, final String targetProperty) {}
+
+    /**
+     * Told of each pair of types the shared decision refuses, with its refusal, which leaves the
+     * walk open.
+     */
+    default void refused(final String refusal) {}
   }
 
   /**
@@ -554,7 +560,10 @@ public final class PairWalk<T> {
           d.tgt().elementType(),
           componentName + "[*]"
         );
-        case PairDecision.Incompatible<T> __ -> open = true;
+        case PairDecision.Incompatible<T> refused -> {
+          open = true;
+          decisions.refused(refused.message());
+        }
         default -> {
         }
       }
