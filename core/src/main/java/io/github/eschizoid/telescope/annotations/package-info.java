@@ -18,7 +18,7 @@
  *   <li>{@link io.github.eschizoid.telescope.annotations.Bridge} — applied to a record or class
  *       (model-anchored) or a carrier class (carrier form, {@code source = X, target = Y}) to
  *       generate a reflection-free, compile-checked bridge; the codegen counterpart of the deep
- *       recursive {@link io.github.eschizoid.telescope.Telescope#map(Class, Class,
+ *       recursive {@link io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
  *       io.github.eschizoid.telescope.mapping.MapStep...)} factory. {@code lenient = true} opts out
  *       of the strict bijection check for the small-DTO → large-entity pattern. On a {@code static
  *       final} mapper field, it generates the bridge from the rows of the field's {@code

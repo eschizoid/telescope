@@ -60,9 +60,12 @@ class SealedRootsTest {
   }
 
   @Test
-  @DisplayName("Telescope.map and a forward-only mapper with rows dispatch on the case too")
+  @DisplayName("a mapper's Telescope and a forward-only mapper with rows dispatch on the case too")
   void mapAndMapperForwardDispatchOnTheCase() {
-    assertEquals(SrShapeBridge.forward(SQUARE), Telescope.map(SrShape.class, SrShapeDto.class).read(SQUARE));
+    assertEquals(
+      SrShapeBridge.forward(SQUARE),
+      Telescope.mapper(SrShape.class, SrShapeDto.class).asTelescope().read(SQUARE)
+    );
     assertEquals(
       SrShapeBridge.forward(CIRCLE),
       Telescope.mapperForward(SrShape.class, SrShapeDto.class, nullSourceValues(DEFAULT)).forward(CIRCLE)

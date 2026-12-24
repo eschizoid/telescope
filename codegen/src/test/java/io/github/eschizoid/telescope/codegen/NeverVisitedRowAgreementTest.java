@@ -186,21 +186,6 @@ class NeverVisitedRowAgreementTest {
     }
 
     @Test
-    @DisplayName("enumTo(src, tgt, srcEnum, tgtEnum)")
-    void enumToRow() {
-      assertBothRefuse(
-        outcome(
-          "NvE",
-          SHAPES +
-            holder(
-              "Telescope.mapper(@@Outer.class, @@OuterDto.class," +
-                " enumTo(@@Inner::color, @@Sub::getShade, @@Color.class, @@Shade.class))"
-            )
-        )
-      );
-    }
-
-    @Test
     @DisplayName("via(src, tgt, mapper)")
     void viaRow() {
       assertBothRefuse(

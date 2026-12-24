@@ -66,10 +66,10 @@ class StrictPairingBesideRowsTest {
   }
 
   @Test
-  @DisplayName("a mapper builder refuses the same property beside a compute row")
-  void builderBesideACompute() {
+  @DisplayName("a target property beside a compute row is refused by name")
+  void targetBesideACompute() {
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperBuilder(Lone.class, Tgt.class).add(compute(Tgt::c, () -> "k")).build()
+      Telescope.mapper(Lone.class, Tgt.class, compute(Tgt::c, () -> "k"))
     );
     assertEquals(PairingMessages.noSameNameSource("Lone", "Tgt", "field", "field", "b"), thrown.getMessage());
   }

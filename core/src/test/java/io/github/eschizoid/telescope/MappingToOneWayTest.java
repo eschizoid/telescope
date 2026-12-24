@@ -39,17 +39,6 @@ class MappingToOneWayTest {
       assertTrue(ex.getMessage().contains("createdAtIso"), ex::getMessage);
       assertTrue(ex.getMessage().contains("mapperForward"));
     }
-
-    @Test
-    @DisplayName("Telescope.map(...) also rejects toOneWay(...) rows — closes the silent-corruption gap")
-    void mapAlsoRejectsToOneWay() {
-      final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.map(Entity.class, Dto.class, toOneWay(Entity::createdAt, Dto::createdAtIso, Instant::toString))
-      );
-      assertTrue(ex.getMessage().contains("Telescope.map"));
-      assertTrue(ex.getMessage().contains("Mapping.toOneWay"));
-      assertTrue(ex.getMessage().contains("createdAtIso"));
-    }
   }
 
   @Nested

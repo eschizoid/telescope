@@ -31,13 +31,14 @@ import java.util.Set;
  * final Telescope<UserEntity, UserDto> userBridge = Telescope.bridge(bridge);
  * }</pre>
  *
- * <p>For ad-hoc {@code Function}-typed pairs, the {@link Telescope#from(Class) from(...).to(...)
- * .using(forward, backward)} factory remains the more ergonomic entry point.
+ * <p>For ad-hoc {@code Function}-typed pairs, {@link Telescope#iso(java.util.function.Function,
+ * java.util.function.Function) Telescope.iso(forward, backward)} remains the more ergonomic entry
+ * point.
  *
  * @param <A> source type (forward input, backward output)
  * @param <B> target type (forward output, backward input)
  * @see Telescope#bridge(BridgeFn)
- * @see Telescope#from(Class)
+ * @see Telescope#iso(java.util.function.Function, java.util.function.Function)
  */
 public interface BridgeFn<A, B> {
   /** Forward conversion {@code A -> B}. */

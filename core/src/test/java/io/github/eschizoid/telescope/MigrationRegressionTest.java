@@ -1242,17 +1242,6 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("ForwardMapper.read(null) returns null — read is documented as an alias of forward")
-    void forwardMapperReadNullReturnsNull() {
-      final var mapper = ForwardMapper.create((SrcRec s) -> new TgtRec(s.id(), s.name()), SrcRec.class, TgtRec.class);
-      assertNull(mapper.read(null));
-      // Non-null parity: read and forward must produce the same output, otherwise a future
-      // refactor that breaks the alias contract slips through unnoticed.
-      final var src = new SrcRec("o1", "alice");
-      assertEquals(mapper.forward(src), mapper.read(src));
-    }
-
-    @Test
     @DisplayName("Mapper.forward — preForward returning null propagates as null (no NPE in iso.to)")
     void preForwardReturningNullPropagatesAsNull() {
       // A normalisation hook that maps a sentinel (empty id) to null must not crash the mapper.
@@ -2798,9 +2787,11 @@ class MigrationRegressionTest {
       // routed through the same pairing as a same-named field, a pair no built-in conversion takes
       // is refused at build, naming the fields and the converting 4-arg form.
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapperBuilder(AttemptsSource.class, AttemptsTarget.class)
-          .add(Mapping.to(AttemptsSource::getDocUpdateAttempts, AttemptsTarget::getNumberOfAttempts))
-          .build()
+        Telescope.mapper(
+          AttemptsSource.class,
+          AttemptsTarget.class,
+          Mapping.to(AttemptsSource::getDocUpdateAttempts, AttemptsTarget::getNumberOfAttempts)
+        )
       );
       assertTrue(ex.getMessage().contains("docUpdateAttempts"), ex.getMessage());
       assertTrue(ex.getMessage().contains("numberOfAttempts"), ex.getMessage());
@@ -2810,16 +2801,16 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("the documented fix — 4-arg to(src, tgt, forward, backward) — round-trips the renamed field")
     void fourArgTransformRoundTrips() {
-      final var mapper = Telescope.mapperBuilder(AttemptsSource.class, AttemptsTarget.class)
-        .add(
-          Mapping.to(
-            AttemptsSource::getDocUpdateAttempts,
-            AttemptsTarget::getNumberOfAttempts,
-            i -> i == null ? null : i > 0,
-            b -> b == null ? null : b ? 7 : 0
-          )
+      final var mapper = Telescope.mapper(
+        AttemptsSource.class,
+        AttemptsTarget.class,
+        Mapping.to(
+          AttemptsSource::getDocUpdateAttempts,
+          AttemptsTarget::getNumberOfAttempts,
+          i -> i == null ? null : i > 0,
+          b -> b == null ? null : b ? 7 : 0
         )
-        .build();
+      );
 
       final var src = new AttemptsSource();
       src.setDocUpdateAttempts(7);
@@ -2837,11 +2828,13 @@ class MigrationRegressionTest {
       // The realistic shape: many valid rows and one bad rename. The build must reject and point at
       // the mismatched fields, not at one of the valid same-type rows.
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapperBuilder(MultiRowSource.class, MultiRowTarget.class)
-          .add(Mapping.to(MultiRowSource::getDocumentId, MultiRowTarget::getDocumentId))
-          .add(Mapping.to(MultiRowSource::getDocUpdateAttempts, MultiRowTarget::getNumberOfAttempts))
-          .add(Mapping.to(MultiRowSource::getSourceSystem, MultiRowTarget::getOrigin))
-          .build()
+        Telescope.mapper(
+          MultiRowSource.class,
+          MultiRowTarget.class,
+          Mapping.to(MultiRowSource::getDocumentId, MultiRowTarget::getDocumentId),
+          Mapping.to(MultiRowSource::getDocUpdateAttempts, MultiRowTarget::getNumberOfAttempts),
+          Mapping.to(MultiRowSource::getSourceSystem, MultiRowTarget::getOrigin)
+        )
       );
       assertTrue(ex.getMessage().contains("docUpdateAttempts"), ex.getMessage());
       assertTrue(ex.getMessage().contains("numberOfAttempts"), ex.getMessage());

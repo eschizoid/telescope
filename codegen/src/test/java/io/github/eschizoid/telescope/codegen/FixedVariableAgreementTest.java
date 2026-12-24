@@ -213,12 +213,6 @@ class FixedVariableAgreementTest {
     }
 
     @Test
-    @DisplayName("Telescope.map over the same pair")
-    void mapOverThePair() {
-      assertBothAccept(outcome("FvB", "Telescope.map(@@Src.class, @@Tgt.class)"));
-    }
-
-    @Test
     @DisplayName("a variable bounded by Integer into a property the target fixes to Number")
     void boundedVariableIntoAWiderFixedProperty() {
       assertBothAccept(outcome("FvC", "Telescope.mapper(@@Page.class, @@NumTgt.class)"));

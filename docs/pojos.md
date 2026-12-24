@@ -4,9 +4,9 @@ Deep-mapping and direct navigation for mutable bean classes — write strategies
 rules that come with mutability. [← back to README](../README.md)
 
 Telescope's deep-mapping factory handles any combination of records and POJOs through one entry point. The same
-`Telescope.map(A.class, B.class, ...)` call covers record↔record, POJO↔POJO, and the cross-paradigm record↔POJO mix at
-any depth — the engine picks per side whether to drive the canonical constructor (records) or `Beans.autoWriter` (POJOs)
-at every type pair the recursion encounters. The alternative is to navigate the POJO directly with
+`Telescope.mapper(A.class, B.class, ...)` call covers record↔record, POJO↔POJO, and the cross-paradigm record↔POJO mix
+at any depth — the engine picks per side whether to drive the canonical constructor (records) or `Beans.autoWriter`
+(POJOs) at every type pair the recursion encounters. The alternative is to navigate the POJO directly with
 `Telescope.ofBean(...)`. Either way updates are immutable.
 
 **Aliasing — beans aren't records.** An update rebuilds the _spine_ (the path to the changed field) with fresh objects
@@ -14,7 +14,7 @@ and shares references to untouched subtrees. With records that's always safe; wi
 share the same off-path sub-POJO instances, so mutating a shared sub-object afterward shows through both. Treat the
 shared parts as effectively immutable.
 
-## Convert — `Telescope.map` / `Telescope.mapper`
+## Convert — `Telescope.mapper`
 
 The same factory described under [Type conversion](type-conversion.md) handles POJO↔POJO and cross-paradigm record↔POJO
 pairs without ceremony — components match by name on either side (`Pojo::getX` / `RecordOrPojo::x` normalized to `x`),
@@ -33,13 +33,13 @@ class LegacyUser {
 record UserRecord(String id, String email, String name) {}
 
 // Same-name 1-liner — every getter/component lines up by normalized name.
-final Telescope<LegacyUser, UserRecord> conversion = Telescope.map(LegacyUser.class, UserRecord.class);
+final Mapper<LegacyUser, UserRecord> conversion = Telescope.mapper(LegacyUser.class, UserRecord.class);
 ```
 
 Renames (`Mapping.to(srcAcc, tgtAcc)`), typed transforms (`Mapping.to(srcAcc, tgtAcc, fwd, bwd)`), null-coalescing
-defaults (`Mapping.toOrElse` / `toOrElseGet`), by-name enum mapping (`Mapping.enumTo`), and pre-built nested mappers
-(`Mapping.via(srcAcc, tgtAcc, mapper)`) work the same way they do for records — see the rows under
-[Type conversion](type-conversion.md).
+defaults (`Mapping.toOrElse` / `toOrElseGet`), by-name enum mapping (a plain `Mapping.to` between two enums), and
+pre-built nested mappers (`Mapping.via(srcAcc, tgtAcc, mapper)`) work the same way they do for records — see the rows
+under [Type conversion](type-conversion.md).
 
 **`writeBean` — pin a POJO write strategy.** With no hint, a POJO is built through the first of these it offers: a
 static `builder()`, then a single public all-args constructor (when its parameter names are known, from `-parameters` or
@@ -309,22 +309,19 @@ field initialised by `Telescope.mapper(...)`, which the processor compiles into 
 [a generated mapper declared on its field](codegen.md#a-generated-mapper-declared-on-its-field-bridge). Wire up
 `telescope-codegen` as shown under [Compile-time codegen](codegen.md#installing-the-processor).
 
-**`from/to/using` — hand-written.** When the mapping is lossy, one-directional, or just custom, write both functions
-yourself:
+**`iso` — hand-written.** When the mapping is lossy, one-directional, or just custom, write both functions yourself:
 
 ```java
-public static final Telescope<LegacyUser, UserRecord> USER_CONVERSION = Telescope.from(LegacyUser.class)
-  .to(UserRecord.class)
-  .using(
-    (l) -> new UserRecord(l.getName(), l.getEmail(), l.getAddress()),
-    (r) -> {
-      final var u = new LegacyUser();
-      u.setName(r.name());
-      u.setEmail(r.email());
-      u.setAddress(r.address());
-      return u;
-    }
-  );
+public static final Telescope<LegacyUser, UserRecord> USER_CONVERSION = Telescope.iso(
+  (l) -> new UserRecord(l.getName(), l.getEmail(), l.getAddress()),
+  (r) -> {
+    final var u = new LegacyUser();
+    u.setName(r.name());
+    u.setEmail(r.email());
+    u.setAddress(r.address());
+    return u;
+  }
+);
 ```
 
 ## Navigate — `ofBean`
@@ -344,7 +341,7 @@ Telescope.ofBean(LegacyUser.class)
 **Cost — measured.** `ofBean` rebuilds the whole POJO and re-reads every getter at _each_ level of the path: a 3-level
 update benchmarks at roughly 10–14x a hand-written copy (see [`benchmarks/`](../benchmarks/README.md)). Fine for
 ordinary use (sub-microsecond); for a hot loop over many objects, convert to a record once with
-`Telescope.map(Pojo.class, Record.class)` and navigate the record (or use `@BeanFocus` codegen) instead. The runtime
+`Telescope.mapper(Pojo.class, Record.class)` and navigate the record (or use `@BeanFocus` codegen) instead. The runtime
 deep-mapping conversions are cheaper than deep navigation-and-update — the current per-benchmark numbers live in
 [the benchmark table](../benchmarks/README.md).
 

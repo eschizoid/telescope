@@ -7,7 +7,7 @@ import java.util.Objects;
 
 /**
  * Pairs one case of a sealed source with the case of the sealed target it converts to, for {@link
- * Telescope#map(Class, Class, MapStep...)} and its siblings. Static-import the factory.
+ * Telescope#mapper(Class, Class, MapStep...)} and its siblings. Static-import the factory.
  *
  * <pre>{@code
  * import static io.github.eschizoid.telescope.mapping.Cases.cases;

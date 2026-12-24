@@ -97,6 +97,9 @@ classes. No word names a mapper for the enums an `Optional` or a map's values ho
 keys are carried across unchanged, so two maps keyed by different enums are refused by the property's name. `ChainRules`
 decides all of this for both paths and `ChainWording` words it. The enum rules of ADR-0002 and `enumTo` are unchanged.
 
+_Note (2026-12-24): `enumTo` has since been removed; a plain `to` row between two enum types converts by constant name
+under the same rules._
+
 ## Rejected
 
 - **Commas inside `set`**, `set(Receipt::total, Order::total)`. Java infers the property's type as the least upper bound

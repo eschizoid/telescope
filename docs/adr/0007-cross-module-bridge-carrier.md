@@ -66,6 +66,12 @@ cross-module setups.
   `Telescope.from(...).to(...).using(BRIDGE)` or `Telescope.of(Source.class).then(BRIDGE)`. Documented limitation;
   symmetric with the reality that the source module can't see the carrier class either.
 
+## Amendment (2026-12-24): `from(...).to(...).using(...)` removed
+
+`Telescope.from(...).to(...).using(...)` is no longer part of the API; `Telescope.iso(forward, backward)` builds the
+same `Telescope`. A carrier bridge is used through its `<Carrier>Bridge.BRIDGE` constant directly, or composed with
+`Telescope.of(Source.class).then(BRIDGE)`.
+
 ## Alternatives considered
 
 - **Restructure adopter modules to share a common compile-time visibility.** Rejected. The constraint is structural

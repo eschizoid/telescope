@@ -51,7 +51,6 @@ final class RowMistakes {
     "toFormattedOneWay",
     "toFormattedNumber",
     "toFormattedNumberOneWay",
-    "enumTo",
     "via"
   );
 

@@ -201,7 +201,7 @@ class PojoOpticsTest {
   }
 
   @Nested
-  @DisplayName("Telescope.map(...) — POJO ↔ POJO via the unified deep factory")
+  @DisplayName("Telescope.mapper(...).asTelescope() — POJO ↔ POJO via the unified deep factory")
   class MapBean {
 
     @Test
@@ -211,7 +211,7 @@ class PojoOpticsTest {
       a.setId("u1");
       a.setName("Alice");
 
-      final var bridge = Telescope.map(PersonA.class, PersonB.class);
+      final var bridge = Telescope.mapper(PersonA.class, PersonB.class).asTelescope();
       final var b = bridge.read(a);
       assertEquals("u1", b.getId());
       assertEquals("Alice", b.getName());
@@ -369,17 +369,17 @@ class PojoOpticsTest {
   }
 
   @Nested
-  @DisplayName("Telescope.map(...) — rename a record component to a differently-named POJO property")
+  @DisplayName("Telescope.mapper(...).asTelescope() — rename a record component to a differently-named POJO property")
   class FromBeanRename {
 
     @Test
     @DisplayName("to(record::component, bean::getProperty) keys the rename to the type pair both ways")
     void renameBothWays() {
-      final var bridge = Telescope.map(
+      final var bridge = Telescope.mapper(
         AccountBean.class,
         AccountRecord.class,
         to(AccountBean::getName, AccountRecord::displayName)
-      );
+      ).asTelescope();
 
       final var bean = new AccountBean();
       bean.setId("a1");
@@ -396,13 +396,13 @@ class PojoOpticsTest {
   }
 
   @Nested
-  @DisplayName("Telescope.map(...) — nested List<Pojo> ↔ List<Record> via deep recursion")
+  @DisplayName("Telescope.mapper(...).asTelescope() — nested List<Pojo> ↔ List<Record> via deep recursion")
   class NestedCollections {
 
     @Test
     @DisplayName("recursion lifts the element-pair mapping through the List automatically")
     void elementWise() {
-      final var cartBridge = Telescope.map(CartPojo.class, CartRecord.class);
+      final var cartBridge = Telescope.mapper(CartPojo.class, CartRecord.class).asTelescope();
 
       final var cart = new CartPojo();
       cart.setOrders(List.of(new OrderPojo("A"), new OrderPojo("B")));

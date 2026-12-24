@@ -102,19 +102,18 @@ import javax.tools.StandardLocation;
  * aside where a bridge of its own pair may convert it. {@code mapperForward} is lenient by
  * contract, so it gets no completeness check, and nor does a site with a {@code constant} or {@code
  * compute} row, which switches the runtime into its permissive mode. Rows that carry a conversion
- * the verifier can't check ({@code to(src, tgt, fwd, bwd)}, {@code toOneWay}, {@code enumTo},
- * {@code via}) are claims only. A row construction applies whose accessor reads no property of its
- * class is reported with construction's refusal. Nested auto-recursed pairs are lenient about
- * unmatched fields (as at runtime) but still shape-checked, leaving out a property a row keyed to
- * the pair claims, and a pair no row is keyed to that a bridge of its own may convert. {@code
- * toOrElse} / {@code toOrElseGet} are claims only: the runtime constructs them without a shape
- * gate, and this verifier never fires where construction succeeds. A row keyed to a type pair the
- * mapper never visits is reported with construction's refusal, but only when every row of the call
- * and every property on the walk can be read; otherwise construction decides alone. Under the same
- * condition, a bean property construction fills through a setter that cannot take the property's
- * own type, or through one of several setters none of which takes it more specifically, is reported
- * with construction's refusal, on the target and, for a mapper that also runs backward, on the
- * source.
+ * the verifier can't check ({@code to(src, tgt, fwd, bwd)}, {@code toOneWay}, {@code via}) are
+ * claims only. A row construction applies whose accessor reads no property of its class is reported
+ * with construction's refusal. Nested auto-recursed pairs are lenient about unmatched fields (as at
+ * runtime) but still shape-checked, leaving out a property a row keyed to the pair claims, and a
+ * pair no row is keyed to that a bridge of its own may convert. {@code toOrElse} / {@code
+ * toOrElseGet} are claims only: the runtime constructs them without a shape gate, and this verifier
+ * never fires where construction succeeds. A row keyed to a type pair the mapper never visits is
+ * reported with construction's refusal, but only when every row of the call and every property on
+ * the walk can be read; otherwise construction decides alone. Under the same condition, a bean
+ * property construction fills through a setter that cannot take the property's own type, or through
+ * one of several setters none of which takes it more specifically, is reported with construction's
+ * refusal, on the target and, for a mapper that also runs backward, on the source.
  *
  * <p>A {@code cases} row is reported when a class it names is not a permitted subclass of a sealed
  * interface, when two rows pair the same case of the two sealed interfaces the call itself maps,
@@ -897,7 +896,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       final boolean strict;
       callEdits = name.equals("edits");
       switch (name) {
-        case "map", "mapper" -> strict = true;
+        case "mapper" -> strict = true;
         case "mapperForward", "edits" -> strict = false;
         case "merge" -> {
           if (!suppressed()) verifyMergeCall(node);
@@ -2668,7 +2667,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
         case "toOneWay", "toFormattedOneWay", "toFormattedNumberOneWay" -> {
           return strict ? null : accessorRow(row, PairWalk.RowKind.CONVERTING);
         }
-        case "enumTo", "toOrElse", "toOrElseGet", "toFormatted", "toFormattedNumber", "via" -> {
+        case "toOrElse", "toOrElseGet", "toFormatted", "toFormattedNumber", "via" -> {
           return accessorRow(row, PairWalk.RowKind.CONVERTING);
         }
         case "keep" -> {
@@ -3017,7 +3016,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           "toFormattedOneWay",
           "toFormattedNumber",
           "toFormattedNumberOneWay",
-          "enumTo",
           "via" -> {
           final var src = accessorProp(rowArgs.isEmpty() ? null : rowArgs.get(0));
           final var tgt = rowArgs.size() < 2 ? null : accessorProp(rowArgs.get(1));

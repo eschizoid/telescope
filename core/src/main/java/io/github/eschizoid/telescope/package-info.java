@@ -17,8 +17,9 @@
  *       toListIndexed}, {@code count}, {@code exists}) or write it ({@code set}, {@code update},
  *       {@code updateIndexed}, {@code updateAsync}, {@code updateOptional}, {@code updateEither},
  *       {@code updateValidated}). Multi-edit shapes: {@code Telescope.all(over(...))} declarative;
- *       {@code .with(fn)} / {@code .apply(S)} inline. Mapping shapes: {@code Telescope.map(A, B,
- *       ...)} bidirectional; {@code Telescope.mapper(...)} returning {@code Mapper}; {@code
+ *       {@code .with(fn)} / {@code .apply(S)} inline. Mapping shapes: {@code Telescope.map(A)
+ *       .to(B)} chain returning {@code ForwardMapper}; {@code Telescope.mapper(...)} returning
+ *       {@code Mapper}, bidirectional, a {@code Telescope} through {@code asTelescope()}; {@code
  *       Telescope.mapperForward(...)} returning {@code ForwardMapper} (lenient by default); {@code
  *       Telescope.merge(...)} N-source assembly; {@code Telescope.fromMap(...)} untyped-source
  *       factory. Single type, no category-theory jargon.
@@ -39,12 +40,12 @@
  * <h2>Public sub-packages</h2>
  *
  * <ul>
- *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code Mapper}, {@code From}, {@code To}
- *       (bidirectional graph mapping + the {@code from / to / using} fluent factory).
+ *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code Mapper}, {@code ForwardMapper},
+ *       {@code EditMapper} (graph mapping) and the bridge SPI.
  *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL ({@code Mapping},
  *       {@code MapStep}, {@code MapExtractStep}, {@code MergeStep}, {@code WriteHint}, {@code
  *       NullHint}, {@code Via}, {@code Drop}, and friends) consumed by {@link
- *       io.github.eschizoid.telescope.Telescope#map(Class, Class,
+ *       io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
  *       io.github.eschizoid.telescope.mapping.MapStep...)}, {@link
  *       io.github.eschizoid.telescope.Telescope#merge}, and {@link
  *       io.github.eschizoid.telescope.Telescope#fromMap}.
@@ -70,14 +71,15 @@
  *
  * <p>{@code .field(...)} navigation rebuilds via a record's canonical constructor or a bean's
  * auto-detected write strategy. The deep recursive mapping factory {@link
- * io.github.eschizoid.telescope.Telescope#map(Class, Class,
+ * io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
  * io.github.eschizoid.telescope.mapping.MapStep...)} handles record↔record, POJO↔POJO, and any
  * cross-paradigm mix at any depth — the per-side {@code Reflective} is picked independently from
  * each class. The annotation {@link io.github.eschizoid.telescope.annotations.Bridge} is the
  * reflection-free, compile-checked counterpart (annotate a record or class, or a third carrier
  * class with {@code source = X, target = Y}, to have the bridge generated and validated at compile
- * time). The {@link io.github.eschizoid.telescope.Telescope#from} / {@code .to} / {@code .using}
- * factory covers the simpler hand-written conversion case via an {@code Iso}.
+ * time). {@link io.github.eschizoid.telescope.Telescope#iso(java.util.function.Function,
+ * java.util.function.Function) Telescope.iso(forward, backward)} covers the simpler hand-written
+ * conversion case via an {@code Iso}.
  *
  * <h2>Codegen</h2>
  *

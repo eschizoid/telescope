@@ -383,8 +383,8 @@ public final class BridgeRegistry {
           source.getName() +
           ", " +
           target.getName() +
-          ") — two carrier @Bridge declarations target the same pair. Remove one, or pass the bridge " +
-          "explicitly via from(source).to(target).using(...)."
+          ") — two carrier @Bridge declarations target the same pair. Remove one, or use one bridge's " +
+          "BRIDGE constant directly."
       );
       match = provider;
     }

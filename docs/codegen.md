@@ -91,9 +91,8 @@ final UserEntity lowered = UserEntityTelescope.of()
 
 The return type degrades to a terminal `Telescope<R, Target>` when the target isn't itself annotated (so there's no
 `<Target>Telescope` navigator to chain into). The reverse direction has no navigator-level hop yet — build it from the
-bridge function:
-`Telescope.from(Target.class).to(Source.class).using(SourceBridge.BRIDGE_FN::backward, SourceBridge.BRIDGE_FN::forward)`,
-or annotate the target with its own `@Bridge`.
+bridge function: `Telescope.iso(SourceBridge.BRIDGE_FN::backward, SourceBridge.BRIDGE_FN::forward)`, or annotate the
+target with its own `@Bridge`.
 
 Gradle wiring:
 

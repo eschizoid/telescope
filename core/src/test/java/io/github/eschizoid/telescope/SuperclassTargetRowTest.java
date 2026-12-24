@@ -180,18 +180,6 @@ class SuperclassTargetRowTest {
   }
 
   @Test
-  @DisplayName("mapperBuilder: a constant row through a base's getter writes on the subclass")
-  void builtMapperConstantThroughAnAbstractBase() {
-    final var result = Telescope.mapperBuilder(SuperRowSource.class, SuperRowAbstractSub.class)
-      .add(constant(SuperRowAbstractBase::getName, "fixed"))
-      .build()
-      .forward(SOURCE);
-    assertSame(SuperRowAbstractSub.class, result.getClass());
-    assertEquals("fixed", result.getName());
-    assertEquals(7, result.getN());
-  }
-
-  @Test
   @DisplayName("constant through a base-rooted telescope writes on the subclass")
   void constantThroughABaseRootedTelescope() {
     final var result = Telescope.mapperForward(

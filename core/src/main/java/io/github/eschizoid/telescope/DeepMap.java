@@ -100,11 +100,11 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * Engine for {@link Telescope#map(Class, Class, MapStep...)} / {@link Telescope#mapper(Class,
- * Class, MapStep...)}. Walks the source/target structure pair-by-pair and caches an {@link Iso} per
- * {@code (sourceClass, targetClass)} pair encountered — same-named scalar components identity-link
- * via {@link Iso#identity()}, nested records/beans recurse, and same-kind container components
- * ({@code List<X>↔List<Y>} / {@code Set<X>↔Set<Y>} / {@code Map<K, X>↔Map<K, Y>} / {@code
+ * Engine for {@link Telescope#mapper(Class, Class, MapStep...)} and its siblings. Walks the
+ * source/target structure pair-by-pair and caches an {@link Iso} per {@code (sourceClass,
+ * targetClass)} pair encountered — same-named scalar components identity-link via {@link
+ * Iso#identity()}, nested records/beans recurse, and same-kind container components ({@code
+ * List<X>↔List<Y>} / {@code Set<X>↔Set<Y>} / {@code Map<K, X>↔Map<K, Y>} / {@code
  * Optional<X>↔Optional<Y>}) lift the inner element {@code Iso} through the container via {@link
  * Iso#liftList}, {@link Iso#liftSet}, {@link Iso#liftMapValues}, {@link Iso#liftOptional}.
  * Containers nest to any depth — the recursion peels one shape per pass and dispatches the rest.
@@ -147,20 +147,10 @@ public final class DeepMap {
   /** The shared walk of the pairs a mapper visits, which the compile-time verifier takes too. */
   private static final PairWalk<Type> PAIR_WALK = new PairWalk<>(new ReflectionProps());
 
-  // ---------- Package-private entries (called from Telescope.map / Telescope.mapper) ----------
+  // ---------- Package-private entries (called from Telescope.mapper and its siblings) ----------
 
   static <A, B> Iso<A, B> resolve(final Class<A> source, final Class<B> target, final MapStep[] steps) {
     return resolution(source, target, steps, false, false).iso;
-  }
-
-  /**
-   * Deep-conversion resolution that also carries the introspection trail, so the {@code
-   * Telescope<A, B>} returned by {@code Telescope.map} answers {@code explain()} with the field
-   * rows it resolved.
-   */
-  static <A, B> Telescope<A, B> resolveMapped(final Class<A> source, final Class<B> target, final MapStep[] steps) {
-    final var r = resolution(source, target, steps, false, false);
-    return Telescope.mapped(r.iso, r.trail);
   }
 
   /**
@@ -1177,8 +1167,8 @@ public final class DeepMap {
    * Build the {@code targetClass -> BeanWriter} map from the hint list. Validates eagerly:
    * duplicate-target hints, record-targeted hints, and incompatible strategies (e.g. {@code
    * BUILDER} on a class with no static {@code builder()}) all throw at this point — so a
-   * misconfigured hint surfaces at {@code Telescope.map(...)} call time rather than at the first
-   * {@code iso.to()} invocation.
+   * misconfigured hint surfaces when the mapper is built rather than at the first {@code iso.to()}
+   * invocation.
    */
   private static Map<Class<?>, Beans.BeanWriter<?>> buildHintMap(final List<WriteHint<?>> hints) {
     final var map = new HashMap<Class<?>, Beans.BeanWriter<?>>();
@@ -1204,8 +1194,7 @@ public final class DeepMap {
     NullHint.NullStrategy strategy = null;
     for (final var hint : hints) {
       if (strategy != null) throw new IllegalArgumentException(
-        "Duplicate nullSourceValues(...) hint — at most one null-source-value strategy per " +
-          "Telescope.map(...) call."
+        "Duplicate nullSourceValues(...) hint — at most one null-source-value strategy per mapper."
       );
       strategy = hint.strategy();
     }
@@ -3912,9 +3901,8 @@ public final class DeepMap {
       case TypedTransformTo<?, ?, ?, ?> r -> Iso.of((Function) r.forward(), (Function) r.backward());
       case ForwardOnlyTransformTo<?, ?, ?, ?> r -> {
         // DEAD-BRANCH-DEFENSIVE: this throwingBackward lambda is unreachable via the public API.
-        // Both factory entries Telescope.map(...) and Telescope.mapper(...) call
-        // rejectForwardOnlyRows
-        // up front; Telescope.mapperForward(...) accepts the row but never invokes the backward
+        // Telescope.mapper(...) calls rejectForwardOnlyRows up front; Telescope.mapperForward(...)
+        // accepts the row but never invokes the backward
         // leg. The guard remains so a future cross-package construction path that bypasses
         // rejectForwardOnlyRows produces a precise field-naming error rather than silent
         // corruption. NOT a coverage target.

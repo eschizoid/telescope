@@ -121,7 +121,7 @@ public final class PairingMessages {
       " getter-derived properties. Primary fix: compile the target class with javac" +
       " -parameters or -g so its constructor arguments can be matched by name; inside a" +
       " native image only -parameters keeps them. The writeBean(targetClass, CONSTRUCTOR) hint" +
-      " at the Telescope.map(...) call site is an escape hatch. It matches arguments by name" +
+      " among the mapper's rows is an escape hatch. It matches arguments by name" +
       " when -parameters or -g keeps the names and every one names a property, refuses a" +
       " constructor only some of whose names are properties, and otherwise falls back to" +
       " POSITIONAL argument matching, in getter-discovery order (not a stable, user-defined" +
@@ -131,7 +131,7 @@ public final class PairingMessages {
 
   /** Two {@code writeBeans} defaults in one mapper. */
   public static String duplicateWriteBeansDefault() {
-    return "Duplicate writeBeans(...) default — at most one default write strategy per Telescope.map(...) call.";
+    return "Duplicate writeBeans(...) default — at most one default write strategy per mapper.";
   }
 
   /** Two {@code writeBean} hints for the same target class. */
@@ -139,7 +139,7 @@ public final class PairingMessages {
     return (
       "Duplicate writeBean hint for " +
       binaryName +
-      ". Each target class may declare at most one writeBean(...) row per Telescope.map(...) call."
+      ". Each target class may declare at most one writeBean(...) row per mapper."
     );
   }
 
@@ -3990,16 +3990,6 @@ public final class PairingMessages {
       row +
       ". Name the pair's mapper in a via(...) row, so the mapper reaching the pair takes that service and" +
       " hands it on."
-    );
-  }
-
-  /** A factory returning a value with nothing to bind a service to, handed a row calling one. */
-  public static String serviceOnUnbindable(final String factory, final String row) {
-    return (
-      factory +
-      " returns a Telescope, which has nothing to bind a service to, and " +
-      row +
-      " calls one. Build a Mapper, a ForwardMapper or an EditMapper and bind it with with(...)."
     );
   }
 

@@ -1,7 +1,6 @@
 /**
- * Bidirectional graph mapping — the {@code Mapper<A, B>} type and the {@code from / to / using}
- * fluent factory exposed via {@link io.github.eschizoid.telescope.Telescope#from(Class)
- * Telescope.from(Class)}.
+ * Bidirectional graph mapping — the {@code Mapper<A, B>} type and what it is built and dispatched
+ * through.
  *
  * <ul>
  *   <li>{@link io.github.eschizoid.telescope.conversion.Mapper} — bidirectional record/bean mapper
@@ -11,12 +10,6 @@
  *       forward} / {@code backward}, sparse {@code patch}, {@code asTelescope} for composition into
  *       longer chains, and {@code liftList} / {@code liftSet} / {@code liftOptional} / {@code
  *       liftMapValues} to promote an element-level mapper to a container-shaped one.
- *   <li>{@link io.github.eschizoid.telescope.conversion.From} / {@link
- *       io.github.eschizoid.telescope.conversion.To} — intermediates of the {@code
- *       Telescope.from(Class).to(Class).using(forward, backward)} fluent chain. Internally call
- *       {@link io.github.eschizoid.telescope.Telescope#iso(java.util.function.Function,
- *       java.util.function.Function) Telescope.iso(forward, backward)} so no internal lattice type
- *       appears in their public signatures.
  * </ul>
  *
  * <p>Cross-package callers construct mappers via {@link

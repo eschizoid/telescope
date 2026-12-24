@@ -2948,7 +2948,8 @@ class BridgeFieldTest {
   static List<String[]> fieldRefusals() {
     return List.of(
       new String[] {
-        "  @Bridge static final Telescope<User, UserDto> USER = Telescope.map(User.class, UserDto.class);",
+        "  @Bridge static final Telescope<User, UserDto> USER =" +
+        " Telescope.mapper(User.class, UserDto.class).asTelescope();",
         "must be initialised by a Telescope.mapper(...), Telescope.mapperForward(...), Telescope.edits(...) or" +
         " Telescope.merge(...)",
       },

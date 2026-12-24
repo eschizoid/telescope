@@ -49,22 +49,6 @@ class ForwardMapperTest {
   }
 
   @Test
-  @DisplayName("read(...) is an alias of forward(...)")
-  void readIsAlias() {
-    final ForwardMapper<Entity, Dto> projector = Telescope.mapperForward(
-      Entity.class,
-      Dto.class,
-      to(Entity::id, Dto::id),
-      toOneWay(Entity::createdAt, Dto::createdAtIso, Instant::toString),
-      to(Entity::firstName, Dto::fullName),
-      constant(Dto::tenant, "x")
-    );
-
-    final var input = new Entity("e-2", Instant.parse("2026-02-02T00:00:00Z"), "B", "C");
-    assertEquals(projector.forward(input), projector.read(input));
-  }
-
-  @Test
   @DisplayName(".then composes two forward-only projections via the Getter lattice substrate")
   void thenComposes() {
     record Audit(String summary) {}

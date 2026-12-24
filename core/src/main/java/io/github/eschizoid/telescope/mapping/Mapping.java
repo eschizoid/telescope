@@ -7,9 +7,7 @@ import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
-import io.github.eschizoid.telescope.internal.pairing.EnumCorrespondence;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
-import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import java.io.Serializable;
 import java.text.DecimalFormat;
 import java.time.ZoneId;
@@ -24,8 +22,8 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * One field correspondence in a {@link Telescope#map(Class, Class, MapStep...)} call — supplies an
- * override for a specific {@code (sourceClass, targetClass)} type pair anywhere in the deep
+ * One field correspondence in a {@link Telescope#mapper(Class, Class, MapStep...)} call — supplies
+ * an override for a specific {@code (sourceClass, targetClass)} type pair anywhere in the deep
  * recursive traversal. Build with the static factories ({@link #to}, {@link #via}) — intended to be
  * static-imported so the call site reads as a list of rows.
  *
@@ -33,7 +31,7 @@ import java.util.function.Supplier;
  * import static io.github.eschizoid.telescope.mapping.Mapping.to;
  * import static io.github.eschizoid.telescope.mapping.Mapping.via;
  *
- * final Telescope<CompanyEntity, CompanyDto> companyMapper = Telescope.map(
+ * final Mapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
  *     CompanyEntity.class, CompanyDto.class,
  *     to(CompanyEntity::founded, CompanyDto::since),        // top-level rename
  *     to(UserEntity::name,       UserDto::fullName));       // applies wherever User↔UserDto recurses
@@ -52,8 +50,8 @@ import java.util.function.Supplier;
  *
  * <p><b>Type-pair keying.</b> Each {@link #to to(srcAcc, tgtAcc)} / {@link #via via(srcAcc, tgtAcc,
  * mapper)} row carries the receiver classes of its accessors via {@code SerializedLambda}. {@link
- * Telescope#map(Class, Class, MapStep...)} keys overrides by {@code (sourceClass, targetClass)} so
- * a single row applies wherever the recursion lands on that pair — top level or N levels deep.
+ * Telescope#mapper(Class, Class, MapStep...)} keys overrides by {@code (sourceClass, targetClass)}
+ * so a single row applies wherever the recursion lands on that pair — top level or N levels deep.
  *
  * <p><b>Permitted impls.</b> Sealed over four package-private records in sibling files in this
  * package — {@link SameTypedTo}, {@link TypedTransformTo}, {@link Via}, {@link Drop}. Users
@@ -559,78 +557,6 @@ public sealed interface Mapping<A, B>
   ) {
     Objects.requireNonNull(locale, "Mapping.toFormattedNumberOneWay: locale is null");
     return Formatted.row("toFormattedNumberOneWay", src, tgt, pattern, null, locale);
-  }
-
-  /**
-   * Enum correspondence by constant name. Maps each {@code SE} constant to the {@code TE} constant
-   * of the same {@link Enum#name() name}; backward direction is symmetric.
-   *
-   * <pre>{@code
-   * enumTo(UserEntity::status, UserDto::state, EntityStatus.class, DtoStatus.class)
-   * }</pre>
-   *
-   * <p>Two same-named fields of different enum types need no row: the mapper converts them by
-   * constant name on its own. This row states the same correspondence for a field that is also
-   * renamed.
-   *
-   * <p><b>Exhaustiveness validation runs at factory time.</b> Every constant of {@code srcEnum}
-   * must have a same-named constant in {@code tgtEnum}, and vice versa. Mismatches throw {@link
-   * IllegalArgumentException} naming the missing constants so the user sees a clear diff at
-   * mapper-build time instead of an {@link IllegalArgumentException} at the first call site that
-   * hits the unmatched constant. If your enums genuinely differ in cardinality, use {@link
-   * #to(Accessor, Accessor, Converter, Converter)} with explicit lambdas that handle the mismatch
-   * however you want (default, throw, map-to-null).
-   *
-   * <p><b>Lattice routing:</b> this is a thin convenience over {@link TypedTransformTo} — the
-   * forward and backward closures are {@code Enum.valueOf(targetClass, source.name())}. The
-   * existing lattice composition rules apply unchanged.
-   */
-  static <A, B, SE extends Enum<SE>, TE extends Enum<TE>> Mapping<A, B> enumTo(
-    final Accessor<A, SE> src,
-    final Accessor<B, TE> tgt,
-    final Class<SE> srcEnum,
-    final Class<TE> tgtEnum
-  ) {
-    validateEnumCorrespondence(srcEnum, tgtEnum);
-    return new TypedTransformTo<>(
-      src,
-      tgt,
-      (SE s) -> Enum.valueOf(tgtEnum, s.name()),
-      (TE t) -> Enum.valueOf(srcEnum, t.name())
-    );
-  }
-
-  private static <SE extends Enum<SE>, TE extends Enum<TE>> void validateEnumCorrespondence(
-    final Class<SE> srcEnum,
-    final Class<TE> tgtEnum
-  ) {
-    final var props = new ReflectionProps();
-    final var correspondence = EnumCorrespondence.of(props.enumConstants(srcEnum), props.enumConstants(tgtEnum));
-    if (correspondence.converts(false)) return;
-    final var missingInTarget = correspondence.missingOnTarget();
-    final var missingInSource = correspondence.missingOnSource();
-    final var msg = new StringBuilder("Mapping.enumTo(")
-      .append(srcEnum.getSimpleName())
-      .append(" ↔ ")
-      .append(tgtEnum.getSimpleName())
-      .append("): exhaustiveness check failed.");
-    if (!missingInTarget.isEmpty()) {
-      msg
-        .append(" Source constants missing on target: ")
-        .append(missingInTarget)
-        .append(" (add to ")
-        .append(tgtEnum.getSimpleName())
-        .append(" or use Mapping.to(src, tgt, fwd, bwd) with explicit fallback handling).");
-    }
-    if (!missingInSource.isEmpty()) {
-      msg
-        .append(" Target constants missing on source: ")
-        .append(missingInSource)
-        .append(" (add to ")
-        .append(srcEnum.getSimpleName())
-        .append(" or use Mapping.to(src, tgt, fwd, bwd) with explicit fallback handling).");
-    }
-    throw new IllegalArgumentException(msg.toString());
   }
 
   /**
