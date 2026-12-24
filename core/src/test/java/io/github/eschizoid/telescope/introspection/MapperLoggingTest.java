@@ -76,8 +76,8 @@ class MapperLoggingTest {
   @DisplayName("DEBUG logs the explain structure once at construction; TRACE logs the value trace per forward")
   void logsExplainAndTrace() {
     final var records = capture(Level.ALL, () -> {
-      final var mapper = Telescope.mapper(Source.class, Target.class);
-      mapper.forward(new Source("Ada", "Paris"));
+      final var mapper = Telescope.mapperForward(Source.class, Target.class);
+      mapper.map(new Source("Ada", "Paris"));
     });
     // Structure (explain) from the DEBUG build log, values (trace) from the TRACE forward log.
     assertTrue(any(records, "Mapped:"), () -> "expected the explain structure at DEBUG; got " + messages(records));
@@ -87,8 +87,6 @@ class MapperLoggingTest {
   @Test
   @DisplayName("a forward-only mapper logs the same explain structure and value trace")
   void forwardMapperLogsExplainAndTrace() {
-    // Mapper carries its own copy of the logging blocks (not a shared helper), so it needs
-    // its own coverage — it must behave identically to the bidirectional TwoWayMapper.
     final var records = capture(Level.ALL, () -> {
       final var mapper = Telescope.mapperForward(Source.class, Target.class);
       mapper.map(new Source("Ada", "Paris"));
@@ -102,8 +100,8 @@ class MapperLoggingTest {
   void debugLogsStructureNotValues() {
     // JUL FINE == System.Logger DEBUG: explain (construction) is loggable, trace (forward) is not.
     final var records = capture(Level.FINE, () -> {
-      final var mapper = Telescope.mapper(Source.class, Target.class);
-      mapper.forward(new Source("Ada", "Paris"));
+      final var mapper = Telescope.mapperForward(Source.class, Target.class);
+      mapper.map(new Source("Ada", "Paris"));
     });
     // Exactly one record: the construction explain. No per-forward value trace leaks in at DEBUG.
     assertEquals(1, records.size(), () -> "expected only the construction explain at DEBUG; got " + messages(records));
@@ -145,8 +143,8 @@ class MapperLoggingTest {
   void traceSurvivesThrowingToString() {
     final var value = new Boom();
     final var records = capture("io.github.eschizoid.telescope.mapper.Fragile.Fragile", Level.ALL, () -> {
-      final var mapper = Telescope.mapper(Fragile.class, Fragile.class);
-      final var out = assertDoesNotThrow(() -> mapper.forward(new Fragile(value)), "logging must never fail forward()");
+      final var mapper = Telescope.mapperForward(Fragile.class, Fragile.class);
+      final var out = assertDoesNotThrow(() -> mapper.map(new Fragile(value)), "logging must never fail forward()");
       assertEquals(value, out.value(), "the conversion still copies the field through unchanged");
     });
     assertTrue(

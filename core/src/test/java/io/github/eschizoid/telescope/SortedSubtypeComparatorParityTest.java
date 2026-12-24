@@ -154,7 +154,7 @@ class SortedSubtypeComparatorParityTest {
   @Test
   @DisplayName("a sorted subtype declaring a Comparator constructor is rebuilt in the source's order")
   void aSubtypeThatCanTakeTheComparatorKeepsTheOrder() {
-    final var out = Telescope.mapper(SrcMap.class, ToCmpMap.class).forward(new SrcMap(reversedMap()));
+    final var out = Telescope.mapperForward(SrcMap.class, ToCmpMap.class).map(new SrcMap(reversedMap()));
 
     assertNotNull(out.items().comparator(), "the comparator should have been carried");
     assertEquals(List.of("b", "a"), List.copyOf(out.items().keySet()));
@@ -166,7 +166,7 @@ class SortedSubtypeComparatorParityTest {
     final var src = new TreeSet<String>(Comparator.<String>reverseOrder());
     src.add("a");
     src.add("b");
-    final var out = Telescope.mapper(SrcSet.class, ToCmpSet.class).forward(new SrcSet(src));
+    final var out = Telescope.mapperForward(SrcSet.class, ToCmpSet.class).map(new SrcSet(src));
 
     assertNotNull(out.items().comparator(), "the comparator should have been carried");
     assertEquals(List.of("b", "a"), List.copyOf(out.items()));
@@ -175,8 +175,8 @@ class SortedSubtypeComparatorParityTest {
   @Test
   @DisplayName("a sorted subtype with nowhere to put the comparator refuses rather than reordering")
   void aSubtypeThatCannotTakeItRefuses() {
-    final var mapper = Telescope.mapper(SrcMap.class, ToPlainMap.class);
-    final var thrown = assertThrows(IllegalStateException.class, () -> mapper.forward(new SrcMap(reversedMap())));
+    final var mapper = Telescope.mapperForward(SrcMap.class, ToPlainMap.class);
+    final var thrown = assertThrows(IllegalStateException.class, () -> mapper.map(new SrcMap(reversedMap())));
 
     assertTrue(thrown.getMessage().contains("Comparator"), () -> "saw " + thrown.getMessage());
   }
@@ -190,7 +190,7 @@ class SortedSubtypeComparatorParityTest {
     natural.put("a", "1");
     natural.put("b", "2");
 
-    final var out = Telescope.mapper(SrcMap.class, ToPlainMap.class).forward(new SrcMap(natural));
+    final var out = Telescope.mapperForward(SrcMap.class, ToPlainMap.class).map(new SrcMap(natural));
 
     assertEquals(List.of("a", "b"), List.copyOf(out.items().keySet()));
   }
@@ -203,9 +203,9 @@ class SortedSubtypeComparatorParityTest {
     final var src = new TreeSet<String>(Comparator.<String>reverseOrder());
     src.add("a");
     src.add("b");
-    final var mapper = Telescope.mapper(SrcSet.class, ToPlainSet.class);
+    final var mapper = Telescope.mapperForward(SrcSet.class, ToPlainSet.class);
 
-    final var thrown = assertThrows(IllegalStateException.class, () -> mapper.forward(new SrcSet(src)));
+    final var thrown = assertThrows(IllegalStateException.class, () -> mapper.map(new SrcSet(src)));
 
     assertTrue(thrown.getMessage().contains("Comparator"), thrown::getMessage);
   }
@@ -217,7 +217,7 @@ class SortedSubtypeComparatorParityTest {
     src.add("a");
     src.add("b");
 
-    final var out = Telescope.mapper(SrcSet.class, ToPlainSet.class).forward(new SrcSet(src));
+    final var out = Telescope.mapperForward(SrcSet.class, ToPlainSet.class).map(new SrcSet(src));
 
     assertEquals(List.of("a", "b"), List.copyOf(out.items()));
   }
@@ -232,17 +232,17 @@ class SortedSubtypeComparatorParityTest {
   @Test
   @DisplayName("a subtype declaring its parameters out of TreeMap's order keeps a key comparator")
   void swappedParametersKeepAKeyComparator() {
-    final var out = Telescope.mapper(SrcSwapped.class, ToSwappedByKey.class).forward(new SrcSwapped(reversedIntMap()));
+    final var out = Telescope.mapperForward(SrcSwapped.class, ToSwappedByKey.class).map(
+      new SrcSwapped(reversedIntMap())
+    );
     assertEquals(List.of("b", "a"), List.copyOf(out.items().keySet()));
   }
 
   @Test
   @DisplayName("a subtype declaring its parameters out of TreeMap's order refuses a value comparator")
   void swappedParametersRefuseAValueComparator() {
-    final var mapper = Telescope.mapper(SrcSwapped.class, ToSwappedByValue.class);
-    final var thrown = assertThrows(IllegalStateException.class, () ->
-      mapper.forward(new SrcSwapped(reversedIntMap()))
-    );
+    final var mapper = Telescope.mapperForward(SrcSwapped.class, ToSwappedByValue.class);
+    final var thrown = assertThrows(IllegalStateException.class, () -> mapper.map(new SrcSwapped(reversedIntMap())));
     assertTrue(thrown.getMessage().contains("declares no public constructor taking a Comparator"), thrown::getMessage);
   }
 
@@ -253,7 +253,7 @@ class SortedSubtypeComparatorParityTest {
     final var src = new CmpSet<String>(Comparator.<String>reverseOrder());
     src.add("a");
     src.add("b");
-    final var out = Telescope.mapper(RawCmpSet.class, RawOtherCmpSet.class).forward(new RawCmpSet(src));
+    final var out = Telescope.mapperForward(RawCmpSet.class, RawOtherCmpSet.class).map(new RawCmpSet(src));
 
     assertEquals(List.of("b", "a"), List.copyOf(out.items()));
   }
@@ -265,7 +265,7 @@ class SortedSubtypeComparatorParityTest {
     final var src = new SwappedByKey<Integer, String>(Comparator.<String>reverseOrder());
     src.put("a", 1);
     src.put("b", 2);
-    final var out = Telescope.mapper(RawSwapped.class, RawOtherSwapped.class).forward(new RawSwapped(src));
+    final var out = Telescope.mapperForward(RawSwapped.class, RawOtherSwapped.class).map(new RawSwapped(src));
 
     assertEquals(List.of("b", "a"), List.copyOf(out.items().keySet()));
   }
@@ -277,7 +277,7 @@ class SortedSubtypeComparatorParityTest {
     src.put("b", "2");
     src.put("a", "1");
 
-    final var out = Telescope.mapper(SrcObjectKeys.class, ToPlainObjectKeys.class).forward(new SrcObjectKeys(src));
+    final var out = Telescope.mapperForward(SrcObjectKeys.class, ToPlainObjectKeys.class).map(new SrcObjectKeys(src));
 
     assertEquals(List.of("a", "b"), List.copyOf(out.items().keySet()));
   }

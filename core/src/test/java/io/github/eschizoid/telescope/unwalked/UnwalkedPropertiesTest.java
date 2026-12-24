@@ -18,14 +18,18 @@ class UnwalkedPropertiesTest {
   @Test
   @DisplayName("a dropped field leading back to the parent leaves the pair to its own bridge")
   void aDroppedFieldLeavesThePairToItsBridge() {
-    final var dto = Telescope.mapper(UdTop.class, UdTopDto.class).forward(new UdTop(new UdX("ab", new UdBack(null))));
+    final var dto = Telescope.mapperForward(UdTop.class, UdTopDto.class).map(
+      new UdTop(new UdX("ab", new UdBack(null)))
+    );
     assertEquals("ab", dto.x().label());
   }
 
   @Test
   @DisplayName("a field converted through a via row leaves the pair to its own bridge")
   void aViaMapperFieldLeavesThePairToItsBridge() {
-    final var dto = Telescope.mapper(UvTop.class, UvTopDto.class).forward(new UvTop(new UvX("ab", new UvBack(null))));
+    final var dto = Telescope.mapperForward(UvTop.class, UvTopDto.class).map(
+      new UvTop(new UvX("ab", new UvBack(null)))
+    );
     assertEquals(new UvXDto("ab", new UvBackDto(null)), dto.x());
   }
 
@@ -50,7 +54,7 @@ class UnwalkedPropertiesTest {
   @Test
   @DisplayName("a hand-written bridge that lists nothing converts its pair as it did before sealed fields converted")
   void aHandWrittenBridgeConvertsItsPair() {
-    final var dto = Telescope.mapper(UhTop.class, UhTopDto.class).forward(new UhTop(new UhX("ab", new UhLeaf(1))));
+    final var dto = Telescope.mapperForward(UhTop.class, UhTopDto.class).map(new UhTop(new UhX("ab", new UhLeaf(1))));
     assertEquals(new UhXDto("AB", new UhLeafDto(100)), dto.x());
   }
 }

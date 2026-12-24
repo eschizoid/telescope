@@ -37,9 +37,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * How {@link ContainerCopy} writes a container into a target that already holds one, the decision
- * both {@code TwoWayMapper.into} and a generated {@code into} hand it: refilled where it can
- * change, answered as the setter's to write where it cannot, refused where nothing can write it,
- * and the registered {@link ContainerCopy.Policy} consulted for every copy and refill.
+ * the runtime and a generated {@code into} hand it: refilled where it can change, answered as the
+ * setter's to write where it cannot, refused where nothing can write it, and the registered {@link
+ * ContainerCopy.Policy} consulted for every copy and refill.
  */
 class ContainerCopyWriteTest {
 

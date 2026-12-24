@@ -4,7 +4,6 @@ import static io.github.eschizoid.telescope.Telescope.map;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.List;
@@ -48,18 +47,5 @@ class ViaOneWayMapperTest {
       made
     );
     assertNull(view.map(new Order("o-2", List.of(), null, Optional.empty())).first());
-  }
-
-  @Test
-  @DisplayName("a mapper that converts both ways refuses a via row naming a one-way mapper, saying what to write")
-  void twoWayFactoryRefusesIt() {
-    final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Order.class, OrderView.class, via(Order::lines, OrderView::lines, LINE))
-    );
-    assertEquals(
-      "Telescope.mapper(Order, OrderView, ...) converts both ways, and the via row for 'lines' names a Mapper, which" +
-        " converts one way. Name a TwoWayMapper in the row, or build this mapper with Telescope.mapperForward.",
-      refused.getMessage()
-    );
   }
 }

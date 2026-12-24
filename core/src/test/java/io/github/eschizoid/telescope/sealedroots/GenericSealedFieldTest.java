@@ -47,9 +47,8 @@ class GenericSealedFieldTest {
   @Test
   @DisplayName("a generic case reads the paired case's type variable as its own, so its value converts unchanged")
   void aGenericCasePairConverts() {
-    final var mapper = Telescope.mapper(Ok.class, OkDto.class);
-    assertEquals(new OkDto<>(3), mapper.forward(new Ok<>(3)));
-    assertEquals(new Ok<>("x"), mapper.backward(new OkDto<>("x")));
+    final var mapper = Telescope.mapperForward(Ok.class, OkDto.class);
+    assertEquals(new OkDto<>(3), mapper.map(new Ok<>(3)));
   }
 
   record Box<T>(T v) {}
@@ -59,15 +58,14 @@ class GenericSealedFieldTest {
   @Test
   @DisplayName("a generic record that is no case of a sealed interface reads the other's variable as its own too")
   void aGenericRecordOutsideASealedInterfaceConverts() {
-    final var mapper = Telescope.mapper(Box.class, BoxDto.class);
-    assertEquals(new BoxDto<>(3), mapper.forward(new Box<>(3)));
-    assertEquals(new Box<>("x"), mapper.backward(new BoxDto<>("x")));
+    final var mapper = Telescope.mapperForward(Box.class, BoxDto.class);
+    assertEquals(new BoxDto<>(3), mapper.map(new Box<>(3)));
   }
 
   @Test
   @DisplayName("a sealed field and a List of them given type arguments convert case by case")
   void aGenericSealedFieldConvertsCaseByCase() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Holder.class,
       HolderDto.class,
       cases(Ok.class, OkDto.class),
@@ -75,11 +73,7 @@ class GenericSealedFieldTest {
     );
     assertEquals(
       new HolderDto(new OkDto<>(3), List.of(new CountDto(4), new OkDto<>(5))),
-      mapper.forward(new Holder(new Ok<>(3), List.of(new Count(4), new Ok<>(5))))
-    );
-    assertEquals(
-      new Holder(new Count(6), List.of(new Ok<>(7))),
-      mapper.backward(new HolderDto(new CountDto(6), List.of(new OkDto<>(7))))
+      mapper.map(new Holder(new Ok<>(3), List.of(new Count(4), new Ok<>(5))))
     );
   }
 
@@ -87,7 +81,7 @@ class GenericSealedFieldTest {
   @DisplayName("cases giving their interfaces the type arguments in another order are refused by name")
   void crossedCasesAreRefused() {
     final var refused = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(Pairs.class, PairsDto.class, cases(Both.class, Swapped.class))
+      Telescope.mapperForward(Pairs.class, PairsDto.class, cases(Both.class, Swapped.class))
     );
     assertTrue(refused.getMessage().contains("the type arguments <A, B>"), refused.getMessage());
     assertTrue(

@@ -2,7 +2,6 @@ package io.github.eschizoid.telescope.containerparity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -64,7 +63,7 @@ class GeneralContainerKindTest {
     items.add(new Elem("a"));
     items.add(new Elem("b"));
 
-    final var out = Telescope.mapper(CollectionSrc.class, CollectionDst.class).forward(new CollectionSrc(items));
+    final var out = Telescope.mapperForward(CollectionSrc.class, CollectionDst.class).map(new CollectionSrc(items));
 
     assertEquals(List.of(new Dto("a"), new Dto("b")), List.copyOf(out.items()));
   }
@@ -79,18 +78,17 @@ class GeneralContainerKindTest {
     items.add(new Elem("a"));
     items.add(new Elem("b"));
 
-    final var mapper = Telescope.mapper(SetSrc.class, CollectionDst.class);
-    final var out = mapper.forward(new SetSrc(items));
+    final var mapper = Telescope.mapperForward(SetSrc.class, CollectionDst.class);
+    final var out = mapper.map(new SetSrc(items));
 
     assertEquals(List.of(new Dto("a"), new Dto("b")), List.copyOf(out.items()));
     assertInstanceOf(Set.class, out.items(), "a Collection settled against a set should be a set");
-    assertEquals(items, mapper.backward(out).items(), "and the round trip should return what it was given");
   }
 
   @Test
   @DisplayName("a list widens into a Collection target, and is rebuilt as a list")
   void listWidensIntoCollection() {
-    final var out = Telescope.mapper(ListSrc.class, CollectionDst.class).forward(
+    final var out = Telescope.mapperForward(ListSrc.class, CollectionDst.class).map(
       new ListSrc(List.of(new Elem("a"), new Elem("a")))
     );
 
@@ -99,49 +97,14 @@ class GeneralContainerKindTest {
   }
 
   @Test
-  @DisplayName("two Collection sides settle on a list, so a set handed to one does not round-trip equal")
-  void collectionToCollectionSettlesOnAList() {
-    // The consequence of the rule rather than an exception to it. With neither side naming a
-    // shape there is nothing to settle against, so a list is what a Collection guarantees on its
-    // own -- and a set handed in comes back as a list, which is not equal to it. Equality on a
-    // Collection-declared field was never well defined; this says so rather than leaving an
-    // adopter to find it, since assertEquals(orig, roundTrip(orig)) is what they write first.
-    final Collection<Elem> asSet = new LinkedHashSet<>(List.of(new Elem("a"), new Elem("b")));
-
-    final var mapper = Telescope.mapper(CollectionBoth.class, CollectionBothDto.class);
-    final var back = mapper.backward(mapper.forward(new CollectionBoth(asSet))).items();
-
-    assertInstanceOf(List.class, back, "neither side named a shape, so a list is what is built");
-    assertEquals(List.copyOf(asSet), List.copyOf(back), "the elements survive, in order");
-    assertNotEquals(asSet, back, "but a set and a list are not equal, which is the part to know");
-  }
-
-  @Test
-  @DisplayName("a duplicate on the Collection side cannot reach a Set side, and is dropped")
-  void aDuplicateIsDroppedGoingBackIntoASet() {
-    // The other half of settling against the set. Forward it cannot arise, because what is built
-    // is a set; backward from a Collection somebody assembled themselves it can, and the element
-    // is collapsed rather than refused. The declaration is what decides that -- a field declared
-    // as a Set has said duplicates are not meaningful in it.
-    final Collection<Dto> withDuplicate = List.of(new Dto("a"), new Dto("a"), new Dto("b"));
-
-    final var back = Telescope.mapper(SetSrc.class, CollectionDst.class)
-      .backward(new CollectionDst(withDuplicate))
-      .items();
-
-    assertEquals(2, back.size(), "the duplicate is collapsed by the set that receives it");
-  }
-
-  @Test
   @DisplayName("a list and a set convert into each other's kind, the set dropping a duplicate")
   void listAndSetConvert() {
     // A List and a Set each name a shape, and each side is built as its own: the set keeps the
     // first of two equal elements, and the list takes the set's iteration order.
-    final var mapper = Telescope.mapper(ListSrc.class, SetDst.class);
-    final var forward = mapper.forward(new ListSrc(List.of(new Elem("a"), new Elem("b"), new Elem("a"))));
+    final var mapper = Telescope.mapperForward(ListSrc.class, SetDst.class);
+    final var forward = mapper.map(new ListSrc(List.of(new Elem("a"), new Elem("b"), new Elem("a"))));
 
     assertEquals(2, forward.items().size(), "the duplicate is dropped by the set that receives it");
-    assertEquals(2, mapper.backward(forward).items().size());
   }
 
   @Test
@@ -151,7 +114,7 @@ class GeneralContainerKindTest {
     items.add(new Elem("a"));
     items.add(new Elem("b"));
 
-    final var out = Telescope.mapper(DequeSrc.class, DequeDst.class).forward(new DequeSrc(items));
+    final var out = Telescope.mapperForward(DequeSrc.class, DequeDst.class).map(new DequeSrc(items));
 
     assertEquals(List.of(new Dto("a"), new Dto("b")), List.copyOf(out.items()));
     assertInstanceOf(ArrayDeque.class, out.items(), "an ArrayList would not satisfy the declaration");
@@ -164,7 +127,7 @@ class GeneralContainerKindTest {
     // two interfaces separately, so a change touching one and not the other would go unnoticed.
     final Queue<Elem> items = new ArrayDeque<>(List.of(new Elem("a"), new Elem("b")));
 
-    final var out = Telescope.mapper(QueueSrc.class, QueueDst.class).forward(new QueueSrc(items));
+    final var out = Telescope.mapperForward(QueueSrc.class, QueueDst.class).map(new QueueSrc(items));
 
     assertEquals(List.of(new Dto("a"), new Dto("b")), List.copyOf(out.items()));
   }
@@ -174,7 +137,7 @@ class GeneralContainerKindTest {
   void emptySourceConverts() {
     // Nothing about a deque rejecting a zero size: ArrayDeque reads a zero as one slot. What this
     // holds is that an empty source still produces a container to hand back.
-    final var out = Telescope.mapper(DequeSrc.class, DequeDst.class).forward(new DequeSrc(new ArrayDeque<>()));
+    final var out = Telescope.mapperForward(DequeSrc.class, DequeDst.class).map(new DequeSrc(new ArrayDeque<>()));
 
     assertTrue(out.items().isEmpty());
   }
@@ -188,7 +151,7 @@ class GeneralContainerKindTest {
     final var items = List.of(new Elem("a"));
 
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(ListSrc.class, SyncQueueDst.class).forward(new ListSrc(items))
+      Telescope.mapperForward(ListSrc.class, SyncQueueDst.class).map(new ListSrc(items))
     );
 
     assertTrue(

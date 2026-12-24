@@ -79,67 +79,62 @@ class ViaMethodsRowTest {
   @Test
   @DisplayName("an unbound instance method on each element converts a List, nulls left as they are")
   void anUnboundMethodConvertsEachElement() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Box.class,
       BoxDto.class,
       via(Box::items, BoxDto::items, Item::toDto, ItemDto::toItem)
     );
     final var box = new Box(Arrays.asList(new Item("a"), null));
-    final var dto = mapper.forward(box);
+    final var dto = mapper.map(box);
     assertEquals(new BoxDto(Arrays.asList(new ItemDto("A"), null)), dto);
-    assertEquals(box, mapper.backward(dto));
   }
 
   @Test
   @DisplayName("a constructor reference converts the values of a Map")
   void aConstructorConvertsAMapsValues() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Keyed.class,
       KeyedDto.class,
       via(Keyed::items, KeyedDto::items, Wrapped::new, Wrapped::item)
     );
     final var keyed = new Keyed(new TreeMap<>(Map.of("k", new Item("a"))));
-    final var dto = mapper.forward(keyed);
+    final var dto = mapper.map(keyed);
     assertEquals(new KeyedDto(Map.of("k", new Wrapped(new Item("a")))), dto);
-    assertEquals(keyed, mapper.backward(dto));
   }
 
   @Test
   @DisplayName("a forward taking the whole container converts the property, not each element")
   void aForwardTakingTheContainerConvertsTheProperty() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Box.class,
       BoxDto.class,
       via(Box::items, BoxDto::items, Whole::forward, Whole::backward)
     );
-    final var dto = mapper.forward(new Box(List.of(new Item("a"), new Item("b"))));
+    final var dto = mapper.map(new Box(List.of(new Item("a"), new Item("b"))));
     assertEquals(new BoxDto(List.of(new ItemDto("all:2"))), dto);
-    assertEquals(new Box(List.of(new Item("back:1"))), mapper.backward(dto));
   }
 
   @Test
   @DisplayName("a method taking and returning primitives converts a primitive property")
   void primitiveMethodsConvertAPrimitiveProperty() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Counted.class,
       CountedDto.class,
       via(Counted::count, CountedDto::count, Counts::forward, Counts::backward)
     );
-    assertEquals(new CountedDto(30L), mapper.forward(new Counted(3)));
-    assertEquals(new Counted(3), mapper.backward(new CountedDto(30L)));
+    assertEquals(new CountedDto(30L), mapper.map(new Counted(3)));
   }
 
   @Test
   @DisplayName("a method taking a primitive converts each element of a List of its wrapper")
   void aPrimitiveMethodConvertsEachWrappedElement() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Counts2.class,
       Counts2Dto.class,
       via(Counts2::counts, Counts2Dto::counts, Counts::forward, Counts::backward)
     );
-    final var dto = mapper.forward(new Counts2(Arrays.asList(1, null, 3)));
+    final var dto = mapper.map(new Counts2(Arrays.asList(1, null, 3)));
     assertEquals(new Counts2Dto(Arrays.asList(10L, null, 30L)), dto);
-    assertEquals(new Counts2(Arrays.asList(1, null, 3)), mapper.backward(dto));
   }
 
   public static final class Inferred {
@@ -159,15 +154,14 @@ class ViaMethodsRowTest {
   @Test
   @DisplayName("a forward returning its own type variable converts each element into the target's element class")
   void anInferredResultConvertsEachElement() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Box.class,
       BoxDto.class,
       via(Box::items, BoxDto::items, Inferred::forward, Inferred::backward)
     );
     final var box = new Box(Arrays.asList(new Item("a"), null));
-    final var dto = mapper.forward(box);
+    final var dto = mapper.map(box);
     assertEquals(new BoxDto(Arrays.asList(new ItemDto("A"), null)), dto);
-    assertEquals(box, mapper.backward(dto));
   }
 
   @Test
@@ -175,7 +169,7 @@ class ViaMethodsRowTest {
   void aLambdaIsRefused() {
     final var row = via(Box::items, BoxDto::items, (Item i) -> i.toDto(), ItemDto::toItem);
     final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Box.class, BoxDto.class, row)
+      Telescope.mapperForward(Box.class, BoxDto.class, row)
     );
     assertTrue(refused.getMessage().contains("not a lambda"), refused::getMessage);
   }
@@ -227,25 +221,21 @@ class ViaMethodsRowTest {
   private static final Shapes MIXED = new Shapes(List.of(new Circle("a"), new Square("b")));
 
   @Test
-  @DisplayName(
-    "a list of two subclasses converts through a static method and a default one, backward returning the interface"
-  )
+  @DisplayName("a list of two subclasses converts through a static method and a default one")
   void aMixedListConverts() {
     final var expected = new ShapesDto(List.of(new ShapeDto("a", "Circle"), new ShapeDto("b", "Square")));
-    final var byStatic = Telescope.mapper(
+    final var byStatic = Telescope.mapperForward(
       Shapes.class,
       ShapesDto.class,
       via(Shapes::shapes, ShapesDto::shapes, Shapes2::forward, Shapes2::backward)
     );
-    assertEquals(expected, byStatic.forward(MIXED));
-    assertEquals(MIXED, byStatic.backward(expected));
-    final var byDefault = Telescope.mapper(
+    assertEquals(expected, byStatic.map(MIXED));
+    final var byDefault = Telescope.mapperForward(
       Shapes.class,
       ShapesDto.class,
       via(Shapes::shapes, ShapesDto::shapes, Shape::toDto, ShapeDto::toShape)
     );
-    assertEquals(expected, byDefault.forward(MIXED));
-    assertEquals(MIXED, byDefault.backward(expected));
+    assertEquals(expected, byDefault.map(MIXED));
   }
 
   @Test
@@ -256,7 +246,7 @@ class ViaMethodsRowTest {
       via(Shapes::shapes, ShapesDto::shapes, Shape::toDto, ShapeDto::toCircle)
     )) {
       final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Shapes.class, ShapesDto.class, row)
+        Telescope.mapperForward(Shapes.class, ShapesDto.class, row)
       );
       assertTrue(
         refused.getMessage().contains("taking only Circle, and the source's 'shapes' holds Shape"),
@@ -300,14 +290,13 @@ class ViaMethodsRowTest {
   @Test
   @DisplayName("a method a generic supertype declares returns the class the receiver gives its variable")
   void aGenericSupertypesMethodReturnsTheReceiversClass() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Tags.class,
       TagsDto.class,
       via(Tags::tags, TagsDto::tags, Tagged::dto, TagDto::tagged)
     );
-    final var dto = mapper.forward(new Tags(List.of(new Tagged("a"))));
+    final var dto = mapper.map(new Tags(List.of(new Tagged("a"))));
     assertEquals(new TagsDto(List.of(new TagDto("a"))), dto);
-    assertEquals(new Tags(List.of(new Tagged("a"))), mapper.backward(dto));
   }
 
   /** A method returning its own class's type variable, which nothing at the call site names. */
@@ -337,7 +326,7 @@ class ViaMethodsRowTest {
       (Telescope.Accessor<String, Holder<String>>) ViaMethodsRowTest::hold
     );
     final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Held.class, HeldDto.class, row)
+      Telescope.mapperForward(Held.class, HeldDto.class, row)
     );
     assertTrue(refused.getMessage().contains("returns, which a type variable of its class names"), refused::getMessage);
   }

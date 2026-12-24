@@ -82,9 +82,9 @@ class MapIterationOrderTest {
   @Test
   @DisplayName("the reflective mapper keeps it too, so the two paths rebuild the same shape")
   void runtimePreservesMapIterationOrder() {
-    final var mapper = Telescope.mapper(MapOrderSource.class, MapOrderTarget.class);
+    final var mapper = Telescope.mapperForward(MapOrderSource.class, MapOrderTarget.class);
 
-    final var converted = mapper.forward(source());
+    final var converted = mapper.map(source());
 
     assertEquals(KEYS, new ArrayList<>(converted.byKey().keySet()));
     assertEquals(KEYS, valuesOf(converted.items()));
@@ -102,7 +102,7 @@ class MapIterationOrderTest {
     final var source = new ConcreteMapSource(hashed, ordered);
 
     final var codegen = ConcreteMapSourceBridge.forward(source);
-    final var runtime = Telescope.mapper(ConcreteMapSource.class, ConcreteMapTarget.class).forward(source);
+    final var runtime = Telescope.mapperForward(ConcreteMapSource.class, ConcreteMapTarget.class).map(source);
 
     // A declared class is not the family default, in either direction of the change: the HashMap
     // field must not pick up the new default, and the LinkedHashMap field must not be read as
@@ -113,17 +113,5 @@ class MapIterationOrderTest {
     assertEquals(LinkedHashMap.class, runtime.ordered().getClass());
     assertEquals(KEYS, new ArrayList<>(codegen.ordered().keySet()));
     assertEquals(new LeafDto("zulu"), codegen.hashed().get("zulu"));
-  }
-
-  @Test
-  @DisplayName("backward keeps it as well, on both paths")
-  void bothPathsPreserveOrderBackward() {
-    final var target = MapOrderSourceBridge.forward(source());
-
-    final var codegen = MapOrderSourceBridge.backward(target);
-    final var runtime = Telescope.mapper(MapOrderSource.class, MapOrderTarget.class).backward(target);
-
-    assertEquals(KEYS, new ArrayList<>(codegen.byKey().keySet()));
-    assertEquals(KEYS, new ArrayList<>(runtime.byKey().keySet()));
   }
 }

@@ -24,7 +24,7 @@ class DeclaredPathTest {
   @DisplayName("a field of path rows runs the bridge generated from the same paths")
   void aFieldOfPathRowsRunsItsBridge() {
     assertEquals(OpticNode.Runs.GENERATED, Declared.PATHS.explain().declared().orElseThrow().runs());
-    assertEquals(new Tgt(null, "generated"), Declared.PATHS.forward(new Src(new Mid("n", 1), "k")));
+    assertEquals(new Tgt(null, "generated"), Declared.PATHS.map(new Src(new Mid("n", 1), "k")));
   }
 
   @Test

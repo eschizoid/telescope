@@ -54,23 +54,29 @@ class RenamedEnumRowTest {
   class HappyPath {
 
     @Test
-    @DisplayName("every constant converts forward and back through the renamed property")
+    @DisplayName("every constant converts through the renamed property")
     void roundTrip() {
-      final var mapper = Telescope.mapper(UserEntity.class, UserDto.class, to(UserEntity::status, UserDto::state));
+      final var mapper = Telescope.mapperForward(
+        UserEntity.class,
+        UserDto.class,
+        to(UserEntity::status, UserDto::state)
+      );
       for (final var status : EntityStatus.values()) {
         final var entity = new UserEntity("u1", status);
-        final var dto = mapper.forward(entity);
+        final var dto = mapper.map(entity);
         assertEquals(status.name(), dto.state().name());
-        assertEquals(entity, mapper.backward(dto));
       }
     }
 
     @Test
-    @DisplayName("a null constant converts to null both ways")
+    @DisplayName("a null constant converts to null")
     void nullPropagates() {
-      final var mapper = Telescope.mapper(UserEntity.class, UserDto.class, to(UserEntity::status, UserDto::state));
-      assertNull(mapper.forward(new UserEntity("u1", null)).state());
-      assertNull(mapper.backward(new UserDto("u1", null)).status());
+      final var mapper = Telescope.mapperForward(
+        UserEntity.class,
+        UserDto.class,
+        to(UserEntity::status, UserDto::state)
+      );
+      assertNull(mapper.map(new UserEntity("u1", null)).state());
     }
   }
 
@@ -82,20 +88,10 @@ class RenamedEnumRowTest {
     @DisplayName("a source constant the target lacks is named")
     void missingOnTarget() {
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(UserEntity.class, UserDtoMissing.class, to(UserEntity::status, UserDtoMissing::state))
+        Telescope.mapperForward(UserEntity.class, UserDtoMissing.class, to(UserEntity::status, UserDtoMissing::state))
       );
       assertTrue(ex.getMessage().contains("no constant named CLOSED"), ex::getMessage);
       assertTrue(ex.getMessage().contains("DtoStateMissingClosed"), ex::getMessage);
-    }
-
-    @Test
-    @DisplayName("a target constant the source lacks is named, since the way back needs it")
-    void missingOnSource() {
-      final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(UserEntity.class, UserDtoExtra.class, to(UserEntity::status, UserDtoExtra::state))
-      );
-      assertTrue(ex.getMessage().contains("no constant named PENDING"), ex::getMessage);
-      assertTrue(ex.getMessage().contains("backward direction"), ex::getMessage);
     }
 
     @Test

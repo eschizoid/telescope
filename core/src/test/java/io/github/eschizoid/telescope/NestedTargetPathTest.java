@@ -2,11 +2,9 @@ package io.github.eschizoid.telescope;
 
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -49,53 +47,21 @@ class NestedTargetPathTest {
   @Test
   @DisplayName("forward builds each null object on a path of three steps, with its other members at their null value")
   void forwardBuildsTheObjectsOnThePath() {
-    final var mapper = Telescope.mapper(OrderDto.class, Order.class, to(OrderDto::city, CITY), to(OrderDto::zip, ZIP));
-    assertEquals(
-      new Order(new Customer(new Address("Paris", 75), null), 3),
-      mapper.forward(new OrderDto("Paris", 75, 3))
+    final var mapper = Telescope.mapperForward(
+      OrderDto.class,
+      Order.class,
+      to(OrderDto::city, CITY),
+      to(OrderDto::zip, ZIP)
     );
+    assertEquals(new Order(new Customer(new Address("Paris", 75), null), 3), mapper.map(new OrderDto("Paris", 75, 3)));
   }
 
   @Test
   @DisplayName("forward leaves the object on the path null when the value written through it is null")
   void forwardLeavesANullObjectForANullValue() {
-    final var mapper = Telescope.mapper(Flat.class, Holder.class, to(Flat::name, name()));
-    assertEquals(new Holder(null, 2), mapper.forward(new Flat(null, 2)));
-    assertEquals(new Holder(new Contact(null, "n"), 2), mapper.forward(new Flat("n", 2)));
-    assertEquals(new Flat(null, 2), mapper.backward(mapper.forward(new Flat(null, 2))));
-  }
-
-  @Test
-  @DisplayName("backward reads a null object on the path as the leaf's null value, a primitive's default")
-  void backwardReadsANullObjectAsTheNullValue() {
-    final var mapper = Telescope.mapper(OrderDto.class, Order.class, to(OrderDto::city, CITY), to(OrderDto::zip, ZIP));
-    assertEquals(new OrderDto("R", 5, 1), mapper.backward(new Order(new Customer(new Address("R", 5), "n"), 1)));
-    assertEquals(new OrderDto(null, 0, 1), mapper.backward(new Order(null, 1)));
-    assertEquals(new OrderDto(null, 0, 1), mapper.backward(new Order(new Customer(null, "n"), 1)));
-  }
-
-  @Test
-  @DisplayName("patch takes a partial's value through the path, and keeps the base's where the path reads null")
-  void patchReadsThroughThePath() {
-    final var mapper = Telescope.mapper(OrderDto.class, Order.class, to(OrderDto::city, CITY), to(OrderDto::zip, ZIP));
-    assertEquals(
-      new OrderDto("R", 5, 1),
-      mapper.patch(new OrderDto("P", 75, 3), new Order(new Customer(new Address("R", 5), "n"), 1))
-    );
-    assertEquals(new OrderDto("P", 75, 1), mapper.patch(new OrderDto("P", 75, 3), new Order(null, 1)));
-  }
-
-  @Test
-  @DisplayName("into writes a target property a path fills, and skips the patch entry that reads through the path")
-  void intoWritesTheTargetsOwnProperties() {
-    final var mapper = Telescope.mapper(
-      Flat.class,
-      Box.class,
-      to(Flat::name, Telescope.ofBean(Box.class).field(Box::getContact).field(Contact::name))
-    );
-    final var box = new Box();
-    mapper.into(box, new Flat("n", 4));
-    assertEquals(List.of(new Contact(null, "n"), 4), List.of(box.getContact(), box.getQty()));
+    final var mapper = Telescope.mapperForward(Flat.class, Holder.class, to(Flat::name, name()));
+    assertEquals(new Holder(null, 2), mapper.map(new Flat(null, 2)));
+    assertEquals(new Holder(new Contact(null, "n"), 2), mapper.map(new Flat("n", 2)));
   }
 
   public static class Box {
@@ -158,26 +124,5 @@ class NestedTargetPathTest {
       PairingMessages.pathIntermediateUnbuildable("Labelled", "Framed", "shape.label", "Shape"),
       refused.getMessage()
     );
-  }
-
-  @Test
-  @DisplayName("a source property written into two target paths by a two-way mapper is refused by name")
-  void fanOutIntoTwoTargetPathsIsRefused() {
-    final var other = Telescope.of(Holder.class).field(Holder::contact).field(Contact::phone).field(Phone::number);
-    final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Flat.class, Holder.class, to(Flat::name, name()), to(Flat::name, other))
-    );
-    assertEquals(
-      PairingMessages.fanOutBothWays("Flat", "Holder", "name", List.of("contact.name", "contact.phone.number")),
-      refused.getMessage()
-    );
-    final var forward = Telescope.mapperForward(
-      Flat.class,
-      Holder.class,
-      to(Flat::name, name()),
-      to(Flat::name, other)
-    );
-    assertEquals(new Holder(new Contact(new Phone("n"), "n"), 1), forward.map(new Flat("n", 1)));
-    assertNull(forward.map(new Flat(null, 1)).contact());
   }
 }

@@ -439,7 +439,7 @@ class TelescopeTest {
   @DisplayName("Per-accessor FieldOptics dispatch — survives paradigm hops and sealed narrowing")
   class ParadigmHopDispatch {
 
-    // Record-side root with a bean-shaped sub-leaf reached via a TwoWayMapper-as-Telescope hop.
+    // Record-side root with a bean-shaped sub-leaf reached through a conversion step.
     record BoxRoot(BoxRec inner) {}
 
     record BoxRec(String email) {}
@@ -461,15 +461,22 @@ class TelescopeTest {
     }
 
     @Test
-    @DisplayName(
-      ".field() after .then(mapper.asTelescope()) routes to BeanFieldOptics, not the entry-point's RecordFieldOptics"
-    )
+    @DisplayName(".field() after a step into a bean routes to BeanFieldOptics, not the entry-point's RecordFieldOptics")
     void fieldAfterParadigmHop() {
-      // Before the per-accessor dispatch fix this threw "Not a record: BoxBean" because
-      // Telescope.of(record) locked in RecordFieldOptics and the trailing .field(BoxBean::getEmail)
-      // still routed through Records.fieldLens(name).
-      final var recToBean = Telescope.mapper(BoxRec.class, BoxBean.class).asTelescope();
-      final var chain = Telescope.of(BoxRoot.class).field(BoxRoot::inner).then(recToBean).field(BoxBean::getEmail);
+      // Telescope.of(record) starts on RecordFieldOptics; a .field(BoxBean::getEmail) after the
+      // step into a bean dispatches on the accessor's own class, or it would read BoxBean as a
+      // record.
+      final var chain = Telescope.of(BoxRoot.class)
+        .field(BoxRoot::inner)
+        .as(
+          (BoxRec rec) -> {
+            final var bean = new BoxBean();
+            bean.setEmail(rec.email());
+            return bean;
+          },
+          (BoxBean bean) -> new BoxRec(bean.getEmail())
+        )
+        .field(BoxBean::getEmail);
       final var root = new BoxRoot(new BoxRec("Alice@x"));
       assertEquals("Alice@x", chain.read(root));
       final var updated = chain.update(root, String::toLowerCase);

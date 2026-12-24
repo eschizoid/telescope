@@ -26,17 +26,16 @@ import org.junit.jupiter.api.Test;
 class DeepMapHolderIsoConstructTest {
 
   @Test
-  @DisplayName("both sides annotated: forward round-trips through the holder-bound constructor")
+  @DisplayName("both sides annotated: forward builds through the holder-bound constructor")
   void bothSidesAnnotatedRoundTrip() {
-    final var mapper = Telescope.mapper(HolderIsoSrc.class, HolderIsoDst.class);
+    final var mapper = Telescope.mapperForward(HolderIsoSrc.class, HolderIsoDst.class);
     final var src = new HolderIsoSrc("dave", 41);
-    final var dst = mapper.forward(src);
+    final var dst = mapper.map(src);
     assertEquals(
       new HolderIsoDst("dave", 41),
       dst,
       "forward map must produce a same-valued target via holder construct"
     );
-    assertEquals(src, mapper.backward(dst), "backward map must recover the source byte-for-byte via holder construct");
   }
 
   @Test
@@ -77,13 +76,12 @@ class DeepMapHolderIsoConstructTest {
   }
 
   @Test
-  @DisplayName("neither side annotated: the reflective construct fallback still round-trips")
+  @DisplayName("neither side annotated: the reflective construct fallback builds the same")
   void neitherSideAnnotatedRoundTrip() {
-    final var mapper = Telescope.mapper(HolderIsoPlainSrc.class, HolderIsoPlainDst.class);
+    final var mapper = Telescope.mapperForward(HolderIsoPlainSrc.class, HolderIsoPlainDst.class);
     final var src = new HolderIsoPlainSrc("frank", 19);
-    final var dst = mapper.forward(src);
+    final var dst = mapper.map(src);
     assertEquals(new HolderIsoPlainDst("frank", 19), dst, "fallback forward map must produce a same-valued target");
-    assertEquals(src, mapper.backward(dst), "fallback backward map must recover the source byte-for-byte");
 
     assertTrue(
       MetadataHolderProbe.probeFor(HolderIsoPlainSrc.class).isEmpty(),
@@ -100,10 +98,9 @@ class DeepMapHolderIsoConstructTest {
     "mixed: one side annotated, the other plain — holder construct used on annotated side, fallback on plain"
   )
   void mixedAnnotatedAndPlainRoundTrip() {
-    final var mapper = Telescope.mapper(HolderIsoPlainSrc.class, HolderIsoDst.class);
+    final var mapper = Telescope.mapperForward(HolderIsoPlainSrc.class, HolderIsoDst.class);
     final var src = new HolderIsoPlainSrc("gina", 33);
-    final var dst = mapper.forward(src);
+    final var dst = mapper.map(src);
     assertEquals(new HolderIsoDst("gina", 33), dst, "mixed forward map must produce a same-valued target");
-    assertEquals(src, mapper.backward(dst), "mixed backward map must recover the source byte-for-byte");
   }
 }

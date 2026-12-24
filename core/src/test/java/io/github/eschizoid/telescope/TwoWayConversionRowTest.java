@@ -82,26 +82,24 @@ class TwoWayConversionRowTest {
   }
 
   @Test
-  @DisplayName("an instance converts forward through forward and backward through backward")
+  @DisplayName("an instance converts through its forward")
   void anInstanceConvertsBothWays() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Contact.class,
       ContactDto.class,
       to(Contact::email, ContactDto::address, new Lower())
     );
-    assertEquals(new ContactDto("a@b.com"), mapper.forward(new Contact("A@B.com")));
-    assertEquals(new Contact("A@B.COM"), mapper.backward(new ContactDto("a@b.com")));
+    assertEquals(new ContactDto("a@b.com"), mapper.map(new Contact("A@B.com")));
   }
 
   @Test
-  @DisplayName("a class is built once, when the row is, and converts both ways")
+  @DisplayName("a class is built once, when the row is, and converts")
   void aClassIsBuiltWithTheRow() {
     final var before = BUILT.get();
     final var row = to(Contact::email, ContactDto::address, Lower.class);
     assertEquals(before + 1, BUILT.get());
-    final var mapper = Telescope.mapper(Contact.class, ContactDto.class, row);
-    assertEquals(new ContactDto("x@y.com"), mapper.forward(new Contact("X@Y.com")));
-    assertEquals(new Contact("X@Y.COM"), mapper.backward(new ContactDto("x@y.com")));
+    final var mapper = Telescope.mapperForward(Contact.class, ContactDto.class, row);
+    assertEquals(new ContactDto("x@y.com"), mapper.map(new Contact("X@Y.com")));
     assertEquals(before + 1, BUILT.get());
   }
 

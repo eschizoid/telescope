@@ -107,7 +107,7 @@ class MappingIntermediateAllocationTest {
     void threeHopNestedTarget() {
       record Slim(String value) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Slim.class,
         DeepTarget.class,
         to(
@@ -120,7 +120,7 @@ class MappingIntermediateAllocationTest {
         )
       );
 
-      final var out = mapper.forward(new Slim("payload"));
+      final var out = mapper.map(new Slim("payload"));
       assertNotNull(out.outer());
       assertNotNull(out.outer().mid());
       assertNotNull(out.outer().mid().inner());
@@ -240,7 +240,7 @@ class MappingIntermediateAllocationTest {
     void builderOnlyBeanIntermediate() {
       record Slim(String displayCity) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Slim.class,
         BuilderHolder.class,
         to(
@@ -249,7 +249,7 @@ class MappingIntermediateAllocationTest {
         )
       );
 
-      final var out = mapper.forward(new Slim("Brooklyn"));
+      final var out = mapper.map(new Slim("Brooklyn"));
       assertNotNull(out.getAddress(), "builder-only BuilderOnlyAddress should be allocated via builder().build()");
       assertEquals("Brooklyn", out.getAddress().getCity());
     }
@@ -294,11 +294,11 @@ class MappingIntermediateAllocationTest {
     // conversion is a value nothing in the mapping asked for and no two runs agree on.
     record Slim(String displayCity) {}
 
-    final var out = Telescope.mapper(
+    final var out = Telescope.mapperForward(
       Slim.class,
       PlatformHolder.class,
       to(Slim::displayCity, Telescope.of(PlatformHolder.class).field(PlatformHolder::slots).field(PlatformRec::city))
-    ).forward(new Slim("Brooklyn"));
+    ).map(new Slim("Brooklyn"));
 
     assertNotNull(out.slots(), "the intermediate itself is a user type and is still allocated");
     assertEquals("Brooklyn", out.slots().city(), "and the row still writes through it");

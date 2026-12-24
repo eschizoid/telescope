@@ -208,7 +208,7 @@ class SortedContainerConversionTest {
     // cause: no cast was allowed to happen. What it names instead is the element class, which the
     // cast it replaces never did.
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(PlainSetSrc.class, SortedSetDst.class).forward(new PlainSetSrc(onePlain()))
+      Telescope.mapperForward(PlainSetSrc.class, SortedSetDst.class).map(new PlainSetSrc(onePlain()))
     );
 
     assertTrue(
@@ -239,7 +239,7 @@ class SortedContainerConversionTest {
     final var polluted = (Set<Ordered>) (Set<?>) raw;
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      Telescope.mapper(OrderedSrc.class, OrderedSortedDst.class).forward(new OrderedSrc(polluted))
+      Telescope.mapperForward(OrderedSrc.class, OrderedSortedDst.class).map(new OrderedSrc(polluted))
     );
 
     assertFalse(
@@ -263,7 +263,7 @@ class SortedContainerConversionTest {
     final var polluted = (Set<Ordered>) (Set<?>) raw;
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      Telescope.mapper(OrderedSrc.class, OrderedSortedDst.class).forward(new OrderedSrc(polluted))
+      Telescope.mapperForward(OrderedSrc.class, OrderedSortedDst.class).map(new OrderedSrc(polluted))
     );
 
     assertFalse(
@@ -281,7 +281,7 @@ class SortedContainerConversionTest {
     // id or reads a clock would give the first element a different value than it would have had.
     // The seq values are the count: a doubled first conversion reads 2 and 3 rather than 1 and 2.
     final var counter = new AtomicInteger();
-    final var elementMapper = Telescope.mapper(
+    final var elementMapper = Telescope.mapperForward(
       Ordered.class,
       Stamped.class,
       to(Ordered::v, Stamped::v),
@@ -291,11 +291,11 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
     items.add(new Ordered("b"));
 
-    final var out = Telescope.mapper(
+    final var out = Telescope.mapperForward(
       StampedSrc.class,
       StampedSortedDst.class,
       via(StampedSrc::items, StampedSortedDst::items, elementMapper)
-    ).forward(new StampedSrc(items));
+    ).map(new StampedSrc(items));
 
     assertEquals(List.of(new Stamped("a", 1), new Stamped("b", 2)), List.copyOf(out.items()));
     assertEquals(2, counter.get(), "two elements should mean two conversions");
@@ -313,7 +313,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("b"));
 
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(RawlySrc.class, RawlySortedDst.class).forward(new RawlySrc(items))
+      Telescope.mapperForward(RawlySrc.class, RawlySortedDst.class).map(new RawlySrc(items))
     );
 
     assertInstanceOf(ClassCastException.class, thrown.getCause(), "with the cast kept as the cause");
@@ -329,7 +329,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      Telescope.mapper(ViaInterfaceSrc.class, ViaInterfaceSortedDst.class).forward(new ViaInterfaceSrc(items))
+      Telescope.mapperForward(ViaInterfaceSrc.class, ViaInterfaceSortedDst.class).map(new ViaInterfaceSrc(items))
     );
 
     assertFalse(
@@ -348,7 +348,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      Telescope.mapper(SuppliesSrc.class, SuppliesSortedDst.class).forward(new SuppliesSrc(items))
+      Telescope.mapperForward(SuppliesSrc.class, SuppliesSortedDst.class).map(new SuppliesSrc(items))
     );
 
     assertFalse(
@@ -368,7 +368,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(ClassCastException.class, () ->
-      Telescope.mapper(BuggySrc.class, BuggySortedDst.class).forward(new BuggySrc(items))
+      Telescope.mapperForward(BuggySrc.class, BuggySortedDst.class).map(new BuggySrc(items))
     );
 
     assertFalse(
@@ -388,7 +388,7 @@ class SortedContainerConversionTest {
     items.add(new Ordered("a"));
 
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(ForeignSrc.class, ForeignSortedDst.class).forward(new ForeignSrc(items))
+      Telescope.mapperForward(ForeignSrc.class, ForeignSortedDst.class).map(new ForeignSrc(items))
     );
 
     assertTrue(
@@ -421,7 +421,7 @@ class SortedContainerConversionTest {
     byName.add(new Unordered("beth"));
     byName.add(new Unordered("al"));
 
-    final var out = Telescope.mapper(CarriedComparatorSrc.class, CarriedComparatorDst.class).forward(
+    final var out = Telescope.mapperForward(CarriedComparatorSrc.class, CarriedComparatorDst.class).map(
       new CarriedComparatorSrc(byName)
     );
 
@@ -435,7 +435,7 @@ class SortedContainerConversionTest {
     // The comparator cannot come across, because it orders the source's element type and the
     // target's is a different one. That only matters where the target has an order to keep. Here
     // it does not, so there is nothing to carry and nothing to refuse.
-    final var out = Telescope.mapper(TreeSrc.class, PlainSetDst.class).forward(new TreeSrc(withComparator()));
+    final var out = Telescope.mapperForward(TreeSrc.class, PlainSetDst.class).map(new TreeSrc(withComparator()));
 
     assertEquals(List.of(new Renamed("x")), List.copyOf(out.items()));
     assertFalse(out.items() instanceof SortedSet, "and the target is not silently given an order");
@@ -448,7 +448,7 @@ class SortedContainerConversionTest {
     // needs an ordering, the only one on offer is written for the type being converted away from,
     // and quietly falling back to natural ordering would reorder the set without saying so.
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(TreeSrc.class, OrderedTreeDst.class).forward(new TreeSrc(withComparator()))
+      Telescope.mapperForward(TreeSrc.class, OrderedTreeDst.class).map(new TreeSrc(withComparator()))
     );
 
     // On the word alone this holds whichever refusal was raised, because the other one's remedy
@@ -474,7 +474,7 @@ class SortedContainerConversionTest {
     src.add(new Ordered("b"));
     src.add(new Ordered("a"));
 
-    final var out = Telescope.mapper(OrderedSrc.class, OrderedSortedDst.class).forward(new OrderedSrc(src));
+    final var out = Telescope.mapperForward(OrderedSrc.class, OrderedSortedDst.class).map(new OrderedSrc(src));
 
     assertEquals(
       List.of(new AlsoOrdered("a"), new AlsoOrdered("b")),

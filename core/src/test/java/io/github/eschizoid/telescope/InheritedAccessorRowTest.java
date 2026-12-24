@@ -28,80 +28,71 @@ class InheritedAccessorRowTest {
   }
 
   @Test
-  @DisplayName("to(src, tgt) with an inherited target getter maps both ways")
+  @DisplayName("to(src, tgt) with an inherited target getter maps")
   void sameTypedRowWithAnInheritedTargetGetter() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       RowRenamed.class,
       RowNamedSub.class,
       to(RowRenamed::label, RowNamedSub::getName),
       to(RowRenamed::key, RowNamedSub::getCode)
     );
-    final var forward = mapper.forward(new RowRenamed("ann", "k1", "t"));
+    final var forward = mapper.map(new RowRenamed("ann", "k1", "t"));
     assertSame(RowNamedSub.class, forward.getClass());
     assertEquals("ann", forward.getName());
     assertEquals("k1", forward.getCode());
     assertEquals("t", forward.getTag());
-    assertEquals(new RowRenamed("bo", "k2", "u"), mapper.backward(sub("bo", "k2", "u")));
   }
 
   @Test
-  @DisplayName("rename rows onto inherited target getters convert as the generated bridge's renames do, both ways")
+  @DisplayName("rename rows onto inherited target getters convert as the generated bridge's renames do")
   void renameRowsMatchTheGeneratedBridge() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       RowBridged.class,
       RowNamedSub.class,
       to(RowBridged::label, RowNamedSub::getName),
       to(RowBridged::key, RowNamedSub::getCode)
     );
     final var source = new RowBridged("ann", "k1", "t");
-    final var runtime = mapper.forward(source);
+    final var runtime = mapper.map(source);
     final var generated = RowBridgedToRowNamedSubBridge.BRIDGE.read(source);
     assertSame(generated.getClass(), runtime.getClass());
     assertEquals(generated.getName(), runtime.getName());
     assertEquals(generated.getCode(), runtime.getCode());
     assertEquals(generated.getTag(), runtime.getTag());
-    final var target = sub("bo", "k2", "u");
-    assertEquals(RowBridgedToRowNamedSubBridge.BRIDGE.set(source, target), mapper.backward(target));
   }
 
   @Test
-  @DisplayName("to(src, tgt) with an inherited source getter maps both ways")
+  @DisplayName("to(src, tgt) with an inherited source getter maps")
   void sameTypedRowWithAnInheritedSourceGetter() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       RowNamedSub.class,
       RowRenamed.class,
       to(RowNamedSub::getName, RowRenamed::label),
       to(RowNamedSub::getCode, RowRenamed::key)
     );
-    assertEquals(new RowRenamed("ann", "k1", "t"), mapper.forward(sub("ann", "k1", "t")));
-    final var backward = mapper.backward(new RowRenamed("bo", "k2", "u"));
-    assertSame(RowNamedSub.class, backward.getClass());
-    assertEquals("bo", backward.getName());
-    assertEquals("k2", backward.getCode());
+    assertEquals(new RowRenamed("ann", "k1", "t"), mapper.map(sub("ann", "k1", "t")));
   }
 
   @Test
-  @DisplayName("to(src, tgt, forward, backward) with an inherited target getter converts both ways")
+  @DisplayName("to(src, tgt, forward, backward) with an inherited target getter converts")
   void typedTransformRowWithAnInheritedTargetGetter() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       RowFlat.class,
       RowNamedSub.class,
       to(RowFlat::code, RowNamedSub::getCode, String::toUpperCase, String::toLowerCase)
     );
-    assertEquals("K1", mapper.forward(new RowFlat("ann", "k1", "t")).getCode());
-    assertEquals("k2", mapper.backward(sub("bo", "K2", "u")).code());
+    assertEquals("K1", mapper.map(new RowFlat("ann", "k1", "t")).getCode());
   }
 
   @Test
-  @DisplayName("to(src, tgt, forward, backward) with an inherited source getter converts both ways")
+  @DisplayName("to(src, tgt, forward, backward) with an inherited source getter converts")
   void typedTransformRowWithAnInheritedSourceGetter() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       RowNamedSub.class,
       RowFlat.class,
       to(RowNamedSub::getCode, RowFlat::code, String::toUpperCase, String::toLowerCase)
     );
-    assertEquals(new RowFlat("ann", "K1", "t"), mapper.forward(sub("ann", "k1", "t")));
-    assertEquals("k2", mapper.backward(new RowFlat("bo", "K2", "u")).getCode());
+    assertEquals(new RowFlat("ann", "K1", "t"), mapper.map(sub("ann", "k1", "t")));
   }
 
   @Test
@@ -120,18 +111,15 @@ class InheritedAccessorRowTest {
   @Test
   @DisplayName("via with an inherited source getter maps the nested value through its mapper")
   void viaRowWithAnInheritedSourceGetter() {
-    final var entryMapper = Telescope.mapper(RowNamedSub.class, RowFlat.class);
-    final var mapper = Telescope.mapper(
+    final var entryMapper = Telescope.mapperForward(RowNamedSub.class, RowFlat.class);
+    final var mapper = Telescope.mapperForward(
       RowHolderSub.class,
       RowHolder.class,
       via(RowHolderSub::getEntry, RowHolder::item, entryMapper)
     );
     final var holder = new RowHolderSub();
     holder.setEntry(sub("ann", "k1", "t"));
-    assertEquals(new RowHolder(new RowFlat("ann", "k1", "t")), mapper.forward(holder));
-    final var backward = mapper.backward(new RowHolder(new RowFlat("bo", "k2", "u")));
-    assertSame(RowHolderSub.class, backward.getClass());
-    assertEquals("bo", backward.getEntry().getName());
+    assertEquals(new RowHolder(new RowFlat("ann", "k1", "t")), mapper.map(holder));
   }
 
   @Test
@@ -148,19 +136,18 @@ class InheritedAccessorRowTest {
   @Test
   @DisplayName("via with an inherited target getter maps the nested value through its mapper")
   void viaRowWithAnInheritedTargetGetter() {
-    final var entryMapper = Telescope.mapper(RowFlat.class, RowNamedSub.class);
-    final var mapper = Telescope.mapper(
+    final var entryMapper = Telescope.mapperForward(RowFlat.class, RowNamedSub.class);
+    final var mapper = Telescope.mapperForward(
       RowHolder.class,
       RowHolderSub.class,
       via(RowHolder::item, RowHolderSub::getEntry, entryMapper)
     );
-    final var forward = mapper.forward(new RowHolder(new RowFlat("ann", "k1", "t")));
+    final var forward = mapper.map(new RowHolder(new RowFlat("ann", "k1", "t")));
     assertSame(RowHolderSub.class, forward.getClass());
     assertEquals("ann", forward.getEntry().getName());
     assertEquals("k1", forward.getEntry().getCode());
     final var holder = new RowHolderSub();
     holder.setEntry(sub("bo", "k2", "u"));
-    assertEquals(new RowHolder(new RowFlat("bo", "k2", "u")), mapper.backward(holder));
   }
 
   @Test
@@ -193,8 +180,8 @@ class InheritedAccessorRowTest {
   @Test
   @DisplayName("drop with an inherited source getter lets a strict mapper leave that property out")
   void dropRowWithAnInheritedSourceGetter() {
-    final var mapper = Telescope.mapper(RowNamedSub.class, RowUncoded.class, drop(RowNamedSub::getCode));
-    assertEquals(new RowUncoded("ann", "t"), mapper.forward(sub("ann", "k1", "t")));
+    final var mapper = Telescope.mapperForward(RowNamedSub.class, RowUncoded.class, drop(RowNamedSub::getCode));
+    assertEquals(new RowUncoded("ann", "t"), mapper.map(sub("ann", "k1", "t")));
   }
 
   @Test

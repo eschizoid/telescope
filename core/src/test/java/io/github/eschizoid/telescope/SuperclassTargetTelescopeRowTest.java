@@ -24,16 +24,15 @@ class SuperclassTargetTelescopeRowTest {
   @Test
   @DisplayName("to(src, telescope) rooted at a concrete base keeps the subclass, and maps back")
   void accessorToAConcreteBaseRootedTelescope() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       SuperRowLabelSource.class,
       SuperRowConcreteSub.class,
       to(SuperRowLabelSource::label, Telescope.of(SuperRowConcreteBase.class).field(SuperRowConcreteBase::getName))
     );
-    final var result = mapper.forward(SOURCE);
+    final var result = mapper.map(SOURCE);
     assertSame(SuperRowConcreteSub.class, result.getClass());
     assertEquals("lbl", result.getName());
     assertEquals(7, result.getN());
-    assertEquals(SOURCE, mapper.backward(result));
   }
 
   @Test
@@ -52,14 +51,14 @@ class SuperclassTargetTelescopeRowTest {
   @Test
   @DisplayName("when(to(src, telescope)) rooted at an abstract base writes on the subclass")
   void conditionalAccessorToABaseRootedTelescope() {
-    final var result = Telescope.mapper(
+    final var result = Telescope.mapperForward(
       SuperRowLabelSource.class,
       SuperRowAbstractSub.class,
       when(
         s -> s.n() > 0,
         to(SuperRowLabelSource::label, Telescope.of(SuperRowAbstractBase.class).field(SuperRowAbstractBase::getName))
       )
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("lbl", result.getName());
     assertEquals(7, result.getN());
@@ -97,7 +96,7 @@ class SuperclassTargetTelescopeRowTest {
   @Test
   @DisplayName("to(telescope, telescope) rooted at an abstract base writes on the subclass, and maps back")
   void telescopeToABaseRootedTelescope() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       SuperRowLabelSource.class,
       SuperRowAbstractSub.class,
       to(
@@ -105,11 +104,10 @@ class SuperclassTargetTelescopeRowTest {
         Telescope.of(SuperRowAbstractBase.class).field(SuperRowAbstractBase::getName)
       )
     );
-    final var result = mapper.forward(SOURCE);
+    final var result = mapper.map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("lbl", result.getName());
     assertEquals(7, result.getN());
-    assertEquals(SOURCE, mapper.backward(result));
   }
 
   @Test
@@ -132,7 +130,7 @@ class SuperclassTargetTelescopeRowTest {
   @DisplayName("to(src, telescope) rooted at a class the target does not extend is refused by name")
   void accessorToAnUnrelatedRootIsRefused() {
     final var failure = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(
+      Telescope.mapperForward(
         SuperRowLabelSource.class,
         SuperRowAbstractSub.class,
         to(SuperRowLabelSource::label, Telescope.of(SuperRowConcreteBase.class).field(SuperRowConcreteBase::getName))

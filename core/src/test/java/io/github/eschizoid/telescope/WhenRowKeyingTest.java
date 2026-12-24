@@ -36,7 +36,7 @@ class WhenRowKeyingTest {
 
   private static String refusal(final MapStep row) {
     return assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Outer.class, OuterDto.class, row)
+      Telescope.mapperForward(Outer.class, OuterDto.class, row)
     ).getMessage();
   }
 
@@ -125,12 +125,12 @@ class WhenRowKeyingTest {
     @Test
     @DisplayName("to(src, targetPath) from a nested source class: the predicate gates each nested level")
     void accessorFromANestedSource() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Tree.class,
         TreeDto.class,
         when((Twig t) -> t.label().startsWith("x"), to(Twig::label, Telescope.of(TreeDto.class).field(TreeDto::note)))
       );
-      final var result = mapper.forward(new Tree("root", "r", new Twig("x1", "a", new Twig("y2", "b", null))));
+      final var result = mapper.map(new Tree("root", "r", new Twig("x1", "a", new Twig("y2", "b", null))));
       assertEquals(new TreeDto("root", "r", new TreeDto("x1", "x1", new TreeDto("y2", "b", null))), result);
     }
   }

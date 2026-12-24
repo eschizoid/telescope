@@ -377,7 +377,7 @@ class BridgeCodegenTest {
 
     // Same record pair, two strategies: the codegen @Bridge and the runtime reflective deep-map.
     final var viaCodegen = BareMapSrcBridge.BRIDGE.read(new BareMapSrc(in));
-    final var viaRuntime = Telescope.mapper(BareMapSrc.class, BareMapDst.class).forward(new BareMapSrc(in));
+    final var viaRuntime = Telescope.mapperForward(BareMapSrc.class, BareMapDst.class).map(new BareMapSrc(in));
 
     // Both must land on the runtime allocator's bare-Map default, or an adopter switching
     // strategies

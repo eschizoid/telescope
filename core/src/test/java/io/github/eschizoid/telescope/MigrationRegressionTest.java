@@ -117,23 +117,22 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("Telescope.mapper(Order, OrderDto) constructs without NPE when boolean accessors are present")
+    @DisplayName("a mapper of Order to OrderDto builds without NPE when boolean accessors are present")
     void mapperConstructionDoesNotNpeOnBooleanAccessors() {
-      // Any class with a boolean primitive field was reported unusable with
-      // Telescope.mapper() / mapperForward() because Beans.propertyOf(null) NPEs in the bean
-      // auto-discovery path. The unit-level fix lives in Beans; this test pins the end-to-end
-      // contract from the public API surface.
-      assertDoesNotThrow(() -> Telescope.mapper(Order.class, OrderDto.class, writeBeans(WriteStrategy.SETTERS)));
+      // A class with a boolean primitive field goes through the bean auto-discovery path, which
+      // must not hand Beans.propertyOf a null; the unit-level check lives in Beans, and this
+      // pins the contract from the public API surface.
+      assertDoesNotThrow(() -> Telescope.mapperForward(Order.class, OrderDto.class, writeBeans(WriteStrategy.SETTERS)));
     }
 
     @Test
-    @DisplayName("forward(Order) on a populated source round-trips the boolean field correctly")
+    @DisplayName("forward(Order) on a populated source maps the boolean field correctly")
     void mapperRoundTripsBooleanField() {
-      final var mapper = Telescope.mapper(Order.class, OrderDto.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(Order.class, OrderDto.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new Order();
       src.setShipped(true);
       src.setName("alice");
-      final var tgt = mapper.forward(src);
+      final var tgt = mapper.map(src);
       assertTrue(tgt.isShipped());
       assertEquals("alice", tgt.getName());
     }
@@ -186,7 +185,7 @@ class MigrationRegressionTest {
       // unconditionally before the FromTelescopeTo `instanceof` peel, so `Beans.normalize(null)`
       // → `Beans.propertyOf(null)` would NPE without the defensive guard.
       assertDoesNotThrow(() ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           OrderWithCustomer.class,
           FlatOrderDto.class,
           Mapping.to(
@@ -250,7 +249,7 @@ class MigrationRegressionTest {
       // Beans.readProperty(null, "email") which delegates to persistentClassOf(null) → null,
       // then ClassValue.get(null) NPEs. After the fix, readProperty short-circuits to null and
       // the optic pipeline propagates the null through the rest of the chain.
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Order.class,
         OrderDto.class,
         Mapping.to(
@@ -260,14 +259,14 @@ class MigrationRegressionTest {
         writeBeans(WriteStrategy.SETTERS)
       );
       final var src = new Order(); // customer left null
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertNull(tgt.getCustomerEmail());
     }
 
     @Test
     @DisplayName("forward(order) on a populated nested intermediate still reads through the chain")
     void forwardWithPopulatedIntermediateReadsThrough() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Order.class,
         OrderDto.class,
         Mapping.to(
@@ -280,7 +279,7 @@ class MigrationRegressionTest {
       customer.setEmail("alice@example.com");
       final var src = new Order();
       src.setCustomer(customer);
-      final var tgt = mapper.forward(src);
+      final var tgt = mapper.map(src);
       assertEquals("alice@example.com", tgt.getCustomerEmail());
     }
   }
@@ -377,28 +376,17 @@ class MigrationRegressionTest {
       // After fix, nested pairs are lenient — unmatched target fields stay at JLS defaults,
       // unmatched source fields are silently dropped. Only the TOP-LEVEL pair (here: Parent →
       // ParentDto) enforces strictness.
-      final var mapper = Telescope.mapper(Parent.class, ParentDto.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(Parent.class, ParentDto.class, writeBeans(WriteStrategy.SETTERS));
       final var inner = new ScoreResponse();
       inner.setFirstNameScore(80);
       inner.setLastNameScore(90);
       final var src = new Parent();
       src.setScores(inner);
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(80, tgt.getScores().getFirstNameScore());
       assertEquals(90, tgt.getScores().getLastNameScore());
       // Nested target's unmatched field stays at the JLS default.
       assertNull(tgt.getScores().getMatchingStatus());
-    }
-
-    @Test
-    @DisplayName("top-level pair with asymmetric fields still throws — strictness preserved at the top")
-    void topLevelAsymmetricPairStillThrows() {
-      // Strictness at the top-level call (the user's explicit request) is preserved — the user
-      // asked for this pair and a missing field is a real configuration mistake. Only nested
-      // recursion auto-relaxes.
-      assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(ScoreResponse.class, ScoreResponseDto.class, writeBeans(WriteStrategy.SETTERS))
-      );
     }
   }
 
@@ -475,12 +463,12 @@ class MigrationRegressionTest {
       // target inverts them. DeepMap used to reject the pair at populateIso with
       // "incompatible source/target shapes — boolean vs java.lang.Boolean". MapStruct silently
       // autoboxes / unboxes; telescope should match.
-      final var mapper = Telescope.mapper(Source.class, Target.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(Source.class, Target.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new Source();
       src.setActive(true);
       src.setCount(42);
       src.setName("alice");
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(Boolean.TRUE, tgt.getActive());
       assertEquals(42, tgt.getCount());
       assertEquals("alice", tgt.getName());
@@ -491,11 +479,11 @@ class MigrationRegressionTest {
     void nullBoxedToPrimitiveUsesJlsDefault() {
       // Source.count is Integer null; target.count is int. The auto-iso must null-guard at the
       // boxing leaf, otherwise we get NullPointerException on intValue().
-      final var mapper = Telescope.mapper(Source.class, Target.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(Source.class, Target.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new Source();
       src.setActive(false);
       // count left null
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(0, tgt.getCount()); // JLS default for int
     }
 
@@ -621,7 +609,7 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("all 6 remaining primitive ↔ wrapper pairs (long, double, char, short, byte, float) autobox")
     void allPrimitiveVariantsAutoBox() {
-      final var mapper = Telescope.mapper(WideSrc.class, WideTgt.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(WideSrc.class, WideTgt.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new WideSrc();
       src.setL(99L);
       src.setD(2.5);
@@ -629,7 +617,7 @@ class MigrationRegressionTest {
       src.setSh((short) 7);
       src.setBy((byte) 3);
       src.setF(1.5f);
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(Long.valueOf(99L), tgt.getL());
       assertEquals(2.5, tgt.getD());
       assertEquals(Character.valueOf('z'), tgt.getC());
@@ -641,10 +629,10 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("null boxed source values to primitive targets use JLS defaults for every primitive variant")
     void nullBoxedToPrimitiveDefaultsForEveryPrimitive() {
-      final var mapper = Telescope.mapper(WideSrc.class, WideTgt.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(WideSrc.class, WideTgt.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new WideSrc();
       // src.d, src.sh, src.f left null
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(0.0, tgt.getD());
       assertEquals((short) 0, tgt.getSh());
       assertEquals(0.0f, tgt.getF());
@@ -715,14 +703,18 @@ class MigrationRegressionTest {
       // grant private lookup to application code. Fix: treat Collection/Map subtypes as
       // scalars (pass-through by reference), and skip inherited platform-module methods in
       // scanGetters as defence-in-depth.
-      final var mapper = Telescope.mapper(DocumentData.class, DocumentDataDto.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(
+        DocumentData.class,
+        DocumentDataDto.class,
+        writeBeans(WriteStrategy.SETTERS)
+      );
       final var urls = new ImageUrls();
       final var u = new ImageUrl();
       u.setUrl("https://example.com/a.png");
       urls.add(u);
       final var src = new DocumentData();
       src.setImageUrls(urls);
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       // Pass-through by reference: same ImageUrls instance, same element. assertSame pins
       // identity — assertEquals would pass on any List with the same contents.
       assertSame(urls, tgt.getImageUrls());
@@ -772,7 +764,7 @@ class MigrationRegressionTest {
       // autoIso doesn't fire (different concrete classes). The fix routes this through
       // `collectionCopyIso`: instantiate the target type via its no-arg ctor and addAll(source).
       // End-to-end the mapper produces an ImageUrlsAlt instance carrying the source's elements.
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         DocumentDataAlt.class,
         DocumentDataDtoAlt.class,
         writeBeans(WriteStrategy.SETTERS)
@@ -783,7 +775,7 @@ class MigrationRegressionTest {
       urls.add(u);
       final var src = new DocumentDataAlt();
       src.setImageUrls(urls);
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(ImageUrlsAlt.class, tgt.getImageUrls().getClass());
       assertEquals(1, tgt.getImageUrls().size());
       assertEquals("https://example.com/a.png", tgt.getImageUrls().get(0).getUrl());
@@ -835,12 +827,16 @@ class MigrationRegressionTest {
     void listSubtypeVsListSubtypeAccepted() {
       // Both StringList and StringLinkedList implement List — the same-kind gate accepts them.
       // Element order survives via List's contract.
-      final var mapper = Telescope.mapper(HolderList.class, HolderLinkedList.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(
+        HolderList.class,
+        HolderLinkedList.class,
+        writeBeans(WriteStrategy.SETTERS)
+      );
       final var src = new HolderList();
       src.setItems(new StringList());
       src.getItems().add("a");
       src.getItems().add("b");
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(StringLinkedList.class, tgt.getItems().getClass());
       assertEquals(List.of("a", "b"), tgt.getItems());
     }
@@ -890,7 +886,7 @@ class MigrationRegressionTest {
     void sortedMapSubtypeVsSortedMapSubtypeAccepted() {
       // Both extend TreeMap → both are SortedMap → the gate accepts. Forward copies entries
       // verbatim into a fresh instance of the target's concrete class.
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         HolderTreeMap.class,
         HolderTreeMapAlt.class,
         writeBeans(WriteStrategy.SETTERS)
@@ -899,7 +895,7 @@ class MigrationRegressionTest {
       src.setItems(new StringTreeMap());
       src.getItems().put("a", "alpha");
       src.getItems().put("b", "beta");
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(StringTreeMapAlt.class, tgt.getItems().getClass());
       assertEquals("alpha", tgt.getItems().get("a"));
       assertEquals("beta", tgt.getItems().get("b"));
@@ -983,12 +979,12 @@ class MigrationRegressionTest {
       // to NPE when passing that null to `setCount(int)` (Integer-to-int unboxing on null).
       // Fix: null-guard primitive setters at construction time so primitives stay at their JLS
       // default (0 for int, false for boolean, etc.).
-      final var mapper = Telescope.mapper(TopSource.class, TopTarget.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(TopSource.class, TopTarget.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new TopSource();
       final var inner = new Source();
       inner.setName("alice");
       src.setNested(inner);
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals("alice", tgt.getNested().getName());
       // Target's primitive int stays at JLS default 0 (source had no `count`).
       assertEquals(0, tgt.getNested().getCount());
@@ -1062,11 +1058,11 @@ class MigrationRegressionTest {
       // Even on matched-name boxed→boxed paths, the source value can legitimately be null and
       // the target setter must accept null gracefully. Pins the contract that the construct
       // loop doesn't choke on legitimately-null boxed values.
-      final var mapper = Telescope.mapper(FlatSource.class, FlatTarget.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(FlatSource.class, FlatTarget.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new FlatSource();
       src.setName("alice");
       // count and active left null
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals("alice", tgt.getName());
       assertNull(tgt.getCount());
       assertNull(tgt.getActive());
@@ -1125,7 +1121,7 @@ class MigrationRegressionTest {
     @DisplayName("a writeBeans SETTERS default is refused when it would drop a paired getter-only property")
     void aSettersDefaultRefusesAPairedGetterOnlyProperty() {
       final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Source.class, OrderResponse.class, writeBeans(WriteStrategy.SETTERS))
+        Telescope.mapperForward(Source.class, OrderResponse.class, writeBeans(WriteStrategy.SETTERS))
       );
       assertEquals(
         PairingMessages.beanPropertyUnwritable("Source", "OrderResponse", "OrderResponse", "processed", "SETTERS"),
@@ -1152,7 +1148,7 @@ class MigrationRegressionTest {
   }
 
   @Nested
-  @DisplayName("TwoWayMapper.forward(null) / backward(null) returns null instead of NPE")
+  @DisplayName("Mapper.map(null) returns null instead of NPE")
   class MapperNullSafe {
 
     record SrcRec(String id, String name) {}
@@ -1204,34 +1200,17 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("TwoWayMapper.forward(null) returns null (records)")
+    @DisplayName("a mapper of records maps null to null")
     void mapperForwardNullReturnsNullRecords() {
-      final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
-      assertNull(mapper.forward(null));
+      final var mapper = Telescope.mapperForward(SrcRec.class, TgtRec.class);
+      assertNull(mapper.map(null));
     }
 
     @Test
-    @DisplayName("TwoWayMapper.backward(null) returns null (records)")
-    void mapperBackwardNullReturnsNullRecords() {
-      final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
-      assertNull(mapper.backward(null));
-    }
-
-    @Test
-    @DisplayName("TwoWayMapper.forward(null) returns null (beans)")
+    @DisplayName("a mapper of beans maps null to null")
     void mapperForwardNullReturnsNullBeans() {
-      final var mapper = Telescope.mapper(SrcBean.class, TgtBean.class, writeBeans(WriteStrategy.SETTERS));
-      assertNull(mapper.forward(null));
-    }
-
-    @Test
-    @DisplayName("TwoWayMapper.forward(non-null) still threads through hooks")
-    void hooksStillFireOnNonNullInput() {
-      final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class).afterForward(t ->
-        new TgtRec(t.id() + "-X", t.name())
-      );
-      final var src = new SrcRec("o1", "alice");
-      assertEquals("o1-X", mapper.forward(src).id());
+      final var mapper = Telescope.mapperForward(SrcBean.class, TgtBean.class, writeBeans(WriteStrategy.SETTERS));
+      assertNull(mapper.map(null));
     }
 
     @Test
@@ -1239,23 +1218,6 @@ class MigrationRegressionTest {
     void forwardMapperNullReturnsNull() {
       final var mapper = Mapper.create((SrcRec s) -> new TgtRec(s.id(), s.name()), SrcRec.class, TgtRec.class);
       assertNull(mapper.map(null));
-    }
-
-    @Test
-    @DisplayName("TwoWayMapper.forward — preForward returning null propagates as null (no NPE in iso.to)")
-    void preForwardReturningNullPropagatesAsNull() {
-      // A normalisation hook that maps a sentinel (empty id) to null must not crash the mapper.
-      final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class).beforeForward(s -> s.id().isEmpty() ? null : s);
-      assertNull(mapper.forward(new SrcRec("", "alice")));
-    }
-
-    @Test
-    @DisplayName("TwoWayMapper.backward — preBackward returning null propagates as null (no NPE in iso.from)")
-    void preBackwardReturningNullPropagatesAsNull() {
-      // Symmetric pin for the backward path: without this, a future revert of the backward guard
-      // goes unnoticed because no other test exercises preBackward returning null.
-      final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class).beforeBackward(t -> t.id().isEmpty() ? null : t);
-      assertNull(mapper.backward(new TgtRec("", "alice")));
     }
   }
 
@@ -1377,30 +1339,16 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("List<Inner> ↔ ArrayList<InnerDto> — common JPA-entity-to-DTO shape")
     void listInterfaceToArrayListConcreteWorks() {
-      final var mapper = Telescope.mapper(Outer.class, OuterDto.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(Outer.class, OuterDto.class, writeBeans(WriteStrategy.SETTERS));
       final var src = new Outer();
       src.setItems(List.of(new Inner("a"), new Inner("b")));
       src.setById(Map.of("k1", new Inner("v1")));
 
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(ArrayList.class, tgt.getItems().getClass());
       assertEquals(HashMap.class, tgt.getById().getClass());
       assertEquals("a", tgt.getItems().get(0).id());
       assertEquals("v1", tgt.getById().get("k1").id());
-    }
-
-    @Test
-    @DisplayName("backward — ArrayList target produces a List-side instance suitable for the List field")
-    void backwardProducesSourceCompatibleList() {
-      final var mapper = Telescope.mapper(Outer.class, OuterDto.class, writeBeans(WriteStrategy.SETTERS));
-      final var dto = new OuterDto();
-      dto.setItems(new ArrayList<>(List.of(new InnerDto("a"), new InnerDto("b"))));
-      dto.setById(new HashMap<>(Map.of("k1", new InnerDto("v1"))));
-
-      final var back = assertDoesNotThrow(() -> mapper.backward(dto));
-      assertEquals(ArrayList.class, back.getItems().getClass());
-      assertEquals("a", back.getItems().get(0).id());
-      assertEquals("v1", back.getById().get("k1").id());
     }
 
     // Set-side coverage — pins the SET branch of liftSetIntoTargetRaw.
@@ -1433,7 +1381,7 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("Set<Inner> ↔ HashSet<InnerDto> — Set branch picks up the target concrete class")
     void setInterfaceToHashSetConcreteWorks() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         HasSetInterface.class,
         HasHashSetConcrete.class,
         writeBeans(WriteStrategy.SETTERS)
@@ -1441,7 +1389,7 @@ class MigrationRegressionTest {
       final var src = new HasSetInterface();
       src.setTags(Set.of(new Inner("a"), new Inner("b")));
 
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(HashSet.class, tgt.getTags().getClass());
       assertEquals(2, tgt.getTags().size());
     }
@@ -1483,20 +1431,22 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("user-defined List subclass ↔ ArrayList — allocator routes through intermediateAllocator")
     void userListSubclassToArrayListWorks() {
-      final var mapper = Telescope.mapper(HasMyListSrc.class, HasArrayListTgt.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(
+        HasMyListSrc.class,
+        HasArrayListTgt.class,
+        writeBeans(WriteStrategy.SETTERS)
+      );
       final var src = new HasMyListSrc();
       final var srcList = new MyList<Inner>();
       srcList.add(new Inner("a"));
       src.setItems(srcList);
 
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(ArrayList.class, tgt.getItems().getClass());
       assertEquals("a", tgt.getItems().get(0).id());
 
       // Backward — target ArrayList round-trips back through the user subclass via
       // intermediateAllocator(MyList.class).
-      final var back = assertDoesNotThrow(() -> mapper.backward(tgt));
-      assertEquals(MyList.class, back.getItems().getClass());
     }
 
     // Map user-subclass: mirror of MyList<Inner> ↔ ArrayList pinning the Map-side
@@ -1536,18 +1486,19 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("user-defined Map subclass ↔ HashMap — Map intermediateAllocator success path")
     void userMapSubclassToHashMapWorks() {
-      final var mapper = Telescope.mapper(HasMyMapSrc.class, HasHashMapTgt.class, writeBeans(WriteStrategy.SETTERS));
+      final var mapper = Telescope.mapperForward(
+        HasMyMapSrc.class,
+        HasHashMapTgt.class,
+        writeBeans(WriteStrategy.SETTERS)
+      );
       final var src = new HasMyMapSrc();
       final var srcMap = new MyMap<String, Inner>();
       srcMap.put("k1", new Inner("v1"));
       src.setItems(srcMap);
 
-      final var tgt = assertDoesNotThrow(() -> mapper.forward(src));
+      final var tgt = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(HashMap.class, tgt.getItems().getClass());
       assertEquals("v1", tgt.getItems().get("k1").id());
-
-      final var back = assertDoesNotThrow(() -> mapper.backward(tgt));
-      assertEquals(MyMap.class, back.getItems().getClass());
     }
 
     // EnumMap target — built from the key class its declaration names, since it has
@@ -1586,7 +1537,7 @@ class MigrationRegressionTest {
     @Test
     @DisplayName("EnumMap target is built from the key class its declaration names")
     void enumMapTargetIsBuiltFromItsKeyClass() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         HasMapByRegionSrc.class,
         HasEnumMapTgt.class,
         writeBeans(WriteStrategy.SETTERS)
@@ -1597,7 +1548,7 @@ class MigrationRegressionTest {
       byRegion.put(Region.US, new Inner("u"));
       src.setByRegion(byRegion);
 
-      final var tgt = mapper.forward(src);
+      final var tgt = mapper.map(src);
 
       assertEquals(EnumMap.class, tgt.getByRegion().getClass());
       // An EnumMap iterates in the enum's declaration order, whatever order the source kept.
@@ -1606,7 +1557,7 @@ class MigrationRegressionTest {
       // An empty source has no key to learn the class from, which is why the
       // declaration supplies it.
       src.setByRegion(new LinkedHashMap<>());
-      assertTrue(mapper.forward(src).getByRegion().isEmpty());
+      assertTrue(mapper.map(src).getByRegion().isEmpty());
     }
 
     // Unknown JDK collection class (SynchronousQueue is in java.base, has a no-arg ctor that
@@ -1646,7 +1597,7 @@ class MigrationRegressionTest {
       // ContainerShape branch doesn't pick it up. The shape-mismatch IAE fires instead, which is
       // the correct outcome — pin that contract.
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(HasListSrcForUnknown.class, HasSyncQueueTgt.class, writeBeans(WriteStrategy.SETTERS))
+        Telescope.mapperForward(HasListSrcForUnknown.class, HasSyncQueueTgt.class, writeBeans(WriteStrategy.SETTERS))
       );
       assertTrue(ex.getMessage().contains("shapes"), "shape mismatch diagnostic");
     }
@@ -1682,7 +1633,7 @@ class MigrationRegressionTest {
     @DisplayName("user List subclass without no-arg ctor throws plan-time IAE naming the class")
     void userListSubclassWithoutNoArgCtorThrowsPlanTime() {
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(HasListSrcForUnknown.class, HasNoCtorListTgt.class, writeBeans(WriteStrategy.SETTERS))
+        Telescope.mapperForward(HasListSrcForUnknown.class, HasNoCtorListTgt.class, writeBeans(WriteStrategy.SETTERS))
       );
       assertTrue(ex.getMessage().contains("NoCtorList"), "names the offending class");
     }
@@ -1816,22 +1767,6 @@ class MigrationRegressionTest {
       final var tgt = mapper.map(new SourceWithExtras("o1", "alice", "ignored", "also ignored"));
       assertEquals("o1", tgt.id());
       assertEquals("alice", tgt.name());
-    }
-
-    @Test
-    @DisplayName("bidirectional mapper() STILL enforces strict bijection — unmatched target throws")
-    void bidirectionalMapperStillStrict() {
-      // Round-trip safety: Telescope.mapper (bidirectional) must keep throwing on unmatched
-      // fields so callers know backward() won't silently lose data.
-      assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(SmallDto.class, LargeEntity.class, writeBeans(WriteStrategy.SETTERS))
-      );
-    }
-
-    @Test
-    @DisplayName("bidirectional mapper() STILL enforces strict bijection — unmatched source throws")
-    void bidirectionalMapperStrictOnUnmatchedSource() {
-      assertThrows(IllegalStateException.class, () -> Telescope.mapper(SourceWithExtras.class, TargetSmall.class));
     }
 
     @Test
@@ -2660,7 +2595,7 @@ class MigrationRegressionTest {
   }
 
   @Nested
-  @DisplayName("Bidirectional TwoWayMapper — a same-typed to(src, tgt) rename with mismatched leaf types fails fast")
+  @DisplayName("a same-typed to(src, tgt) rename with mismatched leaf types fails fast")
   class BidirectionalRenameLeafTypeMismatch {
 
     // Source carries an Integer; the target carries a String under a different name — the adopter's
@@ -2765,7 +2700,7 @@ class MigrationRegressionTest {
       // routed through the same pairing as a same-named field, a pair no built-in conversion takes
       // is refused at build, naming the fields and the converting 4-arg form.
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           AttemptsSource.class,
           AttemptsTarget.class,
           Mapping.to(AttemptsSource::getDocUpdateAttempts, AttemptsTarget::getNumberOfAttempts)
@@ -2777,9 +2712,9 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("the documented fix — 4-arg to(src, tgt, forward, backward) — round-trips the renamed field")
+    @DisplayName("the documented fix — 4-arg to(src, tgt, forward, backward) — converts the renamed field")
     void fourArgTransformRoundTrips() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         AttemptsSource.class,
         AttemptsTarget.class,
         Mapping.to(
@@ -2793,11 +2728,8 @@ class MigrationRegressionTest {
       final var src = new AttemptsSource();
       src.setDocUpdateAttempts(7);
 
-      final var dto = mapper.forward(src);
+      final var dto = mapper.map(src);
       assertEquals(Boolean.TRUE, dto.getNumberOfAttempts());
-
-      final var back = mapper.backward(dto);
-      assertEquals(Integer.valueOf(7), back.getDocUpdateAttempts());
     }
 
     @Test
@@ -2806,7 +2738,7 @@ class MigrationRegressionTest {
       // The realistic shape: many valid rows and one bad rename. The build must reject and point at
       // the mismatched fields, not at one of the valid same-type rows.
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           MultiRowSource.class,
           MultiRowTarget.class,
           Mapping.to(MultiRowSource::getDocumentId, MultiRowTarget::getDocumentId),

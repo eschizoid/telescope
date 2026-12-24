@@ -1,10 +1,10 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.Telescope.mapper;
+import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
  * {@link SuperRowSource}'s shape, bridged to {@link SuperRowGenericSub} with a computed value on
@@ -13,7 +13,7 @@ import io.github.eschizoid.telescope.conversion.TwoWayMapper;
  */
 public record SuperRowComputedBridged(int n) {
   @Bridge
-  public static final TwoWayMapper<SuperRowComputedBridged, SuperRowGenericSub> SUB = mapper(
+  public static final Mapper<SuperRowComputedBridged, SuperRowGenericSub> SUB = mapperForward(
     SuperRowComputedBridged.class,
     SuperRowGenericSub.class,
     compute(SuperRowGenericSub::getName, SuperRowNameSupplier.INSTANCE)

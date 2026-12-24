@@ -36,7 +36,7 @@ class FixedArgSubtypeParityTest {
   void aFixedArgumentSubtypeConvertsOnBothPaths() {
     final var src = new FixedArgSrc(source());
 
-    final var reflective = Telescope.mapper(FixedArgSrc.class, FixedArgTgt.class).forward(src);
+    final var reflective = Telescope.mapperForward(FixedArgSrc.class, FixedArgTgt.class).map(src);
     final var generated = FixedArgSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("a", "b"), List.copyOf(reflective.items().keySet()), "the reflective path converts");
@@ -61,7 +61,9 @@ class FixedArgSubtypeParityTest {
     // The raw side's elements are of no type anything has said, so copying them unconverted could
     // fill the target with elements of a type it does not hold, and no conversion can be planned
     // from a type nobody named. The pairing is refused while the mapper is built.
-    final var refusal = assertThrows(IllegalStateException.class, () -> Telescope.mapper(RawSrc.class, FixedTgt.class));
+    final var refusal = assertThrows(IllegalStateException.class, () ->
+      Telescope.mapperForward(RawSrc.class, FixedTgt.class)
+    );
     assertTrue(refusal.getMessage().contains("a generic container used raw"), refusal::getMessage);
     assertTrue(refusal.getMessage().contains("Mapping.to(src, tgt, fwd, bwd)"), refusal::getMessage);
   }
@@ -74,7 +76,9 @@ class FixedArgSubtypeParityTest {
   void aFixedElementTypeIsNotCopiedIntoARawUse() {
     // The rule is about the pair, not the direction: the backward half of the same mapper copies
     // the other way, so a raw target is refused for the same reason a raw source is.
-    final var refusal = assertThrows(IllegalStateException.class, () -> Telescope.mapper(FixedSrc.class, RawSrc.class));
+    final var refusal = assertThrows(IllegalStateException.class, () ->
+      Telescope.mapperForward(FixedSrc.class, RawSrc.class)
+    );
     assertTrue(refusal.getMessage().contains("a generic container used raw"), refusal::getMessage);
   }
 
@@ -84,7 +88,7 @@ class FixedArgSubtypeParityTest {
   void theAdvisedRowConverts() {
     // The refusal names a four-argument to(...) row, which converts the whole container in each
     // direction. The raw shape is the subject here, so the warnings it raises are the fixture.
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       RawSrc.class,
       FixedTgt.class,
       to(
@@ -105,7 +109,7 @@ class FixedArgSubtypeParityTest {
     final RawArgList items = new RawArgList();
     items.add(7);
 
-    final var out = mapper.forward(new RawSrc(items));
+    final var out = mapper.map(new RawSrc(items));
 
     assertEquals(FixedArgNames.class, out.items().getClass(), "the target's own class is built");
     assertEquals(List.of("7"), List.copyOf(out.items()), "each element is converted by the row");
@@ -119,7 +123,7 @@ class FixedArgSubtypeParityTest {
     // is the subject here, so the warnings it raises are the fixture rather than a defect.
     final RawArgList items = new RawArgList();
     items.add("kept");
-    final var out = Telescope.mapper(RawSrc.class, RawTgt.class).forward(new RawSrc(items));
+    final var out = Telescope.mapperForward(RawSrc.class, RawTgt.class).map(new RawSrc(items));
 
     assertEquals(ArrayList.class, out.items().getClass(), "the target's own class is allocated");
     assertEquals(List.of("kept"), List.copyOf(out.items()), "the value carries across unconverted");

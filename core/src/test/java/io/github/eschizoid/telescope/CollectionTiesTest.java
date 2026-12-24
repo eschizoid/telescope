@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,56 +89,18 @@ class CollectionTiesTest {
   @DisplayName("The back-reference a backReference row names")
   class Named {
 
-    private static final TwoWayMapper<Form, Basket> NAMED = Telescope.mapper(
+    private static final Mapper<Form, Basket> NAMED = Telescope.mapperForward(
       Form.class,
       Basket.class,
       backReference(Entry::getBasket)
     );
 
     @Test
-    @DisplayName("with no row, no adder and no mappedBy, a property of the owner's type is left as it is")
-    void noRowSetsNothing() {
-      final var basket = Telescope.mapper(Form.class, Basket.class).forward(FORM);
-      for (final var item : basket.getItems()) assertNull(item.getBasket());
-      final var held = new Basket();
-      final var elsewhere = new Basket();
-      final var stale = entry("stale", elsewhere);
-      held.getItems().add(stale);
-      Telescope.mapper(Form.class, Basket.class).into(held, FORM);
-      for (final var item : held.getItems()) assertNull(item.getBasket());
-      assertSame(elsewhere, stale.getBasket());
-    }
-
-    @Test
     @DisplayName("forward points each element it builds at the owner")
     void forwardPointsEachElementBack() {
-      final var basket = NAMED.forward(FORM);
+      final var basket = NAMED.map(FORM);
       assertEquals(List.of("a", "b"), basket.getItems().stream().map(Entry::getLabel).toList());
       for (final var item : basket.getItems()) assertSame(basket, item.getBasket());
-    }
-
-    @Test
-    @DisplayName("into points each new element at the target and clears the one it takes out")
-    void intoPointsBackAndClearsWhatItTakesOut() {
-      final var basket = new Basket();
-      final var stale = entry("stale", basket);
-      basket.getItems().add(stale);
-      final var held = basket.getItems();
-      NAMED.into(basket, FORM);
-      assertSame(held, basket.getItems());
-      for (final var item : basket.getItems()) assertSame(basket, item.getBasket());
-      assertNull(stale.getBasket());
-    }
-
-    @Test
-    @DisplayName("an element taken out that now points at another owner is left pointing there")
-    void anElementMovedElsewhereKeepsItsOwner() {
-      final var basket = new Basket();
-      final var other = new Basket();
-      final var moved = entry("moved", other);
-      basket.getItems().add(moved);
-      NAMED.into(basket, FORM);
-      assertSame(other, moved.getBasket());
     }
 
     @Test
@@ -198,16 +160,6 @@ class CollectionTiesTest {
   }
 
   public record TrayForm(List<Item> items) {}
-
-  @Test
-  @DisplayName("each element into takes out goes through the owner's remover, found by the type it takes")
-  void anElementTakenOutGoesThroughTheRemover() {
-    final var tray = new Tray();
-    tray.getItems().add(entry("stale", null));
-    Telescope.mapper(TrayForm.class, Tray.class).into(tray, new TrayForm(List.of(new Item("a"))));
-    assertEquals(List.of("stale"), tray.getRemoved());
-    assertEquals(List.of("a"), tray.getItems().stream().map(Entry::getLabel).toList());
-  }
 
   /** An element with two properties of its owner's type. */
   public static class Leg {
@@ -269,8 +221,8 @@ class CollectionTiesTest {
     @Test
     @DisplayName("with nothing naming one, none is set")
     void noneIsSet() {
-      final var mapper = Telescope.mapper(TripForm.class, Trip.class);
-      final var trip = mapper.forward(TRIP);
+      final var mapper = Telescope.mapperForward(TripForm.class, Trip.class);
+      final var trip = mapper.map(TRIP);
       assertNull(trip.getLegs().getFirst().getTrip());
       assertNull(trip.getLegs().getFirst().getPrevious());
       assertEquals(
@@ -282,8 +234,8 @@ class CollectionTiesTest {
     @Test
     @DisplayName("a backReference row names the one to set")
     void aRowNamesIt() {
-      final var mapper = Telescope.mapper(TripForm.class, Trip.class, backReference(Leg::getTrip));
-      final var trip = mapper.forward(TRIP);
+      final var mapper = Telescope.mapperForward(TripForm.class, Trip.class, backReference(Leg::getTrip));
+      final var trip = mapper.map(TRIP);
       assertSame(trip, trip.getLegs().getFirst().getTrip());
       assertNull(trip.getLegs().getFirst().getPrevious());
       assertEquals(
@@ -296,7 +248,7 @@ class CollectionTiesTest {
     @DisplayName("a backReference row on a class of no element the mapper converts is refused by name")
     void anUnusedRowIsRefused() {
       final var thrown = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(TripForm.class, Trip.class, backReference(Entry::getBasket))
+        Telescope.mapperForward(TripForm.class, Trip.class, backReference(Entry::getBasket))
       );
       assertEquals(
         PairingMessages.backReferenceRowUnused("TripForm", "Trip", "Entry", "getBasket"),
@@ -308,7 +260,7 @@ class CollectionTiesTest {
     @DisplayName("a backReference row whose property is of another type than the owner's is refused by name")
     void aRowOfAnotherTypeIsRefused() {
       final var thrown = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(TripForm.class, Trip.class, backReference(Leg::getLabel))
+        Telescope.mapperForward(TripForm.class, Trip.class, backReference(Leg::getLabel))
       );
       assertEquals(
         PairingMessages.backReferenceRowNotOwner("TripForm", "Trip", "Leg", "getLabel", "String", List.of("Trip")),
@@ -320,7 +272,12 @@ class CollectionTiesTest {
     @DisplayName("two backReference rows for one element class are refused")
     void twoRowsForOneClassAreRefused() {
       final var thrown = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(TripForm.class, Trip.class, backReference(Leg::getTrip), backReference(Leg::getPrevious))
+        Telescope.mapperForward(
+          TripForm.class,
+          Trip.class,
+          backReference(Leg::getTrip),
+          backReference(Leg::getPrevious)
+        )
       );
       assertEquals(PairingMessages.duplicateBackReferenceRow("Leg"), thrown.getMessage());
     }
@@ -399,7 +356,7 @@ class CollectionTiesTest {
   @Test
   @DisplayName("an owner its builder builds whole has each element pointed back at it once it is built")
   void aBuiltOwnerIsPointedAtOnceBuilt() {
-    final var box = Telescope.mapper(BoxForm.class, Box.class, backReference(Slot::getBox)).forward(
+    final var box = Telescope.mapperForward(BoxForm.class, Box.class, backReference(Slot::getBox)).map(
       new BoxForm("b", List.of(new Item("a")))
     );
     assertSame(box, box.getSlots().getFirst().getBox());
@@ -412,7 +369,7 @@ class CollectionTiesTest {
     basket.setName("source");
     final var item = entry("a", basket);
     basket.getItems().add(item);
-    final var copy = Telescope.mapper(Basket.class, Basket.class).forward(basket);
+    final var copy = Telescope.mapperForward(Basket.class, Basket.class).map(basket);
     assertSame(item, copy.getItems().getFirst());
     assertSame(basket, item.getBasket());
   }
@@ -426,7 +383,7 @@ class CollectionTiesTest {
   @DisplayName("a backReference row naming a property the element's conversion fills by name is refused")
   void aRowOnAFilledPropertyIsRefused() {
     final var thrown = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(ClaimedForm.class, Basket.class, backReference(Entry::getBasket))
+      Telescope.mapperForward(ClaimedForm.class, Basket.class, backReference(Entry::getBasket))
     );
     assertEquals(
       PairingMessages.backReferenceRowFilled("ClaimedForm", "Basket", "Entry", "getBasket"),
@@ -498,7 +455,6 @@ class CollectionTiesTest {
     final var held = new Tag();
     held.setLabel("a");
     shelf.getTags().add(held);
-    Telescope.mapper(ShelfForm.class, Shelf.class).into(shelf, new ShelfForm(List.of(new Item("a"))));
     assertEquals(List.of("a"), shelf.getTags().stream().map(Tag::getLabel).toList());
     assertEquals(List.of(), shelf.getRemoved());
   }

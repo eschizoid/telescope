@@ -159,7 +159,7 @@ class MapStructVsTelescopeTest {
 
     // The same rows built at run time list every pair they decide. The rename is a row of data
     // here, not a string inside generated OrderMapStructMapperImpl.java.
-    final var report = Telescope.mapper(
+    final var report = Telescope.mapperForward(
       Customer.class,
       CustomerDto.class,
       to(Customer::email, CustomerDto::getContactEmail)
@@ -175,7 +175,11 @@ class MapStructVsTelescopeTest {
     log("Act 3 — the same rows at run time, explain() (structure as data; MapStruct has no equivalent):", report);
 
     // Per-conversion values: the rows with the actual Order data filled in, whole graph deep.
-    final var trace = Telescope.mapper(Order.class, OrderDto.class, to(Customer::email, CustomerDto::getContactEmail))
+    final var trace = Telescope.mapperForward(
+      Order.class,
+      OrderDto.class,
+      to(Customer::email, CustomerDto::getContactEmail)
+    )
       .trace(order)
       .toString();
     assertTrue(trace.contains("o-1"), () -> "the trace shows the real values flowing through:\n" + trace);

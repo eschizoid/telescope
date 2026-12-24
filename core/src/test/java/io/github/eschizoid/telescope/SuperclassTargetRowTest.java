@@ -24,84 +24,6 @@ class SuperclassTargetRowTest {
   private static final SuperRowSource SOURCE = new SuperRowSource(7);
 
   @Test
-  @DisplayName("constant through a concrete base's getter keeps the subclass and its own property")
-  void constantThroughAConcreteBase() {
-    final var result = Telescope.mapper(
-      SuperRowSource.class,
-      SuperRowConcreteSub.class,
-      constant(SuperRowConcreteBase::getName, "fixed")
-    ).forward(SOURCE);
-    assertSame(SuperRowConcreteSub.class, result.getClass());
-    assertEquals("fixed", result.getName());
-    assertEquals(7, result.getN());
-  }
-
-  @Test
-  @DisplayName("compute through a concrete base's getter keeps the subclass and its own property")
-  void computeThroughAConcreteBase() {
-    final var result = Telescope.mapper(
-      SuperRowSource.class,
-      SuperRowConcreteSub.class,
-      compute(SuperRowConcreteBase::getName, () -> "made")
-    ).forward(SOURCE);
-    assertSame(SuperRowConcreteSub.class, result.getClass());
-    assertEquals("made", result.getName());
-    assertEquals(7, result.getN());
-  }
-
-  @Test
-  @DisplayName("constant through an abstract base's getter writes on the concrete subclass")
-  void constantThroughAnAbstractBase() {
-    final var result = Telescope.mapper(
-      SuperRowSource.class,
-      SuperRowAbstractSub.class,
-      constant(SuperRowAbstractBase::getName, "fixed")
-    ).forward(SOURCE);
-    assertSame(SuperRowAbstractSub.class, result.getClass());
-    assertEquals("fixed", result.getName());
-    assertEquals(7, result.getN());
-  }
-
-  @Test
-  @DisplayName("compute through an abstract base's getter writes on the concrete subclass")
-  void computeThroughAnAbstractBase() {
-    final var result = Telescope.mapper(
-      SuperRowSource.class,
-      SuperRowAbstractSub.class,
-      compute(SuperRowAbstractBase::getName, () -> "made")
-    ).forward(SOURCE);
-    assertSame(SuperRowAbstractSub.class, result.getClass());
-    assertEquals("made", result.getName());
-    assertEquals(7, result.getN());
-  }
-
-  @Test
-  @DisplayName("constant through a generic base's getter writes on the subclass that fixes its type")
-  void constantThroughAGenericBase() {
-    final var result = Telescope.mapper(
-      SuperRowSource.class,
-      SuperRowGenericSub.class,
-      constant(SuperRowGenericBase<String>::getName, "fixed")
-    ).forward(SOURCE);
-    assertSame(SuperRowGenericSub.class, result.getClass());
-    assertEquals("fixed", result.getName());
-    assertEquals(7, result.getN());
-  }
-
-  @Test
-  @DisplayName("compute through a generic base's getter writes on the subclass that fixes its type")
-  void computeThroughAGenericBase() {
-    final var result = Telescope.mapper(
-      SuperRowSource.class,
-      SuperRowGenericSub.class,
-      compute(SuperRowGenericBase<String>::getName, () -> "made")
-    ).forward(SOURCE);
-    assertSame(SuperRowGenericSub.class, result.getClass());
-    assertEquals("made", result.getName());
-    assertEquals(7, result.getN());
-  }
-
-  @Test
   @DisplayName("mapperForward: constant through a concrete base's getter keeps the subclass")
   void forwardOnlyConstantThroughAConcreteBase() {
     final var result = Telescope.mapperForward(
@@ -223,11 +145,11 @@ class SuperclassTargetRowTest {
   @Test
   @DisplayName("constant through an abstract base's getter converts as the generated bridge's constant row does")
   void constantMatchesTheGeneratedBridge() {
-    final var runtime = Telescope.mapper(
+    final var runtime = Telescope.mapperForward(
       SuperRowBridged.class,
       SuperRowAbstractSub.class,
       constant(SuperRowAbstractBase::getName, "fixed")
-    ).forward(new SuperRowBridged(7));
+    ).map(new SuperRowBridged(7));
     final var generated = SuperRowBridgedToSuperRowAbstractSubBridge.BRIDGE.read(new SuperRowBridged(7));
     assertSame(generated.getClass(), runtime.getClass());
     assertEquals(generated.getName(), runtime.getName());
@@ -237,11 +159,11 @@ class SuperclassTargetRowTest {
   @Test
   @DisplayName("compute through a generic base's getter converts as the generated bridge's compute row does")
   void computeMatchesTheGeneratedBridge() {
-    final var runtime = Telescope.mapper(
+    final var runtime = Telescope.mapperForward(
       SuperRowComputedBridged.class,
       SuperRowGenericSub.class,
       compute(SuperRowGenericBase<String>::getName, new SuperRowNameSupplier())
-    ).forward(new SuperRowComputedBridged(7));
+    ).map(new SuperRowComputedBridged(7));
     final var generated = SuperRowComputedBridgedToSuperRowGenericSubBridge.BRIDGE.read(new SuperRowComputedBridged(7));
     assertSame(generated.getClass(), runtime.getClass());
     assertEquals(generated.getName(), runtime.getName());
@@ -273,11 +195,11 @@ class SuperclassTargetRowTest {
   @Test
   @DisplayName("when(constant) through a concrete base's getter keeps the subclass")
   void conditionalConstantThroughAConcreteBase() {
-    final var result = Telescope.mapper(
+    final var result = Telescope.mapperForward(
       SuperRowSource.class,
       SuperRowConcreteSub.class,
       when((final SuperRowSource s) -> s.n() > 0, constant(SuperRowConcreteBase::getName, "fixed"))
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowConcreteSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -312,11 +234,11 @@ class SuperclassTargetRowTest {
   @Test
   @DisplayName("when(compute) through an abstract base's getter writes on the subclass")
   void conditionalComputeThroughAnAbstractBase() {
-    final var result = Telescope.mapper(
+    final var result = Telescope.mapperForward(
       SuperRowSource.class,
       SuperRowAbstractSub.class,
       when((final SuperRowSource s) -> s.n() > 0, compute(SuperRowAbstractBase::getName, () -> "made"))
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("made", result.getName());
     assertEquals(7, result.getN());
@@ -325,11 +247,11 @@ class SuperclassTargetRowTest {
   @Test
   @DisplayName("constant through an interface's record-style accessor writes on the record target")
   void constantThroughAnInterfaceOnARecordTarget() {
-    final var result = Telescope.mapper(
+    final var result = Telescope.mapperForward(
       SuperRowSource.class,
       SuperRowNamedRecord.class,
       constant(SuperRowNamed::name, "fixed")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertEquals(new SuperRowNamedRecord(7, "fixed"), result);
   }
 
@@ -349,11 +271,11 @@ class SuperclassTargetRowTest {
     "constant through an interface's isX record-style accessor writes the record component of that exact name"
   )
   void constantThroughAnInterfaceIsAccessorOnARecordTarget() {
-    final var result = Telescope.mapper(
+    final var result = Telescope.mapperForward(
       SuperRowSource.class,
       SuperRowOpenRecord.class,
       constant(SuperRowOpen::isOpen, "yes")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertEquals(new SuperRowOpenRecord(7, "yes"), result);
   }
 
@@ -373,11 +295,11 @@ class SuperclassTargetRowTest {
   @Test
   @DisplayName("constant through an interface converts as the generated bridge's constant row does")
   void interfaceConstantMatchesTheGeneratedBridge() {
-    final var runtime = Telescope.mapper(
+    final var runtime = Telescope.mapperForward(
       SuperRowNamedBridged.class,
       SuperRowNamedRecord.class,
       constant(SuperRowNamed::name, "fixed")
-    ).forward(new SuperRowNamedBridged(7));
+    ).map(new SuperRowNamedBridged(7));
     assertEquals(SuperRowNamedBridgedToSuperRowNamedRecordBridge.BRIDGE.read(new SuperRowNamedBridged(7)), runtime);
   }
 

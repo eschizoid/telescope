@@ -43,7 +43,7 @@ class MappingWhenTest {
     @DisplayName("predicate true → inner TelescopeTo applies; predicate false → the object on the path stays null")
     void predicateGatesTelescopeTo() {
       final var emailTelescope = Telescope.of(Dst.class).field(Dst::wrapped).field(Wrapper::value);
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Src.class,
         Dst.class,
         to(Src::name, Dst::name),
@@ -51,33 +51,16 @@ class MappingWhenTest {
       );
 
       // predicate true → email written deep into wrapped.value
-      assertEquals(new Dst("Alice", new Wrapper("alice@ex.com")), mapper.forward(new Src("Alice", "alice@ex.com")));
+      assertEquals(new Dst("Alice", new Wrapper("alice@ex.com")), mapper.map(new Src("Alice", "alice@ex.com")));
 
       // predicate false (null email) → row skipped, and nothing builds the object on its path
-      final var skipped = mapper.forward(new Src("Bob", null));
+      final var skipped = mapper.map(new Src("Bob", null));
       assertEquals("Bob", skipped.name());
       assertNull(skipped.wrapped(), "skipped row → nothing written through the path");
 
       // predicate false (blank email) → same skip path
-      final var blankSkipped = mapper.forward(new Src("Carol", "   "));
+      final var blankSkipped = mapper.map(new Src("Carol", "   "));
       assertNull(blankSkipped.wrapped());
-    }
-
-    @Test
-    @DisplayName("backward direction unconditionally skips the conditional row")
-    void backwardSkipsRow() {
-      final var emailTelescope = Telescope.of(Dst.class).field(Dst::wrapped).field(Wrapper::value);
-      final var mapper = Telescope.mapper(
-        Src.class,
-        Dst.class,
-        to(Src::name, Dst::name),
-        when(s -> s.email() != null, to(Src::email, emailTelescope))
-      );
-
-      // Backward: the email slot on the rebuilt Src stays at type default (null) — Conditional
-      // doesn't contribute to the source rebuild, matching Constant/Compute retraction semantics.
-      final var dst = new Dst("Alice", new Wrapper("alice@ex.com"));
-      assertEquals(new Src("Alice", null), mapper.backward(dst));
     }
   }
 
@@ -199,7 +182,7 @@ class MappingWhenTest {
       // throwing — the Kind.BROADCAST shape is exercised separately in GatedNestedToNested.
       final var srcItems = Telescope.of(Cart.class).each(Cart::items);
       final var tgtItems = Telescope.of(CartDto.class).each(CartDto::items);
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Cart.class,
         CartDto.class,
         to(Cart::active, CartDto::active),
@@ -208,12 +191,12 @@ class MappingWhenTest {
 
       assertEquals(
         new CartDto(true, List.of("a", "b", "c")),
-        mapper.forward(new Cart(true, List.of("a", "b", "c"))),
+        mapper.map(new Cart(true, List.of("a", "b", "c"))),
         "active → zip applies on top of auto-copy"
       );
       assertEquals(
         new CartDto(false, List.of("x", "y", "z")),
-        mapper.forward(new Cart(false, List.of("x", "y", "z"))),
+        mapper.map(new Cart(false, List.of("x", "y", "z"))),
         "inactive → zip skipped, auto-copy stands"
       );
     }
@@ -234,7 +217,7 @@ class MappingWhenTest {
     void composeAnd() {
       final var scoreTel = Telescope.of(Dst.class).field(Dst::scoreWrap).field(Wrapper::value);
       final java.util.function.Predicate<Src> positiveScore = s -> s.score() != null && s.score() > 0;
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Src.class,
         Dst.class,
         to(Src::name, Dst::name),
@@ -242,93 +225,11 @@ class MappingWhenTest {
       );
 
       // both true → score lands in scoreWrap.value
-      assertEquals(42, mapper.forward(new Src("Alice", 42)).scoreWrap().value(), "both true → applies");
+      assertEquals(42, mapper.map(new Src("Alice", 42)).scoreWrap().value(), "both true → applies");
       // score == -1 → first predicate fails → row skipped → nothing builds the object on its path
-      assertNull(mapper.forward(new Src("Bob", -1)).scoreWrap(), "score not > 0 → skipped");
+      assertNull(mapper.map(new Src("Bob", -1)).scoreWrap(), "score not > 0 → skipped");
       // name null → second predicate fails → row skipped → nothing builds the object on its path
-      assertNull(mapper.forward(new Src(null, 42)).scoreWrap(), "name null → skipped");
-    }
-  }
-
-  @Nested
-  @DisplayName("Backward direction — Conditional rows skip unconditionally across all inner shapes")
-  class BackwardSkipsAllShapes {
-
-    record Src(String name, String email, String region) {}
-
-    record Wrapper(String value) {}
-
-    record Dst(String name, Wrapper emailWrap, String region) {}
-
-    @Test
-    @DisplayName("backward skips conditional FromTelescopeTo — source field stays at rebuild default")
-    void backwardSkipsFromTelescopeTo() {
-      final var emailDeep = Telescope.of(Src.class).field(Src::email);
-      final var mapper = Telescope.mapper(
-        Src.class,
-        Dst.class,
-        to(Src::name, Dst::name),
-        to(Src::region, Dst::region),
-        constant(Dst::emailWrap, new Wrapper(null)),
-        when(s -> s.email() != null, to(emailDeep, Dst::region))
-      );
-
-      // Forward: Src.region overrides Dst.region (last write wins on target field 'region').
-      // Predicate evaluated against the Src — we don't care about exact forward here, only that
-      // backward direction skips the Conditional row entirely.
-      final var dst = new Dst("Alice", new Wrapper("ignored"), "rebuiltRegion");
-      final var s = mapper.backward(dst);
-      // 'region' on source rebuilt via plain to(Src::region, Dst::region) — the Conditional from
-      // emailDeep → Dst::region contributes NOTHING to the source rebuild because Conditional is
-      // forward-only.
-      assertEquals("rebuiltRegion", s.region(), "non-conditional row wins source rebuild");
-    }
-
-    @Test
-    @DisplayName("backward skips conditional Compute — supplier NOT invoked on backward")
-    void backwardSkipsCompute() {
-      record SimpleSrc(String id) {}
-      record SimpleDst(String id, String stamped) {}
-
-      final var calls = new AtomicInteger();
-      final java.util.function.Predicate<SimpleSrc> always = s -> true;
-      final var mapper = Telescope.mapper(
-        SimpleSrc.class,
-        SimpleDst.class,
-        to(SimpleSrc::id, SimpleDst::id),
-        when(
-          always,
-          compute(SimpleDst::stamped, () -> {
-            calls.incrementAndGet();
-            return "fresh";
-          })
-        )
-      );
-
-      mapper.backward(new SimpleDst("a", "ignored"));
-      assertEquals(0, calls.get(), "supplier MUST NOT fire on backward — Conditional is forward-only");
-    }
-
-    @Test
-    @DisplayName("backward skips conditional zip — no cardinality enforcement on backward")
-    void backwardSkipsZip() {
-      record Cart(boolean active, List<String> items) {}
-      record CartDto(boolean active, List<String> items) {}
-
-      final var srcItems = Telescope.of(Cart.class).each(Cart::items);
-      final var tgtItems = Telescope.of(CartDto.class).each(CartDto::items);
-      final var mapper = Telescope.mapper(
-        Cart.class,
-        CartDto.class,
-        to(Cart::active, CartDto::active),
-        when(Cart::active, zip(srcItems, tgtItems))
-      );
-
-      // Backward direction skips the zip row entirely — no cardinality check fires, even when the
-      // forward path would have rejected the call. Auto-recursion rebuilds Cart.items from
-      // CartDto.items by same-name match.
-      final var c = mapper.backward(new CartDto(true, List.of("x", "y")));
-      assertEquals(new Cart(true, List.of("x", "y")), c);
+      assertNull(mapper.map(new Src(null, 42)).scoreWrap(), "name null → skipped");
     }
   }
 
@@ -344,13 +245,17 @@ class MappingWhenTest {
     @DisplayName("Conditional row on a recursive pair is gated at every level by that level's source")
     void conditionalAtRootOnly() {
       final java.util.function.Predicate<Node> isRoot = n -> n.value().equals("root");
-      final var mapper = Telescope.mapper(Node.class, NodeDto.class, when(isRoot, constant(NodeDto::flag, "ROOT")));
+      final var mapper = Telescope.mapperForward(
+        Node.class,
+        NodeDto.class,
+        when(isRoot, constant(NodeDto::flag, "ROOT"))
+      );
 
       final var leaf = new Node("leaf", null);
       final var mid = new Node("mid", leaf);
       final var root = new Node("root", mid);
 
-      final var dto = mapper.forward(root);
+      final var dto = mapper.map(root);
 
       // Top-level: predicate accepts root → flag stamped
       assertEquals("ROOT", dto.flag());
@@ -377,14 +282,14 @@ class MappingWhenTest {
     void decoratedExceptionNamesInnerAndField() {
       final java.util.function.Predicate<Src> brokenPredicate = s -> !s.name().isEmpty();
       // ^ throws NPE when name is null; the row's inner is Constant whose targetField is "stamped".
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Src.class,
         Dst.class,
         to(Src::name, Dst::name),
         when(brokenPredicate, constant(Dst::stamped, "X"))
       );
 
-      final var ex = assertThrows(IllegalStateException.class, () -> mapper.forward(new Src(null)));
+      final var ex = assertThrows(IllegalStateException.class, () -> mapper.map(new Src(null)));
       final var msg = ex.getMessage();
       assertTrue(msg.contains("Mapping.when"), "message names the construct");
       assertTrue(msg.contains("Constant"), "message names the inner kind");

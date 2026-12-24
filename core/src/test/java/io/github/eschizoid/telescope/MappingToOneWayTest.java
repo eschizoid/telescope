@@ -3,8 +3,6 @@ package io.github.eschizoid.telescope;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
 import org.junit.jupiter.api.DisplayName;
@@ -12,34 +10,14 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins {@code Mapping.toOneWay(src, tgt, fn)} — the forward-only row that produces a {@code
- * ForwardOnlyTransformTo} sealed permit. {@code Telescope.mapper(...)} REJECTS the row at the
- * factory boundary (compile-time-typed forward-only contract: the partial-Iso shape would silently
- * corrupt {@code TwoWayMapper.backward} / {@code TwoWayMapper.patch}). Callers must use {@code
- * Telescope.mapperForward(...)} to consume {@code toOneWay(...)} rows.
+ * Pins {@code Mapping.toOneWay(src, tgt, fn)}, the row that converts a property with one function,
+ * producing a {@code ForwardOnlyTransformTo} sealed permit.
  */
 class MappingToOneWayTest {
 
   record Entity(Instant createdAt, String label) {}
 
   record Dto(String createdAtIso, String label) {}
-
-  @Nested
-  @DisplayName("Telescope.mapper(...) — REJECTS toOneWay(...) rows at factory boundary")
-  class Rejection {
-
-    @Test
-    @DisplayName("calling Telescope.mapper with a Mapping.toOneWay row throws IAE naming the field + escape hatch")
-    void mapperRejectsToOneWay() {
-      final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Entity.class, Dto.class, toOneWay(Entity::createdAt, Dto::createdAtIso, Instant::toString))
-      );
-      assertTrue(ex.getMessage().contains("Telescope.mapper"));
-      assertTrue(ex.getMessage().contains("Mapping.toOneWay"));
-      assertTrue(ex.getMessage().contains("createdAtIso"), ex::getMessage);
-      assertTrue(ex.getMessage().contains("mapperForward"));
-    }
-  }
 
   @Nested
   @DisplayName("Telescope.mapperForward(...) — accepts toOneWay(...) rows")

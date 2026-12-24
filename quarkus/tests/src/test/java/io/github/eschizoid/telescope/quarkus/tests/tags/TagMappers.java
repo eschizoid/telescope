@@ -1,16 +1,11 @@
 package io.github.eschizoid.telescope.quarkus.tests.tags;
 
-import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.Telescope.mapperForward;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
-/**
- * TwoWayMapper fields whose rows call no service, which the extension registers as their own
- * values.
- */
+/** Mapper fields whose rows call no service, which the extension registers as their own values. */
 public final class TagMappers {
 
   private TagMappers() {}
@@ -19,7 +14,7 @@ public final class TagMappers {
   public static final Mapper<Tag, TagView> TAG = mapperForward(Tag.class, TagView.class);
 
   @Bridge
-  public static final TwoWayMapper<TagView, TagCode> CODE = mapper(TagView.class, TagCode.class);
+  public static final Mapper<TagView, TagCode> CODE = mapperForward(TagView.class, TagCode.class);
 
   @Bridge
   public static final Mapper<TagCode, Tag> IDLE = mapperForward(TagCode.class, Tag.class);

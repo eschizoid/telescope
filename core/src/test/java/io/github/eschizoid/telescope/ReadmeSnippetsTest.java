@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -104,9 +104,9 @@ class ReadmeSnippetsTest {
     record CompanyDto(String name, List<UserDto> users) {}
 
     @Test
-    @DisplayName("renames apply recursively; the same row list runs backward")
+    @DisplayName("renames apply recursively")
     void mapperForwardAndBackward() {
-      final TwoWayMapper<Company, CompanyDto> dtoMapper = Telescope.mapper(
+      final Mapper<Company, CompanyDto> dtoMapper = Telescope.mapperForward(
         Company.class,
         CompanyDto.class,
         to(User::name, UserDto::fullName),
@@ -116,12 +116,9 @@ class ReadmeSnippetsTest {
 
       final var company = new Company("acme", List.of(new User("Ann", 30, "ann@acme.io", new Address("nyc", "10001"))));
 
-      final var dto = dtoMapper.forward(company);
+      final var dto = dtoMapper.map(company);
       assertEquals("Ann", dto.users().get(0).fullName());
       assertEquals("nyc", dto.users().get(0).address().town());
-
-      final var restored = dtoMapper.backward(dto);
-      assertEquals(company, restored);
 
       assertNotNull(dtoMapper.explain());
     }
@@ -133,7 +130,7 @@ class ReadmeSnippetsTest {
     @Test
     @DisplayName("constant stamps once, compute stamps per call; both forward-only")
     void constantAndCompute() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Order.class,
         OrderDto.class,
         to(Order::id, OrderDto::id),
@@ -141,12 +138,9 @@ class ReadmeSnippetsTest {
         compute(OrderDto::createdAt, Instant::now)
       );
 
-      final var dto = mapper.forward(new Order("o-1"));
+      final var dto = mapper.map(new Order("o-1"));
       assertEquals("production", dto.tenant());
       assertNotNull(dto.createdAt());
-
-      final var back = mapper.backward(dto); // forward-only slots leave the source rebuild
-      assertEquals("o-1", back.id());
     }
   }
 

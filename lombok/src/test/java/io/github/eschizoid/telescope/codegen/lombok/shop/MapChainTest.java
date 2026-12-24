@@ -157,13 +157,8 @@ class MapChainTest {
   }
 
   @Test
-  @DisplayName("an old two-way @Bridge field reaching a pair a chain reaches converts back through its own bridge")
-  void oldBridgeBesideAChainConvertsBack() {
-    final var view = new TagView();
-    view.setCode("fragile");
-    final var held = new TagHolderView();
-    held.setTag(view);
-    assertEquals("fragile", TagMappers.LEGACY.backward(held).getTag().getCode());
+  @DisplayName("a @Bridge field reaching a pair a chain reaches runs its own generated bridge")
+  void aBridgeFieldBesideAChainRunsItsBridge() {
     assertEquals(OpticNode.Runs.GENERATED, TagMappers.LEGACY.explain().declared().orElseThrow().runs());
     final var tag = new Tag();
     tag.setCode("fragile");

@@ -1,7 +1,5 @@
 package io.github.eschizoid.telescope.demo.spring.substrate;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.SETTERS;
-import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.Telescope;
@@ -9,16 +7,12 @@ import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.MetadataHolderProbe;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
-import org.hibernate.collection.spi.PersistentBag;
-import org.hibernate.collection.spi.PersistentMap;
-import org.hibernate.collection.spi.PersistentSet;
 import org.hibernate.proxy.HibernateProxy;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -83,75 +77,6 @@ class HibernateSubstrateTest {
       assertThat(MetadataHolderProbe.probeFor(proxy.getClass())).as("no holder for the proxy subclass").isEmpty();
       return null;
     });
-  }
-
-  @Test
-  @DisplayName("backward over a loaded PersistentSet and PersistentMap gives the values they hold")
-  void backwardOverPersistentCollections() {
-    final var id = saveShopper();
-    final var mapper = Telescope.mapper(ShopperRecord.class, Shopper.class, writeBeans(SETTERS));
-    final var record = inSession(session -> {
-      final var loaded = session.find(Shopper.class, id);
-      assertThat(loaded.getTags()).isInstanceOf(PersistentSet.class);
-      assertThat(loaded.getPreferences()).isInstanceOf(PersistentMap.class);
-      return mapper.backward(loaded);
-    });
-    assertThat(record.tags()).containsExactlyInAnyOrder("vip", "newsletter");
-    assertThat(record.preferences()).containsExactlyInAnyOrderEntriesOf(Map.of("size", "M", "colour", "teal"));
-    assertThat(record.tags()).isNotInstanceOf(PersistentSet.class);
-  }
-
-  @Test
-  @DisplayName("an empty PersistentSet and PersistentMap read back as empty, not null")
-  void emptyPersistentCollectionsReadBackEmpty() {
-    final var id = inSession(session -> {
-      final var shopper = new Shopper();
-      shopper.setName("Bea");
-      session.persist(shopper);
-      return shopper.getId();
-    });
-    final var mapper = Telescope.mapper(ShopperRecord.class, Shopper.class, writeBeans(SETTERS));
-    final var record = inSession(session -> mapper.backward(session.find(Shopper.class, id)));
-    assertThat(record.tags()).isEmpty();
-    assertThat(record.preferences()).isEmpty();
-  }
-
-  @Test
-  @DisplayName("a value cycle across a PersistentBag back-edge is cut, and the cut manager lifts to Optional.empty()")
-  void aValueCycleAcrossAPersistentBagIsCut() {
-    final var aliceId = inSession(session -> {
-      final var alice = new Employee("Alice");
-      session.persist(alice);
-      final var bob = new Employee("Bob");
-      bob.setManager(alice);
-      session.persist(bob);
-      final var carol = new Employee("Carol");
-      carol.setManager(bob);
-      session.persist(carol);
-      return alice.getId();
-    });
-    final var mapper = Telescope.mapper(EmployeeRecord.class, Employee.class, writeBeans(SETTERS));
-    final var alice = inSession(session -> {
-      session.clear();
-      final var loaded = session.find(Employee.class, aliceId);
-      // Hibernate links both directions: alice's reports hold bob, whose manager is alice,
-      // so the
-      // graph it hands over is a cycle of values.
-      final var bob = loaded.getReports().get(0);
-      assertThat(loaded.getReports()).isInstanceOf(PersistentBag.class);
-      assertThat(bob.getManager()).isSameAs(loaded);
-      assertThat(bob.getReports()).hasSize(1);
-      return mapper.backward(loaded);
-    });
-    assertThat(alice.name()).isEqualTo("Alice");
-    assertThat(alice.manager()).isEmpty();
-    final var bob = alice.reports().get(0);
-    assertThat(bob.name()).isEqualTo("Bob");
-    assertThat(bob.manager()).as("the back-edge to alice is cut").isEqualTo(Optional.empty());
-    final var carol = bob.reports().get(0);
-    assertThat(carol.name()).isEqualTo("Carol");
-    assertThat(carol.manager()).as("the back-edge to bob is cut").isEqualTo(Optional.empty());
-    assertThat(carol.reports()).isEmpty();
   }
 
   @Test

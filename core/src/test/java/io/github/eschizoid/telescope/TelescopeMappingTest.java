@@ -41,28 +41,15 @@ class TelescopeMappingTest {
     @Test
     @DisplayName("forward overlays the source value at the target's nested leaf")
     void forwardOverlaysLeaf() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         A.class,
         B.class,
         to(A::label, Telescope.of(B.class).field(B::inner).field(Inner::code))
       );
 
-      final var out = mapper.forward(new A("LABEL-A", new Inner("ignored")));
+      final var out = mapper.map(new A("LABEL-A", new Inner("ignored")));
       assertEquals("LABEL-A", out.label()); // auto-mapped
       assertEquals("LABEL-A", out.inner().code()); // telescope overlay
-    }
-
-    @Test
-    @DisplayName("backward reads the nested target leaf and rebuilds the source")
-    void backwardReadsNestedLeaf() {
-      final var mapper = Telescope.mapper(
-        A.class,
-        B.class,
-        to(A::label, Telescope.of(B.class).field(B::inner).field(Inner::code))
-      );
-
-      final var back = mapper.backward(new B("OUTER", new Inner("FROM-NESTED")));
-      assertEquals("FROM-NESTED", back.label()); // telescope read wins on backward
     }
 
     @Test
@@ -107,9 +94,9 @@ class TelescopeMappingTest {
         .field(B::inner, (s, v) -> new B(s.label(), v))
         .field(Inner::code, (s, v) -> new Inner(v));
 
-      final var mapper = Telescope.mapper(A.class, B.class, to(A::label, codegenStyleTgt));
+      final var mapper = Telescope.mapperForward(A.class, B.class, to(A::label, codegenStyleTgt));
 
-      final var out = mapper.forward(new A("LABEL", new Inner("ignored")));
+      final var out = mapper.map(new A("LABEL", new Inner("ignored")));
       assertEquals("LABEL", out.label()); // auto-mapped
       assertEquals("LABEL", out.inner().code()); // codegen-style telescope overlay
     }
@@ -121,9 +108,9 @@ class TelescopeMappingTest {
         .field(A::inner, (s, v) -> new A(s.label(), v))
         .field(Inner::code, (s, v) -> new Inner(v));
 
-      final var mapper = Telescope.mapper(A.class, B.class, to(codegenStyleSrc, B::label));
+      final var mapper = Telescope.mapperForward(A.class, B.class, to(codegenStyleSrc, B::label));
 
-      final var out = mapper.forward(new A("ignored", new Inner("FROM-NESTED")));
+      final var out = mapper.map(new A("ignored", new Inner("FROM-NESTED")));
       assertEquals("FROM-NESTED", out.label());
     }
 
@@ -142,13 +129,13 @@ class TelescopeMappingTest {
       // (Src::displayCity).
       record Src(String name, int age, Address address, String displayCity) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Src.class,
         Person.class,
         to(Src::displayCity, PersonTelescope.of().address().city())
       );
 
-      final var out = mapper.forward(new Src("Alice", 30, new Address("ignored", "11201"), "Brooklyn"));
+      final var out = mapper.map(new Src("Alice", 30, new Address("ignored", "11201"), "Brooklyn"));
       assertEquals("Brooklyn", out.address().city()); // telescope overlay
       assertEquals("11201", out.address().zip()); // auto-mapped from Src::address.zip
       assertEquals("Alice", out.name());
@@ -165,9 +152,9 @@ class TelescopeMappingTest {
       final var srcCityPath = PersonTelescope.of().address().city();
       final var tgtCityPath = PersonTelescope.of().address().city();
 
-      final var mapper = Telescope.mapper(Person.class, Person.class, to(srcCityPath, tgtCityPath));
+      final var mapper = Telescope.mapperForward(Person.class, Person.class, to(srcCityPath, tgtCityPath));
 
-      final var out = mapper.forward(new Person("Alice", 30, new Address("Brooklyn", "11201")));
+      final var out = mapper.map(new Person("Alice", 30, new Address("Brooklyn", "11201")));
       assertEquals("Brooklyn", out.address().city());
       assertEquals("11201", out.address().zip());
       assertEquals("Alice", out.name());
@@ -181,13 +168,13 @@ class TelescopeMappingTest {
     @Test
     @DisplayName("forward reads at the nested source path and writes to the flat target accessor")
     void forwardReadsNestedSrc() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         A.class,
         B.class,
         to(Telescope.of(A.class).field(A::inner).field(Inner::code), B::label)
       );
 
-      final var out = mapper.forward(new A("ignored", new Inner("FROM-NESTED")));
+      final var out = mapper.map(new A("ignored", new Inner("FROM-NESTED")));
       assertEquals("FROM-NESTED", out.label()); // telescope read wins
       assertEquals("FROM-NESTED", out.inner().code()); // auto-mapped from A::inner.code
     }
@@ -200,7 +187,7 @@ class TelescopeMappingTest {
     @Test
     @DisplayName("single-focus on both sides: read at src telescope, write at tgt telescope")
     void singleFocusBothSides() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         A.class,
         B.class,
         to(
@@ -209,7 +196,7 @@ class TelescopeMappingTest {
         )
       );
 
-      final var out = mapper.forward(new A("L", new Inner("NESTED-VAL")));
+      final var out = mapper.map(new A("L", new Inner("NESTED-VAL")));
       assertEquals("NESTED-VAL", out.inner().code());
     }
 
@@ -234,9 +221,9 @@ class TelescopeMappingTest {
       //   @Mapping(source = "second",                      target = "b")
       //   @Mapping(source = "second.l1.l2.leaf.value",     target = "a.l1.l2.leaf.value")
       //   @Mapping(source = "first.l1.l2.leaf.value",      target = "b.l1.l2.leaf.value")
-      final var deepMapper = Telescope.mapper(SrcDeep.class, TgtDeep.class);
+      final var deepMapper = Telescope.mapperForward(SrcDeep.class, TgtDeep.class);
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcTop.class,
         TgtTop.class,
         Mapping.via(SrcTop::first, TgtTop::a, deepMapper),
@@ -271,7 +258,7 @@ class TelescopeMappingTest {
         )
       );
 
-      final var out = mapper.forward(
+      final var out = mapper.map(
         new SrcTop(
           new SrcDeep(new L1(new L2(new Leaf("ORIG-FIRST")))),
           new SrcDeep(new L1(new L2(new Leaf("ORIG-SECOND"))))
@@ -298,13 +285,13 @@ class TelescopeMappingTest {
     @Test
     @DisplayName("forward writes the single source value to every focus of the target telescope")
     void broadcasts() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Cart.class,
         CartDto.class,
         to(Cart::tenant, Telescope.of(CartDto.class).each(CartDto::items).field(Item::name))
       );
 
-      final var out = mapper.forward(new Cart("acme", List.of(new Item("a"), new Item("b"), new Item("c"))));
+      final var out = mapper.map(new Cart("acme", List.of(new Item("a"), new Item("b"), new Item("c"))));
       assertEquals(List.of("acme", "acme", "acme"), out.items().stream().map(Item::name).toList());
     }
   }
@@ -319,7 +306,7 @@ class TelescopeMappingTest {
       record SrcWrap(String tenant, List<Item> items) {}
       record TgtWrap(String tenant, List<Item> items) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcWrap.class,
         TgtWrap.class,
         zip(
@@ -328,7 +315,7 @@ class TelescopeMappingTest {
         )
       );
 
-      final var out = mapper.forward(new SrcWrap("t", List.of(new Item("x"), new Item("y"), new Item("z"))));
+      final var out = mapper.map(new SrcWrap("t", List.of(new Item("x"), new Item("y"), new Item("z"))));
       assertEquals(List.of("x", "y", "z"), out.items().stream().map(Item::name).toList());
     }
 
@@ -341,7 +328,7 @@ class TelescopeMappingTest {
       record SrcWrap(String tenant, List<Item> items) {}
       record TgtWrap(String tenant, List<Item> items) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcWrap.class,
         TgtWrap.class,
         Mapping.to(
@@ -357,7 +344,7 @@ class TelescopeMappingTest {
       );
 
       final var ex = assertThrows(IllegalStateException.class, () ->
-        mapper.forward(new SrcWrap("t", List.of(new Item("x"), new Item("y"), new Item("z"))))
+        mapper.map(new SrcWrap("t", List.of(new Item("x"), new Item("y"), new Item("z"))))
       );
       assertTrue(ex.getMessage().contains("cardinality must match"));
     }

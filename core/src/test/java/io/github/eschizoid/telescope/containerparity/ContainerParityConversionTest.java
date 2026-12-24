@@ -68,7 +68,7 @@ class ContainerParityConversionTest {
   @Test
   @DisplayName("an abstract List declaration converts, into the family's default")
   void abstractListConverts() {
-    final var out = Telescope.mapper(AbsListSrc.class, AbsListDst.class).forward(
+    final var out = Telescope.mapperForward(AbsListSrc.class, AbsListDst.class).map(
       new AbsListSrc(new ArrayList<>(List.of(new A("x"), new A("y"))))
     );
 
@@ -83,7 +83,7 @@ class ContainerParityConversionTest {
     src.add(new A("x"));
     src.add(new A("y"));
 
-    final var out = Telescope.mapper(AbsSetSrc.class, AbsSetDst.class).forward(new AbsSetSrc(src));
+    final var out = Telescope.mapperForward(AbsSetSrc.class, AbsSetDst.class).map(new AbsSetSrc(src));
 
     assertEquals(List.of(new B("x"), new B("y")), List.copyOf(out.items()), "order survives the rebuild");
     assertInstanceOf(LinkedHashSet.class, out.items());
@@ -92,7 +92,7 @@ class ContainerParityConversionTest {
   @Test
   @DisplayName("an abstract Map declaration converts its values and keeps its keys")
   void abstractMapConverts() {
-    final var out = Telescope.mapper(AbsMapSrc.class, AbsMapDst.class).forward(new AbsMapSrc(oneEntry()));
+    final var out = Telescope.mapperForward(AbsMapSrc.class, AbsMapDst.class).map(new AbsMapSrc(oneEntry()));
 
     assertEquals(new B("x"), out.items().get("k"));
     assertInstanceOf(LinkedHashMap.class, out.items());
@@ -106,11 +106,11 @@ class ContainerParityConversionTest {
 
     assertEquals(
       List.of(new B("x")),
-      List.copyOf(Telescope.mapper(SeqSetSrc.class, SeqSetDst.class).forward(new SeqSetSrc(set)).items())
+      List.copyOf(Telescope.mapperForward(SeqSetSrc.class, SeqSetDst.class).map(new SeqSetSrc(set)).items())
     );
     assertEquals(
       new B("x"),
-      Telescope.mapper(SeqMapSrc.class, SeqMapDst.class).forward(new SeqMapSrc(oneEntry())).items().get("k")
+      Telescope.mapperForward(SeqMapSrc.class, SeqMapDst.class).map(new SeqMapSrc(oneEntry())).items().get("k")
     );
   }
 
@@ -140,7 +140,7 @@ class ContainerParityConversionTest {
     // broken, and swallowing that defers the same failure to every conversion — past the point
     // where both starters build their mappers and would have caught it.
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(ThrowSrc.class, ThrowDst.class)
+      Telescope.mapperForward(ThrowSrc.class, ThrowDst.class)
     );
 
     // A swallowed probe leaves the plan valid and throws nothing here, which is what assertThrows
@@ -177,7 +177,7 @@ class ContainerParityConversionTest {
     // This runs on both substrates: the `test` task on the one a JVM uses, `imageTest` on the one
     // an image uses. It is the assertion that gives that second task something to catch.
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(AbsElemsSrc.class, AbsElemsDst.class)
+      Telescope.mapperForward(AbsElemsSrc.class, AbsElemsDst.class)
     );
 
     assertTrue(
@@ -199,7 +199,7 @@ class ContainerParityConversionTest {
     final var src = new Hashtable<String, A>();
     src.put("k", new A("x"));
 
-    final var out = Telescope.mapper(HashtableSrc.class, HashtableDst.class).forward(new HashtableSrc(src));
+    final var out = Telescope.mapperForward(HashtableSrc.class, HashtableDst.class).map(new HashtableSrc(src));
 
     assertEquals(new B("x"), out.items().get("k"));
     assertInstanceOf(Hashtable.class, out.items(), "the declared class itself, not a stand-in");

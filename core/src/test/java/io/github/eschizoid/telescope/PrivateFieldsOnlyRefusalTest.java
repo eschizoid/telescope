@@ -83,10 +83,10 @@ class PrivateFieldsOnlyRefusalTest {
   }
 
   @Test
-  @DisplayName("Telescope.mapper refuses a target writable only through its private fields")
+  @DisplayName("Telescope.mapperForward refuses a target writable only through its private fields")
   void mapperRefuses() {
     final var ex = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(Named.class, FieldsOnly.class).forward(new Named("alice"))
+      Telescope.mapperForward(Named.class, FieldsOnly.class).map(new Named("alice"))
     );
     assertNamesClassAndFix(ex);
   }

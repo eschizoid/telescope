@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import static io.github.eschizoid.telescope.Telescope.edits;
-import static io.github.eschizoid.telescope.Telescope.mapper;
+import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -88,7 +88,7 @@ class RefusedValuePathTest {
 
   static final EditMapper<Shipment, Stored> SHIPMENT = edits(Shipment.class, Stored.class);
 
-  static final TwoWayMapper<Sent, Kept> PLAIN = mapper(
+  static final Mapper<Sent, Kept> PLAIN = mapperForward(
     Sent.class,
     Kept.class,
     compute(Kept::weight, RefusedValuePathTest::weigh)
@@ -132,7 +132,7 @@ class RefusedValuePathTest {
   @Test
   @DisplayName("a mapper that is not an edit mapper adds no level to what the row names")
   void aPlainMapperAddsNone() {
-    final var refused = assertThrows(RefusedValueException.class, () -> PLAIN.forward(new Sent("X5")));
+    final var refused = assertThrows(RefusedValueException.class, () -> PLAIN.map(new Sent("X5")));
     assertEquals("code", refused.getField());
     assertNull(new RefusedValueException("whole").getField());
   }

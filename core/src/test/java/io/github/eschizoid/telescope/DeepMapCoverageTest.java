@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope;
 
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
-import static io.github.eschizoid.telescope.mapping.Mapping.zip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -9,7 +8,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.mapping.Mapping;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -29,40 +27,6 @@ import org.junit.jupiter.api.Test;
 class DeepMapCoverageTest {
 
   @Nested
-  @DisplayName("D1 — zip(...) backward cardinality mismatch")
-  class ZipBackwardCardinality {
-
-    record Cart(List<String> items) {}
-
-    record CartDto(List<String> lines) {}
-
-    @Test
-    @DisplayName("zip backward throws naming both counts when target focuses != source focuses")
-    void backwardCardinalityMismatch() {
-      final var mapper = Telescope.mapper(
-        Cart.class,
-        CartDto.class,
-        zip(Telescope.of(Cart.class).each(Cart::items), Telescope.of(CartDto.class).each(CartDto::lines))
-      );
-      // Backward direction: target dto with 3 lines decoded against a source rebuilt with N
-      // items — the zip-backward path enforces cardinality (line 609 in DeepMap.java) since the
-      // positional copy can't reconcile unequal lengths. Direct mapper.backward(dto) drives
-      // applyBackward, which is where the guard lives.
-      final var dto = new CartDto(List.of("x", "y", "z"));
-      final var ex = assertThrows(IllegalStateException.class, () -> mapper.backward(dto));
-      final var msg = ex.getMessage();
-      assertTrue(msg.toLowerCase().contains("cardinality"));
-      // D1-tighten²: word-bounded regex so the "0" assertion can't accidentally match incidental
-      // characters in a future diagnostic. Both counts must appear as standalone tokens, in some
-      // order — the relationship between them is the load-bearing semantic, not the order.
-      assertTrue(
-        msg.matches("(?s).*\\b3\\b.*\\b0\\b.*") || msg.matches("(?s).*\\b0\\b.*\\b3\\b.*"),
-        () -> "cardinality message must mention both 3 and 0 as word-bounded tokens, was: " + msg
-      );
-    }
-  }
-
-  @Nested
   @DisplayName("D2 — autoIso Map key-type mismatch")
   class AutoIsoMapKeyMismatch {
 
@@ -73,7 +37,9 @@ class DeepMapCoverageTest {
     @Test
     @DisplayName("Map<String,X> ↔ Map<Long,X> rejected at build with key-type names in the diagnostic")
     void mapKeyMismatchRejected() {
-      final var ex = assertThrows(IllegalStateException.class, () -> Telescope.mapper(SrcMap.class, TgtMap.class));
+      final var ex = assertThrows(IllegalStateException.class, () ->
+        Telescope.mapperForward(SrcMap.class, TgtMap.class)
+      );
       assertTrue(ex.getMessage().toLowerCase().contains("key types"));
       assertTrue(ex.getMessage().contains("String"));
       assertTrue(ex.getMessage().contains("Long"));
@@ -99,29 +65,29 @@ class DeepMapCoverageTest {
     @Test
     @DisplayName("via auto-lifts the element mapper through Set<X> ↔ Set<Y>")
     void liftsThroughSet() {
-      final var elementMapper = Telescope.mapper(TagE.class, TagD.class);
-      final var mapper = Telescope.mapper(
+      final var elementMapper = Telescope.mapperForward(TagE.class, TagD.class);
+      final var mapper = Telescope.mapperForward(
         SetHolder.class,
         SetHolderDto.class,
         via(SetHolder::tags, SetHolderDto::tags, elementMapper)
       );
-      final var dto = mapper.forward(new SetHolder(Set.of(new TagE("a"), new TagE("b"))));
+      final var dto = mapper.map(new SetHolder(Set.of(new TagE("a"), new TagE("b"))));
       assertEquals(Set.of(new TagD("a"), new TagD("b")), dto.tags());
     }
 
     @Test
     @DisplayName("via auto-lifts the element mapper through Optional<X> ↔ Optional<Y>")
     void liftsThroughOptional() {
-      final var elementMapper = Telescope.mapper(TagE.class, TagD.class);
-      final var mapper = Telescope.mapper(
+      final var elementMapper = Telescope.mapperForward(TagE.class, TagD.class);
+      final var mapper = Telescope.mapperForward(
         OptHolder.class,
         OptHolderDto.class,
         via(OptHolder::tag, OptHolderDto::tag, elementMapper)
       );
-      final var dto = mapper.forward(new OptHolder(Optional.of(new TagE("present"))));
+      final var dto = mapper.map(new OptHolder(Optional.of(new TagE("present"))));
       assertEquals(Optional.of(new TagD("present")), dto.tag());
 
-      final var empty = mapper.forward(new OptHolder(Optional.empty()));
+      final var empty = mapper.map(new OptHolder(Optional.empty()));
       assertEquals(Optional.empty(), empty.tag());
     }
   }
@@ -141,9 +107,9 @@ class DeepMapCoverageTest {
     @Test
     @DisplayName("via through Map<K1, X> ↔ Map<K2, Y> rejected at build with key-type names")
     void viaMapKeyMismatchRejected() {
-      final var elementMapper = Telescope.mapper(UserEntity.class, UserDto.class);
+      final var elementMapper = Telescope.mapperForward(UserEntity.class, UserDto.class);
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           SrcMapHolder.class,
           TgtMapHolder.class,
           via(SrcMapHolder::byId, TgtMapHolder::byId, elementMapper)
@@ -206,13 +172,13 @@ class DeepMapCoverageTest {
       // Slim → BeanOuter via a telescope path through Outer::inner → Inner::value. BeanInner has
       // no same-name source field for "inner"; recursiveDefault must allocate it via no-arg ctor
       // so the telescope set() can write `value` onto it.
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Slim.class,
         BeanOuter.class,
         Mapping.to(Slim::value, Telescope.ofBean(BeanOuter.class).field(BeanOuter::getInner).field(BeanInner::getValue))
       );
 
-      final var out = mapper.forward(new Slim("hello"));
+      final var out = mapper.map(new Slim("hello"));
       assertNotNull(out.getInner(), "BeanInner must be allocated via no-arg ctor, not null");
       assertEquals("hello", out.getInner().getValue());
     }
@@ -227,29 +193,25 @@ class DeepMapCoverageTest {
     record HasNullable(String tag) {}
 
     @Test
-    @DisplayName("Optional<X> ↔ X auto-lifts both directions of liftOptionalToNullable")
+    @DisplayName("Optional<X> to X lifts through liftOptionalToNullable")
     void optionalToNullableRoundTrip() {
-      final var mapper = Telescope.mapper(HasOpt.class, HasNullable.class);
+      final var mapper = Telescope.mapperForward(HasOpt.class, HasNullable.class);
 
       // Optional.of("x") forward -> "x"
-      assertEquals("x", mapper.forward(new HasOpt(Optional.of("x"))).tag());
+      assertEquals("x", mapper.map(new HasOpt(Optional.of("x"))).tag());
       // Optional.empty() forward -> null
-      assertNull(mapper.forward(new HasOpt(Optional.empty())).tag());
+      assertNull(mapper.map(new HasOpt(Optional.empty())).tag());
       // "x" backward -> Optional.of("x")
-      assertEquals(Optional.of("x"), mapper.backward(new HasNullable("x")).tag());
       // null backward -> Optional.empty()
-      assertEquals(Optional.empty(), mapper.backward(new HasNullable(null)).tag());
     }
 
     @Test
     @DisplayName("X ↔ Optional<Y> — the reversed direction also routes through liftOptionalToNullable.reverse()")
     void nullableToOptionalReversedDirection() {
       // Inverse pair — exercises the second branch in autoIso (line 681 in DeepMap.java).
-      final var mapper = Telescope.mapper(HasNullable.class, HasOpt.class);
-      assertEquals(Optional.of("y"), mapper.forward(new HasNullable("y")).tag());
-      assertEquals(Optional.empty(), mapper.forward(new HasNullable(null)).tag());
-      assertEquals("y", mapper.backward(new HasOpt(Optional.of("y"))).tag());
-      assertNull(mapper.backward(new HasOpt(Optional.empty())).tag());
+      final var mapper = Telescope.mapperForward(HasNullable.class, HasOpt.class);
+      assertEquals(Optional.of("y"), mapper.map(new HasNullable("y")).tag());
+      assertEquals(Optional.empty(), mapper.map(new HasNullable(null)).tag());
     }
   }
 
@@ -269,7 +231,7 @@ class DeepMapCoverageTest {
     @Test
     @DisplayName("recursiveDefault fills long/byte/short/char/float zeros when intermediate AllPrims is allocated")
     void allPrimitiveDefaultsFire() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Slim.class,
         Outer.class,
         Mapping.to(Slim::tag, Telescope.of(Outer.class).field(Outer::prims).field(AllPrims::tag))
@@ -277,7 +239,7 @@ class DeepMapCoverageTest {
 
       // Slim has no fields matching long/byte/short/char/float; the AllPrims intermediate is
       // allocated by recursiveDefault → primitiveDefault for each primitive slot.
-      final var out = mapper.forward(new Slim("hello"));
+      final var out = mapper.map(new Slim("hello"));
       assertEquals("hello", out.prims().tag());
       assertEquals(0L, out.prims().l());
       assertEquals((byte) 0, out.prims().b());

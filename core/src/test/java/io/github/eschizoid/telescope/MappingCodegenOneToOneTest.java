@@ -85,14 +85,14 @@ class MappingCodegenOneToOneTest {
       // route the value through a wrapper Src for the engine to recurse over.
       record SrcZ(String city) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcZ.class,
         Address.class,
         to(SrcZ::city, Address::city),
         constant(Address::zip, "11201")
       );
 
-      final var out = mapper.forward(new SrcZ("Brooklyn"));
+      final var out = mapper.map(new SrcZ("Brooklyn"));
       assertEquals("Brooklyn", out.city());
       assertEquals("11201", out.zip()); // constant stamped
     }
@@ -102,14 +102,14 @@ class MappingCodegenOneToOneTest {
     void runtimeTelescope() {
       record SrcZ(String name, int age) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcZ.class,
         Person.class,
         to(SrcZ::name, Person::name),
         constant(Telescope.of(Person.class).field(Person::address).field(Address::zip), "11201")
       );
 
-      final var out = mapper.forward(new SrcZ("Alice", 30));
+      final var out = mapper.map(new SrcZ("Alice", 30));
       assertEquals("Alice", out.name());
       assertNotNull(out.address(), "intermediate allocated because the constant claims address as a write hop");
       assertEquals("11201", out.address().zip()); // constant stamped at nested target
@@ -120,14 +120,14 @@ class MappingCodegenOneToOneTest {
     void codegenNavigator() {
       record SrcZ(String name, int age) {}
 
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcZ.class,
         Person.class,
         to(SrcZ::name, Person::name),
         constant(PersonTelescope.of().address().zip(), "11201")
       );
 
-      final var out = mapper.forward(new SrcZ("Alice", 30));
+      final var out = mapper.map(new SrcZ("Alice", 30));
       assertEquals("Alice", out.name());
       assertNotNull(out.address(), "intermediate allocated via codegen navigator firstHopName");
       assertEquals("11201", out.address().zip());
@@ -144,15 +144,15 @@ class MappingCodegenOneToOneTest {
       record SrcZ(String city) {}
 
       final var counter = new int[] { 0 };
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcZ.class,
         Address.class,
         to(SrcZ::city, Address::city),
         compute(Address::zip, () -> String.format("%05d", ++counter[0]))
       );
 
-      final var t1 = mapper.forward(new SrcZ("Brooklyn"));
-      final var t2 = mapper.forward(new SrcZ("Queens"));
+      final var t1 = mapper.map(new SrcZ("Brooklyn"));
+      final var t2 = mapper.map(new SrcZ("Queens"));
       assertEquals("00001", t1.zip());
       assertEquals("00002", t2.zip()); // fresh per call
     }
@@ -163,7 +163,7 @@ class MappingCodegenOneToOneTest {
       record SrcZ(String name, int age) {}
 
       final var counter = new int[] { 0 };
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcZ.class,
         Person.class,
         to(SrcZ::name, Person::name),
@@ -172,8 +172,8 @@ class MappingCodegenOneToOneTest {
         )
       );
 
-      final var t1 = mapper.forward(new SrcZ("Alice", 30));
-      final var t2 = mapper.forward(new SrcZ("Bob", 31));
+      final var t1 = mapper.map(new SrcZ("Alice", 30));
+      final var t2 = mapper.map(new SrcZ("Bob", 31));
       assertEquals("00001", t1.address().zip());
       assertEquals("00002", t2.address().zip());
     }
@@ -184,15 +184,15 @@ class MappingCodegenOneToOneTest {
       record SrcZ(String name, int age) {}
 
       final var counter = new int[] { 0 };
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcZ.class,
         Person.class,
         to(SrcZ::name, Person::name),
         compute(PersonTelescope.of().address().zip(), () -> String.format("%05d", ++counter[0]))
       );
 
-      final var t1 = mapper.forward(new SrcZ("Alice", 30));
-      final var t2 = mapper.forward(new SrcZ("Bob", 31));
+      final var t1 = mapper.map(new SrcZ("Alice", 30));
+      final var t2 = mapper.map(new SrcZ("Bob", 31));
       assertEquals("00001", t1.address().zip());
       assertEquals("00002", t2.address().zip());
     }

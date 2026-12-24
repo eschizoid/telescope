@@ -75,7 +75,7 @@ class CopyRouteAllocatorTest {
     final var src = new Properties();
     src.setProperty("k", "v");
 
-    final var out = Telescope.mapper(PropsSrc.class, MyPropsDst.class).forward(new PropsSrc(src));
+    final var out = Telescope.mapperForward(PropsSrc.class, MyPropsDst.class).map(new PropsSrc(src));
 
     assertEquals("v", out.props().get("k"), "the entries come across");
     assertInstanceOf(MyProps.class, out.props(), "and land in the declared class");
@@ -89,7 +89,7 @@ class CopyRouteAllocatorTest {
     // so it travels straight through the fail-fast registries both starters build at startup --
     // they catch a refusal and report which mapper is unbuildable, and an Error is neither.
     final var thrown = assertThrows(RuntimeException.class, () ->
-      Telescope.mapper(ASrc.class, AbsDst.class).forward(new ASrc(oneElement()))
+      Telescope.mapperForward(ASrc.class, AbsDst.class).map(new ASrc(oneElement()))
     );
 
     assertTrue(
@@ -104,7 +104,7 @@ class CopyRouteAllocatorTest {
     // The control. Both rows above changed behaviour, so without a pair that was working before and
     // works after, a change that simply allocated something for every declared type would satisfy
     // them both.
-    final var out = Telescope.mapper(ASrc.class, BDst.class).forward(new ASrc(oneElement()));
+    final var out = Telescope.mapperForward(ASrc.class, BDst.class).map(new ASrc(oneElement()));
 
     assertEquals(List.of("x"), out.items());
     assertInstanceOf(RawB.class, out.items());

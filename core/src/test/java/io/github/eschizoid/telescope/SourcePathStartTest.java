@@ -4,7 +4,6 @@ import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.when;
 import static io.github.eschizoid.telescope.mapping.Mapping.zip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -47,7 +46,7 @@ class SourcePathStartTest {
   }
 
   private static String treeRefusal(final MapStep row) {
-    return refusal(() -> Telescope.mapper(Tree.class, TreeDto.class, row));
+    return refusal(() -> Telescope.mapperForward(Tree.class, TreeDto.class, row));
   }
 
   private static SourceRootBase base(final String label) {
@@ -169,16 +168,12 @@ class SourcePathStartTest {
     @Test
     @DisplayName("a path through a concrete base's getter maps back to the subclass with every property")
     void concreteBase() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SourceRootSub.class,
         SourceRootDto.class,
         to(Telescope.ofBean(SourceRootBase.class).field(SourceRootBase::getLabel), SourceRootDto::note)
       );
-      assertEquals(new SourceRootDto("lbl", 3), mapper.forward(new SourceRootSub("lbl", 3)));
-      final var back = mapper.backward(new SourceRootDto("nn", 4));
-      assertSame(SourceRootSub.class, back.getClass());
-      assertEquals("nn", back.getLabel());
-      assertEquals(4, back.getN());
+      assertEquals(new SourceRootDto("lbl", 3), mapper.map(new SourceRootSub("lbl", 3)));
     }
 
     @Test
@@ -187,35 +182,9 @@ class SourcePathStartTest {
       final var path = Telescope.ofBean(SourceRootAbstractBase.class).field(SourceRootAbstractBase::getLabel);
       final var note = Telescope.of(SourceRootDto.class).field(SourceRootDto::note);
       for (final var row : new MapStep[] { to(path, note), zip(path, note) }) {
-        final var mapper = Telescope.mapper(SourceRootAbstractSub.class, SourceRootDto.class, row);
-        assertEquals(new SourceRootDto("lbl", 3), mapper.forward(new SourceRootAbstractSub("lbl", 3)));
-        final var back = mapper.backward(new SourceRootDto("nn", 4));
-        assertSame(SourceRootAbstractSub.class, back.getClass());
-        assertEquals("nn", back.getLabel());
-        assertEquals(4, back.getN());
+        final var mapper = Telescope.mapperForward(SourceRootAbstractSub.class, SourceRootDto.class, row);
+        assertEquals(new SourceRootDto("lbl", 3), mapper.map(new SourceRootAbstractSub("lbl", 3)));
       }
-    }
-
-    @Test
-    @DisplayName(
-      "a getter and setter step on a superclass whose write builds the superclass fails by name on the way back"
-    )
-    void lensBuildingTheSuperclass() {
-      final var mapper = Telescope.mapper(
-        SourceRootSub.class,
-        SourceRootDto.class,
-        to(
-          Telescope.ofBean(SourceRootBase.class).field(SourceRootBase::getLabel, (SourceRootBase b, String v) ->
-            base(v)
-          ),
-          SourceRootDto::note
-        )
-      );
-      assertEquals(new SourceRootDto("lbl", 3), mapper.forward(new SourceRootSub("lbl", 3)));
-      assertEquals(
-        PairingMessages.sourcePathWroteOffSource("SourceRootSub", "SourceRootDto", "to", "SourceRootBase"),
-        failedCall(() -> mapper.backward(new SourceRootDto("nn", 4)))
-      );
     }
   }
 
@@ -395,41 +364,6 @@ class SourcePathStartTest {
   class LeadingSteps {
 
     @Test
-    @DisplayName("a filter before a superclass getter is kept, and the path maps back to the subclass")
-    void filterBeforeASuperclassGetter() {
-      final var mapper = Telescope.mapper(
-        SourceRootSub.class,
-        SourceRootDto.class,
-        to(
-          Telescope.ofBean(SourceRootBase.class)
-            .filter(b -> true)
-            .field(SourceRootBase::getLabel),
-          SourceRootDto::note
-        )
-      );
-      final var back = mapper.backward(new SourceRootDto("nn", 4));
-      assertSame(SourceRootSub.class, back.getClass());
-      assertEquals("nn", back.getLabel());
-      assertEquals(4, back.getN());
-    }
-
-    @Test
-    @DisplayName("a narrowing to a superclass before its getter is kept, and the path maps back to the subclass")
-    void narrowingToASuperclass() {
-      final var mapper = Telescope.mapper(
-        SourceRootSub.class,
-        SourceRootDto.class,
-        to(
-          Telescope.ofBean(SourceRootBase.class).as(SourceRootBase.class).field(SourceRootBase::getLabel),
-          SourceRootDto::note
-        )
-      );
-      final var back = mapper.backward(new SourceRootDto("nn", 4));
-      assertSame(SourceRootSub.class, back.getClass());
-      assertEquals("nn", back.getLabel());
-    }
-
-    @Test
     @DisplayName("a narrowing that always matches does not hide a later one that never does")
     void alwaysMatchingNarrowingBeforeAnUnrelatedOne() {
       assertEquals(
@@ -481,19 +415,13 @@ class SourcePathStartTest {
     @Test
     @DisplayName("the root value of a superclass path reads the source, and a write back must be a source")
     void rootValueOfASuperclass() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SourceRootSub.class,
         SourceRootWholeDto.class,
         to(Telescope.ofBean(SourceRootBase.class), SourceRootWholeDto::whole)
       );
       final var source = new SourceRootSub("lbl", 3);
-      assertSame(source, mapper.forward(source).whole());
-      final var back = new SourceRootSub("nn", 4);
-      assertSame(back, mapper.backward(new SourceRootWholeDto(back)));
-      assertEquals(
-        PairingMessages.sourcePathWroteOffSource("SourceRootSub", "SourceRootWholeDto", "to", "SourceRootBase"),
-        failedCall(() -> mapper.backward(new SourceRootWholeDto(base("b"))))
-      );
+      assertSame(source, mapper.map(source).whole());
     }
   }
 
@@ -504,7 +432,7 @@ class SourcePathStartTest {
     @Test
     @DisplayName("a getter and setter step on an unknown root reads the source and may write null back")
     void lambdaLensWritingNull() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SourceRootSub.class,
         SourceRootDto.class,
         to(
@@ -515,46 +443,7 @@ class SourcePathStartTest {
           SourceRootDto::note
         )
       );
-      assertEquals(new SourceRootDto("lbl", 3), mapper.forward(new SourceRootSub("lbl", 3)));
-      assertNull(mapper.backward(new SourceRootDto("nn", 4)));
-    }
-
-    @Test
-    @DisplayName(
-      "a getter and setter step on an unknown root whose write builds a superclass fails by name on the way back"
-    )
-    void lambdaLensBuildingTheSuperclass() {
-      final Telescope<Object, String> lens = UnknownRoots.<Object>unknown().field(
-        (Function<Object, String>) o -> ((SourceRootBase) o).getLabel(),
-        (o, v) -> base(v)
-      );
-      final var mapper = Telescope.mapper(SourceRootSub.class, SourceRootDto.class, to(lens, SourceRootDto::note));
-      assertEquals(
-        PairingMessages.sourcePathWroteOffSource("SourceRootSub", "SourceRootDto", "to", "SourceRootBase"),
-        failedCall(() -> mapper.backward(new SourceRootDto("nn", 4)))
-      );
-    }
-
-    @Test
-    @DisplayName(
-      "a superclass getter and setter step whose write updates the instance it is given maps back to that subclass"
-    )
-    void superclassLensUpdatingItsInstance() {
-      final var mapper = Telescope.mapper(
-        SourceRootSub.class,
-        SourceRootDto.class,
-        to(
-          Telescope.ofBean(SourceRootBase.class).field(SourceRootBase::getLabel, (SourceRootBase b, String v) -> {
-            b.setLabel(v);
-            return b;
-          }),
-          SourceRootDto::note
-        )
-      );
-      final var back = mapper.backward(new SourceRootDto("nn", 4));
-      assertSame(SourceRootSub.class, back.getClass());
-      assertEquals("nn", back.getLabel());
-      assertEquals(4, back.getN());
+      assertEquals(new SourceRootDto("lbl", 3), mapper.map(new SourceRootSub("lbl", 3)));
     }
   }
 

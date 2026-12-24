@@ -63,14 +63,14 @@ class PlaceholderIsolationTest {
   @Test
   @DisplayName("each conversion gets its own placeholder instance")
   void placeholdersAreNotSharedBetweenConversions() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Slim.class,
       Holder.class,
       Mapping.to(Slim::value, Telescope.ofBean(Holder.class).field(Holder::getLeaf).field(Leaf::getValue))
     );
 
-    final var first = mapper.forward(new Slim("first"));
-    final var second = mapper.forward(new Slim("second"));
+    final var first = mapper.map(new Slim("first"));
+    final var second = mapper.map(new Slim("second"));
 
     assertNotNull(first.getLeaf());
     assertNotNull(second.getLeaf());

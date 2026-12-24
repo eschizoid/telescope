@@ -7,7 +7,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.zip;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.List;
 
 /**
@@ -48,7 +48,7 @@ public final class PathFixtures {
 
     private Declared() {}
 
-    public static final TwoWayMapper<Src, Tgt> PATHS = Telescope.mapper(
+    public static final Mapper<Src, Tgt> PATHS = Telescope.mapperForward(
       Src.class,
       Tgt.class,
       to(path(Src::customer, Mid::name), path(Tgt::ship, Dock::label)),
@@ -62,7 +62,7 @@ public final class PathFixtures {
 
     private Zipped() {}
 
-    public static final TwoWayMapper<Src, Tgt> PATHS = Telescope.mapper(
+    public static final Mapper<Src, Tgt> PATHS = Telescope.mapperForward(
       Src.class,
       Tgt.class,
       zip(path(Src::customer, Mid::name), path(Tgt::ship, Dock::label)),

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
@@ -30,8 +29,8 @@ class RowArgumentReadTest {
 
   /** The runtime mapper for two generic classes, typed by the arguments its rows read them with. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static <A, B> TwoWayMapper<A, B> typedMapper(final Class source, final Class target, final MapStep... rows) {
-    return Telescope.mapper(source, target, rows);
+  private static <A, B> Mapper<A, B> typedMapper(final Class source, final Class target, final MapStep... rows) {
+    return Telescope.mapperForward(source, target, rows);
   }
 
   /** As {@link #typedMapper}, forward only. */
@@ -46,7 +45,7 @@ class RowArgumentReadTest {
     return (Box<String>) (Box<?>) new Box<>(value);
   }
 
-  private static TwoWayMapper<Box<String>, Out<String>> strings() {
+  private static Mapper<Box<String>, Out<String>> strings() {
     return typedMapper(
       Box.class,
       Out.class,
@@ -58,8 +57,7 @@ class RowArgumentReadTest {
   @DisplayName("a value of the class the row reads is converted in either direction")
   void aValueOfTheReadClassIsConverted() {
     final var mapper = strings();
-    assertEquals(new Out<>("a!"), mapper.forward(new Box<>("a")));
-    assertEquals(new Box<>("q?"), mapper.backward(new Out<>("q")));
+    assertEquals(new Out<>("a!"), mapper.map(new Box<>("a")));
   }
 
   @Test
@@ -67,17 +65,10 @@ class RowArgumentReadTest {
   @SuppressWarnings("unchecked")
   void aValueOfAnotherClassIsRefusedByName() {
     final var mapper = strings();
-    final var forward = assertThrows(ClassCastException.class, () -> mapper.forward(polluted(5)));
+    final var forward = assertThrows(ClassCastException.class, () -> mapper.map(polluted(5)));
     assertEquals(
       PairingMessages.argumentClassMismatch(Box.class.getTypeName(), "value", "java.lang.Integer", "java.lang.String"),
       forward.getMessage()
-    );
-    final var backward = assertThrows(ClassCastException.class, () ->
-      mapper.backward((Out<String>) (Out<?>) new Out<>(6))
-    );
-    assertEquals(
-      PairingMessages.argumentClassMismatch(Out.class.getTypeName(), "value", "java.lang.Integer", "java.lang.String"),
-      backward.getMessage()
     );
   }
 
@@ -85,15 +76,14 @@ class RowArgumentReadTest {
   @DisplayName("a row reading a bounded variable as a narrower class checks the side it narrows")
   @SuppressWarnings("unchecked")
   void aBoundedVariableIsCheckedAgainstTheNarrowerClass() {
-    final TwoWayMapper<Numbered<Integer>, Plain> mapper = typedMapper(
+    final Mapper<Numbered<Integer>, Plain> mapper = typedMapper(
       Numbered.class,
       Plain.class,
       Mapping.<Numbered<Integer>, Plain, Integer, Integer>to(Numbered::value, Plain::value, n -> n + 1, n -> n - 1)
     );
-    assertEquals(new Plain(8), mapper.forward(new Numbered<>(7)));
-    assertEquals(new Numbered<>(40), mapper.backward(new Plain(41)));
+    assertEquals(new Plain(8), mapper.map(new Numbered<>(7)));
     final var refused = assertThrows(ClassCastException.class, () ->
-      mapper.forward((Numbered<Integer>) (Numbered<?>) new Numbered<>(7L))
+      mapper.map((Numbered<Integer>) (Numbered<?>) new Numbered<>(7L))
     );
     assertEquals(
       PairingMessages.argumentClassMismatch(
@@ -145,17 +135,17 @@ class RowArgumentReadTest {
   @DisplayName("a row reading an inherited getter through a subclass that fixes its variable checks the value by name")
   @SuppressWarnings({ "unchecked", "rawtypes" })
   void aSubclassFixingTheVariableIsCheckedByName() {
-    final TwoWayMapper<StringBean, Words> mapper = typedMapper(
+    final Mapper<StringBean, Words> mapper = typedMapper(
       StringBean.class,
       Words.class,
       Mapping.<StringBean, Words, String, String>to(StringBean::getValue, Words::value, s -> s + "!", s -> s + "?")
     );
     final var fitting = new StringBean();
     fitting.setValue("a");
-    assertEquals(new Words("a!"), mapper.forward(fitting));
+    assertEquals(new Words("a!"), mapper.map(fitting));
     final var polluted = new StringBean();
     ((GenericBean) polluted).setValue(5);
-    final var refused = assertThrows(ClassCastException.class, () -> mapper.forward(polluted));
+    final var refused = assertThrows(ClassCastException.class, () -> mapper.map(polluted));
     assertEquals(
       PairingMessages.argumentClassMismatch(
         StringBean.class.getTypeName(),
@@ -170,11 +160,11 @@ class RowArgumentReadTest {
   @Test
   @DisplayName("a row reading a property as the class it is declared hands every value on, as it did")
   void aRowReadingTheDeclaredClassChecksNothing() {
-    final TwoWayMapper<Box<Object>, Out<Object>> mapper = typedMapper(
+    final Mapper<Box<Object>, Out<Object>> mapper = typedMapper(
       Box.class,
       Out.class,
       Mapping.<Box<Object>, Out<Object>, Object, Object>to(Box::value, Out::value, v -> "<" + v + ">", v -> v)
     );
-    assertEquals(new Out<>("<5>"), mapper.forward(new Box<>(5)));
+    assertEquals(new Out<>("<5>"), mapper.map(new Box<>(5)));
   }
 }

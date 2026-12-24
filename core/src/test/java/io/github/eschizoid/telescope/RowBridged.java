@@ -1,10 +1,10 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.Telescope.mapper;
+import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
  * {@link RowRenamed}'s shape, bridged to {@link RowNamedSub} by renames onto the properties the
@@ -13,7 +13,7 @@ import io.github.eschizoid.telescope.conversion.TwoWayMapper;
  */
 public record RowBridged(String label, String key, String tag) {
   @Bridge
-  public static final TwoWayMapper<RowBridged, RowNamedSub> SUB = mapper(
+  public static final Mapper<RowBridged, RowNamedSub> SUB = mapperForward(
     RowBridged.class,
     RowNamedSub.class,
     to(RowBridged::label, RowNamedSub::getName),

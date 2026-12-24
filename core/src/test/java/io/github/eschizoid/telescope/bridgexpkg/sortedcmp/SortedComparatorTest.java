@@ -51,7 +51,7 @@ class SortedComparatorTest {
     final var src = new ConcSrc(byKey);
 
     final var codegen = ConcSrcBridge.forward(src);
-    final var runtime = Telescope.mapper(ConcSrc.class, ConcDst.class).forward(src);
+    final var runtime = Telescope.mapperForward(ConcSrc.class, ConcDst.class).map(src);
 
     assertEquals(codegen.byKey().getClass(), runtime.byKey().getClass());
     assertEquals(new CmpB("first"), runtime.byKey().get("a"));
@@ -66,7 +66,7 @@ class SortedComparatorTest {
 
     final var fromCodegen = assertThrows(IllegalStateException.class, () -> SetSrcBridge.forward(src));
     final var fromRuntime = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(SetSrc.class, SetDst.class).forward(src)
+      Telescope.mapperForward(SetSrc.class, SetDst.class).map(src)
     );
 
     assertEquals(fromRuntime.getMessage(), fromCodegen.getMessage());
@@ -80,7 +80,7 @@ class SortedComparatorTest {
     final var src = new SetSrc(new TreeSet<>(List.of(new CmpA("a"))));
 
     assertNotNull(SetSrcBridge.forward(src));
-    assertNotNull(Telescope.mapper(SetSrc.class, SetDst.class).forward(src));
+    assertNotNull(Telescope.mapperForward(SetSrc.class, SetDst.class).map(src));
   }
 
   @Test
@@ -95,7 +95,7 @@ class SortedComparatorTest {
     final var src = new IfaceSrc(byKey);
 
     final var codegen = IfaceSrcBridge.forward(src);
-    final var runtime = Telescope.mapper(IfaceSrc.class, IfaceDst.class).forward(src);
+    final var runtime = Telescope.mapperForward(IfaceSrc.class, IfaceDst.class).map(src);
 
     assertEquals(codegen.byKey().getClass(), runtime.byKey().getClass());
     assertNotNull(codegen.byKey().comparator());
@@ -108,7 +108,7 @@ class SortedComparatorTest {
     final var src = source();
 
     final var codegen = CmpSrcBridge.forward(src);
-    final var runtime = Telescope.mapper(CmpSrc.class, CmpDst.class).forward(src);
+    final var runtime = Telescope.mapperForward(CmpSrc.class, CmpDst.class).map(src);
 
     assertNotNull(runtime.byKey().comparator());
     assertEquals(

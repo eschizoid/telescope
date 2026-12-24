@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
@@ -61,21 +61,21 @@ class ViaFixedResultTest {
 
   /** The runtime mapper for two classes the row names raw. */
   @SuppressWarnings("unchecked")
-  private static <A, B> TwoWayMapper<A, B> mapper(final Class source, final Class target, final MapStep row) {
-    return Telescope.mapper(source, target, row);
+  private static <A, B> Mapper<A, B> mapperForward(final Class source, final Class target, final MapStep row) {
+    return Telescope.mapperForward(source, target, row);
   }
 
   @Test
   @DisplayName("a via mapper returning a class the target's fixed property never takes is refused when built")
   void aForwardResultTheTargetNeverTakesIsRefused() {
     final var refused = assertThrows(IllegalArgumentException.class, () ->
-      mapper(
+      mapperForward(
         Through.class,
         FixedDto.class,
         Mapping.<Through, FixedDto>via(
           Through::getChild,
           FixedDto::getChild,
-          Telescope.mapper(Ch.class, OtherDto.class)
+          Telescope.mapperForward(Ch.class, OtherDto.class)
         )
       )
     );
@@ -86,47 +86,30 @@ class ViaFixedResultTest {
   }
 
   @Test
-  @DisplayName("a via mapper returning a class the source's fixed property never takes is refused when built")
-  void aBackwardResultTheSourceNeverTakesIsRefused() {
-    final var refused = assertThrows(IllegalArgumentException.class, () ->
-      mapper(
-        FixedCh.class,
-        Through.class,
-        Mapping.<FixedCh, Through>via(
-          FixedCh::getChild,
-          Through::getChild,
-          Telescope.mapper(OtherDto.class, ChDto.class)
-        )
-      )
-    );
-    assertEquals(
-      PairingMessages.viaResultNeverFits("FixedCh", "Through", "source", "child", "OtherDto", "Ch"),
-      refused.getMessage()
-    );
-  }
-
-  @Test
-  @DisplayName("a via mapper returning the class the property is fixed to converts both ways")
+  @DisplayName("a via mapper returning the class the property is fixed to converts")
   void aFittingViaMapperConverts() {
-    final TwoWayMapper<Through<Ch>, FixedDto> mapper = mapper(
+    final Mapper<Through<Ch>, FixedDto> mapper = mapperForward(
       Through.class,
       FixedDto.class,
-      Mapping.<Through, FixedDto>via(Through::getChild, FixedDto::getChild, Telescope.mapper(Ch.class, ChDto.class))
+      Mapping.<Through, FixedDto>via(
+        Through::getChild,
+        FixedDto::getChild,
+        Telescope.mapperForward(Ch.class, ChDto.class)
+      )
     );
-    assertEquals(new ChDto("a"), mapper.forward(holding(new Through<>(), new Ch("a"))).getChild());
-    assertEquals(new Ch("q"), mapper.backward(holding(new FixedDto(), new ChDto("q"))).getChild());
+    assertEquals(new ChDto("a"), mapper.map(holding(new Through<>(), new Ch("a"))).getChild());
   }
 
   @Test
   @DisplayName("a transform result of another class than the target's fixed one is refused by name as it is written")
   void aTransformResultIsCheckedAgainstTheFixedClass() {
-    final TwoWayMapper<Through<Object>, FixedString> mapper = mapper(
+    final Mapper<Through<Object>, FixedString> mapper = mapperForward(
       Through.class,
       FixedString.class,
       Mapping.<Through, FixedString, Object, Object>to(Through::getChild, FixedString::getChild, v -> v, v -> v)
     );
-    assertEquals("a", mapper.forward(holding(new Through<>(), "a")).getChild());
-    final var refused = assertThrows(ClassCastException.class, () -> mapper.forward(holding(new Through<>(), 5)));
+    assertEquals("a", mapper.map(holding(new Through<>(), "a")).getChild());
+    final var refused = assertThrows(ClassCastException.class, () -> mapper.map(holding(new Through<>(), 5)));
     assertEquals(
       PairingMessages.resultClassMismatch(
         FixedString.class.getTypeName(),

@@ -68,7 +68,7 @@ class RowWalkTest {
     @Test
     @DisplayName("a via row on another property")
     void viaRow() {
-      final var dto = forward(via(Outer::part, OuterDto::part, Telescope.mapper(Part.class, PartDto.class)));
+      final var dto = forward(via(Outer::part, OuterDto::part, Telescope.mapperForward(Part.class, PartDto.class)));
       assertEquals("l", dto.inner().name());
       assertEquals("p", dto.part().v());
     }
@@ -156,22 +156,10 @@ class RowWalkTest {
   class BuildRefusalsFirst {
 
     @Test
-    @DisplayName("a source field with no target counterpart")
-    void fieldWithNoCounterpart() {
-      final var refused = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(Wider.class, OuterDto.class, to(Inner::name, Other::name))
-      );
-      assertEquals(
-        PairingMessages.noSameNameTarget("Wider", "OuterDto", "field", "field", "more"),
-        refused.getMessage()
-      );
-    }
-
-    @Test
     @DisplayName("a case of a sealed field that no cases row pairs")
     void unpairedCase() {
       final var refused = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           Drawing.class,
           DrawingDto.class,
           cases(Circle.class, CircleDto.class),
@@ -179,23 +167,6 @@ class RowWalkTest {
         )
       );
       assertEquals(PairingMessages.unpairedCase("Shape", "ShapeDto", "Square"), refused.getMessage());
-    }
-
-    @Test
-    @DisplayName("a target field with no source counterpart, met before a sealed field whose cases do not pair")
-    void fieldBeforeAnUnpairedCase() {
-      final var refused = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(
-          Framed.class,
-          FramedDto.class,
-          cases(Circle.class, CircleDto.class),
-          to(Inner::name, Other::name)
-        )
-      );
-      assertEquals(
-        PairingMessages.noSameNameSource("Framed", "FramedDto", "field", "field", "title"),
-        refused.getMessage()
-      );
     }
   }
 
@@ -206,7 +177,7 @@ class RowWalkTest {
     @Test
     @DisplayName("and reaches a pair one case leads to")
     void reached() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Drawing.class,
         DrawingDto.class,
         cases(Circle.class, CircleDto.class),
@@ -215,7 +186,7 @@ class RowWalkTest {
       );
       assertEquals(
         new DrawingDto(new CircleDto(new InnerDto("n", "l"))),
-        mapper.forward(new Drawing(new Circle(new Inner("n", "l"))))
+        mapper.map(new Drawing(new Circle(new Inner("n", "l"))))
       );
     }
 
@@ -223,7 +194,7 @@ class RowWalkTest {
     @DisplayName("and refuses a row keyed to a pair no case leads to")
     void refused() {
       final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           Drawing.class,
           DrawingDto.class,
           cases(Circle.class, CircleDto.class),

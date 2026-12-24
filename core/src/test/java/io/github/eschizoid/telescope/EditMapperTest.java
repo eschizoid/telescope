@@ -460,10 +460,10 @@ class EditMapperTest {
       kept.getMessage()
     );
     final var via = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(BasketChanges.class, Basket.class, via(BasketChanges::items, Basket::getItems, ITEM))
+      Telescope.mapperForward(BasketChanges.class, Basket.class, via(BasketChanges::items, Basket::getItems, ITEM))
     );
     assertEquals(
-      PairingMessages.viaEditsOutsideEdits("Telescope.mapper", "BasketChanges", "Basket", "items"),
+      PairingMessages.viaEditsOutsideEdits("Telescope.mapperForward", "BasketChanges", "Basket", "items"),
       via.getMessage()
     );
   }
@@ -522,7 +522,7 @@ class EditMapperTest {
     final var dropped = drop(WideChanges::note, WideChanges::tag);
     final var wide = new WideChanges("shelf", 3, "n", "t");
     final var plain = new Plain("shelf", 3);
-    assertEquals(plain, Telescope.mapper(WideChanges.class, Plain.class, dropped).forward(wide));
+    assertEquals(plain, Telescope.mapperForward(WideChanges.class, Plain.class, dropped).map(wide));
     assertEquals(plain, Telescope.mapperForward(WideChanges.class, Plain.class, dropped).map(wide));
     assertEquals(plain, edits(WideChanges.class, Plain.class, dropped).forward(wide));
   }
@@ -542,7 +542,11 @@ class EditMapperTest {
       outside.getMessage()
     );
     final var twice = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(WideChanges.class, Plain.class, drop(WideChanges::note, WideChanges::tag, WideChanges::note))
+      Telescope.mapperForward(
+        WideChanges.class,
+        Plain.class,
+        drop(WideChanges::note, WideChanges::tag, WideChanges::note)
+      )
     );
     assertEquals(PairingMessages.duplicateSourceRow("WideChanges", "Plain", "note"), twice.getMessage());
   }

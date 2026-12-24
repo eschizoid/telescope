@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.mapping.Compute;
 import io.github.eschizoid.telescope.mapping.ComputeFromSource;
@@ -250,8 +250,8 @@ class MappingComputeFromSourceTest {
 
   private static final Function<Person, String> PLAIN_FULL = Names::full;
 
-  private static TwoWayMapper<Person, Card> cardMapper() {
-    return Telescope.mapper(
+  private static Mapper<Person, Card> cardMapper() {
+    return Telescope.mapperForward(
       Person.class,
       Card.class,
       compute(Card::full, Names::full),
@@ -324,7 +324,7 @@ class MappingComputeFromSourceTest {
     @Test
     @DisplayName("fills each target property from a static, an inherited, and an own method of the source")
     void fillsFromEachKindOfReference() {
-      final var card = cardMapper().forward(ADA);
+      final var card = cardMapper().map(ADA);
       assertEquals("ada lovelace", card.full());
       assertEquals("ADA", card.shout());
       assertEquals("ada lovelace", card.display());
@@ -341,15 +341,15 @@ class MappingComputeFromSourceTest {
         PLAIN_FULL::apply,
         (Person person) -> person.first() + " " + person.last()
       )) {
-        final var mapper = Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, function));
-        assertEquals("ada lovelace", mapper.forward(ADA).label());
+        final var mapper = Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, function));
+        assertEquals("ada lovelace", mapper.map(ADA).label());
       }
     }
 
     @Test
     @DisplayName("leaves every source property to pair with its namesake, though the function reads them")
     void namesakesStillPair() {
-      final var card = cardMapper().forward(ADA);
+      final var card = cardMapper().map(ADA);
       assertEquals("ada", card.first());
       assertEquals("lovelace", card.last());
       assertEquals(36, card.age());
@@ -359,7 +359,7 @@ class MappingComputeFromSourceTest {
     @DisplayName("hands a null source back as null without calling the function, on both kinds of mapper")
     void aNullSourceNeverReachesTheFunction() {
       CALLS.set(0);
-      assertNull(cardMapper().forward(null));
+      assertNull(cardMapper().map(null));
       final var forwardOnly = Telescope.mapperForward(Person.class, Card.class, compute(Card::full, Names::full));
       assertNull(forwardOnly.map(null));
       assertEquals(0, CALLS.get());
@@ -395,8 +395,8 @@ class MappingComputeFromSourceTest {
     @Test
     @DisplayName("is filled by a class implementing the function, which nothing decodes")
     void anImplementingClassRuns() {
-      final var mapper = Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, new FirstOf()));
-      assertEquals("ada", mapper.forward(ADA).label());
+      final var mapper = Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, new FirstOf()));
+      assertEquals("ada", mapper.map(ADA).label());
     }
 
     @Test
@@ -404,31 +404,6 @@ class MappingComputeFromSourceTest {
     void freshAppliesAsItsSupplier() {
       final Mapping.Fresh<String> fresh = () -> "made";
       assertEquals("made", fresh.apply(ADA));
-    }
-
-    @Test
-    @DisplayName("beside a nested pair's rename leaves that pair's namesake unwritten, which a strict mapper refuses")
-    void doesNotWriteANestedNamesake() {
-      final var refused = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(
-          Outer.class,
-          OuterDto.class,
-          Mapping.to(Inner::n, InnerDto::label),
-          compute(OuterDto::c, Outer::a)
-        )
-      );
-      assertEquals(
-        "Deep map Inner → InnerDto: target field 'n' is not paired with the source field of its name, which" +
-          " another row reads or drops. Add a row that writes 'n'.",
-        refused.getMessage()
-      );
-      final var lenient = Telescope.mapperForward(
-        Outer.class,
-        OuterDto.class,
-        Mapping.to(Inner::n, InnerDto::label),
-        compute(OuterDto::c, Outer::a)
-      );
-      assertEquals(new OuterDto(new InnerDto(null, "x"), "y", "y"), lenient.map(new Outer(new Inner("x"), "y")));
     }
   }
 
@@ -445,7 +420,7 @@ class MappingComputeFromSourceTest {
         return;
       }
       final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Person.class, Card.class, compute(Card::full, Names::foreign))
+        Telescope.mapperForward(Person.class, Card.class, compute(Card::full, Names::foreign))
       );
       assertEquals(
         "Deep map Person → Card: compute(...) fills 'full' from Names::foreign, which takes Plain, and the" +
@@ -459,7 +434,7 @@ class MappingComputeFromSourceTest {
     void aLambdaAndAnUnboundMethodAreRefused() {
       if (NativeImage.IN_IMAGE) return;
       final var lambda = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, (Plain plain) -> plain.first()))
+        Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, (Plain plain) -> plain.first()))
       );
       assertEquals(
         "Deep map Person → Labelled: compute(...) fills 'label' from a lambda, which takes Plain, and the" +
@@ -467,7 +442,7 @@ class MappingComputeFromSourceTest {
         lambda.getMessage()
       );
       final var unbound = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, User::display))
+        Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, User::display))
       );
       assertEquals(
         "Deep map Person → Labelled: compute(...) fills 'label' from User::display, which takes User, and the" +
@@ -479,24 +454,8 @@ class MappingComputeFromSourceTest {
     @Test
     @DisplayName("is kept when it takes a type the source extends")
     void aSupertypeIsKept() {
-      final var mapper = Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, Named::shout));
-      assertEquals("ADA", mapper.forward(ADA).label());
-    }
-  }
-
-  @Nested
-  @DisplayName("backward and patch")
-  class BackwardAndPatch {
-
-    @Test
-    @DisplayName("skip the computed properties and never call the function")
-    void skipTheComputedProperties() {
-      final var mapper = cardMapper();
-      final var card = new Card("ada", "lovelace", 36, "x", "y", "z", 1, 2, "w");
-      CALLS.set(0);
-      assertEquals(ADA, mapper.backward(card));
-      assertEquals(ADA, mapper.patch(new Person("tim", "lee", 9), card));
-      assertEquals(0, CALLS.get());
+      final var mapper = Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, Named::shout));
+      assertEquals("ADA", mapper.map(ADA).label());
     }
   }
 
@@ -508,12 +467,12 @@ class MappingComputeFromSourceTest {
     @DisplayName("is refused by name when the mapper is built, or runs as the supplier inside a native image")
     void isRefusedByName() {
       if (NativeImage.IN_IMAGE) {
-        final var mapper = Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, Both::label));
-        assertEquals("plain", mapper.forward(ADA).label());
+        final var mapper = Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, Both::label));
+        assertEquals("plain", mapper.map(ADA).label());
         return;
       }
       final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, Both::label))
+        Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, Both::label))
       );
       assertEquals(
         "Deep map Person → Labelled: compute(...) fills 'label' from Both::label, which Java binds as a" +
@@ -527,12 +486,12 @@ class MappingComputeFromSourceTest {
     @DisplayName("is refused by name for a constructor reference, or runs the constructor taking nothing in an image")
     void aConstructorIsRefusedByName() {
       if (NativeImage.IN_IMAGE) {
-        final var mapper = Telescope.mapper(Person.class, Made.class, compute(Made::made, Wrapped::new));
-        assertEquals("nothing", mapper.forward(ADA).made().from);
+        final var mapper = Telescope.mapperForward(Person.class, Made.class, compute(Made::made, Wrapped::new));
+        assertEquals("nothing", mapper.map(ADA).made().from);
         return;
       }
       final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Person.class, Made.class, compute(Made::made, Wrapped::new))
+        Telescope.mapperForward(Person.class, Made.class, compute(Made::made, Wrapped::new))
       );
       assertEquals(
         "Deep map Person → Made: compute(...) fills 'made' from Wrapped::new, which Java binds as a supplier" +
@@ -547,7 +506,7 @@ class MappingComputeFromSourceTest {
     void namesOneFormAndTheReferencedClass() {
       if (NativeImage.IN_IMAGE) return;
       final var several = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, Several::label))
+        Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, Several::label))
       );
       assertEquals(
         "Deep map Person → Labelled: compute(...) fills 'label' from Several::label, which Java binds as a" +
@@ -556,7 +515,7 @@ class MappingComputeFromSourceTest {
         several.getMessage()
       );
       final var inherited = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, Derived::label))
+        Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, Derived::label))
       );
       assertEquals(
         "Deep map Person → Labelled: compute(...) fills 'label' from Derived::label, which Java binds as a" +
@@ -569,15 +528,19 @@ class MappingComputeFromSourceTest {
     @Test
     @DisplayName("runs as the supplier when the one-argument form takes something other than the source")
     void aFormTakingAnotherClassRunsAsTheSupplier() {
-      final var mapper = Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, Elsewhere::label));
-      assertEquals("plain", mapper.forward(ADA).label());
+      final var mapper = Telescope.mapperForward(
+        Person.class,
+        Labelled.class,
+        compute(Labelled::label, Elsewhere::label)
+      );
+      assertEquals("plain", mapper.map(ADA).label());
     }
 
     @Test
     @DisplayName("runs as the supplier when the form taking the source is private")
     void aPrivateFormRunsAsTheSupplier() {
-      final var mapper = Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, Hidden::label));
-      assertEquals("plain", mapper.forward(ADA).label());
+      final var mapper = Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, Hidden::label));
+      assertEquals("plain", mapper.map(ADA).label());
     }
 
     @Test
@@ -585,13 +548,13 @@ class MappingComputeFromSourceTest {
       "runs as the supplier when the form taking one value takes any Object, as List::of and AtomicReference::new do"
     )
     void aFormTakingAnyObjectRunsAsTheSupplier() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Person.class,
         Held.class,
         compute(Held::tags, List::of),
         compute(Held::slot, AtomicReference::new)
       );
-      final var held = mapper.forward(ADA);
+      final var held = mapper.map(ADA);
       assertEquals(List.of(), held.tags());
       assertNull(held.slot().get());
     }
@@ -602,8 +565,8 @@ class MappingComputeFromSourceTest {
       final Mapping.FromSource<Person, String> held = Both::label;
       final Function<Person, String> plain = Both::label;
       for (final var function : List.of(held, (Mapping.FromSource<Person, String>) plain::apply)) {
-        final var mapper = Telescope.mapper(Person.class, Labelled.class, compute(Labelled::label, function));
-        assertEquals("from ada", mapper.forward(ADA).label());
+        final var mapper = Telescope.mapperForward(Person.class, Labelled.class, compute(Labelled::label, function));
+        assertEquals("from ada", mapper.map(ADA).label());
       }
     }
   }

@@ -8,7 +8,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.MhIso;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import java.util.ArrayList;
@@ -416,41 +416,41 @@ final class MhComposedBuildParityTest {
   }
 
   @Test
-  @DisplayName("the composed constructor and builder builds equal the array leaf, forward and backward")
+  @DisplayName("the composed constructor and builder builds equal the array leaf")
   void composedBuildsEqualTheArrayLeaf() {
     for (final var sample : SAMPLES) {
-      diff("Src→CtorBean", () -> Telescope.mapper(Src.class, CtorBean.class), sample);
-      diff("Src→BuiltBean", () -> Telescope.mapper(Src.class, BuiltBean.class), sample);
+      diff("Src→CtorBean", () -> Telescope.mapperForward(Src.class, CtorBean.class), sample);
+      diff("Src→BuiltBean", () -> Telescope.mapperForward(Src.class, BuiltBean.class), sample);
       diff(
         "Src→CtorBean (CONSTRUCTOR hint)",
-        () -> Telescope.mapper(Src.class, CtorBean.class, writeBean(CtorBean.class, CONSTRUCTOR)),
+        () -> Telescope.mapperForward(Src.class, CtorBean.class, writeBean(CtorBean.class, CONSTRUCTOR)),
         sample
       );
       diff(
         "Src→CtorBean (SETTERS hint)",
-        () -> Telescope.mapper(Src.class, CtorBean.class, writeBean(CtorBean.class, SETTERS)),
+        () -> Telescope.mapperForward(Src.class, CtorBean.class, writeBean(CtorBean.class, SETTERS)),
         sample
       );
       diff(
         "OuterRec→OuterBuilt",
-        () -> Telescope.mapper(OuterRec.class, OuterBuilt.class),
+        () -> Telescope.mapperForward(OuterRec.class, OuterBuilt.class),
         new OuterRec(" t ", sample)
       );
     }
     for (final var sample : NULLABLE_SAMPLES) {
-      diff("NullableSrc→CtorBean", () -> Telescope.mapper(NullableSrc.class, CtorBean.class), sample);
-      diff("NullableSrc→BuiltBean", () -> Telescope.mapper(NullableSrc.class, BuiltBean.class), sample);
+      diff("NullableSrc→CtorBean", () -> Telescope.mapperForward(NullableSrc.class, CtorBean.class), sample);
+      diff("NullableSrc→BuiltBean", () -> Telescope.mapperForward(NullableSrc.class, BuiltBean.class), sample);
     }
     final var ctorSample = new CtorBean(5, null, " c ", 6L);
-    diff("CtorBean→BuiltBean", () -> Telescope.mapper(CtorBean.class, BuiltBean.class), ctorSample);
+    diff("CtorBean→BuiltBean", () -> Telescope.mapperForward(CtorBean.class, BuiltBean.class), ctorSample);
     diff(
       "CtorBean→BuiltBean (BUILDER hint)",
-      () -> Telescope.mapper(CtorBean.class, BuiltBean.class, writeBean(BuiltBean.class, BUILDER)),
+      () -> Telescope.mapperForward(CtorBean.class, BuiltBean.class, writeBean(BuiltBean.class, BUILDER)),
       ctorSample
     );
     diff(
       "OuterRec→OuterBuilt (null child)",
-      () -> Telescope.mapper(OuterRec.class, OuterBuilt.class),
+      () -> Telescope.mapperForward(OuterRec.class, OuterBuilt.class),
       new OuterRec("t", null)
     );
     // A transform that yields null for a primitive property: the writers pass its default.
@@ -492,16 +492,13 @@ final class MhComposedBuildParityTest {
     for (final var sample : SAMPLES) {
       final var outer = new OuterRec(" t ", sample);
       System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
-      final var fused = Telescope.mapper(OuterRec.class, OuterBuilt.class).forward(outer);
+      final var fused = Telescope.mapperForward(OuterRec.class, OuterBuilt.class).map(outer);
       System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-      final var proxied = Telescope.mapper(OuterRec.class, OuterBuilt.class).forward(outer);
+      final var proxied = Telescope.mapperForward(OuterRec.class, OuterBuilt.class).map(outer);
       assertEquals(proxied, fused, "forward diverged for " + outer);
 
       System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
-      final var fusedBack = Telescope.mapper(OuterRec.class, OuterBuilt.class).backward(fused);
       System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-      final var proxiedBack = Telescope.mapper(OuterRec.class, OuterBuilt.class).backward(fused);
-      assertEquals(proxiedBack, fusedBack, "backward diverged for " + fused);
     }
   }
 
@@ -509,11 +506,11 @@ final class MhComposedBuildParityTest {
   @DisplayName("the composed builds run the writer's normalisation, not the setters'")
   void composedBuildsNormaliseAsTheirWriter() {
     final var src = new Src(1, 2, "  padded  ", 3L);
-    assertEquals("padded", Telescope.mapper(Src.class, CtorBean.class).forward(src).getStr());
-    assertEquals("  PADDED  ", Telescope.mapper(Src.class, BuiltBean.class).forward(src).getStr());
+    assertEquals("padded", Telescope.mapperForward(Src.class, CtorBean.class).map(src).getStr());
+    assertEquals("  PADDED  ", Telescope.mapperForward(Src.class, BuiltBean.class).map(src).getStr());
     assertEquals(
       0,
-      Telescope.mapper(NullableSrc.class, CtorBean.class).forward(new NullableSrc(null, 1, "", null)).getI()
+      Telescope.mapperForward(NullableSrc.class, CtorBean.class).map(new NullableSrc(null, 1, "", null)).getI()
     );
   }
 
@@ -526,22 +523,12 @@ final class MhComposedBuildParityTest {
     assertTrue(MhIso.isComposedLeaf(DeepMap.resolve(ReadOnlySrc.class, tgt, new MapStep[0])), tgt.getSimpleName());
   }
 
-  private <A, B> void diff(final String shape, final Supplier<TwoWayMapper<A, B>> build, final A sample) {
+  private <A, B> void diff(final String shape, final Supplier<Mapper<A, B>> build, final A sample) {
     System.clearProperty(MhIso.DISABLE_PROPERTY);
-    final var composed = outcome(() -> build.get().forward(sample));
+    final var composed = outcome(() -> build.get().map(sample));
     System.setProperty(MhIso.DISABLE_PROPERTY, "true");
-    final var array = outcome(() -> build.get().forward(sample));
+    final var array = outcome(() -> build.get().map(sample));
     if (!composed.equals(array)) divergences.add(shape + " forward: composed=" + composed + " array=" + array);
-    if (composed.value() == null) return;
-    @SuppressWarnings("unchecked")
-    final B b = (B) composed.value();
-    System.clearProperty(MhIso.DISABLE_PROPERTY);
-    final var composedBack = outcome(() -> build.get().backward(b));
-    System.setProperty(MhIso.DISABLE_PROPERTY, "true");
-    final var arrayBack = outcome(() -> build.get().backward(b));
-    if (!composedBack.equals(arrayBack)) {
-      divergences.add(shape + " backward: composed=" + composedBack + " array=" + arrayBack);
-    }
   }
 
   private void diffForward(final String shape, final Supplier<?> forward) {

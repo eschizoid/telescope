@@ -438,7 +438,7 @@ class EditMapperSeamsTest {
       refused.getMessage()
     );
     assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(NoteChanges.class, Note.class, keep(Note::getSize))
+      Telescope.mapperForward(NoteChanges.class, Note.class, keep(Note::getSize))
     );
   }
 }

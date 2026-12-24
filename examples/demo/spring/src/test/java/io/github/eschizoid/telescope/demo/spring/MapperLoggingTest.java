@@ -55,14 +55,14 @@ class MapperLoggingTest {
   }
 
   private static void mapOneRequest() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       PlaceOrderV2.class,
       PlaceOrder.class,
       to(PlaceOrderV2::buyerEmail, PlaceOrder::customerEmail),
       to(PlaceOrderV2::coupon, PlaceOrder::discountCode),
       via(PlaceOrderV2::items, PlaceOrder::lines, ItemsV2::forward, ItemsV2::backward)
     );
-    mapper.forward(
+    mapper.map(
       new PlaceOrderV2("grace@example.com", List.of(new NewLineV2("TEE-02", 1)), null, false, null, null, Set.of())
     );
   }

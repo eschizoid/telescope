@@ -201,24 +201,20 @@ class PojoOpticsTest {
   }
 
   @Nested
-  @DisplayName("Telescope.mapper(...).asTelescope() — POJO ↔ POJO via the unified deep factory")
+  @DisplayName("POJO to POJO through the deep factory")
   class MapBean {
 
     @Test
-    @DisplayName("forward + backward round-trip on same-name properties")
+    @DisplayName("same-name properties convert")
     void roundTrip() {
       final var a = new PersonA();
       a.setId("u1");
       a.setName("Alice");
 
-      final var bridge = Telescope.mapper(PersonA.class, PersonB.class).asTelescope();
-      final var b = bridge.read(a);
+      final var bridge = Telescope.mapperForward(PersonA.class, PersonB.class);
+      final var b = bridge.map(a);
       assertEquals("u1", b.getId());
       assertEquals("Alice", b.getName());
-
-      final var backA = bridge.set(a, b);
-      assertEquals("u1", backA.getId());
-      assertEquals("Alice", backA.getName());
     }
   }
 
@@ -369,51 +365,43 @@ class PojoOpticsTest {
   }
 
   @Nested
-  @DisplayName("Telescope.mapper(...).asTelescope() — rename a record component to a differently-named POJO property")
+  @DisplayName("a POJO property renamed to a record component")
   class FromBeanRename {
 
     @Test
-    @DisplayName("to(record::component, bean::getProperty) keys the rename to the type pair both ways")
+    @DisplayName("to(record::component, bean::getProperty) keys the rename to the type pair")
     void renameBothWays() {
-      final var bridge = Telescope.mapper(
+      final var bridge = Telescope.mapperForward(
         AccountBean.class,
         AccountRecord.class,
         to(AccountBean::getName, AccountRecord::displayName)
-      ).asTelescope();
+      );
 
       final var bean = new AccountBean();
       bean.setId("a1");
       bean.setName("Alice");
 
-      final var rec = bridge.read(bean);
+      final var rec = bridge.map(bean);
       assertEquals("a1", rec.id());
       assertEquals("Alice", rec.displayName());
-
-      final var back = bridge.set(bean, new AccountRecord("a2", "Bob"));
-      assertEquals("a2", back.getId());
-      assertEquals("Bob", back.getName());
     }
   }
 
   @Nested
-  @DisplayName("Telescope.mapper(...).asTelescope() — nested List<Pojo> ↔ List<Record> via deep recursion")
+  @DisplayName("nested List<Pojo> to List<Record> through deep recursion")
   class NestedCollections {
 
     @Test
     @DisplayName("recursion lifts the element-pair mapping through the List automatically")
     void elementWise() {
-      final var cartBridge = Telescope.mapper(CartPojo.class, CartRecord.class).asTelescope();
+      final var cartBridge = Telescope.mapperForward(CartPojo.class, CartRecord.class);
 
       final var cart = new CartPojo();
       cart.setOrders(List.of(new OrderPojo("A"), new OrderPojo("B")));
 
-      final var rec = cartBridge.read(cart);
+      final var rec = cartBridge.map(cart);
       assertEquals(new CartRecord(List.of(new OrderRecord("A"), new OrderRecord("B"))), rec);
       assertInstanceOf(OrderRecord.class, rec.orders().get(0));
-
-      final var back = cartBridge.set(cart, rec);
-      assertEquals("A", back.getOrders().get(0).getSku());
-      assertInstanceOf(OrderPojo.class, back.getOrders().get(0));
     }
   }
 }

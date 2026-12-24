@@ -243,21 +243,19 @@ class TypedContainerPathTest {
     record TgtRec(String name, int age) {}
 
     @Test
-    @DisplayName("same-shape record mapping round-trips via structuralIso composition")
+    @DisplayName("same-shape record mapping converts through structuralIso composition")
     void sameShapeRoundTrip() {
-      final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
+      final var mapper = Telescope.mapperForward(SrcRec.class, TgtRec.class);
       final var src = new SrcRec("alice", 30);
-      final var tgt = mapper.forward(src);
+      final var tgt = mapper.map(src);
       assertEquals(new TgtRec("alice", 30), tgt);
-      assertEquals(src, mapper.backward(tgt));
     }
 
     @Test
     @DisplayName("null source passes through to null (preserved by the assembleIso null-wrap)")
     void nullPassThrough() {
-      final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
-      assertNull(mapper.forward(null));
-      assertNull(mapper.backward(null));
+      final var mapper = Telescope.mapperForward(SrcRec.class, TgtRec.class);
+      assertNull(mapper.map(null));
     }
   }
 }

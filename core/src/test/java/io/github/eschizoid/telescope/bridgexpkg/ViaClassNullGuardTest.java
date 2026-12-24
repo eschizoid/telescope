@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.bridgexpkg.vm.VmAddress;
 import io.github.eschizoid.telescope.bridgexpkg.vm.VmAddressDto;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,9 +20,13 @@ import org.junit.jupiter.api.Test;
  */
 class ViaClassNullGuardTest {
 
-  private static TwoWayMapper<VmSource, VmTarget> runtime() {
-    final var sub = Telescope.mapper(VmAddress.class, VmAddressDto.class);
-    return Telescope.mapper(VmSource.class, VmTarget.class, Mapping.via(VmSource::address, VmTarget::address, sub));
+  private static Mapper<VmSource, VmTarget> runtime() {
+    final var sub = Telescope.mapperForward(VmAddress.class, VmAddressDto.class);
+    return Telescope.mapperForward(
+      VmSource.class,
+      VmTarget.class,
+      Mapping.via(VmSource::address, VmTarget::address, sub)
+    );
   }
 
   @Test
@@ -33,18 +37,7 @@ class ViaClassNullGuardTest {
     final var codegen = VmSourceToVmTargetBridge.forward(source);
 
     assertEquals(new VmTarget("i", null), codegen);
-    assertEquals(runtime().forward(source), codegen);
-  }
-
-  @Test
-  @DisplayName("backward null-propagates a null via-row property instead of handing null to user code")
-  void backwardNullPropagatesTheViaField() {
-    final var target = new VmTarget("i", null);
-
-    final var codegen = VmSourceToVmTargetBridge.backward(target);
-
-    assertEquals(new VmSource("i", null), codegen);
-    assertEquals(runtime().backward(target), codegen);
+    assertEquals(runtime().map(source), codegen);
   }
 
   @Test
@@ -55,6 +48,6 @@ class ViaClassNullGuardTest {
     final var codegen = VmSourceToVmTargetBridge.forward(source);
 
     assertEquals(new VmTarget("i", new VmAddressDto("l1")), codegen);
-    assertEquals(runtime().forward(source), codegen);
+    assertEquals(runtime().map(source), codegen);
   }
 }

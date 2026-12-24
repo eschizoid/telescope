@@ -95,7 +95,7 @@ class TargetPathStartTest {
     @DisplayName("to(src, path.observe) rooted at a concrete base keeps the subclass, and maps back")
     void accessorToAnObservedBasePath() {
       final var source = new SuperRowLabelSource(7, "lbl");
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SuperRowLabelSource.class,
         SuperRowConcreteSub.class,
         to(
@@ -105,10 +105,9 @@ class TargetPathStartTest {
             .observe(v -> {})
         )
       );
-      final var result = mapper.forward(source);
+      final var result = mapper.map(source);
       assertSame(SuperRowConcreteSub.class, result.getClass());
       assertEquals("lbl", result.getName());
-      assertEquals(source, mapper.backward(result));
     }
 
     @Test
