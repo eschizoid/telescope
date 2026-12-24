@@ -15,6 +15,7 @@
  * <p>Cross-package callers construct mappers via {@link
  * io.github.eschizoid.telescope.conversion.Mapper#create Mapper.create(forward, backward, ...)} —
  * the public factory that takes {@code Function} pairs and never exposes the internal {@code Iso}
- * type. Same pattern as {@link io.github.eschizoid.telescope.Telescope#iso}.
+ * type, as a path's {@link io.github.eschizoid.telescope.Telescope#as(java.util.function.Function,
+ * java.util.function.Function) as(there, back)} step takes two functions.
  */
 package io.github.eschizoid.telescope.conversion;

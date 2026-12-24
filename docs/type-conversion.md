@@ -1,7 +1,7 @@
 # Type conversion
 
-Converting between types that represent the same data — hand-written `iso` conversions and the deep recursive
-`Telescope.mapper(...)` factories. [← back to README](../README.md)
+Converting between types that represent the same data — hand-written conversions with `as(there, back)` and the deep
+recursive `Telescope.mapper(...)` factories. [← back to README](../README.md)
 
 Two records that represent the same data (`Entity ↔ Dto`) convert through a bidirectional conversion that composes into
 longer paths like any other telescope.
@@ -218,14 +218,14 @@ and none is bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one 
 `OrderLine.unitPrice: computed by Catalog.price(LineRequest), Catalog bound`. A mapper's `asTelescope()` refuses an
 unbound mapper, since a `Telescope` has nothing to bind a service to.
 
-## Hand-written (`iso`)
+## Hand-written (`as(there, back)`)
 
-Write the two conversion functions yourself; this factory maps nothing automatically — every field move is your code.
-Use it when the conversion is lossy or custom; for same-name structural mapping, `Telescope.mapper(...)` is the
-recommended path. What's different is that the conversion becomes a value, so it threads into longer paths.
+Write the two conversion functions yourself; this step maps nothing automatically — every field move is your code. Use
+it when the conversion is lossy or custom; for same-name structural mapping, `Telescope.mapper(...)` is the recommended
+path. What's different is that the conversion becomes a value, so it threads into longer paths.
 
 ```java
-final Telescope<UserEntity, UserDto> userConversion = Telescope.iso(
+final Telescope<UserEntity, UserDto> userConversion = Telescope.of(UserEntity.class).as(
   (e) -> new UserDto(e.id(), e.email(), e.name()),
   (d) -> new UserEntity(d.id(), d.email(), d.name())
 );
@@ -378,9 +378,9 @@ Telescope.of(EntityPage.class)
 
 The `Mapper<A, B>` also nests in another mapping via `via(src, tgt, mapper)`, and overlays a sparse target with `patch`.
 
-For lossy or one-way conversions (dropping fields, non-invertible transforms), use `iso` with hand-written functions.
-Telescope still won't auto-discover anything fuzzy — recursion only follows exact name matches plus the same-shape
-container rule.
+For lossy or one-way conversions (dropping fields, non-invertible transforms), use `as(there, back)` with hand-written
+functions. Telescope still won't auto-discover anything fuzzy — recursion only follows exact name matches plus the
+same-shape container rule.
 
 ## Reading a compile error
 

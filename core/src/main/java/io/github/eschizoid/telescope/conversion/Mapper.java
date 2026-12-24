@@ -801,11 +801,10 @@ public class Mapper<A, B> {
    */
   public final Telescope<A, B> asTelescope() {
     requireBound();
-    // Route through this::forward / this::backward (NOT iso::to / iso::from) so the four hook
-    // fields (beforeForward / afterForward / beforeBackward / afterBackward) compose into the
-    // returned Telescope. Calling iso::to directly bypasses the hook chain — a configured mapper
-    // would silently drop its hooks when handed to longer .then(...) chains via this method.
-    return Telescope.iso(this::forward, this::backward);
+    // Route through this::forward / this::backward so the four hooks (beforeForward /
+    // afterForward / beforeBackward / afterBackward) run inside the returned path, as they do on a
+    // direct call. The path starts at the source class.
+    return Telescope.of(sourceClass).as(this::forward, this::backward);
   }
 
   /**

@@ -15,6 +15,6 @@ class TraceTest {
   @Test
   @DisplayName("an empty trace renders a neutral label, mirroring OpticReport, not a blank string")
   void emptyTraceLabel() {
-    assertEquals("(empty optic)", new Trace(List.of()).toString());
+    assertEquals("(empty path)", new Trace(List.of()).toString());
   }
 }

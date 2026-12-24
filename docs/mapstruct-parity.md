@@ -1056,15 +1056,15 @@ Telescope.mapper(OrderRecord.class, OrderPojo.class,
 // 2. Fabricate/load the instance yourself, then let the mapper populate it in place:
 mapper.into(entityManager.find(OrderEntity.class, dto.id()), dto);
 // 3. Or take over the whole conversion with hand-written functions:
-Telescope.<OrderDto, OrderEntity>iso(d -> OrderEntityFactory.create(d), e -> new OrderDto(e.getSku()));
+Telescope.of(OrderDto.class).as(d -> OrderEntityFactory.create(d), e -> new OrderDto(e.getSku()));
 ```
 
 No hook to inject an arbitrary user function as the instantiator inside the deep-mapping engine — writeBean() selects
 among three reflection strategies (BUILDER/SETTERS/CONSTRUCTOR), it cannot call your code. The two @ObjectFactory
 motivations are each covered by a different idiom: 'construct differently' → writeBean strategy hint; 'populate an
 instance I obtained elsewhere (JPA/DI)' → mapper.into(existing, source). A truly custom factory (e.g. constructor
-needing values not on the source) forces you out to `iso` where you hand-write the entire forward function, losing
-auto-mapping for the remaining fields.
+needing values not on the source) forces you out to `as(there, back)` where you hand-write the entire forward function,
+losing auto-mapping for the remaining fields.
 
 **Generated path:** partial for the same reasons. A `writeBean` hint keyed to the pair's own source or target, or
 `@Bridge(writeStrategy = ...)`, picks the strategy the generated rebuild calls, and `mapper.into(existing, source)` on
@@ -1074,13 +1074,14 @@ is refused.
 
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `writeBean` / `writeBeans` (accept
 only the three-value `WriteStrategy` enum, BUILDER/SETTERS/CONSTRUCTOR — no Supplier/factory function overload);
-core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `mapper` (no factory hook) and `iso` (the hand-written
-escape hatch); core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `into(Object, Object)` (covers
-the load-existing-instance use case); no ObjectFactory counterpart exists anywhere in the main source sets;
-codegen/src/test/java/io/github/eschizoid/telescope/codegen/WriteHintRowTest.java, the tests 'a write hint on a @Bridge
-field rebuilds the side it names as the runtime path does' and 'a writeBean keyed to a class other than the pair's sides
-is refused by name'; codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'a
-@Bridge field's mapper writes into the target through the generated bridge's own into'</sub>
+core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `mapper` (no factory hook) and `as(there, back)` (the
+hand-written escape hatch); core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java,
+`into(Object, Object)` (covers the load-existing-instance use case); no ObjectFactory counterpart exists anywhere in the
+main source sets; codegen/src/test/java/io/github/eschizoid/telescope/codegen/WriteHintRowTest.java, the tests 'a write
+hint on a @Bridge field rebuilds the side it names as the runtime path does' and 'a writeBean keyed to a class other
+than the pair's sides is refused by name';
+codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'a @Bridge field's mapper
+writes into the target through the generated bridge's own into'</sub>
 
 ### Builder support
 

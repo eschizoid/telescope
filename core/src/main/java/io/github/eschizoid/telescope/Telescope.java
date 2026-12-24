@@ -69,14 +69,14 @@ import java.util.function.Predicate;
  *     .update(company, String::toLowerCase);
  * }</pre>
  *
- * <h2>Architecture</h2>
+ * <h2>How a path works</h2>
  *
- * <p>Internally, {@code Telescope<S, A>} wraps a {@link Traversal} from {@code
- * io.github.eschizoid.telescope.internal.optics}. Each navigation method builds the appropriate
- * optic ({@link Lens} for fields, {@link Prism} for sealed cases, {@link Traversal} for
- * collections) and composes it via the lattice's {@code .then(...)} rules. Operations ({@code
- * read}, {@code update}, {@code set}, {@code toList}) delegate to the underlying optic. Users never
- * see those types directly.
+ * <p>Each step names one move from the value in hand: into a field, over the elements of a
+ * collection, into a present {@code Optional}, to one case of a sealed type, or through a
+ * conversion. A read follows the steps and collects what it reaches; a write follows them, changes
+ * what it reaches, and rebuilds every value on the way back, so the source is never changed.
+ * Underneath, each step is an optic from the internal {@code internal.optics} package, the same
+ * building blocks functional optics libraries use; none of them appears in this API.
  */
 public sealed class Telescope<
   S,
@@ -149,19 +149,19 @@ public sealed class Telescope<
   // The full navigation trail: one OpticNode per combinator hop that built this Telescope, in
   // order, surfaced by explain(). The generalization of firstHopName from a single slot to the
   // whole path — accumulated immutably (copy-append) at build time, never touched on the
-  // read/update hot path. Empty for a bare Telescope.of(...) or an iso-backed conversion.
+  // read/update hot path. Empty for a bare Telescope.of(...) or a bridge.
   final List<OpticNode> trail;
   // The fusion-facing twin of `trail`: one Fusion.Hop per combinator hop — the un-composed optic
   // segment plus the identity key Telescope.all's fusion trie shares prefixes by. `null` marks a
-  // path whose segments are not recorded, which happens when it starts at a custom lens, an iso or
-  // a
-  // bridge, or carries chain edits; a step with no fusion identity (fieldByName, observe, a bridge
-  // or one-sided iso composed with then) records an unfusible hop. Either way Fusion declines and
-  // Telescope.all falls back to the sequential fold.
+  // path whose segments are not recorded, which happens when it starts at a bridge or an optic
+  // wrapped in this package, or carries chain edits; a step with no fusion identity (fieldByName,
+  // observe, a getter and setter pair, a conversion, a bridge or a one-sided hook composed with
+  // then) records an unfusible hop. Either way Fusion declines and Telescope.all falls back to the
+  // sequential fold.
   final List<Fusion.Hop> hops;
-  // The class the path starts at when it is known: the class passed to of / ofBean, the receiver
-  // of a lens built from a method reference, or the receiver a generated navigator names. `null`
-  // for a path started at a lambda lens, an iso or a bridge.
+  // The class the path starts at when it is known: the class passed to of / ofBean, or the receiver
+  // generated code names. `null` for a path started at a bridge or an optic wrapped in this
+  // package.
   final Class<?> rootClass;
 
   // Package-private so that the conversion classes (Mapper, …) — extracted to
@@ -387,9 +387,9 @@ public sealed class Telescope<
   }
 
   /**
-   * Start a telescope at the given root type. Backed by an identity {@link Iso}. Reads and writes
-   * never consult {@code rootType}; a mapper checks it when the path writes the mapper's target, to
-   * tell whether the path starts at that target. This is the usual entry point; from here, chain
+   * Start a telescope at the given root type, a path with no steps yet. Reads and writes never
+   * consult {@code rootType}; a mapper checks it when the path writes the mapper's target, to tell
+   * whether the path starts at that target. This is the usual entry point; from here, chain
    * navigation methods to descend into the structure.
    *
    * <pre>{@code
@@ -401,9 +401,9 @@ public sealed class Telescope<
    * }</pre>
    *
    * <p>For a POJO root, use {@link #ofBean(Class)} instead — it navigates beans natively (getter
-   * read + auto-detected write strategy). The hand-rolled {@link #lens} factory works for either.
+   * read + auto-detected write strategy). A step whose getter and setter you write yourself, {@link
+   * #field(Accessor, BiFunction)}, works on either.
    *
-   * @see #lens
    * @see #ofBean(Class)
    */
   public static <S> Telescope<S, S> of(final Class<S> rootType) {
@@ -420,63 +420,21 @@ public sealed class Telescope<
 
   /**
    * Wrap an internal optic ({@link Traversal} or any of its subtypes — {@link Iso}, {@link Lens},
-   * {@link Prism}) as a {@code Telescope<S, A>}. Package-private: only same-package callers in this
-   * file construct telescopes from raw lattice optics. Cross-package callers ({@link
-   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope}, {@link DeepMap}) go through
-   * {@link #iso(Function, Function)} instead, which takes only public {@link Function} types so the
-   * lattice doesn't appear in any cross-package signature.
+   * {@link Prism}) as a {@code Telescope<S, A>}, with no root class and no recorded steps.
+   * Package-private, so the lattice never appears in a public signature: callers in this package
+   * build their optic and wrap it here, and a public path reaches the same optics through its
+   * steps, {@link #as(Function, Function)} and {@link #field(Accessor, BiFunction)} among them.
    */
   static <S, A> Telescope<S, A> wrap(final Traversal<S, A> optic) {
     return new Telescope<>(optic);
   }
 
   /**
-   * Build a {@code Telescope<A, B>} backed by an {@link Iso} from a forward/backward function pair.
-   * {@code forward} converts {@code A → B}; {@code backward} must satisfy the iso laws ({@code
-   * backward(forward(a)).equals(a)} and {@code forward(backward(b)).equals(b)} for the components
-   * involved). Cross-package callers (e.g. {@code conversion.Mapper#asTelescope}) use this so the
-   * lattice type {@code Iso} never appears in their public signatures — they hand in {@link
-   * Function} pairs (which are public JDK types) and this factory builds the {@code Iso} internally
-   * and wraps it.
-   *
-   * <pre>{@code
-   * final Telescope<UserEntity, UserDto> userIso = Telescope.iso(
-   *     e -> new UserDto(e.id(), e.email(), e.name()),
-   *     d -> new UserEntity(d.id(), d.email(), d.name()));
-   *
-   * UserDto dto = userIso.read(entity);                    // forward
-   * userIso.update(entity, dto -> dto.withEmail(...));     // round-trip modify
-   *
-   * // composes into a longer telescope path:
-   * Telescope.of(EntityPage.class)
-   *     .each(EntityPage::items)
-   *     .then(userIso)                  // ← Iso participates in the lattice
-   *     .field(UserDto::email)
-   *     .update(page, String::toLowerCase);
-   * }</pre>
-   *
-   * <p>For a field-by-field declarative mapping between two records or POJOs (no hand-written
-   * conversion functions), use {@link #mapper(Class, Class, MapStep...)} and {@link
-   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope()}.
-   */
-  public static <A, B> Telescope<A, B> iso(
-    final Function<? super A, ? extends B> forward,
-    final Function<? super B, ? extends A> backward
-  ) {
-    return wrap(Iso.of(forward, backward));
-  }
-
-  /**
-   * Build a {@code Telescope<A, B>} backed by an {@link Iso} from a {@link BridgeFn} pair. Same
-   * semantics as {@link #iso(Function, Function)}, but the dispatch site sees one concrete {@code
-   * BridgeFn} type per bridge instead of two raw {@link Function} captures — codegen emits one
-   * implementing class per {@code @Bridge}-annotated type, so the {@code forward(s)} / {@code
-   * backward(t)} call inside the wrapped {@code Iso} stays monomorphic at the bridge constant's
-   * read site, where {@code iso(Function, Function)}'s {@code Function::apply} hop would go
-   * megamorphic across many bridges sharing the same anonymous {@code Iso} class body.
-   *
-   * <p>The wrapped {@code Iso} calls {@code fn.forward(...)} / {@code fn.backward(...)} directly —
-   * no method-reference lambda, no {@code Function::apply} bridge.
+   * A path that converts an {@code A} into a {@code B} with {@code fn.forward} and back with {@code
+   * fn.backward}, as {@link #as(Function, Function)} does for two functions. It is the form a
+   * generated bridge's {@code BRIDGE} constant takes: each bridge writes its own {@link BridgeFn}
+   * class, so a read through the constant calls that class directly, and {@link #read} and {@link
+   * #set} on the constant call {@code forward} and {@code backward} with nothing in between.
    *
    * @param fn the bidirectional conversion pair
    * @param <A> source type
@@ -502,7 +460,7 @@ public sealed class Telescope<
    * Promote a pre-built {@code Telescope<S, List<X>>} to a typed {@link ListTelescope} so the
    * compile-checked {@link ListTelescope#each()} terminal becomes available. Used by codegen's
    * container-step classes and by power users who hold a list-typed telescope built from
-   * composition. Pure lattice — no reflection, no runtime check.
+   * composition. No reflection, no runtime check.
    *
    * <pre>{@code
    * final Telescope<Company, List<Department>> built = ...;            // from elsewhere
@@ -705,8 +663,8 @@ public sealed class Telescope<
    * A path through two properties, written as the accessors it steps through. {@code path(A::b,
    * B::c)} is the path {@code Telescope.of(A.class).field(A::b).field(B::c)} builds, or {@code
    * Telescope.ofBean(A.class)} in place of {@code of} when {@code A} is not a record: the same
-   * lens, the same {@code explain()} nodes, and the same hops {@link #all(Edit[])} fuses by, so the
-   * two forms fuse with each other.
+   * steps, the same {@code explain()} nodes, and the same hops {@link #all(Edit[])} fuses by, so
+   * the two forms fuse with each other.
    *
    * <pre>{@code
    * // in a mapper row
@@ -1683,70 +1641,6 @@ public sealed class Telescope<
   }
 
   /**
-   * Build a single-focus telescope directly from a getter and a setter, no reflection. Useful when
-   * you want a typed accessor for a non-record type or want to skip the reflection cost on a hot
-   * path. The lens records no fusion identity, so {@link #all(Edit[])} never fuses an edit through
-   * it and applies it in sequence instead.
-   *
-   * <p>Caller is responsible for the lens laws: {@code set(s, get(s)).equals(s)} (round-trip),
-   * {@code get(set(s, a)).equals(a)} (set-get), and {@code set(set(s, a1), a2).equals(set(s, a2))}
-   * (set-set).
-   *
-   * <pre>{@code
-   * // Hand-rolled, no reflection:
-   * final var name = Telescope.lens(User::name, (u, n) -> new User(n, u.age()));
-   * }</pre>
-   *
-   * @see io.github.eschizoid.telescope.annotations.Focus
-   * @see #of(Class)
-   */
-  public static <S, A> Telescope<S, A> lens(
-    final Function<? super S, ? extends A> getter,
-    final BiFunction<? super S, ? super A, ? extends S> setter
-  ) {
-    return new Telescope<>(Lens.of(getter, setter));
-  }
-
-  /**
-   * Same as {@link #lens(Function, BiFunction)} but with a Serializable {@link Accessor} for the
-   * getter — the method name is recovered via {@code SerializedLambda} and stored as the
-   * Telescope's first-hop name, so the {@code Mapping.to(srcAcc, path)} factory routes through the
-   * engine the same way a runtime {@code Telescope.of(B.class).field(B::recipient)…} chain does.
-   * The codegen-generated {@code <X>FieldOptics} holders build their constants with it. Generated
-   * {@code <X>Telescope} navigators use {@link #componentLens} instead, which stores the same
-   * first-hop name and also records a fusion identity; this lens records none.
-   *
-   * <p>Java's overload resolution prefers this overload over {@link #lens(Function, BiFunction)}
-   * when the getter is a method reference (method refs implicitly bind to {@link Accessor}'s
-   * Serializable contract), so codegen-emitted call sites pick it up automatically.
-   */
-  public static <S, A> Telescope<S, A> lens(
-    final Accessor<S, A> getter,
-    final BiFunction<? super S, ? super A, ? extends S> setter
-  ) {
-    return new Telescope<>(
-      Lens.of(getter, setter),
-      RecordFieldOptics.INSTANCE,
-      identityChain(),
-      LambdaIntrospection.methodNameOf(getter),
-      List.of(),
-      null,
-      receiverOrNull(getter)
-    );
-  }
-
-  // The class a method reference is applied to, or null when it cannot be loaded, which happens
-  // only inside a native image that has not registered it. Building a lens never needs the class,
-  // so an unloadable one leaves the root unknown rather than failing the lens.
-  private static Class<?> receiverOrNull(final Accessor<?, ?> getter) {
-    try {
-      return LambdaIntrospection.receiverClassOf(getter);
-    } catch (final IllegalStateException | IllegalArgumentException e) {
-      return null;
-    }
-  }
-
-  /**
    * <b>Codegen-support seam — NOT for hand-written call sites.</b> The failure a generated bridge
    * throws when the predicate of a {@code when(...)} row throws {@code failure}, carrying it as its
    * cause: the same words the runtime mapper reports, naming {@code inner}, the class of the row
@@ -1769,36 +1663,37 @@ public sealed class Telescope<
   }
 
   /**
-   * <b>Codegen-support seam — NOT for hand-written call sites.</b> The lens a generated {@code
-   * <X>Telescope} navigator composes for one component, carrying the same fusion identity — owner
-   * class and component name — that {@link #field(Accessor)} records for the same accessor. A
-   * navigator path and a hand-written path through the same components therefore share prefixes and
-   * sibling rebuilds inside {@link #all(Edit[])}, and fuse with each other.
+   * <b>Codegen-support seam — NOT for hand-written call sites.</b> The step to one property that
+   * generated code builds: each per-property method of a generated {@code <X>Telescope} navigator
+   * composes it, and each constant of a generated {@code <X>FieldOptics} holder is it. It carries
+   * the same fusion identity, owner class and property name, that {@link #field(Accessor)} records
+   * for the same accessor, so a generated path and a hand-written path through the same properties
+   * share prefixes and sibling rebuilds inside {@link #all(Edit[])}, and fuse with each other.
    *
    * <p>That identity is a promise about the setter, and nothing here can check it: the setter must
-   * rebuild the owner with only this component changed, exactly as the owner's canonical
-   * constructor (records) or its write strategy (beans) does. {@link #all(Edit[])} may replace
-   * several such setters on one record with a single positional rebuild through the canonical
-   * constructor, and may apply an edit made through a hand-written path to the same component
-   * through this setter. A setter that writes anything else makes the fused result differ from the
-   * sequential one. A hand-rolled lens belongs in {@link #lens(Accessor, BiFunction)}, which
-   * records no identity and is never fused.
+   * rebuild the owner with only this property changed, exactly as the owner's canonical constructor
+   * (records) or its write strategy (beans) does. {@link #all(Edit[])} may replace several such
+   * setters on one record with a single positional rebuild through the canonical constructor, and
+   * may apply an edit made through a hand-written path to the same property through this setter. A
+   * setter that writes anything else makes the fused result differ from the sequential one. A step
+   * whose setter a user writes belongs in {@link #field(Accessor, BiFunction)}, which records no
+   * identity and is never fused.
    *
    * <p>{@code receiver} and {@code component} are the navigated class and the component or property
    * name, so the identity is fixed without loading any class by name. They are checked once,
    * against the getter: it must be declared by {@code receiver} or one of its supertypes, and it
    * must read {@code component}.
    *
-   * @param receiver the class the navigator navigates, which the getter is called on
+   * @param receiver the class the generated code navigates, which the getter is called on
    * @param component the record component name or bean property name the getter reads
    * @param getter a method reference to the component accessor or bean getter
-   * @param setter rebuilds the owner with the component replaced
-   * @return a single-focus telescope recorded for fusion as a field hop
+   * @param setter rebuilds the owner with the property replaced
+   * @return a path to the property, recorded for fusion as a field step
    * @throws IllegalArgumentException when the getter is not declared on {@code receiver}'s type
    *     hierarchy or does not read {@code component}
    */
   @SuppressWarnings("unchecked")
-  public static <S, A> Telescope<S, A> componentLens(
+  public static <S, A> Telescope<S, A> generatedField(
     final Class<? super S> receiver,
     final String component,
     final Accessor<S, A> getter,
@@ -1808,7 +1703,7 @@ public sealed class Telescope<
     final var declaring = LambdaIntrospection.implClassNameOf(getter);
     final var owner = declaringType(receiver, declaring);
     if (owner == null) throw new IllegalArgumentException(
-      "componentLens(" +
+      "generatedField(" +
         receiver.getName() +
         ", \"" +
         component +
@@ -1822,7 +1717,7 @@ public sealed class Telescope<
     );
     final var read = owner.isRecord() ? method : PropertyNames.property(method);
     if (!component.equals(read)) throw new IllegalArgumentException(
-      "componentLens(" +
+      "generatedField(" +
         receiver.getName() +
         ", \"" +
         component +
@@ -2399,9 +2294,9 @@ public sealed class Telescope<
   }
 
   /**
-   * Descend into a record field via method reference. Backed by a {@link Lens}. The argument must
-   * be a method reference to a record component accessor ({@code User::email}); a lambda ({@code u
-   * -> u.email()}) is rejected at runtime because its synthetic name can't be recovered.
+   * Descend into a record field via method reference. The argument must be a method reference to a
+   * record component accessor ({@code User::email}); a lambda ({@code u -> u.email()}) is rejected
+   * at runtime because its synthetic name can't be recovered.
    *
    * <pre>{@code
    * final var email = Telescope.of(User.class).field(User::email);   // Telescope<User, String>
@@ -2430,6 +2325,88 @@ public sealed class Telescope<
   }
 
   /**
+   * Step to a value you read with {@code getter} and write with {@code setter}, for a value that is
+   * not a plain property: one you compute, one behind a method that is not its getter, or one in a
+   * class whose rebuild you want to write yourself. {@code getter} reads the value from the current
+   * focus. {@code setter} takes the current focus and a new value and returns the focus with that
+   * value in place.
+   *
+   * <pre>{@code
+   * Telescope<Account, String> NAME = Telescope.of(Account.class).field(Account::name, Account::renamed);
+   *
+   * Telescope.of(Company.class).field(Company::account).field(Account::name, Account::renamed)
+   *     .update(company, String::trim);
+   * }</pre>
+   *
+   * <p>The getter must be a method reference, as for {@link #field(Accessor)}. Its method name is
+   * kept as the path's first step when this is the first step, so a mapping row reading or writing
+   * this path finds the property it starts at. To pass a lambda, hold it in a {@link Function}
+   * variable, which picks {@link #field(Function, BiFunction)}.
+   *
+   * <p>The setter returns a new value and leaves the one it is given alone. A class changed in
+   * place, such as a bean with setters, can call its setter on the value it is given and return
+   * that value, as {@code (account, name) -> { account.setName(name); return account; }}; a write
+   * through the path then changes the object you pass in, and a mapper writing its target this way
+   * keeps the target's class. To leave the object alone, copy it in the setter and return the copy,
+   * of the same class. For a bean, {@code Telescope.ofBean(Account.class).field(Account::getName)}
+   * already writes through the bean's own setters, on a copy.
+   *
+   * <p>The step promises the laws a getter and setter pair should keep: reading what was just set
+   * gives it back, setting what was just read changes nothing, and a second set replaces the first.
+   * Nothing checks them. {@link #all(Edit[])} applies an edit through this step in sequence and
+   * never merges it with another, since nothing says what else the setter writes.
+   *
+   * @param getter a method reference reading the value from the current focus
+   * @param setter returns the current focus with the value replaced
+   * @param <B> the type of the value
+   * @return the path extended by this step
+   * @throws IllegalArgumentException when {@code getter} is a lambda rather than a method reference
+   */
+  public <B> Telescope<S, B> field(
+    final Accessor<A, B> getter,
+    final BiFunction<? super A, ? super B, ? extends A> setter
+  ) {
+    final var name = LambdaIntrospection.methodNameOf(getter);
+    return step(Lens.of(getter, setter), firstHopName != null ? firstHopName : name);
+  }
+
+  /**
+   * The same step as {@link #field(Accessor, BiFunction)} for a getter that is any {@link
+   * Function}, a lambda included. Nothing is read from the getter, so the path keeps no name for
+   * this step; prefer the method-reference form when the path is a mapping row's first step.
+   *
+   * @param getter reads the value from the current focus
+   * @param setter returns the current focus with the value replaced
+   * @param <B> the type of the value
+   * @return the path extended by this step
+   */
+  public <B> Telescope<S, B> field(
+    final Function<? super A, ? extends B> getter,
+    final BiFunction<? super A, ? super B, ? extends A> setter
+  ) {
+    return step(Lens.of(getter, setter), firstHopName);
+  }
+
+  // A step built from functions the caller wrote. It records no node for explain() and no fusion
+  // identity: the hop is opaque, so Telescope.all applies an edit through it in sequence. On a root
+  // that has not moved yet the step's own optic is the whole path, which composing with the
+  // identity would only wrap.
+  @SuppressWarnings("unchecked")
+  private <B> Telescope<S, B> step(final Traversal<A, B> segment, final String firstHop) {
+    final Traversal<S, B> composed =
+      optic == Iso.identity() ? (Traversal<S, B>) (Traversal<?, ?>) segment : optic.then(segment);
+    return new Telescope<>(
+      composed,
+      fieldOptics,
+      chain,
+      firstHop,
+      trail,
+      plusHops(Fusion.Hop.opaque((Traversal<Object, Object>) (Traversal<?, ?>) segment)),
+      rootClass
+    );
+  }
+
+  /**
    * First-hop name capture: only the first .field/.each/.eachValue/.whenPresent on a path is
    * tracked.
    */
@@ -2441,7 +2418,7 @@ public sealed class Telescope<
    * Typed-container variant of {@link #field(Accessor)} for {@code List<X>} components. Picked by
    * the user when they want the resulting telescope to carry the list type for later {@link
    * ListTelescope#each()} navigation. Returns a {@link ListTelescope} whose {@code each()} terminal
-   * descends into list elements via pure lattice composition (no runtime container dispatch).
+   * descends into list elements with no runtime container dispatch.
    *
    * <p>Java's type erasure prevents an overload on {@code field(...)} that returns a narrower
    * subclass when the accessor's return type is {@code List<X>} — both overloads erase to {@code
@@ -2615,8 +2592,8 @@ public sealed class Telescope<
   }
 
   /**
-   * Descend into a record field that holds an {@link Iterable} and broadcast over its elements.
-   * Backed by a {@link Lens} composed with a {@link Traversal}.
+   * Descend into a record field that holds an {@link Iterable} and broadcast over its elements:
+   * reads reach every element, and writes rebuild the collection with every element changed.
    *
    * <pre>{@code
    * Telescope.of(Company.class)
@@ -2657,8 +2634,7 @@ public sealed class Telescope<
 
   /**
    * Descend into a record field that holds a {@link Map} and broadcast over its values (keys are
-   * left untouched). Backed by a {@link Lens} composed with a {@link Traversal} over the map
-   * values.
+   * left untouched): reads reach every value, and writes rebuild the map with every value changed.
    *
    * <pre>{@code
    * // Map<String, Account> balances — bump every account's balance:
@@ -2698,9 +2674,9 @@ public sealed class Telescope<
   }
 
   /**
-   * Descend into a record field that holds an {@link Optional}; no-op when empty. Backed by a
-   * {@link Lens} composed with an Affine over Optional. Reads on an empty Optional yield nothing
-   * ({@link #find} returns empty, {@link #exists} returns {@code false}); writes are skipped.
+   * Descend into a record field that holds an {@link Optional}; no-op when empty. Reads on an empty
+   * Optional yield nothing ({@link #find} returns empty, {@link #exists} returns {@code false});
+   * writes are skipped.
    *
    * <pre>{@code
    * // Optional<String> middleName — only touched when present:
@@ -2739,9 +2715,9 @@ public sealed class Telescope<
   }
 
   /**
-   * Narrow to a specific subtype (typically a sealed-type case). Backed by a {@link Prism}: the
-   * path matches only where the focused value is actually an instance of {@code subType}, and skips
-   * the rest (it does not throw on a mismatch).
+   * Narrow to a specific subtype (typically a sealed-type case): the path matches only where the
+   * focused value is actually an instance of {@code subType}, and skips the rest (it does not throw
+   * on a mismatch).
    *
    * <pre>{@code
    * // shapes is a List<Shape>; bump radius only on the Circle cases:
@@ -2767,8 +2743,41 @@ public sealed class Telescope<
   }
 
   /**
-   * Restrict the path to elements matching the predicate. Delegates to {@link Traversal#filter}.
-   * Non-matching elements are skipped by both reads and writes.
+   * See the current value as another type: {@code there} converts it, and {@code back} converts a
+   * value of the new type back. A read converts with {@code there}; a write converts the current
+   * value there, changes it, and converts the result back, so a path can update a value through a
+   * view of it.
+   *
+   * <pre>{@code
+   * Telescope<Email, String> TEXT = Telescope.of(Email.class).as(Email::value, Email::new);
+   *
+   * Telescope.of(Company.class).each(Company::users).field(User::email).as(Email::value, Email::new)
+   *     .update(company, String::toLowerCase);
+   * }</pre>
+   *
+   * <p>The two functions must undo each other: {@code back} of {@code there(a)} is {@code a}, and
+   * {@code there} of {@code back(b)} is {@code b}. Nothing checks it. Both are called on whatever
+   * value the path reaches, null included. {@link #all(Edit[])} applies an edit through this step
+   * in sequence and never merges it with another.
+   *
+   * <p>To convert one record or bean into another property by property, build a mapper with {@link
+   * #mapper(Class, Class, MapStep...)} and step through it with {@link Mapper#asTelescope()}.
+   *
+   * @param there converts the current value to the new type
+   * @param back converts a value of the new type back
+   * @param <B> the new type
+   * @return the path extended by this step
+   */
+  public <B> Telescope<S, B> as(
+    final Function<? super A, ? extends B> there,
+    final Function<? super B, ? extends A> back
+  ) {
+    return step(Iso.of(there, back), firstHopName);
+  }
+
+  /**
+   * Restrict the path to elements matching the predicate. Non-matching elements are skipped by both
+   * reads and writes.
    *
    * <pre>{@code
    * // Only normalize emails for active users:
@@ -2828,7 +2837,7 @@ public sealed class Telescope<
    * Compose a post-read hook onto the path: every value flowing OUT of this telescope (via {@link
    * #read}, {@link #find}, {@link #toList}, {@link #count}, {@link #exists}, the {@link #update}
    * family's pre-hook leaf, or downstream {@link #then} composition) is passed through {@code hook}
-   * before reaching the caller / next stage. The lattice-native equivalent of {@link
+   * before reaching the caller / next stage. The path-level equivalent of {@link
    * io.github.eschizoid.telescope.conversion.Mapper#afterForward(java.util.function.Function)
    * Mapper.afterForward}, but applied at the path level — composes through {@code .then(...)},
    * {@link Edit#over Edit.over}, {@link #updateAsync}, and codegen-generated navigators. MapStruct
@@ -2837,38 +2846,29 @@ public sealed class Telescope<
    * <p>Writes pass through unchanged — only the read side gets the hook. For symmetric write
    * transformation, see {@link #before(Function)}.
    *
-   * <p><b>Lattice note — one-sided shape.</b> The internal {@link Iso} composed here uses {@code
-   * hook} on the read side and identity on the write side, so the produced Iso does <em>not</em>
-   * satisfy the round-trip law ({@code from(to(a)) == a} only holds when {@code hook} is identity).
-   * Safe under {@code Lens.then(Iso)} composition — which routes reads and writes through separate
-   * legs and never round-trips a single value through both — but future contributors must not
-   * assume this is a lawful Iso in isolation. The same caveat applies to {@link #before(Function)},
-   * {@link Mapping#toOneWay Mapping.toOneWay}, and {@link Mapping#toOrElse Mapping.toOrElse}.
-   *
    * <pre>{@code
    * Telescope.of(User.class).field(User::email).after(String::trim)
    *     .read(user);                 // returns the trimmed email
    * }</pre>
    */
   public Telescope<S, A> after(final Function<? super A, ? extends A> hook) {
-    return this.then(Telescope.iso(hook, a -> a));
+    // A one-sided Iso: hook on the read side, identity on the write side, so it does not satisfy
+    // the round-trip law unless hook is identity. Lens.then(Iso) routes reads and writes through
+    // separate legs and never round-trips one value through both, so the path stays correct; the
+    // Iso alone is not lawful. before, Mapping.toOneWay and Mapping.toOrElse share the shape.
+    return then(wrap(Iso.of(hook, a -> a)));
   }
 
   /**
    * Compose a pre-write hook onto the path: every value flowing IN to this telescope (via {@link
    * #set}, {@link #update}, {@link #updateAsync}, {@link Edit#over Edit.over}'s write-leaf, or
    * downstream {@link #then} composition) is passed through {@code hook} before reaching the
-   * underlying writer. The lattice-native equivalent of {@link
+   * underlying writer. The path-level equivalent of {@link
    * io.github.eschizoid.telescope.conversion.Mapper#beforeBackward(java.util.function.Function)
    * Mapper.beforeBackward}, applied at the path level.
    *
    * <p>Reads pass through unchanged — only the write side gets the hook. For symmetric read
    * transformation, see {@link #after(Function)}.
-   *
-   * <p><b>Lattice note — one-sided shape.</b> Same caveat as {@link #after(Function)}: the composed
-   * Iso uses identity on the read side and {@code hook} on the write side, so the round-trip law
-   * holds only when {@code hook} is identity. Safe under {@code Lens.then(Iso)} composition; not a
-   * lawful Iso in isolation.
    *
    * <pre>{@code
    * Telescope.of(User.class).field(User::email).before(String::toLowerCase)
@@ -2876,14 +2876,15 @@ public sealed class Telescope<
    * }</pre>
    */
   public Telescope<S, A> before(final Function<? super A, ? extends A> hook) {
-    return this.then(Telescope.iso(a -> a, hook));
+    // The one-sided Iso after(...) describes, mirrored: identity on the read side, hook on the
+    // write.
+    return then(wrap(Iso.of(a -> a, hook)));
   }
 
   /**
-   * Compose this telescope with another via the lattice's {@code .then}. Lets you build a path in
-   * pieces and stitch them together, and is how reusable conversions ({@link #iso}, {@link
-   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope()}) get threaded into a longer
-   * path.
+   * Continue this path with another that starts where this one ends. Lets you build a path in
+   * pieces and stitch them together, and is how a reusable path, or a mapper's conversion through
+   * {@link io.github.eschizoid.telescope.conversion.Mapper#asTelescope()}, joins a longer path.
    *
    * <pre>{@code
    * final var userEmail = Telescope.of(User.class).field(User::email);   // reusable tail
@@ -2945,9 +2946,10 @@ public sealed class Telescope<
   /**
    * Describe what this telescope does, as a queryable {@link OpticReport}. For a navigation path
    * ({@code of(…).each(…).field(…)}) the report is the ordered hop trail. A bare {@code
-   * Telescope.of(…)} identity — or any iso-backed telescope with no recorded path, a mapper's
-   * {@link io.github.eschizoid.telescope.conversion.Mapper#asTelescope()} included — yields the
-   * {@link OpticReport#isEmpty() empty} report; a mapper reports its rows through its own {@link
+   * Telescope.of(…)} — or any path whose steps record no node, a conversion through {@link
+   * #as(Function, Function)} or a mapper's {@link
+   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope()} included — yields the {@link
+   * OpticReport#isEmpty() empty} report; a mapper reports its rows through its own {@link
    * io.github.eschizoid.telescope.conversion.Mapper#explain()}. Never throws.
    *
    * <p>The trail is captured at build time from the same steps that compose the optic, so the
@@ -2962,14 +2964,14 @@ public sealed class Telescope<
   /**
    * <b>Codegen-support seam — NOT for hand-written call sites.</b> Return a copy of this telescope
    * with one {@link OpticNode} appended to its introspection trail, so a generated {@code
-   * <X>Telescope} navigator — which composes via {@link #componentLens} rather than {@link
+   * <X>Telescope} navigator — which composes via {@link #generatedField} rather than {@link
    * #field(Accessor)} — still answers {@link #explain()} / {@link #trace(Object)} with what it
    * navigated. The processors emit {@code .hop(new OpticNode.Focus("field"))} after a lens
    * composition, {@code new OpticNode.Traverse(...)} on a container step's {@code each()}, and
    * {@code new OpticNode.Bridge(...)} on an {@code as<Target>()} hop. Hand-written paths use {@link
    * #field(Accessor)} / {@link #each(Accessor)}, which record the hop automatically.
    *
-   * <p>The fusion hop record is carried over unchanged: {@link #componentLens} and the container
+   * <p>The fusion hop record is carried over unchanged: {@link #generatedField} and the container
    * promotions already recorded the fusion side of the same step.
    *
    * @param node the trail node for this hop
@@ -3014,7 +3016,7 @@ public sealed class Telescope<
    */
   public Trace trace(final S input, final TraceLimits limits) {
     if (trail.isEmpty()) {
-      // No instrumented trail (a bare identity, or an iso-backed conversion from iso or a bridge).
+      // No instrumented trail (a bare identity, a bridge, or a path of steps that record none).
       // Render what the telescope actually produces — the executed focus — not the raw
       // input, which would be wrong whenever the output differs from the input; fall back to the
       // input when there is no focus.
@@ -3221,9 +3223,9 @@ public sealed class Telescope<
    * indistinguishable.
    *
    * <p>Capture is best-effort: {@link #fieldByName(String)} and the no-arg {@code each()} produce a
-   * {@code null} first hop, and the message falls back to the generic form. Direct-Iso entry points
-   * ({@link #iso(Function, Function)}) likewise carry no first hop until the first {@code
-   * .field(...)} is appended.
+   * {@code null} first hop, and the message falls back to the generic form. A path whose first step
+   * is {@link #as(Function, Function)} or {@link #field(Function, BiFunction)} likewise carries no
+   * first hop until a later {@code .field(...)} names one.
    */
   private NoSuchElementException noValue() {
     return new NoSuchElementException(
@@ -3267,14 +3269,14 @@ public sealed class Telescope<
    * machinery (e.g. {@code TelescopeMapperRegistry} in the Quarkus / Spring Boot starter modules)
    * can key the mapper by the {@code (source, target)} pair.
    *
-   * <p><b>Read semantics inherited from {@link #read}.</b> On a {@link Lens}-rooted Telescope the
-   * forward returns the single focused value. On an {@link Affine}-rooted Telescope (e.g. after
-   * {@code .as(...)} or {@code .whenPresent(...)}) the forward throws {@link
-   * NoSuchElementException} when the focused value is absent. On a {@link Traversal}-rooted
-   * Telescope (e.g. after {@code .each(...)} or {@code .filter(...)}) the forward returns the FIRST
-   * focused element and throws {@link NoSuchElementException} on an empty traversal. If you need
-   * null-safe semantics for an absent / empty case, prefer {@link #find} at the call site instead
-   * of going through this projection.
+   * <p><b>Read semantics inherited from {@link #read}.</b> On a path that always reaches one value
+   * (fields and conversions only) the forward returns that value. On a path that may reach none
+   * (e.g. after {@code .as(Class)} or {@code .whenPresent(...)}) the forward throws {@link
+   * NoSuchElementException} when the value is absent. On a path that may reach many (e.g. after
+   * {@code .each(...)} or {@code .filter(...)}) the forward returns the FIRST value reached and
+   * throws {@link NoSuchElementException} when it reaches none. If you need null-safe semantics for
+   * an absent / empty case, prefer {@link #find} at the call site instead of going through this
+   * projection.
    */
   public ForwardMapper<S, A> asForwardMapper(final Class<S> sourceClass, final Class<A> targetClass) {
     return ForwardMapper.create(this::read, sourceClass, targetClass);
@@ -3377,8 +3379,7 @@ public sealed class Telescope<
 
   /**
    * Replace every focused value with a constant, returning a new {@code S} (the input is never
-   * mutated). Delegates to {@link Traversal#set}. Use {@link #update} when the new value depends on
-   * the old one.
+   * mutated). Use {@link #update} when the new value depends on the old one.
    *
    * <pre>{@code
    * final Team reset = Telescope.of(Team.class).each(Team::users).field(User::active)
@@ -3391,7 +3392,6 @@ public sealed class Telescope<
 
   /**
    * Transform every focused value, returning a new {@code S} (the input is never mutated).
-   * Delegates to {@link Traversal#modify}.
    *
    * <pre>{@code
    * final Company normalized = Telescope.of(Company.class)
@@ -3945,8 +3945,7 @@ public sealed class Telescope<
 
   /**
    * A {@link Telescope} whose focus is a {@code List&lt;X&gt;}. Adds a compile-checked {@link
-   * #each()} terminal that descends into list elements via the lattice's {@link
-   * Traversals#eachList()}, with no runtime container dispatch.
+   * #each()} terminal that descends into list elements with no runtime container dispatch.
    *
    * <p>Returned by the {@code .field(Accessor<A, List<X>>)} overload on the parent. Existing {@code
    * .each(Accessor)} chains land here transparently — the typed terminal is available whenever a
@@ -4078,8 +4077,8 @@ public sealed class Telescope<
 
   /**
    * A {@link Telescope} whose focus is a {@code Set&lt;X&gt;}. Adds a compile-checked {@link
-   * #each()} terminal that descends into set elements via {@link Traversals#eachSet()}. Returned by
-   * the {@code .field(Accessor<A, Set<X>>)} overload on the parent.
+   * #each()} terminal that descends into set elements. Returned by the {@code .field(Accessor<A,
+   * Set<X>>)} overload on the parent.
    */
   public static final class SetTelescope<S, X> extends Telescope<S, Set<X>> {
 
@@ -4108,8 +4107,7 @@ public sealed class Telescope<
   /**
    * A {@link Telescope} whose focus is an {@code Iterable&lt;X&gt;} that is neither a {@code List}
    * nor a {@code Set}. Adds a compile-checked {@link #each()} terminal that descends into the
-   * elements via {@link Traversals#eachIterable()}, which dispatches on the runtime class to pick
-   * the rebuild shape.
+   * elements, picking the rebuild shape from the container's runtime class.
    *
    * <p>Carries the container type as {@code C} so the declared type survives the step. The four
    * fixed-container companions each name their container outright; this one stands for every
@@ -4141,8 +4139,8 @@ public sealed class Telescope<
 
   /**
    * A {@link Telescope} whose focus is a {@code Map&lt;K, V&gt;}. Adds a compile-checked {@link
-   * #values()} terminal that descends into the map's values via {@link Traversals#eachMapValue()},
-   * preserving keys. Returned by the {@code .field(Accessor<A, Map<K, V>>)} overload.
+   * #values()} terminal that descends into the map's values, preserving keys. Returned by the
+   * {@code .field(Accessor<A, Map<K, V>>)} overload.
    */
   public static final class MapTelescope<S, K, V> extends Telescope<S, Map<K, V>> {
 
@@ -4170,8 +4168,8 @@ public sealed class Telescope<
 
   /**
    * A {@link Telescope} whose focus is an {@code Optional&lt;X&gt;}. Adds a compile-checked {@link
-   * #present()} terminal that descends into the payload when present (no-op when empty) via {@link
-   * Traversals#eachOptional()}. Returned by the {@code .field(Accessor<A, Optional<X>>)} overload.
+   * #present()} terminal that descends into the payload when present (no-op when empty). Returned
+   * by the {@code .field(Accessor<A, Optional<X>>)} overload.
    */
   public static final class OptionalTelescope<S, X> extends Telescope<S, Optional<X>> {
 

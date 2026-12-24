@@ -77,9 +77,10 @@
  * each class. The annotation {@link io.github.eschizoid.telescope.annotations.Bridge} is the
  * reflection-free, compile-checked counterpart (annotate a record or class, or a third carrier
  * class with {@code source = X, target = Y}, to have the bridge generated and validated at compile
- * time). {@link io.github.eschizoid.telescope.Telescope#iso(java.util.function.Function,
- * java.util.function.Function) Telescope.iso(forward, backward)} covers the simpler hand-written
- * conversion case via an {@code Iso}.
+ * time). A path step, {@link
+ * io.github.eschizoid.telescope.Telescope#as(java.util.function.Function,
+ * java.util.function.Function) as(there, back)}, covers the simpler case of two hand-written
+ * functions that convert a value and convert it back.
  *
  * <h2>Codegen</h2>
  *

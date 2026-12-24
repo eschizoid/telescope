@@ -10,7 +10,7 @@ import java.util.Set;
  * Two-method bidirectional conversion pair. Companion to {@link Telescope#bridge(BridgeFn)}.
  *
  * <p>Each implementation supplies a {@link #forward forward} and a {@link #backward backward}
- * method that form an isomorphism: {@code backward(forward(a)).equals(a)} and {@code
+ * method that undo each other: {@code backward(forward(a)).equals(a)} and {@code
  * forward(backward(b)).equals(b)} for the components involved.
  *
  * <p><b>Purpose — monomorphic dispatch.</b> {@code BridgeFn} exists so {@code @Bridge}-generated
@@ -31,14 +31,14 @@ import java.util.Set;
  * final Telescope<UserEntity, UserDto> userBridge = Telescope.bridge(bridge);
  * }</pre>
  *
- * <p>For ad-hoc {@code Function}-typed pairs, {@link Telescope#iso(java.util.function.Function,
- * java.util.function.Function) Telescope.iso(forward, backward)} remains the more ergonomic entry
- * point.
+ * <p>For two functions written in place, a path step is the more ergonomic form: {@code
+ * Telescope.of(UserEntity.class).as(forward, backward)}, see {@link Telescope#as(
+ * java.util.function.Function, java.util.function.Function)}.
  *
  * @param <A> source type (forward input, backward output)
  * @param <B> target type (forward output, backward input)
  * @see Telescope#bridge(BridgeFn)
- * @see Telescope#iso(java.util.function.Function, java.util.function.Function)
+ * @see Telescope#as(java.util.function.Function, java.util.function.Function)
  */
 public interface BridgeFn<A, B> {
   /** Forward conversion {@code A -> B}. */

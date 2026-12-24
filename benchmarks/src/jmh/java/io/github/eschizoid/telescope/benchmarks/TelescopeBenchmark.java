@@ -21,8 +21,8 @@ import org.openjdk.jmh.infra.Blackhole;
  *
  * <ul>
  *   <li>Reflection-based {@code .field(User::x)} field access (the convenient default).
- *   <li>The reflection-free {@code Telescope.lens(getter, setter)} constant (what the
- *       {@code @Focus} processor emits).
+ *   <li>Reflection-free {@code Telescope.of(X.class).field(getter, setter)} constants, a getter and
+ *       setter written by hand as the {@code @Focus} processor writes them.
  *   <li>A hand-written record copy baseline.
  * </ul>
  *
@@ -308,7 +308,7 @@ public class TelescopeBenchmark {
   // (a) Reflection path: Telescope.of(...).field(...).field(...).field(...) built once, reused.
   private Telescope<Company, String> reflectionCity;
 
-  // (c) Reflection-free path: hand-rolled Telescope.lens constants composed via .then(...).
+  // (c) Reflection-free path: hand-written field(getter, setter) constants composed via .then(...).
   //     These stand in for the constants the @Focus annotation processor generates.
   private Telescope<Company, String> lensCity;
 
@@ -350,13 +350,15 @@ public class TelescopeBenchmark {
       .field(Address::city);
 
     // (c) reflection-free: explicit getter/setter pairs, no reflection on the hot path.
-    final Telescope<Company, Department> companyDepartment = Telescope.lens(Company::department, (c, d) ->
-      new Company(c.name(), d)
+    final Telescope<Company, Department> companyDepartment = Telescope.of(Company.class).field(
+      Company::department,
+      (c, d) -> new Company(c.name(), d)
     );
-    final Telescope<Department, Address> departmentAddress = Telescope.lens(Department::address, (d, a) ->
-      new Department(d.name(), d.headcount(), a)
+    final Telescope<Department, Address> departmentAddress = Telescope.of(Department.class).field(
+      Department::address,
+      (d, a) -> new Department(d.name(), d.headcount(), a)
     );
-    final Telescope<Address, String> addressCity = Telescope.lens(Address::city, (a, city) ->
+    final Telescope<Address, String> addressCity = Telescope.of(Address.class).field(Address::city, (a, city) ->
       new Address(city, a.zip())
     );
     lensCity = companyDepartment.then(departmentAddress).then(addressCity);
@@ -436,7 +438,7 @@ public class TelescopeBenchmark {
     bh.consume(updated);
   }
 
-  // ---- (c) deep-field update via reflection-free Telescope.lens constants ----------------------
+  // ---- (c) deep-field update via reflection-free field(getter, setter) constants ---------------
 
   @Benchmark
   public void lensConstantUpdate(final Blackhole bh) {

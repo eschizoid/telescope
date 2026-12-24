@@ -309,10 +309,11 @@ field initialised by `Telescope.mapper(...)`, which the processor compiles into 
 [a generated mapper declared on its field](codegen.md#a-generated-mapper-declared-on-its-field-bridge). Wire up
 `telescope-codegen` as shown under [Compile-time codegen](codegen.md#installing-the-processor).
 
-**`iso` — hand-written.** When the mapping is lossy, one-directional, or just custom, write both functions yourself:
+**`as(there, back)` — hand-written.** When the mapping is lossy, one-directional, or just custom, write both functions
+yourself:
 
 ```java
-public static final Telescope<LegacyUser, UserRecord> USER_CONVERSION = Telescope.iso(
+public static final Telescope<LegacyUser, UserRecord> USER_CONVERSION = Telescope.of(LegacyUser.class).as(
   (l) -> new UserRecord(l.getName(), l.getEmail(), l.getAddress()),
   (r) -> {
     final var u = new LegacyUser();

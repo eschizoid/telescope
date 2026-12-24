@@ -98,15 +98,14 @@ class TelescopeMappingTest {
   class CodegenOnePointOne {
 
     @Test
-    @DisplayName("a codegen-style hand-built Telescope.lens chain is interchangeable with .field(...)")
+    @DisplayName("a path of hand-written getter and setter steps is interchangeable with .field(...)")
     void handBuiltLensChainBehavesLikeFieldChain() {
-      // Hand-built like @Focus codegen would emit: Telescope.lens(getter, setter) composed via
-      // .then(...). This must behave identically to
-      // Telescope.of(B.class).field(B::inner).field(...)
-      // when fed into Mapping.to — same routing, same forward / backward result.
-      final var codegenStyleTgt = Telescope.lens(B::inner, (s, v) -> new B(s.label(), v)).then(
-        Telescope.lens(Inner::code, (s, v) -> new Inner(v))
-      );
+      // Steps whose setters are written by hand must behave identically to
+      // Telescope.of(B.class).field(B::inner).field(...) when fed into Mapping.to — same routing,
+      // same forward / backward result.
+      final var codegenStyleTgt = Telescope.of(B.class)
+        .field(B::inner, (s, v) -> new B(s.label(), v))
+        .field(Inner::code, (s, v) -> new Inner(v));
 
       final var mapper = Telescope.mapper(A.class, B.class, to(A::label, codegenStyleTgt));
 
@@ -116,11 +115,11 @@ class TelescopeMappingTest {
     }
 
     @Test
-    @DisplayName("codegen-style nested-source telescope works with Mapping.to(Telescope, Accessor)")
+    @DisplayName("a nested source path of getter and setter steps works with Mapping.to(Telescope, Accessor)")
     void codegenStyleNestedSourceWorks() {
-      final var codegenStyleSrc = Telescope.lens(A::inner, (s, v) -> new A(s.label(), v)).then(
-        Telescope.lens(Inner::code, (s, v) -> new Inner(v))
-      );
+      final var codegenStyleSrc = Telescope.of(A.class)
+        .field(A::inner, (s, v) -> new A(s.label(), v))
+        .field(Inner::code, (s, v) -> new Inner(v));
 
       final var mapper = Telescope.mapper(A.class, B.class, to(codegenStyleSrc, B::label));
 

@@ -142,7 +142,7 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a lens through an unrelated class")
+    @DisplayName("a getter and setter step through an unrelated class")
     void lensThroughAnUnrelatedClass() {
       assertEquals(
         PairingMessages.sourcePathNotOnSource("SourceRootSub", "SourceRootDto", "to", "SourceRootOther"),
@@ -150,7 +150,12 @@ class SourcePathStartTest {
           Telescope.mapperForward(
             SourceRootSub.class,
             SourceRootDto.class,
-            to(Telescope.lens(SourceRootOther::getLabel, (SourceRootOther o, String v) -> o), SourceRootDto::note)
+            to(
+              Telescope.ofBean(SourceRootOther.class).field(SourceRootOther::getLabel, (SourceRootOther o, String v) ->
+                o
+              ),
+              SourceRootDto::note
+            )
           )
         )
       );
@@ -192,12 +197,19 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on a superclass whose write builds the superclass fails by name on the way back")
+    @DisplayName(
+      "a getter and setter step on a superclass whose write builds the superclass fails by name on the way back"
+    )
     void lensBuildingTheSuperclass() {
       final var mapper = Telescope.mapper(
         SourceRootSub.class,
         SourceRootDto.class,
-        to(Telescope.lens(SourceRootBase::getLabel, (SourceRootBase b, String v) -> base(v)), SourceRootDto::note)
+        to(
+          Telescope.ofBean(SourceRootBase.class).field(SourceRootBase::getLabel, (SourceRootBase b, String v) ->
+            base(v)
+          ),
+          SourceRootDto::note
+        )
       );
       assertEquals(new SourceRootDto("lbl", 3), mapper.forward(new SourceRootSub("lbl", 3)));
       assertEquals(
@@ -211,7 +223,7 @@ class SourcePathStartTest {
   @DisplayName("A source path rooted at a subclass of the source reads only that subclass")
   class Subclass {
 
-    private final Telescope<SourceRootSub, String> subLabel = Telescope.lens(
+    private final Telescope<SourceRootSub, String> subLabel = Telescope.ofBean(SourceRootSub.class).field(
       SourceRootSub::getLabel,
       (SourceRootSub s, String v) -> {
         s.setLabel(v);
@@ -220,7 +232,7 @@ class SourcePathStartTest {
     );
 
     @Test
-    @DisplayName("a lens on a subclass reads a source of that subclass")
+    @DisplayName("a getter and setter step on a subclass reads a source of that subclass")
     void readsTheSubclass() {
       final var mapper = Telescope.mapperForward(
         SourceRootBase.class,
@@ -231,7 +243,7 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on a subclass given a source of another class fails by name")
+    @DisplayName("a getter and setter step on a subclass given a source of another class fails by name")
     void failsByNameOnAnotherClass() {
       final var mapper = Telescope.mapperForward(
         SourceRootBase.class,
@@ -293,12 +305,15 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on the interface on a non-final source reads a source that implements it")
+    @DisplayName("a getter and setter step on the interface on a non-final source reads a source that implements it")
     void lensOnANonFinalSource() {
       final var mapper = Telescope.mapperForward(
         SourceRootBase.class,
         SourceRootNoteDto.class,
-        to(Telescope.lens(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), SourceRootNoteDto::note)
+        to(
+          Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n),
+          SourceRootNoteDto::note
+        )
       );
       final var named = new SourceRootNamedBase();
       named.setLabel("IL");
@@ -321,11 +336,18 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on the interface on a record source is refused at build")
+    @DisplayName("a getter and setter step on the interface on a record source is refused at build")
     void lensOnARecordSourceIsRefused() {
       assertEquals(
         PairingMessages.sourcePathNotOnSource("Tree", "TreeDto", "to", "SourceRootNamed"),
-        treeRefusal(to(Telescope.lens(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), TreeDto::note))
+        treeRefusal(
+          to(
+            Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel, (SourceRootNamed n, String v) ->
+              n
+            ),
+            TreeDto::note
+          )
+        )
       );
     }
   }
@@ -334,7 +356,7 @@ class SourcePathStartTest {
   @DisplayName("A when row checks its source path before its predicate")
   class When {
 
-    private final Telescope<SourceRootSub, String> subLabel = Telescope.lens(
+    private final Telescope<SourceRootSub, String> subLabel = Telescope.ofBean(SourceRootSub.class).field(
       SourceRootSub::getLabel,
       (SourceRootSub s, String v) -> s
     );
@@ -480,13 +502,16 @@ class SourcePathStartTest {
   class WriteChecked {
 
     @Test
-    @DisplayName("a lambda lens, whose root is unknown, reads the source and may write null back")
+    @DisplayName("a getter and setter step on an unknown root reads the source and may write null back")
     void lambdaLensWritingNull() {
       final var mapper = Telescope.mapper(
         SourceRootSub.class,
         SourceRootDto.class,
         to(
-          Telescope.lens((Function<SourceRootSub, String>) SourceRootBase::getLabel, (s, v) -> (SourceRootSub) null),
+          UnknownRoots.<SourceRootSub>unknown().field(
+            (Function<SourceRootSub, String>) SourceRootBase::getLabel,
+            (s, v) -> (SourceRootSub) null
+          ),
           SourceRootDto::note
         )
       );
@@ -495,9 +520,11 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a lambda lens whose write builds a superclass fails by name on the way back")
+    @DisplayName(
+      "a getter and setter step on an unknown root whose write builds a superclass fails by name on the way back"
+    )
     void lambdaLensBuildingTheSuperclass() {
-      final Telescope<Object, String> lens = Telescope.lens(
+      final Telescope<Object, String> lens = UnknownRoots.<Object>unknown().field(
         (Function<Object, String>) o -> ((SourceRootBase) o).getLabel(),
         (o, v) -> base(v)
       );
@@ -509,13 +536,15 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a superclass lens whose write updates the instance it is given maps back to that subclass")
+    @DisplayName(
+      "a superclass getter and setter step whose write updates the instance it is given maps back to that subclass"
+    )
     void superclassLensUpdatingItsInstance() {
       final var mapper = Telescope.mapper(
         SourceRootSub.class,
         SourceRootDto.class,
         to(
-          Telescope.lens(SourceRootBase::getLabel, (SourceRootBase b, String v) -> {
+          Telescope.ofBean(SourceRootBase.class).field(SourceRootBase::getLabel, (SourceRootBase b, String v) -> {
             b.setLabel(v);
             return b;
           }),
@@ -534,12 +563,15 @@ class SourcePathStartTest {
   class InterfaceSource {
 
     @Test
-    @DisplayName("a lens on a class that is not final reads only a source of that class")
+    @DisplayName("a getter and setter step on a class that is not final reads only a source of that class")
     void lensOnANonFinalClass() {
       final var mapper = Telescope.mapperForward(
         SourceRootNamed.class,
         SourceRootNoteDto.class,
-        to(Telescope.lens(SourceRootOther::getLabel, (SourceRootOther o, String v) -> o), SourceRootNoteDto::note)
+        to(
+          Telescope.ofBean(SourceRootOther.class).field(SourceRootOther::getLabel, (SourceRootOther o, String v) -> o),
+          SourceRootNoteDto::note
+        )
       );
       final var named = new SourceRootNamedBase();
       named.setLabel("IL");
@@ -556,7 +588,7 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on a final class that does not implement the interface is refused at build")
+    @DisplayName("a getter and setter step on a final class that does not implement the interface is refused at build")
     void lensOnAFinalClassIsRefused() {
       assertEquals(
         PairingMessages.sourcePathNotOnSource("SourceRootNamed", "SourceRootNoteDto", "to", "SourceRootSub"),
@@ -564,7 +596,10 @@ class SourcePathStartTest {
           Telescope.mapperForward(
             SourceRootNamed.class,
             SourceRootNoteDto.class,
-            to(Telescope.lens(SourceRootSub::getLabel, (SourceRootSub s, String v) -> s), SourceRootNoteDto::note)
+            to(
+              Telescope.ofBean(SourceRootSub.class).field(SourceRootSub::getLabel, (SourceRootSub s, String v) -> s),
+              SourceRootNoteDto::note
+            )
           )
         )
       );
@@ -587,7 +622,7 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("an interface lens on an enum whose constants declare bodies is refused at build")
+    @DisplayName("an interface getter and setter step on an enum whose constants declare bodies is refused at build")
     void interfaceLensOnABodiedEnum() {
       assertEquals(
         PairingMessages.sourcePathNotOnSource("SourceRootBodied", "SourceRootNoteDto", "to", "SourceRootNamed"),
@@ -595,7 +630,12 @@ class SourcePathStartTest {
           Telescope.mapperForward(
             SourceRootBodied.class,
             SourceRootNoteDto.class,
-            to(Telescope.lens(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), SourceRootNoteDto::note)
+            to(
+              Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel, (SourceRootNamed n, String v) ->
+                n
+              ),
+              SourceRootNoteDto::note
+            )
           )
         )
       );
@@ -622,7 +662,10 @@ class SourcePathStartTest {
       final var mapper = Telescope.mapperForward(
         SourceRootNamed.class,
         SourceRootNoteDto.class,
-        to(Telescope.lens(SourceRootOther::getLabel, (SourceRootOther o, String v) -> o), SourceRootNoteDto::note)
+        to(
+          Telescope.ofBean(SourceRootOther.class).field(SourceRootOther::getLabel, (SourceRootOther o, String v) -> o),
+          SourceRootNoteDto::note
+        )
       );
       assertEquals(
         PairingMessages.sourcePathGivenOffRoot(
@@ -642,7 +685,10 @@ class SourcePathStartTest {
       final var mapper = Telescope.mapperForward(
         SourceRootBase.class,
         SourceRootNoteDto.class,
-        to(Telescope.lens(SourceRootSub::getLabel, (SourceRootSub s, String v) -> s), SourceRootNoteDto::note)
+        to(
+          Telescope.ofBean(SourceRootSub.class).field(SourceRootSub::getLabel, (SourceRootSub s, String v) -> s),
+          SourceRootNoteDto::note
+        )
       );
       final var anonymous = new SourceRootBase() {};
       assertEquals(
@@ -658,12 +704,18 @@ class SourcePathStartTest {
     }
 
     @Test
-    @DisplayName("an interface lens on an interface source reads only a source implementing both")
+    @DisplayName("an interface getter and setter step on an interface source reads only a source implementing both")
     void interfaceLensOnAnInterfaceSource() {
       final var mapper = Telescope.mapperForward(
         SourceRootNamed.class,
         SourceRootNoteDto.class,
-        to(Telescope.lens(SourceRootLabelled::getLabel, (SourceRootLabelled l, String v) -> l), SourceRootNoteDto::note)
+        to(
+          Telescope.ofBean(SourceRootLabelled.class).field(
+            SourceRootLabelled::getLabel,
+            (SourceRootLabelled l, String v) -> l
+          ),
+          SourceRootNoteDto::note
+        )
       );
       assertEquals(
         PairingMessages.sourcePathGivenOffRoot(

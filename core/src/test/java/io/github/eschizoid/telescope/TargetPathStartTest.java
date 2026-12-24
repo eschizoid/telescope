@@ -273,14 +273,14 @@ class TargetPathStartTest {
     }
 
     @Test
-    @DisplayName("an iso as the first step off a base root is checked on each write and refuses a rebuilt base")
+    @DisplayName("a conversion as the first step off a base root is checked on each write and refuses a rebuilt base")
     void isoFirstOffABaseRootIsCheckedOnEachWrite() {
       final var mapper = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(
           Telescope.of(SuperRowConcreteBase.class)
-            .then(Telescope.<SuperRowConcreteBase, SuperRowConcreteBase>iso(b -> b, b -> b))
+            .<SuperRowConcreteBase>as(b -> b, b -> b)
             .field(SuperRowConcreteBase::getName),
           "x"
         )
@@ -297,16 +297,21 @@ class TargetPathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on a base's getter whose setter writes the instance it is given keeps the subclass")
+    @DisplayName(
+      "a getter and setter step on a base's getter whose setter writes the instance it is given keeps the subclass"
+    )
     void lensOnABaseThatWritesTheGivenInstance() {
       final var result = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(
-          Telescope.lens(SuperRowConcreteBase::getName, (final SuperRowConcreteBase b, final String v) -> {
-            b.setName(v);
-            return b;
-          }),
+          Telescope.ofBean(SuperRowConcreteBase.class).field(
+            SuperRowConcreteBase::getName,
+            (final SuperRowConcreteBase b, final String v) -> {
+              b.setName(v);
+              return b;
+            }
+          ),
           "x"
         )
       ).forward(SOURCE);
@@ -316,17 +321,22 @@ class TargetPathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on a base's getter whose setter builds the base fails its first write by name")
+    @DisplayName(
+      "a getter and setter step on a base's getter whose setter builds the base fails its first write by name"
+    )
     void lensOnABaseThatBuildsTheBaseFailsItsWrite() {
       final var mapper = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(
-          Telescope.lens(SuperRowConcreteBase::getName, (final SuperRowConcreteBase b, final String v) -> {
-            final var built = new SuperRowConcreteBase();
-            built.setName(v);
-            return built;
-          }),
+          Telescope.ofBean(SuperRowConcreteBase.class).field(
+            SuperRowConcreteBase::getName,
+            (final SuperRowConcreteBase b, final String v) -> {
+              final var built = new SuperRowConcreteBase();
+              built.setName(v);
+              return built;
+            }
+          ),
           "x"
         )
       );
@@ -342,7 +352,9 @@ class TargetPathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on a class the target neither is, extends nor is extended by is refused when built")
+    @DisplayName(
+      "a getter and setter step on a class the target neither is, extends nor is extended by is refused when built"
+    )
     void lensOnAnUnrelatedClassIsRefused() {
       assertEquals(
         PairingMessages.targetPathNotOnTarget("SuperRowSource", "SuperRowConcreteSub", "constant", "SuperRowNamedBean"),
@@ -350,25 +362,34 @@ class TargetPathStartTest {
           Telescope.mapperForward(
             SuperRowSource.class,
             SuperRowConcreteSub.class,
-            constant(Telescope.lens(SuperRowNamedBean::getName, (final SuperRowNamedBean b, final String v) -> b), "x")
+            constant(
+              Telescope.ofBean(SuperRowNamedBean.class).field(
+                SuperRowNamedBean::getName,
+                (final SuperRowNamedBean b, final String v) -> b
+              ),
+              "x"
+            )
           )
         )
       );
     }
 
     @Test
-    @DisplayName("a lens started at the target itself is kept")
+    @DisplayName("a getter and setter step started at the target itself is kept")
     void lensOnTheTargetIsKept() {
       final var result = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(
-          Telescope.lens(SuperRowConcreteSub::getName, (final SuperRowConcreteSub b, final String v) -> {
-            final var copy = new SuperRowConcreteSub();
-            copy.setName(v);
-            copy.setN(b.getN());
-            return copy;
-          }),
+          Telescope.ofBean(SuperRowConcreteSub.class).field(
+            SuperRowConcreteSub::getName,
+            (final SuperRowConcreteSub b, final String v) -> {
+              final var copy = new SuperRowConcreteSub();
+              copy.setName(v);
+              copy.setN(b.getN());
+              return copy;
+            }
+          ),
           "x"
         )
       ).forward(SOURCE);
@@ -486,14 +507,17 @@ class TargetPathStartTest {
     }
 
     @Test
-    @DisplayName("a lens on a base's getter whose setter returns null writes null")
+    @DisplayName("a getter and setter step on a base's getter whose setter returns null writes null")
     void lensSetterReturningNullIsKept() {
       assertNull(
         Telescope.mapperForward(
           SuperRowSource.class,
           SuperRowConcreteSub.class,
           constant(
-            Telescope.lens(SuperRowConcreteBase::getName, (final SuperRowConcreteBase b, final String v) -> null),
+            Telescope.ofBean(SuperRowConcreteBase.class).field(
+              SuperRowConcreteBase::getName,
+              (final SuperRowConcreteBase b, final String v) -> null
+            ),
             "x"
           )
         ).forward(SOURCE)
@@ -508,13 +532,13 @@ class TargetPathStartTest {
     private static final Function<SuperRowConcreteBase, String> NAME = SuperRowConcreteBase::getName;
 
     @Test
-    @DisplayName("a lambda lens whose setter builds the base fails its first write by name")
+    @DisplayName("a getter and setter step whose setter builds the base fails its first write by name")
     void lambdaLensThatBuildsTheBaseFailsItsWrite() {
       final var mapper = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(
-          Telescope.lens(NAME, (final SuperRowConcreteBase b, final String v) -> {
+          UnknownRoots.<SuperRowConcreteBase>unknown().field(NAME, (final SuperRowConcreteBase b, final String v) -> {
             final var built = new SuperRowConcreteBase();
             built.setName(v);
             return built;
@@ -534,13 +558,13 @@ class TargetPathStartTest {
     }
 
     @Test
-    @DisplayName("a lambda lens whose setter writes the instance it is given keeps the subclass")
+    @DisplayName("a getter and setter step whose setter writes the instance it is given keeps the subclass")
     void lambdaLensThatWritesTheGivenInstanceIsKept() {
       final var result = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(
-          Telescope.lens(NAME, (final SuperRowConcreteBase b, final String v) -> {
+          UnknownRoots.<SuperRowConcreteBase>unknown().field(NAME, (final SuperRowConcreteBase b, final String v) -> {
             b.setName(v);
             return b;
           }),
@@ -553,13 +577,13 @@ class TargetPathStartTest {
     }
 
     @Test
-    @DisplayName("an iso root followed by a base's field fails its first write by name")
+    @DisplayName("an unknown root followed by a base's field fails its first write by name")
     void isoRootThenABaseFieldFailsItsWrite() {
       final var mapper = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(
-          Telescope.<SuperRowConcreteBase, SuperRowConcreteBase>iso(b -> b, b -> b).then(
+          UnknownRoots.<SuperRowConcreteBase>unknown().then(
             Telescope.of(SuperRowConcreteBase.class).field(SuperRowConcreteBase::getName)
           ),
           "x"
@@ -624,7 +648,13 @@ class TargetPathStartTest {
       final var mapper = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
-        constant(Telescope.lens(SuperRowConcreteBase::getName, (SuperRowConcreteBase b, String v) -> anonymous), "x")
+        constant(
+          Telescope.ofBean(SuperRowConcreteBase.class).field(
+            SuperRowConcreteBase::getName,
+            (SuperRowConcreteBase b, String v) -> anonymous
+          ),
+          "x"
+        )
       );
       assertEquals(
         PairingMessages.targetPathWroteOffTarget(
@@ -643,7 +673,10 @@ class TargetPathStartTest {
       final var mapper = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
-        constant(Telescope.lens((Function<Object, Object>) o -> o, (o, v) -> SourceRootBodied.A), (Object) "x")
+        constant(
+          UnknownRoots.unknown().field((Function<Object, Object>) o -> o, (o, v) -> SourceRootBodied.A),
+          (Object) "x"
+        )
       );
       assertEquals(
         PairingMessages.targetPathWroteOffTarget(

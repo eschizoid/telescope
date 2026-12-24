@@ -1826,14 +1826,14 @@ public final class DeepMap {
    * narrowing to it first. A first step by {@code fieldByName} reads the property on whatever class
    * it is given and is kept as it is.
    *
-   * <p>Any other path cannot be started again: one that starts at a lens, reaches its first
-   * property through an iso or a bridge, or reads the root value itself. Such a path is kept when
-   * its root class is the source, and refused when no source can be an instance of its root class.
-   * A path rooted at another class a source may be an instance of reads only a source of that
-   * class, so each source it is given is checked to be one before it is read or written. A path
-   * rooted at a supertype reads any source, and one whose root class is unknown, as for a lambda
-   * lens, an iso or a bridge, may, so each is kept and each write's result is checked to be a
-   * source instance or null.
+   * <p>Any other path cannot be started again: one whose first step off its root value is a getter
+   * and setter pair, a conversion or a bridge, or one that reads the root value itself. Such a path
+   * is kept when its root class is the source, and refused when no source can be an instance of its
+   * root class. A path rooted at another class a source may be an instance of reads only a source
+   * of that class, so each source it is given is checked to be one before it is read or written. A
+   * path rooted at a supertype reads any source, and one whose root class is unknown, as for a
+   * generated bridge, may, so each is kept and each write's result is checked to be a source
+   * instance or null.
    */
   @SuppressWarnings("unchecked")
   private static SourceRoot sourceRooted(
@@ -1882,7 +1882,7 @@ public final class DeepMap {
         PairingMessages.sourcePathWroteOffSource(source, target, row, PairingMessages.className(written.getClass()))
       );
     };
-    return new SourceRoot(Telescope.<Object, Object>iso(Function.identity(), checked).then(kept), null);
+    return new SourceRoot(Telescope.wrap(Iso.<Object, Object>of(Function.identity(), checked)).then(kept), null);
   }
 
   /**
@@ -1908,7 +1908,7 @@ public final class DeepMap {
         )
       );
     };
-    return new SourceRoot(Telescope.<Object, Object>iso(given, Function.identity()).then(path), given);
+    return new SourceRoot(Telescope.wrap(Iso.<Object, Object>of(given, Function.identity())).then(path), given);
   }
 
   /**
@@ -1922,11 +1922,11 @@ public final class DeepMap {
    * target or a type the target extends, and refused otherwise. A first step by {@code fieldByName}
    * reads the property on whatever class it is given and is kept as it is.
    *
-   * <p>Any other path cannot be started again: one that starts at a lens, reaches its first
-   * property through an iso or a bridge, or writes the root value itself. Such a path is kept when
-   * its root class is the target, and refused when its root class is neither a supertype nor a
-   * subtype of the target. A path rooted at a supertype or subtype, or at a class that is unknown,
-   * as for a lambda lens, an iso or a bridge, may still write the target correctly, since a lens's
+   * <p>Any other path cannot be started again: one whose first step off its root value is a getter
+   * and setter pair, a conversion or a bridge, or one that writes the root value itself. Such a
+   * path is kept when its root class is the target, and refused when its root class is neither a
+   * supertype nor a subtype of the target. A path rooted at a supertype or subtype, or at a class
+   * that is unknown, as for a generated bridge, may still write the target correctly, since a
    * setter receives the target instance, so it is kept and each write's result is checked to be a
    * target instance or null. A {@code constant} that replaces the root value of a path with a known
    * root is checked once, here: its value must be a target instance or null. A check on the result
@@ -1995,7 +1995,7 @@ public final class DeepMap {
         PairingMessages.targetPathWroteOffTarget(source, target, row, PairingMessages.className(written.getClass()))
       );
     };
-    return Telescope.<Object, Object>iso(Function.identity(), checked).then((Telescope<Object, Object>) path);
+    return Telescope.wrap(Iso.<Object, Object>of(Function.identity(), checked)).then((Telescope<Object, Object>) path);
   }
 
   // ---------- Recursive resolver (writes into the cache) ----------

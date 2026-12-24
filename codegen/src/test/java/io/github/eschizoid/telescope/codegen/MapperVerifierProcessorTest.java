@@ -456,13 +456,19 @@ class MapperVerifierProcessorTest {
           static final Object B = Telescope.mapperForward(Coded.class, Sub.class,
             compute(Telescope.of(Other.class).as(Other.class).field(Other::getName), () -> "made"));
           static final Object C = Telescope.mapperForward(Coded.class, Sub.class,
-            to(Coded::label, Telescope.lens(Other::getName, (Other o, String v) -> o)));
+            to(Coded::label, Telescope.ofBean(Other.class).field(Other::getName, (Other o, String v) -> o)));
           static final Object D = Telescope.mapperForward(Coded.class, Sub.class,
             constant(Telescope.of(Other.class), new Other()));
+          static final Object E = Telescope.mapperForward(Coded.class, Sub.class,
+            compute(Telescope.of(Other.class).<Other>as(o -> o, o -> o).field(Other::getName), () -> "made"));
         }
         """
       );
       assertFalse(compilation.success());
+      assertTrue(
+        compilation.hasError(PairingMessages.targetPathNotOnTarget("Coded", "Sub", "compute", "Other")),
+        compilation::errorMessages
+      );
       assertTrue(
         compilation.hasError(PairingMessages.targetRowOffTarget("Coded", "Sub", "constant", "Other", "name")),
         compilation::errorMessages
@@ -491,7 +497,7 @@ class MapperVerifierProcessorTest {
           static final Object A = Telescope.mapperForward(Coded.class, Sub.class,
             constant(Telescope.of(Base.class).then(Telescope.of(Base.class).field(Base::getName)), "x"));
           static final Object B = Telescope.mapperForward(Coded.class, Sub.class,
-            to(Coded::label, Telescope.lens(Base::getName, (Base b, String v) -> { b.setName(v); return b; })));
+            to(Coded::label, Telescope.ofBean(Base.class).field(Base::getName, (Base b, String v) -> { b.setName(v); return b; })));
           static final Object C = Telescope.mapperForward(Coded.class, Sub.class,
             zip(Telescope.of(Coded.class).field(Coded::label), Telescope.of(Base.class).after(b -> b).field(Base::getName)));
           static final Object D = Telescope.mapperForward(Coded.class, Sub.class,
@@ -655,11 +661,20 @@ class MapperVerifierProcessorTest {
           static final Object C = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
             to(Telescope.of(Object.class).as(SourceRootOther.class).field(SourceRootOther::getLabel), SourceRootDto::note));
           static final Object D = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
-            to(Telescope.lens(SourceRootOther::getLabel, (SourceRootOther o, String v) -> o), SourceRootDto::note));
+            to(Telescope.ofBean(SourceRootOther.class).field(SourceRootOther::getLabel, (SourceRootOther o, String v) -> o), SourceRootDto::note));
+          static final Object E = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
+            to(Telescope.ofBean(SourceRootOther.class).<SourceRootOther>as(o -> o, o -> o).field(SourceRootOther::getLabel),
+              SourceRootNoteDto::note));
         }
         """
       );
       assertFalse(compilation.success());
+      assertTrue(
+        compilation.hasError(
+          PairingMessages.sourcePathNotOnSource("SourceRootBase", "SourceRootNoteDto", "to", "SourceRootOther")
+        ),
+        compilation::errorMessages
+      );
       assertTrue(
         compilation.hasError(
           PairingMessages.sourceRowOffSource("SourceRootSub", "SourceRootDto", "to", "SourceRootOther", "label")
@@ -701,7 +716,7 @@ class MapperVerifierProcessorTest {
             to(Telescope.ofBean(SourceRootBase.class).as(SourceRootSub.class).field(SourceRootSub::getLabel),
               SourceRootNoteDto::note));
           static final Object D = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
-            to(Telescope.lens(SourceRootSub::getLabel, (SourceRootSub s, String v) -> s), SourceRootNoteDto::note));
+            to(Telescope.ofBean(SourceRootSub.class).field(SourceRootSub::getLabel, (SourceRootSub s, String v) -> s), SourceRootNoteDto::note));
           static final Object E = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
             to(Telescope.ofBean(SourceRootOther.class).fieldByName("label", String.class), SourceRootDto::note));
           static final Object F = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
@@ -724,7 +739,7 @@ class MapperVerifierProcessorTest {
           static final Object A = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
             to(Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel), SourceRootNoteDto::note));
           static final Object B = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
-            to(Telescope.lens(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), SourceRootNoteDto::note));
+            to(Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), SourceRootNoteDto::note));
           static final Object C = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
             to(Telescope.ofBean(Object.class).as(SourceRootNamed.class).field(SourceRootNamed::getLabel),
               SourceRootNoteDto::note));
@@ -743,7 +758,7 @@ class MapperVerifierProcessorTest {
           static final Object A = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
             to(Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel), SourceRootDto::note));
           static final Object B = Telescope.mapper(Tree.class, TreeDto.class,
-            to(Telescope.lens(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), TreeDto::note));
+            to(Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), TreeDto::note));
         }
         """
       );
@@ -767,7 +782,7 @@ class MapperVerifierProcessorTest {
         """
         class Holder {
           static final Object A = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
-            to(Telescope.lens(ClosedRoot::getLabel, (ClosedRoot r, String v) -> r), SourceRootNoteDto::note));
+            to(Telescope.ofBean(ClosedRoot.class).field(ClosedRoot::getLabel, (ClosedRoot r, String v) -> r), SourceRootNoteDto::note));
           static final Object B = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
             to(Telescope.ofBean(ClosedRoot.class).field(ClosedRoot::getLabel), SourceRootNoteDto::note));
         }
@@ -796,9 +811,9 @@ class MapperVerifierProcessorTest {
         """
         class Holder {
           static final Object A = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
-            to(Telescope.lens(SubRoot::getLabel, (SubRoot r, String v) -> r), SourceRootNoteDto::note));
+            to(Telescope.ofBean(SubRoot.class).field(SubRoot::getLabel, (SubRoot r, String v) -> r), SourceRootNoteDto::note));
           static final Object B = Telescope.mapperForward(SourceRootBase.class, SourceRootNoteDto.class,
-            to(Telescope.lens(OpenRoot::getLabel, (OpenRoot r, String v) -> r), SourceRootNoteDto::note));
+            to(Telescope.ofBean(OpenRoot.class).field(OpenRoot::getLabel, (OpenRoot r, String v) -> r), SourceRootNoteDto::note));
         }
         """
       );
@@ -837,7 +852,7 @@ class MapperVerifierProcessorTest {
         """
         class Holder {
           static final Object A = Telescope.mapperForward(SourceRootBodied.class, SourceRootNoteDto.class,
-            to(Telescope.lens(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), SourceRootNoteDto::note));
+            to(Telescope.ofBean(SourceRootNamed.class).field(SourceRootNamed::getLabel, (SourceRootNamed n, String v) -> n), SourceRootNoteDto::note));
         }
         """
       );
@@ -901,7 +916,7 @@ class MapperVerifierProcessorTest {
           static final Object D = Telescope.mapperForward(SourceRootDto.class, SourceRootNoteDto.class,
             to(SourceRootDto::note, HELD_TARGET));
           static final Object E = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
-            to(Telescope.lens((SourceRootOther o) -> o.getLabel(), (SourceRootOther o, String v) -> o), SourceRootDto::note));
+            to(Telescope.ofBean(OTHER).field((SourceRootOther o) -> o.getLabel(), (SourceRootOther o, String v) -> o), SourceRootDto::note));
           static final Object F = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
             to(Telescope.ofBean(SourceRootOther.class).field(o -> o.getLabel()), SourceRootDto::note));
           static final Object G = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
@@ -909,7 +924,7 @@ class MapperVerifierProcessorTest {
           static final Object H = Telescope.mapperForward(SourceRootSub.class, SourceRootOtherDto.class,
             to(Telescope.ofBean(OTHER), SourceRootOtherDto::whole));
           static final Object I = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
-            to(Telescope.iso((SourceRootOther o) -> o, (SourceRootOther o) -> o).field(SourceRootOther::getLabel),
+            to(Telescope.ofBean(OTHER).as((SourceRootOther o) -> o, (SourceRootOther o) -> o).field(SourceRootOther::getLabel),
               SourceRootDto::note));
           static final Object Z = Telescope.mapperForward(SourceRootSub.class, SourceRootDto.class,
             to(Telescope.ofBean(SourceRootOther.class).field(SourceRootOther::getLabel), SourceRootDto::note));
