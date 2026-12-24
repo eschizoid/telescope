@@ -95,28 +95,6 @@ class SameSourceMultiTargetTest {
         refused.getMessage()
       );
     }
-
-    @Test
-    @DisplayName("Telescope.map, which converts both ways too, refuses the same fan-out")
-    void fanOutRefusedByMap() {
-      final var refused = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.map(
-          SourceRow.class,
-          TargetRow.class,
-          to(SourceRow::businessUnit, TargetRow::cretnUserId),
-          to(SourceRow::businessUnit, TargetRow::lastUpdtdUserId)
-        )
-      );
-      assertEquals(
-        PairingMessages.fanOutBothWays(
-          "SourceRow",
-          "TargetRow",
-          "businessUnit",
-          List.of("cretnUserId", "lastUpdtdUserId")
-        ),
-        refused.getMessage()
-      );
-    }
   }
 
   record Inner(String businessUnit) {}

@@ -3,10 +3,11 @@ package io.github.eschizoid.telescope.mapping;
 import io.github.eschizoid.telescope.Telescope;
 
 /**
- * Per-target write-strategy override consumed by {@link Telescope#map(Class, Class, MapStep...)},
- * built by {@link Mapping#writeBean(Class, WriteStrategy)} and {@link Mapping#writeBeans}. Tells
- * the deep-mapping engine which {@code Beans.BeanWriter} strategy to use when constructing an
- * instance of {@code B}, overriding the auto-detected strategy from {@code Beans.autoWriter}.
+ * Per-target write-strategy override consumed by {@link Telescope#mapper(Class, Class,
+ * MapStep...)}, built by {@link Mapping#writeBean(Class, WriteStrategy)} and {@link
+ * Mapping#writeBeans}. Tells the deep-mapping engine which {@code Beans.BeanWriter} strategy to use
+ * when constructing an instance of {@code B}, overriding the auto-detected strategy from {@code
+ * Beans.autoWriter}.
  *
  * <p>With no hint, a bean is built through the first of these it offers: a static {@code
  * builder()}, then a public all-args constructor whose parameter names match the properties
@@ -21,7 +22,7 @@ import io.github.eschizoid.telescope.Telescope;
  * <pre>{@code
  * import static io.github.eschizoid.telescope.mapping.Mapping.*;
  *
- * final Telescope<OrderRecord, OrderPojo> conv = Telescope.map(
+ * final Mapper<OrderRecord, OrderPojo> conv = Telescope.mapper(
  *     OrderRecord.class, OrderPojo.class,
  *     writeBean(OrderPojo.class, CONSTRUCTOR),
  *     to(OrderRecord::sku, OrderPojo::getSku));
@@ -35,7 +36,7 @@ import io.github.eschizoid.telescope.Telescope;
  * almost always the right behavior, since the bean's construction strategy is a property of the
  * class, not of the direction.
  *
- * <p><b>Validation.</b> Hints are validated eagerly at {@code Telescope.map(...)} time:
+ * <p><b>Validation.</b> Hints are validated eagerly when the mapper is built:
  *
  * <ul>
  *   <li>Hint target must not be a record (records always rebuild via the canonical constructor)

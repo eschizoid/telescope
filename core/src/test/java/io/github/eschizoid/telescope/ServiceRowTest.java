@@ -256,13 +256,4 @@ class ServiceRowTest {
     assertEquals(List.of(Clock.class), half.services());
     assertEquals(new Stamp("s", "noon", 3), half.with(new Clock()).forward(new Stamp("s", null, 3)));
   }
-
-  @Test
-  @DisplayName("Telescope.map refuses a row calling a service, since a Telescope has nothing to bind it to")
-  void mapRefuses() {
-    final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.map(LineChanges.class, Line.class, compute(Line::getPrice, service(Catalog::price)))
-    );
-    assertTrue(refused.getMessage().startsWith("Telescope.map returns a Telescope"), refused::getMessage);
-  }
 }

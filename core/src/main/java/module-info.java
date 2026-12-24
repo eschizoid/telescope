@@ -15,10 +15,8 @@
  *       the multi-edit primitive {@link io.github.eschizoid.telescope.Edit}.
  *   <li>{@link io.github.eschizoid.telescope.conversion} — {@link
  *       io.github.eschizoid.telescope.conversion.Mapper} (bidirectional graph mapper with {@code
- *       forward} / {@code backward} / {@code patch} / {@code asTelescope} / container-lift surface)
- *       plus the {@link io.github.eschizoid.telescope.conversion.From} / {@link
- *       io.github.eschizoid.telescope.conversion.To} fluent factory used by {@link
- *       io.github.eschizoid.telescope.Telescope#from(Class)}.
+ *       forward} / {@code backward} / {@code patch} / {@code asTelescope} / container-lift
+ *       surface).
  *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL that the deep-mapping
  *       factory accepts as varargs: {@link io.github.eschizoid.telescope.mapping.Mapping#to to},
  *       {@link io.github.eschizoid.telescope.mapping.Mapping#via via}, {@link
@@ -27,7 +25,6 @@
  *       io.github.eschizoid.telescope.mapping.Mapping#constant constant}, {@link
  *       io.github.eschizoid.telescope.mapping.Mapping#compute compute}, {@link
  *       io.github.eschizoid.telescope.mapping.Mapping#when when}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#enumTo enumTo}, {@link
  *       io.github.eschizoid.telescope.mapping.Mapping#toOrElse toOrElse}, {@link
  *       io.github.eschizoid.telescope.mapping.Mapping#zip zip} (full set on {@link
  *       io.github.eschizoid.telescope.mapping.Mapping}); sealed {@link

@@ -23,9 +23,11 @@ class RenameLeafTypeMismatchTest {
   @DisplayName("2-arg to() rename with mismatched leaf types fails at BUILD with a pointer to the 4-arg form")
   void mismatchedSameTypedToRejectedAtBuild() {
     final var ex = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperBuilder(DocSrc.class, DocTgt.class)
-        .add(Mapping.to(DocSrc::getDocUpdateAttempts, DocTgt::getNumberOfAttempts))
-        .build()
+      Telescope.mapper(
+        DocSrc.class,
+        DocTgt.class,
+        Mapping.to(DocSrc::getDocUpdateAttempts, DocTgt::getNumberOfAttempts)
+      )
     );
     assertTrue(ex.getMessage().contains("docUpdateAttempts"), ex.getMessage());
     assertTrue(ex.getMessage().contains("numberOfAttempts"), ex.getMessage());
@@ -36,9 +38,11 @@ class RenameLeafTypeMismatchTest {
   @DisplayName("@BeanFocus construct path hits the SAME build-time rejection (one root, two construct paths)")
   void mismatchedSameTypedToRejectedAtBuildBeanFocus() {
     final var ex = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperBuilder(BfDocSrc.class, BfDocTgt.class)
-        .add(Mapping.to(BfDocSrc::getDocUpdateAttempts, BfDocTgt::getNumberOfAttempts))
-        .build()
+      Telescope.mapper(
+        BfDocSrc.class,
+        BfDocTgt.class,
+        Mapping.to(BfDocSrc::getDocUpdateAttempts, BfDocTgt::getNumberOfAttempts)
+      )
     );
     assertTrue(ex.getMessage().contains("incompatible source/target shapes"), ex.getMessage());
     assertTrue(ex.getMessage().contains("docUpdateAttempts"), ex.getMessage());
@@ -49,16 +53,16 @@ class RenameLeafTypeMismatchTest {
   @Test
   @DisplayName("the documented fix — 4-arg to(src, tgt, forward, backward) — round-trips the renamed field both ways")
   void fourArgTransformIsTheFix() {
-    final var mapper = Telescope.mapperBuilder(DocSrc.class, DocTgt.class)
-      .add(
-        Mapping.to(
-          DocSrc::getDocUpdateAttempts,
-          DocTgt::getNumberOfAttempts,
-          i -> i == null ? null : i > 0,
-          b -> b == null ? null : b ? 1 : 0
-        )
+    final var mapper = Telescope.mapper(
+      DocSrc.class,
+      DocTgt.class,
+      Mapping.to(
+        DocSrc::getDocUpdateAttempts,
+        DocTgt::getNumberOfAttempts,
+        i -> i == null ? null : i > 0,
+        b -> b == null ? null : b ? 1 : 0
       )
-      .build();
+    );
 
     final var forward = mapper.forward(new DocSrc(5));
     assertEquals(Boolean.TRUE, forward.getNumberOfAttempts());

@@ -332,11 +332,6 @@ public class ForwardMapper<A, B> {
     return result;
   }
 
-  /** Alias of {@link #forward(Object)}. */
-  public final B read(final A a) {
-    return forward(a);
-  }
-
   /**
    * Compose with another forward-only projection: {@code this.then(next).forward(a) ==
    * next.forward(this.forward(a))}. Routes through the lattice's {@code Getter.then(Getter)}

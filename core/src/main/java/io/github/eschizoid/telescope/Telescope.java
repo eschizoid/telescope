@@ -4,10 +4,7 @@ import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.From;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.MapperBuilder;
-import io.github.eschizoid.telescope.conversion.MappingTraces;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.effects.Either;
 import io.github.eschizoid.telescope.effects.Validated;
@@ -167,7 +164,7 @@ public sealed class Telescope<
   // for a path started at a lambda lens, an iso or a bridge.
   final Class<?> rootClass;
 
-  // Package-private so that the conversion-builder classes (From, To, Mapper, …) — extracted to
+  // Package-private so that the conversion classes (Mapper, …) — extracted to
   // sibling files to keep Telescope.java navigable — can construct Telescope instances without
   // needing us to expose internals through the JPMS export.
   // The one shared identity chain: a Telescope whose chain IS this reference carries no pending
@@ -211,16 +208,6 @@ public sealed class Telescope<
     final FieldOptics fieldOptics,
     final Function<S, S> chain,
     final String firstHopName,
-    final List<OpticNode> trail
-  ) {
-    this(optic, fieldOptics, chain, firstHopName, trail, null);
-  }
-
-  Telescope(
-    final Traversal<S, A> optic,
-    final FieldOptics fieldOptics,
-    final Function<S, S> chain,
-    final String firstHopName,
     final List<OpticNode> trail,
     final List<Fusion.Hop> hops
   ) {
@@ -243,8 +230,8 @@ public sealed class Telescope<
     this.hops = hops;
     this.rootClass = rootClass;
     // Stored as-is. The invariant callers must uphold is immutability, not non-sharing: every
-    // internal caller passes an already-immutable list (an empty List.of(), a fresh unmodifiable
-    // list from plus(), or a defensively-copied one from mapped()). then() may alias an existing
+    // internal caller passes an already-immutable list (an empty List.of() or a fresh unmodifiable
+    // list from plus()). then() may alias an existing
     // immutable trail when one side is empty — safe precisely because it can never be mutated.
     // Copying here too would copy the trail a second time on every hop.
     this.trail = trail;
@@ -435,9 +422,8 @@ public sealed class Telescope<
    * Wrap an internal optic ({@link Traversal} or any of its subtypes — {@link Iso}, {@link Lens},
    * {@link Prism}) as a {@code Telescope<S, A>}. Package-private: only same-package callers in this
    * file construct telescopes from raw lattice optics. Cross-package callers ({@link
-   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope}, {@link
-   * io.github.eschizoid.telescope.conversion.To#using}, {@link DeepMap}) go through {@link
-   * #iso(Function, Function)} instead, which takes only public {@link Function} types so the
+   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope}, {@link DeepMap}) go through
+   * {@link #iso(Function, Function)} instead, which takes only public {@link Function} types so the
    * lattice doesn't appear in any cross-package signature.
    */
   static <S, A> Telescope<S, A> wrap(final Traversal<S, A> optic) {
@@ -445,29 +431,33 @@ public sealed class Telescope<
   }
 
   /**
-   * Package-private factory for a deep-conversion telescope that carries the introspection trail
-   * the mapping engine resolved, so {@code explain()} works on the {@code Telescope<A, B>} returned
-   * by {@link #map(Class, Class, io.github.eschizoid.telescope.mapping.MapStep...)}. Only {@link
-   * DeepMap} calls this.
-   */
-  static <S, A> Telescope<S, A> mapped(final Iso<S, A> iso, final List<OpticNode> trail) {
-    // The one boundary that takes a caller-owned list — copy it immutable so the constructor can
-    // store every trail as-is.
-    return new Telescope<>(iso, RecordFieldOptics.INSTANCE, identityChain(), null, List.copyOf(trail));
-  }
-
-  /**
    * Build a {@code Telescope<A, B>} backed by an {@link Iso} from a forward/backward function pair.
-   * The same value as {@link #from(Class)}{@code .to(...).using(forward, backward)} but as a
-   * one-shot static factory. Cross-package callers (e.g. {@code conversion.Mapper#asTelescope},
-   * {@code conversion.To#using}) use this so the lattice type {@code Iso} never appears in their
-   * public signatures — they hand in {@link Function} pairs (which are public JDK types) and this
-   * factory builds the {@code Iso} internally and wraps it.
+   * {@code forward} converts {@code A → B}; {@code backward} must satisfy the iso laws ({@code
+   * backward(forward(a)).equals(a)} and {@code forward(backward(b)).equals(b)} for the components
+   * involved). Cross-package callers (e.g. {@code conversion.Mapper#asTelescope}) use this so the
+   * lattice type {@code Iso} never appears in their public signatures — they hand in {@link
+   * Function} pairs (which are public JDK types) and this factory builds the {@code Iso} internally
+   * and wraps it.
    *
    * <pre>{@code
-   * final Telescope<UserEntity, UserDto> bridge =
-   *     Telescope.iso(UserDto::fromEntity, UserDto::toEntity);
+   * final Telescope<UserEntity, UserDto> userIso = Telescope.iso(
+   *     e -> new UserDto(e.id(), e.email(), e.name()),
+   *     d -> new UserEntity(d.id(), d.email(), d.name()));
+   *
+   * UserDto dto = userIso.read(entity);                    // forward
+   * userIso.update(entity, dto -> dto.withEmail(...));     // round-trip modify
+   *
+   * // composes into a longer telescope path:
+   * Telescope.of(EntityPage.class)
+   *     .each(EntityPage::items)
+   *     .then(userIso)                  // ← Iso participates in the lattice
+   *     .field(UserDto::email)
+   *     .update(page, String::toLowerCase);
    * }</pre>
+   *
+   * <p>For a field-by-field declarative mapping between two records or POJOs (no hand-written
+   * conversion functions), use {@link #mapper(Class, Class, MapStep...)} and {@link
+   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope()}.
    */
   public static <A, B> Telescope<A, B> iso(
     final Function<? super A, ? extends B> forward,
@@ -696,9 +686,8 @@ public sealed class Telescope<
    * path to the changed field) and shares references to untouched off-path subtrees. With records
    * that is always safe; with mutable POJOs the new and old object share those sub-objects, so
    * treat the shared parts as effectively immutable (don't mutate them afterward). For
-   * POJO&harr;record or POJO&harr;POJO <em>conversion</em>, use {@link #map(Class, Class,
-   * io.github.eschizoid.telescope.mapping.MapStep...)} — the same deep recursive factory handles
-   * both kinds and any cross-paradigm mix.
+   * POJO&harr;record or POJO&harr;POJO <em>conversion</em>, use {@link #mapper(Class, Class,
+   * MapStep...)} — the same deep recursive factory handles both kinds and any cross-paradigm mix.
    */
   public static <P> Telescope<P, P> ofBean(final Class<P> pojoClass) {
     return new Telescope<>(
@@ -1878,40 +1867,6 @@ public sealed class Telescope<
   }
 
   /**
-   * Begin a bidirectional type conversion. The fluent shape {@code from(A.class).to(B.class).using(
-   * forward, backward)} produces a {@code Telescope<A, B>} backed by an {@link Iso} from the
-   * internal lattice. The {@code Class} arguments exist purely for type inference; they're not
-   * stored or consulted at runtime.
-   *
-   * <pre>{@code
-   * final var userIso = Telescope.from(UserEntity.class).to(UserDto.class)
-   *     .using(
-   *         e -> new UserDto(e.id(), e.email(), e.name()),
-   *         d -> new UserEntity(d.id(), d.email(), d.name()));
-   *
-   * UserDto dto = userIso.read(entity);                    // forward
-   * userIso.update(entity, dto -> dto.withEmail(...));     // round-trip modify
-   *
-   * // composes into a longer telescope path:
-   * Telescope.of(EntityPage.class)
-   *     .each(EntityPage::items)
-   *     .then(userIso)                  // ← Iso participates in the lattice
-   *     .field(UserDto::email)
-   *     .update(page, String::toLowerCase);
-   * }</pre>
-   *
-   * <p>For a field-by-field declarative mapping between two records or POJOs (no hand-written
-   * conversion functions), use {@link #map(Class, Class,
-   * io.github.eschizoid.telescope.mapping.MapStep...)} — it handles both record↔record, POJO↔POJO,
-   * and any cross-paradigm mix at any depth.
-   *
-   * @see #map(Class, Class, io.github.eschizoid.telescope.mapping.MapStep...)
-   */
-  public static <A> From<A> from(final Class<A> source) {
-    return new From<>();
-  }
-
-  /**
    * Deep recursive mapping: pass the source/target root classes up front (either side may be a
    * record or a POJO — {@link io.github.eschizoid.telescope.internal.Reflective} dispatches per
    * side), then varargs of {@link MapStep} rows. Recursion does the rest — same-name components
@@ -1921,12 +1876,15 @@ public sealed class Telescope<
    * construction). Override rows are typed by their accessors and apply <em>wherever</em> recursion
    * lands on the matching {@code (sourceClass, targetClass)} pair — a single {@code
    * to(UserEntity::name, UserDto::fullName)} at the top of a multi-level mapping affects every
-   * User↔UserDto encounter in the tree.
+   * User↔UserDto encounter in the tree. The {@code Mapper<A, B>} converts both ways, overlays a
+   * sparse target with {@link Mapper#patch}, nests in another mapping via {@link
+   * io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor, Mapper)}, and threads
+   * through a longer path as a {@code Telescope<A, B>} via {@link Mapper#asTelescope()}.
    *
    * <pre>{@code
    * import static io.github.eschizoid.telescope.mapping.Mapping.to;
    *
-   * final Telescope<CompanyEntity, CompanyDto> companyMapper = Telescope.map(
+   * final Mapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
    *     CompanyEntity.class, CompanyDto.class,
    *     to(CompanyEntity::founded, CompanyDto::since),   // top-level rename
    *     to(UserEntity::name,       UserDto::fullName));  // applies wherever User↔UserDto recurses
@@ -1936,7 +1894,7 @@ public sealed class Telescope<
    * <p><b>Same-name 1-liner.</b> No rows means pure deep auto-recursion:
    *
    * <pre>{@code
-   * Telescope.map(UserEntity.class, UserDto.class);   // recurses; every component lines up by name
+   * Telescope.mapper(UserEntity.class, UserDto.class);   // recurses; every component lines up by name
    * }</pre>
    *
    * <p><b>Cycle handling.</b> Self-referencing structures (a {@code User} that contains {@code
@@ -2018,31 +1976,12 @@ public sealed class Telescope<
    * @param rows {@code Mapping} field overrides and/or {@code WriteHint} construction directives
    * @param <A> the source root type
    * @param <B> the target root type
-   * @see #mapper(Class, Class, MapStep...)
    * @see io.github.eschizoid.telescope.mapping.Mapping
    * @see io.github.eschizoid.telescope.mapping.WriteHint
    * @see DeepMap
    */
   // No @SafeVarargs needed: MapStep is reifiable (no type parameter), so this varargs method does
   // not produce heap-pollution warnings for callers.
-  public static <A, B> Telescope<A, B> map(final Class<A> source, final Class<B> target, final MapStep... rows) {
-    final var steps = Rows.spread(rows);
-    // Mirror the rejection that .mapper(...) does — a forward-only row would silently corrupt the
-    // returned Telescope's backward leg (set/update through a path whose constituent Iso has a
-    // throwing inverse). Catching it at the factory boundary keeps the diagnostic at the call site.
-    rejectForwardOnlyRows(source, target, steps, "Telescope.map");
-    ServiceRows.refuseUnbindable(steps, "Telescope.map");
-    return DeepMap.resolveMapped(source, target, steps);
-  }
-
-  /**
-   * {@link Mapper} sibling of {@link #map(Class, Class, MapStep...)} — same deep recursion, but
-   * returns a {@code Mapper<A, B>} (exposes {@link Mapper#patch} for sparse overlays at the top
-   * level and is nestable in another mapping via {@link
-   * io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor, Mapper)}).
-   *
-   * @see #map(Class, Class, MapStep...)
-   */
   public static <A, B> Mapper<A, B> mapper(final Class<A> source, final Class<B> target, final MapStep... rows) {
     final var steps = Rows.spread(rows);
     rejectForwardOnlyRows(source, target, steps, "Telescope.mapper");
@@ -2053,34 +1992,6 @@ public sealed class Telescope<
     if (declaration.provider() != null) return DeepMap.declaredMapper(declaration, source, target, steps);
     final var node = RuntimePaths.onRuntimePath(caller, source, target, declaration.node());
     return DeepMap.resolveMapper(source, target, steps, node, caller);
-  }
-
-  /**
-   * Fluent builder for assembling a {@link Mapper} from multiple groups of {@link MapStep} rows —
-   * closes MapStruct's {@code @InheritConfiguration} for sharing row sets across related mappers.
-   * Use when several mappers share a base group (audit columns, tenant pinning, null-handling
-   * defaults) and each variant adds its own rows; the builder reads as a sequence of intentional
-   * inherit / add steps rather than an opaque array spread.
-   *
-   * <pre>{@code
-   * private static final MapStep[] AUDIT_COLUMNS = {
-   *     to(Entity::createdAt, Dto::createdAt),
-   *     to(Entity::updatedAt, Dto::updatedAt)};
-   *
-   * final var userMapper = Telescope.mapperBuilder(User.class, UserDto.class)
-   *     .inherit(AUDIT_COLUMNS)
-   *     .add(to(User::email, UserDto::emailAddress))
-   *     .build();
-   * }</pre>
-   *
-   * <p>Mechanically equivalent to spreading the accumulated steps into {@link #mapper(Class, Class,
-   * MapStep...)}; the engine's row-routing / hint-validation / sealed-permit dispatch all run
-   * unchanged. See {@link MapperBuilder} for full semantics.
-   *
-   * @see MapperBuilder
-   */
-  public static <A, B> MapperBuilder<A, B> mapperBuilder(final Class<A> source, final Class<B> target) {
-    return MapperBuilder.create(source, target);
   }
 
   // Detect forward-only rows (`Mapping.toOneWay(...)`) and steer the caller to mapperForward(...)
@@ -2592,10 +2503,9 @@ public sealed class Telescope<
    * Typed-container variant of {@link #field(Accessor)} for {@code Map<K, V>} components. Returns a
    * {@link MapTelescope} carrying the map type for later {@link MapTelescope#values()} navigation.
    *
-   * <p>Named {@code mapField} (rather than {@code map}) to disambiguate from the sibling static
-   * deep-conversion factory {@link #map(Class, Class,
-   * io.github.eschizoid.telescope.mapping.MapStep...)} — those do conceptually different things and
-   * share the same verb otherwise.
+   * <p>Named {@code mapField} (rather than {@code map}) to disambiguate from the static mapper
+   * factory {@link #map(Class)} — those do conceptually different things and share the same verb
+   * otherwise.
    */
   @SuppressWarnings("unchecked")
   public <K, V> MapTelescope<S, K, V> mapField(final Accessor<A, Map<K, V>> getter) {
@@ -2691,7 +2601,7 @@ public sealed class Telescope<
    * against the field's actual type at compile or runtime.</em> A wrong witness surfaces the same
    * way a wrong field name surfaces — as a runtime error at use site, same as {@link
    * #fieldByName(String)} would. The Class argument follows the same pattern as {@link #of(Class)}
-   * and {@link #from(Class)}: it's there for inference, not enforcement.
+   * and {@link #ofBean(Class)}: it's there for inference, not enforcement.
    *
    * <pre>{@code
    * final var name = Telescope.of(User.class).fieldByName("name", String.class);
@@ -2971,9 +2881,9 @@ public sealed class Telescope<
 
   /**
    * Compose this telescope with another via the lattice's {@code .then}. Lets you build a path in
-   * pieces and stitch them together, and is how reusable conversions ({@link #from}, {@link
-   * #map(Class, Class, io.github.eschizoid.telescope.mapping.MapStep...)}) get threaded into a
-   * longer path.
+   * pieces and stitch them together, and is how reusable conversions ({@link #iso}, {@link
+   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope()}) get threaded into a longer
+   * path.
    *
    * <pre>{@code
    * final var userEmail = Telescope.of(User.class).field(User::email);   // reusable tail
@@ -3034,11 +2944,11 @@ public sealed class Telescope<
 
   /**
    * Describe what this telescope does, as a queryable {@link OpticReport}. For a navigation path
-   * ({@code of(…).each(…).field(…)}) the report is the ordered hop trail; for a conversion built by
-   * {@link #map(Class, Class, io.github.eschizoid.telescope.mapping.MapStep...)} it is the field
-   * rows the deep-mapping engine resolved. A bare {@code Telescope.of(…)} identity — or any
-   * iso-backed telescope with no recorded path — yields the {@link OpticReport#isEmpty() empty}
-   * report. Never throws.
+   * ({@code of(…).each(…).field(…)}) the report is the ordered hop trail. A bare {@code
+   * Telescope.of(…)} identity — or any iso-backed telescope with no recorded path, a mapper's
+   * {@link io.github.eschizoid.telescope.conversion.Mapper#asTelescope()} included — yields the
+   * {@link OpticReport#isEmpty() empty} report; a mapper reports its rows through its own {@link
+   * io.github.eschizoid.telescope.conversion.Mapper#explain()}. Never throws.
    *
    * <p>The trail is captured at build time from the same steps that compose the optic, so the
    * report cannot drift from what the telescope actually does.
@@ -3089,11 +2999,8 @@ public sealed class Telescope<
    * apply them. A trace may therefore show a value a real {@code read} would exclude (a
    * filtered-out element, a non-matching subtype), and a field read downstream of an unapplied
    * bridge/narrow that doesn't exist on the un-converted value renders as {@code (n/a)} rather than
-   * throwing. (A <em>mapping</em>-built telescope from {@link #map(Class, Class,
-   * io.github.eschizoid.telescope.mapping.MapStep...)} is the exception: it runs the conversion
-   * forward once to fill the value column, since its rows have no field-by-field structural read.)
-   * Use {@code trace} to see the path shape and per-field values; use {@code read} / {@code find}
-   * for the exact result.
+   * throwing. Use {@code trace} to see the path shape and per-field values; use {@code read} /
+   * {@code find} for the exact result.
    *
    * @param input the value to run the path against
    * @return the executed trace tree; never null
@@ -3107,38 +3014,14 @@ public sealed class Telescope<
    */
   public Trace trace(final S input, final TraceLimits limits) {
     if (trail.isEmpty()) {
-      // No instrumented trail (a bare identity, or an iso-backed conversion from from/to/using or a
-      // bridge). Render what the telescope actually produces — the executed focus — not the raw
+      // No instrumented trail (a bare identity, or an iso-backed conversion from iso or a bridge).
+      // Render what the telescope actually produces — the executed focus — not the raw
       // input, which would be wrong whenever the output differs from the input; fall back to the
       // input when there is no focus.
       final var focus = findForTrace(input);
       return new Trace(List.of(Trace.Node.leaf(renderValue(focus.isPresent() ? focus.get() : input))));
     }
-    final var rowCount = trail
-      .stream()
-      .filter(n -> n instanceof OpticNode.Row)
-      .count();
-    // A pure mapping telescope (from Telescope.map — all Rows) value-traces the conversion,
-    // rendering
-    // each row's source value → target value like Mapper.trace. A pure navigation path (all Hops)
-    // executes structurally into a tree.
-    if (rowCount == trail.size()) return mappingRowsTrace(input);
-    if (rowCount == 0) return new Trace(List.of(traceHop(trail, 0, input, limits, 0)));
-    // Mixed (a mapping telescope further navigated, e.g. map(A, B).field(B::x)): the Row prefix is
-    // a
-    // whole conversion the field walk can't execute, and running the full optic then reading
-    // mapping
-    // rows off the navigated leaf would misread. Fall back to a safe execution-only trace of the
-    // final value rather than emit a misleading per-row breakdown.
-    return new Trace(List.of(Trace.Node.leaf(renderValue(findForTrace(input).orElse(null)))));
-  }
-
-  // A mapping-built Telescope (Telescope.map) carries field Rows; its trace shows the same value
-  // column as Mapper.trace — run the conversion forward to get the output, then render each row's
-  // source value → target value. Shares the renderer so the two surfaces can't drift.
-  private Trace mappingRowsTrace(final S input) {
-    final var output = findForTrace(input).orElse(null);
-    return MappingTraces.of(input, output, trail);
+    return new Trace(List.of(traceHop(trail, 0, input, limits, 0)));
   }
 
   private Optional<A> findForTrace(final S input) {
@@ -3339,8 +3222,8 @@ public sealed class Telescope<
    *
    * <p>Capture is best-effort: {@link #fieldByName(String)} and the no-arg {@code each()} produce a
    * {@code null} first hop, and the message falls back to the generic form. Direct-Iso entry points
-   * ({@link #from(Class)}) likewise carry no first hop until the first {@code .field(...)} is
-   * appended.
+   * ({@link #iso(Function, Function)}) likewise carry no first hop until the first {@code
+   * .field(...)} is appended.
    */
   private NoSuchElementException noValue() {
     return new NoSuchElementException(

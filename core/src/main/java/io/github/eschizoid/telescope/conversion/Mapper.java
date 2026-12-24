@@ -788,22 +788,6 @@ public class Mapper<A, B> {
   }
 
   /**
-   * Convert forward, {@code A → B}.
-   *
-   * <pre>{@code
-   * final var mapper = Telescope.mapper(UserEntity.class, UserDto.class, to(UserEntity::name, UserDto::fullName));
-   * final UserDto dto = mapper.read(entity);
-   * }</pre>
-   *
-   * For the reverse direction, or to thread the conversion through a longer path, use {@link
-   * #asTelescope()} (which exposes {@code set}/{@code update}/{@code then}); for a sparse overlay,
-   * use {@link #patch}.
-   */
-  public final B read(final A a) {
-    return forward(a);
-  }
-
-  /**
    * The mapper as a composable {@code Telescope<A, B>}, for threading the conversion through longer
    * paths via {@link Telescope#then}.
    *

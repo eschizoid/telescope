@@ -362,11 +362,11 @@ public class TelescopeBenchmark {
     lensCity = companyDepartment.then(departmentAddress).then(addressCity);
 
     // (d) reflection-based record-to-record mapper (renames name -> fullName across the boundary).
-    userMapper = Telescope.map(
+    userMapper = Telescope.mapper(
       UserEntity.class,
       UserDto.class,
       io.github.eschizoid.telescope.mapping.Mapping.to(UserEntity::name, UserDto::fullName)
-    );
+    ).asTelescope();
 
     // POJO mirror of the record tree.
     final var addr = new AddressBean();
@@ -398,17 +398,21 @@ public class TelescopeBenchmark {
       .field(AddressBean::getCity);
 
     // (f) POJO<->POJO conversion via the unified deep-map factory.
-    mapBeanConv = Telescope.map(UserBeanA.class, UserBeanB.class);
+    mapBeanConv = Telescope.mapper(UserBeanA.class, UserBeanB.class).asTelescope();
 
     // (g) POJO->record bridge via the unified deep-map factory.
-    fromBeanConv = Telescope.map(UserBeanA.class, UserEntity.class);
+    fromBeanConv = Telescope.mapper(UserBeanA.class, UserEntity.class).asTelescope();
 
     // (i) The auto order takes UserBeanBuilt's builder. This module compiles without -parameters,
     // so the auto order cannot match UserBeanCtor's constructor by name; the CONSTRUCTOR hint
     // builds it through the same constructor writer the auto order picks under -parameters.
-    mapBeanToBuilt = Telescope.map(UserBeanA.class, UserBeanBuilt.class);
-    mapBeanToCtor = Telescope.map(UserBeanA.class, UserBeanCtor.class, writeBean(UserBeanCtor.class, CONSTRUCTOR));
-    mapBeanFromBuilt = Telescope.map(UserBeanBuilt.class, UserBeanB.class);
+    mapBeanToBuilt = Telescope.mapper(UserBeanA.class, UserBeanBuilt.class).asTelescope();
+    mapBeanToCtor = Telescope.mapper(
+      UserBeanA.class,
+      UserBeanCtor.class,
+      writeBean(UserBeanCtor.class, CONSTRUCTOR)
+    ).asTelescope();
+    mapBeanFromBuilt = Telescope.mapper(UserBeanBuilt.class, UserBeanB.class).asTelescope();
     userBeanBuilt = mapBeanToBuilt.read(userBeanA);
   }
 

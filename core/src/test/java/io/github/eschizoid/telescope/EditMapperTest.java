@@ -522,7 +522,6 @@ class EditMapperTest {
     final var dropped = drop(WideChanges::note, WideChanges::tag);
     final var wide = new WideChanges("shelf", 3, "n", "t");
     final var plain = new Plain("shelf", 3);
-    assertEquals(plain, Telescope.map(WideChanges.class, Plain.class, dropped).read(wide));
     assertEquals(plain, Telescope.mapper(WideChanges.class, Plain.class, dropped).forward(wide));
     assertEquals(plain, Telescope.mapperForward(WideChanges.class, Plain.class, dropped).forward(wide));
     assertEquals(plain, edits(WideChanges.class, Plain.class, dropped).forward(wide));

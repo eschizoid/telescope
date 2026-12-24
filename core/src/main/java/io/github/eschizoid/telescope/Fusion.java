@@ -42,8 +42,8 @@ import java.util.function.Function;
  *
  * <ul>
  *   <li>any edit that is not an {@link EditImpl} (a user-implemented {@code Edit}), or whose path
- *       carries no hop record ({@code from/to/using} entry points, custom lenses) or an unfusible
- *       hop (runtime-checked navigation like {@code fieldByName}, {@code observe}, bridge hops);
+ *       carries no hop record ({@code iso} entry points, custom lenses) or an unfusible hop
+ *       (runtime-checked navigation like {@code fieldByName}, {@code observe}, bridge hops);
  *   <li>one edit's path a strict prefix of another's (the deeper edit runs inside the shallower
  *       one's leaf — sequential order is observable);
  *   <li>a trie node branching on anything but same-owner, pairwise-distinct components — filter and

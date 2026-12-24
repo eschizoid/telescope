@@ -1,7 +1,7 @@
 # Type conversion
 
-Converting between types that represent the same data — hand-written `from/to/using` conversions and the deep recursive
-`Telescope.map(...)` / `Telescope.mapper(...)` factories. [← back to README](../README.md)
+Converting between types that represent the same data — hand-written `iso` conversions and the deep recursive
+`Telescope.mapper(...)` factories. [← back to README](../README.md)
 
 Two records that represent the same data (`Entity ↔ Dto`) convert through a bidirectional conversion that composes into
 longer paths like any other telescope.
@@ -215,20 +215,20 @@ and none is bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one 
 ```
 
 `explain()` names each row that calls a service and whether one is bound:
-`OrderLine.unitPrice: computed by Catalog.price(LineRequest), Catalog bound`. `Telescope.map` returns a `Telescope`,
-which has nothing to bind a service to, and refuses such a row.
+`OrderLine.unitPrice: computed by Catalog.price(LineRequest), Catalog bound`. A mapper's `asTelescope()` refuses an
+unbound mapper, since a `Telescope` has nothing to bind a service to.
 
-## Hand-written (`from / to / using`)
+## Hand-written (`iso`)
 
 Write the two conversion functions yourself; this factory maps nothing automatically — every field move is your code.
-Use it when the conversion is lossy or custom; for same-name structural mapping, `Telescope.map(...)` /
-`Telescope.mapper(...)` is the recommended path. What's different is that the conversion becomes a value, so it threads
-into longer paths.
+Use it when the conversion is lossy or custom; for same-name structural mapping, `Telescope.mapper(...)` is the
+recommended path. What's different is that the conversion becomes a value, so it threads into longer paths.
 
 ```java
-final Telescope<UserEntity, UserDto> userConversion = Telescope.from(UserEntity.class)
-  .to(UserDto.class)
-  .using((e) -> new UserDto(e.id(), e.email(), e.name()), (d) -> new UserEntity(d.id(), d.email(), d.name()));
+final Telescope<UserEntity, UserDto> userConversion = Telescope.iso(
+  (e) -> new UserDto(e.id(), e.email(), e.name()),
+  (d) -> new UserEntity(d.id(), d.email(), d.name())
+);
 
 UserDto dto = userConversion.read(entity); // forward
 
@@ -250,7 +250,7 @@ Telescope.of(EntityPage.class)
         .update(page, String::toLowerCase);
 ```
 
-## Deep recursive mapping (`Telescope.map(A.class, B.class, to(...)...)`)
+## Deep recursive mapping (`Telescope.mapper(A.class, B.class, to(...)...)`)
 
 Runtime mapping cuts a cycle when an object is encountered again on the active recursion path, including the root. The
 back-edge becomes `null` (or an empty `Optional`). Shared objects in separate acyclic branches are mapped independently;
@@ -304,10 +304,10 @@ import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 // All same-name, no overrides — the pure-copy 1-liner:
-final Telescope<UserEntity, UserDto> userConversion = Telescope.map(UserEntity.class, UserDto.class);
+final Mapper<UserEntity, UserDto> userConversion = Telescope.mapper(UserEntity.class, UserDto.class);
 
 // Tree-deep mapping with two renames — every other field figures itself out:
-final Telescope<CompanyEntity, CompanyDto> companyConversion = Telescope.map(
+final Mapper<CompanyEntity, CompanyDto> companyConversion = Telescope.mapper(
   CompanyEntity.class,
   CompanyDto.class,
   to(CompanyEntity::founded, CompanyDto::since), // top-level rename
@@ -321,7 +321,7 @@ fires _every time_ recursion encounters the `UserEntity ↔ UserDto` type pair (
 `department.head: Optional<User>`, in `company.ceo: Optional<User>` — all three at once).
 
 **How `to(...)` overrides are keyed.** Each `to(srcAccessor, tgtAccessor)` row carries its source and target record
-classes implicitly via the method references. `Telescope.map(...)` reads them via `SerializedLambda` and uses
+classes implicitly via the method references. `Telescope.mapper(...)` reads them via `SerializedLambda` and uses
 `(sourceClass, targetClass)` as the key. When the recursion lands on a matching pair, the row's correspondence is
 applied; otherwise the recursion auto-resolves that component.
 
@@ -330,20 +330,19 @@ recursion caches each type pair as it descends, and re-entry returns the in-prog
 
 **Override forms.** Static-import-friendly factories on `Mapping`:
 
-| Factory                       | Purpose                                                                                         | MapStruct equivalent                        |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `to(src, tgt)`                | Rename, same leaf type                                                                          | `@Mapping(source, target)`                  |
-| `to(src, tgt, fwd, bwd)`      | Bidirectional typed transform                                                                   | `@Mapping(source, target, qualifiedBy)`     |
-| `toOneWay(src, tgt, fn)`      | Forward-only typed transform                                                                    | (separate `@Mapper` interface)              |
-| `toOrElse(src, tgt, default)` | Null-coalesce to a default value                                                                | `@Mapping(defaultValue = "...")`            |
-| `toOrElseGet(src, tgt, sup)`  | Null-coalesce via a `Supplier`                                                                  | `@Mapping(defaultExpression = "java(…)")`   |
-| `enumTo(src, tgt, SE, TE)`    | By-name enum mapping as a row, for a renamed field; checked at mapper construction              | `@ValueMapping(source = "X", target = "Y")` |
-| `via(src, tgt, mapper)`       | Drop in a pre-built nested mapper                                                               | (composition by hand)                       |
-| `constant(tgt, value)`        | Forward-only literal at the target slot                                                         | `@Mapping(constant = "...")`                |
-| `compute(tgt, supplier)`      | Forward-only supplier-computed value                                                            | `@Mapping(expression = "java(...)")`        |
-| `compute(tgt, Names::full)`   | Forward-only value computed from the whole source                                               | `@Mapping(expression = "java(...)")`        |
-| `compute(tgt, service(C::m))` | Forward-only value a service bean computes from the source, `c.m(source)`                       | a `@Context` parameter or a `uses` mapper   |
-| `drop(src)`, `drop(a, b)`     | Skip source fields; backward fills each with null (references), or the JLS default (primitives) | `@Mapping(ignore = true)`                   |
+| Factory                       | Purpose                                                                                         | MapStruct equivalent                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| `to(src, tgt)`                | Rename, same leaf type                                                                          | `@Mapping(source, target)`                |
+| `to(src, tgt, fwd, bwd)`      | Bidirectional typed transform                                                                   | `@Mapping(source, target, qualifiedBy)`   |
+| `toOneWay(src, tgt, fn)`      | Forward-only typed transform                                                                    | (separate `@Mapper` interface)            |
+| `toOrElse(src, tgt, default)` | Null-coalesce to a default value                                                                | `@Mapping(defaultValue = "...")`          |
+| `toOrElseGet(src, tgt, sup)`  | Null-coalesce via a `Supplier`                                                                  | `@Mapping(defaultExpression = "java(…)")` |
+| `via(src, tgt, mapper)`       | Drop in a pre-built nested mapper                                                               | (composition by hand)                     |
+| `constant(tgt, value)`        | Forward-only literal at the target slot                                                         | `@Mapping(constant = "...")`              |
+| `compute(tgt, supplier)`      | Forward-only supplier-computed value                                                            | `@Mapping(expression = "java(...)")`      |
+| `compute(tgt, Names::full)`   | Forward-only value computed from the whole source                                               | `@Mapping(expression = "java(...)")`      |
+| `compute(tgt, service(C::m))` | Forward-only value a service bean computes from the source, `c.m(source)`                       | a `@Context` parameter or a `uses` mapper |
+| `drop(src)`, `drop(a, b)`     | Skip source fields; backward fills each with null (references), or the JLS default (primitives) | `@Mapping(ignore = true)`                 |
 
 Example — three of those rows together:
 
@@ -355,7 +354,7 @@ Telescope.mapper(
   UserDto.class,
   to(UserEntity::name, UserDto::fullName),
   toOrElse(UserEntity::region, UserDto::region, "EMEA"),
-  enumTo(UserEntity::status, UserDto::status, EntityStatus.class, DtoStatus.class)
+  to(UserEntity::status, UserDto::state) // two enum types, converted by constant name
 );
 ```
 
@@ -367,22 +366,21 @@ factories.
 
 Recursion is auto by default — there's no `auto()` row to declare.
 
-**Result threads through longer paths** like any other telescope:
+**Result threads through longer paths** as a telescope, through `asTelescope()`:
 
 ```java
 Telescope.of(EntityPage.class)
         .each(EntityPage::items)
-        .then(companyConversion)
+        .then(companyConversion.asTelescope())
         .field(CompanyDto::name)
         .update(page, String::toUpperCase);   // entities modified by round-tripping through the DTO
 ```
 
-**`Telescope.mapper(A.class, B.class, ...)` — Mapper sibling.** Same factory, returns `Mapper<A, B>` instead of
-`Telescope<A, B>`. Same row syntax; same recursion. Useful for nested-mapper composition via `via(src, tgt, mapper)`.
+The `Mapper<A, B>` also nests in another mapping via `via(src, tgt, mapper)`, and overlays a sparse target with `patch`.
 
-For lossy or one-way conversions (dropping fields, non-invertible transforms), use `from/to/using` with hand-written
-functions. Telescope still won't auto-discover anything fuzzy — recursion only follows exact name matches plus the
-same-shape container rule.
+For lossy or one-way conversions (dropping fields, non-invertible transforms), use `iso` with hand-written functions.
+Telescope still won't auto-discover anything fuzzy — recursion only follows exact name matches plus the same-shape
+container rule.
 
 ## Reading a compile error
 

@@ -84,7 +84,7 @@ final class FieldRows {
   private static final String MAPPING_FQN = "io.github.eschizoid.telescope.mapping.Mapping";
   private static final Set<String> HINTS = Set.of("writeBean", "writeBeans");
   private static final String BRIDGE_FQN = "io.github.eschizoid.telescope.annotations.Bridge";
-  private static final Set<String> FACTORIES = Set.of("map", "mapper", "mapperForward", "edits", "merge");
+  private static final Set<String> FACTORIES = Set.of("mapper", "mapperForward", "edits", "merge");
   private static final String MERGE_STEP_FQN = "io.github.eschizoid.telescope.mapping.MergeStep";
   private static final Set<String> DISPATCHING = Set.of("mapper", "mapperForward", "edits");
   private static final Set<String> ROW_FACTORIES = Set.of(
@@ -96,7 +96,6 @@ final class FieldRows {
     "toFormattedOneWay",
     "toFormattedNumber",
     "toFormattedNumberOneWay",
-    "enumTo",
     "via",
     "drop",
     "keep",
@@ -1318,7 +1317,7 @@ final class FieldRows {
     ) {
       return Refused.javacReports(unresolved);
     }
-    if (factory == null || factory.equals("map")) {
+    if (factory == null) {
       return new Refused(
         variable.getInitializer() == null ? variable : variable.getInitializer(),
         "@Bridge field " +

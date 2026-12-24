@@ -48,8 +48,8 @@ import java.util.function.ToLongFunction;
 /**
  * Reflection-based machinery for navigating and constructing JavaBeans-style POJOs. Powers {@code
  * io.github.eschizoid.telescope.Telescope.ofBean(...)} (runtime navigation), {@code
- * Telescope.map(A.class, B.class, ...)} / {@code Telescope.mapper(...)} when either side is a POJO,
- * and the {@code Mapping.writeBean(target, strategy)} explicit-strategy escape hatch.
+ * Telescope.mapper(A.class, B.class, ...)} and its siblings when either side is a POJO, and the
+ * {@code Mapping.writeBean(target, strategy)} explicit-strategy escape hatch.
  *
  * <p><b>Read direction (POJO &rarr; record/Map).</b> Getters are discovered by convention — a
  * no-arg {@code getX()} with a non-void return, or {@code isX()} returning {@code boolean}/ {@code
@@ -71,7 +71,7 @@ import java.util.function.ToLongFunction;
  * <p><b>Write direction (Map/record &rarr; POJO).</b> Three strategies behind the sealed {@link
  * BeanWriter} — {@link BuilderWriter}, {@link SettersWriter}, {@link ConstructorWriter} — chosen by
  * {@link #autoWriter} or selected explicitly by a {@code Mapping.writeBean(target, strategy)} row
- * passed to {@code Telescope.map(...)}. Each one writes through a member the class declares for
+ * passed to {@code Telescope.mapper(...)}. Each one writes through a member the class declares for
  * writing; none injects a value into a private field.
  */
 public final class Beans {
@@ -1418,7 +1418,7 @@ public final class Beans {
    * a private field is not part of the class's write contract. An immutable all-args-only POJO
    * compiled with neither {@code -parameters} nor {@code -g}, or running in a native image without
    * {@code -parameters}, is refused too; its escape is a {@code writeBean(target, CONSTRUCTOR)}
-   * hint at the {@code Telescope.map(...)} call site.
+   * hint among the mapper's rows.
    */
   @SuppressWarnings("unchecked")
   public static <P> BeanWriter<P> autoWriter(final Class<P> cls) {

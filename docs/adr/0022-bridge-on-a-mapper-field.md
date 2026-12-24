@@ -348,6 +348,13 @@ a field now speaks.
   every bean is registered and before ArC resolves injection points, by ArC's assignability, since ArC stops at its
   first unsatisfied point.
 
+## Amendment (2026-12-24): `enumTo` and `mapperBuilder` removed
+
+Both are gone from the API. A property renamed between two enum types takes a plain `to` row, which converts by constant
+name on both paths, so decision 2's refusal of `enumTo` has nothing left to refuse. Rows are no longer shared between
+mappers through `mapperBuilder(...).inherit(...)`: each mapper's call lists its own, as decision 3 already asked of a
+`@Bridge` field.
+
 ## Alternatives considered
 
 - **Key the generated bridge by a fingerprint of the rows.** Rejected: computing the fingerprint at run time means

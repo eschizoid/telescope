@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Compute;
 import io.github.eschizoid.telescope.mapping.ComputeFromSource;
@@ -108,18 +107,6 @@ final class ServiceRows {
       ) return true;
     }
     return false;
-  }
-
-  /**
-   * Refuses {@code steps} for {@code factory}, which returns a value with nothing to bind a service
-   * to, where a row calls one.
-   */
-  static void refuseUnbindable(final MapStep[] steps, final String factory) {
-    for (final var step : steps) {
-      if (step instanceof Mapping<?, ?> row && servedOf(row) instanceof Served served) {
-        throw new IllegalArgumentException(PairingMessages.serviceOnUnbindable(factory, served.describe()));
-      }
-    }
   }
 
   /** {@code steps}, each row calling a service bound to the one {@code services} holds for it. */

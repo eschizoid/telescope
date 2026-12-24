@@ -247,7 +247,7 @@ class TypedContainerPathTest {
     void sameShapeRoundTrip() {
       final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
       final var src = new SrcRec("alice", 30);
-      final var tgt = mapper.read(src);
+      final var tgt = mapper.forward(src);
       assertEquals(new TgtRec("alice", 30), tgt);
       assertEquals(src, mapper.backward(tgt));
     }
@@ -256,7 +256,7 @@ class TypedContainerPathTest {
     @DisplayName("null source passes through to null (preserved by the assembleIso null-wrap)")
     void nullPassThrough() {
       final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
-      assertNull(mapper.read(null));
+      assertNull(mapper.forward(null));
       assertNull(mapper.backward(null));
     }
   }

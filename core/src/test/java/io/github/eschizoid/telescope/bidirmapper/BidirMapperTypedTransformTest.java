@@ -17,16 +17,16 @@ class BidirMapperTypedTransformTest {
   @Test
   @DisplayName("the explicit String↔Integer transform applies on both the forward and backward setters")
   void transformAppliesBothDirections() {
-    final var mapper = Telescope.mapperBuilder(GovtIndex.class, IdDetails.class)
-      .add(
-        Mapping.to(
-          GovtIndex::getSorId,
-          IdDetails::getSorId,
-          s -> s == null ? null : Integer.parseInt(s),
-          i -> i == null ? null : String.valueOf(i)
-        )
+    final var mapper = Telescope.mapper(
+      GovtIndex.class,
+      IdDetails.class,
+      Mapping.to(
+        GovtIndex::getSorId,
+        IdDetails::getSorId,
+        s -> s == null ? null : Integer.parseInt(s),
+        i -> i == null ? null : String.valueOf(i)
       )
-      .build();
+    );
 
     final var out = mapper.forward(new GovtIndex("42"));
     assertEquals(Integer.valueOf(42), out.getSorId());

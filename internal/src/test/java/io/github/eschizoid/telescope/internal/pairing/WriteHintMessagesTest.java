@@ -13,10 +13,10 @@ import org.junit.jupiter.api.Test;
 class WriteHintMessagesTest {
 
   @Test
-  @DisplayName("a second writeBeans default names the hint and the one default a call may give")
+  @DisplayName("a second writeBeans default names the hint and the one default a mapper may give")
   void duplicateDefault() {
     assertEquals(
-      "Duplicate writeBeans(...) default — at most one default write strategy per Telescope.map(...) call.",
+      "Duplicate writeBeans(...) default — at most one default write strategy per mapper.",
       PairingMessages.duplicateWriteBeansDefault()
     );
   }
@@ -26,7 +26,7 @@ class WriteHintMessagesTest {
   void duplicateHint() {
     assertEquals(
       "Duplicate writeBean hint for a.Outer$Bean. Each target class may declare at most one writeBean(...) row" +
-        " per Telescope.map(...) call.",
+        " per mapper.",
       PairingMessages.duplicateWriteBeanHint("a.Outer$Bean")
     );
   }

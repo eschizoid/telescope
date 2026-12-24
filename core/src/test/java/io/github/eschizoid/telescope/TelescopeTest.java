@@ -325,7 +325,7 @@ class TelescopeTest {
   }
 
   @Nested
-  @DisplayName("Type-to-type conversion (from/to/using)")
+  @DisplayName("Type-to-type conversion (iso)")
   class TypeConversion {
 
     record UserEntity(String id, String email, String name) {}
@@ -337,9 +337,10 @@ class TelescopeTest {
     @Test
     @DisplayName("basic round-trip: read forward, modify, return reconstructed type")
     void roundTrip() {
-      final var conv = Telescope.from(UserEntity.class)
-        .to(UserDto.class)
-        .using(e -> new UserDto(e.id(), e.email(), e.name()), d -> new UserEntity(d.id(), d.email(), d.name()));
+      final Telescope<UserEntity, UserDto> conv = Telescope.iso(
+        e -> new UserDto(e.id(), e.email(), e.name()),
+        d -> new UserEntity(d.id(), d.email(), d.name())
+      );
 
       final var entity = new UserEntity("u1", "Alice@Example.COM", "Alice");
 
@@ -354,9 +355,10 @@ class TelescopeTest {
     @Test
     @DisplayName("composes into a longer path: page → each item → as DTO → field")
     void composesIntoLongerPath() {
-      final var userIso = Telescope.from(UserEntity.class)
-        .to(UserDto.class)
-        .using(e -> new UserDto(e.id(), e.email(), e.name()), d -> new UserEntity(d.id(), d.email(), d.name()));
+      final Telescope<UserEntity, UserDto> userIso = Telescope.iso(
+        e -> new UserDto(e.id(), e.email(), e.name()),
+        d -> new UserEntity(d.id(), d.email(), d.name())
+      );
 
       // walk into items, view each as DTO, focus the email — all in one chain
       final var emailsViaDto = Telescope.of(EntityPage.class)
@@ -382,7 +384,7 @@ class TelescopeTest {
     }
 
     @Test
-    @DisplayName("Telescope.bridge(BridgeFn) — concrete-type dispatch path mirrors using(...) semantics")
+    @DisplayName("Telescope.bridge(BridgeFn) — concrete-type dispatch path mirrors iso(...) semantics")
     void bridgeFnFactory() {
       final var bridge = Telescope.bridge(
         new io.github.eschizoid.telescope.conversion.BridgeFn<UserEntity, UserDto>() {
@@ -407,7 +409,7 @@ class TelescopeTest {
       final var lowered = bridge.update(entity, dto -> new UserDto(dto.id(), dto.email().toLowerCase(), dto.name()));
       assertEquals(new UserEntity("u1", "alice@example.com", "Alice"), lowered);
 
-      // composes into a longer path same as from/to/using does
+      // composes into a longer path same as iso does
       final var page = new EntityPage(
         List.of(new UserEntity("u1", "Alice@Example.COM", "Alice"), new UserEntity("u2", "BOB@example.com", "Bob")),
         2
@@ -422,13 +424,13 @@ class TelescopeTest {
     }
 
     @Test
-    @DisplayName("reverse direction available by swapping arguments to using(...)")
+    @DisplayName("reverse direction available by swapping arguments to iso(...)")
     void reverseViaSwappedArgs() {
       final Function<UserEntity, UserDto> toDto = e -> new UserDto(e.id(), e.email(), e.name());
       final Function<UserDto, UserEntity> toEntity = d -> new UserEntity(d.id(), d.email(), d.name());
 
-      final var entityToDto = Telescope.from(UserEntity.class).to(UserDto.class).using(toDto, toEntity);
-      final var dtoToEntity = Telescope.from(UserDto.class).to(UserEntity.class).using(toEntity, toDto);
+      final var entityToDto = Telescope.iso(toDto, toEntity);
+      final var dtoToEntity = Telescope.iso(toEntity, toDto);
 
       final var entity = new UserEntity("u1", "alice@example.com", "Alice");
       final var dto = entityToDto.read(entity);

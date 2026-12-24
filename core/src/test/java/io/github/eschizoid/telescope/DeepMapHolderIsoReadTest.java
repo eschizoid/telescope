@@ -9,9 +9,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Integration test for the deep-mapping backward branch: when both sides of a {@code
- * Telescope.map(Class, Class, MapStep...)} call carry sibling {@code <X>Telescope} metadata
- * holders, the engine's structural-iso instance-to-map decomposition routes through the holders'
- * pre-baked {@code Lens} constants instead of the per-component {@code Records.read} dispatch.
+ * Telescope.mapper(Class, Class, MapStep...).asTelescope()} call carry sibling {@code <X>Telescope}
+ * metadata holders, the engine's structural-iso instance-to-map decomposition routes through the
+ * holders' pre-baked {@code Lens} constants instead of the per-component {@code Records.read}
+ * dispatch.
  *
  * <p>Behavioural parity is the load-bearing assertion — the user sees identical {@code to} / {@code
  * from} results regardless of which dispatch path served the per-component reads. A second case
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.Test;
 class DeepMapHolderIsoReadTest {
 
   @Test
-  @DisplayName("both sides annotated: Telescope.map round-trips through the holder-driven structural iso")
+  @DisplayName("both sides annotated: a mapper's telescope round-trips through the holder-driven structural iso")
   void bothSidesAnnotatedRoundTrip() {
     final var mapper = Telescope.mapper(HolderIsoSrc.class, HolderIsoDst.class);
     final var src = new HolderIsoSrc("alice", 30);

@@ -1,12 +1,11 @@
 /**
  * Row-builder DSL consumed as varargs by the deep recursive mapping factories {@link
- * io.github.eschizoid.telescope.Telescope#map(Class, Class,
- * io.github.eschizoid.telescope.mapping.MapStep...) Telescope.map} and {@link
  * io.github.eschizoid.telescope.Telescope#mapper(Class, Class,
- * io.github.eschizoid.telescope.mapping.MapStep...) Telescope.mapper}. Each row contributes a
- * leaf-level correspondence; the engine ({@code DeepMap}) composes them via the internal optic
- * lattice while reading only the public components on each row — so no internal type appears on any
- * row's public signature.
+ * io.github.eschizoid.telescope.mapping.MapStep...) Telescope.mapper} and {@link
+ * io.github.eschizoid.telescope.Telescope#mapperForward Telescope.mapperForward}. Each row
+ * contributes a leaf-level correspondence; the engine ({@code DeepMap}) composes them via the
+ * internal optic lattice while reading only the public components on each row — so no internal type
+ * appears on any row's public signature.
  *
  * <h2>Rows</h2>
  *
@@ -38,8 +37,7 @@
  *       keep the partial-Iso shape out of the bidirectional contract; {@link
  *       io.github.eschizoid.telescope.Telescope#mapperForward Telescope.mapperForward(...)} accepts
  *       them.
- *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#enumTo Mapping.enumTo}, {@link
- *       io.github.eschizoid.telescope.mapping.Mapping#toOrElse Mapping.toOrElse}, {@link
+ *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#toOrElse Mapping.toOrElse}, {@link
  *       io.github.eschizoid.telescope.mapping.Mapping#toOrElseGet Mapping.toOrElseGet}, {@link
  *       io.github.eschizoid.telescope.mapping.Mapping#zip Mapping.zip}, {@link
  *       io.github.eschizoid.telescope.mapping.Mapping#constant Mapping.constant}, {@link

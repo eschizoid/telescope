@@ -94,10 +94,10 @@ field of its own converts through that field's bridge. A field initialised by `T
 initialised by `Telescope.mapperForward` is lenient, as the two runtime factories are.
 
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/Telescope.java, the javadoc on
-`map(Class, Class, MapStep...)` (deep recursion, and the 'Same-name 1-liner' paragraph),
-`mapper(Class, Class, MapStep...)`, and the 'Lenient by default' paragraph on `mapperForward` ('matches MapStruct's
-generated-mapper default'); core/src/test/java/io/github/eschizoid/telescope/DeepMappingTest.java, the test 'Pure
-same-name deep copy — no overrides needed' (Telescope.map(SameAddrEntity.class, SameAddrDto.class) with zero rows);
+`mapper(Class, Class, MapStep...)` (deep recursion, and the 'Same-name 1-liner' paragraph), and the 'Lenient by default'
+paragraph on `mapperForward` ('matches MapStruct's generated-mapper default');
+core/src/test/java/io/github/eschizoid/telescope/DeepMappingTest.java, the test 'Pure same-name deep copy — no overrides
+needed' (Telescope.mapper(SameAddrEntity.class, SameAddrDto.class) with zero rows);
 docs/adr/0002-no-fuzzy-auto-mapping.md; codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java,
 `read` (a `Telescope.mapper` initializer is strict, a `mapperForward` one lenient);
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `bridgeNameOf` (a nested pair a field
@@ -147,7 +147,7 @@ it unread instead.
 (same-typed rename) and `to(Accessor, Accessor, Converter, Converter)` (typed transform for renames that also change
 type); core/src/test/java/io/github/eschizoid/telescope/DeepMappingTest.java, the test '5-level nesting with two renames
 — every field threads through correctly' (to(CompanyEntity::founded, CompanyDto::since) rename in 5-level nesting);
-core/src/main/java/io/github/eschizoid/telescope/Telescope.java, the javadoc on `map(Class, Class, MapStep...)` (a
+core/src/main/java/io/github/eschizoid/telescope/Telescope.java, the javadoc on `mapper(Class, Class, MapStep...)` (a
 rename row applies wherever recursion lands on that type pair);
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a property both renamed
 and converted by its own conversion converts the same way on both paths' and 'a property left under its own name whose
@@ -1056,16 +1056,15 @@ Telescope.mapper(OrderRecord.class, OrderPojo.class,
 // 2. Fabricate/load the instance yourself, then let the mapper populate it in place:
 mapper.into(entityManager.find(OrderEntity.class, dto.id()), dto);
 // 3. Or take over the whole conversion with hand-written functions:
-Telescope.from(OrderDto.class).to(OrderEntity.class)
-    .using(d -> OrderEntityFactory.create(d), e -> new OrderDto(e.getSku()));
+Telescope.<OrderDto, OrderEntity>iso(d -> OrderEntityFactory.create(d), e -> new OrderDto(e.getSku()));
 ```
 
 No hook to inject an arbitrary user function as the instantiator inside the deep-mapping engine — writeBean() selects
 among three reflection strategies (BUILDER/SETTERS/CONSTRUCTOR), it cannot call your code. The two @ObjectFactory
 motivations are each covered by a different idiom: 'construct differently' → writeBean strategy hint; 'populate an
 instance I obtained elsewhere (JPA/DI)' → mapper.into(existing, source). A truly custom factory (e.g. constructor
-needing values not on the source) forces you out to from/to/using where you hand-write the entire forward function,
-losing auto-mapping for the remaining fields.
+needing values not on the source) forces you out to `iso` where you hand-write the entire forward function, losing
+auto-mapping for the remaining fields.
 
 **Generated path:** partial for the same reasons. A `writeBean` hint keyed to the pair's own source or target, or
 `@Bridge(writeStrategy = ...)`, picks the strategy the generated rebuild calls, and `mapper.into(existing, source)` on
@@ -1075,10 +1074,9 @@ is refused.
 
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `writeBean` / `writeBeans` (accept
 only the three-value `WriteStrategy` enum, BUILDER/SETTERS/CONSTRUCTOR — no Supplier/factory function overload);
-core/src/main/java/io/github/eschizoid/telescope/conversion/MapperBuilder.java, `create`/`inherit`/`add`/`build` (no
-factory hook); core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `from(Class)` (the from/to/using escape
-hatch); core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `into(Object, Object)` (covers the
-load-existing-instance use case); no ObjectFactory counterpart exists anywhere in the main source sets;
+core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `mapper` (no factory hook) and `iso` (the hand-written
+escape hatch); core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `into(Object, Object)` (covers
+the load-existing-instance use case); no ObjectFactory counterpart exists anywhere in the main source sets;
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/WriteHintRowTest.java, the tests 'a write hint on a @Bridge
 field rebuilds the side it names as the runtime path does' and 'a writeBean keyed to a class other than the pair's sides
 is refused by name'; codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the test 'a
@@ -1424,34 +1422,31 @@ private static final MapStep[] AUDIT_COLUMNS = {
   to(Entity::updatedAt, Dto::updatedAt),
 };
 
-final Mapper<Entity, Dto> mapper = Telescope.mapperBuilder(Entity.class, Dto.class)
-  .inherit(AUDIT_COLUMNS) // shared row group, reused across mappers
-  .add(to(Entity::email, Dto::emailAddress)) // mapper-specific rows
-  .build();
+final Mapper<Entity, Dto> mapper = Telescope.mapper(
+  Entity.class,
+  Dto.class,
+  Stream.concat(Arrays.stream(AUDIT_COLUMNS), Stream.of(to(Entity::email, Dto::emailAddress))).toArray(MapStep[]::new) // shared + own rows
+);
 
 // @InheritInverseConfiguration is free: the SAME rows drive both directions —
 Entity back = mapper.backward(mapper.forward(entity));
 ```
 
-Row groups reuse cleanly across mappers of the SAME (source, target) pair, and the inverse half is free (backward()
-derives from the same rows). Remaining limitation: rows bind to their decoded type pair, so a group cannot be reused
-across DTO variants of different pairs — but a group inherited into a foreign pair now fails fast at build with an error
-naming the unreachable pair and its rows, instead of being silently dropped. Declare a per-variant group typed against
-the variant.
+A row group is plain Java, a `MapStep[]` spread into each mapper's call; no factory names it, so joining it with a
+mapper's own rows is an array concatenation. It reuses across mappers of the SAME (source, target) pair, and the inverse
+half is free (backward() derives from the same rows). Remaining limitation: rows bind to their decoded type pair, so a
+group cannot be reused across DTO variants of different pairs — but a group spread into a foreign pair fails fast at
+build with an error naming the unreachable pair and its rows, instead of being silently dropped. Declare a per-variant
+group typed against the variant.
 
 **Generated path:** partial, covering only the inverse half: a strict `@Bridge` field generates `backward` from the same
 rows. A row group cannot be shared, because the processor reads rows from the field's own factory call: a row held in a
 variable or an array, such as `AUDIT_COLUMNS`, is refused with "a @Bridge mapper compiles only rows written in place as
-a Mapping factory call", and `mapperBuilder(...)` is not an initializer a `@Bridge` field takes. Each field repeats the
-shared rows in place.
+a Mapping factory call". Each field repeats the shared rows in place.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/MapperBuilder.java, the class javadoc
-("Closes MapStruct's @InheritConfiguration", and 'Row groups bind to their type pair'), `inherit`, and `build`
-(delegates to Telescope.mapper); core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `mapperBuilder`;
-core/src/test/java/io/github/eschizoid/telescope/MapperBuilderTest.java, the tests
-'inherit(AUDIT_COLUMNS).add(constant(...)) — both row groups apply' and 'multiple inherit groups compose; same builder
-feeds multiple distinct mappers' (the same AUDIT_COLUMNS group feeds two mappers of one pair), and the nested class
-'Cross-pair inherit fails fast — rows bound to a foreign type pair cannot be silently dropped';
+<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `mapper` (rows as varargs);
+core/src/test/java/io/github/eschizoid/telescope/ReadSourceFieldPairingTest.java, the test 'a row keyed to the pair only
+a renamed field's namesake leads to is refused as never visited';
 core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `forward` and `backward` (both directions from
 the same Iso); README.md, the "Mapping" example (`dtoMapper.backward(dto); // the same row list, run in reverse`) and
 the 'Bidirectional mapping' row of "Capability comparison";
@@ -1558,8 +1553,8 @@ per-constant renames with ANY_REMAINING/ANY_UNMAPPED defaults; @EnumMapping name
 Telescope.mapper(UserEntity.class, UserDto.class);   // runtime
 @Bridge(UserDto.class) public record UserEntity(String id, EntityStatus status) {} // generated: one switch per direction
 
-// The same correspondence as a row, for a field that is also renamed:
-enumTo(UserEntity::status, UserDto::state, EntityStatus.class, DtoStatus.class)
+// The same correspondence for a field that is also renamed — a plain row, on both paths:
+to(UserEntity::status, UserDto::state)
 
 // Renamed constants — a chain, the counterpart of @ValueMapping, typed and compiled into one switch:
 ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
@@ -1595,10 +1590,9 @@ than sent to a default. `@EnumMapping` prefix, suffix and case transformations h
 converts both ways still needs a hand-written (javac-exhaustive and refactor-safe) switch in a `to(src, tgt, fwd, bwd)`
 row on the runtime path, or, on a `@Bridge` field, the same row naming two static methods that hold the switch.
 
-**Generated path:** partial for the same reasons; the by-name case and the chain above hold on both paths. `enumTo` is
-refused on a `@Bridge` field with "enumTo(...) has no generated form yet". It has no work to do there: the bridge plans
-a renamed pair by its types as it plans a same-named one, so a plain `to(UserEntity::status, UserDto::state)` row
-converts the constants by name.
+**Generated path:** partial for the same reasons; the by-name case and the chain above hold on both paths. The bridge
+plans a renamed pair by its types as it plans a same-named one, so a plain `to(UserEntity::status, UserDto::state)` row
+converts the constants by name, as the runtime mapper does.
 
 <sub>Evidence: internal/src/main/java/io/github/eschizoid/telescope/internal/pairing/PairingRules.java, `decidePair`
 (the enum-by-constant-name branch and its forward-only overload);
@@ -1609,14 +1603,11 @@ codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.
 by constant name on both paths, and both refuse the same mismatches';
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/MapperVerifierProcessorTest.java, the nested class 'Enum
 pairs — constant names checked in each direction the mapper converts';
-core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `enumTo`;
-core/src/test/java/io/github/eschizoid/telescope/MappingEnumToTest.java, the nested classes 'Happy path — enums with
-identical constants line up by name' (round-trip) and 'Exhaustiveness validation at factory time' (mismatch
-diagnostics + escape-hatch message); codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java,
-`Rows.read` (`enumTo` falls to the refusal of a row with no generated form);
-codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `planFields` (a renamed pair planned
-by its types); core/src/main/java/io/github/eschizoid/telescope/MapChain.java, `set(B constant)` and
-`ConstantSetting.from`; internal/src/main/java/io/github/eschizoid/telescope/internal/pairing/ChainRules.java,
+core/src/test/java/io/github/eschizoid/telescope/RenamedEnumRowTest.java, the nested classes 'enums with identical
+constants line up by name' (round-trip through a renamed property) and 'constants that do not line up are refused when
+the mapper is built'; codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `planFields` (a
+renamed pair planned by its types); core/src/main/java/io/github/eschizoid/telescope/MapChain.java, `set(B constant)`
+and `ConstantSetting.from`; internal/src/main/java/io/github/eschizoid/telescope/internal/pairing/ChainRules.java,
 `constantsRefusal` and `constantTable`;
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `generateEnumChain`;
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a chain's constants
@@ -1652,7 +1643,7 @@ the @Bridge codegen path refuses at compile time a sealed-to-sealed pair whose s
 is built. Two genuine gaps versus @SubclassMapping: (1) Match.of() rejects non-sealed roots, so plain abstract-class
 hierarchies (common in legacy JPA models) have no dispatcher — closest workaround is a hand-rolled instanceof chain; (2)
 per-permit handlers are independent mappers with no automatic inheritance of shared parent-field config (mitigable by
-sharing a MapStep[] group via mapperBuilder().inherit(...), but that is manual). The project's own README names
+spreading a shared MapStep[] group into each mapper's call, but that is manual). The project's own README names
 @SubclassMapping over open hierarchies as a reason to pick MapStruct.
 
 **Generated path:** partial, with the parent-field gap wider. A sealed pair dispatches over the source's permits, each

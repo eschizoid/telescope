@@ -4895,9 +4895,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         // The Telescope BRIDGE wraps a nested concrete BridgeFn impl whose own forward/backward
         // delegate to these statics — one concrete dispatch type per @Bridge keeps the call site
         // monomorphic and lets the JIT inline the chain BRIDGE.read(s) -> Iso.to -> Fn.forward ->
-        // <Bridge>.forward(s). The legacy Telescope.from(...).using(::forward, ::backward) path
-        // shared one anonymous Iso class body across every bridge, going megamorphic on
-        // Function::apply as more bridges were loaded.
+        // <Bridge>.forward(s). A Telescope.iso(::forward, ::backward) would share one anonymous
+        // Iso class body across every bridge, going megamorphic on Function::apply as more
+        // bridges
+        // are loaded.
         //
         // Each method reads every field into a local of the field's own type, so a field declared
         // as a generic class used raw makes each of them declare a raw local. The record already

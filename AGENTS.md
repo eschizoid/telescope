@@ -126,19 +126,19 @@ module won't compile).
 Six exported packages (`module-info.java`): the root, `annotations`, `conversion`, `effects`, `introspection`,
 `mapping`. `runtime.instances` stays unexported (core-internal effect witnesses).
 
-| File / package               | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Telescope.java`             | the DSL — every entry point + every terminal op                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `DeepMap.java`               | the runtime deep-mapping engine — caches + composes an `Iso<X, Y>` per type pair, walks components recursively                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `Merge.java`, `Sources.java` | multi-source `N → 1` merge (`Telescope.merge(Target.class, from(...), ...)`) with the class-keyed source bag                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `Indexed.java`               | `(int index, A value)` record returned by `toListIndexed` etc.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `Edit.java`                  | tiny public interface for `Telescope.all(over(...))` — static `over(path, fn)` factory, package-private `EditImpl`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `effects/`                   | `Either`, `Validated` — the sealed sum types backing `updateEither` / `updateValidated`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `mapping/`                   | `Mapping` (the sealed row interface for `Telescope.map(to(...), via(...), auto())`) + its row impls (`SameTypedTo`, `TypedTransformTo`, `Via`, `Compute`, `Constant`, `Conditional`, `Drop`, `Extract`, …) and `NullHint`/`WriteHint`                                                                                                                                                                                                                                                                                                                                                   |
-| `conversion/`                | `Mapper` / `MapperBuilder` (forward/backward/patch), `Match` (sealed-root dispatch), `BridgeFn` / `BridgeProvider` / `BridgeRegistry` (codegen-bridge SPI, ADR-0011), `ContainerCopy` (the same-typed container copy and refill both paths call, with its `Policy` SPI and the `Links` tying a collection's elements to their owner) and `ProxyResolver` (the proxy-to-entity-class SPI), both `ServiceLoader`-registered and implemented by telescope-jpa, `From`/`To`, `MappingTraces`, and `RefusedValueException`, the refusal of a value an edit sends, named by where it was sent |
-| `introspection/`             | `explain()` / `trace()` support — `OpticNode`, `OpticReport`, `Trace`, `TraceLimits` (ADR-0013/0014), and `EndpointMapper`, the line both starters log at startup for each mapped body                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `runtime/instances/`         | the `*K` effect witnesses (`CompletableFutureK`, `OptionalK`, `EitherK`, `ValidatedK`) — see Effectful update machinery                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `annotations/`               | `@Focus` (records → navigator), `@BeanFocus` (POJOs), `@Bridge`/`@Bridges` (type-pair conversion), `@FromMap` (untyped ingestion), and `@UncheckedMapping` (a per-site verifier exemption). Per-field overrides are rows on a `@Bridge` mapper field, and `WriteStrategy` is an enum passed to `@Bridge`, not an annotation                                                                                                                                                                                                                                                             |
+| File / package               | Role                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Telescope.java`             | the DSL — every entry point + every terminal op                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `DeepMap.java`               | the runtime deep-mapping engine — caches + composes an `Iso<X, Y>` per type pair, walks components recursively                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `Merge.java`, `Sources.java` | multi-source `N → 1` merge (`Telescope.merge(Target.class, from(...), ...)`) with the class-keyed source bag                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `Indexed.java`               | `(int index, A value)` record returned by `toListIndexed` etc.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `Edit.java`                  | tiny public interface for `Telescope.all(over(...))` — static `over(path, fn)` factory, package-private `EditImpl`                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `effects/`                   | `Either`, `Validated` — the sealed sum types backing `updateEither` / `updateValidated`                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `mapping/`                   | `Mapping` (the sealed row interface for `Telescope.map(to(...), via(...), auto())`) + its row impls (`SameTypedTo`, `TypedTransformTo`, `Via`, `Compute`, `Constant`, `Conditional`, `Drop`, `Extract`, …) and `NullHint`/`WriteHint`                                                                                                                                                                                                                                                                                                                                 |
+| `conversion/`                | `Mapper` (forward/backward/patch), `Match` (sealed-root dispatch), `BridgeFn` / `BridgeProvider` / `BridgeRegistry` (codegen-bridge SPI, ADR-0011), `ContainerCopy` (the same-typed container copy and refill both paths call, with its `Policy` SPI and the `Links` tying a collection's elements to their owner) and `ProxyResolver` (the proxy-to-entity-class SPI), both `ServiceLoader`-registered and implemented by telescope-jpa, `From`/`To`, `MappingTraces`, and `RefusedValueException`, the refusal of a value an edit sends, named by where it was sent |
+| `introspection/`             | `explain()` / `trace()` support — `OpticNode`, `OpticReport`, `Trace`, `TraceLimits` (ADR-0013/0014), and `EndpointMapper`, the line both starters log at startup for each mapped body                                                                                                                                                                                                                                                                                                                                                                                |
+| `runtime/instances/`         | the `*K` effect witnesses (`CompletableFutureK`, `OptionalK`, `EitherK`, `ValidatedK`) — see Effectful update machinery                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `annotations/`               | `@Focus` (records → navigator), `@BeanFocus` (POJOs), `@Bridge`/`@Bridges` (type-pair conversion), `@FromMap` (untyped ingestion), and `@UncheckedMapping` (a per-site verifier exemption). Per-field overrides are rows on a `@Bridge` mapper field, and `WriteStrategy` is an enum passed to `@Bridge`, not an annotation                                                                                                                                                                                                                                           |
 
 `Telescope.java` is the single point where the DSL is exposed. It wraps a `Traversal<S, A>` from the internal lattice
 **plus a `Function<S, S> chain`** (defaults to identity) that accumulates multi-edit work. The vocabulary below is the
@@ -146,7 +146,7 @@ common core rather than the full surface — `iso`, `bridge`, `asList`/`asSet`/`
 `hop`, `explain`, `trace`, `asForwardMapper`, `mapperForward`, `fromMap` and `merge` also live there:
 
 - **Navigation (typed, compile-checked):** `of`, `ofBean`, `path(Accessor...)` (two to five accessors, shorthand for the
-  `of`/`ofBean` + `field` chain, rooted at the first accessor's use-site receiver), `from/to/using`, `field(Accessor)`,
+  `of`/`ofBean` + `field` chain, rooted at the first accessor's use-site receiver), `iso`, `field(Accessor)`,
   `each(Accessor)`, `eachValue(Accessor)`, `whenPresent(Accessor)`, `as`, `filter`, `then`.
 - **Navigation (runtime-checked, loudly named):** `fieldByName(String)`, `fieldByName(String, Class<B>)`, `each()`
   no-arg. Documented escape hatches; see Compile-safety scoring below.
@@ -159,11 +159,11 @@ common core rather than the full surface — `iso`, `bridge`, `asList`/`asSet`/`
   `.with(...)` uses. Edits fuse into one structural pass through the `Fusion` engine — prefix-trie sharing plus sibling
   slot fusion — and equal full paths fuse by composing their leaf functions in edit order. The fold falls back to
   sequential when an edit is user-implemented rather than built by `over(...)`, when a path carries no hop record
-  (`from/to/using`, custom lenses) or an unfusible one (`fieldByName`, `observe`, bridge hops), when one path is a
-  strict prefix of another, or when a trie node would branch on anything but same-owner, pairwise-distinct components. A
-  generated navigator's paths record the same hops as the hand-written path through the same components, so the two
-  forms fuse with each other, and `then` keeps the left side's hop record, recording a right side that carries none as
-  one unfusible segment.
+  (`iso`, custom lenses) or an unfusible one (`fieldByName`, `observe`, bridge hops), when one path is a strict prefix
+  of another, or when a trie node would branch on anything but same-owner, pairwise-distinct components. A generated
+  navigator's paths record the same hops as the hand-written path through the same components, so the two forms fuse
+  with each other, and `then` keeps the left side's hop record, recording a right side that carries none as one
+  unfusible segment.
 - **Write into a target — `Telescope.edits(P.class, E.class, rows...)`:** an `EditMapper<P, E>` whose rows run from what
   an edit sends into what it writes, so `compute` and `constant` run on the way in. `forward` builds a new `E`, `into`
   writes every property it accounts for (a PUT), `patchInto` only what the partial sends (a PATCH), and `patch` the same
@@ -194,17 +194,18 @@ common core rather than the full surface — `iso`, `bridge`, `asList`/`asSet`/`
     vs `update(S first arg)` (single-shot terminal).
   - **Steer multi-path users to `Telescope.all(over(...))`** — back-to-back `.each(...).field(...).with(...)` segments
     visually blur into one chain even though they're separate edits.
-- **Convert — declarative mapping (recommended):** `Telescope.map(A.class, B.class, MapStep...)`. Source and target
-  classes are mandatory head arguments, never inferred. **Same-name backfill is the default, not a row** — passing no
-  rows at all recurses the pair and lines every component up by name; rows are overrides layered on top. `MapStep` is
-  the sealed varargs type (`permits Mapping, WriteHint, NullHint, Cases, BackReference, Rows`), and the row factories
-  are `to`, `via`, `drop`, `toOneWay`, `constant`, `compute`, `when`, `enumTo`, `toOrElse`, `toOrElseGet`, `zip`, plus
-  `cases`, which pairs a case of a sealed source with a case of a sealed target. A `keep` or `drop` naming several
-  properties is a `Rows`, which each factory spreads into a row per property before reading its rows (`Rows.spread`),
-  and which `FieldRows` and the verifier read argument by argument. Two sealed interfaces convert case by case, each
-  case paired by a `cases` row or by its own `@Bridge`. Sibling `Telescope.mapper(...)` returns `Mapper<A, B>` for
-  patch/nestability. The fluent alternative is `Telescope.mapperBuilder(A.class, B.class)` with `.add(...)` /
-  `.inherit(...)` then `.build()` or `.buildTelescope()`. Symmetrical with `Telescope.all(Edit<S>...)`.
+- **Convert — declarative mapping (recommended):** `Telescope.mapper(A.class, B.class, MapStep...)` returns a
+  `Mapper<A, B>` that converts both ways, patches, nests in a `via` row, and threads through a longer path as a
+  `Telescope<A, B>` through `asTelescope()`. Source and target classes are mandatory head arguments, never inferred.
+  **Same-name backfill is the default, not a row** — passing no rows at all recurses the pair and lines every component
+  up by name; rows are overrides layered on top. `MapStep` is the sealed varargs type
+  (`permits Mapping, WriteHint, NullHint, Cases, BackReference, Rows`), and the row factories are `to`, `via`, `drop`,
+  `toOneWay`, `constant`, `compute`, `when`, `toOrElse`, `toOrElseGet`, `zip`, plus `cases`, which pairs a case of a
+  sealed source with a case of a sealed target. A `keep` or `drop` naming several properties is a `Rows`, which each
+  factory spreads into a row per property before reading its rows (`Rows.spread`), and which `FieldRows` and the
+  verifier read argument by argument. Two sealed interfaces convert case by case, each case paired by a `cases` row or
+  by its own `@Bridge`. A plain `to` row between two enum types converts by constant name. Symmetrical with
+  `Telescope.all(Edit<S>...)`.
   - **Class inference internals:** `Mapping#sourceClass()` / `targetClass()` use `LambdaIntrospection.receiverClassOf`
     (`:internal`'s `SerializedLambda` helper — the one place for the decode), so a row through an inherited getter keys
     against the subclass it names.
@@ -321,13 +322,13 @@ from "compile-checked" to "runtime-checked" is a regression.
 ### ✓ Fully compile-checked (default)
 
 - **Entry points**: `Telescope.of(Class)` / `ofBean(Class)`, `path(A::b, B::c, ...)`, `lens(getter, setter)`,
-  `from(Class).to(Class).using(fwd, bwd)`, `map(A.class, B.class, rows...)`, `mapperBuilder(A.class, B.class)…build()`.
+  `iso(fwd, bwd)`, `mapper(A.class, B.class, rows...)`, `map(A.class).to(B.class)`.
 - **Navigation**: `.field`, `.each`, `.eachValue`, `.whenPresent`, `.as(Class)`, `.filter`, `.then`, `.withIndex` — all
   take `Accessor` method refs.
 - **Typed-container navigation**: `.list` / `.setField` / `.mapField` / `.optional` return `ListTelescope` /
   `SetTelescope` / `MapTelescope` / `OptionalTelescope` whose typed terminal (`.each()` / `.values()` / `.present()`)
   descends without runtime container dispatch. `setField` / `mapField` carry the `Field` suffix so they do not collide
-  with the write terminal `set(S, A)` or the static `Telescope.map(Class, Class, ...)` deep-conversion factory.
+  with the write terminal `set(S, A)` or the static `Telescope.map(Class)` chain.
 - **Write — single-shot**: `.set`, `.update(S, fn)`, `.updateIndexed`, plus the four effectful `update*` variants.
 - **Write — multi-edit**: `.with(Function<A, A>)`, `.apply(S)`. `javac` rejects type-mismatched fn at compile time.
 - **Read**: `read` / `find` / `toList` / `toListIndexed` / `count` / `exists`.
@@ -827,10 +828,10 @@ provider in the image.
 
 ### `:core` tests (`core/src/test/java/io/github/eschizoid/telescope/`)
 
-Plain JUnit 5, no special harness: the DSL surface, the indexed traversal, the effectful update variants, the
-from/to/using factory, the read-terminal consistency matrix, and the bean navigation path. The optic laws live one layer
-down in `internal/src/test/.../optics/OpticLawsTest.java`, alongside `FoldLaws` — the lattice is proven where it is
-defined, and the DSL is proven where it is exposed.
+Plain JUnit 5, no special harness: the DSL surface, the indexed traversal, the effectful update variants, the `iso`
+factory, the read-terminal consistency matrix, and the bean navigation path. The optic laws live one layer down in
+`internal/src/test/.../optics/OpticLawsTest.java`, alongside `FoldLaws` — the lattice is proven where it is defined, and
+the DSL is proven where it is exposed.
 
 ### `:codegen` tests — in-memory compilation harness
 
@@ -1057,7 +1058,8 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
    fluent surface). Runtime sites short-circuit via `ClassValue<Optional<HolderRef>>` probe — constant on hit, LMF on
    miss. For annotated types, the only remaining runtime reflection is `SerializedLambda` decode.
 7. **0007 — Cross-module `@Bridge` carrier.** (Accepted, shipped.) `@Bridge` on a third "carrier" class with explicit
-   `source`/`target`. Closes the split-module MapStruct-parity gap.
+   `source`/`target`. Closes the split-module MapStruct-parity gap. Amended 2026-12-24: a carrier bridge is used through
+   its `BRIDGE` constant, `from(...).to(...).using(...)` being removed.
 8. **0008 — `Telescope.fromMap(...)` for untyped sources.** (Accepted, shipped.) Forward-only factory; every component
    reads the key with its own name, converted as `@FromMap` converts it, and `extract(key, accessor, converter)` rows
    override that; a missing key takes its default, and a value is converted without loss or refused (amended 2026-11-18,
@@ -1124,7 +1126,8 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     steps 3 to 6. Amended: `@Bridge` is kept at run time, a `@Bridge` field on the runtime path is warned on naming why
     (`RuntimePaths`), the JVM switch `-Dtelescope.require-generated=true` refuses every mapper field on that path, with
     both starters initialising the classes the processor listed at startup (`BridgeRegistry.initialiseRecorded`), and
-    both starters explain an injection point asking for a mapper no bean provides.
+    both starters explain an injection point asking for a mapper no bean provides. Amended 2026-12-24: `enumTo` and
+    `mapperBuilder` are removed; a plain `to` row converts between two enum types by constant name.
 23. **0023 — A generated `Mappings` interface.** (Superseded 2026-12-04.) The processor generated `<Source>Mappings`
     with a default method `to<Target>()` per `@Bridge` field, so a type that implemented it converted itself. Removed:
     an entity implementing a conversion to its wire type couples the entity layer to the REST layer, and a mapper whose
