@@ -5,12 +5,18 @@ import io.github.eschizoid.telescope.internal.Beans;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.SortedSet;
+import java.util.TreeSet;
+import java.util.function.BiConsumer;
 
 /**
  * Merges a collection of entities by identifier: a converted element whose identifier matches an
@@ -239,7 +245,8 @@ final class IdMerge {
       matched[at] = found;
       matches++;
     }
-    if (!reconverted) refuseCollapsed(refill, incoming);
+    if (reconverted) refuseEqualNew(refill, elements, matched);
+    else refuseCollapsed(refill, incoming);
     if (matches == 0) return null;
     final var plan = new Plan(held, incoming, elements, matched, matches, sent);
     for (var at = 0; at < elements.size(); at++) {
@@ -361,18 +368,47 @@ final class IdMerge {
     }
   }
 
+  /**
+   * Refuses two new elements equal to each other, where the write fills a set: {@code elements} are
+   * the sent elements converted one by one, and an element {@code matched} pairs with no held one
+   * goes into the set as it was converted, so two equal ones would be one to the set and the other
+   * lost. Equality of matched elements is asked once they are written, in {@link #write}, since a
+   * held element's identifier, which no conversion carries, may decide it.
+   */
+  private static void refuseEqualNew(
+    final ContainerCopy.Refill refill,
+    final List<?> elements,
+    final Object[] matched
+  ) {
+    if (!(refill.held() instanceof Set<?>)) return;
+    final var added = HashSet.newHashSet(elements.size());
+    for (var at = 0; at < elements.size(); at++) {
+      final var element = elements.get(at);
+      if (element == null || matched[at] != null) continue;
+      if (!added.add(element)) throw refill.refused(newEqual(identifierOf(element)));
+    }
+  }
+
   /** Writes the merge {@code plan} matched. */
   private static Change write(final ContainerCopy.Refill refill, final Plan plan) {
     final var held = plan.held();
     final var elements = plan.elements();
     final var matched = plan.matched();
     final var inPlace = new ArrayList<Object>(plan.matches());
+    // A set is asked what it makes of its elements once the matched ones are written, so the values
+    // each held before are kept to put back on a clash.
+    final var before = held instanceof Set<?> ? new ArrayList<Snapshot>(plan.matches()) : null;
     for (var at = 0; at < elements.size(); at++) {
       final var kept = matched[at];
       final var element = elements.get(at);
       if (kept == null || kept == element) continue;
+      if (before != null) before.add(Snapshot.of(kept));
       refill.writeElement(kept, element, plan.sentAt(at));
       inPlace.add(kept);
+    }
+    if (held instanceof Set<?> set && clashes(set, plan)) {
+      if (before.stream().allMatch(Objects::nonNull)) for (final var snapshot : before) snapshot.putBack();
+      throw refill.refused(becameEqual());
     }
     if (
       plan.matches() == held.size() && plan.matches() == elements.size() && holdsAlready(held, matched)
@@ -383,10 +419,53 @@ final class IdMerge {
       if (kept != null) refill.keep(kept);
       else if (elements.get(at) != null) refill.add(elements.get(at));
     }
-    if (held instanceof Set && !refill.throughAdder() && held.size() < elements.size()) throw refill.refused(
-      becameEqual()
-    );
     return new Change(true, inPlace);
+  }
+
+  /**
+   * Whether two of the elements {@code held}, a set, is to hold once the matched ones are written
+   * are equal, by the set's own measure: it would keep one of them, and the other's row would be
+   * removed. The matched elements are asked with their identifiers as they are held, which is why
+   * this waits for their writes.
+   */
+  @SuppressWarnings("unchecked")
+  private static boolean clashes(final Set<?> held, final Plan plan) {
+    final Set<Object> finals =
+      held instanceof SortedSet<?> sorted
+        ? new TreeSet<>((Comparator<Object>) sorted.comparator())
+        : HashSet.newHashSet(plan.elements().size());
+    for (var at = 0; at < plan.elements().size(); at++) {
+      final var element = plan.matched()[at] != null ? plan.matched()[at] : plan.elements().get(at);
+      if (element != null && !finals.add(element)) return true;
+    }
+    return false;
+  }
+
+  /**
+   * The values a held element had, before a write in place, for each property with a getter and a
+   * setter, to put back through the setters. None where a property holds a collection or a map,
+   * which a write may refill in place, where its setter would not undo it.
+   */
+  private record Snapshot(Object element, List<BiConsumer<Object, Object>> setters, List<Object> values) {
+    static Snapshot of(final Object element) {
+      final var type = Beans.persistentClassOf(element);
+      final var names = Beans.propertyNames(type);
+      final var setters = new ArrayList<BiConsumer<Object, Object>>(names.length);
+      final var values = new ArrayList<Object>(names.length);
+      for (final var name : names) {
+        final var setter = Beans.capturedWriter(type, name);
+        if (setter == null) continue;
+        final var value = Beans.readProperty(element, name);
+        if (value instanceof Collection<?> || value instanceof Map<?, ?>) return null;
+        setters.add(setter);
+        values.add(value);
+      }
+      return new Snapshot(element, setters, values);
+    }
+
+    void putBack() {
+      for (var i = 0; i < setters.size(); i++) setters.get(i).accept(element, values.get(i));
+    }
   }
 
   /**
@@ -523,10 +602,20 @@ final class IdMerge {
     );
   }
 
+  private static String newEqual(final Identifiers.Identifier identifier) {
+    return (
+      "Two of the elements sent with no identifier converted into equal values of " +
+      identifier.entity() +
+      ", and the set keeps one of them, so the other would be lost. Give " +
+      identifier.entity() +
+      " an equals under which an element no row carries yet equals only itself."
+    );
+  }
+
   private static String becameEqual() {
     return (
-      "Written in place, two of its elements became equal, and the set keeps one of them. Give the" +
-      " element class an equals two different rows never share, such as one over its identifier."
+      "Written in place, two of its elements would be equal, and the set would keep one of them. Give" +
+      " the element class an equals two different rows never share, such as one over its identifier."
     );
   }
 }
