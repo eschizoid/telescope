@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.internal.pairing;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -40,6 +41,50 @@ public final class ChainWording {
       source +
       (top ? ", or set(" + target + "::" + accessor + ").from(...)" : ", or remove " + property + " from " + target)
     );
+  }
+
+  /**
+   * A target property nothing fills from an interface source: its name, the accessor a chain names
+   * it by, and the interface's getter that reads it, or null where the interface has none.
+   */
+  public record InterfaceRead(String property, String accessor, String getter) {}
+
+  /**
+   * Target properties of {@code target}, {@code unread}, nothing fills from the interface {@code
+   * source}, at least one of which a getter of the interface reads: a chain does not match an
+   * interface's properties by name. At the chain's own pair ({@code top}) a {@code set} per
+   * property fills them; below it a mapper of the two types that sets them.
+   */
+  public static String interfaceUnread(
+    final String field,
+    final String source,
+    final String target,
+    final List<InterfaceRead> unread,
+    final boolean top
+  ) {
+    final var names = new ArrayList<String>();
+    for (final var each : unread) names.add(target + "." + each.property());
+    final var out = new StringBuilder(field)
+      .append(": a mapper does not match the properties of an interface by name yet, so nothing fills ")
+      .append(listed(names))
+      .append(" from ")
+      .append(source);
+    out.append(
+      top
+        ? "\n  Write each of them:"
+        : "\n  Declare a mapper of " + source + " to " + target + " that writes each of them, and name it here:"
+    );
+    for (final var each : unread) {
+      out
+        .append("\n    set(")
+        .append(target)
+        .append("::")
+        .append(each.accessor())
+        .append(").from(")
+        .append(each.getter() == null ? "..." : source + "::" + each.getter())
+        .append(")");
+    }
+    return out.toString();
   }
 
   /**
@@ -135,9 +180,9 @@ public final class ChainWording {
       to +
       " by name, and " +
       other +
-      " maps that pair too, which this chain does not name" +
+      " maps them too, which this mapper does not name" +
       (word == null
-        ? "\n  Name a mapper of " + from + " to " + to + " in this chain"
+        ? "\n  Name a mapper of " + from + " to " + to + " in this mapper"
         : "\n  Write " + word + " to convert it through " + other)
     );
   }
@@ -152,7 +197,7 @@ public final class ChainWording {
       source +
       " to " +
       target +
-      " already, and a class declares one mapper per pair" +
+      " already, and a class declares one mapper from one type to another" +
       "\n  Keep one of the two, or declare the other in a class of its own"
     );
   }
@@ -163,7 +208,30 @@ public final class ChainWording {
    * and the chain's own words are offered instead.
    */
   public static String inChainWords(final String field, final String message) {
-    final var named = named(field, BRIDGE_LEAD.matcher(message).replaceFirst(""));
+    final var unled = BRIDGE_LEAD.matcher(message).replaceFirst("");
+    final var narrowed = NARROWING.matcher(unled);
+    if (narrowed.lookingAt()) return narrowing(field, narrowed.group(1), narrowed.group(2), narrowed.group(3));
+    final var unformatted = TEXT_NEEDS_FORMAT.matcher(unled);
+    if (unformatted.lookingAt()) return textNeedsFormat(
+      field,
+      unformatted.group(1),
+      unformatted.group(2),
+      unformatted.group(3)
+    );
+    final var mismatched = SHAPES_DIFFER.matcher(unled);
+    if (mismatched.lookingAt()) return noRuleConverts(
+      field,
+      mismatched.group(1),
+      mismatched.group(2),
+      mismatched.group(3)
+    );
+    final var abstractTarget = ABSTRACT_TARGET.matcher(unled);
+    if (abstractTarget.lookingAt()) return cannotMake(field, simple(abstractTarget.group(1)), "abstract");
+    final var interfaceTarget = INTERFACE_TARGET.matcher(unled);
+    if (interfaceTarget.lookingAt()) return cannotMake(field, simple(interfaceTarget.group(1)), "an interface");
+    final var unbuildable = NO_STRATEGY.matcher(unled);
+    if (unbuildable.lookingAt()) return cannotBuild(field, simple(unbuildable.group(1)));
+    final var named = named(field, unled);
     final var sentences = named.split("(?<=\\.) ");
     // A message whose first sentence names a row is not one this knows how to reword: it comes
     // through as it is, rather than losing its first line.
@@ -176,6 +244,160 @@ public final class ChainWording {
     }
     if (!dropped) return named;
     return kept + "\n  Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type";
+  }
+
+  /**
+   * The start of {@link PairingMessages#narrowing}: the property, the type it is read as and the
+   * type it would be written as.
+   */
+  private static final Pattern NARROWING = Pattern.compile(
+    "Component '([^']+)' would narrow (\\S+) to (\\S+), which can lose the value"
+  );
+
+  /**
+   * The start of {@link PairingMessages#textNeedsFormat}: the property, the type it is read as and
+   * the type it would be written as, one of them text and the other a date or time.
+   */
+  private static final Pattern TEXT_NEEDS_FORMAT = Pattern.compile(
+    "Component '([^']+)' pairs (\\S+) with (\\S+), and text converts to and from a date or time only in a format"
+  );
+
+  /**
+   * The start of the refusal of a property whose two types are of different shapes: the property,
+   * the type it is read as and the type it would be written as.
+   */
+  private static final Pattern SHAPES_DIFFER = Pattern.compile(
+    "component '([^']+)' has incompatible source/target shapes \u2014 (.+?) vs (.+?)\\. Shapes must match"
+  );
+
+  /** The start of the processor's refusal of an abstract class to build. */
+  private static final Pattern ABSTRACT_TARGET = Pattern.compile(
+    "@Bridge target (\\S+) is abstract, so the rebuild has no constructor to call"
+  );
+
+  /** The start of the processor's refusal of an interface to build that is not sealed. */
+  private static final Pattern INTERFACE_TARGET = Pattern.compile(
+    "@Bridge target (\\S+) is an interface with no permits"
+  );
+
+  /** The start of the processor's refusal of a class it finds no way to build. */
+  private static final Pattern NO_STRATEGY = Pattern.compile("@Bridge: (\\S+) has no usable construction strategy");
+
+  /**
+   * A property read as {@code from} and written as {@code to}, two types no built-in rule turns one
+   * into the other.
+   */
+  public static String noRuleConverts(final String field, final String property, final String from, final String to) {
+    return (
+      field +
+      ": " +
+      property +
+      " is " +
+      withArticle(simple(from)) +
+      " in the source and " +
+      withArticle(simple(to)) +
+      " in the target, and no rule turns one into the other" +
+      "\n  Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type"
+    );
+  }
+
+  /**
+   * The class {@code type} the chain {@code field} builds, which is {@code what}, {@code abstract}
+   * or {@code an interface}, so nothing can make one.
+   */
+  public static String cannotMake(final String field, final String type, final String what) {
+    return (
+      field +
+      ": " +
+      type +
+      " is " +
+      what +
+      ", so the mapper cannot make one" +
+      "\n  Map to a class the mapper can build: a record, a class with a builder or a constructor taking every" +
+      " field, or a class with setters" +
+      (what.equals("an interface") ? "; or seal " + type + ", so each case maps to a case" : "")
+    );
+  }
+
+  /**
+   * The class {@code type} the chain {@code field} builds, which has no record constructor, no
+   * builder, no constructor whose parameters are named after its fields and no setters.
+   */
+  public static String cannotBuild(final String field, final String type) {
+    return (
+      field +
+      ": the mapper cannot build " +
+      type +
+      ", which has no builder, no constructor whose parameters are named after its fields, and no setters" +
+      "\n  Give " +
+      type +
+      " one of them"
+    );
+  }
+
+  /**
+   * A number read as {@code from} that would be written into {@code property} as {@code to}, which
+   * does not hold every value of {@code from}.
+   */
+  public static String narrowing(final String field, final String property, final String from, final String to) {
+    return (
+      field +
+      ": " +
+      property +
+      " is " +
+      withArticle(simple(from)) +
+      " in the source and " +
+      withArticle(simple(to)) +
+      " in the target, which cannot hold every value of it" +
+      "\n  Convert it with a step in from that says what happens when it does not fit, as Math::toIntExact for a" +
+      " long into an int, or give both sides one type"
+    );
+  }
+
+  /**
+   * A property read as {@code from} and written as {@code to}, one of them text and the other a
+   * date or time, whose text has no one format.
+   */
+  public static String textNeedsFormat(final String field, final String property, final String from, final String to) {
+    final var fromText = from.equals("java.lang.String");
+    return (
+      field +
+      ": " +
+      property +
+      " is " +
+      withArticle(simple(from)) +
+      " in the source and " +
+      withArticle(simple(to)) +
+      " in the target, and text holds a date or time only in a format you name" +
+      (fromText
+        ? "\n  Read it with a step in from, as " + simple(to) + "::parse or a method of a DateTimeFormatter constant"
+        : "\n  Write it with a step in from, as DAY::format on a DateTimeFormatter constant DAY") +
+      ", or give both sides one type"
+    );
+  }
+
+  /** {@code name}, and each type it names, without its package. */
+  private static String simple(final String name) {
+    return name.replaceAll("\\b(?:[a-z_$][\\w$]*\\.)+", "");
+  }
+
+  /**
+   * {@code noun}, a type's simple name, led by {@code a} or {@code an} as it is said: {@code an
+   * Item}, {@code a UUID}, {@code a User}, {@code an Unknown}, {@code an HTTPHeader}.
+   */
+  static String withArticle(final String noun) {
+    return (vowelSound(noun) ? "an " : "a ") + noun;
+  }
+
+  private static boolean vowelSound(final String noun) {
+    final var first = noun.charAt(0);
+    final var second = noun.length() > 1 ? noun.charAt(1) : ' ';
+    // An acronym is said letter by letter: an HTTPHeader, an SQLDate, a UUID, a URL.
+    if (Character.isUpperCase(first) && Character.isUpperCase(second)) return "AEFHILMNORSX".indexOf(first) >= 0;
+    final var lower = noun.toLowerCase(Locale.ROOT);
+    if (first == 'U' || first == 'u') return lower.startsWith("un") && !lower.startsWith("uni");
+    if (lower.startsWith("eu") || lower.startsWith("one")) return false;
+    return "aeio".indexOf(Character.toLowerCase(first)) >= 0;
   }
 
   /**
@@ -459,7 +681,7 @@ public final class ChainWording {
       field +
       ": the mapper of " +
       other +
-      ", which this chain names, was not generated" +
+      ", which this mapper names, was not generated" +
       "\n  Correct the error reported first"
     );
   }
@@ -619,7 +841,7 @@ public final class ChainWording {
    * The enum {@code from} a property {@code property} of {@code source} holds, converted by name to
    * the enum {@code to}, where a constant, {@code missing}, has no counterpart. {@code word} is the
    * word naming a mapper for it, as {@code set(OrderView::status).from(Order::getStatus, STATUS)},
-   * or null where a chain names no mapper there; {@code where} then says what holds the enums, as
+   * or null where no mapper can be named there; {@code where} then says what holds the enums, as
    * {@code an Optional}. {@code mapperField} is the name offered for the mapper to declare.
    */
   public static String enumUnsaid(
@@ -652,7 +874,7 @@ public final class ChainWording {
       listed(missing) +
       " to " +
       to +
-      ": a chain names no mapper for the enums in " +
+      ": no mapper can be named for the enums in " +
       where +
       ", which convert by name"
     );
@@ -701,7 +923,7 @@ public final class ChainWording {
       property +
       " by " +
       to +
-      ", and a chain carries the keys of a map across unchanged" +
+      ", and a mapper carries the keys of a map across unchanged" +
       "\n  Key both maps by one type"
     );
   }

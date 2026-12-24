@@ -84,6 +84,11 @@ public final class MissingMapperBeanAnalyzer
       final var field = fields.keySet().iterator().next();
       final var held = mapperName(field.fieldType(), source, target);
       final var name = BridgeRegistry.fullBeanName(field);
+      if (field.chain()) return new FailureAnalysis(
+        missing + "The mapper " + name + " converts " + pair + ", and its bean is of type " + held + ".",
+        "Inject " + held + ".",
+        cause
+      );
       return new FailureAnalysis(
         missing + "The @Bridge field " + name + " converts " + pair + ", and its bean is of type " + held + ".",
         "Inject " + held + ", or declare " + name + " as a " + asked + ".",
@@ -111,6 +116,19 @@ public final class MissingMapperBeanAnalyzer
         cause
       );
     }
+    if (type.resolve() == ForwardMapper.class || type.resolve() == MapChain.class) return new FailureAnalysis(
+      missing +
+        "telescope registers a bean for each mapper telescope-codegen compiled, and none was registered for " +
+        pair +
+        ".",
+      "Declare the mapper as a static final field initialised by map(" +
+        source.getSimpleName() +
+        ".class).to(" +
+        target.getSimpleName() +
+        ".class), or in the older form mark the field holding it with @Bridge, and put telescope-codegen on the" +
+        " annotation processor path of the module that compiles it.",
+      cause
+    );
     return new FailureAnalysis(
       missing +
         "telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and" +

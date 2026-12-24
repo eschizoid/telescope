@@ -91,6 +91,21 @@ public final class ReflectionProps implements PropertySystem<Type> {
   }
 
   @Override
+  public String interfaceGetter(final Type t, final String property) {
+    if (!(t instanceof Class<?> c) || !c.isInterface() || property.isEmpty()) return null;
+    final var capitalised = Character.toUpperCase(property.charAt(0)) + property.substring(1);
+    for (final var name : List.of("get" + capitalised, "is" + capitalised)) {
+      try {
+        final var method = c.getMethod(name);
+        if (method.getReturnType() != void.class) return name;
+      } catch (final NoSuchMethodException e) {
+        // not this one
+      }
+    }
+    return null;
+  }
+
+  @Override
   public boolean isSealedInterfaceType(final Type t) {
     return rawType(t) instanceof Class<?> c && c.isInterface() && c.isSealed();
   }

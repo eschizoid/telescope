@@ -296,6 +296,7 @@ class TelescopeProcessor {
       final var named = new ArrayList<String>();
       final var held = new ArrayList<String>();
       var shared = false;
+      var chain = false;
       for (final var each : fieldsOfAnotherType(
         providers,
         index.getIndex(),
@@ -305,9 +306,30 @@ class TelescopeProcessor {
       )) {
         names.add(BridgeRegistry.fullBeanName(each));
         named.add(beanNames.get(each));
+        chain = each.chain();
         final var fieldType = each.fieldType().getSimpleName() + "<" + source + ", " + target + ">";
         shared |= held.contains(fieldType);
         held.add(fieldType);
+      }
+      if (names.size() == 1 && chain) {
+        missing.add(
+          "No bean of type " +
+            asked +
+            " for " +
+            point.getTargetInfo() +
+            ": the mapper " +
+            names.getFirst() +
+            " converts " +
+            source +
+            " → " +
+            target +
+            ", and its bean is of type " +
+            held.getFirst() +
+            ". Inject " +
+            held.getFirst() +
+            "."
+        );
+        continue;
       }
       if (names.size() == 1) {
         missing.add(
@@ -358,6 +380,28 @@ class TelescopeProcessor {
             " declare one of them as a " +
             asked +
             "."
+        );
+        continue;
+      }
+      final var forward =
+        type.name().equals(DotName.createSimple(ForwardMapper.class)) ||
+        type.name().equals(DotName.createSimple(MapChain.class));
+      if (forward) {
+        missing.add(
+          "No bean of type " +
+            asked +
+            " for " +
+            point.getTargetInfo() +
+            ": telescope registers a bean for each mapper telescope-codegen compiled, and none was registered for " +
+            source +
+            " → " +
+            target +
+            ". Declare the mapper as a static final field initialised by map(" +
+            source +
+            ".class).to(" +
+            target +
+            ".class), or in the older form mark the field holding it with @Bridge, and put telescope-codegen on" +
+            " the annotation processor path of the module that compiles it."
         );
         continue;
       }

@@ -1053,10 +1053,12 @@ final class FieldRows {
     for (final var word : calls.subList(2, calls.size())) {
       final var name = selectedName(word);
       if (!CHAIN_WORDS.contains(name)) {
-        return name + "(...) is not a word of a chain, which takes set, from, using, to, orElse and each";
+        return (
+          name + "(...) is not a word of a map(...).to(...) mapper, which takes set, from, using, to, orElse and each"
+        );
       }
     }
-    return "it is not a map(...).to(...) chain written in place";
+    return "it is not a map(...).to(...) written in place";
   }
 
   /**

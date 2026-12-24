@@ -273,6 +273,36 @@ public final class ChainRules<T> {
       if (sealed.contains(key)) continue;
       final var top = key.equals(rootKey);
       final var written = filled.getOrDefault(key, Set.of());
+      if (props.isInterfaceType(pair.source())) {
+        final var unread = new ArrayList<ChainWording.InterfaceRead>();
+        var anyGetter = false;
+        for (final var property : props.properties(pair.target())) {
+          final var name = property.name();
+          if (written.contains(name) || (top && claimedAtTop.contains(name))) continue;
+          if (unwritable.test(pair.target(), name)) continue;
+          final var getter = props.interfaceGetter(pair.source(), name);
+          anyGetter |= getter != null;
+          final var primitiveBoolean =
+            props.isPrimitive(property.declared()) && props.simpleName(property.declared()).equals("boolean");
+          unread.add(
+            new ChainWording.InterfaceRead(
+              name,
+              ChainWording.accessor(name, props.isRecordType(pair.target()), primitiveBoolean),
+              getter
+            )
+          );
+        }
+        if (anyGetter) return new Checked<>(
+          ChainWording.interfaceUnread(
+            field,
+            props.simpleName(pair.source()),
+            props.simpleName(pair.target()),
+            unread,
+            top
+          ),
+          List.copyOf(cases)
+        );
+      }
       for (final var property : props.properties(pair.target())) {
         final var name = property.name();
         if (written.contains(name) || (top && claimedAtTop.contains(name))) continue;

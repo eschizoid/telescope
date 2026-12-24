@@ -32,7 +32,19 @@ public final class PairingMessages {
     return REQUIRE_GENERATED_REFUSAL + subject + " would run on the runtime path: " + whyAndFix;
   }
 
-  /** Whether {@code message} is a refusal {@link #requireGeneratedRefusal} wrote. */
+  /**
+   * The refusal of {@code subject}, a mapper declared as {@code map(...).to(...)} that has no
+   * generated code while {@link #REQUIRE_GENERATED} is set, saying why and the fix in {@code
+   * whyAndFix}.
+   */
+  public static String requireGeneratedChainRefusal(final String subject, final String whyAndFix) {
+    return REQUIRE_GENERATED_REFUSAL + subject + " has no generated code: " + whyAndFix;
+  }
+
+  /**
+   * Whether {@code message} is a refusal {@link #requireGeneratedRefusal} or {@link
+   * #requireGeneratedChainRefusal} wrote.
+   */
   public static boolean isRequireGeneratedRefusal(final String message) {
     return message != null && message.startsWith(REQUIRE_GENERATED_REFUSAL);
   }

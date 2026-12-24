@@ -275,10 +275,11 @@ final class RuntimePaths {
   }
 
   /**
-   * Says why the chain held by the field {@code field} of {@code caller} runs on the runtime path,
-   * and refuses it when generated code is required, as {@link #onRuntimePath} does for a mapper
-   * factory; {@code declared} is the node the declaration found, when it found a reason already. A
-   * chain no field holds is said nothing of. Returns the node {@code explain()} reports.
+   * Says, in the words of a chain, that the chain held by the field {@code field} of {@code caller}
+   * has no generated code and why, and refuses it when generated code is required, as {@link
+   * #onRuntimePath} does for a mapper factory; {@code declared} is the node the declaration found,
+   * when it found a reason already. A chain no field holds is said nothing of. Returns the node
+   * {@code explain()} reports.
    *
    * @throws IllegalStateException when {@value BridgeRegistry#REQUIRE_GENERATED} is set and a field
    *     holds the chain
@@ -292,7 +293,7 @@ final class RuntimePaths {
   ) {
     if (caller == null || field == null) return declared;
     final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
-    final var subject = "the mapper field " + caller.getName() + "." + field;
+    final var subject = "the mapper " + caller.getName() + "." + field;
     final String why;
     final String fix;
     final var left = leftReason(caller, field);
@@ -300,7 +301,7 @@ final class RuntimePaths {
       why = declared.why();
       fix = "";
     } else if (left != null) {
-      why = "telescope-codegen compiled " + caller.getName() + " and generated no mapper for this chain, since " + left;
+      why = "telescope-codegen compiled " + caller.getName() + " and generated no code for this mapper, since " + left;
       fix = " The compiler's message on the field says what to write.";
     } else {
       Recorded recorded = null;
@@ -311,7 +312,7 @@ final class RuntimePaths {
         why =
           "telescope-codegen generated " +
           recorded.provider().replaceFirst("Provider$", "") +
-          " from its chain, but ServiceLoader finds no provider for it";
+          " for it, but ServiceLoader finds no provider for it";
         fix =
           " Keep META-INF/services/" +
           BridgeProvider.class.getName() +
@@ -319,15 +320,27 @@ final class RuntimePaths {
           recorded.provider() +
           " in its provides directive.";
       } else {
-        why = "telescope-codegen did not compile " + caller.getName() + ", so no mapper was generated from its chain";
+        why = "telescope-codegen did not compile " + caller.getName();
         fix =
           " Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there" +
           " already, a processor ahead of it claimed every annotation and started no further round, so javac never" +
           " called it: put telescope-codegen before the other processors on the path.";
       }
     }
-    refuseIfRequired(subject + " (" + pair + ")", why + "." + fix);
-    warnOnce(caller, source, target, subject, false, pair, why + "." + fix);
+    if (Boolean.getBoolean(BridgeRegistry.REQUIRE_GENERATED)) throw new IllegalStateException(
+      PairingMessages.requireGeneratedChainRefusal(subject + " (" + pair + ")", why + "." + fix)
+    );
+    if (WARNED.get(caller).add(source.getName() + " -> " + target.getName())) LOGGER.log(
+      Level.WARNING,
+      () ->
+        capitalised(subject) +
+        " (" +
+        pair +
+        ") has no generated code, so it works out each conversion as it runs, which is slower: " +
+        why +
+        "." +
+        fix
+    );
     return declared != null ? declared : new OpticNode.Declared(caller.getName(), OpticNode.Runs.RUNTIME, why);
   }
 

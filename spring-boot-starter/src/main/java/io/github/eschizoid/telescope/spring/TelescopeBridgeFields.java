@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.spring;
 
+import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
@@ -127,9 +128,13 @@ public final class TelescopeBridgeFields
         final var row = need == null ? null : need.row();
         final var in = need == null ? null : need.in();
         throw new IllegalStateException(
-          names.length == 0
-            ? EndpointMappers.serviceBeanMissing(name, service.getName(), row, in, false)
-            : EndpointMappers.serviceBeansAmbiguous(name, service.getName(), row, in, List.of(names))
+          mapper instanceof MapChain<?, ?>
+            ? names.length == 0
+              ? EndpointMappers.chainServiceBeanMissing(name, service.getName(), row, in, false)
+              : EndpointMappers.chainServiceBeansAmbiguous(name, service.getName(), row, in, List.of(names))
+            : names.length == 0
+              ? EndpointMappers.serviceBeanMissing(name, service.getName(), row, in, false)
+              : EndpointMappers.serviceBeansAmbiguous(name, service.getName(), row, in, List.of(names))
         );
       }
       values[i] = bean;

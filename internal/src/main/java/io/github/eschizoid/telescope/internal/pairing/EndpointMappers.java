@@ -101,6 +101,68 @@ public final class EndpointMappers {
   }
 
   /**
+   * The refusal of the bean of the mapper {@code field}, declared as {@code map(...).to(...)},
+   * whose word {@code row}, in the mapper {@code in} where that is not the field's own, calls the
+   * service {@code service}, a binary name, of which the application declares no bean. {@code
+   * quarkus} adds that a bean Quarkus removed as unused is kept by marking it unremovable.
+   */
+  public static String chainServiceBeanMissing(
+    final String field,
+    final String service,
+    final String row,
+    final String in,
+    final boolean quarkus
+  ) {
+    return (
+      "The mapper " +
+      field +
+      " needs a bean of " +
+      simpleName(service) +
+      wordOf(row, in) +
+      ", and the application declares none. Declare a bean of " +
+      service +
+      (quarkus ? ", or, if the application declares one that Quarkus removed as unused, mark it @Unremovable." : ".")
+    );
+  }
+
+  /**
+   * The refusal of the bean of the mapper {@code field}, declared as {@code map(...).to(...)},
+   * whose word {@code row} calls the service {@code service}, of which the application declares the
+   * beans {@code names} and none is primary.
+   */
+  public static String chainServiceBeansAmbiguous(
+    final String field,
+    final String service,
+    final String row,
+    final String in,
+    final List<String> names
+  ) {
+    return (
+      "The mapper " +
+      field +
+      " needs one bean of " +
+      simpleName(service) +
+      wordOf(row, in) +
+      ", and the application declares " +
+      names.size() +
+      ", " +
+      String.join(" and ", names) +
+      ", with none primary. Mark one primary, or keep one bean of " +
+      service +
+      "."
+    );
+  }
+
+  private static String wordOf(final String row, final String in) {
+    if (row == null) return "";
+    return ", for " + row + (in == null ? "" : " in " + in);
+  }
+
+  private static String simpleName(final String binaryName) {
+    return binaryName.substring(Math.max(binaryName.lastIndexOf('.'), binaryName.lastIndexOf('$')) + 1);
+  }
+
+  /**
    * The refusal of a mapped body whose pair two {@code @Bridge} fields, {@code first} and {@code
    * second}, each named by its class's binary name, declare, compiled apart so that neither
    * compilation saw the other.
