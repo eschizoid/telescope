@@ -1,0 +1,40 @@
+package io.github.eschizoid.telescope.conversion;
+
+import java.io.Serial;
+
+/**
+ * <b>Codegen-support seam — NOT public API.</b> Where a mapper was when a step failed: added to the
+ * failure as a suppressed exception with no stack of its own, so the failure keeps its type and its
+ * message, which callers catch and read, and its stack trace shows the mapper and the property, as
+ * {@code Suppressed: ...MappedAt: in Clinic.EVENT, set(CalendarEvent::start)}. A value a mapper
+ * refuses already names its property and is left as it is.
+ */
+public final class MappedAt extends RuntimeException {
+
+  @Serial
+  private static final long serialVersionUID = 1L;
+
+  private MappedAt(final String where) {
+    super(where, null, false, false);
+  }
+
+  /**
+   * {@code failure}, with {@code where}, as {@code in Clinic.EVENT, set(CalendarEvent::start)},
+   * added as a suppressed exception, to be thrown again by the caller.
+   */
+  public static RuntimeException at(final RuntimeException failure, final String where) {
+    if (failure instanceof RefusedValueException) return failure;
+    // One exception thrown again and again, as a constant, carries each place once and few of them.
+    var notes = 0;
+    for (final var suppressed : failure.getSuppressed()) {
+      if (!(suppressed instanceof MappedAt note)) continue;
+      if (where.equals(note.getMessage())) return failure;
+      notes++;
+    }
+    if (notes < MOST_NOTES) failure.addSuppressed(new MappedAt(where));
+    return failure;
+  }
+
+  /** The most places one exception carries, so one thrown again and again does not grow. */
+  private static final int MOST_NOTES = 4;
+}

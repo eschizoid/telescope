@@ -229,13 +229,7 @@ final class RuntimePaths {
       for (final var provider : BridgeRegistry.fields(caller.getClassLoader())) {
         if (provider.declaringType() == caller && provider.field() == chain) return provider.fieldName();
       }
-      String found = null;
-      for (final var each : RECORDED.get(caller)) {
-        if (!each.source().equals(source.getName()) || !each.target().equals(target.getName())) continue;
-        if (found != null) return null;
-        found = each.field();
-      }
-      return found;
+      return null;
     }
     try {
       for (final var field : caller.getDeclaredFields()) {
@@ -344,6 +338,47 @@ final class RuntimePaths {
   private static String leftReason(final Class<?> caller, final String field) {
     for (final var line : LEFT.get(caller)) if (line.startsWith(field + " ")) return line.substring(field.length() + 1);
     return null;
+  }
+
+  /**
+   * Warns, once, that the chain {@code name} runs on the runtime path because no static field of
+   * {@code caller} holds it: a generated class belongs to the field whose chain it was generated
+   * from, and a chain held in a list, a map, a field of another type or none takes none.
+   */
+  static void unheldChain(final Class<?> caller, final Class<?> source, final Class<?> target, final String name) {
+    warnOnce(
+      caller,
+      source,
+      target,
+      "the mapper " + name,
+      false,
+      PairingMessages.className(source) + " → " + PairingMessages.className(target),
+      "no static field of " +
+        caller.getName() +
+        " typed as a mapper holds it, and the code telescope-codegen generates belongs to the field whose" +
+        " chain it was generated from, so it works out each conversion as it runs, which is slower. For generated" +
+        " code, declare the chain as the initializer of a static field typed Mapper."
+    );
+  }
+
+  /**
+   * Warns, once, that the chain {@code name} runs on the runtime path because a lambda of its
+   * {@code from} captures a value: only the chain written where it runs holds the value, and
+   * telescope-codegen generates code for a chain that is a static field's initializer alone.
+   */
+  static void capturedValue(final Class<?> caller, final Class<?> source, final Class<?> target, final String name) {
+    warnOnce(
+      caller,
+      source,
+      target,
+      "the mapper " + name,
+      false,
+      PairingMessages.className(source) + " → " + PairingMessages.className(target),
+      "a lambda of its from captures a local value, which only the chain written where it runs holds, so" +
+        " telescope-codegen generates no code for it and it works out each conversion as it runs, which is" +
+        " slower. For generated code, declare the chain as a static field's initializer and read the value" +
+        " from a static field."
+    );
   }
 
   /**

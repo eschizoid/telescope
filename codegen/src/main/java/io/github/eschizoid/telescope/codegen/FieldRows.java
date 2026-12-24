@@ -30,6 +30,7 @@ import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -1800,6 +1801,124 @@ final class FieldRows {
     /** The static methods the generated mapper of a chain declares for its words. */
     private final List<String> chainMethods = new ArrayList<>();
 
+    /** Whether javac could not attribute {@code type}, or any type argument of it. */
+    private static boolean erroneous(final TypeMirror type) {
+      if (
+        type.getKind() != TypeKind.DECLARED &&
+        type.getKind() != TypeKind.TYPEVAR &&
+        !type.getKind().isPrimitive() &&
+        type.getKind() != TypeKind.ARRAY &&
+        type.getKind() != TypeKind.WILDCARD
+      ) return true;
+      return type instanceof DeclaredType declared && declared.getTypeArguments().stream().anyMatch(Rows::erroneous);
+    }
+
+    /**
+     * The target properties a chain's {@code from} or {@code using} fills, each with its word as a
+     * failure names it, as {@code set(CalendarEvent::start)}.
+     */
+    private final Map<String, String> places = new HashMap<>();
+
+    /**
+     * {@code computedFrom}, each value a chain's word computes wrapped so its failure says where it
+     * happened, as the runtime path's does: an expression still, so it reads what the bridge's
+     * method has in scope.
+     */
+    private Map<String, String> placed(final Map<String, String> computedFrom) {
+      if (chain == null || places.isEmpty()) return computedFrom;
+      final var placed = new LinkedHashMap<String, String>();
+      for (final var entry : computedFrom.entrySet()) {
+        final var place = places.get(entry.getKey());
+        placed.put(
+          entry.getKey(),
+          place == null
+            ? entry.getValue()
+            : "switch (0) { default -> { try { yield " +
+              entry.getValue() +
+              "; } catch (final RuntimeException __failure) { throw io.github.eschizoid.telescope.conversion.MappedAt.at(" +
+              "__failure, \"in " +
+              fieldName +
+              ", " +
+              place +
+              "\"); } } }"
+        );
+      }
+      return placed;
+    }
+
+    /**
+     * The type of each function a lambda step of the chain is, in the order the chain holds them.
+     */
+    private final List<String> functions = new ArrayList<>();
+
+    /** The place among all the steps of the chain's from words of each function above. */
+    private final List<Integer> functionPlaces = new ArrayList<>();
+
+    /** How many steps the from words read so far hold, as the chain counts them. */
+    private int fromSteps;
+
+    /** The place of each lambda step among all the steps of the chain's from words. */
+    private final Map<Tree, Integer> stepPlaces = new HashMap<>();
+
+    /** The chain's methods, and the functions its lambda steps are with the method taking them. */
+    private List<String> withFunctions(final List<String> methods) {
+      if (functions.isEmpty()) return methods;
+      final var all = new ArrayList<>(methods);
+      final var taking = new StringBuilder(
+        "  @SuppressWarnings(\"unchecked\")\n  static void __functions(final java.util.List<Object> functions) {\n"
+      );
+      final var chainField =
+        ((TypeElement) this.chainField.getEnclosingElement()).getQualifiedName() +
+        "." +
+        this.chainField.getSimpleName();
+      for (var i = 0; i < functions.size(); i++) {
+        all.add("  private static " + functions.get(i) + " __fn" + i + ";\n");
+        // Filled when the chain is built, which a mapper calling this class directly never asks
+        // for: the first call asks it.
+        all.add(
+          "  private static " +
+            functions.get(i) +
+            " __fn" +
+            i +
+            "() {\n    if (__fn" +
+            i +
+            " == null) io.github.eschizoid.telescope.ChainValues.build(" +
+            chainField +
+            ");\n    if (__fn" +
+            i +
+            " == null) throw io.github.eschizoid.telescope.ChainValues.unbuilt(\"" +
+            bridgeName +
+            "\", \"" +
+            fieldName +
+            "\");\n    return __fn" +
+            i +
+            ";\n  }\n"
+        );
+        taking
+          .append("    if (__fn")
+          .append(i)
+          .append(" != null && __fn")
+          .append(i)
+          .append(" != functions.get(")
+          .append(functionPlaces.get(i))
+          .append(")) throw io.github.eschizoid.telescope.ChainValues.handedTwice(\"")
+          .append(bridgeName)
+          .append("\", \"")
+          .append(fieldName)
+          .append("\");\n");
+        taking
+          .append("    __fn")
+          .append(i)
+          .append(" = (")
+          .append(functions.get(i))
+          .append(") functions.get(")
+          .append(functionPlaces.get(i))
+          .append(");\n");
+      }
+      all.add(taking.append("  }\n").toString());
+      return List.copyOf(all);
+    }
+
     /**
      * The orElse helper of each {@code from(step, MAPPER)} word, by the target property it fills.
      */
@@ -1868,20 +1987,69 @@ final class FieldRows {
      */
     Refused chainFrom(final MethodInvocationTree word, final ExpressionTree tgtArg, final MethodInvocationTree orElse) {
       order++;
-      final List<? extends ExpressionTree> args = word.getArguments();
-      for (final var arg : args) {
-        if (arg instanceof LambdaExpressionTree lambda) return lambdaGiven("from", tgtArg, lambda);
-      }
+      final List<? extends ExpressionTree> args = word.getArguments().stream().map(Rows::unwrapped).toList();
       final var tgtMethod = methodName(tgtArg);
-      if (args.size() == 2 && !(args.get(1) instanceof MemberReferenceTree)) {
+      final var lambdaLast = args.getLast() instanceof LambdaExpressionTree;
+      if (args.size() == 2 && !(args.get(1) instanceof MemberReferenceTree) && !lambdaLast) {
+        if (args.get(0) instanceof LambdaExpressionTree lambda) {
+          final var written = accessorName(tgtArg);
+          return new Refused(
+            lambda,
+            ChainWording.lambdaGiven(
+              fieldName,
+              "from",
+              written,
+              "set(" + written + ").from(" + simple(source) + "::getX, MAPPER)"
+            )
+          );
+        }
         return chainThrough(word, tgtArg, args.get(0), args.get(1), orElse);
       }
-      if (args.size() == 1 && !(args.getFirst() instanceof MemberReferenceTree)) {
+      if (args.size() == 1 && !(args.getFirst() instanceof MemberReferenceTree) && !lambdaLast) {
         return chainWhole(word, tgtArg, args.getFirst(), orElse);
       }
+      if (args.stream().anyMatch(LambdaExpressionTree.class::isInstance)) {
+        final var shown = "set(" + simple(target) + "::" + tgtMethod + ").from(...)";
+        for (final var arg : args) {
+          if (
+            arg instanceof LambdaExpressionTree lambda &&
+            lambda.getBodyKind() == LambdaExpressionTree.BodyKind.STATEMENT
+          ) {
+            return new Refused(lambda, ChainWording.lambdaBlock(fieldName, shown));
+          }
+        }
+        // A from is one lambda or method references; a lambda among other steps is refused,
+        // showing the line as method references where the lambda's body reads as some.
+        if (args.size() > 1) {
+          return new Refused(
+            args.stream().filter(LambdaExpressionTree.class::isInstance).findFirst().orElseThrow(),
+            ChainWording.lambdaAmongSteps(fieldName, shown, stepsOf(args, tgtArg))
+          );
+        }
+        // A lambda Java checked against the property came through an overload whose last
+        // parameter is a Computed; one with a typed parameter binds the overload that checks
+        // nothing.
+        if (lambdaLast && !boundToComputed(word)) {
+          return new Refused(args.getLast(), ChainWording.lambdaTyped(fieldName, shown));
+        }
+        // Java checked what a lambda gives against the property; the generated mapper calls the
+        // function the chain holds, which the chain hands it when it is built.
+        final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
+        if (helper instanceof Refused refused) return refused;
+        for (var i = 0; i < args.size(); i++) stepPlaces.put(args.get(i), fromSteps + i);
+        fromSteps += args.size();
+        final var steps = new ArrayList<String>(args.size());
+        for (final var arg : args) steps.add(methodName(arg));
+        final var refused = stepsCalled(word, tgtArg, args, (String) helper, null);
+        if (refused != null) return refused;
+        recordChainWord("From", String.join(".", steps) + ">" + tgtMethod + (orElse == null ? "" : "?"));
+        chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, tgtMethod));
+        return null;
+      }
+      fromSteps += args.size();
       final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
       if (helper instanceof Refused refused) return refused;
-      final var conversion = fromConversion(tgtArg, args);
+      final var conversion = boundToComputed(word) ? null : fromConversion(tgtArg, args);
       if (conversion instanceof Refused refused) return refused;
       if (conversion != null) {
         // The value converts as a property of the same name would: the steps are called, and the
@@ -1985,6 +2153,7 @@ final class FieldRows {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), valueText);
+      places.put(t.property(), "set(" + simple(target) + "::" + t.method() + ")");
       lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");
@@ -2222,6 +2391,88 @@ final class FieldRows {
       return new Refused(at, ChainWording.mapperDeclaredLater(fieldName, word));
     }
 
+    /**
+     * Whether javac bound the {@code from} call {@code word} to an overload whose last parameter is
+     * a {@code MapChain.Computed}, so it checked what the last step gives against the property.
+     */
+    private boolean boundToComputed(final MethodInvocationTree word) {
+      return (
+        elementAt(unit, word.getMethodSelect()) instanceof ExecutableElement chosen &&
+        !chosen.getParameters().isEmpty() &&
+        env
+          .getTypeUtils()
+          .erasure(chosen.getParameters().getLast().asType())
+          .toString()
+          .equals("io.github.eschizoid.telescope.MapChain.Computed")
+      );
+    }
+
+    /**
+     * The {@code from} of {@code args}, a lambda among method references, written as method
+     * references alone, each lambda replaced by the calls its body makes on its parameter, as
+     * {@code set(T::x).from(A::b, B::c, C::d)}; or null where a lambda's body is anything else.
+     */
+    private String stepsOf(final List<? extends ExpressionTree> args, final ExpressionTree tgtArg) {
+      final var steps = new ArrayList<String>();
+      for (final var arg : args) {
+        if (arg instanceof MemberReferenceTree reference) {
+          steps.add(referenceName(reference));
+          continue;
+        }
+        if (!(arg instanceof LambdaExpressionTree lambda) || !(lambda.getBody() instanceof ExpressionTree body)) {
+          return null;
+        }
+        final var calls = new ArrayList<String>();
+        ExpressionTree at = body;
+        while (at instanceof MethodInvocationTree call && call.getMethodSelect() instanceof MemberSelectTree select) {
+          if (!call.getArguments().isEmpty()) return null;
+          if (!(elementAt(unit, call.getMethodSelect()) instanceof ExecutableElement method)) return null;
+          calls.addFirst(method.getEnclosingElement().getSimpleName() + "::" + method.getSimpleName());
+          at = select.getExpression();
+        }
+        if (calls.isEmpty() || !(at instanceof IdentifierTree)) return null;
+        steps.addAll(calls);
+      }
+      return "set(" + accessorName(tgtArg) + ").from(" + String.join(", ", steps) + ")";
+    }
+
+    /** {@code arg} without the parentheses around it. */
+    private static ExpressionTree unwrapped(final ExpressionTree arg) {
+      var at = arg;
+      while (at instanceof ParenthesizedTree parenthesized) at = parenthesized.getExpression();
+      return at;
+    }
+
+    /**
+     * Whether code in the generated mapper's package can name {@code type}: no type variable, no
+     * anonymous or local class, nothing private, and nothing of another package that is not public.
+     */
+    private boolean reachable(final TypeMirror type) {
+      return switch (type) {
+        case ArrayType array -> reachable(array.getComponentType());
+        case WildcardType wildcard -> (wildcard.getExtendsBound() == null || reachable(wildcard.getExtendsBound())) &&
+        (wildcard.getSuperBound() == null || reachable(wildcard.getSuperBound()));
+        case DeclaredType declared -> {
+          var element = declared.asElement();
+          while (element instanceof TypeElement owner) {
+            if (owner.getNestingKind() == NestingKind.ANONYMOUS || owner.getNestingKind() == NestingKind.LOCAL) {
+              yield false;
+            }
+            if (owner.getModifiers().contains(Modifier.PRIVATE)) yield false;
+            if (
+              !owner.getModifiers().contains(Modifier.PUBLIC) &&
+              !env.getElementUtils().getPackageOf(owner).getQualifiedName().contentEquals(pkg)
+            ) {
+              yield false;
+            }
+            element = owner.getEnclosingElement();
+          }
+          yield declared.getTypeArguments().stream().allMatch(this::reachable);
+        }
+        default -> type.getKind().isPrimitive();
+      };
+    }
+
     /** {@code called}, passed through {@code helper} where it is not null. */
     private static String defaultedOr(final String called, final String helper) {
       return helper == null ? called : helper + "(" + called + ")";
@@ -2262,6 +2513,19 @@ final class FieldRows {
      * it cannot reach are refused by name.
      */
     private Object chainStep(final ExpressionTree arg, final String value, final String written) {
+      if (arg instanceof LambdaExpressionTree lambda) {
+        final var type = trees.getTypeMirror(TreePath.getPath(unit, lambda));
+        if (type == null || erroneous(type)) {
+          return Refused.javacReports(arg);
+        }
+        if (!reachable(type)) {
+          return new Refused(lambda, ChainWording.lambdaUnreachable(fieldName, "set(" + written + ").from(...)"));
+        }
+        final var function = "__fn" + functions.size();
+        functions.add(typeText(type));
+        functionPlaces.add(stepPlaces.get(lambda));
+        return function + "().apply(" + value + ")";
+      }
       if (!(arg instanceof MemberReferenceTree reference)) return Refused.javacReports(arg);
       if (!(trees.getElement(TreePath.getPath(unit, arg)) instanceof ExecutableElement method)) {
         return Refused.javacReports(arg);
@@ -2908,6 +3172,11 @@ final class FieldRows {
       final var steps = new ArrayList<String>();
       ExpressionTree at = lambda.getBody() instanceof ExpressionTree body ? body : null;
       while (at instanceof MethodInvocationTree call && call.getMethodSelect() instanceof MemberSelectTree select) {
+        // A call taking an argument has no method reference of its own to stand for it.
+        if (!call.getArguments().isEmpty()) {
+          steps.clear();
+          break;
+        }
         if (elementAt(unit, call.getMethodSelect()) instanceof ExecutableElement method) {
           steps.addFirst(method.getEnclosingElement().getSimpleName() + "::" + method.getSimpleName());
         } else steps.clear();
@@ -2955,7 +3224,7 @@ final class FieldRows {
         forwardOnly,
         viaMappers,
         computes,
-        computedFrom,
+        placed(computedFrom),
         rowKinds,
         rowAccessors,
         classes,
@@ -2975,7 +3244,7 @@ final class FieldRows {
         chain == null ? null : List.copyOf(chain),
         constants,
         nestedThrough,
-        givens.isEmpty() ? List.copyOf(chainMethods) : withGivens(),
+        withFunctions(givens.isEmpty() ? List.copyOf(chainMethods) : withGivens()),
         Map.copyOf(throughDefaults),
         Map.copyOf(ownLanes)
       );
@@ -3454,6 +3723,7 @@ final class FieldRows {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
+      places.put(t.property(), "set(" + simple(target) + "::" + t.method() + ")");
       lastFilled = t.property();
       rowKinds.add(supplier ? "Compute" : "ComputeFromSource");
       rowAccessors.add(">");
@@ -5190,6 +5460,7 @@ final class FieldRows {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
+      places.put(t.property(), "set(" + simple(target) + "::" + t.method() + ")");
       lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");

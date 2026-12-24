@@ -139,6 +139,19 @@ public final class LambdaIntrospection {
     }
   }
 
+  /**
+   * Whether {@code function} is a lambda that captures a value, as a local of the method writing
+   * it.
+   */
+  public static boolean capturesValue(final Serializable function) {
+    try {
+      final var serialized = serializedOf(function);
+      return serialized.getImplMethodName().startsWith("lambda$") && serialized.getCapturedArgCount() > 0;
+    } catch (final ReflectiveOperationException e) {
+      return false;
+    }
+  }
+
   /** The {@code SerializedLambda} a Serializable lambda or method reference writes itself as. */
   private static SerializedLambda serializedOf(final Serializable lambda) throws ReflectiveOperationException {
     final var writeReplace = lambda.getClass().getDeclaredMethod("writeReplace");

@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.MappedAt;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.mapping.Mapping;
@@ -103,6 +104,27 @@ sealed interface ChainWord {
     public Object apply(final Object source) {
       final var made = source == null ? null : mapper.map(source);
       return made != null || orElse == null ? made : orElse.get();
+    }
+  }
+
+  /**
+   * The function of a {@code from}, whose failure says where it happened, as {@code in
+   * Clinic.EVENT, set(CalendarEvent::start)}.
+   */
+  record Placed(
+    Mapping.FromSource<Object, Object> function,
+    String place
+  ) implements Mapping.FromSource<Object, Object> {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    public Object apply(final Object source) {
+      try {
+        return function.apply(source);
+      } catch (final RuntimeException failure) {
+        throw MappedAt.at(failure, place);
+      }
     }
   }
 

@@ -196,22 +196,21 @@ public final class DeepMap {
     final List<String> kinds,
     final Supplier<List<String>> accessors
   ) {
-    if (caller == null) return Declaration.NONE;
-    final var held = field == null ? null : BridgeRegistry.field(caller, field);
-    final var declared =
-      field == null
-        ? declared(caller, source, target, kinds, accessors, true)
-        : declared(
-            caller,
-            source,
-            target,
-            kinds,
-            accessors,
-            true,
-            held != null && held.chain() && !held.apply() && held.sourceType() == source && held.targetType() == target
-              ? held
-              : null
-          );
+    // A generated class belongs to the one field whose chain it was generated from, and a chain no
+    // field holds, or not that field's value, never uses it.
+    if (caller == null || field == null) return Declaration.NONE;
+    final var held = BridgeRegistry.field(caller, field);
+    final var declared = declared(
+      caller,
+      source,
+      target,
+      kinds,
+      accessors,
+      true,
+      held != null && held.chain() && !held.apply() && held.sourceType() == source && held.targetType() == target
+        ? held
+        : null
+    );
     if (declared.provider() == null) return declared;
     final var bridgeName = declared.provider().getClass().getName().replaceFirst("Provider$", "");
     return new Declaration(

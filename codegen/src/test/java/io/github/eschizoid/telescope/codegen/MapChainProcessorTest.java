@@ -229,7 +229,10 @@ class MapChainProcessorTest {
         "final shop.Customer __fs_customer = s.getCustomer();",
         "final java.lang.String __fs_customer__name = __fs_customer == null ? null : __fs_customer.name();",
         "final shop.Payment __fs_payment = s.getPayment();",
-        "final java.math.BigDecimal __cv_total = s.total();",
+        "final java.math.BigDecimal __cv_total = switch (0) { default -> { try { yield s.total();",
+        "} catch (final RuntimeException __failure) { throw io.github.eschizoid.telescope.conversion.MappedAt.at(" +
+          "__failure, \"in OrderMappers.RECEIPT, set(Receipt::total)\");",
+        "} } };",
         "final shop.PaymentShown __cv_payment = OrderMappers_RECEIPT_PaymentToPaymentShown.forward(__fs_payment);",
         "return new shop.Receipt(__fs_number, __fs_customer__name, __cv_total, __cv_payment);",
         "}"
@@ -292,8 +295,8 @@ class MapChainProcessorTest {
   }
 
   @Test
-  @DisplayName("a lambda given to from is refused, showing the method references its body amounts to")
-  void lambdaShowsTheSteps() {
+  @DisplayName("a lambda given to from fills the property, the generated mapper calling the function the chain holds")
+  void lambdaFillsTheProperty() {
     final var compiled = compile(
       """
       package shop;
@@ -306,16 +309,9 @@ class MapChainProcessorTest {
       }
       """
     );
-    assertEquals(
-      List.of(
-        "OrderMappers.RECEIPT: from for Receipt::customerName is given a lambda, which the generated mapper cannot" +
-          " call and a native image cannot read\n  Write each step as a method reference:" +
-          " set(Receipt::customerName).from(Order::getCustomer, Customer::name)"
-      ),
-      errors(compiled)
-        .stream()
-        .map(e -> e.replace("\n    ", "\n  "))
-        .toList()
+    assertEquals(List.of(), errors(compiled));
+    assertTrue(compiled.generated().get("shop.OrderMappers_RECEIPT").contains("__fn0().apply(s)"), () ->
+      compiled.generated().get("shop.OrderMappers_RECEIPT")
     );
   }
 

@@ -477,6 +477,10 @@ public final class OrderRun {
     expect(new ShelfTag("mug-01", 12, "A4").equals(tag), "tag: " + tag);
     final var runs = WarehouseMappers.TAG.explain().declared().map(OpticNode.Declared::runs).orElse(null);
     expect(runs == OpticNode.Runs.GENERATED, "runs: " + runs);
+    final var lambdaTag = WarehouseMappers.LAMBDA_TAG.map(shelf);
+    expect(new ShelfTag("MUG-01", 12, "A4-12").equals(lambdaTag), "lambda tag: " + lambdaTag);
+    final var lambdaRuns = WarehouseMappers.LAMBDA_TAG.explain().declared().map(OpticNode.Declared::runs).orElse(null);
+    expect(lambdaRuns == OpticNode.Runs.GENERATED, "lambda runs: " + lambdaRuns);
   }
 
   // Envelope declares its payload with a type variable, so each row reads it as the class its type

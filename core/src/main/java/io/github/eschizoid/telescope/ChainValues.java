@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope;
 
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import java.lang.reflect.Type;
 import java.util.List;
@@ -30,6 +31,45 @@ public final class ChainValues {
       final var converts = DeepMap.valueConverter(gives, holds, property);
       return value -> value == null ? null : converts.apply(value);
     });
+  }
+
+  /**
+   * Builds the chain {@code chain} holds, which hands its generated class the functions of its
+   * lambda steps; a generated class another one calls directly asks it on its first call.
+   */
+  public static void build(final Mapper<?, ?> chain) {
+    if (chain instanceof MapChain<?, ?> words) words.explain();
+  }
+
+  /**
+   * The failure of the generated class {@code generated} whose chain {@code field} was built and
+   * handed it no function for a lambda step: the chain ran on the runtime path instead.
+   */
+  public static IllegalStateException unbuilt(final String generated, final String field) {
+    return new IllegalStateException(
+      generated +
+        ": the chain " +
+        field +
+        " was built without handing this class the functions of its lambda steps, so it runs on the runtime" +
+        " path, as when the code on the class path was generated from another version of the chain; re-run the" +
+        " annotation processor where " +
+        field +
+        " is compiled"
+    );
+  }
+
+  /**
+   * The failure of the generated class {@code generated}, which belongs to the chain {@code field},
+   * handed the functions of another chain: a defect of telescope.
+   */
+  public static IllegalStateException handedTwice(final String generated, final String field) {
+    return new IllegalStateException(
+      generated +
+        ": the class generated for " +
+        field +
+        " was handed the functions of another chain; it takes those of its own field's chain once, and this is a" +
+        " defect of telescope"
+    );
   }
 
   /** The parameterized type {@code raw<arguments>}, as the generated code names a full type. */

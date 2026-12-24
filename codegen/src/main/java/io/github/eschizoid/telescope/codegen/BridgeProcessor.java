@@ -1984,6 +1984,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (!parsed.chainMethods().isEmpty() || !parsed.throughDefaults().isEmpty()) {
       chainExtras.put(pair, new ChainExtras(parsed.chainMethods(), parsed.throughDefaults()));
     }
+    if (
+      parsed
+        .chainMethods()
+        .stream()
+        .anyMatch(m -> m.contains(" __functions("))
+    ) {
+      takingFunctions.add(FieldRows.chainSimpleName(field));
+    }
     if (pair.chain()) ownLanes.put(pair.lane(), parsed.ownLanes());
     if (
       !roundEnv.processingOver() && (carriesLombokTrigger(parsed.source()) || carriesLombokTrigger(parsed.target()))
@@ -2006,6 +2014,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * {@code from(step, MAPPER)} passes the mapper's value through, by target property.
    */
   private record ChainExtras(List<String> methods, Map<String, String> throughDefaults) {}
+
+  /** The simple names of the chains' classes that take the functions of their lambda steps. */
+  private final Set<String> takingFunctions = new HashSet<>();
 
   /** The extras of each chain whose words need any, by its pair. */
   private final Map<TypePair, ChainExtras> chainExtras = new HashMap<>();
@@ -6395,7 +6406,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * or empty. {@code declared} says a {@code @Bridge} names the pair. The two sets are the
    * properties of each side the bridge does not walk.
    */
-  private static void emitBridgeHandles(
+  private void emitBridgeHandles(
     final PrintWriter out,
     final String suppression,
     final String bridgeName,
@@ -6427,7 +6438,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * a runtime mapper converting the pair on a cycle hands the bridge its own path. {@code
    * patchInto} says the bridge has a {@code patchInto} of its own, which the {@code Fn} exposes.
    */
-  private static void emitBridgeHandles(
+  private void emitBridgeHandles(
     final PrintWriter out,
     final String suppression,
     final String bridgeName,
@@ -6462,7 +6473,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * As above; where {@code forwardOnly}, as for a chain's class, the bridge has no {@code backward}
    * of its own, and the {@code Fn}'s refuses.
    */
-  private static void emitBridgeHandles(
+  private void emitBridgeHandles(
     final PrintWriter out,
     final String suppression,
     final String bridgeName,
@@ -6496,6 +6507,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     } else out.println("      return " + bridgeName + ".backward(t);");
     out.println("    }");
     out.println();
+    if (forwardOnly && takingFunctions.contains(bridgeName)) {
+      out.println("    @Override");
+      out.println("    public void withFunctions(final java.util.List<Object> functions) {");
+      out.println("      " + bridgeName + ".__functions(functions);");
+      out.println("    }");
+      out.println();
+    }
     if (!edits && !forwardOnly) {
       out.println("    @Override");
       out.println("    public " + sourceFq + " patch(final " + sourceFq + " base, final " + targetFq + " partial) {");

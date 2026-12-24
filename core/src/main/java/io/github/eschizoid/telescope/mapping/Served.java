@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.mapping;
 
+import io.github.eschizoid.telescope.conversion.MappedAt;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -143,43 +144,64 @@ public abstract sealed class Served implements Serializable {
     // What a chain's orElse gives where the service gives null, or null where it says none.
     private final transient Supplier<?> orElse;
 
+    // Where a failure of the call happened, as a chain names its word, or null.
+    private final transient String place;
+
     Value(final Serializable function, final Object service, final String row, final Serializable... accessors) {
-      this(function, service, null, row, accessors);
+      this(function, service, null, null, row, accessors);
     }
 
     private Value(
       final Serializable function,
       final Object service,
       final Supplier<?> orElse,
+      final String place,
       final String row,
       final Serializable... accessors
     ) {
       super(function, service, row, accessors);
       this.orElse = orElse;
+      this.place = place;
     }
 
     @Override
     public Value bind(final Object service) {
-      return new Value(function(), Objects.requireNonNull(service, "service"), orElse, rowName(), accessors());
+      return new Value(function(), Objects.requireNonNull(service, "service"), orElse, place, rowName(), accessors());
     }
 
     /** A copy of this function giving what {@code fallback} gives where the service gives null. */
     public Value orElse(final Supplier<?> fallback) {
-      return new Value(function(), service(), Objects.requireNonNull(fallback, "fallback"), rowName(), accessors());
+      return new Value(
+        function(),
+        service(),
+        Objects.requireNonNull(fallback, "fallback"),
+        place,
+        rowName(),
+        accessors()
+      );
     }
 
     /**
      * A copy of this function named as a chain's {@code set(...).using(...)}, which it stands for.
      */
     public Value using() {
-      return new Value(function(), service(), orElse, "using", accessors());
+      return new Value(function(), service(), orElse, place, "using", accessors());
+    }
+
+    /** A copy of this function whose failure says it happened at {@code place}. */
+    public Value at(final String place) {
+      return new Value(function(), service(), orElse, place, rowName(), accessors());
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Object apply(final Object value) {
-      final var given = ((BiFunction<Object, Object, Object>) function()).apply(bound(), value);
-      return given != null || orElse == null ? given : orElse.get();
+      try {
+        final var given = ((BiFunction<Object, Object, Object>) function()).apply(bound(), value);
+        return given != null || orElse == null ? given : orElse.get();
+      } catch (final RuntimeException failure) {
+        throw place == null ? failure : MappedAt.at(failure, place);
+      }
     }
   }
 
@@ -192,43 +214,64 @@ public abstract sealed class Served implements Serializable {
     // What a chain's orElse gives where the service gives null, or null where it says none.
     private final transient Supplier<?> orElse;
 
+    // Where a failure of the call happened, as a chain names its word, or null.
+    private final transient String place;
+
     Supply(final Serializable function, final Object service, final String row, final Serializable... accessors) {
-      this(function, service, null, row, accessors);
+      this(function, service, null, null, row, accessors);
     }
 
     private Supply(
       final Serializable function,
       final Object service,
       final Supplier<?> orElse,
+      final String place,
       final String row,
       final Serializable... accessors
     ) {
       super(function, service, row, accessors);
       this.orElse = orElse;
+      this.place = place;
     }
 
     @Override
     public Supply bind(final Object service) {
-      return new Supply(function(), Objects.requireNonNull(service, "service"), orElse, rowName(), accessors());
+      return new Supply(function(), Objects.requireNonNull(service, "service"), orElse, place, rowName(), accessors());
     }
 
     /** A copy of this supplier giving what {@code fallback} gives where the service gives null. */
     public Supply orElse(final Supplier<?> fallback) {
-      return new Supply(function(), service(), Objects.requireNonNull(fallback, "fallback"), rowName(), accessors());
+      return new Supply(
+        function(),
+        service(),
+        Objects.requireNonNull(fallback, "fallback"),
+        place,
+        rowName(),
+        accessors()
+      );
     }
 
     /**
      * A copy of this supplier named as a chain's {@code set(...).using(...)}, which it stands for.
      */
     public Supply using() {
-      return new Supply(function(), service(), orElse, "using", accessors());
+      return new Supply(function(), service(), orElse, place, "using", accessors());
+    }
+
+    /** A copy of this supplier whose failure says it happened at {@code place}. */
+    public Supply at(final String place) {
+      return new Supply(function(), service(), orElse, place, rowName(), accessors());
     }
 
     @Override
     @SuppressWarnings("unchecked")
     public Object get() {
-      final var given = ((Function<Object, Object>) function()).apply(bound());
-      return given != null || orElse == null ? given : orElse.get();
+      try {
+        final var given = ((Function<Object, Object>) function()).apply(bound());
+        return given != null || orElse == null ? given : orElse.get();
+      } catch (final RuntimeException failure) {
+        throw place == null ? failure : MappedAt.at(failure, place);
+      }
     }
   }
 
