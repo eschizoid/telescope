@@ -10,7 +10,7 @@ import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 
-/** The edits a PATCH makes, and the response a mapped handler answers with. */
+/** The edits a PATCH makes, and the response a handler maps an order to. */
 public final class OrderMappers {
 
   private OrderMappers() {}

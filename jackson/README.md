@@ -259,8 +259,7 @@ TelescopeModuleCustomizer wireShapes() {
 }
 ```
 
-A `TelescopeModule` bean of your own replaces the starter's. The mapped request and response bodies,
-`@TelescopeGetMapping` and `@TelescopeRequestBody`, work as before: they map between the types they name, and the module
+A `TelescopeModule` bean of your own replaces the starter's. A mapper a handler calls itself is unaffected: the module
 maps only the domain types it carries.
 
 ## Quarkus

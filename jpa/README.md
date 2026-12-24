@@ -438,6 +438,41 @@ Without the module, core has no provider-specific code, and a proxy is read as i
 through a getter still works, since the proxy overrides each getter, but a merge source of a proxy is filed under the
 proxy's class.
 
+## Mapping an entity to a response
+
+A handler maps the entity its service answers to a response type in its own code, `dto.forward(order)`, and where it
+maps decides what the response can read.
+
+- **Inside the transaction.** A response type that reads a lazy `@ManyToOne` or a lazy collection reads it through the
+  persistence context, which closes when the transaction ends unless Open Session In View keeps it open for the request.
+  Map inside the transaction, with `@Transactional` on the handler or its class, so the lazy values load. Mapped after
+  it, with the session closed, the read fails with a `LazyInitializationException`, after a POST or a PATCH has already
+  committed, so the client gets 500 for a write that succeeded.
+- **After a flush, when the response shows the version.** The provider increments the version when it writes the change,
+  and unless something flushes first it writes the change when the transaction ends, after the handler has built its
+  answer: a response mapped before then carries the version from before the change. Call `saveAndFlush` on a Spring Data
+  repository, or `flush()` on the `EntityManager`, before mapping. The flush also makes the increment a change to a
+  `mappedBy` collection alone takes, described above.
+- **An asynchronous result where it arrives.** A result loaded on another thread is mapped in the stage that loads it,
+  inside its transaction. A later stage runs once that transaction has ended, and fails on the first lazy value.
+
+```java
+@Transactional
+@PatchMapping("/orders/{number}")
+OrderDto change(@PathVariable String number, @RequestBody OrderChanges changes) {
+  final var order = edits.patchInto(orders.findByNumber(number).orElseThrow(), changes);
+  entities.flush(); // the answer carries the version this writes
+  return dto.forward(order); // reads the lazy customer and lines inside the transaction
+}
+```
+
+`MappingAnEntityTest`, in the Spring starter's `testWithHibernate` suite, runs these on a real server with Open Session
+In View off: a GET mapped inside the transaction and one mapped after it, a PATCH flushed before it is mapped and one
+left to the commit's flush, and a `CompletableFuture` mapped in the stage that loads the order and in a later one. The
+starter's `WithoutOpenSessionInViewTest` shows a PATCH mapped after the service's transaction: the change is committed
+and the client gets 500. The starter's `OrderResourceTest` serves the root README's resource, whose service calls
+`saveAndFlush`.
+
 ## How it plugs in
 
 The module registers two providers through `ServiceLoader`, with a `provides` clause in its `module-info` and a

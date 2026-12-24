@@ -25,40 +25,39 @@ module; this app adds what is Spring's.
 
 ### 1. REST ↔ service
 
-[`OrderController`](src/main/java/io/github/eschizoid/telescope/demo/spring/OrderController.java) returns entities from
-most handlers, and the starter's mapping annotations name what the client receives. The value is mapped where Spring MVC
-writes the body, so those handlers do not convert it, and a Java caller of the method still gets the entity:
+[`OrderController`](src/main/java/io/github/eschizoid/telescope/demo/spring/OrderController.java) hands each request to
+the service and maps the entity it answers through the bean of a `@Bridge` field, which the starter registers by the
+field's own type and the controller takes in its constructor:
 
 ```java
-@TelescopeGetMapping(value = "/orders", to = OrderSummary.class)
-List<Order> list() {
-  return orders.list();
+@GetMapping("/orders")
+List<OrderSummary> list() {
+  return orders.list().stream().map(summary::forward).toList();
 }
 
-@TelescopePostMapping(value = "/orders/{number}/ship", to = OrderDto.class)
-Order ship(@PathVariable final String number) {
-  return orders.ship(number);
+@PostMapping("/orders/{number}/ship")
+OrderDto ship(@PathVariable final String number) {
+  return dto.forward(orders.ship(number));
 }
 ```
 
-One handler converts by hand. The partner import reads the body as text through `PartnerFeed`, telescope-jackson's
-streaming binder, and converts it through the injected `ForwardMapper<ImportedOrder, PlaceOrder>`, the bean the starter
-registers for the `@Bridge` field `RequestMappers.IMPORT`, whose line mapper cleans each SKU. When the service refuses
-an imported order, the handler answers with a problem response whose `trace` property says how each field of the payload
-was read.
+The partner import reads the body as text through `PartnerFeed`, telescope-jackson's streaming binder, and converts it
+through the injected `ForwardMapper<ImportedOrder, PlaceOrder>`, the bean the starter registers for the `@Bridge` field
+`RequestMappers.IMPORT`, whose line mapper cleans each SKU. When the service refuses an imported order, the handler
+answers with a problem response whose `trace` property says how each field of the payload was read.
 
-The mobile app's cart sends version 2's request shape. `@TelescopeRequestBody` reads the body as `PlaceOrderV2`, through
-Spring's own `@RequestBody` machinery, and maps it to the `PlaceOrder` the service takes before the handler runs:
+The mobile app's cart sends version 2's request shape. The handler reads the body as `PlaceOrderV2` and maps it to the
+`PlaceOrder` the service takes through the bean of `RequestMappers.V2`:
 
 ```java
-@TelescopePostMapping(value = "/v2/orders", to = OrderV2Dto.class)
-ResponseEntity<Order> placeV2(@TelescopeRequestBody(from = PlaceOrderV2.class) final PlaceOrder command) {
-  return created("/v2/orders/", orders.place(command));
+@PostMapping("/v2/orders")
+ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
+  final var order = orders.place(placeV2.forward(request));
+  return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.forward(order));
 }
 ```
 
-The starter finds each mapper by its pair at startup: here, the bridges generated from the `@Bridge` fields in the
-domain module, which sit in the package of their source.
+Each bean runs the bridge generated from its field in the domain module.
 
 [`CustomerController`](src/main/java/io/github/eschizoid/telescope/demo/spring/CustomerController.java) takes and
 returns the `Customer` entity, and the client sees a `CustomerCard`. With telescope-jackson on the classpath the starter
@@ -113,8 +112,8 @@ rows and their count, and 3 with `expand=tags`.
 makes the same request with the module off the class path and counts 22: one more per row, to load tags the response
 then leaves out.
 
-`spring.jpa.open-in-view` stays on in [`application.yml`](src/main/resources/application.yml) because a mapped response
-is converted after the handler returns, when the lazy customer, lines and tags are read.
+`spring.jpa.open-in-view` stays on in [`application.yml`](src/main/resources/application.yml) because a handler maps
+after the service's transaction has ended, when the lazy customer, lines and tags are read.
 
 ## Try it
 

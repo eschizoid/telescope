@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.demo.spring;
 
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
@@ -14,10 +15,6 @@ import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.api.PlaceOrderV2;
 import io.github.eschizoid.telescope.demo.order.Order;
 import io.github.eschizoid.telescope.demo.order.OrderStatus;
-import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
-import io.github.eschizoid.telescope.spring.web.TelescopePatchMapping;
-import io.github.eschizoid.telescope.spring.web.TelescopePostMapping;
-import io.github.eschizoid.telescope.spring.web.TelescopeRequestBody;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -29,7 +26,9 @@ import org.springframework.data.domain.Sort.Direction;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,11 +36,11 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The order API. Most handlers return the entity the service gave them, and the {@code Telescope*}
- * mapping annotations name the DTO the client receives: the starter maps the value where Spring MVC
- * writes the body. Two handlers convert otherwise: the dashboard gets its rows from the service,
- * which decides per request whether they carry tags, and the partner import converts through the
- * bean of {@code RequestMappers.IMPORT} before the service places the order.
+ * The order API. Each handler hands the request to the service and maps the entity it answers
+ * through the bean of a mapper field: {@code OrderMappers.DTO}, {@code SUMMARY} or {@code V2}. Two
+ * handlers convert otherwise: the dashboard gets its rows from the service, which decides per
+ * request whether they carry tags, and the partner import converts through the bean of {@code
+ * RequestMappers.IMPORT} before the service places the order.
  */
 @RestController
 class OrderController {
@@ -49,23 +48,35 @@ class OrderController {
   private static final TypeReference<Map<String, Object>> PAYLOAD = new TypeReference<>() {};
 
   private final OrderService orders;
+  private final ForwardMapper<Order, OrderDto> dto;
+  private final ForwardMapper<Order, OrderSummary> summary;
+  private final ForwardMapper<Order, OrderV2Dto> v2;
+  private final Mapper<PlaceOrderV2, PlaceOrder> placeV2;
   private final ForwardMapper<ImportedOrder, PlaceOrder> imports;
   private final JsonMapper json;
 
   OrderController(
     final OrderService orders,
+    final ForwardMapper<Order, OrderDto> dto,
+    final ForwardMapper<Order, OrderSummary> summary,
+    final ForwardMapper<Order, OrderV2Dto> v2,
+    final Mapper<PlaceOrderV2, PlaceOrder> placeV2,
     final ForwardMapper<ImportedOrder, PlaceOrder> imports,
     final JsonMapper json
   ) {
     this.orders = orders;
+    this.dto = dto;
+    this.summary = summary;
+    this.v2 = v2;
+    this.placeV2 = placeV2;
     this.imports = imports;
     this.json = json;
   }
 
   /** The order list, one {@link OrderSummary} per order. */
-  @TelescopeGetMapping(value = "/orders", to = OrderSummary.class)
-  List<Order> list() {
-    return orders.list();
+  @GetMapping("/orders")
+  List<OrderSummary> list() {
+    return orders.list().stream().map(summary::forward).toList();
   }
 
   /**
@@ -84,35 +95,36 @@ class OrderController {
   }
 
   /** One order, as {@link OrderDto}. */
-  @TelescopeGetMapping(value = "/orders/{number}", to = OrderDto.class)
-  Order get(@PathVariable final String number) {
-    return orders.get(number);
+  @GetMapping("/orders/{number}")
+  OrderDto get(@PathVariable final String number) {
+    return dto.forward(orders.get(number));
   }
 
-  @TelescopePostMapping(value = "/orders", to = OrderDto.class)
-  ResponseEntity<Order> place(@RequestBody final PlaceOrder command) {
-    return created("/orders/", orders.place(command));
+  @PostMapping("/orders")
+  ResponseEntity<OrderDto> place(@RequestBody final PlaceOrder command) {
+    final var order = orders.place(command);
+    return ResponseEntity.created(URI.create("/orders/" + order.getNumber())).body(dto.forward(order));
   }
 
   /** Changes only the fields the body sends, while the order is still unpaid. */
-  @TelescopePatchMapping(value = "/orders/{number}", to = OrderDto.class)
-  Order change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
-    return orders.change(number, changes);
+  @PatchMapping("/orders/{number}")
+  OrderDto change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
+    return dto.forward(orders.change(number, changes));
   }
 
-  @TelescopePostMapping(value = "/orders/{number}/pay", to = OrderDto.class)
-  Order pay(@PathVariable final String number) {
-    return orders.pay(number);
+  @PostMapping("/orders/{number}/pay")
+  OrderDto pay(@PathVariable final String number) {
+    return dto.forward(orders.pay(number));
   }
 
-  @TelescopePostMapping(value = "/orders/{number}/ship", to = OrderDto.class)
-  Order ship(@PathVariable final String number) {
-    return orders.ship(number);
+  @PostMapping("/orders/{number}/ship")
+  OrderDto ship(@PathVariable final String number) {
+    return dto.forward(orders.ship(number));
   }
 
-  @TelescopePostMapping(value = "/orders/{number}/cancel", to = OrderDto.class)
-  Order cancel(@PathVariable final String number) {
-    return orders.cancel(number);
+  @PostMapping("/orders/{number}/cancel")
+  OrderDto cancel(@PathVariable final String number) {
+    return dto.forward(orders.cancel(number));
   }
 
   /**
@@ -121,15 +133,15 @@ class OrderController {
    * is usually enough for the partner to see what they sent wrong. Only a refused payload is parsed
    * a second time, into the map the trace replays.
    */
-  @TelescopePostMapping(value = "/orders/import", to = OrderDto.class)
-  ResponseEntity<Order> importOrder(@RequestBody final String body) {
+  @PostMapping("/orders/import")
+  ResponseEntity<OrderDto> importOrder(@RequestBody final String body) {
     final Order order;
     try {
       order = orders.place(imports.forward(PartnerFeed.read(body)));
     } catch (final IllegalArgumentException refused) {
       throw new ImportRefusedException(refused, ImportTrace.of(json.readValue(body, PAYLOAD)));
     }
-    return created("/orders/", order);
+    return ResponseEntity.created(URI.create("/orders/" + order.getNumber())).body(dto.forward(order));
   }
 
   @GetMapping("/orders/{number}/invoice")
@@ -137,18 +149,15 @@ class OrderController {
     return orders.invoice(number);
   }
 
-  @TelescopeGetMapping(value = "/v2/orders/{number}", to = OrderV2Dto.class)
-  Order getV2(@PathVariable final String number) {
-    return orders.get(number);
+  @GetMapping("/v2/orders/{number}")
+  OrderV2Dto getV2(@PathVariable final String number) {
+    return v2.forward(orders.get(number));
   }
 
-  /** The mobile app's request shape, mapped to {@link PlaceOrder} before this runs. */
-  @TelescopePostMapping(value = "/v2/orders", to = OrderV2Dto.class)
-  ResponseEntity<Order> placeV2(@TelescopeRequestBody(from = PlaceOrderV2.class) final PlaceOrder command) {
-    return created("/v2/orders/", orders.place(command));
-  }
-
-  private static ResponseEntity<Order> created(final String prefix, final Order order) {
-    return ResponseEntity.created(URI.create(prefix + order.getNumber())).body(order);
+  /** The mobile app's request shape, mapped to {@link PlaceOrder} before the service places it. */
+  @PostMapping("/v2/orders")
+  ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
+    final var order = orders.place(placeV2.forward(request));
+    return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.forward(order));
   }
 }

@@ -51,7 +51,6 @@ tasks.withType<Javadoc>().configureEach {
 }
 
 val springBootVersion = "4.2.1"
-val springdocVersion = "3.3.0"
 
 dependencies {
     api(project(":core"))
@@ -65,13 +64,10 @@ dependencies {
     // Optional integrations: each is guarded by @ConditionalOnClass, so none reaches a consumer's classpath.
     compileOnly(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
     compileOnly("org.springframework:spring-webmvc")
-    compileOnly("org.springframework:spring-tx")
     compileOnly("jakarta.servlet:jakarta.servlet-api")
-    compileOnly("org.springframework.data:spring-data-commons")
     // The exception telescope-jpa refuses a stale edit with extends the persistence API's own, which
     // the advice answering it compiles against; it is active only where that API is present.
     compileOnly(libs.jakartaPersistenceApi)
-    compileOnly("org.springdoc:springdoc-openapi-starter-common:$springdocVersion")
     // telescope-jackson is the application's choice: with it and Jackson 3 databind on the class
     // path, the module is installed in Spring Boot's JsonMapper.
     compileOnly(project(":jackson"))
@@ -83,10 +79,9 @@ dependencies {
     testRuntimeOnly(libs.junitPlatformLauncher)
     testImplementation("org.springframework.boot:spring-boot-starter-test:$springBootVersion")
     testImplementation("org.springframework.boot:spring-boot-starter-web:$springBootVersion")
-    testImplementation("org.springframework.data:spring-data-commons")
+    // RequireGeneratedTest loads every FailureAnalyzer Spring Boot lists, and one of them links against the
+    // validation API.
     testImplementation("org.springframework.boot:spring-boot-starter-validation")
-    testImplementation("org.springdoc:springdoc-openapi-starter-common:$springdocVersion")
-    testImplementation("org.springdoc:springdoc-openapi-starter-webmvc-api:$springdocVersion")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation(testFixtures(project(":codegen")))
     testImplementation(project(":jackson"))
@@ -147,8 +142,7 @@ signing {
 }
 
 // A named application module that starts the web auto-configuration from the starter's jar, with every jar on the module
-// path. The bare run has no Spring Data, springdoc or telescope-jackson; the full run adds all three, which loads the
-// springdoc configuration, the Page shape and the Jackson module.
+// path. The bare run has no telescope-jackson; the full run adds it, which installs the Jackson module.
 val moduleSmoke by sourceSets.creating {
     compileClasspath += sourceSets.main.get().output
 }
@@ -161,8 +155,6 @@ dependencies {
     "moduleSmokeImplementation"("org.springframework:spring-test")
     "moduleSmokeImplementation"("jakarta.servlet:jakarta.servlet-api")
     "moduleSmokeImplementation"("tools.jackson.core:jackson-databind")
-    "moduleSmokeCompileOnly"("org.springframework.data:spring-data-commons")
-    "moduleSmokeCompileOnly"("org.springdoc:springdoc-openapi-starter-common:$springdocVersion")
 }
 
 val moduleSmokeFull by configurations.creating {
@@ -170,8 +162,6 @@ val moduleSmokeFull by configurations.creating {
 }
 
 dependencies {
-    moduleSmokeFull("org.springframework.data:spring-data-commons")
-    moduleSmokeFull("org.springdoc:springdoc-openapi-starter-common:$springdocVersion")
     moduleSmokeFull(project(":jackson"))
 }
 
@@ -191,12 +181,12 @@ fun JavaExec.moduleSmoke(mode: String, runtime: FileCollection) {
 }
 
 val moduleSmokeRun by tasks.registering(JavaExec::class) {
-    description = "Serves mapped responses with the starter's jar on the module path, without Spring Data or springdoc."
+    description = "Answers through the starter's jar on the module path, without telescope-jackson."
     moduleSmoke("bare", configurations["moduleSmokeRuntimeClasspath"])
 }
 
 val moduleSmokeFullRun by tasks.registering(JavaExec::class) {
-    description = "Serves mapped responses with the starter's jar on the module path, with Spring Data and springdoc."
+    description = "Answers through the starter's jar on the module path, with telescope-jackson."
     moduleSmoke("full", moduleSmokeFull)
 }
 
@@ -229,8 +219,8 @@ tasks.jacocoTestReport {
     executionData(testWithJpa.get())
 }
 
-// Mapped handlers that run in a transaction of their own, served over Hibernate and H2 with the persistence context closed
-// once the transaction ends, so a response type that reads a lazy association reads it only if it is mapped inside it.
+// Handlers that map an entity to a response, served over Hibernate and H2 with the persistence context closed once the
+// transaction ends, so a response type that reads a lazy association reads it only if it is mapped inside it.
 val withHibernate by sourceSets.creating {
     compileClasspath += sourceSets.test.get().compileClasspath
     runtimeClasspath += sourceSets.test.get().runtimeClasspath
@@ -244,7 +234,7 @@ dependencies {
 }
 
 val testWithHibernate by tasks.registering(Test::class) {
-    description = "Runs the transactional mapped handlers over Hibernate and H2."
+    description = "Runs the handlers that map an entity to a response over Hibernate and H2."
     group = "verification"
     testClassesDirs = withHibernate.output.classesDirs
     classpath = withHibernate.runtimeClasspath

@@ -64,7 +64,7 @@ and one call in the service:
 <!-- prettier-ignore -->
 ```java
 public Optional<Order> change(String number, OrderChanges changes) {
-  return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+  return orders.findByNumber(number).map(order -> orders.saveAndFlush(edits.patchInto(order, changes)));
 }
 ```
 
@@ -181,8 +181,7 @@ customer exists before anything is written, and an id that names none answers 42
 the database and the version to Hibernate, so no row names them ([edit mappers](docs/type-conversion.md#which-factory)).
 Each line goes through `LINE`. A number already taken answers 409 naming `number`
 ([duplicates](spring-boot-starter/README.md#a-duplicate-answers-409)). When the body a client sends differs from the
-type the service takes, `@TelescopeRequestBody(from = PlaceOrderV2.class)` reads and validates the body as that type and
-maps it before the handler runs.
+type the service takes, the handler maps it with a mapper of its own before it calls the service.
 
 ## A SKU the catalog does not hold
 
@@ -251,13 +250,14 @@ HTTP/1.1 200 OK
  "lines": [{"sku": "PEN-01", "quantity": 2, "unitPrice": 1.50}], "total": 3.00}
 ```
 
-The handler returns the entity, and the annotation names the type the client receives:
+The handler maps the entity the service answers through the bean of `DTO`:
 
 <!-- prettier-ignore -->
 ```java
-// returns the entity; the client receives the OrderDto the annotation names
-@TelescopeGetMapping(value = "/{number}", to = OrderDto.class)
-ResponseEntity<Order> get(@PathVariable String number) { return ResponseEntity.of(service.get(number)); }
+@GetMapping("/{number}")
+ResponseEntity<OrderDto> get(@PathVariable String number) {
+  return ResponseEntity.of(service.get(number).map(dto::forward));
+}
 ```
 
 The response is two records:
@@ -279,19 +279,18 @@ public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
 
 Every other field of `OrderDto` takes the property of `Order` with its name, `total` included, which `Order` adds up
 from its lines. `Order` has internal notes, and `OrderDto` has no field for them, so a client never sees them. A
-`Page<Order>` is mapped one order at a time ([mapped responses](spring-boot-starter/README.md#mapped-responses)).
+`Page<Order>` is mapped one order at a time with `Page.map`.
 
-`DTO` reads the lazy customer and lines, so they are loaded inside the controller's transaction. Each mapped handler is
-resolved at startup: two mappers for one pair, or a response type that shares no property name with the entity, fails
-startup with the method named. With springdoc or SmallRye OpenAPI on the classpath, the API document shows `OrderDto`,
-not the entity.
+`DTO` reads the lazy customer and lines, so the controller maps inside its transaction, where they load
+([mapping an entity to a response](jpa/README.md#mapping-an-entity-to-a-response)).
 
 <details>
 <summary>The controller and the service</summary>
 
-The controller hands each request to the service and returns the entity it gets back. It holds the transaction, so each
-response is mapped inside it, after a flush. Spring Boot turns Open Session In View on by default, and this code works
-with it on or off ([in a transaction](spring-boot-starter/README.md#in-a-transaction)). An order that does not exist
+The controller hands each request to the service and maps the entity it gets back. It holds the transaction, so each
+response is mapped inside it, and the service flushes a change before the controller maps it, so the answer carries the
+new version. Spring Boot turns Open Session In View on by default, and this code works with it on or off
+([mapping an entity to a response](jpa/README.md#mapping-an-entity-to-a-response)). An order that does not exist
 answers 404.
 
 <!-- prettier-ignore -->
@@ -302,22 +301,25 @@ answers 404.
 @RequiredArgsConstructor
 class OrderController {
   private final OrderService service;
+  private final ForwardMapper<Order, OrderDto> dto; // OrderMappers.DTO, as a bean
 
-  @TelescopeGetMapping(value = "/{number}", to = OrderDto.class)
-  ResponseEntity<Order> get(@PathVariable String number) { return ResponseEntity.of(service.get(number)); }
-
-  @TelescopeGetMapping(to = OrderDto.class)
-  Page<Order> list(Pageable page) { return service.list(page); }
-
-  @TelescopePostMapping(to = OrderDto.class)
-  ResponseEntity<Order> create(@Valid @RequestBody PlaceOrder order) {
-    final var placed = service.create(order);
-    return ResponseEntity.created(URI.create("/orders/" + placed.getNumber())).body(placed);
+  @GetMapping("/{number}")
+  ResponseEntity<OrderDto> get(@PathVariable String number) {
+    return ResponseEntity.of(service.get(number).map(dto::forward));
   }
 
-  @TelescopePatchMapping(value = "/{number}", to = OrderDto.class)
-  ResponseEntity<Order> change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
-    return ResponseEntity.of(service.change(number, changes));
+  @GetMapping
+  Page<OrderDto> list(Pageable page) { return service.list(page).map(dto::forward); }
+
+  @PostMapping
+  ResponseEntity<OrderDto> create(@Valid @RequestBody PlaceOrder order) {
+    final var placed = service.create(order);
+    return ResponseEntity.created(URI.create("/orders/" + placed.getNumber())).body(dto.forward(placed));
+  }
+
+  @PatchMapping("/{number}")
+  ResponseEntity<OrderDto> change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
+    return ResponseEntity.of(service.change(number, changes).map(dto::forward));
   }
 }
 
@@ -336,24 +338,13 @@ public class OrderService {
   public Order create(PlaceOrder order) { return orders.save(place.forward(order)); }
 
   public Optional<Order> change(String number, OrderChanges changes) {
-    return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+    return orders.findByNumber(number).map(order -> orders.saveAndFlush(edits.patchInto(order, changes)));
   }
 }
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
   Optional<Order> findByNumber(String number);
 }
-```
-
-At startup the starter logs which mapper each mapped body goes through
-([which mapper each body uses](spring-boot-starter/README.md#which-mapper-each-body-uses)):
-
-```text
-Mapped bodies and the mapper each converts through:
-  GET /orders OrderController#list → OrderMappers.DTO (Order → OrderDto, generated)
-  POST /orders OrderController#create → OrderMappers.DTO (Order → OrderDto, generated)
-  GET /orders/{number} OrderController#get → OrderMappers.DTO (Order → OrderDto, generated)
-  PATCH /orders/{number} OrderController#change → OrderMappers.DTO (Order → OrderDto, generated)
 ```
 
 The same resource on Quarkus is in the [Quarkus guide](quarkus/README.md#an-order-resource).
@@ -666,7 +657,7 @@ On Maven, the processor goes in the compiler plugin's `annotationProcessorPaths`
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | `telescope-core`                | mappers, typed paths and the annotations; the one dependency you always add                                                                   | [docs/](docs/type-conversion.md)       |
 | `telescope-codegen`             | the annotation processor behind `@Bridge`, `@FromJson`, `@FromMap` and the mapper verifier                                                    | [docs/codegen.md](docs/codegen.md)     |
-| `telescope-spring-boot-starter` | mapped responses and request bodies on Spring MVC, a mapper registry, every mapper field a bean                                               | [guide](spring-boot-starter/README.md) |
+| `telescope-spring-boot-starter` | every mapper field a bean, a mapper registry, and the answers to telescope's refusals on Spring MVC                                           | [guide](spring-boot-starter/README.md) |
 | `telescope-quarkus`             | mapped responses and request bodies on Quarkus 4 REST, a mapper registry, every mapper field a bean; it brings `telescope-quarkus-deployment` | [guide](quarkus/README.md)             |
 | `telescope-jackson`             | JSON read straight into a type, and mappers as Jackson 3 converters                                                                           | [guide](jackson/README.md)             |
 | `telescope-jpa`                 | lazy collections, proxies and merge by `@Id` on JPA entities; both starters bring it                                                          | [guide](jpa/README.md)                 |
@@ -701,7 +692,7 @@ pass with `Telescope.all(over(...))`, and paths also go through `Optional`, `Map
 
 | Layer                     | Guide                                                                  | Covers                                                                        |
 | ------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| REST endpoint and service | [spring-boot-starter/README.md](spring-boot-starter/README.md)         | mapped responses and request bodies, springdoc, the registry and beans        |
+| REST endpoint and service | [spring-boot-starter/README.md](spring-boot-starter/README.md)         | the mapper beans, the registry, the answers to refusals                       |
 |                           | [quarkus/README.md](quarkus/README.md)                                 | mapped responses and request bodies, SmallRye OpenAPI, the registry and beans |
 |                           | [jackson/README.md](jackson/README.md)                                 | JSON straight into a type, `@FromJson`, mappers as Jackson converters         |
 | Inside the service        | [docs/type-conversion.md](docs/type-conversion.md)                     | mappers, rows and structural conversion                                       |

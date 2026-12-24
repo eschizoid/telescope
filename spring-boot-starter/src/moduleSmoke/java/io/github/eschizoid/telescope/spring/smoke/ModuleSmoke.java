@@ -1,23 +1,19 @@
 package io.github.eschizoid.telescope.spring.smoke;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
-import io.github.eschizoid.telescope.spring.web.TelescopePostMapping;
-import io.github.eschizoid.telescope.spring.web.TelescopeRequestBody;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import java.util.ArrayList;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.annotation.ImportCandidates;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.support.AnnotationConfigWebApplicationContext;
@@ -26,9 +22,9 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 /**
  * Starts the auto-configurations the starter's jar lists in its {@code AutoConfiguration.imports},
  * read the way Spring Boot reads them, in a servlet web context with every jar on the module path.
- * It serves mapped requests and exits non-zero unless each response carries the mapped type. With
- * {@code full}, Spring Data and springdoc are on the path too, so the {@code Page} shape and the
- * springdoc configuration load.
+ * A handler maps its answer through an injected mapper, another has a value refused, and the run
+ * exits non-zero unless the first answers the mapped type and the second the starter's 422. With
+ * {@code full}, telescope-jackson is on the path too, and its module must be installed.
  */
 public final class ModuleSmoke {
 
@@ -38,31 +34,33 @@ public final class ModuleSmoke {
 
   public record AccountView(String id, String name) {}
 
-  public record SignupRequest(String id, String displayName) {}
-
-  public record Signup(String id, String name) {}
-
   @Configuration(proxyBeanMethods = false)
   @EnableWebMvc
   public static class Mvc {
 
     @Bean
-    public Mapper<SignupRequest, Signup> signups() {
-      return Telescope.mapper(SignupRequest.class, Signup.class, to(SignupRequest::displayName, Signup::name));
+    public ForwardMapper<Account, AccountView> accountView() {
+      return Telescope.mapperForward(Account.class, AccountView.class);
     }
   }
 
   @RestController
   public static class AccountController {
 
-    @TelescopeGetMapping(value = "/accounts/{id}", to = AccountView.class)
-    public Account account(@PathVariable("id") final String id) {
-      return new Account(id, "Ada", "secret-hash");
+    private final ForwardMapper<Account, AccountView> view;
+
+    public AccountController(final ForwardMapper<Account, AccountView> view) {
+      this.view = view;
     }
 
-    @TelescopePostMapping(value = "/signups", to = AccountView.class)
-    public Signup signup(@TelescopeRequestBody(from = SignupRequest.class) final Signup signup) {
-      return signup;
+    @GetMapping("/accounts/{id}")
+    public AccountView account(@PathVariable("id") final String id) {
+      return view.forward(new Account(id, "Ada", "secret-hash"));
+    }
+
+    @GetMapping("/refused")
+    public AccountView refused() {
+      throw new RefusedValueException("sku", "no product with SKU MUG-9");
     }
   }
 
@@ -86,25 +84,15 @@ public final class ModuleSmoke {
       context.setServletContext(new MockServletContext());
       for (final var name : listed) context.register(Class.forName(name));
       context.register(Mvc.class, AccountController.class);
-      if (full) context.register(Class.forName(ModuleSmoke.class.getPackageName() + ".PageController"));
       context.refresh();
       final var mvc = MockMvcBuilders.webAppContextSetup(context).build();
 
-      expect(mvc, "/accounts/7", "{\"id\":\"7\",\"name\":\"Ada\"}");
-      final var signup = mvc
-        .perform(
-          post("/signups").contentType(MediaType.APPLICATION_JSON).content("{\"id\":\"9\",\"displayName\":\"Bea\"}")
-        )
-        .andReturn()
-        .getResponse()
-        .getContentAsString();
-      if (!signup.equals("{\"id\":\"9\",\"name\":\"Bea\"}")) throw new AssertionError(
-        "/signups: unexpected body " + signup
+      final var account = body(mvc, "/accounts/7", 200);
+      if (!account.equals("{\"id\":\"7\",\"name\":\"Ada\"}")) throw new AssertionError(
+        "/accounts/7: unexpected body " + account
       );
-      if (full) {
-        expect(mvc, "/accounts", "\"content\":[{\"id\":\"1\",\"name\":\"Ada\"},{\"id\":\"2\",\"name\":\"Bea\"}]");
-        SpringdocCheck.run(context);
-      }
+      final var refused = body(mvc, "/refused", 422);
+      if (!refused.contains("\"field\":\"sku\"")) throw new AssertionError("/refused: unexpected body " + refused);
       // The full run puts telescope-jackson on the path, and the starter's configuration installs
       // its module; the bare run leaves it off, and the configuration steps aside.
       if (context.containsBean("telescopeModule") != full) throw new AssertionError(
@@ -114,10 +102,11 @@ public final class ModuleSmoke {
     }
   }
 
-  private static void expect(final MockMvc mvc, final String path, final String expected) throws Exception {
-    final var body = mvc.perform(get(path)).andReturn().getResponse().getContentAsString();
-    if (!body.contains(expected) || body.contains("passwordHash")) {
-      throw new AssertionError(path + ": unexpected body " + body);
-    }
+  private static String body(final MockMvc mvc, final String path, final int status) throws Exception {
+    final var response = mvc.perform(get(path)).andReturn().getResponse();
+    if (response.getStatus() != status) throw new AssertionError(
+      path + ": expected " + status + ", answered " + response.getStatus() + " " + response.getContentAsString()
+    );
+    return response.getContentAsString();
   }
 }
