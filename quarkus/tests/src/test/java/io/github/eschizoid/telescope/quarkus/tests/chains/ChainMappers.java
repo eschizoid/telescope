@@ -15,7 +15,7 @@ public interface ChainMappers {
 
   /** The providers the processor generates for these chains, which an application registers. */
   String[] PROVIDERS = {
-    "io.github.eschizoid.telescope.quarkus.tests.chains.BoxToCrateChainProvider",
-    "io.github.eschizoid.telescope.quarkus.tests.chains.BoxToLabelChainProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.chains.ChainMappers_CRATEProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.chains.ChainMappers_LABELProvider",
   };
 }

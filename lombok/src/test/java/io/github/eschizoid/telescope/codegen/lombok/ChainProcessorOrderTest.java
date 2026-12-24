@@ -81,7 +81,7 @@ class ChainProcessorOrderTest {
   void everyChainIsGenerated(final boolean lombokFirst, @TempDir final Path dir) throws IOException {
     final var generated = compile(dir, SHOP, null, lombokFirst);
     assertEquals(
-      List.of("shop/CartItemToItemChain.java", "shop/CheckoutToOrderChain.java", "shop/OrderToReceiptChain.java"),
+      List.of("shop/OrderMappers_ITEM.java", "shop/OrderMappers_ORDER.java", "shop/OrderMappers_RECEIPT.java"),
       bridges(generated)
     );
   }
@@ -124,7 +124,7 @@ class ChainProcessorOrderTest {
       null,
       lombokFirst
     );
-    assertEquals(List.of("shop/OrderToOrderViewChain.java", "shop/StatusToStatusViewChain.java"), bridges(generated));
+    assertEquals(List.of("shop/OrderMappers_STATUS.java", "shop/OrderMappers_VIEW.java"), bridges(generated));
   }
 
   @ParameterizedTest(name = "Lombok first: {0}")
@@ -158,12 +158,14 @@ class ChainProcessorOrderTest {
     assertEquals(List.of(), bridges(generated));
   }
 
-  /** The bridges under {@code generated}, as paths relative to it, in order. */
+  /**
+   * The classes generated for chains under {@code generated}, as paths relative to it, in order.
+   */
   private static List<String> bridges(final Path generated) throws IOException {
     try (Stream<Path> files = Files.walk(generated)) {
       return new ArrayList<>(
         files
-          .filter(file -> file.getFileName().toString().endsWith("Chain.java"))
+          .filter(file -> file.getFileName().toString().matches("[A-Za-z0-9]+_[A-Z0-9_]+\\.java"))
           .map(file -> generated.relativize(file).toString().replace(File.separatorChar, '/'))
           .collect(TreeSet::new, TreeSet::add, TreeSet::addAll)
       );
