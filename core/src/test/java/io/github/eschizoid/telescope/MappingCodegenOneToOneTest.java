@@ -25,10 +25,11 @@ import org.junit.jupiter.api.Test;
  * </ol>
  *
  * <p>The shapes must produce identical behavior at the {@code Telescope<S, A>} value level — the
- * codegen-emitted navigator routes through the same {@code Telescope.lens(Accessor, BiFunction)}
- * overload as the runtime path, so {@code firstHopName} recovery and the intermediate-allocation
- * engine's behavior are guaranteed to match. These tests pin the guarantee end-to-end against the
- * actual on-disk generated navigator classes ({@link PersonTelescope}, {@link AddressTelescope}).
+ * codegen-emitted navigator composes {@code Telescope.generatedField(...)}, which records the same
+ * first step and fusion identity as the runtime path, so {@code firstHopName} recovery and the
+ * intermediate-allocation engine's behavior are guaranteed to match. These tests pin the guarantee
+ * end-to-end against the actual on-disk generated navigator classes ({@link PersonTelescope},
+ * {@link AddressTelescope}).
  *
  * <p>The two top-level {@code @Focus} fixtures used here, {@link Person} and {@link Address}, are
  * sibling files in this test package so the codegen processor emits real navigator classes at

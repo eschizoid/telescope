@@ -1937,7 +1937,7 @@ public final class PairingMessages {
       target +
       ", which is not a " +
       target +
-      ". A lens or iso started at another class must return the instance it is given, or another " +
+      ". A setter or conversion on a path started at another class must return the instance it is given, or another " +
       target +
       "."
     );
@@ -2096,7 +2096,7 @@ public final class PairingMessages {
       source +
       ", which is not a " +
       source +
-      ". A lens or iso started at another class must return the instance it is given, or another " +
+      ". A setter or conversion on a path started at another class must return the instance it is given, or another " +
       source +
       "."
     );

@@ -66,7 +66,7 @@ class BeanFocusProcessorTest {
       assertTrue(generated.contains("public static BuilderPojoTelescope<BuilderPojo> of()"), generated);
       assertTrue(generated.contains("public Telescope<R, String> id()"), generated);
       assertTrue(
-        generated.contains("Telescope.componentLens(BuilderPojo.class, \"id\", BuilderPojo::getId,"),
+        generated.contains("Telescope.generatedField(BuilderPojo.class, \"id\", BuilderPojo::getId,"),
         generated
       );
       assertTrue(generated.contains("BuilderPojo.builder()"), generated);
@@ -429,10 +429,11 @@ class BeanFocusProcessorTest {
       assertTrue(holder.contains("public static final Telescope<Person, String> name"), holder);
       assertTrue(holder.contains("public static final Telescope<Person, Integer> age"), holder);
 
-      // Each constant uses Telescope.lens(...) with the same no-arg-ctor + setX rebuild expression
+      // Each constant uses Telescope.generatedField(...) with the same no-arg-ctor + setX rebuild
+      // expression
       // the navigator would emit.
-      assertTrue(holder.contains("Telescope.lens(Person::getName,"), holder);
-      assertTrue(holder.contains("Telescope.lens(Person::getAge,"), holder);
+      assertTrue(holder.contains("Telescope.generatedField(Person.class, \"name\", Person::getName,"), holder);
+      assertTrue(holder.contains("Telescope.generatedField(Person.class, \"age\", Person::getAge,"), holder);
       assertTrue(holder.contains("new Person()"), holder);
       assertTrue(holder.contains("c.setName("), holder);
       assertTrue(holder.contains("c.setAge("), holder);
@@ -559,7 +560,7 @@ class BeanFocusProcessorTest {
       // Sub-bean property is just a typed lens to the sub-value; no composition with the
       // sub-bean's own holder (consumers compose via .then(...) themselves).
       assertTrue(holder.contains("public static final Telescope<UserA, demo.AddressB> address"), holder);
-      assertTrue(holder.contains("Telescope.lens(UserA::getAddress,"), holder);
+      assertTrue(holder.contains("Telescope.generatedField(UserA.class, \"address\", UserA::getAddress,"), holder);
     }
 
     @Test

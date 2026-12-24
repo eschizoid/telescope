@@ -51,10 +51,9 @@ import java.lang.annotation.Target;
  *
  * // Generated alongside (UserEntityBridge.java):
  * // public final class UserEntityBridge {
- * //   public static final Telescope<UserEntity, UserDto> BRIDGE =
- * //     Telescope.iso(
- * //       s -> new UserDto(s.id(), s.email()),
- * //       t -> new UserEntity(t.id(), t.email()));   // strategy auto-detected per side
+ * //   public static final Telescope<UserEntity, UserDto> BRIDGE = Telescope.bridge(BRIDGE_FN);
+ * //   // BRIDGE_FN's forward is new UserDto(s.id(), s.email()), its backward
+ * //   // new UserEntity(t.id(), t.email()); the strategy is auto-detected per side
  * // }
  *
  * UserDto dto = UserEntityBridge.BRIDGE.read(entity);

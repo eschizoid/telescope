@@ -6,17 +6,18 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Marks a JavaBeans-style POJO for reflection-free lens codegen — the bean analog of {@link Focus}
+ * Marks a JavaBeans-style POJO for reflection-free path codegen — the bean analog of {@link Focus}
  * (which targets records). For each readable property the {@code telescope-codegen} processor emits
  * a {@code public static final Telescope<Pojo, PropType>} constant on a generated {@code
- * <Pojo>Focus} class, built from {@code Telescope.lens(getter, rebuild)} using only public members.
+ * <Pojo>FieldOptics} class, a step built from the property's getter and a rebuild that uses only
+ * public members.
  *
  * <p>This is the fast path for {@link io.github.eschizoid.telescope.Telescope#ofBean(Class)}: where
  * {@code ofBean} navigates a POJO reflectively (rebuilding the whole bean and re-reading every
  * getter at each level), the generated constants are reflection-free and compose at roughly the
  * speed of a hand-written copy.
  *
- * <p>The lens setter rebuilds the POJO with one property changed via a strategy auto-detected at
+ * <p>The step's setter rebuilds the POJO with one property changed via a strategy auto-detected at
  * compile time, the first the POJO offers of: a static {@code builder()}, a public constructor
  * whose parameters are named after every property, or a no-arg constructor plus {@code setX}
  * setters. Runtime {@code ofBean} takes the same order, though it can match a constructor's
@@ -31,13 +32,13 @@ import java.lang.annotation.Target;
  * }
  *
  * // Generated alongside:
- * // public final class UserFocus {
- * //   public static final Telescope<User, String> name  = Telescope.lens(User::getName, ...);
- * //   public static final Telescope<User, String> email = Telescope.lens(User::getEmail, ...);
+ * // public final class UserFieldOptics {
+ * //   public static final Telescope<User, String> name  = ... User::getName ...;
+ * //   public static final Telescope<User, String> email = ... User::getEmail ...;
  * // }
  *
  * // Usage — no reflection:
- * UserFocus.email.update(user, String::toLowerCase);   // new User
+ * UserFieldOptics.email.update(user, String::toLowerCase);   // new User
  * }</pre>
  */
 @Retention(RetentionPolicy.SOURCE)

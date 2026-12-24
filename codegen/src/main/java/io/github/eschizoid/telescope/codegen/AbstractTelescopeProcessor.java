@@ -1831,11 +1831,12 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
 
   /**
    * Emit one {@code public static final Telescope<Owner, FieldType> name =
-   * Telescope.lens(lensArgs);} metadata constant. Shared by the {@code @Focus} record holder
-   * ({@link FocusProcessor}) and the bean holder ({@link #emitBeanMetadataHolder}) — only the
-   * {@code lensArgs} (canonical-ctor rebuild vs setter/builder rebuild) and the field-name source
-   * differ; the constant's shape is identical. The constant carries {@link #RAW_TYPES_SUPPRESSION}
-   * when it names the owner or a class in {@code fieldMirror} raw.
+   * Telescope.generatedField(Owner.class, "name", lensArgs);} metadata constant, the same step a
+   * navigator composes for the property, fusion identity included. Shared by the {@code @Focus}
+   * record holder ({@link FocusProcessor}) and the bean holder ({@link #emitBeanMetadataHolder}) —
+   * only the {@code lensArgs} (canonical-ctor rebuild vs setter/builder rebuild) and the field-name
+   * source differ; the constant's shape is identical. The constant carries {@link
+   * #RAW_TYPES_SUPPRESSION} when it names the owner or a class in {@code fieldMirror} raw.
    */
   protected void emitFieldConstant(
     final PrintWriter out,
@@ -1853,7 +1854,11 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
         fieldType +
         "> " +
         fieldName +
-        " = Telescope.lens(" +
+        " = Telescope.generatedField(" +
+        owner.ref() +
+        ".class, \"" +
+        fieldName +
+        "\", " +
         lensArgs +
         ");"
     );
@@ -1866,7 +1871,7 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * record and bean holders; each supplies its field names in declaration order.
    */
   protected void emitConstantsMap(final PrintWriter out, final List<String> fieldNames) {
-    out.println("  /** Name -> lens map for the runtime probe to skip the field scan. */");
+    out.println("  /** Name -> path map for the runtime probe to skip the field scan. */");
     out.println("  public static Map<String, Telescope<?, ?>> constants() {");
     if (fieldNames.isEmpty()) {
       out.println("    return Map.of();");
@@ -2161,10 +2166,10 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * returning method; scalar → terminal {@code Telescope<R, T>} method.
    *
    * <p>Shared by both record and bean flavors. The caller supplies the lens-construction expression
-   * that goes inside {@code Telescope.componentLens(...)} — {@code "Record::comp, (r, v) -> ..."}
+   * that goes inside {@code Telescope.generatedField(...)} — {@code "Record::comp, (r, v) -> ..."}
    * for records, or {@code "Pojo::getX, beanRebuild..."} for beans — so the rest of the emission is
    * identical. The navigated class and the component name go in as literals ahead of it, so {@code
-   * componentLens} records the fusion identity a hand-written {@code field(...)} records without
+   * generatedField} records the fusion identity a hand-written {@code field(...)} records without
    * loading a class by name, and {@code Telescope.all} fuses navigator paths like hand-written
    * ones.
    *
@@ -2222,7 +2227,7 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
         enclosingSimpleName +
         ", " +
         componentTypeStr +
-        "> LENS = Telescope.componentLens(" +
+        "> LENS = Telescope.generatedField(" +
         enclosingSimpleName +
         ".class, \"" +
         componentName +

@@ -57,7 +57,8 @@ import java.lang.annotation.Target;
  * final var moved = UserPath.start().address().city().set(alice, "LA");
  * }</pre>
  *
- * @see io.github.eschizoid.telescope.Telescope#lens(java.util.function.Function,
+ * @see
+ *     io.github.eschizoid.telescope.Telescope#field(io.github.eschizoid.telescope.Telescope.Accessor,
  *     java.util.function.BiFunction)
  */
 @Retention(RetentionPolicy.SOURCE)

@@ -101,7 +101,7 @@ class OpticReportTest {
     @DisplayName("toString names the empty-optic case rather than rendering blank sections")
     void emptyRender() {
       // Neutral label — the report serves navigation and mapping, so it is not "(no mapping)".
-      assertEquals("(empty optic)", report.toString());
+      assertEquals("(empty path)", report.toString());
     }
   }
 

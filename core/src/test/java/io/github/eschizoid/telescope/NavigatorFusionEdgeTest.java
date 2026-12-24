@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 /**
  * The shapes around navigator fusion where fusion must decline, keep edit order, or route through a
  * particular rebuild: strict prefixes, equal paths, {@code then} joins, set containers that
- * collapse, filters, constructor and builder beans, and the {@code componentLens} seam itself.
+ * collapse, filters, constructor and builder beans, and the {@code generatedField} seam itself.
  * Every case compares the fused result with the sequential fold.
  */
 class NavigatorFusionEdgeTest {
@@ -153,10 +153,13 @@ class NavigatorFusionEdgeTest {
   }
 
   @Test
-  @DisplayName("then with a side that records no hops records it as an opaque segment and leaves the path unfused")
+  @DisplayName(
+    "then with a side whose step is a hand-written getter and setter ends opaque and leaves the path unfused"
+  )
   void thenWithAnUndescribedSideStaysUnfused() {
-    final var custom = Telescope.lens(FusionMember::name, (final FusionMember m, final String n) ->
-      new FusionMember(n.toUpperCase(), m.email(), m.age())
+    final var custom = Telescope.of(FusionMember.class).field(
+      FusionMember::name,
+      (final FusionMember m, final String n) -> new FusionMember(n.toUpperCase(), m.email(), m.age())
     );
     assertEndsOpaque(Telescope.of(FusionCrew.class).field(FusionCrew::captain).then(custom));
     assertEndsOpaque(FusionCrewTelescope.of().captain().get().then(custom));
@@ -210,9 +213,9 @@ class NavigatorFusionEdgeTest {
   }
 
   @Test
-  @DisplayName("componentLens names a getter inherited from a superclass by the class it navigates")
-  void componentLensOwnerIsTheReceiver() {
-    final var seam = Telescope.componentLens(
+  @DisplayName("generatedField names a getter inherited from a superclass by the class it navigates")
+  void generatedFieldOwnerIsTheReceiver() {
+    final var seam = Telescope.generatedField(
       FusionInheritingBean.class,
       "note",
       FusionInheritingBean::getNote,
@@ -228,21 +231,24 @@ class NavigatorFusionEdgeTest {
   }
 
   @Test
-  @DisplayName("componentLens refuses a component name its getter does not read")
-  void componentLensRefusesAMismatchedComponent() {
+  @DisplayName("generatedField refuses a component name its getter does not read")
+  void generatedFieldRefusesAMismatchedComponent() {
     final var e = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.componentLens(FusionMember.class, "email", FusionMember::name, (final FusionMember m, final String n) ->
-        new FusionMember(n, m.email(), m.age())
+      Telescope.generatedField(
+        FusionMember.class,
+        "email",
+        FusionMember::name,
+        (final FusionMember m, final String n) -> new FusionMember(n, m.email(), m.age())
       )
     );
     assertTrue(e.getMessage().contains("reads 'name', not 'email'"), e.getMessage());
   }
 
   @Test
-  @DisplayName("componentLens refuses a getter declared outside the receiver's type hierarchy")
-  void componentLensRefusesAForeignGetter() {
+  @DisplayName("generatedField refuses a getter declared outside the receiver's type hierarchy")
+  void generatedFieldRefusesAForeignGetter() {
     final var e = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.componentLens(
+      Telescope.generatedField(
         FusionCrew.class,
         "name",
         (final FusionCrew c) -> c.label(),
@@ -251,7 +257,7 @@ class NavigatorFusionEdgeTest {
     );
     assertTrue(e.getMessage().contains("method reference"), e.getMessage());
     final var foreign = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.<FusionCrew, String>componentLens(
+      Telescope.<FusionCrew, String>generatedField(
         FusionCrew.class,
         "name",
         widen(FusionMember::name),
@@ -267,10 +273,10 @@ class NavigatorFusionEdgeTest {
   }
 
   @Test
-  @DisplayName("a record level whose edits all came from componentLens rebuilds through their setters in an image")
-  void componentLensLevelRebuildRoute() {
+  @DisplayName("a record level whose edits all came from generatedField rebuilds through their setters in an image")
+  void generatedFieldLevelRebuildRoute() {
     final var setterCalls = new AtomicInteger();
-    final var name = Telescope.componentLens(
+    final var name = Telescope.generatedField(
       FusionMember.class,
       "name",
       FusionMember::name,
@@ -279,7 +285,7 @@ class NavigatorFusionEdgeTest {
         return new FusionMember(v, m.email(), m.age());
       }
     );
-    final var email = Telescope.componentLens(
+    final var email = Telescope.generatedField(
       FusionMember.class,
       "email",
       FusionMember::email,
@@ -303,11 +309,11 @@ class NavigatorFusionEdgeTest {
 
   @Test
   @DisplayName(
-    "a componentLens setter that writes another component makes the fused result differ, as its contract warns"
+    "a generatedField setter that writes another component makes the fused result differ, as its contract warns"
   )
-  void componentLensWithAMultiComponentSetterMakesFusionDiverge() {
+  void generatedFieldWithAMultiComponentSetterMakesFusionDiverge() {
     final var lying = Telescope.of(FusionMember.class).then(
-      Telescope.componentLens(FusionMember.class, "name", FusionMember::name, (final FusionMember m, final String n) ->
+      Telescope.generatedField(FusionMember.class, "name", FusionMember::name, (final FusionMember m, final String n) ->
         new FusionMember(n, n + "@lie", m.age())
       )
     );

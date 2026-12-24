@@ -58,8 +58,9 @@ class SourcePathMessagesTest {
   @DisplayName("a write back that built another class than the source names the class it built")
   void sourcePathWroteOffSource() {
     assertEquals(
-      "Deep map Sub → Dto: to row's source path returned Base from a write on Sub, which is not a Sub. A lens" +
-        " or iso started at another class must return the instance it is given, or another Sub.",
+      "Deep map Sub → Dto: to row's source path returned Base from a write on Sub, which is not a Sub. A" +
+        " setter or conversion on a path started at another class must return the instance it is given, or" +
+        " another Sub.",
       PairingMessages.sourcePathWroteOffSource("Sub", "Dto", "to", "Base")
     );
   }

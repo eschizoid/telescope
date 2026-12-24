@@ -2014,7 +2014,8 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       var first = true;
       for (final var step : calls.subList(1, calls.size())) {
         final var stepName = ((MemberSelectTree) step.getMethodSelect()).getIdentifier().toString();
-        if ("filter".equals(stepName) || "observe".equals(stepName) || "as".equals(stepName)) continue;
+        if ("filter".equals(stepName) || "observe".equals(stepName)) continue;
+        if ("as".equals(stepName) && step.getArguments().size() == 1) continue;
         if (!ROOT_HOPS.contains(stepName) || step.getArguments().size() != 1) return false;
         final var hop = accessorProp(step.getArguments().getFirst());
         if (hop == null) return false;
@@ -2828,7 +2829,8 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       if (path == null || !path.startsAtClass()) return null;
       for (final var step : path.steps()) {
         final var name = step.name();
-        if ("filter".equals(name) || "observe".equals(name) || "as".equals(name)) continue;
+        if ("filter".equals(name) || "observe".equals(name)) continue;
+        if ("as".equals(name) && step.args().size() == 1) continue;
         if (!ROOT_HOPS.contains(name) || !step.readsOne()) return null;
         final var hop = hop(step);
         return hop == null ? null : hop.method();
@@ -3709,16 +3711,16 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     /**
      * Reports an inline target telescope that construction is certain to refuse, with the message
      * it refuses it with, and says nothing about any shape this does not model. The path is {@code
-     * Telescope.of(X.class)} or {@code Telescope.ofBean(X.class)} followed by navigation calls, or
-     * {@code Telescope.lens(getter, setter)} with a method-reference getter. Calls that keep the
-     * focus on the root value come first: {@code filter} and {@code observe}, which pass, and
-     * {@code as(Y.class)}, which is reported unless the target is {@code Y} or extends it. The
-     * first call after them decides the rest. An accessor hop must name a property of the target or
-     * of a type it extends, and {@code fieldByName} reads its property on whatever class it is
-     * given. The end of the chain, a write of the root value, and a lens root are reported only
-     * when the root's class is neither a supertype nor a subtype of the target: a path rooted at
-     * either may still write the target, which construction checks on each write. Any other call,
-     * such as {@code then}, ends the check without a report.
+     * Telescope.of(X.class)} or {@code Telescope.ofBean(X.class)} followed by navigation calls.
+     * Calls that keep the focus on the root value come first: {@code filter} and {@code observe},
+     * which pass, and {@code as(Y.class)}, which is reported unless the target is {@code Y} or
+     * extends it. The first call after them decides the rest. An accessor hop must name a property
+     * of the target or of a type it extends, and {@code fieldByName} reads its property on whatever
+     * class it is given. The end of the chain, a write of the root value, and a first step taking a
+     * getter and a setter, {@code field(getter, setter)}, or two conversions, {@code as(there,
+     * back)}, are reported only when the root's class is neither a supertype nor a subtype of the
+     * target: a path rooted at either may still write the target, which construction checks on each
+     * write. Any other call, such as {@code then}, ends the check without a report.
      */
     private void verifyTargetPath(
       final MethodInvocationTree row,
@@ -3730,12 +3732,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     ) {
       final var path = inlinePath(arg);
       if (path == null) return;
-      final var rootArgs = path.factoryArgs();
-      if ("lens".equals(path.factory())) {
-        final var getter = rootArgs.isEmpty() ? null : accessorProp(rootArgs.getFirst());
-        if (getter != null) verifyRootRelated(row, rowName, getter.owner().asType(), tgtType, srcSimple, tgtSimple);
-        return;
-      }
       if (!path.startsAtClass()) return;
       final var focus = path.root();
       for (final var step : path.steps()) {
@@ -3756,6 +3752,8 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
         }
         if (ROOT_HOPS.contains(name) && step.readsOne()) {
           verifyWrittenOnTarget(row, rowName, hop(step), tgtType, srcSimple, tgtSimple);
+        } else if (writtenStep(step)) {
+          verifyRootRelated(row, rowName, focus, tgtType, srcSimple, tgtSimple);
         }
         return;
       }
@@ -3802,17 +3800,11 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
 
     /**
      * An inline telescope path read the way construction reads it: the {@code Telescope} factory it
-     * starts at; the factory's arguments; the class it starts at, which a class literal or a {@code
-     * path(...)} call's {@code Telescope<A, Z>} type names, or null; and each call after the
-     * factory, a {@code path(...)} call's accessors first, each read as the {@code field(...)} step
-     * it stands for.
+     * starts at; the class it starts at, which a class literal or a {@code path(...)} call's {@code
+     * Telescope<A, Z>} type names, or null; and each call after the factory, a {@code path(...)}
+     * call's accessors first, each read as the {@code field(...)} step it stands for.
      */
-    private record InlinePath(
-      String factory,
-      List<? extends ExpressionTree> factoryArgs,
-      TypeMirror root,
-      List<Step> steps
-    ) {
+    private record InlinePath(String factory, TypeMirror root, List<Step> steps) {
       /** Whether the path starts at a class, through {@code of}, {@code ofBean} or {@code path}. */
       boolean startsAtClass() {
         return "of".equals(factory) || "ofBean".equals(factory) || "path".equals(factory);
@@ -3867,7 +3859,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
         final var name = ((MemberSelectTree) call.getMethodSelect()).getIdentifier().toString();
         steps.add(new Step(name, call.getArguments()));
       }
-      return new InlinePath(factory, first.getArguments(), root, List.copyOf(steps));
+      return new InlinePath(factory, root, List.copyOf(steps));
     }
 
     /**
@@ -3887,7 +3879,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           steps.add(new Step(step.name(), step.call().getArguments()));
         }
       }
-      return new InlinePath("of", List.of(), chain.root().asType(), List.copyOf(steps));
+      return new InlinePath("of", chain.root().asType(), List.copyOf(steps));
     }
 
     /** The name of the method a call invokes, read from its resolved element. */
@@ -3898,18 +3890,18 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     /**
      * Reports an inline source telescope that construction is certain to refuse, with the message
      * it refuses it with, and says nothing about any shape this does not model. The path is {@code
-     * Telescope.of(X.class)} or {@code Telescope.ofBean(X.class)} followed by navigation calls, or
-     * {@code Telescope.lens(getter, setter)} with a method-reference getter. Calls that keep the
-     * focus on the root value come first: {@code filter} and {@code observe}, which pass, and
-     * {@code as(Y.class)}, which passes when the source is {@code Y} or extends it, is reported
-     * when no source can be an instance of {@code Y}, and otherwise ends the check, since such a
-     * path reads only a source of that class. The first call after them decides the rest. An
-     * accessor hop must name a property of the source, of a type it extends, or of an interface a
-     * source may implement, and {@code fieldByName} reads its property on whatever class it is
-     * given. The end of the chain, a read of the root value, and a lens root are reported only when
-     * no source can be an instance of the root's class: a path rooted at any other class may still
-     * read the source, which construction checks on each call. Any other call, such as {@code
-     * then}, ends the check without a report.
+     * Telescope.of(X.class)} or {@code Telescope.ofBean(X.class)} followed by navigation calls.
+     * Calls that keep the focus on the root value come first: {@code filter} and {@code observe},
+     * which pass, and {@code as(Y.class)}, which passes when the source is {@code Y} or extends it,
+     * is reported when no source can be an instance of {@code Y}, and otherwise ends the check,
+     * since such a path reads only a source of that class. The first call after them decides the
+     * rest. An accessor hop must name a property of the source, of a type it extends, or of an
+     * interface a source may implement, and {@code fieldByName} reads its property on whatever
+     * class it is given. The end of the chain, a read of the root value, and a first step taking a
+     * getter and a setter, {@code field(getter, setter)}, or two conversions, {@code as(there,
+     * back)}, are reported only when no source can be an instance of the root's class: a path
+     * rooted at any other class may still read the source, which construction checks on each call.
+     * Any other call, such as {@code then}, ends the check without a report.
      */
     private void verifySourcePath(
       final MethodInvocationTree row,
@@ -3921,26 +3913,13 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     ) {
       final var path = inlinePath(arg);
       if (path == null) return;
-      final var rootArgs = path.factoryArgs();
       final var srcErased = types.erasure(srcType);
-      if ("lens".equals(path.factory())) {
-        final var getter = accessorProp(rootArgs.getFirst());
-        if (getter != null) verifySourceRootRelated(
-          row,
-          rowName,
-          getter.owner().asType(),
-          srcType,
-          srcSimple,
-          tgtSimple
-        );
-        return;
-      }
       if (!path.startsAtClass()) return;
       for (final var step : path.steps()) {
         final var name = step.name();
         final var callArgs = step.args();
         if ("filter".equals(name) || "observe".equals(name)) continue;
-        if ("as".equals(name)) {
+        if ("as".equals(name) && callArgs.size() == 1) {
           final var narrowed = classLiteral(callArgs.getFirst());
           if (narrowed == null) return;
           final var narrowedErased = types.erasure(narrowed);
@@ -3961,9 +3940,21 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           srcSimple,
           tgtSimple
         );
+        else if (writtenStep(step)) verifySourceRootRelated(row, rowName, path.root(), srcType, srcSimple, tgtSimple);
         return;
       }
       verifySourceRootRelated(row, rowName, path.root(), srcType, srcSimple, tgtSimple);
+    }
+
+    /**
+     * Whether {@code step} is one whose functions the caller writes, {@code field(getter, setter)}
+     * or {@code as(there, back)}: construction records no property for it, so a path whose first
+     * step off the root it is gets checked by its root class alone.
+     */
+    private static boolean writtenStep(final Step step) {
+      return (
+        step.read() == null && step.args().size() == 2 && ("field".equals(step.name()) || "as".equals(step.name()))
+      );
     }
 
     /**

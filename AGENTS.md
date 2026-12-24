@@ -142,12 +142,16 @@ Six exported packages (`module-info.java`): the root, `annotations`, `conversion
 
 `Telescope.java` is the single point where the DSL is exposed. It wraps a `Traversal<S, A>` from the internal lattice
 **plus a `Function<S, S> chain`** (defaults to identity) that accumulates multi-edit work. The vocabulary below is the
-common core rather than the full surface — `iso`, `bridge`, `asList`/`asSet`/`asMap`/`asOptional`, `after`, `before`,
-`hop`, `explain`, `trace`, `asForwardMapper`, `mapperForward`, `fromMap` and `merge` also live there:
+common core rather than the full surface — `bridge`, `asList`/`asSet`/`asMap`/`asOptional`, `after`, `before`, `hop`,
+`explain`, `trace`, `asForwardMapper`, `mapperForward`, `fromMap` and `merge` also live there:
 
 - **Navigation (typed, compile-checked):** `of`, `ofBean`, `path(Accessor...)` (two to five accessors, shorthand for the
-  `of`/`ofBean` + `field` chain, rooted at the first accessor's use-site receiver), `iso`, `field(Accessor)`,
-  `each(Accessor)`, `eachValue(Accessor)`, `whenPresent(Accessor)`, `as`, `filter`, `then`.
+  `of`/`ofBean` + `field` chain, rooted at the first accessor's use-site receiver), `field(Accessor)`,
+  `field(getter, setter)`, `each(Accessor)`, `eachValue(Accessor)`, `whenPresent(Accessor)`, `as(Class)`,
+  `as(there, back)`, `filter`, `then`. The two steps taking functions the caller writes compose an `Iso` or a `Lens` and
+  record an opaque fusion hop, so `Telescope.all` applies an edit through them in sequence; on a root that has not moved
+  they are the whole optic, with no identity composed around it. No public name carries the lattice's vocabulary:
+  internal callers wrap an optic through the package-private `Telescope.wrap`.
 - **Navigation (runtime-checked, loudly named):** `fieldByName(String)`, `fieldByName(String, Class<B>)`, `each()`
   no-arg. Documented escape hatches; see Compile-safety scoring below.
 - **Read:** `read`, `find`, `toList`, `toListIndexed`, `count`, `exists`.
@@ -321,10 +325,10 @@ from "compile-checked" to "runtime-checked" is a regression.
 
 ### ✓ Fully compile-checked (default)
 
-- **Entry points**: `Telescope.of(Class)` / `ofBean(Class)`, `path(A::b, B::c, ...)`, `lens(getter, setter)`,
-  `iso(fwd, bwd)`, `mapper(A.class, B.class, rows...)`, `map(A.class).to(B.class)`.
+- **Entry points**: `Telescope.of(Class)` / `ofBean(Class)`, `path(A::b, B::c, ...)`,
+  `mapper(A.class, B.class, rows...)`, `map(A.class).to(B.class)`.
 - **Navigation**: `.field`, `.each`, `.eachValue`, `.whenPresent`, `.as(Class)`, `.filter`, `.then`, `.withIndex` — all
-  take `Accessor` method refs.
+  take `Accessor` method refs — and `.field(getter, setter)` and `.as(there, back)`, whose functions `javac` types.
 - **Typed-container navigation**: `.list` / `.setField` / `.mapField` / `.optional` return `ListTelescope` /
   `SetTelescope` / `MapTelescope` / `OptionalTelescope` whose typed terminal (`.each()` / `.values()` / `.present()`)
   descends without runtime container dispatch. `setField` / `mapField` carry the `Field` suffix so they do not collide
@@ -356,10 +360,13 @@ from "compile-checked" to "runtime-checked" is a regression.
   each value, the ones the runtime frames call, and the binder that wraps the generated object reading.
 - `mergeSourceMissing(Collection, Class, String)` and `mergeHasNoInverse()` — the failures a bridge generated from a
   `Telescope.merge` field throws for a missing source and for `backward`, in the runtime merge's words.
-- `componentLens(Class, String, getter, setter)` — the lens a navigator composes per component, carrying the fusion
-  identity `field(...)` records. The `String` names the component and is checked once against the getter, throwing
+- `generatedField(Class, String, getter, setter)` — the step to one property that generated code builds: a navigator
+  composes it per component and each constant of a `<X>FieldOptics` holder is one, carrying the fusion identity
+  `field(...)` records. The `String` names the component and is checked once against the getter, throwing
   `IllegalArgumentException` on a mismatch. The setter's promise to change only that component is not checked: a setter
   that writes more makes `Telescope.all` fuse to a different result than the sequential fold.
+- `bridge(BridgeFn)` — the path a generated bridge's `BRIDGE` constant holds, converting through the bridge's own
+  `BridgeFn` class; `read` and `set` on the constant call `forward` and `backward` directly.
 - `ContainerCopy.refuseUnwritable` and `refill`, which a generated `into` and `editPatchInto` call for each container
   property, each handed the owner, the property's `ContainerCopy.Links` (its adder, remover and element back-reference,
   null where nothing ties the elements), the source's container the value was converted from, and the
@@ -440,11 +447,12 @@ For each `@Focus` / `@BeanFocus` type, the processor emits a sibling `<X>Telesco
 
 - `static <X>Telescope<X> of()` factory + `Telescope<R, X> get()` extractor.
 - One method per component returning the composed `Telescope<R, Field>` via
-  `path.then(Telescope.componentLens(X.class, "field", getter, setter))`, with a `.hop(...)` appending an `OpticNode` so
-  `explain()` and `trace()` answer on generated navigators too. `componentLens` records the same fusion hop `field(...)`
-  does, so `Telescope.all` fuses navigator paths with each other and with hand-written ones. Inside a native image, a
-  record level whose every edit came from `componentLens` rebuilds through those generated setters rather than the
-  reflectively discovered canonical constructor, so a navigator-only model needs no reflection registration.
+  `path.then(Telescope.generatedField(X.class, "field", getter, setter))`, with a `.hop(...)` appending an `OpticNode`
+  so `explain()` and `trace()` answer on generated navigators too. `generatedField` records the same fusion hop
+  `field(...)` does, so `Telescope.all` fuses navigator paths with each other and with hand-written ones. Inside a
+  native image, a record level whose every edit came from `generatedField` rebuilds through those generated setters
+  rather than the reflectively discovered canonical constructor, so a navigator-only model needs no reflection
+  registration.
 - The full Telescope op-surface forwarded (`read`, `find`, `toList`, `set`, `update*`, `then`, …) so any hop can read /
   update without dropping back to `.get()`. Forwarders are emitted by
   `AbstractTelescopeProcessor#emitTelescopeForwarders`.
@@ -454,8 +462,9 @@ class with `.each()` / `.eachValue()` / `.whenPresent()`. If the element type is
 sub-element's `<Element>Telescope<R>` navigator so navigation continues fluently.
 
 (Distinct from the ADR-0006 sibling **`<X>FieldOptics`** metadata holder — the per-field
-`public static final Telescope<X, ...>` constants the runtime hybrid-dispatch probe reads. The navigator is what you
-call; the holder is what the runtime short-circuits through.)
+`public static final Telescope<X, ...>` constants the runtime hybrid-dispatch probe reads, each built by the same
+`generatedField` call as the navigator's step. The navigator is what you call; the holder is what the runtime
+short-circuits through.)
 
 ### Bridge hops (cross-paradigm conversion)
 

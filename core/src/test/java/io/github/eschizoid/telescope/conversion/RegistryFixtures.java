@@ -37,7 +37,7 @@ public final class RegistryFixtures {
    * {@code @Bridge} field with a renaming {@code to} row produces. Same-name {@code DeepMap} would
    * leave {@code beta} null, so routing through this bridge is observably different.
    */
-  public static final Object RENAMING_BRIDGE = Telescope.<BridgeSrc, BridgeTgt>iso(
+  public static final Object RENAMING_BRIDGE = Telescope.of(BridgeSrc.class).as(
     s -> new BridgeTgt(s.alpha()),
     t -> new BridgeSrc(t.beta())
   );

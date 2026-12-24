@@ -144,7 +144,10 @@ class SealedSourceRootTest {
         Telescope.mapperForward(
           SourceRootBase.class,
           SourceRootNoteDto.class,
-          to(Telescope.lens(SealedRoot::getLabel, (SealedRoot r, String v) -> r), SourceRootNoteDto::note)
+          to(
+            Telescope.ofBean(SealedRoot.class).field(SealedRoot::getLabel, (SealedRoot r, String v) -> r),
+            SourceRootNoteDto::note
+          )
         )
       )
     );

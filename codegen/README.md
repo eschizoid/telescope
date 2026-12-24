@@ -131,8 +131,8 @@ User shouted = UserTelescope.of().address().city().update(user, String::toUpperC
 List<String> names = CompanyTelescope.of().teams().each().users().each().name().toList(company);
 ```
 
-A navigator path takes part in multi-edit fusion like a hand-written path. Each component lens is built with
-`Telescope.componentLens`, which records the same hop that `field(...)` records. `Telescope.all` can therefore fold
+A navigator path takes part in multi-edit fusion like a hand-written path. Each property step is built with
+`Telescope.generatedField`, which records the same hop that `field(...)` records. `Telescope.all` can therefore fold
 these two edits into one pass over the shared `teams` prefix:
 
 ```java

@@ -68,9 +68,9 @@ class FocusProcessorTest {
       // get() exposes the current path as a Telescope.
       assertTrue(generated.contains("public Telescope<R, Person> get()"), generated);
 
-      // Scalar component: terminal Telescope<R, String> method built from Telescope.componentLens.
+      // Scalar component: terminal Telescope<R, String> method built from Telescope.generatedField.
       assertTrue(generated.contains("public Telescope<R, String> name()"), generated);
-      assertTrue(generated.contains("Telescope.componentLens(Person.class, \"name\", Person::name,"), generated);
+      assertTrue(generated.contains("Telescope.generatedField(Person.class, \"name\", Person::name,"), generated);
 
       // Sub-record component: returns the sub-record's Telescope<R>.
       assertTrue(generated.contains("public demo.AddressTelescope<R> address()"), generated);
@@ -475,10 +475,11 @@ class FocusProcessorTest {
       assertTrue(holder.contains("public static final Telescope<Person, String> name"), holder);
       assertTrue(holder.contains("public static final Telescope<Person, Integer> age"), holder);
 
-      // Each constant uses Telescope.lens(...) with the same canonical-setter expression the
+      // Each constant uses Telescope.generatedField(...) with the same canonical-setter expression
+      // the
       // navigator would emit.
-      assertTrue(holder.contains("Telescope.lens(Person::name,"), holder);
-      assertTrue(holder.contains("Telescope.lens(Person::age,"), holder);
+      assertTrue(holder.contains("Telescope.generatedField(Person.class, \"name\", Person::name,"), holder);
+      assertTrue(holder.contains("Telescope.generatedField(Person.class, \"age\", Person::age,"), holder);
 
       // Standard javadoc and Telescope import.
       assertTrue(holder.contains("import io.github.eschizoid.telescope.Telescope;"), holder);
@@ -543,7 +544,7 @@ class FocusProcessorTest {
       // Sub-record component is just a typed lens to the sub-value; no composition with the
       // sub-record's own holder (consumers compose via .then(...) themselves).
       assertTrue(holder.contains("public static final Telescope<User, demo.Address> address"), holder);
-      assertTrue(holder.contains("Telescope.lens(User::address,"), holder);
+      assertTrue(holder.contains("Telescope.generatedField(User.class, \"address\", User::address,"), holder);
     }
 
     @Test

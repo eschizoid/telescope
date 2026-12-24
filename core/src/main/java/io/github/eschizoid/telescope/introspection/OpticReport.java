@@ -115,7 +115,7 @@ public record OpticReport(List<OpticNode> nodes) {
 
   @Override
   public String toString() {
-    if (nodes.isEmpty()) return "(empty optic)";
+    if (nodes.isEmpty()) return "(empty path)";
     final var mapped = mapped();
     final var skipped = skipped();
     final var transformed = transformations();

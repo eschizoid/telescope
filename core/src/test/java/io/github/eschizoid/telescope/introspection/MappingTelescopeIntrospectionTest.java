@@ -40,11 +40,11 @@ class MappingTelescopeIntrospectionTest {
   }
 
   @Test
-  @DisplayName("an iso-backed telescope (empty trail) traces the executed output, not the input")
+  @DisplayName("a path of one conversion (empty trail) traces the executed output, not the input")
   void isoBackedTraceShowsExecutedOutput() {
-    final Telescope<String, Integer> iso = Telescope.iso(Integer::parseInt, Object::toString);
+    final Telescope<String, Integer> number = Telescope.of(String.class).as(Integer::parseInt, Object::toString);
     // Empty trail: trace must render the converted focus (42), not the raw input ("42" quoted).
-    assertEquals("42", iso.trace("42").toString());
+    assertEquals("42", number.trace("42").toString());
   }
 
   @Test

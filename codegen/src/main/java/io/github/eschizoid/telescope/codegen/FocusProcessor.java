@@ -23,8 +23,9 @@ import javax.lang.model.element.TypeElement;
  * }</pre>
  *
  * with end-to-end compile-time type checking, and the method bodies use {@link
- * io.github.eschizoid.telescope.Telescope#lens(java.util.function.Function,
- * java.util.function.BiFunction)} plus the no-arg {@code .each()} only — fully reflection-free.
+ * io.github.eschizoid.telescope.Telescope#generatedField(Class, String,
+ * io.github.eschizoid.telescope.Telescope.Accessor, java.util.function.BiFunction)} plus the no-arg
+ * {@code .each()} only — fully reflection-free.
  *
  * <p>Each scalar component emits a terminal {@code Telescope<R, T>} method; each sub-record
  * component emits a {@code <Sub>Telescope<R>}-returning method (the sub-record must also be

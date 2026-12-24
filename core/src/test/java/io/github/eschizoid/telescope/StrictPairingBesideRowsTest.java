@@ -98,7 +98,7 @@ class StrictPairingBesideRowsTest {
   @DisplayName("a target path whose first property is not known leaves the target's properties unrefused")
   void unknownTargetPathStart() {
     final Function<Tgt, String> getter = Tgt::c;
-    final var path = Telescope.lens(getter, (Tgt t, String v) -> new Tgt(t.a(), t.b(), v));
+    final var path = Telescope.of(Tgt.class).field(getter, (Tgt t, String v) -> new Tgt(t.a(), t.b(), v));
     final var mapper = Telescope.mapper(Src.class, Tgt.class, to(Src::x, path));
     assertEquals(new Tgt("a", null, "x"), mapper.forward(new Src("a", "x")));
   }
@@ -107,7 +107,7 @@ class StrictPairingBesideRowsTest {
   @DisplayName("a source path whose first property is not known leaves the source's properties unrefused")
   void unknownSourcePathStart() {
     final Function<Wide, String> getter = Wide::y;
-    final var path = Telescope.lens(getter, (Wide w, String v) -> new Wide(w.a(), w.x(), v));
+    final var path = Telescope.of(Wide.class).field(getter, (Wide w, String v) -> new Wide(w.a(), w.x(), v));
     final var mapper = Telescope.mapper(Wide.class, Narrow.class, to(path, Narrow::c));
     assertEquals(new Narrow("a", "y"), mapper.forward(new Wide("a", "x", "y")));
   }
