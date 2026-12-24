@@ -495,6 +495,27 @@ class MapChainProcessorTest {
   }
 
   @Test
+  @DisplayName("a pair names cannot fill on their own is offered the mappers that map it, and no mapper by name")
+  void noMapperByNameWhereNamesFillNothing() {
+    final var withoutEach = MAPPERS.replace("      .each(Order::getItems, ITEM)\n", "");
+    assertFalse(withoutEach.equals(MAPPERS), "the each is taken out");
+    final var refused = compile(withoutEach);
+    assertEquals(
+      List.of(
+        "OrderMappers.ORDER: Checkout.items maps CartItem to Item by name, and OrderMappers.ITEM maps them too, which" +
+          " this mapper does not name\n  Write each(Order::getItems, ITEM) to convert it through OrderMappers.ITEM"
+      ),
+      errors(refused)
+        .stream()
+        .map(e -> e.replace("\n    ", "\n  "))
+        .toList()
+    );
+    // What the refusal offers, written as offered, builds.
+    final var offered = compile(MAPPERS);
+    assertTrue(offered.success(), offered::errorMessages);
+  }
+
+  @Test
   @DisplayName("a chain reaching by name a pair another chain maps is refused, showing the word that names it")
   void otherMapperIsRefused() {
     final var compiled = compileNested("  Mapper<Src, T> PLAIN = map(Src.class).to(T.class);\n");
@@ -1053,9 +1074,7 @@ class MapChainProcessorTest {
       List.of(
         "OrderMappers.VIEW: Order.status maps Status to StatusView by name, and OrderMappers.STATUS maps them too," +
           " which this mapper does not name\n  Write set(OrderView::status).from(Order::status, STATUS) to convert it" +
-          " through OrderMappers.STATUS" +
-          "\n  To map it by name here, declare Mapper<Status, StatusView> STATUS_VIEW = map(Status.class).to(StatusView.class)" +
-          "\n  and name it in set(OrderView::status).from(Order::status, STATUS_VIEW)"
+          " through OrderMappers.STATUS"
       ),
       errors(compiled)
         .stream()
