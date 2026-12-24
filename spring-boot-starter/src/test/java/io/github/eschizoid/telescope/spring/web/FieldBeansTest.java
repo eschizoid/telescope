@@ -546,6 +546,29 @@ class FieldBeansTest {
     });
   }
 
+  /** Every {@code ForwardMapper} bean, taken the way the starter guide's publisher takes them. */
+  public static final class AllForward {
+
+    final List<ForwardMapper<?, ?>> all;
+
+    public AllForward(final List<ForwardMapper<?, ?>> all) {
+      this.all = all;
+    }
+  }
+
+  @Test
+  @DisplayName("a List<ForwardMapper<?, ?>> injection point receives the field beans of that type")
+  void fieldBeansJoinAListOfTheirType() {
+    runner("catalog:Catalog", "labels:Labels")
+      .withBean(AllForward.class)
+      .run(context -> {
+        assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
+        final var all = context.getBean(AllForward.class).all;
+        assertTrue(all.contains(field("Notes", "NOTE")), all::toString);
+        assertTrue(all.contains(field("pd.Ms", "PLAIN")), all::toString);
+      });
+  }
+
   @Test
   @DisplayName("a private field has no bean")
   void privateFieldHasNoBean() {
