@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -120,6 +121,31 @@ class MapChainTest {
     final var tagged = new Tagged();
     tagged.setTags(List.of(tag));
     assertEquals("fragile", TagMappers.TAGGED.forward(tagged).getTags().getFirst().getCode());
+  }
+
+  @Test
+  @DisplayName("an order's status becomes what its customer sees: archived and deleted orders are closed")
+  void statusIsShownToTheCustomer() {
+    final var shown = new ArrayList<StatusView>();
+    for (final var status : Status.values()) {
+      shown.add(OrderMappers.VIEW.forward(Order.builder().number("A-1").status(status).build()).status());
+    }
+    assertEquals(List.of(StatusView.NEW, StatusView.PAID, StatusView.CLOSED, StatusView.CLOSED), shown);
+    assertEquals(new OrderView("A-1", null), OrderMappers.VIEW.forward(Order.builder().number("A-1").build()));
+    assertNull(OrderMappers.STATUS.forward(null));
+    for (final var mapper : List.of(OrderMappers.STATUS, OrderMappers.VIEW)) {
+      assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
+    }
+  }
+
+  @Test
+  @DisplayName("a checkout places a new order")
+  void checkoutPlacesNewOrder() {
+    final var mapper = OrderMappers.ORDER.with(new Catalog(), new Pricing(), Clock.fixed(NOW, ZoneOffset.UTC));
+    final var order = mapper.forward(
+      new Checkout("A-1", new Customer("Ada", "a@x"), List.of(), new PayPal("a@x"), Delivery.STANDARD)
+    );
+    assertEquals(Status.NEW, order.getStatus());
   }
 
   @Test

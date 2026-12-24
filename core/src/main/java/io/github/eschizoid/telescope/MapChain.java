@@ -15,6 +15,7 @@ import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.io.Serializable;
+import java.lang.reflect.Array;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -35,6 +36,18 @@ import java.util.Objects;
  * that gives null gives null. {@code set(target).using(...)} fills it from a method of a bean,
  * taking the source or nothing, bound as a service is. {@code each(target, mapper)} converts each
  * element of a target collection from the source collection of its name through {@code mapper}.
+ *
+ * <p>Between two enums, constants of one name map themselves, and {@code set(TARGET).from(SOURCE,
+ * ...)} sends each source constant it lists to that target constant instead:
+ *
+ * <pre>{@code
+ * ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+ *     .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
+ * }</pre>
+ *
+ * <p>Every source constant must go somewhere, and a source constant named twice is refused; null
+ * gives null. Another chain converts through such a mapper only where it names it, with {@code
+ * from(step, STATUS)} or {@code each(target, STATUS)}.
  *
  * <p>A target property nothing fills, at any depth, is refused, and so are two words filling one
  * property, an {@code each} whose collections the mapper does not convert, and a lambda given to
@@ -204,9 +217,44 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
     }
   }
 
+  /**
+   * A target constant a {@code set} names, as {@code set(StatusView.CLOSED)}, waiting for the
+   * source constants it stands for. It is no mapper: a {@code set} without {@code from} does not
+   * compile where a mapper is expected.
+   *
+   * @param <A> the source
+   * @param <B> the target
+   */
+  public static final class ConstantSetting<A, B> {
+
+    private final MapChain<A, B> chain;
+    private final B constant;
+
+    ConstantSetting(final MapChain<A, B> chain, final B constant) {
+      this.chain = chain;
+      this.constant = constant;
+    }
+
+    /**
+     * Sends each source constant given to the target constant the {@code set} names, in place of
+     * the target constant of its own name.
+     *
+     * @param first a source constant
+     * @param more the other source constants
+     * @return the chain
+     */
+    @SafeVarargs
+    public final MapChain<A, B> from(final A first, final A... more) {
+      final var sources = new ArrayList<Object>(1 + more.length);
+      sources.add(Objects.requireNonNull(first, "first"));
+      for (final var each : more) sources.add(Objects.requireNonNull(each, "more"));
+      return chain.and(new Word.Constants(constant, List.copyOf(sources)));
+    }
+  }
+
   /** One word of a chain after {@code to}. */
   private sealed interface Word {
-    /** The target property the word fills. */
+    /** The target property the word fills, or null for a constant. */
     Accessor<?, ?> target();
 
     /** {@code set(target).from(steps...)}. */
@@ -222,6 +270,14 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
 
     /** {@code set(target).from(step, mapper)}. */
     record Through(Accessor<?, ?> target, Accessor<?, ?> step, ForwardMapper<?, ?> mapper) implements Word {}
+
+    /** {@code set(constant).from(sources...)}, which names constants rather than a property. */
+    record Constants(Object constant, List<Object> sources) implements Word {
+      @Override
+      public Accessor<?, ?> target() {
+        return null;
+      }
+    }
   }
 
   /** Holds the chain a constructor makes, for the supplier handed to the superclass first. */
@@ -269,6 +325,19 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
    */
   public <X> Setting<A, B, X> set(final Accessor<B, X> target) {
     return new Setting<>(this, Objects.requireNonNull(target, "target"));
+  }
+
+  /**
+   * Names the target constant {@code constant} the source constants {@code from} then gives become,
+   * on a chain mapping one enum into another, as {@code
+   * set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)}. Every other source constant
+   * becomes the target constant of its own name.
+   *
+   * @param constant the target constant
+   * @return what waits for the source constants
+   */
+  public ConstantSetting<A, B> set(final B constant) {
+    return new ConstantSetting<>(this, Objects.requireNonNull(constant, "constant"));
   }
 
   /**
@@ -344,6 +413,7 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
       case Word.Using __ -> "Using";
       case Word.EachOf __ -> "Each";
       case Word.Through __ -> "From";
+      case Word.Constants __ -> "Constant";
     };
   }
 
@@ -365,8 +435,17 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
         case Word.Using __ -> "";
         case Word.EachOf __ -> property(word.target(), target);
         case Word.Through through -> LambdaIntrospection.methodNameOf(through.step());
+        case Word.Constants constants -> {
+          final var sources = new ArrayList<String>(constants.sources().size());
+          for (final var each : constants.sources()) sources.add(constantName(each));
+          yield String.join(",", sources);
+        }
       };
-      named.add(read + ">" + LambdaIntrospection.methodNameOf(word.target()));
+      final var written =
+        word instanceof Word.Constants constants
+          ? constantName(constants.constant())
+          : LambdaIntrospection.methodNameOf(word.target());
+      named.add(read + ">" + written);
     }
     return named;
   }
@@ -376,10 +455,16 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
 
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private ForwardMapper<A, B> build(final String field, final String name) {
+    if (target.isEnum() || words.stream().anyMatch(Word.Constants.class::isInstance)) {
+      final var constants = constants(name);
+      if (constants != null) return constants(field, name, constants);
+    }
     final var rows = new ArrayList<MapStep>(words.size());
     final var keyed = new ArrayList<PairWalk.KeyedRow<Type>>(words.size());
     final var filled = new ArrayList<String>(words.size());
     for (final var word : words) {
+      // A constant word on a chain whose sides are not both enums was refused by constants(...).
+      if (word instanceof Word.Constants) continue;
       refuseLambda(name, word);
       final var written = property(word.target(), target);
       filled.add(written);
@@ -419,6 +504,8 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
           rows.add(new Each<>(source, written, (Accessor<B, ?>) each.target(), each.mapper()));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.CONVERTING, written, tgt));
         }
+        case Word.Constants __ -> {
+        }
       }
     }
     final var twice = RULES.filledTwice(name, target, filled);
@@ -437,6 +524,74 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
       if (refused.getMessage() == null || refused.getMessage().startsWith(name + ": ")) throw refused;
       throw new IllegalStateException(ChainWording.inChainWords(name, refused.getMessage()), refused);
     }
+  }
+
+  /**
+   * The constant words of a chain mapping one enum into another, refusing a word that names a
+   * property of an enum target and a constant word where either side is no enum; or null where the
+   * target is an enum the source is not, with no word, which the rows of the chain then map.
+   */
+  private List<ChainRules.ConstantWord> constants(final String name) {
+    final var constants = new ArrayList<ChainRules.ConstantWord>();
+    for (final var word : words) {
+      if (word instanceof Word.Constants given) {
+        if (!target.isEnum()) throw new IllegalStateException(
+          ChainWording.constantOffEnum(name, target.getSimpleName())
+        );
+        if (!source.isEnum()) throw new IllegalStateException(
+          ChainWording.constantFromNonEnum(name, source.getSimpleName(), target.getSimpleName())
+        );
+        final var sources = new ArrayList<String>(given.sources().size());
+        for (final var each : given.sources()) sources.add(constantName(each));
+        constants.add(new ChainRules.ConstantWord(constantName(given.constant()), sources));
+        continue;
+      }
+      if (!target.isEnum()) continue;
+      final var accessor = LambdaIntrospection.isLambda(word.target())
+        ? "..."
+        : LambdaIntrospection.methodNameOf(word.target());
+      final var written =
+        word instanceof Word.EachOf
+          ? "each(" + target.getSimpleName() + "::" + accessor + ", ...)"
+          : "set(" + target.getSimpleName() + "::" + accessor + ")";
+      throw new IllegalStateException(
+        ChainWording.propertyOnEnum(name, source.getSimpleName(), target.getSimpleName(), written)
+      );
+    }
+    return source.isEnum() ? constants : null;
+  }
+
+  /**
+   * The mapper of a chain mapping the enum source into the enum target through {@code constants}:
+   * each source constant becomes the target constant a word names for it, else the one of its own
+   * name, and null stays null. Every source constant is checked to go somewhere before it is built.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private ForwardMapper<A, B> constants(
+    final String field,
+    final String name,
+    final List<ChainRules.ConstantWord> constants
+  ) {
+    final var refusal = RULES.constantsRefusal(name, source, target, constants);
+    if (refusal != null) throw new IllegalStateException(refusal);
+    final var table = RULES.constantTable(source, constants);
+    final var sourceConstants = source.getEnumConstants();
+    final var becomes = (B[]) Array.newInstance(target, sourceConstants.length);
+    for (var i = 0; i < sourceConstants.length; i++) {
+      becomes[i] = (B) Enum.valueOf((Class) target, table.get(((Enum<?>) sourceConstants[i]).name()));
+    }
+    final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
+    return ForwardMapper.create(
+      value -> becomes[((Enum<?>) value).ordinal()],
+      source,
+      target,
+      node == null ? List.of() : List.of(node)
+    );
+  }
+
+  /** The name of {@code constant}, a constant a chain names, as written after the enum's name. */
+  private static String constantName(final Object constant) {
+    return constant instanceof Enum<?> named ? named.name() : String.valueOf(constant);
   }
 
   /** How a refusal names a chain no static field holds: the chain itself. */
@@ -495,6 +650,7 @@ public final class MapChain<A, B> extends ForwardMapper<A, B> {
       case Word.Using using -> List.of(using.method());
       case Word.EachOf __ -> List.of();
       case Word.Through through -> List.of(through.step());
+      case Word.Constants __ -> List.of();
     };
     for (final var function : functions) {
       if (!LambdaIntrospection.isLambda(function)) continue;

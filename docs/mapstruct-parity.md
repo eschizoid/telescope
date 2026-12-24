@@ -1561,10 +1561,12 @@ Telescope.mapper(UserEntity.class, UserDto.class);   // runtime
 // The same correspondence as a row, for a field that is also renamed:
 enumTo(UserEntity::status, UserDto::state, EntityStatus.class, DtoStatus.class)
 
-// Renamed constants / ANY_REMAINING — a typed switch instead of @ValueMapping strings:
-to(UserEntity::status, UserDto::status,
-   s -> switch (s) { case ARCHIVED -> DtoStatus.CLOSED; default -> DtoStatus.valueOf(s.name()); },
-   d -> switch (d) { case CLOSED -> EntityStatus.ARCHIVED; default -> EntityStatus.valueOf(d.name()); })
+// Renamed constants — a chain, the counterpart of @ValueMapping, typed and compiled into one switch:
+ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+    .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
+
+ForwardMapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class)
+    .set(OrderView::status).from(Order::getStatus, STATUS);
 ```
 
 The by-name case is fully covered on both paths, as a field, inside `List`, `Set`, `Map` values and `Optional`, and
@@ -1577,16 +1579,26 @@ pair with a `@Bridge` of its own, which decides its own fields. A generated swit
 the bridge was generated throws an `IllegalArgumentException` naming it. An `EnumSet` of converted constants is refused
 on every path, since no rebuild can build an `EnumSet`. A mismatch is refused when the mapper is built, and on the
 generated path at compile time, naming the constants that have no counterpart, which is stronger than MapStruct's error
-on unmapped source constants alone. What's missing is the declarative sugar for asymmetric enums: per-constant renames,
-@EnumMapping prefix/suffix/case name transformations, and ANY_REMAINING/ANY_UNMAPPED defaults all require a hand-written
-(though javac-exhaustive and refactor-safe) switch inside a to(src, tgt, fwd, bwd) row on the runtime path, or, on a
-`@Bridge` field, the same row naming two static methods that hold the switch. Workaround quality is high, but it is
-manual code, not a factory.
+on unmapped source constants alone.
 
-**Generated path:** partial for the same reason; the by-name case above holds on both paths. `enumTo` is refused on a
-`@Bridge` field with "enumTo(...) has no generated form yet". It has no work to do there: the bridge plans a renamed
-pair by its types as it plans a same-named one, so a plain `to(UserEntity::status, UserDto::state)` row converts the
-constants by name.
+Per-constant renames are covered on both paths by a `map(...).to(...)` chain between two enums, forward only:
+`set(TARGET).from(SOURCE, ...)` is `@ValueMapping` written with the constants themselves, so a renamed constant is a
+compile error rather than a stale string. Constants of one name map themselves, every source constant must go somewhere,
+and those that do not are refused together, at compile time and on the runtime path alike. Another chain converts
+through it only where it names it, for one value or for each element of a list or a set. The generated mapper is one
+`switch`, whose `default` throws for a constant the enum gained after it was generated, naming the constant and the
+field.
+
+What's still missing is the rest of the declarative sugar. `ANY_REMAINING` and `ANY_UNMAPPED` have no counterpart: a
+chain lists every source constant that does not map by name, so a constant added to the source enum is refused rather
+than sent to a default. `@EnumMapping` prefix, suffix and case transformations have none either. A renamed pair that
+converts both ways still needs a hand-written (javac-exhaustive and refactor-safe) switch in a `to(src, tgt, fwd, bwd)`
+row on the runtime path, or, on a `@Bridge` field, the same row naming two static methods that hold the switch.
+
+**Generated path:** partial for the same reasons; the by-name case and the chain above hold on both paths. `enumTo` is
+refused on a `@Bridge` field with "enumTo(...) has no generated form yet". It has no work to do there: the bridge plans
+a renamed pair by its types as it plans a same-named one, so a plain `to(UserEntity::status, UserDto::state)` row
+converts the constants by name.
 
 <sub>Evidence: internal/src/main/java/io/github/eschizoid/telescope/internal/pairing/PairingRules.java, `decidePair`
 (the enum-by-constant-name branch and its forward-only overload);
@@ -1603,7 +1615,13 @@ identical constants line up by name' (round-trip) and 'Exhaustiveness validation
 diagnostics + escape-hatch message); codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java,
 `Rows.read` (`enumTo` falls to the refusal of a row with no generated form);
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `planFields` (a renamed pair planned
-by its types)</sub>
+by its types); core/src/main/java/io/github/eschizoid/telescope/MapChain.java, `set(B constant)` and
+`ConstantSetting.from`; internal/src/main/java/io/github/eschizoid/telescope/internal/pairing/ChainRules.java,
+`constantsRefusal` and `constantTable`;
+codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `generateEnumChain`;
+codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a chain's constants
+convert the same way on both paths, by one switch where generated' and 'a mistake in a chain's enums is refused in the
+same words at compile time and on first use'</sub>
 
 ### Subclass mapping
 

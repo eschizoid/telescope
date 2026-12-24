@@ -18,6 +18,7 @@ class Order {
   private List<Item> items;
   private Payment payment;
   private Delivery delivery;
+  private Status status;
   private BigDecimal margin; // ours, never the customer's
   private Instant placedAt;
 

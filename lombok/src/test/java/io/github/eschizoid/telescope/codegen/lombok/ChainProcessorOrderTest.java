@@ -88,6 +88,47 @@ class ChainProcessorOrderTest {
 
   @ParameterizedTest(name = "Lombok first: {0}")
   @ValueSource(booleans = { true, false })
+  @DisplayName("a chain of enums beside a chain of Lombok classes in one interface gets its mapper, either way round")
+  void enumChainBesideLombokChain(final boolean lombokFirst, @TempDir final Path dir) throws IOException {
+    final var generated = compile(
+      dir,
+      Map.of(
+        "Shop",
+        """
+        package shop;
+
+        import lombok.Getter;
+        import lombok.Value;
+
+        @Getter class Order { private String number; private Status status; }
+        @Value class OrderView { String number; StatusView status; }
+        enum Status { NEW, PAID, ARCHIVED, DELETED }
+        enum StatusView { NEW, PAID, CLOSED }
+        """,
+        "OrderMappers",
+        """
+        package shop;
+
+        import static io.github.eschizoid.telescope.Telescope.map;
+
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+
+        interface OrderMappers {
+          ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+            .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
+          ForwardMapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class)
+            .set(OrderView::getStatus).from(Order::getStatus, STATUS);
+        }
+        """
+      ),
+      null,
+      lombokFirst
+    );
+    assertEquals(List.of("shop/OrderToOrderViewChain.java", "shop/StatusToStatusViewChain.java"), bridges(generated));
+  }
+
+  @ParameterizedTest(name = "Lombok first: {0}")
+  @ValueSource(booleans = { true, false })
   @DisplayName("a chain javac reads from the source path without being asked to compile it gets no mapper here")
   void sourcePathChainIsLeftAlone(final boolean lombokFirst, @TempDir final Path dir) throws IOException {
     final var library = dir.resolve("library/lib");

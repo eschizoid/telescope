@@ -1505,7 +1505,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         : List.of();
     if (!roundEnv.processingOver() && !sides.isEmpty() && lombokWaited.add(key)) {
       final var unit = trees.getPath(field).getCompilationUnit();
-      for (final var side : sides) {
+      // javac attributes the initializers of a class together, so reading one chain types every
+      // other chain of its class too: a chain beside one over classes Lombok fills in waits with
+      // it.
+      final var waitedOn = new ArrayList<ExpressionTree>(sides);
+      if (chained) {
+        for (final var other : ElementFilter.fieldsIn(carrier.getEnclosedElements())) {
+          if (other != field && chainFields.contains(carrier.getQualifiedName() + "#" + other.getSimpleName())) {
+            waitedOn.addAll(rows.chainSides(other));
+          }
+        }
+      }
+      for (final var side : waitedOn) {
         final var named = rows.classLiteralByName(unit, side, carrier);
         if (named != null && carriesLombokTrigger(named)) {
           fieldRetries.add(key);
@@ -1587,7 +1598,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var parsed = (FieldRows.Parsed) read;
-    if (parsed.chain() != null) {
+    if (parsed.chain() != null && parsed.constants() == null) {
       final var label = carrier.getSimpleName() + "." + field.getSimpleName();
       final var types = processingEnv.getTypeUtils();
       final var checked = new ChainRules<>(new MirrorProps(types, processingEnv.getElementUtils())).check(
@@ -1612,14 +1623,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         final var known = chainCases.computeIfAbsent(sourceCase.getQualifiedName().toString(), __ -> new ArrayList<>());
         if (!known.contains(targetCase)) known.add(targetCase);
       }
+    }
+    if (parsed.chain() != null) {
       // A generated mapper is a top-level class beside its classes, so a chain mapping a nested
-      // class is checked and left to the runtime path.
+      // class is checked and left to the runtime path, and so is one naming such a chain, which
+      // has no generated class to convert through.
       final var nested =
         parsed.source().getNestingKind() != NestingKind.TOP_LEVEL
           ? parsed.source()
           : parsed.target().getNestingKind() != NestingKind.TOP_LEVEL
             ? parsed.target()
-            : null;
+            : parsed.nestedThrough();
       if (nested != null) {
         chainLeftToRuntime(field, carrier, nested);
         return;
@@ -1650,11 +1664,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       );
       return;
     }
-    // A chain reads its source and never builds one, so only its target needs a constructor.
+    // A chain reads its source and never builds one, so only its target needs a constructor; a
+    // chain mapping one enum into another builds no instance at all.
     final var abstractSide =
-      parsed.chain() != null
-        ? firstAbstractSide(parsed.target(), parsed.target())
-        : firstAbstractSide(parsed.source(), parsed.target());
+      parsed.constants() != null
+        ? null
+        : parsed.chain() != null
+          ? firstAbstractSide(parsed.target(), parsed.target())
+          : firstAbstractSide(parsed.source(), parsed.target());
     if (abstractSide != null) {
       errorAt(
         trees,
@@ -1839,9 +1856,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       deferredConfigs.put(pair, config);
       return;
     }
+    if (parsed.constants() != null) enumChains.put(pair, parsed.constants());
     configsByPair.put(pair, config);
     pending.add(pair);
   }
+
+  /** The constant words of each chain mapping one enum into another, by its pair. */
+  private final Map<TypePair, List<ChainRules.ConstantWord>> enumChains = new HashMap<>();
 
   /**
    * Refuses each field of the final round whose rows convert through a bridge no round wrote, by
@@ -2760,6 +2781,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     pathArg = null;
     forwardArguments.clear();
     backwardArguments.clear();
+    final var constants = enumChains.get(
+      lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString())
+    );
+    if (constants != null) {
+      generateEnumChain(source, target, constants);
+      return;
+    }
     if (source.getKind() == ElementKind.INTERFACE) {
       generateSealed(source, target, pending, seen);
       return;
@@ -6037,6 +6065,81 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
+   * Writes the class of a chain mapping the enum {@code source} into the enum {@code target}, and
+   * its provider: a {@code forward} that is one {@code switch}, sending each source constant to the
+   * target constant {@code constants} names for it, else to the one of its own name, and null to
+   * null. A source constant the enum gained after the class was written reaches no case, and its
+   * {@code default} refuses it, naming the constant and the chain.
+   */
+  private void generateEnumChain(
+    final TypeElement source,
+    final TypeElement target,
+    final List<ChainRules.ConstantWord> constants
+  ) {
+    final var sourceFq = source.getQualifiedName().toString();
+    final var targetFq = target.getQualifiedName().toString();
+    final var cfg = configsByPair.get(lanePair(sourceFq, targetFq));
+    final var bridge = bridgeNameOf(source, target);
+    final var bridgeName = bridge.simple();
+    if (!claimBridgeName(bridge, source, target)) return;
+    emitBridgeProvider(source, target, bridgeName, bridge.pkg(), cfg, List.of(), false, false);
+    final var table = new ChainRules<>(
+      new MirrorProps(processingEnv.getTypeUtils(), processingEnv.getElementUtils())
+    ).constantTable(source.asType(), constants);
+    final var carrier = cfg.carrierFq().substring(cfg.carrierFq().lastIndexOf('.') + 1);
+    final var label = carrier + "." + cfg.declaringField();
+    // The wording names the constant the switch is handed, which only the running mapper knows.
+    final var mark = "\u0000";
+    final var parts = ChainWording.constantAfterGeneration(label, source.getSimpleName().toString(), mark).split(
+      mark,
+      -1
+    );
+    final var refused = new StringBuilder(literal(parts[0]));
+    for (var i = 1; i < parts.length; i++) refused.append(" + s.name() + ").append(literal(parts[i]));
+    writeClass(
+      bridge.qualified(),
+      bridgeName,
+      Set.of("io.github.eschizoid.telescope.Telescope", "io.github.eschizoid.telescope.conversion.BridgeFn"),
+      "Generated by telescope-codegen for the chain " + label + ".",
+      source,
+      out -> {
+        out.println("  public static " + targetFq + " forward(final " + sourceFq + " s) {");
+        out.println("    if (s == null) return null;");
+        out.println("    return switch (s) {");
+        for (final var entry : table.entrySet()) {
+          out.println("      case " + entry.getKey() + " -> " + targetFq + "." + entry.getValue() + ";");
+        }
+        out.println("      default -> throw new IllegalArgumentException(" + refused + ");");
+        out.println("    };");
+        out.println("  }");
+        out.println();
+        emitElementConversion(
+          out,
+          "",
+          new ElementConversion("INTO_ELEMENTS", "forward", sourceFq, targetFq, "Converted"),
+          null,
+          null
+        );
+        emitBridgeHandles(
+          out,
+          "",
+          bridgeName,
+          sourceFq,
+          targetFq,
+          true,
+          Set.of(),
+          Set.of(),
+          false,
+          false,
+          true,
+          0,
+          true
+        );
+      }
+    );
+  }
+
+  /**
    * The {@code forward} of a chain's sealed pair, and its path overload where the pair is on a
    * cycle: each case converts through the class of its own case, whose cases are {@code cases},
    * their classes {@code bridges} and whether each takes the path {@code casePaths}.
@@ -8009,7 +8112,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       } else if (plan.userSuppliedBridge()) {
         final var lift = viaElementMethods.get(entry.getKey());
         emitViaElementDirection(out, lift.forward(), element.src(), element.tgt(), plan.subBridgeName());
-        emitViaElementDirection(out, lift.backward(), element.tgt(), element.src(), plan.subBridgeName());
+        if (lift.backward() != null) {
+          emitViaElementDirection(out, lift.backward(), element.tgt(), element.src(), plan.subBridgeName());
+        }
       } else if (IDENTITY_ELEMENT_SENTINEL.equals(plan.subBridgeName())) {
         emitNestedDirection(
           out,
@@ -8598,8 +8703,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // binds no method, the value is cast or told apart by its class to reach one, or the row is
       // refused by name.
       // The bridge calls a mapper's methods on its class, so a name it declares only as an
-      // instance method is one it cannot call, though javac would bind it on an instance.
-      for (final var name : List.of("forward", "backward")) {
+      // instance method is one it cannot call, though javac would bind it on an instance. A chain's
+      // class converts forward only, so it calls no backward.
+      for (final var name : chainLane ? List.of("forward") : List.of("forward", "backward")) {
         if (viaCandidates(mapper, name, bridgePackage).isEmpty()) {
           errorOnProperty(source, field, unboundRefusal(site, mapper, name, sourceOwn, sourceHeld, bridgePackage));
           return null;
@@ -8617,7 +8723,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       if (forward.cast() != null) forwardCasts.put(field, forward.cast());
       if (forward.reached() != null) forwardReached.put(field, forward.reached());
-      if (uncalled) continue;
+      if (uncalled || chainLane) continue;
       final var backward = viaCall(mapper, "backward", targetOwn, targetHeld, bridgePackage);
       final var backRefusal =
         backward == null
@@ -8714,6 +8820,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return null;
     }
     final var forwards = elementMethods(mapper, "forward", srcShape.elementType(), sourceOwn, bridgePackage);
+    // A chain's class converts forward only, so it lifts no backward.
+    if (chainLane) {
+      if (forwards.isEmpty()) return null;
+      if (forwards.size() > 1) {
+        return new ViaLift(
+          null,
+          null,
+          site.refused(mapper, "forward", PairingMessages.viaSeveralElementOverloads(sourceOwn.toString()))
+        );
+      }
+      return new ViaLift(forwards.getFirst(), null, null);
+    }
     final var backwards = elementMethods(mapper, "backward", tgtShape.elementType(), targetOwn, bridgePackage);
     if (forwards.isEmpty() || backwards.isEmpty()) return null;
     if (forwards.size() > 1 || backwards.size() > 1) {

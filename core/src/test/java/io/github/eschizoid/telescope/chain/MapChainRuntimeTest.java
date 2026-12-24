@@ -16,10 +16,14 @@ import io.github.eschizoid.telescope.chain.Shop.Customer;
 import io.github.eschizoid.telescope.chain.Shop.Delivery;
 import io.github.eschizoid.telescope.chain.Shop.Item;
 import io.github.eschizoid.telescope.chain.Shop.Order;
+import io.github.eschizoid.telescope.chain.Shop.Parcel;
+import io.github.eschizoid.telescope.chain.Shop.ParcelShown;
 import io.github.eschizoid.telescope.chain.Shop.PayPal;
 import io.github.eschizoid.telescope.chain.Shop.PayPalShown;
 import io.github.eschizoid.telescope.chain.Shop.PickLine;
 import io.github.eschizoid.telescope.chain.Shop.Pricing;
+import io.github.eschizoid.telescope.chain.Shop.Stage;
+import io.github.eschizoid.telescope.chain.Shop.StageShown;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -110,6 +114,18 @@ class MapChainRuntimeTest {
     final var pickList = ShopMappers.PICK_LIST.forward(order(new Customer("Ada", "a")));
     assertEquals("EXPRESS", pickList.delivery());
     assertEquals(List.of(new PickLine("sku-1", 2)), pickList.items());
+  }
+
+  @Test
+  @DisplayName("constants of nested enums, one with a body, map by name or as a set(...).from(...) says")
+  void nestedEnumConstantsMap() {
+    assertEquals(StageShown.PACKED, ShopMappers.STAGE.forward(Stage.PACKED));
+    assertEquals(StageShown.CLOSED, ShopMappers.STAGE.forward(Stage.LOST));
+    assertNull(ShopMappers.STAGE.forward(null));
+    assertEquals(
+      new ParcelShown("P-1", StageShown.CLOSED, List.of(StageShown.PACKED, StageShown.SHIPPED, StageShown.CLOSED)),
+      ShopMappers.PARCEL.forward(new Parcel("P-1", Stage.LOST, List.of(Stage.PACKED, Stage.SHIPPED, Stage.LOST)))
+    );
   }
 
   @Test

@@ -192,7 +192,13 @@ final class FieldRows {
     // For a field initialised by a map(...).to(...) chain, its words as the shared pair walk
     // reads
     // them; null for every other field.
-    List<PairWalk.KeyedRow<TypeMirror>> chain
+    List<PairWalk.KeyedRow<TypeMirror>> chain,
+    // For a chain mapping one enum into another, its set(constant).from(...) words, in order;
+    // null for every other field.
+    List<ChainRules.ConstantWord> constants,
+    // A nested class a chain this chain names maps, which leaves that chain on the runtime path,
+    // and this one with it; null where there is none.
+    TypeElement nestedThrough
   ) implements Result {
     /** Every target property a {@code compute} row fills, from a supplier or from the source. */
     Set<String> computedTargets() {
@@ -1082,6 +1088,8 @@ final class FieldRows {
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     final var filled = new ArrayList<String>();
     final var words = chain.words();
+    // The place of each set(constant) among the words, whose from(...) follows it.
+    final var constantAt = new ArrayList<Integer>();
     for (var i = 0; i < words.size(); i++) {
       final var word = words.get(i);
       final var name = selectedName(word);
@@ -1095,10 +1103,20 @@ final class FieldRows {
       if (!name.equals("set") || i + 1 >= words.size() || word.getArguments().size() != 1) {
         return Refused.javacReports(word);
       }
+      if (namesConstant(unit, word)) {
+        if (!selectedName(words.get(i + 1)).equals("from")) return Refused.javacReports(words.get(i + 1));
+        constantAt.add(i++);
+        continue;
+      }
       final var written = propertyNamed(unit, word.getArguments().getFirst(), target);
       if (written == null) return Refused.javacReports(word);
       filled.add(written);
       i++;
+    }
+    if (target.getKind() == ElementKind.ENUM || !constantAt.isEmpty()) {
+      final var refused = constantChain(unit, chain, constantAt, rows, props, fieldName);
+      if (refused != null) return refused;
+      if (rows.constants != null) return rows.parsed();
     }
     final var twice = new ChainRules<>(props).filledTwice(fieldName, target.asType(), filled);
     if (twice != null) return new Refused(chain.to(), twice);
@@ -1117,6 +1135,114 @@ final class FieldRows {
       if (refused != null) return refused;
     }
     return rows.parsed();
+  }
+
+  /**
+   * Reads the constant words of a chain whose target is an enum, or which names a constant, into
+   * {@code rows}, as the runtime path reads them: a word naming a property of an enum target is
+   * refused, as is a constant where either side is no enum, a constant not written as one, a source
+   * constant named twice, and source constants that nothing sends anywhere. Where the target is an
+   * enum and the source is not, with no word, nothing is read and the chain is read as any other.
+   */
+  private Refused constantChain(
+    final CompilationUnitTree unit,
+    final Chain chain,
+    final List<Integer> constantAt,
+    final Rows rows,
+    final MirrorProps props,
+    final String fieldName
+  ) {
+    final var source = rows.source;
+    final var target = rows.target;
+    final var enumTarget = target.getKind() == ElementKind.ENUM;
+    final var enumSource = source.getKind() == ElementKind.ENUM;
+    final var words = chain.words();
+    final var constants = new ArrayList<ChainRules.ConstantWord>();
+    for (var i = 0; i < words.size(); i++) {
+      final var word = words.get(i);
+      if (constantAt.contains(i)) {
+        if (!enumTarget) return new Refused(word, ChainWording.constantOffEnum(fieldName, simple(target)));
+        if (!enumSource) {
+          return new Refused(word, ChainWording.constantFromNonEnum(fieldName, simple(source), simple(target)));
+        }
+        final var from = words.get(++i);
+        final var written = constantNamed(unit, word.getArguments().getFirst(), target);
+        if (written == null) return notAConstant(word, "set", word.getArguments().getFirst(), target, fieldName);
+        final var sources = new ArrayList<String>(from.getArguments().size());
+        for (final var arg : from.getArguments()) {
+          final var read = constantNamed(unit, arg, source);
+          if (read == null) return notAConstant(from, "from", arg, source, fieldName);
+          sources.add(read);
+        }
+        constants.add(new ChainRules.ConstantWord(written, sources));
+        continue;
+      }
+      final var each = selectedName(word).equals("each");
+      if (!each) i++;
+      if (!enumTarget) continue;
+      final var arg = word.getArguments().getFirst();
+      final var accessor = arg instanceof MemberReferenceTree reference ? reference.getName().toString() : "...";
+      final var written = each
+        ? "each(" + simple(target) + "::" + accessor + ", ...)"
+        : "set(" + simple(target) + "::" + accessor + ")";
+      return new Refused(word, ChainWording.propertyOnEnum(fieldName, simple(source), simple(target), written));
+    }
+    if (!enumSource) return null;
+    final var refusal = new ChainRules<>(props).constantsRefusal(
+      fieldName,
+      source.asType(),
+      target.asType(),
+      constants
+    );
+    if (refusal != null) return new Refused(chain.to(), refusal);
+    rows.constantWords(constants);
+    return null;
+  }
+
+  /**
+   * Whether the {@code set} call {@code word} is the one naming a target constant, as javac
+   * resolves it: its parameter is the target's type variable, where the other takes an accessor.
+   */
+  private boolean namesConstant(final CompilationUnitTree unit, final MethodInvocationTree word) {
+    return (
+      elementAt(unit, word.getMethodSelect()) instanceof ExecutableElement set &&
+      set.getParameters().size() == 1 &&
+      set.getParameters().getFirst().asType().getKind() == TypeKind.TYPEVAR
+    );
+  }
+
+  /**
+   * The name of the constant of the enum {@code owner} that {@code arg} names as written, as {@code
+   * StatusView.CLOSED} or a statically imported {@code CLOSED}; null where it is written another
+   * way, as a variable or a method call.
+   */
+  private String constantNamed(final CompilationUnitTree unit, final ExpressionTree arg, final TypeElement owner) {
+    if (!(arg instanceof IdentifierTree || arg instanceof MemberSelectTree)) return null;
+    return elementAt(unit, arg) instanceof VariableElement constant &&
+      constant.getKind() == ElementKind.ENUM_CONSTANT &&
+      constant.getEnclosingElement().equals(owner)
+      ? constant.getSimpleName().toString()
+      : null;
+  }
+
+  /**
+   * The refusal of {@code arg}, given to {@code word}, which names no constant of {@code owner}.
+   */
+  private Refused notAConstant(
+    final Tree at,
+    final String word,
+    final ExpressionTree arg,
+    final TypeElement owner,
+    final String fieldName
+  ) {
+    var example = "CONSTANT";
+    for (final var member : owner.getEnclosedElements()) {
+      if (member.getKind() == ElementKind.ENUM_CONSTANT) {
+        example = member.getSimpleName().toString();
+        break;
+      }
+    }
+    return new Refused(at, ChainWording.notAConstant(fieldName, word, arg.toString(), simple(owner), example));
   }
 
   /** Whether {@code chain} starts at {@code Telescope.map}, as javac resolves the call. */
@@ -1559,6 +1685,48 @@ final class FieldRows {
     /** A chain's words as the shared pair walk reads them, or null for rows of a factory call. */
     private List<PairWalk.KeyedRow<TypeMirror>> chain;
 
+    /** The constant words of a chain mapping one enum into another, or null. */
+    private List<ChainRules.ConstantWord> constants;
+
+    /** A nested class a chain these words name maps, or null. */
+    private TypeElement nestedThrough;
+
+    /**
+     * Whether {@code mapperField} holds a chain mapping a nested class, which runs on the runtime
+     * path with no generated class to convert through; the class is kept for the note on this
+     * chain.
+     */
+    private boolean namesNestedChain(
+      final VariableElement mapperField,
+      final DeclaredType mapperSource,
+      final DeclaredType mapperTarget
+    ) {
+      if (!(trees.getTree(mapperField) instanceof VariableTree named) || chainOf(named.getInitializer()) == null) {
+        return false;
+      }
+      for (final var side : List.of(mapperSource, mapperTarget)) {
+        final var type = (TypeElement) side.asElement();
+        if (type.getNestingKind() != NestingKind.TOP_LEVEL) {
+          if (nestedThrough == null) nestedThrough = type;
+          return true;
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Takes {@code words}, the constant words of a chain mapping one enum into another, recording
+     * each as the generated provider names it: {@code Constant}, and the source constants joined by
+     * commas, then {@code >} and the target constant.
+     */
+    void constantWords(final List<ChainRules.ConstantWord> words) {
+      constants = List.copyOf(words);
+      for (final var word : words) {
+        rowKinds.add("Constant");
+        rowAccessors.add(String.join(",", word.sources()) + ">" + word.target());
+      }
+    }
+
     /**
      * A chain's {@code from(...)}, filling the target property {@code tgtArg} names: one property
      * of the source, read as a pass-through; one method of it, as a computed value; or a path of up
@@ -1634,6 +1802,14 @@ final class FieldRows {
       }
       final var refusal = write(word, s.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
+      if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
+        rowKinds.add("From");
+        rowAccessors.add(s.method() + ">" + t.method());
+        chain.add(
+          new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.CONVERTING, s.method(), t.method())
+        );
+        return null;
+      }
       final var owner = (TypeElement) mapperField.getEnclosingElement();
       final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
       final var via =
@@ -1642,7 +1818,10 @@ final class FieldRows {
           ? chainSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement())
           : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
       final var types = env.getTypeUtils();
+      // A pair of enums is converted through the class the field names, whose switch says what
+      // each constant becomes; converted as a pair below the chain, it would map by name.
       final var ownPair =
+        mapperSource.asElement().getKind() != ElementKind.ENUM &&
         env.getElementUtils().getTypeElement(via) == null &&
         trees.getTree(mapperField) instanceof VariableTree declared &&
         chainOf(declared.getInitializer()) != null &&
@@ -1750,6 +1929,20 @@ final class FieldRows {
       if (misfit != null) return new Refused(word, misfit);
       final var refusal = write(word, t.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
+      if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
+        rowKinds.add("Each");
+        rowAccessors.add(t.property() + ">" + t.method());
+        chain.add(
+          new PairWalk.KeyedRow<>(
+            source.asType(),
+            target.asType(),
+            PairWalk.RowKind.CONVERTING,
+            t.property(),
+            t.method()
+          )
+        );
+        return null;
+      }
       final var owner = (TypeElement) mapperField.getEnclosingElement();
       final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
       final var via =
@@ -1762,6 +1955,7 @@ final class FieldRows {
       // needs no member of the bridge, so it holds when both bridges are written in one round, the
       // final one included, as for two chains over classes Lombok fills in.
       final var ownPair =
+        mapperSource.asElement().getKind() != ElementKind.ENUM &&
         env.getElementUtils().getTypeElement(via) == null &&
         trees.getTree(mapperField) instanceof VariableTree declared &&
         chainOf(declared.getInitializer()) != null &&
@@ -1870,7 +2064,9 @@ final class FieldRows {
         edits,
         keeps,
         List.copyOf(services),
-        chain == null ? null : List.copyOf(chain)
+        chain == null ? null : List.copyOf(chain),
+        constants,
+        nestedThrough
       );
     }
 

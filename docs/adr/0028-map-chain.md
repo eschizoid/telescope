@@ -56,6 +56,47 @@ as a list of arguments rather than as what the mapper does.
    runtime path a chain is built and checked the first time it is used; a field on the runtime path is warned on once
    per pair, and refused under `telescope.require-generated` without being told to add `@Bridge`.
 
+## Amendment (2026-12-23): enum constants
+
+A chain maps one enum into another with the same words. `set(T constant)` sits beside `set(accessor)` on the one `map`,
+and `from(S first, S... more)` follows it:
+
+```java
+ForwardMapper<Status, StatusView> STATUS = map(Status.class)
+  .to(StatusView.class)
+  .set(StatusView.CLOSED)
+  .from(Status.ARCHIVED, Status.DELETED);
+
+ForwardMapper<Order, OrderView> VIEW = map(Order.class)
+  .to(OrderView.class)
+  .set(OrderView::status)
+  .from(Order::getStatus, STATUS);
+```
+
+Constants of one name map themselves, and each source constant a `from` names becomes the constant its `set` names, in
+place of the one of its own name. Every source constant must go somewhere. Those that do not are refused together:
+
+```
+OrderMappers.STATUS: nothing says what Status.ARCHIVED becomes
+  Add ARCHIVED to StatusView, or set(StatusView....).from(Status.ARCHIVED)
+```
+
+A target constant nothing produces is fine. A source constant named twice, a constant on a chain whose target or source
+is no enum, and `set(accessor)` or `each` on a chain whose target is an enum are refused by name on both paths. A
+constant not written as one, a variable or a method call, is refused by the processor alone, which needs the constant's
+name to write the `switch`; the runtime path reads the value it is handed. Null gives null. The generated mapper is one
+`switch`, and its `default` throws for a constant the source enum gained after the mapper was generated, naming the
+constant and the field. The runtime path builds its table from the enum it runs with, and checks every constant when it
+does.
+
+Enums keep decision 5. A pair of enums with no mapper of its own converts by name inside another chain, on both paths;
+where its constants do not all match, the refusal shows the mapper to declare and the word that names it,
+`set(OrderView::status).from(Order::getStatus, STATUS)` for one value and `each(OrderView::history, STATUS)` for a list
+or a set. Where the processor sees a chain of that pair which the chain does not name, it refuses, as for a pair of
+classes. No word names a mapper for the enums an `Optional` or a map's values hold, which convert by name, and a map's
+keys are carried across unchanged, so two maps keyed by different enums are refused by the property's name. `ChainRules`
+decides all of this for both paths and `ChainWording` words it. The enum rules of ADR-0002 and `enumTo` are unchanged.
+
 ## Rejected
 
 - **Commas inside `set`**, `set(Receipt::total, Order::total)`. Java infers the property's type as the least upper bound
@@ -68,6 +109,10 @@ as a list of arguments rather than as what the mapper does.
   collection's elements go through a named mapper, and keeps the chain free of words that describe optics.
 - **`service(...)` inside `set`.** `using` already says the function is a bean's, so the wrapper repeats it; the rows of
   `Telescope.mapper` keep `service(...)`, which they need to tell a service call from a function of the source.
+- **A second `map` for enums**, `map(Status.class)` returning a chain of constants. It has the erasure of `map(Class)`,
+  so the two cannot both exist; `set(T constant)` beside `set(accessor)` gives one `map` both forms.
+- **A default for every constant not listed**, as MapStruct's `ANY_REMAINING`. A constant added to the source enum would
+  take the default without anyone saying so, which the rule that every source constant goes somewhere exists to stop.
 - **An annotation on the field.** It repeated the initializer, and a field without it silently ran on the runtime path.
   Looking at every field of every class costs one type comparison per field; measured on 500 classes, see the pull
   request that introduced this ADR.

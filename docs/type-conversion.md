@@ -142,6 +142,41 @@ Two words filling one property, an `each` naming a mapper of other elements, and
 refused the same way; write each step as a method reference. A chain's generated mapper converts forward only. A chain
 held in a nested class, or mapping one, is checked by the processor and runs on the runtime path.
 
+### Enum constants
+
+A chain maps one enum into another. Constants of one name map themselves; `set(TARGET).from(SOURCE, ...)` sends each
+source constant it lists to that target constant instead:
+
+```java
+ForwardMapper<Status, StatusView> STATUS = map(Status.class)
+  .to(StatusView.class)
+  .set(StatusView.CLOSED)
+  .from(Status.ARCHIVED, Status.DELETED);
+
+ForwardMapper<Order, OrderView> VIEW = map(Order.class)
+  .to(OrderView.class)
+  .set(OrderView::status)
+  .from(Order::getStatus, STATUS);
+```
+
+Every source constant must go somewhere, and every one that does not is named in one refusal. A target constant nothing
+produces is fine, and null gives null:
+
+```
+OrderMappers.STATUS: nothing says what Status.ARCHIVED becomes
+  Add ARCHIVED to StatusView, or set(StatusView....).from(Status.ARCHIVED)
+```
+
+The generated mapper is one `switch`. A constant the source enum gains after it was generated reaches its `default`,
+which throws, naming the constant and the field, rather than mapping it to anything.
+
+Another chain uses `STATUS` only where it names it: `set(...).from(Order::getStatus, STATUS)` for one value, and
+`each(OrderView::history, STATUS)` for a list or a set of them. Anywhere else a pair of enums converts by name, and
+where its constants do not all match, the refusal shows the mapper to declare and the word that names it. No word names
+a mapper for the enums an `Optional` or a map's values hold, which always convert by name. A map's keys are carried
+across unchanged, so a map keyed by `Status` cannot fill one keyed by `StatusView`, and the chain is refused by the
+property's name.
+
 ## Rows that call a service
 
 `service(Catalog::price)` marks a function as a call on a service bean: `catalog.price(line)`, with `catalog` the
