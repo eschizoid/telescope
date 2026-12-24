@@ -1122,6 +1122,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       deferredPairs.clear();
       deferredConfigs.clear();
     }
+    applyEmitter().round(roundEnv.processingOver());
     flushWrites(roundEnv.processingOver());
     // Reset accumulated state at the end of processing so a hypothetical second compilation in
     // the same processor instance starts clean. JSR-269 normally creates fresh instances per
@@ -1177,6 +1178,40 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         final var field = (VariableElement) member;
         final var key = type.getQualifiedName() + "#" + field.getSimpleName();
         final var label = type.getSimpleName() + "." + field.getSimpleName();
+        if (ApplyWords.applyField(trees, field)) {
+          // A mapper held by a nested class runs on the runtime path, as a chain held by one does.
+          if (type.getNestingKind() != NestingKind.TOP_LEVEL) continue;
+          final var held =
+            field.getModifiers().contains(Modifier.STATIC) && field.getModifiers().contains(Modifier.FINAL);
+          if (!held) {
+            leaveToRuntime(
+              type,
+              field,
+              Diagnostic.Kind.WARNING,
+              label +
+                ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
+                " change as it runs, which is slower\n  Declare " +
+                field.getSimpleName() +
+                " static final",
+              "it is held by a field that is not static final"
+            );
+            continue;
+          }
+          applyEmitter().collect(trees, field);
+          continue;
+        }
+        if (FieldRows.chainField(trees, field) && new ApplyWords(processingEnv, trees).namesApply(field)) {
+          leaveToRuntime(
+            type,
+            field,
+            Diagnostic.Kind.NOTE,
+            label +
+              ": each names a mapper of apply(...).to(...), so no code is generated for this mapper and it works" +
+              " out each conversion as it runs",
+            "each names a mapper of apply(...).to(...)"
+          );
+          continue;
+        }
         if (FieldRows.chainField(trees, field)) {
           // A nested class's chain is left to the runtime path without attributing its class,
           // which can hold a body javac would trip over attributing twice.
@@ -1318,6 +1353,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** Whether {@link #process} has been called in this compilation. */
   private boolean called;
+
+  /** Writes the code of the mappers declared by {@code apply(...).to(...)}. */
+  private ApplyEmitter applyEmitter;
+
+  private ApplyEmitter applyEmitter() {
+    if (applyEmitter == null) applyEmitter = new ApplyEmitter(
+      processingEnv,
+      this::carriesLombokTrigger,
+      bridgeProviders,
+      this::recordBridgeField
+    );
+    return applyEmitter;
+  }
 
   /**
    * Whether the first call of this processor comes after the classes of the first round have gone

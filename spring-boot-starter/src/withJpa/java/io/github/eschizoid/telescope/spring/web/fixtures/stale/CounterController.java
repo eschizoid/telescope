@@ -1,10 +1,14 @@
 package io.github.eschizoid.telescope.spring.web.fixtures.stale;
 
+import static io.github.eschizoid.telescope.Telescope.apply;
 import static io.github.eschizoid.telescope.Telescope.edits;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import jakarta.persistence.OptimisticLockException;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,7 +22,25 @@ public class CounterController {
 
   static final EditMapper<CounterChanges, Counter> EDITS = edits(CounterChanges.class, Counter.class);
 
+  static final Updater<CounterCount, Counter> COUNT = apply(CounterCount.class)
+    .to(Counter.class)
+    .matching(Counter::getId);
+
   public CounterController() {}
+
+  /** Updates the counter with what the body sends, which names the counter by its identifier. */
+  @PatchMapping("/counters/1/count")
+  public Counter count(@RequestBody final CounterCount count) {
+    return COUNT.update(new Counter(1L, 4L, 0), count);
+  }
+
+  /** Refuses a change made against a version the counter no longer holds, as a service does. */
+  @PostMapping("/counters/1/at/{version}")
+  public Counter at(@PathVariable final long version) {
+    final var counter = new Counter(1L, 4L, 0);
+    if (counter.getVersion() != version) throw new StaleEditException(counter, counter.getVersion(), version);
+    return counter;
+  }
 
   @PatchMapping("/counters/1")
   public Counter change(@RequestBody final CounterChanges changes) {

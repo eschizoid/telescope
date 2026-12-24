@@ -1,0 +1,108 @@
+package io.github.eschizoid.telescope.conversion;
+
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * <b>Codegen-support seam — NOT public API.</b> The writes a change of an object makes, gathered
+ * while the change is worked out and made together once nothing is left to refuse: every bean is
+ * asked, every step run, every new element built and every refusal made before the first of them.
+ * Held only for the length of one {@code update} or {@code replace}.
+ *
+ * <p>The one exception is a set telling its elements apart by the elements themselves: what it
+ * makes of an element once written can only be seen by writing it, so the writes into its matched
+ * elements are made while the change is worked out, before every other write, each remembering the
+ * value it replaced. A refusal made after them, the set's own or any other, puts those values back
+ * first, so nothing is written.
+ */
+public final class Writes {
+
+  /** A write, made when it runs, giving what puts back the value it replaced. */
+  @FunctionalInterface
+  public interface Write {
+    /** Makes the write, and gives what undoes it. */
+    Runnable make();
+  }
+
+  private final List<Write> writes = new ArrayList<>();
+  private final List<Runnable> made = new ArrayList<>();
+  private final Map<Object, Boolean> entered = new IdentityHashMap<>();
+
+  /** An empty list of writes. */
+  public Writes() {}
+
+  /** Adds {@code write}, made after every write added before it. */
+  public void add(final Write write) {
+    writes.add(write);
+  }
+
+  /**
+   * Adds the write of {@code value} through {@code write}, made after every write added before it,
+   * the value {@code read} gives when it is made being the one put back.
+   */
+  public <V> void set(final Supplier<? extends V> read, final Consumer<? super V> write, final V value) {
+    writes.add(() -> {
+      final V old = read.get();
+      write.accept(value);
+      return () -> write.accept(old);
+    });
+  }
+
+  /** How many writes were added so far and not made. */
+  public int size() {
+    return writes.size();
+  }
+
+  /**
+   * Makes now every write {@code early} holds, and remembers how to undo each of them, and every
+   * write {@code early} made before, so {@link #undo} puts them back.
+   */
+  public void makeNow(final Writes early) {
+    made.addAll(early.made);
+    early.made.clear();
+    for (final var write : early.writes) made.add(write.make());
+    early.writes.clear();
+  }
+
+  /** Whether a write was made by {@link #makeNow}. */
+  boolean madeAny() {
+    return !made.isEmpty();
+  }
+
+  /** Puts back, last first, every value a write made by {@link #makeNow} replaced. */
+  public void undo() {
+    for (var i = made.size() - 1; i >= 0; i--) made.get(i).run();
+    made.clear();
+  }
+
+  /**
+   * Marks {@code sent}, a nested object, as being worked out, so an object that contains itself is
+   * refused rather than followed without end.
+   *
+   * @throws RefusedValueException where {@code sent} is already being worked out, naming {@code
+   *     field}, where the client sent it
+   */
+  public void enter(final Object sent, final String field) {
+    if (entered.put(sent, Boolean.TRUE) != null) throw new RefusedValueException(
+      field,
+      ApplyWording.sentContainsItself()
+    );
+  }
+
+  /** Marks {@code sent} as worked out. */
+  public void leave(final Object sent) {
+    entered.remove(sent);
+  }
+
+  /** Makes every write, in the order they were added. */
+  public void run() {
+    for (final var write : writes) write.make();
+    writes.clear();
+    made.clear();
+  }
+}

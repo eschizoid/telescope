@@ -211,7 +211,7 @@ public final class BridgeRegistry {
     final boolean chain
   ) {
     for (final var provider : DECLARED.get(declaring)) {
-      if (provider.chain() != chain) continue;
+      if (provider.chain() != chain || provider.apply()) continue;
       if (provider.sourceType() == source && provider.targetType() == target) return Optional.of(provider);
     }
     return Optional.empty();

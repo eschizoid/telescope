@@ -2029,6 +2029,21 @@ public sealed class Telescope<
   }
 
   /**
+   * Starts a mapper that changes an object it is given, reading what a change sends from a {@code
+   * sent}: {@code apply(OrderChanges.class).to(Order.class)} writes an {@code OrderChanges} into an
+   * {@code Order}, each property of one name from the sent one's, and {@code set}, {@code each},
+   * {@code matching} and {@code protect} say the rest. {@code update} writes only what was sent and
+   * {@code replace} everything. See {@link ApplyChain}.
+   *
+   * @param sent the class a change sends
+   * @param <P> what it sends
+   * @return the sent class, waiting for {@code to}
+   */
+  public static <P> ApplyChain.From<P> apply(final Class<P> sent) {
+    return new ApplyChain.From<>(sent, initialisingCaller());
+  }
+
+  /**
    * A mapper whose direction is the edit's: {@code source} is what an edit sends, such as the body
    * of a PATCH, a create request or the changes a service works out, and {@code target} is what it
    * writes into, usually an entity. The rows are written in the direction the edit flows, so a

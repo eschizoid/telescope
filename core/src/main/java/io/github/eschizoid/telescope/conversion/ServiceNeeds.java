@@ -334,6 +334,7 @@ public final class ServiceNeeds {
       case Mapper<?, ?> m -> m.with(values);
       case ForwardMapper<?, ?> m -> m.with(values);
       case EditMapper<?, ?> m -> m.with(values);
+      case Updater<?, ?> m -> m.with(values);
       case null, default -> throw new IllegalArgumentException("not a mapper: " + mapper);
     };
   }
@@ -352,6 +353,7 @@ public final class ServiceNeeds {
       case Mapper<?, ?> m -> m.serviceNeeds();
       case ForwardMapper<?, ?> m -> m.serviceNeeds();
       case EditMapper<?, ?> m -> m.serviceNeeds();
+      case Updater<?, ?> m -> m.serviceNeeds();
       case null, default -> null;
     };
   }

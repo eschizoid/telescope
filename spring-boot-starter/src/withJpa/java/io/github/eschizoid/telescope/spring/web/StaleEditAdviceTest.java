@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.spring.web;
 
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -121,5 +122,31 @@ class StaleEditAdviceTest {
             .andExpect(content().string("application's own"))
         );
     }
+  }
+
+  @Test
+  void aStaleChangeAServiceRefusesIsAConflict() {
+    WebMvcTestSupport.runner()
+      .withUserConfiguration(CounterController.class)
+      .run(context ->
+        MockMvcBuilders.webAppContextSetup(context.getSourceApplicationContext())
+          .build()
+          .perform(post("/counters/1/at/3"))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.detail").value(startsWith("The counter has changed")))
+      );
+  }
+
+  @Test
+  void aKeyTheUpdaterRefusesIsUnprocessable() {
+    WebMvcTestSupport.runner()
+      .withUserConfiguration(CounterController.class)
+      .run(context ->
+        MockMvcBuilders.webAppContextSetup(context.getSourceApplicationContext())
+          .build()
+          .perform(patch("/counters/1/count").contentType(MediaType.APPLICATION_JSON).content("{\"id\":7,\"count\":5}"))
+          .andExpect(status().isUnprocessableContent())
+          .andExpect(jsonPath("$.field").value("id"))
+      );
   }
 }

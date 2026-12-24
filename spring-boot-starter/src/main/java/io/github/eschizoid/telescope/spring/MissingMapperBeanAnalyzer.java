@@ -6,6 +6,7 @@ import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -44,7 +45,8 @@ public final class MissingMapperBeanAnalyzer
     Mapper.class,
     ForwardMapper.class,
     MapChain.class,
-    EditMapper.class
+    EditMapper.class,
+    Updater.class
   );
 
   private final BeanFactory beanFactory;

@@ -1,0 +1,414 @@
+package io.github.eschizoid.telescope.conversion;
+
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
+
+/**
+ * <b>Codegen-support seam — NOT public API.</b> What a mapper of {@code apply(...).to(...)} decides
+ * about a held collection or map, the same way on the runtime path and in generated code: the new
+ * contents are put together first, in a container of the kind the object holds, so whatever that
+ * kind refuses, as a null in a sorted set, is refused before anything is written; then they are
+ * written into the held container where it can take them, else through the setter, else the change
+ * is refused by name.
+ *
+ * <p>A held container is written into only where the getter gives the same container twice: a
+ * getter giving a copy or a view, a new one on each call, would take the write and drop it.
+ */
+public final class Changes {
+
+  private Changes() {}
+
+  /**
+   * {@code value} as an object: a generated step's result, which a primitive would otherwise keep
+   * from being tested for null.
+   */
+  public static <T> T box(final T value) {
+    return value;
+  }
+
+  /**
+   * {@code refused}, a value a nested object refused, named under {@code property}, the property
+   * holding that object, so the field it names is that of the value sent at every depth.
+   */
+  public static RefusedValueException under(final RefusedValueException refused, final String property) {
+    return refused.under(property);
+  }
+
+  /**
+   * Works out the write of {@code sent}, a collection or a map, into the property of {@code owner}
+   * that {@code getter} reads and {@code setter}, or null where the class has none, writes. An
+   * {@code update} writes nothing for a null or empty {@code sent}; a {@code replace} empties the
+   * held container for a null one, as it removes every element of an {@code each}.
+   *
+   * @param declared the property's declared class, which a new container is of where none is held
+   * @param field the field holding the mapper, as a refusal names it
+   * @param path the property as a refusal names it, from the mapper's held class
+   * @param setterName the setter a refusal says to add
+   * @param sentField where the client sent the value, as a refused value names it
+   */
+  public static <O, C> void values(
+    final O owner,
+    final Function<? super O, ? extends C> getter,
+    final BiConsumer<? super O, ? super C> setter,
+    final Object sent,
+    final boolean update,
+    final Class<?> declared,
+    final String field,
+    final String path,
+    final String setterName,
+    final String sentField,
+    final Writes writes
+  ) {
+    if (update && empty(sent)) return;
+    final var held = getter.apply(owner);
+    // The new contents are read before anything is written: what was sent may be the very container
+    // held.
+    final var next =
+      sent != null
+        ? filled(held, declared, sent, field, path, sentField)
+        : held == null
+          ? null
+          : emptyOf(held, declared, field, path);
+    if (inPlace(owner, getter, held)) {
+      writes.add(() -> {
+        final var old = emptyOf(held, declared, field, path);
+        refill(old, held);
+        refill(held, next);
+        return () -> refill(held, old);
+      });
+      return;
+    }
+    if (setter != null) {
+      writes.add(() -> {
+        final C old = getter.apply(owner);
+        setter.accept(owner, cast(next));
+        return () -> setter.accept(owner, old);
+      });
+      return;
+    }
+    if (empty(held) && empty(next)) return;
+    throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+  }
+
+  /**
+   * Writes {@code sent}, a collection or a map, into the property of {@code made}, a new object, in
+   * a container of the kind it holds, or of {@code declared} where it holds none.
+   */
+  public static <O, C> void valuesBuilt(
+    final O made,
+    final Function<? super O, ? extends C> getter,
+    final BiConsumer<? super O, ? super C> setter,
+    final Object sent,
+    final Class<?> declared,
+    final String field,
+    final String path,
+    final String setterName,
+    final String sentField
+  ) {
+    final var held = getter.apply(made);
+    final var next = sent == null ? null : filled(held, declared, sent, field, path, sentField);
+    if (setter != null) {
+      setter.accept(made, cast(next));
+      return;
+    }
+    if (next == null) return;
+    if (inPlace(made, getter, held)) refill(held, next);
+    else if (!empty(next)) throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+  }
+
+  /**
+   * Works out the writes of an {@code each}: the elements {@code matched} removes taken out of the
+   * collection {@code owner} holds, and {@code made}, the new ones, added, through the class's
+   * adder and remover where it has them, else in the held collection, else in a new one through the
+   * setter. A back-reference, {@code pointBack} where the elements have one, is set on each element
+   * added and cleared on each taken out where no adder or remover does it.
+   *
+   * <p>The collection as it will be is put together first, in one of the kind held, so a kind
+   * refusing a new element, or dropping one as equal to another, is refused before anything else is
+   * written. For a set telling its elements apart by the elements themselves, the writes into its
+   * matched elements are made now, before every other write, and the set's own rule asked of the
+   * elements as they now are: where two have become one, those writes are put back and the change
+   * refused; where a hash or an order changed, the held set takes its elements again; else it is
+   * left as it is. A new collection is put together again when it is written, from the one held
+   * then, so an object two collections reach keeps what each of them adds.
+   *
+   * @param property the collection's property, which the container policy is told was changed
+   */
+  @SuppressWarnings("unchecked")
+  public static <O, E, C extends Collection<E>> void elements(
+    final O owner,
+    final Function<? super O, ? extends C> getter,
+    final BiConsumer<? super O, ? super C> setter,
+    final BiConsumer<? super O, ? super E> adder,
+    final BiConsumer<? super O, ? super E> remover,
+    final BiConsumer<? super E, ? super O> pointBack,
+    final Function<? super E, ?> pointsAt,
+    final Matching<E, ?> matched,
+    final List<? extends E> made,
+    final Class<?> declared,
+    final String property,
+    final String field,
+    final String path,
+    final String setterName,
+    final Writes writes
+  ) {
+    final var removed = matched.removed();
+    final var held = getter.apply(owner);
+    if (matched.writesInPlace()) refuseCopies(owner, getter, held, field, path);
+    var retake = false;
+    if (matched.early() != null) {
+      writes.makeNow(matched.early());
+      try {
+        rebuilt(held, removed, made, declared, field, path);
+      } catch (final RuntimeException refused) {
+        writes.undo();
+        throw refused;
+      }
+      retake = matched.moved(held);
+    } else if (!made.isEmpty() || !removed.isEmpty()) {
+      rebuilt(held, removed, made, declared, field, path);
+    }
+    if (made.isEmpty() && removed.isEmpty() && !retake) {
+      writes.add(() -> {
+        matched.changed(owner, property, getter.apply(owner));
+        return () -> {};
+      });
+      return;
+    }
+    final var direct = retake || (!made.isEmpty() && adder == null) || (!removed.isEmpty() && remover == null);
+    final var inPlace = inPlace(owner, getter, held);
+    if (direct && !inPlace && setter == null) {
+      writes.undo();
+      throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+    }
+    final var all = retake;
+    writes.add(() -> {
+      final var current = getter.apply(owner);
+      final var before = current == null ? null : new ArrayList<E>(current);
+      final var pointed = new IdentityHashMap<E, Object>();
+      if (pointsAt != null) for (final var element : removed) pointed.put(element, pointsAt.apply(element));
+      final var through = direct && !(inPlace && current == held);
+      if (through) setter.accept(owner, (C) rebuilt(current, removed, made, declared, field, path));
+      else if (all) {
+        // The set takes its elements again, so it finds each by its hash or its order as it now
+        // is.
+        final var again = rebuilt(current, removed, made, declared, field, path);
+        current.clear();
+        current.addAll(again);
+      } else {
+        for (final var element : removed) {
+          if (remover != null) remover.accept(owner, element);
+          else current.removeIf(candidate -> candidate == element);
+        }
+        for (final var element : made) {
+          if (adder != null) adder.accept(owner, element);
+          else current.add(element);
+        }
+      }
+      if (through || all || remover == null) for (final var element : removed)
+        unpoint(pointBack, pointsAt, element, owner);
+      if (through || all || adder == null) if (pointBack != null) for (final var element : made)
+        pointBack.accept(element, owner);
+      matched.changed(owner, property, getter.apply(owner));
+      return () -> {
+        if (through) setter.accept(owner, current);
+        else if (current != null) {
+          current.clear();
+          current.addAll(before);
+        }
+        if (pointBack != null) {
+          for (final var element : made) pointBack.accept(element, null);
+          for (final var entry : pointed.entrySet())
+            pointBack.accept(entry.getKey(), entry.getValue() == owner ? owner : null);
+        }
+      };
+    });
+  }
+
+  /**
+   * Refuses, before anything is written, a change written into an element of {@code held} that a
+   * getter giving copies of its elements hands out, which would take the write and drop it.
+   */
+  private static <O> void refuseCopies(
+    final O owner,
+    final Function<? super O, ?> getter,
+    final Collection<?> held,
+    final String field,
+    final String path
+  ) {
+    if (held == null || held.isEmpty()) return;
+    final var again = getter.apply(owner);
+    if (again == held || !(again instanceof Collection<?> other)) return;
+    final var same = Collections.newSetFromMap(new IdentityHashMap<Object, Boolean>());
+    same.addAll(other);
+    for (final var element : held) {
+      if (!same.contains(element)) throw new IllegalStateException(ApplyWording.elementCopies(field, path));
+    }
+  }
+
+  /**
+   * Adds {@code made}, the elements of a new object's collection, to {@code owner}: through the
+   * class's adder where it has one, else in a collection of the kind it holds, or of {@code
+   * declared}, written where it is held or through the setter.
+   */
+  @SuppressWarnings("unchecked")
+  public static <O, E, C extends Collection<E>> void elementsBuilt(
+    final O owner,
+    final Function<? super O, ? extends C> getter,
+    final BiConsumer<? super O, ? super C> setter,
+    final BiConsumer<? super O, ? super E> adder,
+    final BiConsumer<? super E, ? super O> pointBack,
+    final List<? extends E> made,
+    final Class<?> declared,
+    final String field,
+    final String path,
+    final String setterName
+  ) {
+    if (made.isEmpty()) return;
+    if (adder != null) {
+      for (final var element : made) adder.accept(owner, element);
+      return;
+    }
+    final var held = getter.apply(owner);
+    final var next = rebuilt(held, List.of(), made, declared, field, path);
+    if (inPlace(owner, getter, held)) ((Collection<E>) held).addAll(made);
+    else if (setter != null) setter.accept(owner, (C) next);
+    else throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+    if (pointBack != null) for (final var element : made) pointBack.accept(element, owner);
+  }
+
+  /**
+   * {@code held}, less {@code removed} and with {@code made} added, in a new collection of its
+   * kind, refused where the kind refuses a new element or drops one as equal to one it holds.
+   */
+  @SuppressWarnings("unchecked")
+  private static <E> Collection<E> rebuilt(
+    final Collection<E> held,
+    final List<E> removed,
+    final List<? extends E> made,
+    final Class<?> declared,
+    final String field,
+    final String path
+  ) {
+    final var gone = new IdentityHashMap<Object, Boolean>();
+    for (final var element : removed) gone.put(element, Boolean.TRUE);
+    final var next = (Collection<E>) emptyOf(held, declared, field, path);
+    try {
+      var kept = 0;
+      if (held != null) for (final var element : held) {
+        if (gone.containsKey(element)) continue;
+        next.add(element);
+        kept++;
+      }
+      if (next.size() < kept) throw new RefusedValueException(field(path), ApplyWording.merged(path, kind(held, next)));
+      final var before = next.size();
+      next.addAll(made);
+      if (next.size() < before + made.size()) throw new RefusedValueException(
+        field(path),
+        ApplyWording.dropped(path, kind(held, next))
+      );
+    } catch (final RefusedValueException refused) {
+      throw refused;
+    } catch (final RuntimeException refused) {
+      throw new RefusedValueException(field(path), ApplyWording.cannotHold(path, kind(held, next)));
+    }
+    return next;
+  }
+
+  /**
+   * Whether {@code held}, read by {@code getter} from {@code owner}, can be written where it is.
+   */
+  private static <O> boolean inPlace(final O owner, final Function<? super O, ?> getter, final Object held) {
+    return ContainerCopy.writableInPlace(held) && getter.apply(owner) == held;
+  }
+
+  /**
+   * An empty container of the kind of {@code held}, or of {@code declared} where none is held, as
+   * {@link ContainerCopy#emptyLike} gives it, refused by name where it gives none, as for an {@code
+   * EnumSet}, whose element class nothing names.
+   */
+  private static Object emptyOf(final Object held, final Class<?> declared, final String field, final String path) {
+    try {
+      return ContainerCopy.emptyLike(held, declared);
+    } catch (final IllegalStateException none) {
+      throw new IllegalStateException(ApplyWording.noneOfKind(field, path, declared.getSimpleName()), none);
+    }
+  }
+
+  /**
+   * {@code sent} in a new container of the kind of {@code held}, or of {@code declared} where none
+   * is held; a sent {@code EnumSet} where nothing else says which to build.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private static Object filled(
+    final Object held,
+    final Class<?> declared,
+    final Object sent,
+    final String field,
+    final String path,
+    final String sentField
+  ) {
+    if (held == null && sent instanceof EnumSet<?> set && declared.isAssignableFrom(EnumSet.class)) return set.clone();
+    final var next = emptyOf(held, declared, field, path);
+    try {
+      if (next instanceof Map map) map.putAll((Map) sent);
+      else ((Collection) next).addAll((Collection) sent);
+    } catch (final RuntimeException refused) {
+      throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
+    }
+    return next;
+  }
+
+  /** The kind a refusal names: the held container's class, else the new one's. */
+  private static String kind(final Object held, final Object next) {
+    return (held != null ? held : next).getClass().getSimpleName();
+  }
+
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private static void refill(final Object held, final Object next) {
+    if (held instanceof Map map) {
+      map.clear();
+      if (next != null) map.putAll((Map) next);
+    } else {
+      ((Collection) held).clear();
+      if (next != null) ((Collection) held).addAll((Collection) next);
+    }
+  }
+
+  private static <E, O> void unpoint(
+    final BiConsumer<? super E, ? super O> pointBack,
+    final Function<? super E, ?> pointsAt,
+    final E element,
+    final O owner
+  ) {
+    if (pointBack != null && pointsAt.apply(element) == owner) pointBack.accept(element, null);
+  }
+
+  /** Whether {@code value}, a collection or a map, holds nothing. */
+  private static boolean empty(final Object value) {
+    return (
+      value == null ||
+      (value instanceof Collection<?> c && c.isEmpty()) ||
+      (value instanceof Map<?, ?> m && m.isEmpty())
+    );
+  }
+
+  /** The field a refused value names for {@code path}, the path less the held class's name. */
+  private static String field(final String path) {
+    final var dot = path.indexOf('.');
+    return dot < 0 ? path : path.substring(dot + 1);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <C> C cast(final Object value) {
+    return (C) value;
+  }
+}

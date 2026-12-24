@@ -1,0 +1,213 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What a mapper of {@code apply(...).to(...)} refuses as it is declared, on both paths in one
+ * message: the runtime path's the first time the mapper is used, compiled with no processor, and
+ * the processor's at compile time.
+ */
+class ApplyRefusalTest {
+
+  private static final String ORDER = """
+    public class Order {
+      private String note;
+      private String giftNote;
+      private String total;
+      private Long id;
+      public String getNote() { return note; }
+      public void setNote(String v) { note = v; }
+      public String getGiftNote() { return giftNote; }
+      public void setGiftNote(String v) { giftNote = v; }
+      public String getTotal() { return total; }
+      public Long getId() { return id; }
+      public void setId(Long v) { id = v; }
+    }
+    """;
+
+  /**
+   * The refusal of {@code mapper}, the initializer of field {@code M}, over the classes {@code
+   * models} declares, the same on both paths.
+   */
+  private static String refused(final String mapper, final String... models) {
+    final var sources = new ArrayList<JavaFileObject>();
+    final var names = List.of("Order", "OrderChanges", "Point", "PointChanges");
+    for (final var model : models) {
+      final var name = names
+        .stream()
+        .filter(n -> model.contains("class " + n + " ") || model.contains("record " + n + "("))
+        .findFirst()
+        .orElseThrow();
+      sources.add(ProcessorHarness.source("bad." + name, "package bad;\n" + model));
+    }
+    sources.add(
+      ProcessorHarness.source(
+        "bad.Mappers",
+        """
+          package bad;
+
+          import static io.github.eschizoid.telescope.Telescope.apply;
+
+          import io.github.eschizoid.telescope.conversion.Updater;
+
+          public interface Mappers {
+          """ +
+          "  " +
+          mapper +
+          "\n}\n"
+      )
+    );
+    sources.add(
+      ProcessorHarness.source(
+        "bad.Use",
+        """
+        package bad;
+
+        public final class Use {
+          public static String run() {
+            try {
+              return Mappers.M.services().toString();
+            } catch (RuntimeException e) {
+              return e.getMessage();
+            }
+          }
+        }
+        """
+      )
+    );
+    final var array = sources.toArray(JavaFileObject[]::new);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), array);
+    assertTrue(plain.success(), plain::errorMessages);
+    final var atRuntime = ApplyColumns.run(ApplyColumns.loader(plain), "bad.Use", "run");
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), array);
+    final var errors = new ArrayList<String>();
+    // javac indents each line of a message after the first by two spaces.
+    for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
+    assertEquals(List.of(atRuntime), errors, "the processor refuses in the runtime path's words");
+    return atRuntime;
+  }
+
+  @Test
+  @DisplayName("every property nothing accounts for is refused, on both sides, listed together")
+  void strictOnBothSides() {
+    assertEquals(
+      """
+      Mappers.M: nothing says what a change does with Order.giftNote
+        Add it to OrderChanges, or protect(Order::getGiftNote)
+      Mappers.M: OrderChanges.version is sent, and nothing reads it
+        Read it with set(...).from(OrderChanges::version), or take it out of OrderChanges and hand it to your \
+      service on its own""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
+        ORDER,
+        "public record OrderChanges(String note, Long version) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a property a change writes whose class has no setter is refused, saying what to do")
+  void noSetterRefused() {
+    assertEquals(
+      """
+      Mappers.M: a change writes Order.total, and Order has no setter for it
+        Add setTotal(...) to Order, or protect(Order::getTotal) and take total out of OrderChanges""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
+          ".protect(Order::getId, Order::getGiftNote);",
+        ORDER,
+        "public record OrderChanges(String note, String total) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a record to change is refused, saying to build a new one with map")
+  void recordRefused() {
+    assertEquals(
+      """
+      Mappers.M: Point is a record, and apply(...) changes the object it is given
+        Make Point a class with a setter for each property it changes, or build a new one with \
+      map(PointChanges.class).to(Point.class)""",
+      refused(
+        "Updater<PointChanges, Point> M = apply(PointChanges.class).to(Point.class);",
+        "public record Point(int x) {}",
+        "public record PointChanges(Integer x) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a property both written and protected is refused")
+  void writtenAndProtectedRefused() {
+    assertEquals(
+      """
+      Mappers.M: set writes Order::getNote, which protect(Order::getNote) says no change writes
+        Keep one of the two""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getNote)" +
+          ".to(\"x\").protect(Order::getNote, Order::getId, Order::getGiftNote);",
+        ORDER,
+        "public record OrderChanges() {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a held key and a sent key that can never be equal are refused as the mapper is declared")
+  void keysNeverEqualRefused() {
+    assertEquals(
+      """
+      Mappers.M: matching(Order::getId) compares a Long with OrderChanges.id, a String, and the two are never equal
+        Name keys of one type, as matching(Order::getId).from(...)""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
+          ".protect(Order::getNote, Order::getGiftNote);",
+        ORDER,
+        "public record OrderChanges(String id) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a using or a to in an updater with no matching is refused, since update would never run it")
+  void aWordUpdateNeverRunsIsRefused() {
+    assertEquals(
+      """
+      Mappers.M: set(Order::getGiftNote).to(...) runs only on replace, so update would never run it
+        Set it in your service after update, and protect(Order::getGiftNote)""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getGiftNote)" +
+          ".to(\"x\").protect(Order::getId);",
+        ORDER,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a primitive in the sent class is refused, since a change cannot leave it out")
+  void aPrimitiveSentIsRefused() {
+    assertEquals(
+      """
+      Mappers.M: OrderChanges.count is an int, so a change cannot leave it out
+        Make it an Integer
+      Mappers.M: OrderChanges.count is sent, and nothing reads it
+        Read it with set(...).from(OrderChanges::count), or take it out of OrderChanges and hand it to your \
+      service on its own""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
+        ORDER,
+        "public record OrderChanges(String note, String giftNote, int count) {}"
+      )
+    );
+  }
+}

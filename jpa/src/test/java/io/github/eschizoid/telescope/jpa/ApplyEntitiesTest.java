@@ -1,0 +1,263 @@
+package io.github.eschizoid.telescope.jpa;
+
+import static io.github.eschizoid.telescope.Telescope.apply;
+import static io.github.eschizoid.telescope.Telescope.edits;
+import static io.github.eschizoid.telescope.mapping.Mapping.keep;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.introspection.OpticNode;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Catalog;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Crate;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.CrateChanges;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.LineEdit;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Order;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderChanges;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderLine;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderMappers;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Slot;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.SlotEdit;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Store;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A mapper of {@code apply(...).to(...)} changing managed entities, on both paths: a generated
+ * identifier and a version need no {@code protect}, a new line points back at its order, the
+ * managed collection keeps its identity, a change to the lines alone moves the order's version, a
+ * customer sent by identifier becomes a reference, and no change issues a statement more than the
+ * mapper of {@code edits(...)} writing the same change.
+ */
+class ApplyEntitiesTest {
+
+  /** The same mappers, held by a nested class, so they run on the runtime path. */
+  static final class Runtime {
+
+    static final Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class)
+      .to(OrderLine.class)
+      .matching(OrderLine::getId)
+      .set(OrderLine::getUnitPrice)
+      .using(Catalog::price)
+      .protect(OrderLine::getOrder);
+
+    static final Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
+      .to(Order.class)
+      .each(Order::getLines, ORDER_LINE)
+      .protect(Order::getNumber);
+
+    static final Updater<SlotEdit, Slot> SLOT = apply(SlotEdit.class)
+      .to(Slot.class)
+      .matching(Slot::getId)
+      .protect(Slot::getCrate);
+
+    static final Updater<CrateChanges, Crate> CRATE = apply(CrateChanges.class)
+      .to(Crate.class)
+      .each(Crate::getSlots, SLOT);
+  }
+
+  /**
+   * The mappers of {@code edits(...)} for the same pairs, whose statements the changes are held to.
+   */
+  static final class Edits {
+
+    static final EditMapper<LineEdit, OrderLine> LINE = edits(
+      LineEdit.class,
+      OrderLine.class,
+      keep(OrderLine::getUnitPrice)
+    );
+
+    static final EditMapper<OrderChanges, Order> ORDER = edits(OrderChanges.class, Order.class, keep(Order::getNumber));
+  }
+
+  private static final Catalog CATALOG = new Catalog();
+  private static Store store;
+
+  @BeforeAll
+  static void open() {
+    store = Store.open("apply-entities");
+  }
+
+  @AfterAll
+  static void close() {
+    store.close();
+  }
+
+  private static Map<String, Updater<OrderChanges, Order>> paths() {
+    return Map.of("generated", OrderMappers.ORDER_CHANGES, "runtime", Runtime.ORDER_CHANGES);
+  }
+
+  private static String lines(final Order order) {
+    return order.getLines().toString().replaceAll("\\d+:", "#:");
+  }
+
+  @Test
+  @DisplayName("the shop's mappers run their generated code, and the nested ones the runtime path")
+  void eachPathRunsItsOwn() {
+    assertEquals(OpticNode.Runs.GENERATED, OrderMappers.ORDER_CHANGES.explain().declared().orElseThrow().runs());
+    assertEquals(OpticNode.Runs.RUNTIME, Runtime.ORDER_CHANGES.explain().declared().orElseThrow().runs());
+  }
+
+  @Test
+  @DisplayName("updating line 2's quantity writes only it, moves the order's version, and costs what edits costs")
+  void updateOneLine() {
+    final var ids = store.seed();
+    store.withOrder(
+      ids[0],
+      session ->
+        order -> {
+          Edits.ORDER.with(session).into(
+            order,
+            new OrderChanges(
+              ids[4],
+              "1 Main St",
+              List.of(new LineEdit(ids[1], "mug", 1), new LineEdit(ids[2], "tea", 9), new LineEdit(ids[3], "tea", 3))
+            )
+          );
+          return null;
+        }
+    );
+    final var edits = store.statistics().getPrepareStatementCount();
+    for (final var path : paths().entrySet()) {
+      final var seeded = store.seed();
+      store.withOrder(
+        seeded[0],
+        session ->
+          order -> {
+            final var lines = order.getLines();
+            final var back = path
+              .getValue()
+              .with(CATALOG, session)
+              .update(order, new OrderChanges(null, null, List.of(new LineEdit(seeded[2], null, 9))));
+            assertSame(order, back, path.getKey());
+            assertSame(lines, order.getLines(), path.getKey() + ": the managed collection keeps its identity");
+            return null;
+          }
+      );
+      final var statements = store.statistics().getPrepareStatementCount();
+      final var stored = store.stored(seeded[0]);
+      assertEquals("[#:mugx1@4.50, #:teax9@3.00, #:teax3@3.00]", lines(stored), path.getKey());
+      assertEquals(1L, stored.getVersion(), path.getKey() + ": a change to the lines alone moves the version");
+      assertEquals(edits, statements, path.getKey() + ": no statement more than edits");
+      assertEquals(2L, statements, path.getKey() + ": the line's UPDATE and the order's version");
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "a managed set of slots equal by id changes one quantity with the slot's UPDATE and the crate's version alone"
+  )
+  void setEqualById() {
+    for (final var path : Map.of("generated", OrderMappers.CRATE, "runtime", Runtime.CRATE).entrySet()) {
+      final var ids = store.seedCrate();
+      store.withCrate(
+        ids[0],
+        session ->
+          crate -> {
+            final var slots = crate.getSlots();
+            path.getValue().update(crate, new CrateChanges(List.of(new SlotEdit(ids[2], 9))));
+            assertSame(slots, crate.getSlots(), path.getKey() + ": the managed set keeps its identity");
+            return null;
+          }
+      );
+      final var statistics = store.statistics();
+      final var statements = statistics.getPrepareStatementCount();
+      final var inserted = statistics.getEntityInsertCount();
+      final var deleted = statistics.getEntityDeleteCount();
+      final var stored = store.storedCrate(ids[0]);
+      final var quantities = new TreeMap<Long, Integer>();
+      for (final var slot : stored.getSlots()) quantities.put(slot.getId(), slot.getQuantity());
+      assertEquals(Map.of(ids[1], 1, ids[2], 9, ids[3], 3), quantities, path.getKey());
+      assertEquals(1L, stored.getVersion(), path.getKey());
+      assertEquals(2L, statements, path.getKey() + ": the slot's UPDATE and the crate's version");
+      assertEquals(0L, inserted, path.getKey() + ": no insert");
+      assertEquals(0L, deleted, path.getKey() + ": no delete");
+    }
+  }
+
+  @Test
+  @DisplayName("a line with no key is added, built whole, pointing back at its order")
+  void addedLinePointsBack() {
+    for (final var path : paths().entrySet()) {
+      final var ids = store.seed();
+      store.withOrder(
+        ids[0],
+        session ->
+          order -> {
+            path
+              .getValue()
+              .with(CATALOG, session)
+              .update(order, new OrderChanges(null, null, List.of(new LineEdit(null, "mug", 2))));
+            assertSame(order, order.getLines().getLast().getOrder(), path.getKey());
+            return null;
+          }
+      );
+      final var stored = store.stored(ids[0]);
+      assertEquals("[#:mugx1@4.50, #:teax2@3.00, #:teax3@3.00, #:mugx2@4.50]", lines(stored), path.getKey());
+      assertEquals(1L, stored.getVersion(), path.getKey());
+    }
+  }
+
+  @Test
+  @DisplayName("a replace removes the held lines not sent, and makes a customer sent by id a reference, as edits costs")
+  void replaceRemovesAndRefers() {
+    final var ids = store.seed();
+    final var full = new OrderChanges(ids[5], "2 Side St", List.of(new LineEdit(ids[2], "tea", 2)));
+    store.withOrder(
+      ids[0],
+      session ->
+        order -> {
+          Edits.ORDER.with(session).into(order, full);
+          return null;
+        }
+    );
+    final var edits = store.statistics().getPrepareStatementCount();
+    for (final var path : paths().entrySet()) {
+      final var seeded = store.seed();
+      store.withOrder(
+        seeded[0],
+        session ->
+          order -> {
+            path
+              .getValue()
+              .with(CATALOG, session)
+              .replace(order, new OrderChanges(seeded[5], "2 Side St", List.of(new LineEdit(seeded[2], "tea", 2))));
+            return null;
+          }
+      );
+      final var statements = store.statistics().getPrepareStatementCount();
+      final var stored = store.stored(seeded[0]);
+      assertEquals("[#:teax2@3.00]", lines(stored), path.getKey());
+      assertEquals("bo", stored.getCustomer().getName(), path.getKey());
+      assertEquals("2 Side St", stored.getAddress(), path.getKey());
+      assertEquals(edits, statements, path.getKey() + ": no statement more than edits");
+      assertEquals(4L, statements, path.getKey() + ": four statements, as edits issues");
+    }
+  }
+
+  @Test
+  @DisplayName("a customer id naming no customer is refused before anything is written")
+  void missingCustomerRefused() {
+    for (final var path : paths().entrySet()) {
+      final var ids = store.seed();
+      final var refused = store.withOrder(
+        ids[0],
+        session ->
+          order ->
+            assertThrows(RefusedValueException.class, () ->
+              path.getValue().with(CATALOG, session).update(order, new OrderChanges(999L, "2 Side St", List.of()))
+            )
+      );
+      assertEquals("customer: no Customer with id 999", refused.getMessage(), path.getKey());
+      assertEquals("1 Main St", store.stored(ids[0]).getAddress(), path.getKey());
+    }
+  }
+}

@@ -1,0 +1,461 @@
+package io.github.eschizoid.telescope.conversion;
+
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.SortedSet;
+import java.util.function.Function;
+
+/**
+ * <b>Codegen-support seam — NOT public API.</b> Which held element of a collection each sent
+ * element of an {@code each} is, decided before a change writes anything: the elements a sent key
+ * matches, the sent elements with no key, which are new, and the held elements a {@code replace}
+ * removes. The runtime path and the generated code match through this one class, so both refuse in
+ * the same words: a sent key the owner holds no element of, without saying whether one exists
+ * elsewhere, a key sent twice, two held elements of one key, and an {@code update} through a mapper
+ * with no {@code matching}.
+ *
+ * @param <H> a held element
+ * @param <S> a sent element
+ */
+public final class Matching<H, S> {
+
+  /**
+   * A held element and the sent element its key matches, at {@code index} of the sent collection.
+   */
+  public record Pair<H, S>(H held, S sent, int index) {}
+
+  /**
+   * How the elements of one collection are matched: the field holding the mapper, the collection as
+   * a refusal names it on both sides, the held element's class, the key's name, and how each side
+   * reads it; or, for a mapper with no {@code matching}, the word and the line to add.
+   *
+   * @param <H> a held element
+   * @param <S> a sent element
+   */
+  public static final class Key<H, S> {
+
+    private final String field;
+    private final String path;
+    private final String sentPath;
+    private final String sentElement;
+    private final String element;
+    private final String key;
+    private final String sentName;
+    private final Function<? super H, ?> heldKey;
+    private final Function<? super S, ?> sentKey;
+    private final String word;
+    private final String mapper;
+    private final String line;
+    private final boolean zeroIsNone;
+
+    private Key(
+      final String field,
+      final String path,
+      final String sentPath,
+      final String sentElement,
+      final String element,
+      final String key,
+      final String sentName,
+      final Function<? super H, ?> heldKey,
+      final Function<? super S, ?> sentKey,
+      final String word,
+      final String mapper,
+      final String line,
+      final boolean zeroIsNone
+    ) {
+      this.field = field;
+      this.path = path;
+      this.sentPath = sentPath;
+      this.sentElement = sentElement;
+      this.element = element;
+      this.key = key;
+      this.sentName = sentName;
+      this.heldKey = heldKey;
+      this.sentKey = sentKey;
+      this.word = word;
+      this.mapper = mapper;
+      this.line = line;
+      this.zeroIsNone = zeroIsNone;
+    }
+
+    private Object named(final Object value) {
+      return Matching.named(value, zeroIsNone);
+    }
+
+    /**
+     * The elements of {@code sent} laid over {@code held} by an {@code update}: those a key
+     * matches, and those with no key, which are added; a held element not sent stays. Nothing for a
+     * null or empty {@code sent}.
+     *
+     * @throws RefusedValueException for a sent key {@code held} has no element of, or a key sent
+     *     twice
+     * @throws IllegalStateException for a mapper with no {@code matching}
+     * @throws IllegalStateException for two held elements of one key
+     */
+    public Matching<H, S> update(final Collection<? extends H> held, final Collection<? extends S> sent) {
+      return updated(held, sent).heldIn(held);
+    }
+
+    private Matching<H, S> updated(final Collection<? extends H> held, final Collection<? extends S> sent) {
+      if (sent == null || sent.isEmpty()) return new Matching<>(
+        collection(),
+        List.of(),
+        List.of(),
+        List.of(),
+        List.of()
+      );
+      refuseNulls(sent);
+      if (heldKey == null) throw new IllegalStateException(ApplyWording.eachUnmatched(field, word, mapper, line));
+      return matched(held, sent, false);
+    }
+
+    /**
+     * The elements of {@code sent} written over {@code held} by a {@code replace}: those a key
+     * matches, those with no key, which are added, and the held elements not sent, which are
+     * removed. A null {@code sent} removes every held element. With no {@code matching}, every held
+     * element is removed and every sent one added.
+     *
+     * @throws RefusedValueException for a sent key {@code held} has no element of, or a key sent
+     *     twice
+     * @throws IllegalStateException for two held elements of one key
+     */
+    public Matching<H, S> replace(final Collection<? extends H> held, final Collection<? extends S> sent) {
+      return replaced(held, sent).heldIn(held);
+    }
+
+    private Matching<H, S> replaced(final Collection<? extends H> held, final Collection<? extends S> sent) {
+      if (sent != null) refuseNulls(sent);
+      final List<S> sending = sent == null ? List.of() : List.copyOf(sent);
+      final List<H> holding = held == null ? List.of() : new ArrayList<>(held);
+      if (heldKey == null) {
+        final var at = new ArrayList<Integer>(sending.size());
+        for (var i = 0; i < sending.size(); i++) at.add(i);
+        return new Matching<>(collection(), List.of(), sending, at, holding);
+      }
+      return matched(holding, sending, true);
+    }
+
+    /**
+     * Every element of {@code sent} as new, for an object built whole; nothing for a null {@code
+     * sent}.
+     *
+     * @throws RefusedValueException for a null element
+     */
+    public Matching<H, S> all(final Collection<? extends S> sent) {
+      if (sent == null) return new Matching<>(collection(), List.of(), List.of(), List.of(), List.of());
+      refuseNulls(sent);
+      final List<S> sending = List.copyOf(sent);
+      final var at = new ArrayList<Integer>(sending.size());
+      for (var i = 0; i < sending.size(); i++) at.add(i);
+      return new Matching<>(collection(), List.of(), sending, at, List.of());
+    }
+
+    /** Refuses a null among {@code sent}, the client's elements, naming where it sent it. */
+    private void refuseNulls(final Collection<? extends S> sent) {
+      var index = 0;
+      for (final var element : sent) {
+        if (element == null) throw new RefusedValueException(
+          collection() + "[" + index + "]",
+          ApplyWording.nullElement(sentElement)
+        );
+        index++;
+      }
+    }
+
+    /** The sent collection as a refused value's field names it: the path less the sent class. */
+    private String collection() {
+      final var dot = sentPath.indexOf('.');
+      return dot < 0 ? sentPath : sentPath.substring(dot + 1);
+    }
+
+    /**
+     * Where the key of the sent element at {@code index} is, as a refused value's field names it.
+     */
+    private String at(final int index) {
+      return collection() + "[" + index + "]." + sentName;
+    }
+
+    private Matching<H, S> matched(
+      final Collection<? extends H> held,
+      final Collection<? extends S> sent,
+      final boolean removing
+    ) {
+      final var byKey = new HashMap<Object, H>();
+      if (held != null) for (final var element : held) {
+        final var value = named(heldKey.apply(element));
+        if (value != null && byKey.putIfAbsent(value, element) != null) throw new IllegalStateException(
+          ApplyWording.keyHeldTwice(field, path, this.element, key, value)
+        );
+      }
+      final var matched = new ArrayList<Pair<H, S>>();
+      final var added = new ArrayList<S>();
+      final var addedAt = new ArrayList<Integer>();
+      final var seen = new HashSet<Object>();
+      final var taken = new IdentityHashMap<H, Boolean>();
+      var index = -1;
+      for (final var element : sent) {
+        index++;
+        final var value = named(sentKey.apply(element));
+        if (value == null) {
+          added.add(element);
+          addedAt.add(index);
+          continue;
+        }
+        if (!seen.add(value)) throw new RefusedValueException(at(index), ApplyWording.keySentTwice(sentName, value));
+        final var match = byKey.get(value);
+        if (match == null) throw new RefusedValueException(
+          at(index),
+          ApplyWording.keyUnknown(path, this.element, key, value)
+        );
+        taken.put(match, Boolean.TRUE);
+        matched.add(new Pair<>(match, element, index));
+      }
+      final var removed = new ArrayList<H>();
+      if (removing && held != null) for (final var element : held)
+        if (!taken.containsKey(element)) removed.add(element);
+      return new Matching<>(
+        collection(),
+        List.copyOf(matched),
+        List.copyOf(added),
+        List.copyOf(addedAt),
+        List.copyOf(removed)
+      );
+    }
+  }
+
+  /**
+   * How the elements of collection {@code path} are matched by {@code key}, as {@code Order.lines}
+   * by {@code id}: {@code heldKey} reads it from a held element, of class {@code element}, and
+   * {@code sentKey}, named {@code sentName}, from a sent one, of class {@code sentElement}, whose
+   * collection is {@code sentPath}. Where {@code zeroIsNone}, a side of the key is primitive, and a
+   * key of 0 names no element on either side, as a persistence provider reads an unsaved one: a
+   * held element of key 0 is matched by none, and a sent one is new.
+   */
+  public static <H, S> Key<H, S> key(
+    final String field,
+    final String path,
+    final String sentPath,
+    final String sentElement,
+    final String element,
+    final String key,
+    final String sentName,
+    final Function<? super H, ?> heldKey,
+    final Function<? super S, ?> sentKey,
+    final boolean zeroIsNone
+  ) {
+    return new Key<>(
+      field,
+      path,
+      sentPath,
+      sentElement,
+      element,
+      key,
+      sentName,
+      heldKey,
+      sentKey,
+      null,
+      null,
+      null,
+      zeroIsNone
+    );
+  }
+
+  /**
+   * How the elements of an {@code each} written as {@code word} are matched where its mapper, as a
+   * refusal names it, has no {@code matching}: an {@code update} is refused, naming {@code line} to
+   * add, and a {@code replace} replaces every element.
+   */
+  public static <H, S> Key<H, S> unkeyed(
+    final String field,
+    final String sentPath,
+    final String sentElement,
+    final String word,
+    final String mapper,
+    final String line
+  ) {
+    return new Key<>(field, null, sentPath, sentElement, null, null, null, null, null, word, mapper, line, false);
+  }
+
+  /**
+   * {@code value}, a key, or null where it names no element: where {@code zeroIsNone}, a side of
+   * the key is primitive, and its 0 is an unsaved element's, as a persistence provider reads it.
+   */
+  public static Object named(final Object value, final boolean zeroIsNone) {
+    if (!zeroIsNone) return value;
+    return switch (value) {
+      case Long l when l == 0L -> null;
+      case Integer i when i == 0 -> null;
+      case Short s when s == 0 -> null;
+      case Byte b when b == 0 -> null;
+      case null, default -> value;
+    };
+  }
+
+  private final String collection;
+  private boolean writesInPlace;
+  private boolean selfDeciding;
+  private Writes early;
+  private final Map<Object, Integer> hashes = new IdentityHashMap<>();
+  private final List<Pair<H, S>> matched;
+  private final List<S> added;
+  private final List<Integer> addedAt;
+  private final List<H> removed;
+
+  private Matching(
+    final String collection,
+    final List<Pair<H, S>> matched,
+    final List<S> added,
+    final List<Integer> addedAt,
+    final List<H> removed
+  ) {
+    this.collection = collection;
+    this.matched = matched;
+    this.added = added;
+    this.addedAt = addedAt;
+    this.removed = removed;
+  }
+
+  /**
+   * How the writes into one matched held element are worked out: from the sent element, added to
+   * the writes it is handed.
+   *
+   * @param <H> a held element
+   * @param <S> a sent element
+   */
+  @FunctionalInterface
+  public interface Change<H, S> {
+    /** Works out the writes of {@code sent} into {@code held}, adding them to {@code writes}. */
+    void prepare(H held, S sent, Writes writes);
+  }
+
+  /**
+   * Runs {@code change} on each matched pair, a held element and the sent one, which adds the
+   * writes into the held element to {@code writes}; a value it refuses is named inside the sent
+   * collection, at the element's place, as {@code lines[0].quantity}. The writes into the elements
+   * of a set telling them apart by the elements themselves are gathered apart instead, to be made
+   * before every other write, so the set can be asked what it makes of them.
+   */
+  public void prepare(final Change<? super H, ? super S> change, final Writes writes) {
+    final var into = selfDeciding ? new Writes() : writes;
+    final var before = into.size();
+    if (selfDeciding) for (final var pair : matched) hashes.put(pair.held(), pair.held().hashCode());
+    for (final var pair : matched) {
+      try {
+        change.prepare(pair.held(), pair.sent(), into);
+      } catch (final RefusedValueException refused) {
+        throw refused.at(pair.index()).under(collection);
+      }
+    }
+    writesInPlace = into.size() > before || into.madeAny();
+    if (selfDeciding && writesInPlace) early = into;
+  }
+
+  /** Whether {@link #prepare} added a write into a held element. */
+  boolean writesInPlace() {
+    return writesInPlace;
+  }
+
+  /**
+   * The writes into the matched elements of a set telling its elements apart by the elements
+   * themselves, to be made before every other write, or null.
+   */
+  Writes early() {
+    return early;
+  }
+
+  /**
+   * Whether {@code held}, its matched elements now written, has to take its elements again to find
+   * them: a hash of one changed, or its order no longer holds.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  boolean moved(final Collection<?> held) {
+    for (final var entry : hashes.entrySet()) if (entry.getKey().hashCode() != entry.getValue()) return true;
+    if (!(held instanceof SortedSet<?> sorted)) return false;
+    final var order = (Comparator<Object>) (sorted.comparator() != null
+      ? sorted.comparator()
+      : (Comparator) Comparator.naturalOrder());
+    Object last = null;
+    var first = true;
+    for (final var element : sorted) {
+      if (!first && order.compare(last, element) > 0) return true;
+      last = element;
+      first = false;
+    }
+    return false;
+  }
+
+  /**
+   * This matching of elements {@code held} holds: one telling its elements apart by the elements
+   * themselves where it is a sorted set, or a set of elements with an {@code equals} or a {@code
+   * hashCode} of their own.
+   */
+  private Matching<H, S> heldIn(final Collection<?> held) {
+    selfDeciding =
+      held instanceof SortedSet<?> ||
+      (held instanceof Set<?> && !held.isEmpty() && !identity(held.iterator().next().getClass()));
+    return this;
+  }
+
+  /** Whether elements of {@code type} keep the equals and hashCode of Object. */
+  static boolean identity(final Class<?> type) {
+    try {
+      return (
+        type.getMethod("equals", Object.class).getDeclaringClass() == Object.class &&
+        type.getMethod("hashCode").getDeclaringClass() == Object.class
+      );
+    } catch (final NoSuchMethodException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /**
+   * What {@code make} builds of each sent element with no key, in order; a value it refuses is
+   * named inside the sent collection, at the element's place.
+   */
+  public <T> List<T> build(final Function<? super S, ? extends T> make) {
+    final var made = new ArrayList<T>(added.size());
+    for (var i = 0; i < added.size(); i++) {
+      try {
+        made.add(make.apply(added.get(i)));
+      } catch (final RefusedValueException refused) {
+        throw refused.at(addedAt.get(i)).under(collection);
+      }
+    }
+    return made;
+  }
+
+  /** Each held element a sent key matches, with the sent element. */
+  public List<Pair<H, S>> matched() {
+    return matched;
+  }
+
+  /** The sent elements with no key, which are new. */
+  public List<S> added() {
+    return added;
+  }
+
+  /** The held elements a {@code replace} removes. */
+  public List<H> removed() {
+    return removed;
+  }
+
+  /**
+   * Tells the container policy what writing these elements into collection {@code property} of
+   * {@code owner}, which holds {@code collection}, did, once they are written: members added or
+   * removed, and the held elements written into, so a persistence module can increment the owner's
+   * version.
+   */
+  public void changed(final Object owner, final String property, final Object collection) {
+    final var inPlace = new ArrayList<Object>(matched.size());
+    for (final var pair : matched) inPlace.add(pair.held());
+    ContainerCopy.changed(owner, property, collection, !added.isEmpty() || !removed.isEmpty(), inPlace);
+  }
+}

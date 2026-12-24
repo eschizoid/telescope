@@ -1,0 +1,789 @@
+package io.github.eschizoid.telescope.internal.pairing;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
+/**
+ * The rules of a mapper declared by {@code apply(Sent.class).to(Held.class)}, which changes an
+ * object it is given, decided once for the runtime path and the processor.
+ *
+ * <p>The mapper is strict on both sides, at every depth it reaches through properties of one name.
+ * Every held property a change can write is written, by a word at the mapper's own pair or by the
+ * sent property of its name, or named in {@code protect}; and every sent property is read, by a
+ * word or by the held property of its name, or named in {@code protect}. A held property the
+ * persistence mapping generates, an identifier with a generator or a version, is written by no
+ * change and needs no {@code protect}. Every refusal is listed, not only the first.
+ *
+ * <p>A held property and its sent namesake of one type are copied; two classes with properties are
+ * changed property by property, below the mapper's pair, under the same rules; two collections of
+ * one type are written as values; a held reference to an entity is written from its identifier; and
+ * any other two types are refused, with the word that converts them.
+ *
+ * @param <T> the world's type handle
+ */
+public final class ApplyRules<T> {
+
+  /** What a world knows of a held class beyond its properties. */
+  public interface Facts<T> {
+    /** Whether {@code owner} has a public setter for {@code property} taking its type. */
+    boolean setter(T owner, String property);
+
+    /** Whether {@code owner} has a constructor taking nothing that a change can call. */
+    boolean buildable(T owner);
+
+    /**
+     * Whether {@code property} of {@code owner} holds what its persistence mapping generates, an
+     * identifier with a generator or a version, which no change writes.
+     */
+    boolean generated(T owner, String property);
+
+    /**
+     * How {@code property} of {@code owner} refers to another entity by identifier, or null where
+     * it does not.
+     */
+    Reference<T> reference(T owner, String property);
+
+    /** The accessor a message names {@code property} of {@code owner} by, as {@code getNote}. */
+    String accessor(T owner, String property);
+  }
+
+  /**
+   * A held property that refers to an entity, written from its identifier: the entity, its
+   * identifier property, null where it has several, and that property's type.
+   */
+  public record Reference<T>(T entity, String identifier, T identifierType) {}
+
+  /** What a word of the chain does. */
+  public enum Kind {
+    /** {@code set(...).from(...)}. */
+    FROM,
+    /** {@code set(...).using(...)}. */
+    USING,
+    /** {@code set(...).to(value)}. */
+    TO,
+    /** {@code each(...)}. */
+    EACH,
+  }
+
+  /**
+   * One word of the chain: what it does, the held property it writes, and how it is written, as
+   * {@code set(Order::getNote)}. A {@code from} names the sent property its first step reads, null
+   * where its first step is a method of the sent class that is no property. An {@code each} names
+   * the classes its mapper changes, whether that mapper has a {@code matching}, and the mapper as a
+   * message names it; a {@code using} names in {@code mapper} the method it calls, as {@code
+   * Catalog::price}.
+   */
+  public record Word<T>(
+    Kind kind,
+    String property,
+    String written,
+    String reads,
+    T elementSent,
+    T elementHeld,
+    boolean elementKeyed,
+    String mapper
+  ) {}
+
+  /**
+   * A {@code protect} argument: the held property, null where the accessor names no property, and
+   * the accessor as written.
+   */
+  public record Protect(String property, String written) {}
+
+  /** The chain as written. {@code keyHeld} is null without {@code matching}. */
+  public record Declared<T>(
+    String field,
+    T sent,
+    T held,
+    List<Word<T>> words,
+    List<Protect> protects,
+    String keyHeld,
+    String keySent
+  ) {}
+
+  /** What writes one held property. */
+  public sealed interface Step<T> permits Copy, Nested, Values, Refer, Worded, Each {
+    /** The held property written. */
+    String property();
+  }
+
+  /**
+   * The held property copied from its sent namesake. {@code primitive} where the held side holds no
+   * null; {@code key} where it is the matching key, which only a new object is given; {@code
+   * widen}, the held type's boxed simple name, where the sent number widens into it, else null.
+   */
+  public record Copy<T>(
+    String property,
+    String sent,
+    T type,
+    boolean primitive,
+    boolean key,
+    String widen
+  ) implements Step<T> {}
+
+  /**
+   * The held property, an object changed property by property from its sent namesake, by the plan
+   * of {@code pair} among the plans {@link Plan#pairs()} holds, which a recursive type reaches
+   * again.
+   */
+  public record Nested<T>(String property, String sent, String pair) implements Step<T> {}
+
+  /** The held property, a collection or a map, written as values from its sent namesake. */
+  public record Values<T>(String property, String sent, T type) implements Step<T> {}
+
+  /**
+   * The held property, a reference to an entity, written from the identifier its namesake sends.
+   */
+  public record Refer<T>(String property, String sent, Reference<T> reference, String carried) implements Step<T> {}
+
+  /**
+   * The held property, of {@code type}, written by word {@code word} of the chain; where it is the
+   * {@code key} a {@code matching} names, only on a new object, so a matched one keeps its key.
+   */
+  public record Worded<T>(String property, int word, T type, boolean key) implements Step<T> {}
+
+  /** The held collection, written by the {@code each} at {@code word} from its sent namesake. */
+  public record Each<T>(String property, String sent, int word) implements Step<T> {}
+
+  /**
+   * What a change of {@code sent} into {@code held} does, property by property, and the key a
+   * {@code matching} compares, both sides null without one, {@code zeroIsNone} where a side of it
+   * is primitive, so 0 names no element. {@code pairs} holds the plan of every pair of nested
+   * objects the change reaches, by {@link #pairKey}, shared by every plan of one mapper.
+   */
+  public record Plan<T>(
+    T sent,
+    T held,
+    List<Step<T>> steps,
+    String keyHeld,
+    String keySent,
+    boolean zeroIsNone,
+    Map<String, Plan<T>> pairs
+  ) {}
+
+  /** The key of the plan of a pair of nested objects among {@link Plan#pairs()}. */
+  public String pairKey(final T sent, final T held) {
+    return props.typeName(props.erasure(sent)) + ">" + props.typeName(props.erasure(held));
+  }
+
+  /** The plan, or every refusal, joined by line breaks. */
+  public record Checked<T>(Plan<T> plan, String refusal) {}
+
+  private final PropertySystem<T> props;
+  private final Facts<T> facts;
+
+  public ApplyRules(final PropertySystem<T> props, final Facts<T> facts) {
+    this.props = props;
+    this.facts = facts;
+  }
+
+  /** The plan of {@code declared}, or every refusal of it. */
+  public Checked<T> check(final Declared<T> declared) {
+    final var refusals = new ArrayList<String>();
+    final var field = declared.field();
+    final var sent = declared.sent();
+    final var held = declared.held();
+    final var sentName = props.simpleName(sent);
+    final var heldName = props.simpleName(held);
+    if (props.isRecordType(held)) return new Checked<>(null, ApplyWording.record(field, heldName, sentName));
+    final var heldProps = byName(held);
+    final var sentProps = byName(sent);
+    final var protectedHeld = new LinkedHashMap<String, String>();
+    final var protectedSent = new HashSet<String>();
+    final var same = props.sameType(props.erasure(sent), props.erasure(held));
+    for (final var protect : declared.protects()) {
+      if (protect.property() == null || !heldProps.containsKey(protect.property())) {
+        refusals.add(ApplyWording.protectNotProperty(field, protect.written(), heldName));
+        continue;
+      }
+      protectedHeld.put(protect.property(), protect.written());
+      // A mapper of a class to itself reads and writes one property: protecting it covers both.
+      if (same) protectedSent.add(protect.property());
+    }
+    final var written = new LinkedHashMap<String, Integer>();
+    final var words = declared.words();
+    for (var i = 0; i < words.size(); i++) {
+      final var word = words.get(i);
+      if (written.containsKey(word.property())) {
+        refusals.add(ApplyWording.writtenTwice(field, word.written()));
+        continue;
+      }
+      if (protectedHeld.containsKey(word.property())) {
+        refusals.add(
+          ApplyWording.protectedAndWritten(field, word.kind() == Kind.EACH ? "each" : "set", word.written())
+        );
+        continue;
+      }
+      // An updater with a matching builds new elements, which a using or a to writes; one with none
+      // runs them on replace alone, so update would never run the word written.
+      if (declared.keyHeld() == null && (word.kind() == Kind.USING || word.kind() == Kind.TO)) {
+        refusals.add(
+          ApplyWording.neverOnUpdate(
+            field,
+            "set(" + word.written() + ")." + (word.kind() == Kind.USING ? "using(" + word.mapper() + ")" : "to(...)"),
+            word.written()
+          )
+        );
+      }
+      written.put(word.property(), i);
+    }
+    final var read = new HashSet<String>();
+    String keySent = null;
+    if (declared.keyHeld() != null) {
+      keySent = declared.keySent() != null ? declared.keySent() : declared.keyHeld();
+      final var heldKey = heldProps.get(declared.keyHeld());
+      final var sentKey = sentProps.get(keySent);
+      final var heldAccessor = heldName + "::" + facts.accessor(held, declared.keyHeld());
+      if (sentKey == null) {
+        refusals.add(ApplyWording.keyNotSent(field, heldAccessor, keySent, sentName));
+      } else if (heldKey != null && !comparable(heldKey.member(), sentKey.member())) {
+        refusals.add(
+          ApplyWording.keysNeverEqual(
+            field,
+            heldAccessor,
+            props.simpleName(props.boxed(props.erasure(heldKey.member()))),
+            sentName + "." + keySent,
+            props.simpleName(props.boxed(props.erasure(sentKey.member())))
+          )
+        );
+      }
+      read.add(keySent);
+    }
+    final var steps = new ArrayList<Step<T>>();
+    final var pairs = new LinkedHashMap<String, Plan<T>>();
+    for (final var property : heldProps.values()) {
+      final var name = property.name();
+      final var accessor = heldName + "::" + facts.accessor(held, name);
+      if (protectedHeld.containsKey(name)) continue;
+      final var at = written.get(name);
+      if (at != null) {
+        final var word = words.get(at);
+        if (word.kind() == Kind.EACH) {
+          each(field, word, at, property, sent, sentProps, heldName, sentName, refusals, steps, read);
+          continue;
+        }
+        if (!facts.setter(held, name)) {
+          refusals.add(ApplyWording.noSetter(field, heldName + "." + name, heldName, setter(name), null));
+          continue;
+        }
+        if (word.reads() != null) read.add(word.reads());
+        steps.add(new Worded<>(name, at, property.member(), name.equals(declared.keyHeld())));
+        continue;
+      }
+      if (name.equals(declared.keyHeld())) {
+        if (!facts.generated(held, name)) {
+          final var sentKey = sentProps.get(keySent);
+          if (sentKey != null && facts.setter(held, name)) steps.add(
+            new Copy<>(name, keySent, property.member(), props.isPrimitive(property.member()), true, null)
+          );
+        }
+        continue;
+      }
+      if (facts.generated(held, name)) continue;
+      pair(field, heldName, sentName, held, sent, property, sentProps, accessor, null, refusals, steps, read, pairs);
+    }
+    for (final var name : written.keySet()) {
+      final var word = words.get(written.get(name));
+      if (!heldProps.containsKey(name)) refusals.add(
+        ChainWording.notAProperty(
+          field,
+          word.kind() == Kind.EACH
+            ? "each(" + word.written() + ", " + word.mapper() + ")"
+            : "set(" + word.written() + ")",
+          word.written(),
+          heldName
+        )
+      );
+    }
+    for (final var property : sentProps.values()) {
+      final var name = property.name();
+      if (props.isPrimitive(property.member()) && !name.equals(keySent)) refusals.add(
+        ApplyWording.primitiveSent(field, sentName + "." + name, props.simpleName(property.member()))
+      );
+      if (read.contains(name) || protectedSent.contains(name)) continue;
+      if (protectedHeld.containsKey(name)) refusals.add(
+        ApplyWording.unreadProtected(field, sentName + "." + name, sentName, protectedHeld.get(name))
+      );
+      else refusals.add(
+        ApplyWording.unread(field, sentName + "." + name, sentName + "::" + name(sent, name), sentName)
+      );
+    }
+    if (!refusals.isEmpty()) return new Checked<>(null, String.join("\n", refusals));
+    var zeroIsNone = false;
+    if (declared.keyHeld() != null) {
+      final var heldKey = heldProps.get(declared.keyHeld());
+      final var sentKey = sentProps.get(keySent);
+      zeroIsNone = (heldKey != null && props.isPrimitive(heldKey.member())) || props.isPrimitive(sentKey.member());
+    }
+    return new Checked<>(
+      new Plan<>(sent, held, List.copyOf(steps), declared.keyHeld(), keySent, zeroIsNone, pairs),
+      null
+    );
+  }
+
+  /**
+   * The {@code matching} a refusal proposes for an element of class {@code element}: by its {@code
+   * id}, where it has one, else null.
+   */
+  public String matchingLine(final T element) {
+    for (final var property : props.properties(element)) {
+      if (property.name().equals("id")) return (
+        ".matching(" + props.simpleName(element) + "::" + facts.accessor(element, "id") + ")"
+      );
+    }
+    return null;
+  }
+
+  /** How a refusal writes a sent accessor: a record's component, or a bean's getter. */
+  private String name(final T owner, final String property) {
+    return props.isRecordType(owner) ? property : facts.accessor(owner, property);
+  }
+
+  /** An {@code each} at {@code at}, writing collection {@code property} from its sent namesake. */
+  private void each(
+    final String field,
+    final Word<T> word,
+    final int at,
+    final Property<T> property,
+    final T sent,
+    final Map<String, Property<T>> sentProps,
+    final String heldName,
+    final String sentName,
+    final List<String> refusals,
+    final List<Step<T>> steps,
+    final Set<String> read
+  ) {
+    final var name = property.name();
+    final var wordText = "each(" + word.written() + ", " + word.mapper() + ")";
+    final var heldType = property.member();
+    if (!props.isSubtypeOf(props.rawType(heldType), PropertySystem.WellKnown.COLLECTION)) {
+      refusals.add(ApplyWording.eachNoCollection(field, wordText, heldName + "." + name));
+      return;
+    }
+    final var sentProperty = sentProps.get(name);
+    if (sentProperty == null) {
+      refusals.add(ApplyWording.eachUnsent(field, wordText, name, sentName));
+      return;
+    }
+    read.add(name);
+    final var heldElement = element(heldType);
+    final var sentElement = element(sentProperty.member());
+    if (
+      heldElement == null ||
+      sentElement == null ||
+      !props.isAssignable(word.elementHeld(), heldElement) ||
+      !props.isAssignable(sentElement, word.elementSent())
+    ) {
+      refusals.add(
+        ApplyWording.eachMisfit(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(word.elementSent()),
+          props.simpleName(word.elementHeld()),
+          sentElement == null ? props.simpleName(sentProperty.member()) : props.simpleName(props.erasure(sentElement)),
+          heldElement == null ? props.simpleName(heldType) : props.simpleName(props.erasure(heldElement))
+        )
+      );
+      return;
+    }
+    if (!nestable(word.elementHeld())) {
+      refusals.add(
+        ApplyWording.eachOfValues(
+          field,
+          wordText,
+          props.simpleName(word.elementHeld()),
+          heldName + "." + name,
+          sentName + "." + name,
+          valuesFit(heldType, sentProperty.member())
+        )
+      );
+      return;
+    }
+    if (!facts.buildable(word.elementHeld())) {
+      refusals.add(
+        ApplyWording.notBuildable(
+          field,
+          heldName + "." + name,
+          props.simpleName(word.elementHeld()),
+          props.isAbstractType(word.elementHeld()),
+          null
+        )
+      );
+      return;
+    }
+    steps.add(new Each<>(name, name, at));
+  }
+
+  /**
+   * The step writing held {@code property} of {@code held} from its sent namesake on {@code sent},
+   * or its refusal. {@code top} is the accessor of the held property at the mapper's own pair, null
+   * below it, where no word reaches and so no {@code protect} can be proposed.
+   */
+  private void pair(
+    final String field,
+    final String heldPath,
+    final String sentPath,
+    final T held,
+    final T sent,
+    final Property<T> property,
+    final Map<String, Property<T>> sentProps,
+    final String top,
+    final String handOver,
+    final List<String> refusals,
+    final List<Step<T>> steps,
+    final Set<String> read,
+    final Map<String, Plan<T>> pairs
+  ) {
+    final var name = property.name();
+    final var path = heldPath + "." + name;
+    final var sentProperty = sentProps.get(name);
+    final var sentName = props.simpleName(sent);
+    if (sentProperty == null) {
+      if (!facts.setter(held, name) && !collection(property.member())) return;
+      refusals.add(
+        ApplyWording.unhandled(field, path, name, sentName, top == null ? handOver : "protect(" + top + ")")
+      );
+      return;
+    }
+    read.add(name);
+    // At the mapper's own pair, protecting the held property also leaves its sent namesake unread.
+    final var protect = top == null ? handOver : "protect(" + top + ") and take " + name + " out of " + sentName;
+    final var heldType = property.member();
+    final var sentType = sentProperty.member();
+    final var sentAt = sentPath + "." + name;
+    final var reference = facts.reference(held, name);
+    if (reference != null && !props.isAssignable(sentType, reference.entity())) {
+      refer(field, path, sentAt, held, sent, name, sentType, reference, protect, refusals, steps);
+      return;
+    }
+    if (collection(heldType) || collection(sentType)) {
+      if (valuesFit(heldType, sentType)) {
+        steps.add(new Values<>(name, name, heldType));
+        return;
+      }
+      final var heldElement = element(heldType);
+      final var sentElement = element(sentType);
+      if (heldElement != null && sentElement != null) {
+        refusals.add(
+          ApplyWording.elementsDiffer(
+            field,
+            path,
+            props.simpleName(props.erasure(heldElement)),
+            sentAt,
+            props.simpleName(props.erasure(sentElement)),
+            top != null
+              ? "Name an updater of " +
+                props.simpleName(props.erasure(sentElement)) +
+                " to " +
+                props.simpleName(props.erasure(heldElement)) +
+                " in each(" +
+                top +
+                ", ...), or " +
+                protect
+              : "Make the two hold one class"
+          )
+        );
+        return;
+      }
+      differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);
+      return;
+    }
+    // A number or a boolean is copied only into its own type, boxed or not, or widened as
+    // map(...).to(...) widens it: no unboxing followed by a widening a compiler alone allows.
+    final var boxedSent = props.boxed(props.erasure(sentType));
+    final var boxedHeld = props.boxed(props.erasure(heldType));
+    final var scalar = props.isPrimitive(heldType) || props.isPrimitive(sentType) || widens(sentType, heldType) != null;
+    if (scalar) {
+      final var widen = props.sameType(boxedSent, boxedHeld) ? null : widens(sentType, heldType);
+      if (widen == null && !props.sameType(boxedSent, boxedHeld)) {
+        differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);
+        return;
+      }
+      if (!facts.setter(held, name)) {
+        refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+        return;
+      }
+      steps.add(new Copy<>(name, name, heldType, props.isPrimitive(heldType), false, widen));
+      return;
+    }
+    if (props.isAssignable(sentType, heldType) && !nestable(heldType)) {
+      if (!facts.setter(held, name)) {
+        refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+        return;
+      }
+      steps.add(new Copy<>(name, name, heldType, false, false, null));
+      return;
+    }
+    if (nestable(heldType) && nestable(sentType)) {
+      if (props.isRecordType(heldType)) {
+        final var across =
+          top != null && props.isAssignable(sentType, heldType)
+            ? "Write set(" +
+              top +
+              ").from(" +
+              sentName +
+              "::" +
+              name(sent, name) +
+              "), which hands the sent " +
+              props.simpleName(heldType) +
+              " across, or " +
+              protect
+            : null;
+        refusals.add(
+          ApplyWording.nestedRecord(field, path, props.simpleName(heldType), across != null ? across : handOver)
+        );
+        return;
+      }
+      if (!facts.setter(held, name)) {
+        refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+        return;
+      }
+      // Below the mapper's own pair no word reaches; a held object the sent one can stand for is
+      // handed across.
+      final var across =
+        top != null && props.isAssignable(sentType, heldType)
+          ? "write set(" +
+            top +
+            ").from(" +
+            sentName +
+            "::" +
+            name(sent, name) +
+            "), which hands the sent " +
+            props.simpleName(heldType) +
+            " across"
+          : top != null
+            ? "write set(" +
+              top +
+              ").from(" +
+              sentName +
+              "::" +
+              name(sent, name) +
+              ", ...) with a step making " +
+              ApplyWording.article(props.simpleName(heldType)) +
+              " of " +
+              ApplyWording.article(props.simpleName(props.erasure(sentType))) +
+              ", or " +
+              protect
+            : handOver;
+      if (!facts.buildable(heldType)) {
+        refusals.add(
+          ApplyWording.notBuildable(field, path, props.simpleName(heldType), props.isAbstractType(heldType), across)
+        );
+        return;
+      }
+      final var key = pairKey(sentType, heldType);
+      if (!pairs.containsKey(key)) {
+        // A pair met again, as a recursive type meets it, takes the plan made the first time.
+        pairs.put(key, null);
+        final var nestedSteps = new ArrayList<Step<T>>();
+        final var nestedRead = new HashSet<String>();
+        final var nestedSent = byName(sentType);
+        for (final var nested : byName(heldType).values()) {
+          if (facts.generated(heldType, nested.name())) continue;
+          pair(
+            field,
+            path,
+            sentAt,
+            heldType,
+            sentType,
+            nested,
+            nestedSent,
+            null,
+            top != null && props.isAssignable(sentType, heldType) ? across : handOver,
+            refusals,
+            nestedSteps,
+            nestedRead,
+            pairs
+          );
+        }
+        for (final var sentOne : nestedSent.values()) {
+          if (props.isPrimitive(sentOne.member())) refusals.add(
+            ApplyWording.primitiveSent(field, sentAt + "." + sentOne.name(), props.simpleName(sentOne.member()))
+          );
+          if (!nestedRead.contains(sentOne.name())) refusals.add(
+            ApplyWording.unread(field, sentAt + "." + sentOne.name(), null, props.simpleName(sentType))
+          );
+        }
+        pairs.put(key, new Plan<>(sentType, heldType, List.copyOf(nestedSteps), null, null, false, pairs));
+      }
+      steps.add(new Nested<>(name, name, key));
+      return;
+    }
+    differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);
+  }
+
+  private void differ(
+    final String field,
+    final String path,
+    final T held,
+    final T sent,
+    final String name,
+    final T heldType,
+    final String sentAt,
+    final T sentType,
+    final String protect,
+    final List<String> refusals
+  ) {
+    refusals.add(
+      ApplyWording.typesDiffer(
+        field,
+        path,
+        props.simpleName(props.erasure(heldType)),
+        sentAt,
+        props.simpleName(props.erasure(sentType)),
+        protect == null ? null : "Make the two of one type, or " + protect
+      )
+    );
+  }
+
+  /**
+   * Whether a sent collection or map writes as values into the held one: of one type, or two
+   * collections, or two maps, whose elements the held one can take.
+   */
+  private boolean valuesFit(final T held, final T sent) {
+    if (props.sameType(held, sent) || (collection(held) && props.isAssignable(sent, held))) return true;
+    final var heldElement = element(held);
+    final var sentElement = element(sent);
+    if (heldElement != null && sentElement != null) return props.isAssignable(sentElement, heldElement);
+    if (map(held) && map(sent)) {
+      final var heldArgs = props.typeArgumentsAs(held, PropertySystem.WellKnown.MAP);
+      final var sentArgs = props.typeArgumentsAs(sent, PropertySystem.WellKnown.MAP);
+      return (
+        heldArgs.size() == 2 &&
+        sentArgs.size() == 2 &&
+        props.isAssignable(sentArgs.get(0), heldArgs.get(0)) &&
+        props.isAssignable(sentArgs.get(1), heldArgs.get(1))
+      );
+    }
+    return false;
+  }
+
+  private boolean map(final T type) {
+    return props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.MAP);
+  }
+
+  /** The numbers each boxed number widens into, as {@code map(...).to(...)} widens them. */
+  private static final Map<String, List<String>> WIDENS = Map.of(
+    "Byte",
+    List.of("Short", "Integer", "Long", "Float", "Double"),
+    "Short",
+    List.of("Integer", "Long", "Float", "Double"),
+    "Integer",
+    List.of("Long", "Float", "Double"),
+    "Long",
+    List.of("Float", "Double"),
+    "Float",
+    List.of("Double")
+  );
+
+  /**
+   * The boxed simple name of {@code held} where a {@code sent} number widens into it, else null.
+   */
+  private String widens(final T sent, final T held) {
+    final var from = props.boxed(props.erasure(sent));
+    final var to = props.boxed(props.erasure(held));
+    if (!props.packageName(from).equals("java.lang") || !props.packageName(to).equals("java.lang")) return null;
+    final var into = WIDENS.get(props.simpleName(from));
+    return into != null && into.contains(props.simpleName(to)) ? props.simpleName(to) : null;
+  }
+
+  /** A held reference to an entity, written from the identifier its sent namesake sends. */
+  private void refer(
+    final String field,
+    final String path,
+    final String sentAt,
+    final T held,
+    final T sent,
+    final String name,
+    final T sentType,
+    final Reference<T> reference,
+    final String top,
+    final List<String> refusals,
+    final List<Step<T>> steps
+  ) {
+    final var entity = props.simpleName(reference.entity());
+    final var sentName = props.simpleName(props.boxed(props.erasure(sentType)));
+    final var identifierType =
+      reference.identifierType() == null ? null : props.boxed(props.erasure(reference.identifierType()));
+    final var refused = ApplyWording.referenceRefused(
+      field,
+      path,
+      entity,
+      sentAt,
+      sentName,
+      reference.identifier(),
+      identifierType == null ? null : props.simpleName(identifierType),
+      top
+    );
+    if (reference.identifier() == null || props.isPrimitive(sentType)) {
+      refusals.add(refused);
+      return;
+    }
+    if (props.sameType(props.boxed(props.erasure(sentType)), identifierType)) {
+      steps.add(new Refer<>(name, name, reference, null));
+      return;
+    }
+    final var carried = byName(props.erasure(sentType)).get(reference.identifier());
+    if (carried != null && props.sameType(props.boxed(props.erasure(carried.member())), identifierType)) {
+      steps.add(new Refer<>(name, name, reference, reference.identifier()));
+      return;
+    }
+    refusals.add(refused);
+  }
+
+  /**
+   * The properties of {@code type} in the alphabetical order of their names, which is the order a
+   * change writes them in, and asks beans in, on both paths: one the runtime path knows with no
+   * source, where a class's methods come in no order.
+   */
+  private Map<String, Property<T>> byName(final T type) {
+    final var named = new TreeMap<String, Property<T>>();
+    for (final var property : props.properties(type)) named.put(property.name(), property);
+    return named;
+  }
+
+  /** Whether {@code type} is a collection or a map, which a change writes as values. */
+  private boolean collection(final T type) {
+    return (
+      props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION) ||
+      props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.MAP)
+    );
+  }
+
+  /** The element of a collection type, or null. */
+  private T element(final T type) {
+    if (!props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.COLLECTION)) return null;
+    final var arguments = props.typeArgumentsAs(type, PropertySystem.WellKnown.COLLECTION);
+    return arguments.size() == 1 && !props.isWildcard(arguments.getFirst()) ? arguments.getFirst() : null;
+  }
+
+  /**
+   * Whether {@code type} is a class whose properties a change writes one by one: a record or bean
+   * of the application, not a type of the platform, an enum, an interface or an array.
+   */
+  private boolean nestable(final T type) {
+    if (!props.isClassType(type) || props.isPrimitive(type) || props.isArrayType(type)) return false;
+    if (props.isEnumType(type) || props.isInterfaceType(type)) return false;
+    final var pkg = props.packageName(type);
+    if (pkg.startsWith("java.") || pkg.startsWith("javax.") || pkg.startsWith("jdk.")) return false;
+    return !props.properties(type).isEmpty();
+  }
+
+  /** Whether a held key and a sent key of these types can ever be equal. */
+  private boolean comparable(final T held, final T sent) {
+    final var a = props.boxed(props.erasure(held));
+    final var b = props.boxed(props.erasure(sent));
+    return props.isAssignable(a, b) || props.isAssignable(b, a);
+  }
+
+  /** The setter of {@code property}, as a refusal names it. */
+  private static String setter(final String property) {
+    return "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
+  }
+}

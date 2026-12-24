@@ -40,6 +40,14 @@ class TelescopeStaleEditMapperTest {
   }
 
   @Test
+  @DisplayName("a stale change a service refuses in one line is the same 409")
+  void aServicesRefusalIsAConflict() {
+    final var response = new TelescopeStaleEditMapper().toResponse(new StaleEditException(new OrderLine(), 4L, 3L));
+    assertThat(response.getStatus()).isEqualTo(409);
+    assertThat((String) response.getEntity()).contains("\"heldVersion\":4,\"sentVersion\":3");
+  }
+
+  @Test
   @DisplayName("a version that is not a number is a JSON string, and an entity not known is the entity")
   void aVersionThatIsNotANumberIsText() {
     assertThat(body(null, Instant.EPOCH, null)).endsWith(

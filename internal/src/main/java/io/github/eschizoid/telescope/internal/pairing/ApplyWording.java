@@ -1,0 +1,634 @@
+package io.github.eschizoid.telescope.internal.pairing;
+
+/**
+ * The words a refusal of a mapper declared by {@code apply(Sent.class).to(Held.class)} reads in:
+ * the first line names the field holding the mapper, as {@code OrderMappers.CHANGES}, and says what
+ * is wrong, and the second, indented, says what to write. The runtime path and the processor refuse
+ * in these words. A word both chains share, {@code set}, {@code from}, {@code using}, {@code to} or
+ * {@code orElse}, is refused in {@link ChainWording}'s words.
+ */
+public final class ApplyWording {
+
+  private ApplyWording() {}
+
+  /**
+   * A held property nothing writes and nothing protects. {@code path} names it from the mapper's
+   * held class, as {@code Order.address.zip}; {@code other} is the second way out, or null.
+   */
+  public static String unhandled(
+    final String field,
+    final String path,
+    final String property,
+    final String sent,
+    final String other
+  ) {
+    return (
+      field +
+      ": nothing says what a change does with " +
+      path +
+      "\n  Add " +
+      (path.indexOf('.') == path.lastIndexOf('.') ? "it" : property) +
+      " to " +
+      sent +
+      (other == null ? "" : ", or " + other)
+    );
+  }
+
+  /**
+   * A sent property nothing reads. {@code path} names it from the mapper's sent class, {@code read}
+   * is the {@code from} that reads it at the mapper's own pair, or null below it, and {@code sent}
+   * the class sending it.
+   */
+  public static String unread(final String field, final String path, final String read, final String sent) {
+    return (
+      field +
+      ": " +
+      path +
+      " is sent, and nothing reads it" +
+      (read == null
+        ? "\n  Take it out of " + sent + " and hand it to your service on its own"
+        : "\n  Read it with set(...).from(" +
+          read +
+          "), or take it out of " +
+          sent +
+          " and hand it to your service on its own")
+    );
+  }
+
+  /** A sent property whose held namesake {@code protect} names, so nothing reads it. */
+  public static String unreadProtected(final String field, final String path, final String sent, final String protect) {
+    return (
+      field +
+      ": " +
+      path +
+      " is sent, and nothing reads it, since protect(" +
+      protect +
+      ") says no change writes the property of its name" +
+      "\n  Take it out of " +
+      sent +
+      " and hand it to your service on its own"
+    );
+  }
+
+  /** A held property a change writes, whose class, {@code owner}, has no setter for it. */
+  public static String noSetter(
+    final String field,
+    final String path,
+    final String owner,
+    final String setter,
+    final String other
+  ) {
+    return (
+      field +
+      ": a change writes " +
+      path +
+      ", and " +
+      owner +
+      " has no setter for it" +
+      "\n  Add " +
+      setter +
+      "(...) to " +
+      owner +
+      (other == null ? "" : ", or " + other)
+    );
+  }
+
+  /** A held class that is a record, which a change cannot write into. */
+  public static String record(final String field, final String held, final String sent) {
+    return (
+      field +
+      ": " +
+      held +
+      " is a record, and apply(...) changes the object it is given" +
+      "\n  Make " +
+      held +
+      " a class with a setter for each property it changes, or build a new one with map(" +
+      sent +
+      ".class).to(" +
+      held +
+      ".class)"
+    );
+  }
+
+  /** A held record reached through a property, which a change cannot write into. */
+  public static String nestedRecord(final String field, final String path, final String held, final String other) {
+    return (
+      field +
+      ": " +
+      path +
+      " is " +
+      article(held) +
+      ", a record, and a change writes into the object it holds" +
+      "\n  " +
+      (other != null ? other : "Make " + held + " a class with a setter for each property")
+    );
+  }
+
+  /** A held class a change builds new, with no constructor taking nothing. */
+  public static String notBuildable(
+    final String field,
+    final String path,
+    final String held,
+    final boolean isAbstract,
+    final String other
+  ) {
+    return (
+      field +
+      ": a change builds a new " +
+      held +
+      " for " +
+      path +
+      " where it holds none, and " +
+      held +
+      (isAbstract ? " is abstract" : " has no constructor taking nothing") +
+      (isAbstract
+        ? other == null
+          ? "\n  Make " + path + " a class a change can build, with a public constructor taking nothing"
+          : "\n  " + Character.toUpperCase(other.charAt(0)) + other.substring(1)
+        : "\n  Add a public constructor taking nothing to " + held + (other == null ? "" : ", or " + other))
+    );
+  }
+
+  /**
+   * An {@code each} handed null for its element updater: the field it initialises, or one declared
+   * after it, which holds null while the initializer runs.
+   */
+  public static String eachOfItself(
+    final String field,
+    final String accessor,
+    final String property,
+    final String sent
+  ) {
+    return (
+      field +
+      ": each(" +
+      accessor +
+      ", ...) is handed null, as " +
+      field +
+      " itself, or a field declared after it, is while " +
+      field +
+      " is initialised, so an updater cannot change a collection of its own kind\n  Write protect(" +
+      accessor +
+      "), take " +
+      property +
+      " out of " +
+      sent +
+      ", and change that collection in your service"
+    );
+  }
+
+  /**
+   * A set that tells its elements apart by the elements themselves, two of which this change makes
+   * one; the writes into them are put back.
+   */
+  public static String merged(final String path, final String kind) {
+    return (
+      path +
+      " is " +
+      article(kind) +
+      ", and this change makes two of the elements it holds one to it, which it would keep as one; nothing was" +
+      " written"
+    );
+  }
+
+  /**
+   * A getter giving copies of the elements it holds, so a change written into one would be lost.
+   */
+  public static String elementCopies(final String field, final String path) {
+    return (
+      field +
+      ": the getter of " +
+      path +
+      " gives copies of the elements it holds, so a change written into one would be lost; nothing was written" +
+      "\n  Make the getter give the elements themselves"
+    );
+  }
+
+  /**
+   * A sorted collection that holds an element equal, by its order, to a new one, and would drop it.
+   */
+  public static String dropped(final String path, final String kind) {
+    return (
+      path +
+      " is " +
+      article(kind) +
+      ", which holds an element equal to a new one and would drop it; nothing was written"
+    );
+  }
+
+  /** A container telescope builds none of where none is held, as an {@code EnumSet}. */
+  public static String noneOfKind(final String field, final String path, final String kind) {
+    return (
+      field +
+      ": " +
+      path +
+      " is " +
+      article(kind) +
+      ", and with none held telescope cannot tell which to build\n  Give it one where the object is made"
+    );
+  }
+
+  /** A held property and the sent property of its name, whose types no change converts. */
+  public static String typesDiffer(
+    final String field,
+    final String path,
+    final String heldType,
+    final String sentPath,
+    final String sentType,
+    final String other
+  ) {
+    return (
+      field +
+      ": " +
+      path +
+      " is " +
+      article(heldType) +
+      " and " +
+      sentPath +
+      " " +
+      article(sentType) +
+      "\n  " +
+      (other == null ? "Make the two of one type" : other)
+    );
+  }
+
+  /** Two collections of different elements, which a change does not convert. */
+  public static String elementsDiffer(
+    final String field,
+    final String path,
+    final String heldElement,
+    final String sentPath,
+    final String sentElement,
+    final String other
+  ) {
+    return (
+      field + ": " + path + " holds " + heldElement + " and " + sentPath + " holds " + sentElement + "\n  " + other
+    );
+  }
+
+  /** A {@code protect} naming a method that is no property of its class. */
+  public static String protectNotProperty(final String field, final String written, final String owner) {
+    return (
+      field +
+      ": protect(" +
+      written +
+      ") names a method that is no property of " +
+      owner +
+      "\n  Name a record component of " +
+      owner +
+      ", or a getX() or isX() method"
+    );
+  }
+
+  /** A held property a word writes that {@code protect} also names. */
+  public static String protectedAndWritten(final String field, final String word, final String accessor) {
+    return (
+      field +
+      ": " +
+      word +
+      " writes " +
+      accessor +
+      ", which protect(" +
+      accessor +
+      ") says no change writes" +
+      "\n  Keep one of the two"
+    );
+  }
+
+  /**
+   * A {@code using} or a {@code to(value)}, as {@code word} writes it, in an updater with no {@code
+   * matching}, which runs it on {@code replace} alone.
+   */
+  public static String neverOnUpdate(final String field, final String word, final String accessor) {
+    return (
+      field +
+      ": " +
+      word +
+      " runs only on replace, so update would never run it" +
+      "\n  Set it in your service after update, and protect(" +
+      accessor +
+      ")"
+    );
+  }
+
+  /** A primitive property of a sent class, which a change cannot leave out. */
+  public static String primitiveSent(final String field, final String path, final String type) {
+    return (
+      field +
+      ": " +
+      path +
+      " is " +
+      article(type) +
+      ", so a change cannot leave it out\n  Make it " +
+      article(boxed(type))
+    );
+  }
+
+  private static String boxed(final String primitive) {
+    return switch (primitive) {
+      case "int" -> "Integer";
+      case "char" -> "Character";
+      default -> Character.toUpperCase(primitive.charAt(0)) + primitive.substring(1);
+    };
+  }
+
+  /**
+   * A bean a {@code replace} asks, {@code called}, giving null for {@code path}, a primitive of
+   * type {@code type}, which a replace must write.
+   */
+  public static String nullFromBean(final String field, final String called, final String path, final String type) {
+    return (
+      field +
+      ": " +
+      called +
+      " gave null for " +
+      path +
+      ", " +
+      article(type) +
+      ", which replace must write; nothing was written"
+    );
+  }
+
+  /** A sent object that contains itself, which a change would follow without end. */
+  public static String sentContainsItself() {
+    return "what was sent contains itself; nothing was written";
+  }
+
+  /** A sent collection a held one of its kind cannot hold, as a null in a sorted set. */
+  public static String cannotHold(final String path, final String kind) {
+    return path + " is " + article(kind) + ", which cannot hold what was sent; nothing was written";
+  }
+
+  /**
+   * A field whose generated class, {@code simple}, has the name the class of another field took,
+   * {@code taken}, to a file system that ignores case, as {@code line} and {@code LINE} of one
+   * class give.
+   */
+  public static String generatedTwice(final String field, final String simple, final String other, final String taken) {
+    return (
+      field +
+      ": its code would be " +
+      simple +
+      ", and the code of " +
+      other +
+      " is " +
+      taken +
+      ", one name to a file system that ignores case\n  Rename one of the two fields"
+    );
+  }
+
+  /** A held property two words write. */
+  public static String writtenTwice(final String field, final String accessor) {
+    return field + ": two words write " + accessor + "\n  Keep one of them";
+  }
+
+  /** A second {@code matching}. */
+  public static String matchingTwice(final String field) {
+    return field + ": matching(...) is written twice\n  Keep one of them";
+  }
+
+  /** A {@code matching} whose held key and sent key can never be equal. */
+  public static String keysNeverEqual(
+    final String field,
+    final String held,
+    final String heldType,
+    final String sent,
+    final String sentType
+  ) {
+    return (
+      field +
+      ": matching(" +
+      held +
+      ") compares " +
+      article(heldType) +
+      " with " +
+      sent +
+      ", " +
+      article(sentType) +
+      ", and the two are never equal" +
+      "\n  Name keys of one type, as matching(" +
+      held +
+      ").from(...)"
+    );
+  }
+
+  /** A {@code matching} whose sent side names no property of the sent class. */
+  public static String keyNotSent(final String field, final String held, final String property, final String sent) {
+    return (
+      field +
+      ": matching(" +
+      held +
+      ") compares it with " +
+      sent +
+      "." +
+      property +
+      ", which " +
+      sent +
+      " does not have" +
+      "\n  Name the sent key, as matching(" +
+      held +
+      ").from(" +
+      sent +
+      "::...)"
+    );
+  }
+
+  /** An {@code each} whose sent class has no property of the collection's name. */
+  public static String eachUnsent(final String field, final String word, final String property, final String sent) {
+    return (
+      field +
+      ": " +
+      word +
+      " reads " +
+      property +
+      " from " +
+      sent +
+      ", which has none" +
+      "\n  Add " +
+      property +
+      " to " +
+      sent
+    );
+  }
+
+  /** An {@code each} naming a property that holds no collection. */
+  public static String eachNoCollection(final String field, final String word, final String path) {
+    return field + ": " + word + " names " + path + ", which holds no collection\n  Name a List or a Set";
+  }
+
+  /** An {@code each} whose mapper changes other classes than the collections hold. */
+  public static String eachMisfit(
+    final String field,
+    final String word,
+    final String mapper,
+    final String mapperSent,
+    final String mapperHeld,
+    final String sentElement,
+    final String heldElement
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      mapper +
+      ", which changes " +
+      mapperHeld +
+      " from " +
+      mapperSent +
+      ", and the collections hold " +
+      heldElement +
+      " and " +
+      sentElement +
+      "\n  Name a mapper of " +
+      sentElement +
+      " to " +
+      heldElement
+    );
+  }
+
+  /**
+   * An {@code update} reaching an {@code each} whose mapper has no {@code matching}, so a sent
+   * element cannot be told from a new one; {@code line} is the word to add.
+   */
+  public static String eachUnmatched(final String field, final String word, final String mapper, final String line) {
+    return (
+      field +
+      ": update cannot tell which held element each one " +
+      word +
+      " sends is, since " +
+      mapper +
+      " has no matching(...); nothing was written" +
+      (line != null
+        ? "\n  Add " + line + " to " + mapper
+        : "\n  Add a matching(...) to " +
+          mapper +
+          " naming the property that tells two of its elements apart, or call replace, which writes every" +
+          " element anew")
+    );
+  }
+
+  /**
+   * An {@code each} over a collection of values, as strings or enums, which have no properties a
+   * change writes one by one. {@code fits} where the two collections write by name as values.
+   */
+  public static String eachOfValues(
+    final String field,
+    final String word,
+    final String element,
+    final String path,
+    final String sentPath,
+    final boolean fits
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " names a mapper of " +
+      element +
+      ", whose properties a change does not write one by one" +
+      (fits
+        ? "\n  Take out the each, and " + path + " is written from " + sentPath + " as values"
+        : "\n  Make " + path + " and " + sentPath + " hold one class, and take out the each")
+    );
+  }
+
+  /**
+   * The reason a sent key the owner holds no element of is refused, as a refused value carries it,
+   * saying nothing of whether such an element exists elsewhere.
+   */
+  public static String keyUnknown(final String path, final String element, final String key, final Object value) {
+    return path + " holds no " + element + " whose " + key + " is " + value + "; nothing was written";
+  }
+
+  /** The reason a null element of a sent collection is refused, as a refused value carries it. */
+  public static String nullElement(final String element) {
+    return "null was sent where an element is expected; nothing was written";
+  }
+
+  /** The reason a key sent twice in one collection is refused, as a refused value carries it. */
+  public static String keySentTwice(final String key, final Object value) {
+    return key + " " + value + " is sent twice; nothing was written";
+  }
+
+  /** Two held elements of one key. */
+  public static String keyHeldTwice(
+    final String field,
+    final String path,
+    final String element,
+    final String key,
+    final Object value
+  ) {
+    return (field + ": " + path + " holds two " + element + " whose " + key + " is " + value + "; nothing was written");
+  }
+
+  /** A sent key that differs from the one of the object changed. */
+  public static String keyDiffers(final String sentPath, final Object sent, final String held, final Object holds) {
+    return (sentPath + " is " + sent + ", and the " + held + " changed holds " + holds + "; nothing was written");
+  }
+
+  /**
+   * The reason a {@code replace} sending null for a primitive is refused, as a refused value
+   * carries it.
+   */
+  public static String nullIntoPrimitive(final String path, final String type) {
+    return "null was sent, and replace needs a value here (" + path + " is " + article(type) + "); nothing was written";
+  }
+
+  /** A held collection that is null, with no setter to give the object one. */
+  public static String noCollection(final String field, final String path, final String setter) {
+    return (
+      field +
+      ": " +
+      path +
+      " holds no collection a change can write into, and there is no " +
+      setter +
+      "(...) to give it one; nothing was written"
+    );
+  }
+
+  /**
+   * A held property that refers to another entity, whose sent namesake neither is its identifier
+   * nor carries it; {@code identifier} is null where the identifier has several properties.
+   */
+  public static String referenceRefused(
+    final String field,
+    final String path,
+    final String entity,
+    final String sentPath,
+    final String sentType,
+    final String identifier,
+    final String identifierType,
+    final String protect
+  ) {
+    return (
+      field +
+      ": " +
+      path +
+      " refers to " +
+      article(entity) +
+      (identifier == null
+        ? ", whose identifier has several properties, and a change refers to one by a single value"
+        : ", and " +
+          sentPath +
+          ", " +
+          article(sentType) +
+          ", is not its " +
+          identifier +
+          ", " +
+          article(identifierType)) +
+      "\n  Send the " +
+      (identifier == null ? "identifier" : identifier) +
+      " of the " +
+      entity +
+      (protect == null ? "" : ", or " + protect)
+    );
+  }
+
+  /** A type name with its article, as a refusal reads it: {@code an Integer}, {@code a String}. */
+  static String article(final String type) {
+    if (type.isEmpty()) return type;
+    final var first = Character.toLowerCase(type.charAt(0));
+    return ("aeiou".indexOf(first) >= 0 ? "an " : "a ") + type;
+  }
+}
