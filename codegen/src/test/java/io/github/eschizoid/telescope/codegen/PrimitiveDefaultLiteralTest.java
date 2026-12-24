@@ -101,10 +101,10 @@ class PrimitiveDefaultLiteralTest {
           import static io.github.eschizoid.telescope.mapping.Mapping.drop;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           public record Src(String keep, %s gone) {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class, drop(Src::gone));
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class, drop(Src::gone));
           }
           """.formatted(primitive)
         ),

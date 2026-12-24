@@ -82,7 +82,7 @@ added, and a held element nothing matches is removed. A row that did not change 
 public record OrderForm(Long id, List<LineForm> lines) {}
 public record LineForm(Long id, String sku, int quantity) {}
 
-static final Mapper<OrderForm, Order> EDIT = Telescope.mapper(OrderForm.class, Order.class);
+static final TwoWayMapper<OrderForm, Order> EDIT = Telescope.mapper(OrderForm.class, Order.class);
 
 final Order order = orders.findById(id).orElseThrow();
 EDIT.into(order, form);
@@ -147,11 +147,11 @@ and a `@ManyToOne` sent by identifier is not built at all: it is written as a re
   to the provider, so on a `@Version` owner a reordered list or a rehashed set costs one UPDATE of the owner's version;
   on a set mapped through a join column, Hibernate also writes the moved element's join column again.
 - **It needs a conversion that can write in place.** That is a nested pair the mapper converts property by property, or
-  the mapper of a `via(..., Mapper)` row, on both paths. Elements converted by a `via` converter class or method pair,
-  whose written properties are the hand-written code's own, are cleared and refilled as without the module, and so are
-  elements handed across unchanged, a `Map`, and elements that are not entities. On a managed owner, a converter that
-  sets the identifier of a held element still fails at flush there, as it does today; map the elements with a mapper to
-  merge them.
+  the mapper of a `via(..., TwoWayMapper)` row, on both paths. Elements converted by a `via` converter class or method
+  pair, whose written properties are the hand-written code's own, are cleared and refilled as without the module, and so
+  are elements handed across unchanged, a `Map`, and elements that are not entities. On a managed owner, a converter
+  that sets the identifier of a held element still fails at flush there, as it does today; map the elements with a
+  mapper to merge them.
 - **A collection that cannot be read is not merged.** A lazy collection outside its session is written through the
   setter, as without the module. Any other failure to load it, such as a database error, reaches the caller.
 

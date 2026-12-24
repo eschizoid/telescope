@@ -82,7 +82,7 @@ class WhenAndMergeMessagesTest {
   void aMergeIsForwardOnly() {
     assertEquals(
       "Telescope.merge produces a forward-only mapper — the multi-source case has no general inverse. Use" +
-        " Mapper.forward(...) only; backward/patch are unsupported.",
+        " TwoWayMapper.forward(...) only; backward/patch are unsupported.",
       PairingMessages.mergeForwardOnly()
     );
   }

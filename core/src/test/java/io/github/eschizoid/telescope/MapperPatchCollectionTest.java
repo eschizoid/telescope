@@ -15,7 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins that {@code Mapper.patch} leaves its base as it was: a container property the partial
+ * Pins that {@code TwoWayMapper.patch} leaves its base as it was: a container property the partial
  * supplies is written into the result as the converted container, and every container the base
  * holds keeps its identity and its elements, whether the base is a bean, a bean built through its
  * adders or a record.

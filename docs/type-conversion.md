@@ -18,7 +18,7 @@ Three factories build a mapper from the same rows. Pick by the job, not by the t
 
 `Telescope.mapperForward(A.class, B.class, rows...)` returns a `ForwardMapper`: it converts one way, and a target
 property nothing fills stays at its default, which is right for a response.
-`Telescope.mapper(A.class, B.class, rows...)` returns a `Mapper`, which converts both ways and refuses, when it is
+`Telescope.mapper(A.class, B.class, rows...)` returns a `TwoWayMapper`, which converts both ways and refuses, when it is
 built, a property on either side that nothing pairs with, since `backward` would lose it.
 
 `Telescope.edits(P.class, E.class, rows...)` returns an `EditMapper`. `P` is what an edit sends, a partial body, a
@@ -341,10 +341,10 @@ import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 // All same-name, no overrides — the pure-copy 1-liner:
-final Mapper<UserEntity, UserDto> userConversion = Telescope.mapper(UserEntity.class, UserDto.class);
+final TwoWayMapper<UserEntity, UserDto> userConversion = Telescope.mapper(UserEntity.class, UserDto.class);
 
 // Tree-deep mapping with two renames — every other field figures itself out:
-final Mapper<CompanyEntity, CompanyDto> companyConversion = Telescope.mapper(
+final TwoWayMapper<CompanyEntity, CompanyDto> companyConversion = Telescope.mapper(
   CompanyEntity.class,
   CompanyDto.class,
   to(CompanyEntity::founded, CompanyDto::since), // top-level rename
@@ -396,10 +396,10 @@ Telescope.mapper(
 ```
 
 The `via(...)` row works in two flavors: pass an **accessor-typed** mapper (e.g.,
-`Mapper<List<UserEntity>, List<UserDto>>`) and telescope uses it as-is, or pass an **element-typed** mapper
-(`Mapper<UserEntity, UserDto>`) and telescope detects the accessor's container shape (`List`, `Set`, `Optional`, `Map`
-values) and the mapper lifts through the container automatically. One row either way — no separate `viaList` / `viaSet`
-factories.
+`TwoWayMapper<List<UserEntity>, List<UserDto>>`) and telescope uses it as-is, or pass an **element-typed** mapper
+(`TwoWayMapper<UserEntity, UserDto>`) and telescope detects the accessor's container shape (`List`, `Set`, `Optional`,
+`Map` values) and the mapper lifts through the container automatically. One row either way — no separate `viaList` /
+`viaSet` factories.
 
 Recursion is auto by default — there's no `auto()` row to declare.
 
@@ -413,7 +413,8 @@ Telescope.of(EntityPage.class)
         .update(page, String::toUpperCase);   // entities modified by round-tripping through the DTO
 ```
 
-The `Mapper<A, B>` also nests in another mapping via `via(src, tgt, mapper)`, and overlays a sparse target with `patch`.
+The `TwoWayMapper<A, B>` also nests in another mapping via `via(src, tgt, mapper)`, and overlays a sparse target with
+`patch`.
 
 For lossy or one-way conversions (dropping fields, non-invertible transforms), use `as(there, back)` with hand-written
 functions. Telescope still won't auto-discover anything fuzzy — recursion only follows exact name matches plus the

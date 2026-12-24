@@ -55,7 +55,7 @@ class RuntimePathTest {
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.EditMapper;
     import io.github.eschizoid.telescope.conversion.ForwardMapper;
-    import io.github.eschizoid.telescope.conversion.Mapper;
+    import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
     """;
 
@@ -65,11 +65,11 @@ class RuntimePathTest {
       @Bridge
       public static final ForwardMapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
       @Bridge
-      public static final Mapper<Note, NoteDto> NOTE = Telescope.mapper(Note.class, NoteDto.class);
+      public static final TwoWayMapper<Note, NoteDto> NOTE = Telescope.mapper(Note.class, NoteDto.class);
       @Bridge
       public static final EditMapper<ItemDto, Entry> EDITS = Telescope.edits(ItemDto.class, Entry.class);
       @Bridge
-      public static final Mapper<Sources, Summary> SUMMARY = Telescope.merge(
+      public static final TwoWayMapper<Sources, Summary> SUMMARY = Telescope.merge(
         Summary.class, auto(Item.class), auto(Note.class));
       public static final ForwardMapper<Tag, TagDto> PLAIN = Telescope.mapperForward(Tag.class, TagDto.class);
     }

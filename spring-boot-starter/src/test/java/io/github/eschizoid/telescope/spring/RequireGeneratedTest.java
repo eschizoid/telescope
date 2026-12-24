@@ -149,11 +149,11 @@ class RequireGeneratedTest {
       package nr;
       import io.github.eschizoid.telescope.Telescope;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       public final class Coins {
         private Coins() {}
         @Bridge
-        public static final Mapper<Coin, CoinDto> COIN = Telescope.mapper(Coin.class, CoinDto.class);
+        public static final TwoWayMapper<Coin, CoinDto> COIN = Telescope.mapper(Coin.class, CoinDto.class);
       }
       """
     ),
@@ -161,9 +161,9 @@ class RequireGeneratedTest {
       "nr.WantsMapper",
       """
       package nr;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       public class WantsMapper {
-        public WantsMapper(final Mapper<Coin, CoinDto> coins) {}
+        public WantsMapper(final TwoWayMapper<Coin, CoinDto> coins) {}
       }
       """
     ),
@@ -171,10 +171,10 @@ class RequireGeneratedTest {
       "nr.WantsQualifiedMapper",
       """
       package nr;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import org.springframework.beans.factory.annotation.Qualifier;
       public class WantsQualifiedMapper {
-        public WantsQualifiedMapper(@Qualifier("nope") final Mapper<Coin, CoinDto> coins) {}
+        public WantsQualifiedMapper(@Qualifier("nope") final TwoWayMapper<Coin, CoinDto> coins) {}
       }
       """
     ),
@@ -183,11 +183,11 @@ class RequireGeneratedTest {
       """
       package nr;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import org.springframework.context.annotation.Bean;
       public class CoinMapperBean {
         @Bean
-        public Mapper<Coin, CoinDto> coins() { return Telescope.mapper(Coin.class, CoinDto.class); }
+        public TwoWayMapper<Coin, CoinDto> coins() { return Telescope.mapper(Coin.class, CoinDto.class); }
       }
       """
     ),
@@ -236,9 +236,9 @@ class RequireGeneratedTest {
       "nm.WantsMapper",
       """
       package nm;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       public class WantsMapper {
-        public WantsMapper(final Mapper<Coin, CoinDto> coins) {}
+        public WantsMapper(final TwoWayMapper<Coin, CoinDto> coins) {}
       }
       """
     )
@@ -422,11 +422,11 @@ class RequireGeneratedTest {
             "Parameter 0 of constructor in nr.WantsForward required a bean of type" +
               " 'io.github.eschizoid.telescope.conversion.ForwardMapper<nr.Coin, nr.CoinDto>' that could not be" +
               " found.\n\nThe @Bridge field nr.Coins.COIN converts Coin → CoinDto, and its bean is of type" +
-              " Mapper<Coin, CoinDto>.",
+              " TwoWayMapper<Coin, CoinDto>.",
             analysis.getDescription()
           );
           assertEquals(
-            "Inject Mapper<Coin, CoinDto>, or declare nr.Coins.COIN as a ForwardMapper<Coin, CoinDto>.",
+            "Inject TwoWayMapper<Coin, CoinDto>, or declare nr.Coins.COIN as a ForwardMapper<Coin, CoinDto>.",
             analysis.getAction()
           );
         });
@@ -446,7 +446,7 @@ class RequireGeneratedTest {
           final var analysis = analysis(context.getStartupFailure(), factory.get());
           assertEquals(
             "Parameter 0 of constructor in nr.WantsMapper required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.Mapper<nr.Coin, nr.CoinDto>' that could not be" +
+              " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nr.Coin, nr.CoinDto>' that could not be" +
               " found.\n\ntelescope registers a bean for each mapper field marked @Bridge that telescope-codegen" +
               " compiled, and none was registered for Coin → CoinDto.",
             analysis.getDescription()
@@ -468,14 +468,14 @@ class RequireGeneratedTest {
           final var analysis = analysis(context.getStartupFailure(), factory.get());
           assertEquals(
             "Parameter 0 of constructor in nm.WantsMapper required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.Mapper<nm.Coin, nm.CoinDto>' that could not be" +
+              " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nm.Coin, nm.CoinDto>' that could not be" +
               " found.\n\nThe @Bridge fields FirstCoins.COIN (ForwardMapper<Coin, CoinDto>) and" +
               " SecondCoins.COIN (EditMapper<Coin, CoinDto>) convert Coin → CoinDto, and none is a" +
-              " Mapper<Coin, CoinDto>.",
+              " TwoWayMapper<Coin, CoinDto>.",
             analysis.getDescription()
           );
           assertEquals(
-            "Inject the type of one of them, or declare one of them as a Mapper<Coin, CoinDto>.",
+            "Inject the type of one of them, or declare one of them as a TwoWayMapper<Coin, CoinDto>.",
             analysis.getAction()
           );
         });
@@ -495,15 +495,15 @@ class RequireGeneratedTest {
           final var analysis = analysis(context.getStartupFailure(), factory.get());
           assertEquals(
             "Parameter 0 of constructor in nm.WantsMapper required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.Mapper<nm.Coin, nm.CoinDto>' that could not be" +
+              " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nm.Coin, nm.CoinDto>' that could not be" +
               " found.\n\nThe @Bridge fields FirstCoins.COIN (ForwardMapper<Coin, CoinDto>), SecondCoins.COIN" +
               " (EditMapper<Coin, CoinDto>) and ThirdCoins.COIN (ForwardMapper<Coin, CoinDto>) convert Coin →" +
-              " CoinDto, and none is a Mapper<Coin, CoinDto>.",
+              " CoinDto, and none is a TwoWayMapper<Coin, CoinDto>.",
             analysis.getDescription()
           );
           assertEquals(
             "Inject the type of one of them with @Qualifier and its bean name, as" +
-              " @Qualifier(\"FirstCoins.COIN\"), or declare one of them as a Mapper<Coin, CoinDto>.",
+              " @Qualifier(\"FirstCoins.COIN\"), or declare one of them as a TwoWayMapper<Coin, CoinDto>.",
             analysis.getAction()
           );
         });

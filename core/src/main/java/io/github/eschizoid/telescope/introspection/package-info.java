@@ -1,9 +1,9 @@
 /**
  * Optic introspection — the queryable structure behind {@code explain()} and {@code trace(input)}.
  *
- * <p>A {@code Telescope}, {@code Mapper}, or {@code ForwardMapper} resolves what it does (field
- * pairings, or a navigation path) and, historically, discarded that structure. This package is the
- * public shape it is now surfaced through: an ordered {@link
+ * <p>A {@code Telescope}, {@code TwoWayMapper}, or {@code ForwardMapper} resolves what it does
+ * (field pairings, or a navigation path) and, historically, discarded that structure. This package
+ * is the public shape it is now surfaced through: an ordered {@link
  * io.github.eschizoid.telescope.introspection.OpticNode} trail wrapped in an {@link
  * io.github.eschizoid.telescope.introspection.OpticReport}. The trail is derived from the same
  * decisions the optic uses to build itself, so it cannot drift from what the optic actually does.

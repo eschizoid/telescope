@@ -10,9 +10,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Contract tests for {@code explain()} / {@code trace()} on a declarative conversion: the {@code
- * Mapper} reports the field {@link OpticNode.Row rows} and renders their values, and the {@code
- * Telescope} it hands out through {@code asTelescope()}, like any iso-backed telescope, traces the
- * value it produces.
+ * TwoWayMapper} reports the field {@link OpticNode.Row rows} and renders their values, and the
+ * {@code Telescope} it hands out through {@code asTelescope()}, like any iso-backed telescope,
+ * traces the value it produces.
  */
 class MappingTelescopeIntrospectionTest {
 

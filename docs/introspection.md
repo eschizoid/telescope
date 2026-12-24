@@ -12,7 +12,7 @@ generated source, telescope makes the mapping a first-class value that answers t
   conversion — pre/post hooks run.
 
 ```java
-final Mapper<UserDto, User> mapper = Telescope.mapper(UserDto.class, User.class,
+final TwoWayMapper<UserDto, User> mapper = Telescope.mapper(UserDto.class, User.class,
     Mapping.to(UserDto::firstName, User::givenName),
     Mapping.to(UserDto::birthDate, User::birthDate, LocalDate::parse, LocalDate::toString),
     Mapping.drop(UserDto::id));

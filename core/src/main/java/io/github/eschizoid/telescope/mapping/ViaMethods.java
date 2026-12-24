@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.mapping;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import java.util.Map;
 import java.util.function.Function;
@@ -53,7 +53,7 @@ public record ViaMethods<A, B>(
     LambdaIntrospection.conversionOf(backward);
     final Function<Object, Object> there = (Function) forward;
     final Function<Object, Object> back = (Function) backward;
-    final var element = Mapper.create(
+    final var element = TwoWayMapper.create(
       there,
       back,
       (Class<Object>) conversion.from(),

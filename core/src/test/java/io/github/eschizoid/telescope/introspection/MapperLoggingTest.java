@@ -88,7 +88,7 @@ class MapperLoggingTest {
   @DisplayName("a forward-only mapper logs the same explain structure and value trace")
   void forwardMapperLogsExplainAndTrace() {
     // ForwardMapper carries its own copy of the logging blocks (not a shared helper), so it needs
-    // its own coverage — it must behave identically to the bidirectional Mapper.
+    // its own coverage — it must behave identically to the bidirectional TwoWayMapper.
     final var records = capture(Level.ALL, () -> {
       final var mapper = Telescope.mapperForward(Source.class, Target.class);
       mapper.forward(new Source("Ada", "Paris"));

@@ -63,11 +63,11 @@ class TransformWriteSlotTest {
           import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           import io.github.eschizoid.telescope.mapping.WriteStrategy;
           public record Src(String v) {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class,
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class,
               to(Src::v, %s, Fn.class)%s);
           }
           """.formatted(accessor, hint)
@@ -236,10 +236,10 @@ class TransformWriteSlotTest {
           import static io.github.eschizoid.telescope.mapping.Mapping.to;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           public final class Carrier {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class,
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class,
               to(Src::getV, Tgt::v, Fn.class));
           }
           """
@@ -348,10 +348,10 @@ class TransformWriteSlotTest {
           import static io.github.eschizoid.telescope.mapping.Mapping.to;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           public record Src(String v) {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class,
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class,
               to(Src::v, Tgt::getV, Fn.class));
           }
           """

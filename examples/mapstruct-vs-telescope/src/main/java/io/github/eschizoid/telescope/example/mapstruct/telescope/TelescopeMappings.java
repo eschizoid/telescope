@@ -5,7 +5,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.example.mapstruct.domain.Customer;
 import io.github.eschizoid.telescope.example.mapstruct.domain.LineItem;
 import io.github.eschizoid.telescope.example.mapstruct.domain.Order;
@@ -31,7 +31,7 @@ public final class TelescopeMappings {
    * through the bridge generated from this field.
    */
   @Bridge
-  public static final Mapper<Customer, CustomerDto> CUSTOMER_MAPPER = mapper(
+  public static final TwoWayMapper<Customer, CustomerDto> CUSTOMER_MAPPER = mapper(
     Customer.class,
     CustomerDto.class,
     to(Customer::email, CustomerDto::getContactEmail)
@@ -45,7 +45,7 @@ public final class TelescopeMappings {
    * which {@link #CUSTOMER_MAPPER} declares, so this field needs no row.
    */
   @Bridge
-  public static final Mapper<Order, OrderDto> ORDER_MAPPER = mapper(Order.class, OrderDto.class);
+  public static final TwoWayMapper<Order, OrderDto> ORDER_MAPPER = mapper(Order.class, OrderDto.class);
 
   /**
    * A deep immutable update, kept as a reusable path value: the same {@code Telescope} vocabulary

@@ -30,14 +30,14 @@ of its own:
 
 ```java
 @Bridge
-public static final Mapper<Customer, CustomerDto> CUSTOMER_MAPPER = mapper(
+public static final TwoWayMapper<Customer, CustomerDto> CUSTOMER_MAPPER = mapper(
   Customer.class,
   CustomerDto.class,
   to(Customer::email, CustomerDto::getContactEmail)
 );
 
 @Bridge
-public static final Mapper<Order, OrderDto> ORDER_MAPPER = mapper(Order.class, OrderDto.class);
+public static final TwoWayMapper<Order, OrderDto> ORDER_MAPPER = mapper(Order.class, OrderDto.class);
 ```
 
 A pair is declared once, so `ORDER_MAPPER` needs no row: it converts the nested customer through the class generated

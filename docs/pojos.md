@@ -33,7 +33,7 @@ class LegacyUser {
 record UserRecord(String id, String email, String name) {}
 
 // Same-name 1-liner — every getter/component lines up by normalized name.
-final Mapper<LegacyUser, UserRecord> conversion = Telescope.mapper(LegacyUser.class, UserRecord.class);
+final TwoWayMapper<LegacyUser, UserRecord> conversion = Telescope.mapper(LegacyUser.class, UserRecord.class);
 ```
 
 Renames (`Mapping.to(srcAcc, tgtAcc)`), typed transforms (`Mapping.to(srcAcc, tgtAcc, fwd, bwd)`), null-coalescing
@@ -99,11 +99,11 @@ edit mapper leaves it out on the side it writes, at its own pair and at every pa
 verifier: nothing could write the getter, so the mapper asks for no row or `keep` for it. A getter-only property that a
 builder member or a constructor parameter writes is refused like any other property nothing pairs with.
 
-`Mapper.into(target, source)` updates, in place, the properties the mapper writes, through the setters of the object it
-is handed, whatever strategy `forward` builds a new one with. A bean built by a builder or a constructor may have no
-setter for one of them, and `into` then refuses the call by the property's name before it writes anything. The refusal
-comes on the first `into` call for a target of that class rather than when the mapper is built, since a mapper used only
-through `forward` needs no setters.
+`TwoWayMapper.into(target, source)` updates, in place, the properties the mapper writes, through the setters of the
+object it is handed, whatever strategy `forward` builds a new one with. A bean built by a builder or a constructor may
+have no setter for one of them, and `into` then refuses the call by the property's name before it writes anything. The
+refusal comes on the first `into` call for a target of that class rather than when the mapper is built, since a mapper
+used only through `forward` needs no setters.
 
 `into` merges a `Collection` or `Map` property where it can and replaces it where it cannot. When the target's getter
 returns a container that can be changed, `into` clears it and refills it with the converted elements, so the container
@@ -140,12 +140,12 @@ adders. A property's type alone decides nothing. The same rule runs on the runti
 | 6. Undecided                            | two candidate adders, or removers, that neither the parameter type nor the name can settle                                                                                                                                                                                                                                                                                    | none of them is used: the collection is written as in step 2, a warning names them, logged once when the mapper is built and printed at compile time on a `@Bridge` and by the verifier, and `explain()` lists them as left unused |
 | 7. Refused                              | an undecided adder of a collection with no setter, or no adder, writable collection or setter that can take the elements                                                                                                                                                                                                                                                      | the mapper is refused when it is built, and at compile time on every `@Bridge` and in the verifier, with the methods or the property named                                                                                         |
 
-Mutable beans handed across as the source holds them, a same-typed collection such as `Mapper<Order, Order>` copies, go
-through no adder or remover and are never pointed back: the write fills and refills the collection with the source's own
-elements, which keep the owner they point at. Values handed across, a record, an enum, a `String`, a boxed primitive or
-a JDK value type such as `LocalDate` or `UUID`, do go through the adder and remover, so an adder that keeps each tag
-once keeps it once on every write. Only the method named for a collection may take a wider class than its element: an
-`addAttachment(Serializable)` is no adder of a list of `Serializable` lines.
+Mutable beans handed across as the source holds them, a same-typed collection such as `TwoWayMapper<Order, Order>`
+copies, go through no adder or remover and are never pointed back: the write fills and refills the collection with the
+source's own elements, which keep the owner they point at. Values handed across, a record, an enum, a `String`, a boxed
+primitive or a JDK value type such as `LocalDate` or `UUID`, do go through the adder and remover, so an adder that keeps
+each tag once keeps it once on every write. Only the method named for a collection may take a wider class than its
+element: an `addAttachment(Serializable)` is no adder of a list of `Serializable` lines.
 
 A plain bean whose elements point back at their owner, with no adder setting the pointer and no `mappedBy`, names the
 property with a `backReference` row. The row also overrides `mappedBy` where you want to pin it, and is how a
@@ -153,7 +153,7 @@ property with a `backReference` row. The row also overrides `mappedBy` where you
 their conversion builds them.
 
 ```java
-final Mapper<Order, OrderEntity> mapper = Telescope.mapper(
+final TwoWayMapper<Order, OrderEntity> mapper = Telescope.mapper(
   Order.class,
   OrderEntity.class,
   backReference(LineEntity::getOrder)
@@ -187,7 +187,7 @@ public class OrderEntity {
   // ...
 }
 
-final Mapper<Order, OrderEntity> mapper = Telescope.mapper(Order.class, OrderEntity.class);
+final TwoWayMapper<Order, OrderEntity> mapper = Telescope.mapper(Order.class, OrderEntity.class);
 ```
 
 `explain()` reports how each collection is written, one line each, under `Collections`, on the runtime and the generated
@@ -225,7 +225,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.SETTERS;
 import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
 import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
 
-final Mapper<Order, OrderEntity> orderMapper = Telescope.mapper(
+final TwoWayMapper<Order, OrderEntity> orderMapper = Telescope.mapper(
   Order.class,
   OrderEntity.class,
   writeBeans(SETTERS), // default for OrderEntity, CustomerEntity, LineItemEntity, AddressEmbeddable, …
@@ -244,29 +244,29 @@ Telescope.of(Page.class)                  // Page is a record holding List<Legac
     .update(page, String::toLowerCase);
 ```
 
-**`Telescope.mapper(...)` — the `Mapper<A, B>` sibling.** Same deep recursion, but the return is a `Mapper<A, B>`
-exposing `forward` / `backward` / `read` / `patch` / `asTelescope` / `liftList` / `liftSet` / `liftOptional` /
-`liftMapValues`. `patch(base, partial)` overlays non-null fields of `partial` onto `base` — useful for sparse JSON /
-form updates. It always returns a new object, even when `partial` changes nothing, and never changes `base`. The PATCH
-of a managed entity is an edit mapper's: `Telescope.edits(Changes.class, Entity.class, rows...)` builds an `EditMapper`,
-whose rows run from the partial into the entity and whose `patchInto(target, partial)` writes into `target` only what
-the partial sends, the way `into` writes, so a field the partial leaves null keeps its value and a `Collection` or `Map`
-the target holds is refilled in place. It returns `target`. A `compute` or `constant` row runs on the way in, and
-`keep(Entity::getX)` names a property no edit writes. [type-conversion.md](type-conversion.md#which-factory) says which
-factory each job takes. `asTelescope()` returns the mapper as a `Telescope<A, B>` for `.then(...)` composition into a
-longer typed path (bridging record-side navigation into entity-side leaves, or vice versa). The `lift*` methods promote
-an element-level mapper to a container-level mapper without going through a `via(...)` row — useful when the lifted
-mapper is the call-site root (e.g., a bulk handler that converts a `List<Order>` payload to `List<OrderEntity>`). A
-lifted mapper's root is a container with no fields to overlay, so its `patch` and `into` throw
-`UnsupportedOperationException`.
+**`Telescope.mapper(...)` — the `TwoWayMapper<A, B>` sibling.** Same deep recursion, but the return is a
+`TwoWayMapper<A, B>` exposing `forward` / `backward` / `read` / `patch` / `asTelescope` / `liftList` / `liftSet` /
+`liftOptional` / `liftMapValues`. `patch(base, partial)` overlays non-null fields of `partial` onto `base` — useful for
+sparse JSON / form updates. It always returns a new object, even when `partial` changes nothing, and never changes
+`base`. The PATCH of a managed entity is an edit mapper's: `Telescope.edits(Changes.class, Entity.class, rows...)`
+builds an `EditMapper`, whose rows run from the partial into the entity and whose `patchInto(target, partial)` writes
+into `target` only what the partial sends, the way `into` writes, so a field the partial leaves null keeps its value and
+a `Collection` or `Map` the target holds is refilled in place. It returns `target`. A `compute` or `constant` row runs
+on the way in, and `keep(Entity::getX)` names a property no edit writes.
+[type-conversion.md](type-conversion.md#which-factory) says which factory each job takes. `asTelescope()` returns the
+mapper as a `Telescope<A, B>` for `.then(...)` composition into a longer typed path (bridging record-side navigation
+into entity-side leaves, or vice versa). The `lift*` methods promote an element-level mapper to a container-level mapper
+without going through a `via(...)` row — useful when the lifted mapper is the call-site root (e.g., a bulk handler that
+converts a `List<Order>` payload to `List<OrderEntity>`). A lifted mapper's root is a container with no fields to
+overlay, so its `patch` and `into` throw `UnsupportedOperationException`.
 
 ```java
-final Mapper<UserBean, UserView> mapper = Telescope.mapper(UserBean.class, UserView.class);
+final TwoWayMapper<UserBean, UserView> mapper = Telescope.mapper(UserBean.class, UserView.class);
 
 final UserView withFresh = mapper.patch(view, new UserView(null, "new@x", null));
 
 // Container promotion for a bulk endpoint:
-final Mapper<List<UserBean>, List<UserView>> bulk = mapper.liftList();
+final TwoWayMapper<List<UserBean>, List<UserView>> bulk = mapper.liftList();
 final List<UserView> view = bulk.forward(beans);
 
 // Thread the conversion into a longer Telescope chain via .then():

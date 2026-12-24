@@ -45,7 +45,7 @@ class TransformDirectionFitTest {
       import io.github.eschizoid.telescope.Telescope;
       import io.github.eschizoid.telescope.annotations.Bridge;
       import io.github.eschizoid.telescope.conversion.ForwardMapper;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import java.util.List;
       %s {
         @Bridge
@@ -53,7 +53,7 @@ class TransformDirectionFitTest {
       %s}
       """.formatted(
           declaration,
-          forwardOnly ? "ForwardMapper" : "Mapper",
+          forwardOnly ? "ForwardMapper" : "TwoWayMapper",
           forwardOnly ? "mapperForward" : "mapper",
           row,
           body

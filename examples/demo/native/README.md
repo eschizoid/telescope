@@ -45,8 +45,9 @@ hop:
 3. **Service ↔ entity.** A new order's lines are added through `addLine`, and the PATCH refills the entity's own list of
    lines in place with `into`.
 
-`RequestMappers.V2` is a two-way `Mapper` though the service only maps forward. The native run also calls its `backward`
-and `patch`, so the gate covers a generated two-way field over records with no registration in all three directions.
+`RequestMappers.V2` is a two-way `TwoWayMapper` though the service only maps forward. The native run also calls its
+`backward` and `patch`, so the gate covers a generated two-way field over records with no registration in all three
+directions.
 
 ## Native coverage beyond the service
 

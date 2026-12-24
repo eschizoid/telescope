@@ -530,11 +530,12 @@ Each kind of difference between the two types has one row.
 | a field converts through a mapper you wrote | `via(Order::lines, OrderDto::lines, LineMapper.class)`           |
 | a source field is left out                  | `drop(Order::internalNote)`                                      |
 
-`Telescope.mapper(...)` returns a two-way `Mapper`. It runs its rows in reverse on `backward`, and it refuses, when it
-is built, a field on either side that no row and no same-named field accounts for. `Telescope.mapperForward(...)`
-returns a one-way `ForwardMapper`, which leaves a target field it can't fill at its null value. `Telescope.edits(...)`
-returns an `EditMapper`, whose rows run from what an edit sends into what it writes: it is strict on both sides,
-`keep(...)` names a target field no edit writes, and it has no `backward`. All three take the same rows.
+`Telescope.mapper(...)` returns a two-way `TwoWayMapper`. It runs its rows in reverse on `backward`, and it refuses,
+when it is built, a field on either side that no row and no same-named field accounts for.
+`Telescope.mapperForward(...)` returns a one-way `ForwardMapper`, which leaves a target field it can't fill at its null
+value. `Telescope.edits(...)` returns an `EditMapper`, whose rows run from what an edit sends into what it writes: it is
+strict on both sides, `keep(...)` names a target field no edit writes, and it has no `backward`. All three take the same
+rows.
 
 | The job                                                                   | The factory     |
 | ------------------------------------------------------------------------- | --------------- |

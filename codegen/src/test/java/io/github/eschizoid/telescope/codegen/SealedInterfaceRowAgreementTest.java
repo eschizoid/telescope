@@ -1047,11 +1047,11 @@ class SealedInterfaceRowAgreementTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import io.github.eschizoid.telescope.mapping.WriteStrategy;
         public sealed interface Shape permits Circle {
           @Bridge
-          Mapper<Shape, ShapeDto> MAPPER = Telescope.mapper(Shape.class, ShapeDto.class, ROW);
+          TwoWayMapper<Shape, ShapeDto> MAPPER = Telescope.mapper(Shape.class, ShapeDto.class, ROW);
           String getLabel();
         }
         """.replace("ROW", row)

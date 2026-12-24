@@ -223,16 +223,16 @@ public final class BridgeRegistry {
    * the {@link BridgeGrant} that lets it build the class generated for the field; any other
    * provider is not called, and {@code built} is returned.
    */
-  public static Mapper<?, ?> specialise(final BridgeProvider provider, final Mapper<?, ?> built) {
+  public static TwoWayMapper<?, ?> specialise(final BridgeProvider provider, final TwoWayMapper<?, ?> built) {
     return registered(provider) ? provider.mapper(built, BridgeGrant.INSTANCE) : built;
   }
 
-  /** As {@link #specialise(BridgeProvider, Mapper)}, for a forward mapper. */
+  /** As {@link #specialise(BridgeProvider, TwoWayMapper)}, for a forward mapper. */
   public static ForwardMapper<?, ?> specialise(final BridgeProvider provider, final ForwardMapper<?, ?> built) {
     return registered(provider) ? provider.forwardMapper(built, BridgeGrant.INSTANCE) : built;
   }
 
-  /** As {@link #specialise(BridgeProvider, Mapper)}, for an edit mapper. */
+  /** As {@link #specialise(BridgeProvider, TwoWayMapper)}, for an edit mapper. */
   public static EditMapper<?, ?> specialise(final BridgeProvider provider, final EditMapper<?, ?> built) {
     return registered(provider) ? provider.editMapper(built, BridgeGrant.INSTANCE) : built;
   }

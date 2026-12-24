@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.OrderV2Dto;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.api.PlaceOrderV2;
@@ -36,7 +36,7 @@ public class OrderV2Resource {
   ForwardMapper<Order, OrderV2Dto> v2;
 
   @Inject
-  Mapper<PlaceOrderV2, PlaceOrder> placeV2;
+  TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2;
 
   @GET
   @Path("/{number}")

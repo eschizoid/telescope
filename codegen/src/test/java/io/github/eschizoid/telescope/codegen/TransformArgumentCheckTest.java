@@ -81,7 +81,7 @@ class TransformArgumentCheckTest {
         """.formatted(
             header,
             declared,
-            forwardOnly ? "ForwardMapper" : "Mapper",
+            forwardOnly ? "ForwardMapper" : "TwoWayMapper",
             forwardOnly ? "mapperForward" : "mapper",
             row.formatted(src, tgt, held)
           )
@@ -132,12 +132,12 @@ class TransformArgumentCheckTest {
         package demo;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import io.github.eschizoid.telescope.mapping.Mapping;
         public record Src<X>(X value) {
           @Bridge
           @SuppressWarnings({"rawtypes", "unchecked"})
-          public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(
+          public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(
             Src.class,
             Tgt.class,
             Mapping.<Src<String>, Tgt<String>, String, String>to(Src<String>::value, Tgt<String>::label, Fn.class)

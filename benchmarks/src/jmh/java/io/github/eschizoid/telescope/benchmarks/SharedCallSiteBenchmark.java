@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.conversion.BridgeFn;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.HashSet;
 import java.util.concurrent.TimeUnit;
@@ -17,9 +17,9 @@ import org.openjdk.jmh.infra.Blackhole;
 /**
  * Four conversions per operation through one call site that sees four receiver classes, against the
  * same four through four sites that each see one. A field's mapper is a class of its own, so a
- * method taking any {@code Mapper} is handed several; four class-form {@code BRIDGE_FN} constants
- * through one {@code BridgeFn} site are the same situation on the class form. MapStruct's four
- * direct calls are the control, whose time does not depend on either shape.
+ * method taking any {@code TwoWayMapper} is handed several; four class-form {@code BRIDGE_FN}
+ * constants through one {@code BridgeFn} site are the same situation on the class form. MapStruct's
+ * four direct calls are the control, whose time does not depend on either shape.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -37,7 +37,7 @@ public class SharedCallSiteBenchmark {
   private Object[] sources;
   private Object[] fieldSources;
   private BridgeFn<Object, Object>[] bridgeFns;
-  private Mapper<Object, Object>[] fieldMappers;
+  private TwoWayMapper<Object, Object>[] fieldMappers;
 
   @Setup
   @SuppressWarnings({ "unchecked", "rawtypes" })
@@ -58,7 +58,7 @@ public class SharedCallSiteBenchmark {
       ShSrc3Bridge.BRIDGE_FN,
       ShSrc4Bridge.BRIDGE_FN,
     };
-    fieldMappers = new Mapper[] { ShMappers.ONE, ShMappers.TWO, ShMappers.THREE, ShMappers.FOUR };
+    fieldMappers = new TwoWayMapper[] { ShMappers.ONE, ShMappers.TWO, ShMappers.THREE, ShMappers.FOUR };
     final var classes = new HashSet<Class<?>>();
     for (final var mapper : fieldMappers) {
       // A mapper on the runtime path would measure the runtime mapper, not the generated one.

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.mapping.Compute;
 import io.github.eschizoid.telescope.mapping.ComputeFromSource;
@@ -250,7 +250,7 @@ class MappingComputeFromSourceTest {
 
   private static final Function<Person, String> PLAIN_FULL = Names::full;
 
-  private static Mapper<Person, Card> cardMapper() {
+  private static TwoWayMapper<Person, Card> cardMapper() {
     return Telescope.mapper(
       Person.class,
       Card.class,

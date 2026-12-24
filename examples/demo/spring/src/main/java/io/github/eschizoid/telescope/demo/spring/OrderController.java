@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.demo.spring;
 
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
@@ -51,7 +51,7 @@ class OrderController {
   private final ForwardMapper<Order, OrderDto> dto;
   private final ForwardMapper<Order, OrderSummary> summary;
   private final ForwardMapper<Order, OrderV2Dto> v2;
-  private final Mapper<PlaceOrderV2, PlaceOrder> placeV2;
+  private final TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2;
   private final ForwardMapper<ImportedOrder, PlaceOrder> imports;
   private final JsonMapper json;
 
@@ -60,7 +60,7 @@ class OrderController {
     final ForwardMapper<Order, OrderDto> dto,
     final ForwardMapper<Order, OrderSummary> summary,
     final ForwardMapper<Order, OrderV2Dto> v2,
-    final Mapper<PlaceOrderV2, PlaceOrder> placeV2,
+    final TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2,
     final ForwardMapper<ImportedOrder, PlaceOrder> imports,
     final JsonMapper json
   ) {

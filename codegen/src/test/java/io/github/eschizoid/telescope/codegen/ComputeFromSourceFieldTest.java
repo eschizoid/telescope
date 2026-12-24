@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URL;
@@ -187,7 +187,7 @@ class ComputeFromSourceFieldTest {
       "cf.Cards",
       HEADER +
         "public final class Cards {\n" +
-        "  @Bridge public static final Mapper<Person, Card> CARD = Telescope.mapper(Person.class, Card.class,\n" +
+        "  @Bridge public static final TwoWayMapper<Person, Card> CARD = Telescope.mapper(Person.class, Card.class,\n" +
         ROWS +
         ");\n" +
         "}\n"
@@ -196,7 +196,7 @@ class ComputeFromSourceFieldTest {
       "cf.CardsRuntime",
       HEADER +
         "public final class CardsRuntime {\n" +
-        "  public static Mapper<Person, Card> runtime() {\n" +
+        "  public static TwoWayMapper<Person, Card> runtime() {\n" +
         "    return Telescope.mapper(Person.class, Card.class,\n" +
         ROWS +
         ");\n" +
@@ -240,13 +240,13 @@ class ComputeFromSourceFieldTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static Mapper<Object, Object> declared(final ClassLoader loader) throws ReflectiveOperationException {
-    return (Mapper<Object, Object>) loader.loadClass("cf.Cards").getField("CARD").get(null);
+  private static TwoWayMapper<Object, Object> declared(final ClassLoader loader) throws ReflectiveOperationException {
+    return (TwoWayMapper<Object, Object>) loader.loadClass("cf.Cards").getField("CARD").get(null);
   }
 
   @SuppressWarnings("unchecked")
-  private static Mapper<Object, Object> runtime(final ClassLoader loader) throws ReflectiveOperationException {
-    return (Mapper<Object, Object>) loader.loadClass("cf.CardsRuntime").getMethod("runtime").invoke(null);
+  private static TwoWayMapper<Object, Object> runtime(final ClassLoader loader) throws ReflectiveOperationException {
+    return (TwoWayMapper<Object, Object>) loader.loadClass("cf.CardsRuntime").getMethod("runtime").invoke(null);
   }
 
   @Test

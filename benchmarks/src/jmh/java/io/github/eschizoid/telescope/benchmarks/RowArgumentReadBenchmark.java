@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.util.concurrent.TimeUnit;
@@ -35,12 +35,12 @@ public class RowArgumentReadBenchmark {
   public record Out<Y>(Y value) {}
 
   private Box<String> source;
-  private Mapper<Box<String>, Out<String>> argument;
-  private Mapper<Box<Object>, Out<Object>> erased;
+  private TwoWayMapper<Box<String>, Out<String>> argument;
+  private TwoWayMapper<Box<Object>, Out<Object>> erased;
 
   /** The runtime mapper for the pair, typed by the arguments its row reads it with. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static <A, B> Mapper<A, B> mapper(final MapStep row) {
+  private static <A, B> TwoWayMapper<A, B> mapper(final MapStep row) {
     return Telescope.mapper((Class) Box.class, (Class) Out.class, row);
   }
 

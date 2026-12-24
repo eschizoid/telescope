@@ -40,7 +40,7 @@ class VerifierSilenceAgreementTest {
     import io.github.eschizoid.telescope.Telescope;
     import io.github.eschizoid.telescope.annotations.*;
     import io.github.eschizoid.telescope.conversion.ForwardMapper;
-    import io.github.eschizoid.telescope.conversion.Mapper;
+    import io.github.eschizoid.telescope.conversion.TwoWayMapper;
     import java.util.List;
     """;
 
@@ -453,7 +453,7 @@ class VerifierSilenceAgreementTest {
     private static final String CROSSWISE = """
       record @@Inner(Integer x, String y) {
         @Bridge
-        static final Mapper<@@Inner, @@InnerDto> MAPPER = Telescope.mapper(
+        static final TwoWayMapper<@@Inner, @@InnerDto> MAPPER = Telescope.mapper(
           @@Inner.class,
           @@InnerDto.class,
           to(@@Inner::x, @@InnerDto::y),
@@ -1840,7 +1840,7 @@ class VerifierSilenceAgreementTest {
           "VnJ",
           """
           class @@Holder {
-            @Bridge static final Mapper<@@Order, @@Tag> MAPPER =
+            @Bridge static final TwoWayMapper<@@Order, @@Tag> MAPPER =
               Telescope.mapper(@@Order.class, @@Tag.class, to(@@OrderTelescope.of().customer().label(), @@Tag::label));
             static Object build() { return MAPPER; }
           }

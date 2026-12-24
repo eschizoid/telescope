@@ -5,7 +5,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * The source {@link NestedPathBenchmark} reads through a path into {@link NpOrderDto}, through a
@@ -16,7 +16,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  */
 public record NpOrder(NpCustomer customer, int qty) {
   @Bridge
-  public static final Mapper<NpOrder, NpOrderDto> DTO = mapper(
+  public static final TwoWayMapper<NpOrder, NpOrderDto> DTO = mapper(
     NpOrder.class,
     NpOrderDto.class,
     to(

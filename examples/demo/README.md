@@ -153,7 +153,7 @@ maps to the one request the service places orders from, the items through two ha
 
 ```java
 @Bridge
-public static final Mapper<PlaceOrderV2, PlaceOrder> V2 = mapper(
+public static final TwoWayMapper<PlaceOrderV2, PlaceOrder> V2 = mapper(
   PlaceOrderV2.class,
   PlaceOrder.class,
   to(PlaceOrderV2::buyerEmail, PlaceOrder::customerEmail),
@@ -261,7 +261,7 @@ so it reaches the rows that read `Customer`:
 
 ```java
 @Bridge
-public static final Mapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
+public static final TwoWayMapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
   InvoiceDto.class,
   from(Order::getNumber, InvoiceDto::number),
   from(Order::getPlacedOn, InvoiceDto::issuedOn),

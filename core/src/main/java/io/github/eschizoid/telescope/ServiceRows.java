@@ -2,8 +2,8 @@ package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Compute;
 import io.github.eschizoid.telescope.mapping.ComputeFromSource;
@@ -160,7 +160,7 @@ final class ServiceRows {
       case Via via -> new Via(
         via.src(),
         via.tgt(),
-        (Mapper<?, ?>) ServiceNeeds.bindFrom(via.nested(), ServiceNeeds.of(via.nested()), services)
+        (TwoWayMapper<?, ?>) ServiceNeeds.bindFrom(via.nested(), ServiceNeeds.of(via.nested()), services)
       );
       default -> row;
     };
@@ -180,7 +180,9 @@ final class ServiceRows {
     for (final var field : owner.getDeclaredFields()) {
       if (!Modifier.isStatic(field.getModifiers())) continue;
       final var kind = field.getType();
-      if (kind != Mapper.class && kind != ForwardMapper.class && kind != MapChain.class && kind != EditMapper.class) {
+      if (
+        kind != TwoWayMapper.class && kind != ForwardMapper.class && kind != MapChain.class && kind != EditMapper.class
+      ) {
         continue;
       }
       try {

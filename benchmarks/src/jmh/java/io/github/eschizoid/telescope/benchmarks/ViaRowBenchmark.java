@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.benchmarks;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.util.ArrayList;
@@ -34,11 +34,11 @@ public class ViaRowBenchmark {
 
   private VbSrc src;
   private VbTgt target;
-  private Mapper<VbSrc, VbTgt> runtimeMapper;
+  private TwoWayMapper<VbSrc, VbTgt> runtimeMapper;
   private VbFieldSrc fieldSrc;
   private VbClassSrc classSrc;
-  private Mapper<VbSrc, VbTgt> runtimeMethods;
-  private Mapper<VbSrc, VbTgt> runtimeNamed;
+  private TwoWayMapper<VbSrc, VbTgt> runtimeMethods;
+  private TwoWayMapper<VbSrc, VbTgt> runtimeNamed;
 
   @Setup
   public void setup() {

@@ -23,17 +23,18 @@ import java.util.function.Supplier;
  * contract is enforced by the compiler rather than by a runtime throw.
  *
  * <p>Use this when the conversion is genuinely directional — entity → DTO write-only, audit-log
- * projection, normalisation pipeline — and the round-trip ergonomics of {@link Mapper} are not just
- * unused but actively misleading. MapStruct cannot express "this mapper is one-way" in its type
- * system; the typed escape valve here is exactly the differentiator the type system buys.
+ * projection, normalisation pipeline — and the round-trip ergonomics of {@link TwoWayMapper} are
+ * not just unused but actively misleading. MapStruct cannot express "this mapper is one-way" in its
+ * type system; the typed escape valve here is exactly the differentiator the type system buys.
  *
  * <p>For bidirectional conversions, use {@link Telescope#mapper(Class, Class,
- * io.github.eschizoid.telescope.mapping.MapStep...)} and the regular {@link Mapper}.
+ * io.github.eschizoid.telescope.mapping.MapStep...)} and the regular {@link TwoWayMapper}.
  */
 public class ForwardMapper<A, B> {
 
   // Lattice-routed: the read substrate is the internal `Getter<A, B>` (the lattice's read-only
-  // optic primitive — the same shape Mapper's bidirectional `Iso<A, B>` weakens to). Stored as
+  // optic primitive — the same shape TwoWayMapper's bidirectional `Iso<A, B>` weakens to). Stored
+  // as
   // the optic, not a raw `Function`, so the lattice carries the field semantics — composition
   // via .then(...) below routes through Getter.then(Getter) rather than ad-hoc Function chains.
   private final Getter<A, B> forward;
@@ -68,7 +69,8 @@ public class ForwardMapper<A, B> {
   // Zero-dependency observability via java.base's System.Logger — structure at DEBUG on
   // construction,
   // per-conversion value trace at TRACE on forward(). Lazy suppliers, free when the level is off.
-  // Named by type pair (shared io.github.eschizoid.telescope.mapper.<A>.<B> namespace with Mapper).
+  // Named by type pair (shared io.github.eschizoid.telescope.mapper.<A>.<B> namespace with
+  // TwoWayMapper).
   // Simple class names keep the logger names readable and greppable; two pairs sharing a simple
   // name across different packages collide onto one logger (no independent level control) — an
   // accepted trade-off over verbose fully-qualified names for the common distinct-name case.
@@ -117,8 +119,8 @@ public class ForwardMapper<A, B> {
    * over a generated bridge, for the class the {@code @Bridge} processor generates for a field.
    * That class overrides {@link #forward} with one static call into the field's bridge, so a call
    * through the field's constant is a call the JIT resolves to the bridge and inlines; every other
-   * method is this class's own, and final. {@code grant} is as for the matching {@link Mapper}
-   * constructor.
+   * method is this class's own, and final. {@code grant} is as for the matching {@link
+   * TwoWayMapper} constructor.
    *
    * @throws IllegalArgumentException if {@code grant} is not the one core hands out, or {@code
    *     built} is not a forward mapper over a generated bridge
@@ -194,14 +196,17 @@ public class ForwardMapper<A, B> {
     return services;
   }
 
-  /** The classes of service this mapper's rows call, as {@link Mapper#services()} lists them. */
+  /**
+   * The classes of service this mapper's rows call, as {@link TwoWayMapper#services()} lists them.
+   */
   public final List<Class<?>> services() {
     if (chain != null) return chain.get().services();
     return services == null ? List.of() : services.classes();
   }
 
   /**
-   * A copy of this mapper bound to {@code services}, as {@link Mapper#with(Object...)} binds one.
+   * A copy of this mapper bound to {@code services}, as {@link TwoWayMapper#with(Object...)} binds
+   * one.
    *
    * @throws IllegalArgumentException naming what is wrong, for a null, a value no service accepts,
    *     two values for one service, or a service not given
@@ -293,8 +298,8 @@ public class ForwardMapper<A, B> {
    * correspondences it resolved, the transformations it applies, the target fields it skips (with
    * reasons), and the source fields it leaves unused. Built from the same pairing decisions the
    * mapper converts with, so it cannot drift. Lenient forward mappers surface the {@code
-   * MISSING_SOURCE} skips and {@code UnusedSource} rows a strict {@code Mapper} would reject at
-   * construction.
+   * MISSING_SOURCE} skips and {@code UnusedSource} rows a strict {@code TwoWayMapper} would reject
+   * at construction.
    *
    * @return the structure of this mapper's conversion; never null
    */
@@ -319,7 +324,8 @@ public class ForwardMapper<A, B> {
   /** Forward conversion {@code A → B}. */
   public B forward(final A a) {
     requireBound();
-    // Null in, null out — matches Mapper.forward's contract and MapStruct's generated null guard.
+    // Null in, null out — matches TwoWayMapper.forward's contract and MapStruct's generated null
+    // guard.
     if (a == null) return null;
     final B result = forward.get(a);
     // Value trace at TRACE from the already-computed result (never re-running forward, which would
@@ -380,8 +386,8 @@ public class ForwardMapper<A, B> {
   /**
    * Compose a pre-forward hook: before the structural forward runs, transform the source {@code A}
    * via {@code hook} and feed the result into {@code forward}. Mirrors {@link
-   * Mapper#beforeForward(Function)} for the forward-only tier — useful for source normalisation
-   * before the projection runs.
+   * TwoWayMapper#beforeForward(Function)} for the forward-only tier — useful for source
+   * normalisation before the projection runs.
    *
    * <p>Lattice-native: routes through {@code Getter.then(Getter)} by lifting {@code hook} as a
    * {@code Getter<A, A>} and composing it before the existing read. Chains compose left-to-right.
@@ -397,7 +403,7 @@ public class ForwardMapper<A, B> {
 
   /**
    * Compose a post-forward hook: after the structural forward produces a {@code B}, transform it
-   * via {@code hook} before returning. Mirrors {@link Mapper#afterForward(Function)} for the
+   * via {@code hook} before returning. Mirrors {@link TwoWayMapper#afterForward(Function)} for the
    * forward-only tier — closes the "stamp a derived value after the projection" gap.
    *
    * <p>Lattice-native: routes through {@code Getter.then(Getter)}.
@@ -431,7 +437,7 @@ public class ForwardMapper<A, B> {
   /**
    * Lift this element-level forward mapper to a {@code ForwardMapper<List<A>, List<B>>}. Element-
    * wise forward via the lattice's {@link Getter#liftList(Getter)} primitive. {@code null} lists
-   * round-trip to {@code null}. Forward-only counterpart of {@link Mapper#liftList()}.
+   * round-trip to {@code null}. Forward-only counterpart of {@link TwoWayMapper#liftList()}.
    *
    * <pre>{@code
    * ForwardMapper<Entity, Dto> elementToDto = Telescope.mapperForward(Entity.class, Dto.class, ...);

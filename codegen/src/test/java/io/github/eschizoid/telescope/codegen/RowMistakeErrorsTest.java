@@ -82,7 +82,8 @@ class RowMistakeErrorsTest {
   private static final String SHELF =
     "ForwardMapper<Shelf, ShelfDto> M = Telescope.mapperForward(Shelf.class, ShelfDto.class,";
 
-  private static final String MAPPER = "Mapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,";
+  private static final String MAPPER =
+    "TwoWayMapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,";
 
   private static final String EDITS =
     "EditMapper<OrderChanges, OrderEntity> M = Telescope.edits(OrderChanges.class, OrderEntity.class,";
@@ -258,7 +259,7 @@ class RowMistakeErrorsTest {
         imports +
         "final class Mappers {\n" +
         "  @Bridge\n" +
-        "  static final Mapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,\n" +
+        "  static final TwoWayMapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,\n" +
         "    " +
         row +
         ");\n" +
@@ -358,7 +359,7 @@ class RowMistakeErrorsTest {
         import io.github.eschizoid.telescope.conversion.*;
         final class Mappers {
           @Bridge
-          static final Mapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,
+          static final TwoWayMapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,
             to(Order::total, OrderDto::total, Texts::parse, Texts::text));
         }
         """

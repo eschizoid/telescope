@@ -6,19 +6,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins {@code Mapper}'s four symmetric pre/post hooks ({@code beforeForward}, {@code afterForward},
- * {@code beforeBackward}, {@code afterBackward}) plus the source/target- aware {@link
- * java.util.function.BiFunction} overloads on the after-hooks. Each hook returns a fresh {@link
- * Mapper} with the hook folded into a per-direction {@link java.util.function.Function} / {@link
- * java.util.function.BiFunction} field — no megamorphic {@link
- * io.github.eschizoid.telescope.internal.optics.Iso} chain regardless of chain depth.
+ * Pins {@code TwoWayMapper}'s four symmetric pre/post hooks ({@code beforeForward}, {@code
+ * afterForward}, {@code beforeBackward}, {@code afterBackward}) plus the source/target- aware
+ * {@link java.util.function.BiFunction} overloads on the after-hooks. Each hook returns a fresh
+ * {@link TwoWayMapper} with the hook folded into a per-direction {@link
+ * java.util.function.Function} / {@link java.util.function.BiFunction} field — no megamorphic
+ * {@link io.github.eschizoid.telescope.internal.optics.Iso} chain regardless of chain depth.
  *
  * <p>Hooks use {@code Function<X, X>} (or {@code BiFunction}) — not {@code Consumer<X>} — so they
  * work for both immutable records and mutable beans.
@@ -31,7 +31,7 @@ class MapperPostHooksTest {
 
   // A two-way mapper pairs every property: firstName is carried into fullName and lastName is
   // dropped, and the hooks rewrite fullName in these tests.
-  private static Mapper<Entity, Dto> baseMapper() {
+  private static TwoWayMapper<Entity, Dto> baseMapper() {
     return Telescope.mapper(
       Entity.class,
       Dto.class,
@@ -49,7 +49,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("hook rewrites the source seen by the forward conversion")
     void hookRewritesSource() {
-      final Mapper<Entity, Dto> mapper = baseMapper().beforeForward(e ->
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper().beforeForward(e ->
         new Entity(e.id().trim(), e.firstName(), e.lastName(), e.updatedAtMillis())
       );
 
@@ -65,7 +65,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("Function<B, B> hook rewrites the forward output")
     void hookRewritesForwardOutput() {
-      final Mapper<Entity, Dto> mapper = baseMapper().afterForward(d -> new Dto(d.id(), d.fullName(), 12345L));
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper().afterForward(d -> new Dto(d.id(), d.fullName(), 12345L));
 
       assertEquals(12345L, mapper.forward(new Entity("e-1", "Alice", "X", null)).updatedAtMillis());
     }
@@ -73,7 +73,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("BiFunction<A, B, B> hook sees both source and target — typed denormalization")
     void biFunctionSeesSource() {
-      final Mapper<Entity, Dto> mapper = baseMapper().afterForward((src, dto) ->
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper().afterForward((src, dto) ->
         new Dto(dto.id(), src.firstName() + " " + src.lastName(), dto.updatedAtMillis())
       );
 
@@ -82,10 +82,10 @@ class MapperPostHooksTest {
     }
 
     @Test
-    @DisplayName("returns a new Mapper — the original is unchanged")
+    @DisplayName("returns a new TwoWayMapper — the original is unchanged")
     void returnsNewMapperInstance() {
-      final Mapper<Entity, Dto> base = baseMapper();
-      final Mapper<Entity, Dto> withHook = base.afterForward(d -> new Dto(d.id(), d.fullName(), 99L));
+      final TwoWayMapper<Entity, Dto> base = baseMapper();
+      final TwoWayMapper<Entity, Dto> withHook = base.afterForward(d -> new Dto(d.id(), d.fullName(), 99L));
 
       assertNotSame(base, withHook);
       assertNull(base.forward(new Entity("e-1", "A", null, null)).updatedAtMillis());
@@ -95,7 +95,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("chained Function hooks compose left-to-right (first call runs first)")
     void hooksComposeInOrder() {
-      final Mapper<Entity, Dto> mapper = baseMapper()
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper()
         .afterForward(d -> new Dto(d.id(), d.fullName() + "-1", d.updatedAtMillis()))
         .afterForward(d -> new Dto(d.id(), d.fullName() + "-2", d.updatedAtMillis()));
 
@@ -106,7 +106,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("chained BiFunction hooks also compose left-to-right with source access throughout")
     void biFunctionHooksCompose() {
-      final Mapper<Entity, Dto> mapper = baseMapper()
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper()
         .afterForward((src, dto) -> new Dto(dto.id(), src.firstName().toUpperCase(), dto.updatedAtMillis()))
         .afterForward((src, dto) ->
           new Dto(dto.id(), dto.fullName() + " (" + src.lastName() + ")", dto.updatedAtMillis())
@@ -123,7 +123,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("hook rewrites the input target value seen by backward")
     void hookRewritesBackwardInput() {
-      final Mapper<Entity, Dto> mapper = baseMapper().beforeBackward(d ->
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper().beforeBackward(d ->
         new Dto(d.id().trim(), d.fullName(), d.updatedAtMillis())
       );
 
@@ -139,7 +139,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("Function<A, A> hook rewrites the rebuilt source")
     void hookRewritesBackwardOutput() {
-      final Mapper<Entity, Dto> mapper = baseMapper().afterBackward(e ->
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper().afterBackward(e ->
         new Entity(e.id(), e.firstName(), e.lastName(), 999L)
       );
 
@@ -149,7 +149,7 @@ class MapperPostHooksTest {
     @Test
     @DisplayName("BiFunction<B, A, A> hook sees both target and source — audit-stamping pattern")
     void biFunctionSeesTarget() {
-      final Mapper<Entity, Dto> mapper = baseMapper().afterBackward((dto, entity) ->
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper().afterBackward((dto, entity) ->
         new Entity(entity.id(), entity.firstName(), entity.lastName(), dto.updatedAtMillis())
       );
 
@@ -174,7 +174,7 @@ class MapperPostHooksTest {
       final var beforeBwd = new AtomicInteger();
       final var afterBwd = new AtomicInteger();
 
-      final Mapper<Entity, Dto> mapper = baseMapper()
+      final TwoWayMapper<Entity, Dto> mapper = baseMapper()
         .beforeForward(e -> {
           beforeFwd.incrementAndGet();
           return e;

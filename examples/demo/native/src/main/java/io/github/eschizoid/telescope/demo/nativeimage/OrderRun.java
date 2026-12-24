@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Edit.over;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
@@ -488,7 +488,7 @@ public final class OrderRun {
   private static void webhook() {
     final Class source = Envelope.class;
     final Class<Notice> target = Notice.class;
-    final Mapper<Envelope<?>, Notice> events = Telescope.mapper(
+    final TwoWayMapper<Envelope<?>, Notice> events = Telescope.mapper(
       source,
       target,
       Mapping.<Envelope<String>, Notice, String, String>to(
@@ -498,7 +498,7 @@ public final class OrderRun {
         s -> s
       )
     );
-    final Mapper<Envelope<?>, Notice> codes = Telescope.mapper(
+    final TwoWayMapper<Envelope<?>, Notice> codes = Telescope.mapper(
       source,
       target,
       Mapping.<Envelope<TrackingCode>, Notice, TrackingCode, String>to(

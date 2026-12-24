@@ -75,7 +75,7 @@ tasks.named("check") {
 
 tasks.jacocoTestReport {
     // The merge by identifier writes each element through core: the element writes DeepMap builds,
-    // Mapper's in-place write of one element, the refill and check ContainerCopy hands this
+    // TwoWayMapper's in-place write of one element, the refill and check ContainerCopy hands this
     // module's policy, the generated identifiers EditTargets reads through that policy for the
     // edit mappers these tests build and the generated ones they call, which explain() reports,
     // and the references to other entities EditReferences makes through it. Core's own tests run
@@ -89,7 +89,7 @@ tasks.jacocoTestReport {
             fileTree(dir) {
                 include(
                     "io/github/eschizoid/telescope/DeepMap*.class",
-                    "io/github/eschizoid/telescope/conversion/Mapper*.class",
+                    "io/github/eschizoid/telescope/conversion/TwoWayMapper*.class",
                     "io/github/eschizoid/telescope/conversion/ContainerCopy*.class",
                     "io/github/eschizoid/telescope/conversion/EditMapper*.class",
                     "io/github/eschizoid/telescope/EditTargets*.class",

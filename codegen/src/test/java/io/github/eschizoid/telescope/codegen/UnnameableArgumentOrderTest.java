@@ -87,7 +87,7 @@ class UnnameableArgumentOrderTest {
       package p7;
       public record C(String n) {
         @io.github.eschizoid.telescope.annotations.Bridge
-        public static final io.github.eschizoid.telescope.conversion.Mapper<C, q7.CDto> MAPPER =
+        public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<C, q7.CDto> MAPPER =
           io.github.eschizoid.telescope.Telescope.mapper(C.class, q7.CDto.class,
             io.github.eschizoid.telescope.mapping.Mapping.to(C::n, q7.CDto::n, CFn.class));
       }

@@ -9,8 +9,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -88,7 +88,7 @@ class RefusedValuePathTest {
 
   static final EditMapper<Shipment, Stored> SHIPMENT = edits(Shipment.class, Stored.class);
 
-  static final Mapper<Sent, Kept> PLAIN = mapper(
+  static final TwoWayMapper<Sent, Kept> PLAIN = mapper(
     Sent.class,
     Kept.class,
     compute(Kept::weight, RefusedValuePathTest::weigh)

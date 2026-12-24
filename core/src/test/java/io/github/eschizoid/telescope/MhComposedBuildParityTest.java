@@ -8,7 +8,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.MhIso;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import java.util.ArrayList;
@@ -526,7 +526,7 @@ final class MhComposedBuildParityTest {
     assertTrue(MhIso.isComposedLeaf(DeepMap.resolve(ReadOnlySrc.class, tgt, new MapStep[0])), tgt.getSimpleName());
   }
 
-  private <A, B> void diff(final String shape, final Supplier<Mapper<A, B>> build, final A sample) {
+  private <A, B> void diff(final String shape, final Supplier<TwoWayMapper<A, B>> build, final A sample) {
     System.clearProperty(MhIso.DISABLE_PROPERTY);
     final var composed = outcome(() -> build.get().forward(sample));
     System.setProperty(MhIso.DISABLE_PROPERTY, "true");

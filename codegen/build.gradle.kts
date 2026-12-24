@@ -73,7 +73,7 @@ tasks.jacocoTestReport {
                     "io/github/eschizoid/telescope/EditReferences*.class",
                     "io/github/eschizoid/telescope/EditRegistry*.class",
                     "io/github/eschizoid/telescope/PathWrites*.class",
-                    "io/github/eschizoid/telescope/conversion/Mapper*.class",
+                    "io/github/eschizoid/telescope/conversion/TwoWayMapper*.class",
                     "io/github/eschizoid/telescope/conversion/EditMapper*.class",
                 )
             }

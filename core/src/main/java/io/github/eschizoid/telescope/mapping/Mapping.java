@@ -5,7 +5,7 @@ import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.io.Serializable;
@@ -31,7 +31,7 @@ import java.util.function.Supplier;
  * import static io.github.eschizoid.telescope.mapping.Mapping.to;
  * import static io.github.eschizoid.telescope.mapping.Mapping.via;
  *
- * final Mapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
+ * final TwoWayMapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
  *     CompanyEntity.class, CompanyDto.class,
  *     to(CompanyEntity::founded, CompanyDto::since),        // top-level rename
  *     to(UserEntity::name,       UserDto::fullName));       // applies wherever User↔UserDto recurses
@@ -251,8 +251,8 @@ public sealed interface Mapping<A, B>
    * Forward-only typed-transform correspondence: same shape as {@link #to(Accessor, Accessor,
    * Converter, Converter)} but carries ONLY a forward function — there is no backward field. The
    * factory boundary closes the partial-Iso gap: {@link Telescope#mapper(Class, Class, MapStep...)
-   * Telescope.mapper(...)} refuses to build a bidirectional {@link Mapper} when a {@code toOneWay}
-   * row is present and tells the caller to use {@link Telescope#mapperForward
+   * Telescope.mapper(...)} refuses to build a bidirectional {@link TwoWayMapper} when a {@code
+   * toOneWay} row is present and tells the caller to use {@link Telescope#mapperForward
    * Telescope.mapperForward(...)} instead. Use this for one-shot entity → DB-schema mappings whose
    * backward direction is never called — the compile-time-typed forward-only contract is checked at
    * the factory, not deferred to a runtime throw.
@@ -837,9 +837,10 @@ public sealed interface Mapping<A, B>
   }
 
   /**
-   * Nested correspondence: map {@code src}'s leaf through a pre-built {@link Mapper}. The mapper
-   * supplies both directions; any custom rules it bakes in (typed transforms, nested mappers of its
-   * own) survive — the deep recursion uses it as-is at this slot instead of building its own.
+   * Nested correspondence: map {@code src}'s leaf through a pre-built {@link TwoWayMapper}. The
+   * mapper supplies both directions; any custom rules it bakes in (typed transforms, nested mappers
+   * of its own) survive — the deep recursion uses it as-is at this slot instead of building its
+   * own.
    *
    * <p>The mapper can be at <em>element-level</em> or at <em>accessor-level</em>; telescope detects
    * which one the user passed and lifts through {@code List} / {@code Set} / {@code Optional} /
@@ -856,7 +857,7 @@ public sealed interface Mapping<A, B>
   static <A, B> Mapping<A, B> via(
     final Accessor<A, ?> src,
     final Accessor<B, ?> tgt,
-    final Mapper<?, ?> elementMapper
+    final TwoWayMapper<?, ?> elementMapper
   ) {
     return new Via<>(src, tgt, elementMapper);
   }
@@ -884,10 +885,10 @@ public sealed interface Mapping<A, B>
   /**
    * Nested correspondence converted by two methods written by hand: {@code forward} turns a source
    * value into a target value, and {@code backward} turns it back. As with {@link #via(Accessor,
-   * Accessor, Mapper)}, the two may convert one element, and the row then converts a {@code List},
-   * {@code Set}, {@code Optional} or the values of a {@code Map} element by element; they convert
-   * the whole property when {@code forward} takes the property's own type. A null value, or a null
-   * element, stays null and is not handed to either method.
+   * Accessor, TwoWayMapper)}, the two may convert one element, and the row then converts a {@code
+   * List}, {@code Set}, {@code Optional} or the values of a {@code Map} element by element; they
+   * convert the whole property when {@code forward} takes the property's own type. A null value, or
+   * a null element, stays null and is not handed to either method.
    *
    * <p>What {@code backward} returns must be a value {@code forward} takes, which is what lets a
    * generic {@code forward} be named without its type argument, and the compiler then types {@code
@@ -1068,10 +1069,10 @@ public sealed interface Mapping<A, B>
    *     drop(Customer::tags, PartnerCustomer.class)); // nested Customer → PartnerCustomer
    * }</pre>
    *
-   * <p>Symmetrical with {@link #via(Accessor, Accessor, Mapper)} carrying both accessors — the
-   * difference is that there is no target accessor to recover the target class from, so the user
-   * supplies the class directly. Use the single-arg {@link #drop(Accessor)} when the drop scopes to
-   * the top-level mapper.
+   * <p>Symmetrical with {@link #via(Accessor, Accessor, TwoWayMapper)} carrying both accessors —
+   * the difference is that there is no target accessor to recover the target class from, so the
+   * user supplies the class directly. Use the single-arg {@link #drop(Accessor)} when the drop
+   * scopes to the top-level mapper.
    */
   static <A, B> Mapping<A, B> drop(final Accessor<A, ?> src, final Class<?> target) {
     @SuppressWarnings("unchecked")

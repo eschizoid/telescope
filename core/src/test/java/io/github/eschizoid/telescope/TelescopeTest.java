@@ -439,7 +439,7 @@ class TelescopeTest {
   @DisplayName("Per-accessor FieldOptics dispatch — survives paradigm hops and sealed narrowing")
   class ParadigmHopDispatch {
 
-    // Record-side root with a bean-shaped sub-leaf reached via a Mapper-as-Telescope hop.
+    // Record-side root with a bean-shaped sub-leaf reached via a TwoWayMapper-as-Telescope hop.
     record BoxRoot(BoxRec inner) {}
 
     record BoxRec(String email) {}

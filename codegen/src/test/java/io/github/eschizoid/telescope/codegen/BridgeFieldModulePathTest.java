@@ -36,7 +36,7 @@ class BridgeFieldModulePathTest {
           "import static io.github.eschizoid.telescope.mapping.Mapping.to;\n" +
           "public final class Mappers {\n" +
           "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-          "  public static final io.github.eschizoid.telescope.conversion.Mapper<Point, PointDto> POINT =\n" +
+          "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<Point, PointDto> POINT =\n" +
           "    io.github.eschizoid.telescope.Telescope.mapper(Point.class, PointDto.class, to(Point::name, PointDto::label));\n" +
           "}\n"
       )

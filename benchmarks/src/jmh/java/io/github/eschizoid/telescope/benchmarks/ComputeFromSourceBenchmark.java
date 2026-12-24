@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.benchmarks;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -34,7 +34,7 @@ import org.openjdk.jmh.annotations.State;
 public class ComputeFromSourceBenchmark {
 
   private CfsPerson person;
-  private Mapper<CfsPerson, CfsCard> runtime;
+  private TwoWayMapper<CfsPerson, CfsCard> runtime;
 
   @Setup
   public void setup() {

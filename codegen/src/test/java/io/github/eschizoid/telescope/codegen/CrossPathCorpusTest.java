@@ -17,7 +17,7 @@ import io.github.eschizoid.telescope.codegen.ctorpair.GuardedSrc;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
@@ -3844,7 +3844,7 @@ class CrossPathCorpusTest {
    * written as source text. The field's bridge is the pair's own, {@code <source>To<target>Bridge}.
    */
   private static String fieldBridge(final String source, final String target, final String... rows) {
-    return field("mapper", "Mapper", source, target, rows);
+    return field("mapper", "TwoWayMapper", source, target, rows);
   }
 
   /**
@@ -6123,7 +6123,7 @@ class CrossPathCorpusTest {
       final var nested = nestedBridgesFirst(processed, plain, prefix);
       final var runtime = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
       @SuppressWarnings("unchecked")
-      final Mapper<Object, Object> mapper = row.forwardOnly() ? null : (Mapper<Object, Object>) runtime;
+      final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
       final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
         ? (ForwardMapper<Object, Object>) runtime
@@ -6350,8 +6350,8 @@ class CrossPathCorpusTest {
       "public class %1$sRuntime {\n" +
         "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
         "  public static Object mapper() {\n" +
-        "    final io.github.eschizoid.telescope.conversion.Mapper child =" +
-        " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+        "    final io.github.eschizoid.telescope.conversion.TwoWayMapper child =" +
+        " io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
         "      (%1$sCh c) -> %1$sChMap.forward(c), (java.util.List d) -> %1$sChMap.backward(d)," +
         " %1$sCh.class, (Class) java.util.List.class, java.util.Map.of());\n" +
         "    return io.github.eschizoid.telescope.Telescope.mapperForward(%1$sSrc.class, %1$sTgt.class,\n" +
@@ -6392,8 +6392,8 @@ class CrossPathCorpusTest {
       "public class %1$sRuntime {\n" +
         "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
         "  public static Object mapper() {\n" +
-        "    final io.github.eschizoid.telescope.conversion.Mapper child =" +
-        " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+        "    final io.github.eschizoid.telescope.conversion.TwoWayMapper child =" +
+        " io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
         "      (" +
         raw +
         " c) -> %1$sChMap.forward(c), (" +
@@ -6467,8 +6467,8 @@ class CrossPathCorpusTest {
       "public class %1$sRuntime {\n" +
         "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
         "  public static Object mapper() {\n" +
-        "    final io.github.eschizoid.telescope.conversion.Mapper child =" +
-        " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+        "    final io.github.eschizoid.telescope.conversion.TwoWayMapper child =" +
+        " io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
         "      (%1$sCh c) -> %1$sChMap.forward(c), (Object d) -> %1$sChMap.backward((%1$sChDto) d)," +
         " %1$sCh.class, (Class) Object.class, java.util.Map.of());\n" +
         "    return io.github.eschizoid.telescope.Telescope.mapperForward(%1$sSrc.class, %1$sTgt.class,\n" +
@@ -7452,7 +7452,7 @@ class CrossPathCorpusTest {
       final Class<Object> src = cast(classes.get(PACKAGE + "." + prefix + "Src"));
       final Class<Object> tgt = cast(classes.get(PACKAGE + "." + prefix + "Tgt"));
       @SuppressWarnings("unchecked")
-      final var mapper = (Mapper<Object, Object>) classes
+      final var mapper = (TwoWayMapper<Object, Object>) classes
         .get(PACKAGE + "." + prefix + "Runtime")
         .getMethod("mapper")
         .invoke(null);
@@ -7639,8 +7639,8 @@ class CrossPathCorpusTest {
       final var runtime = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
       @SuppressWarnings("unchecked")
       final Function<Object, Object> forward =
-        runtime instanceof Mapper<?, ?> both
-          ? ((Mapper<Object, Object>) both)::forward
+        runtime instanceof TwoWayMapper<?, ?> both
+          ? ((TwoWayMapper<Object, Object>) both)::forward
           : ((ForwardMapper<Object, Object>) runtime)::forward;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt sample = () -> src.getMethod("sample").invoke(null);
@@ -8137,7 +8137,7 @@ class CrossPathCorpusTest {
         root +
         " {\n" +
         "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-        "  public static final io.github.eschizoid.telescope.conversion.Mapper<%1$sBank, %1$sBankDto> MAPPER =\n" +
+        "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sBank, %1$sBankDto> MAPPER =\n" +
         "    io.github.eschizoid.telescope.Telescope.mapper(%1$sBank.class, %1$sBankDto.class,\n" +
         "      io.github.eschizoid.telescope.mapping.Mapping." +
         row +
@@ -8322,7 +8322,7 @@ class CrossPathCorpusTest {
         "@io.github.eschizoid.telescope.annotations.Bridge(%1$sDotDto.class)\npublic record %1$sDot(int x) implements %1$sShape {}\n",
         "public final class %1$sBackDto implements %1$sShapeDto {\n  private %1$sTgt top;\n  public %1$sTgt getTop() { return top; }\n  public void setTop(final %1$sTgt top) { this.top = top; }\n}\n",
         "public record %1$sDotDto(int x) implements %1$sShapeDto {}\n",
-        "public class %1$sX {\n  @io.github.eschizoid.telescope.annotations.Bridge\n  public static final io.github.eschizoid.telescope.conversion.Mapper<%1$sX, %1$sXDto> MAPPER =\n    io.github.eschizoid.telescope.Telescope.mapper(%1$sX.class, %1$sXDto.class,\n      io.github.eschizoid.telescope.mapping.Mapping.to(%1$sX::getS, %1$sXDto::getShape));\n  private %1$sShape s;\n  public %1$sShape getS() { return s; }\n  public void setS(final %1$sShape s) { this.s = s; }\n}\n",
+        "public class %1$sX {\n  @io.github.eschizoid.telescope.annotations.Bridge\n  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sX, %1$sXDto> MAPPER =\n    io.github.eschizoid.telescope.Telescope.mapper(%1$sX.class, %1$sXDto.class,\n      io.github.eschizoid.telescope.mapping.Mapping.to(%1$sX::getS, %1$sXDto::getShape));\n  private %1$sShape s;\n  public %1$sShape getS() { return s; }\n  public void setS(final %1$sShape s) { this.s = s; }\n}\n",
         "public class %1$sXDto {\n  private %1$sShapeDto shape;\n  public %1$sShapeDto getShape() { return shape; }\n  public void setShape(final %1$sShapeDto shape) { this.shape = shape; }\n}\n",
         "@io.github.eschizoid.telescope.annotations.Bridge(%1$sTgt.class)\npublic class %1$sSrc {\n  private %1$sX x;\n  public %1$sX getX() { return x; }\n  public void setX(final %1$sX x) { this.x = x; }\n  public static %1$sSrc sample() {\n    final var top = new %1$sSrc();\n    final var x = new %1$sX();\n    final var back = new %1$sBack();\n    back.setTop(top);\n    x.setS(back);\n    top.setX(x);\n    return top;\n  }\n}\n",
         "public class %1$sTgt {\n  private %1$sXDto x;\n  public %1$sXDto getX() { return x; }\n  public void setX(final %1$sXDto x) { this.x = x; }\n  public static %1$sTgt sample() {\n    final var top = new %1$sTgt();\n    final var x = new %1$sXDto();\n    final var back = new %1$sBackDto();\n    back.setTop(top);\n    x.setShape(back);\n    top.setX(x);\n    return top;\n  }\n  public static %1$sTgt partial() { return new %1$sTgt(); }\n}\n"
@@ -10201,7 +10201,7 @@ class CrossPathCorpusTest {
       final Attempt build = () -> forwardOnly ? Telescope.mapperForward(src, tgt) : Telescope.mapper(src, tgt);
       final var refusal = refusalOf(build);
       final var built = refusal == null;
-      final Mapper<Object, Object> mapper = built && !forwardOnly ? Telescope.mapper(src, tgt) : null;
+      final TwoWayMapper<Object, Object> mapper = built && !forwardOnly ? Telescope.mapper(src, tgt) : null;
       final ForwardMapper<Object, Object> forwardMapper =
         built && forwardOnly ? Telescope.mapperForward(src, tgt) : null;
       if (cell.forward().startsWith(REFUSED)) {
@@ -10750,7 +10750,7 @@ class CrossPathCorpusTest {
       final var nested = nestedBridgesFirst(processed, plain, prefix);
       final var runtime = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
       @SuppressWarnings("unchecked")
-      final Mapper<Object, Object> mapper = row.forwardOnly() ? null : (Mapper<Object, Object>) runtime;
+      final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
       final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
         ? (ForwardMapper<Object, Object>) runtime
@@ -10837,8 +10837,8 @@ class CrossPathCorpusTest {
    */
   private static String viaMapperOf(final String from, final String to) {
     return (
-      "    final io.github.eschizoid.telescope.conversion.Mapper via =" +
-      " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+      "    final io.github.eschizoid.telescope.conversion.TwoWayMapper via =" +
+      " io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
       "      (" +
       from +
       " i) -> %1$sVia.forward(i), (" +
@@ -11213,8 +11213,8 @@ class CrossPathCorpusTest {
           // bridge writes after a check of its class.
           runtimeMapper(
             true,
-            "    final io.github.eschizoid.telescope.conversion.Mapper via =" +
-              " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+            "    final io.github.eschizoid.telescope.conversion.TwoWayMapper via =" +
+              " io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
               "      (%1$sIn i) -> (%1$sOut) %1$sVia.forward(i), (%1$sOut o) -> %1$sVia.backward(o)," +
               " %1$sIn.class, %1$sOut.class, java.util.Map.of());\n",
             "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, via)",
@@ -11458,7 +11458,7 @@ class CrossPathCorpusTest {
       final var nested = nestedBridgesFirst(processed, plain, prefix);
       final var runtime = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
       @SuppressWarnings("unchecked")
-      final Mapper<Object, Object> mapper = row.forwardOnly() ? null : (Mapper<Object, Object>) runtime;
+      final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
       final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
         ? (ForwardMapper<Object, Object>) runtime
@@ -13439,7 +13439,7 @@ class CrossPathCorpusTest {
       final var nested = nestedBridgesFirst(processed, plain, prefix);
       final var bridge = emitted(processed, plain, prefix, nested);
       @SuppressWarnings("unchecked")
-      final var mapper = (Mapper<Object, Object>) classes
+      final var mapper = (TwoWayMapper<Object, Object>) classes
         .get(PACKAGE + "." + prefix + "Runtime")
         .getMethod("mapper")
         .invoke(null);
@@ -13510,7 +13510,7 @@ class CrossPathCorpusTest {
     all.add(
       "public class %1$sCarrier {\n" +
         "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-        "  public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources," +
+        "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<io.github.eschizoid.telescope.Sources," +
         " %1$sTgt> MERGE = io.github.eschizoid.telescope.Telescope.merge(%1$sTgt.class,\n    " +
         String.join(",\n    ", qualified) +
         ");\n}\n"
@@ -13818,7 +13818,7 @@ class CrossPathCorpusTest {
       final var warnings = warningsInGenerated(processed);
       if (!warnings.isEmpty()) failures.add(row.name() + ": the generated code warns: " + warnings);
       @SuppressWarnings("unchecked")
-      final var mapper = (Mapper<Object, Object>) classes
+      final var mapper = (TwoWayMapper<Object, Object>) classes
         .get(PACKAGE + "." + prefix + "Runtime")
         .getMethod("mapper")
         .invoke(null);
@@ -14036,7 +14036,7 @@ class CrossPathCorpusTest {
       final var nested = nestedBridgesFirst(processed, plain, prefix);
       final var runtime = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
       @SuppressWarnings("unchecked")
-      final Mapper<Object, Object> mapper = row.forwardOnly() ? null : (Mapper<Object, Object>) runtime;
+      final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
       final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
         ? (ForwardMapper<Object, Object>) runtime
@@ -16516,7 +16516,7 @@ class CrossPathCorpusTest {
       // and explain() says which.
       final var bridge = generatedClasses.loadClass(PACKAGE + "." + prefix + "SrcTo" + prefix + "TgtBridge");
       final var hasInto = Arrays.stream(bridge.getMethods()).anyMatch(m -> m.getName().equals("into"));
-      final var why = ((Mapper<?, ?>) field).explain().declared().orElseThrow().why();
+      final var why = ((TwoWayMapper<?, ?>) field).explain().declared().orElseThrow().why();
       final var saysGenerated = why.endsWith(
         "; into writes through " +
           bridge.getName() +
@@ -16575,7 +16575,7 @@ class CrossPathCorpusTest {
     final var owed = List.of(
       "#0(value=\"x\")",
       REFUSED +
-        "Mapper.into(target, source): the source converts to " +
+        "TwoWayMapper.into(target, source): the source converts to " +
         prefix +
         "TgtB, and the target is a " +
         prefix +
@@ -16583,7 +16583,7 @@ class CrossPathCorpusTest {
     );
     for (final var mapper : List.of(field, runtime)) {
       @SuppressWarnings("unchecked")
-      final var into = (Mapper<Object, Object>) mapper;
+      final var into = (TwoWayMapper<Object, Object>) mapper;
       final var gave = new ArrayList<String>();
       for (final var source : List.of(sourceA.newInstance("x"), sourceB.newInstance("z"))) {
         final var target = targetA.newInstance();
@@ -16618,7 +16618,7 @@ class CrossPathCorpusTest {
     assertTrue(processed.success(), () -> "the generated bridge should compile: " + processed.errorMessages());
     final var loader = new ServicesLoader(processed);
     @SuppressWarnings("unchecked")
-    final var field = (Mapper<Object, Object>) loader
+    final var field = (TwoWayMapper<Object, Object>) loader
       .loadClass(PACKAGE + "." + prefix + "SrcCarrier")
       .getField("MAPPER")
       .get(null);
@@ -16649,7 +16649,7 @@ class CrossPathCorpusTest {
     final var target = tgt.getMethod("sample").invoke(null);
     final var source = src.getMethod("sample").invoke(null);
     try {
-      final var written = ((Mapper<Object, Object>) mapper).into(target, source);
+      final var written = ((TwoWayMapper<Object, Object>) mapper).into(target, source);
       if (written != target) return "another object than the target: " + shape(written, new IdentityHashMap<>());
       return shape(target, new IdentityHashMap<>());
     } catch (final RuntimeException e) {
@@ -18438,7 +18438,7 @@ class CrossPathCorpusTest {
           ".getLines().toString();\n  }\n" +
           "  public String getSeen() { return seen; }\n}\n",
         "public class %1$sInner {\n" +
-          "  public static final io.github.eschizoid.telescope.conversion.Mapper<%1$sSrc, %1$sTgt> MAPPER =\n" +
+          "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt> MAPPER =\n" +
           "    io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
           "      " +
           WRITE_BEAN +
@@ -18504,7 +18504,7 @@ class CrossPathCorpusTest {
           )
         )
       )) {
-        final var mapper = (Mapper<Object, Object>) side.getValue().getKey();
+        final var mapper = (TwoWayMapper<Object, Object>) side.getValue().getKey();
         final var loader = side.getValue().getValue();
         final var source = Class.forName(PACKAGE + "." + prefix + "Src", true, loader).getMethod("sample").invoke(null);
         final var blank = Class.forName(PACKAGE + "." + prefix + "Tgt", true, loader).getMethod("blank");
@@ -18638,7 +18638,7 @@ class CrossPathCorpusTest {
     public class %1$sDrive {
       @SuppressWarnings("unchecked")
       public static String run(final Object given) {
-        final var mapper = (io.github.eschizoid.telescope.conversion.Mapper<%1$sSrc, %1$sTgt>) given;
+        final var mapper = (io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt>) given;
         final var out = new java.util.ArrayList<String>();
         var target = held();
         var lines = java.util.List.copyOf(target.getLines());
@@ -18687,7 +18687,7 @@ class CrossPathCorpusTest {
       }
 
       private static String refusal(
-        final io.github.eschizoid.telescope.conversion.Mapper<%1$sSrc, %1$sTgt> mapper,
+        final io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt> mapper,
         final %1$sTgt target,
         final java.util.List<%1$sLineDto> sent
       ) {
@@ -18856,7 +18856,7 @@ class CrossPathCorpusTest {
     final String prefix,
     final ContainerRow row
   ) throws ReflectiveOperationException {
-    final var converts = (Mapper<Object, Object>) mapper;
+    final var converts = (TwoWayMapper<Object, Object>) mapper;
     final var source = Class.forName(PACKAGE + "." + prefix + "Src", true, loader).getMethod("sample").invoke(null);
     if (row.call() == Call.FORWARD) {
       try {
@@ -19100,8 +19100,8 @@ class CrossPathCorpusTest {
       final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
       @SuppressWarnings("unchecked")
       final Function<Object, Object> forward =
-        built instanceof Mapper<?, ?> both
-          ? ((Mapper<Object, Object>) both)::forward
+        built instanceof TwoWayMapper<?, ?> both
+          ? ((TwoWayMapper<Object, Object>) both)::forward
           : ((ForwardMapper<Object, Object>) built)::forward;
       final var owed = new ArrayList<String>();
       final var outcomes = new ArrayList<String>();
@@ -19111,7 +19111,7 @@ class CrossPathCorpusTest {
       outcomes.add(outcomeOf(() -> forward.apply(srcSample.get())));
       if (!cell.forwardOnly()) {
         @SuppressWarnings("unchecked")
-        final var mapper = (Mapper<Object, Object>) built;
+        final var mapper = (TwoWayMapper<Object, Object>) built;
         final var backward = String.valueOf(cell.backward()).formatted(prefix);
         owed.add(backward);
         owed.add(backward);
@@ -19929,7 +19929,7 @@ class CrossPathCorpusTest {
       final Class<Object> src = cast(classes.get(PACKAGE + "." + prefix + "Src"));
       final Class<Object> tgt = cast(classes.get(PACKAGE + "." + prefix + "Tgt"));
       @SuppressWarnings("unchecked")
-      final var mapper = (Mapper<Object, Object>) classes
+      final var mapper = (TwoWayMapper<Object, Object>) classes
         .get(PACKAGE + "." + prefix + "Runtime")
         .getMethod("mapper")
         .invoke(null);
@@ -20344,7 +20344,7 @@ class CrossPathCorpusTest {
         "public class %1$sRuntime {\n" +
           "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
           "  public static Object mapper() {\n" +
-          "    final var child = io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+          "    final var child = io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
           "      (%1$sCh c) -> new %1$sChDto(\"f:\" + c.name()), (%1$sChDto d) -> new %1$sCh(d.name())," +
           " %1$sCh.class, %1$sChDto.class, java.util.Map.of());\n" +
           "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
@@ -20408,7 +20408,7 @@ class CrossPathCorpusTest {
       "public class %1$sRuntime {\n" +
         "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
         "  public static Object mapper() {\n" +
-        "    final var child = io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+        "    final var child = io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
         "      (" +
         takes +
         " c) -> new %1$sChDto(\"f:\" + c.name()), (%1$sChDto d) -> " +
@@ -20486,7 +20486,7 @@ class CrossPathCorpusTest {
       // Built before the cell's own bridge is defined, so the runtime converts through its own row.
       final var nested = nestedBridgesFirst(processed, plain, prefix);
       @SuppressWarnings("unchecked")
-      final var mapper = (Mapper<Object, Object>) classes
+      final var mapper = (TwoWayMapper<Object, Object>) classes
         .get(PACKAGE + "." + prefix + "Runtime")
         .getMethod("mapper")
         .invoke(null);
@@ -20728,7 +20728,8 @@ class CrossPathCorpusTest {
       )
     );
     // A mapper class that also converts the whole list keeps converting the whole property on the
-    // generated path, as it did before element mappers were lifted. A runtime via row's Mapper has
+    // generated path, as it did before element mappers were lifted. A runtime via row's
+    // TwoWayMapper has
     // one pair of classes and no overloads, so it can only express the element methods, which it
     // lifts: the two paths are owed different results, and each holds its own.
     for (final var generic : List.of(false, true)) {
@@ -20904,9 +20905,9 @@ class CrossPathCorpusTest {
         };
         @SuppressWarnings("unchecked")
         final Attempt reflective = switch (operation) {
-          case "forward" -> () -> ((Mapper<Object, Object>) runtime.get()).forward(srcSample.get());
-          case "backward" -> () -> ((Mapper<Object, Object>) runtime.get()).backward(tgtSample.get());
-          default -> () -> ((Mapper<Object, Object>) runtime.get()).patch(srcSample.get(), tgtSample.get());
+          case "forward" -> () -> ((TwoWayMapper<Object, Object>) runtime.get()).forward(srcSample.get());
+          case "backward" -> () -> ((TwoWayMapper<Object, Object>) runtime.get()).backward(tgtSample.get());
+          default -> () -> ((TwoWayMapper<Object, Object>) runtime.get()).patch(srcSample.get(), tgtSample.get());
         };
         final var forward = "forward".equals(operation);
         final var sides = List.of(
@@ -21254,8 +21255,8 @@ class CrossPathCorpusTest {
         "public class %1$sRuntime {\n" +
           "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
           "  public static Object mapper() {\n" +
-          "    final io.github.eschizoid.telescope.conversion.Mapper child =" +
-          " io.github.eschizoid.telescope.conversion.Mapper.create(\n" +
+          "    final io.github.eschizoid.telescope.conversion.TwoWayMapper child =" +
+          " io.github.eschizoid.telescope.conversion.TwoWayMapper.create(\n" +
           "      (java.util.function.Function) c -> new String[] { ((%1$sCh) c).name() },\n" +
           "      (java.util.function.Function) d -> new %1$sCh((String) d),\n" +
           "      %1$sCh.class, String[].class, java.util.Map.of());\n" +
@@ -21539,7 +21540,7 @@ class CrossPathCorpusTest {
       final var runtime = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
       final var forwardOnly = row.backward() == null;
       @SuppressWarnings("unchecked")
-      final Mapper<Object, Object> mapper = forwardOnly ? null : (Mapper<Object, Object>) runtime;
+      final TwoWayMapper<Object, Object> mapper = forwardOnly ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
       final ForwardMapper<Object, Object> forwardMapper = forwardOnly ? (ForwardMapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
@@ -21994,7 +21995,7 @@ class CrossPathCorpusTest {
       final var runtime = classes.get(PACKAGE + "." + prefix + "Runtime").getMethod("mapper").invoke(null);
       final var forwardOnly = row.backward() == null;
       @SuppressWarnings("unchecked")
-      final Mapper<Object, Object> mapper = forwardOnly ? null : (Mapper<Object, Object>) runtime;
+      final TwoWayMapper<Object, Object> mapper = forwardOnly ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
       final ForwardMapper<Object, Object> forwardMapper = forwardOnly ? (ForwardMapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
@@ -22036,8 +22037,8 @@ class CrossPathCorpusTest {
   /**
    * A member a {@code via} row's result is written through: its declaration, with {@code %1$s} the
    * class's name and {@code %2$s} the property's type, the accessor a row names it by, and whether
-   * the runtime writes the result into a bean already built, through {@code Mapper.into}, which is
-   * the forward conversion's result written through the bean's setters.
+   * the runtime writes the result into a bean already built, through {@code TwoWayMapper.into},
+   * which is the forward conversion's result written through the bean's setters.
    */
   private enum ResultMember {
     RECORD("public record %1$s(%2$s v) {\n" + "  public static %1$s sample() { return new %1$s(%3$s); }\n}\n", "v"),
@@ -22155,7 +22156,7 @@ class CrossPathCorpusTest {
       mapper,
       fieldBridge("%1$sSrc", "%1$sTgt", row),
       "public class %1$sRuntime {\n" +
-        "  public static io.github.eschizoid.telescope.conversion.Mapper<%1$sSrc, %1$sTgt> mapper() {\n" +
+        "  public static io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt> mapper() {\n" +
         "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
         "      io.github.eschizoid.telescope.mapping.Mapping." +
         row +
@@ -22266,7 +22267,7 @@ class CrossPathCorpusTest {
       }
       @SuppressWarnings("unchecked")
       final Attempt runtime = () -> {
-        final var built = (Mapper<Object, Object>) mapper.get();
+        final var built = (TwoWayMapper<Object, Object>) mapper.get();
         if (cell.backward()) return built.backward(tgt.getMethod("sample").invoke(null));
         if (cell.member() == ResultMember.INTO) {
           return built.into(tgt.getConstructor().newInstance(), src.getMethod("sample").invoke(null));
@@ -23416,9 +23417,9 @@ class CrossPathCorpusTest {
           final Attempt attempt = switch (operation.getKey()) {
             case "forward" -> cell.directions() == Directions.FORWARD
               ? () -> ((ForwardMapper<Object, Object>) field).forward(srcSample.get())
-              : () -> ((Mapper<Object, Object>) field).forward(srcSample.get());
-            case "backward" -> () -> ((Mapper<Object, Object>) field).backward(tgtSample.get());
-            default -> () -> ((Mapper<Object, Object>) field).patch(srcSample.get(), tgtSample.get());
+              : () -> ((TwoWayMapper<Object, Object>) field).forward(srcSample.get());
+            case "backward" -> () -> ((TwoWayMapper<Object, Object>) field).backward(tgtSample.get());
+            default -> () -> ((TwoWayMapper<Object, Object>) field).patch(srcSample.get(), tgtSample.get());
           };
           final var expected = operation.getValue();
           if (expected.startsWith(FAILS)) {
@@ -23527,7 +23528,7 @@ class CrossPathCorpusTest {
       import io.github.eschizoid.telescope.annotations.Bridge;
       import io.github.eschizoid.telescope.conversion.EditMapper;
       import io.github.eschizoid.telescope.conversion.ForwardMapper;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
       public final class Shop {
         private Shop() {}
@@ -23563,7 +23564,7 @@ class CrossPathCorpusTest {
         );
 
         @Bridge
-        public static final Mapper<Tag, TagDto> TAG = mapper(
+        public static final TwoWayMapper<Tag, TagDto> TAG = mapper(
           Tag.class,
           TagDto.class,
           toOrElseGet(Tag::name, TagDto::name, service(Skus::next))
@@ -23653,17 +23654,17 @@ class CrossPathCorpusTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
         import io.github.eschizoid.telescope.conversion.ForwardMapper;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import java.util.List;
 
         public final class Hooks {
           private Hooks() {}
 
-          public static final Mapper<Tag, TagDto> HOOKED = Shop.TAG.afterForward((tag, dto) -> new TagDto(dto.name() + "!"));
-          public static final Mapper<List<Tag>, List<TagDto>> LIFTED = Shop.TAG.liftList();
+          public static final TwoWayMapper<Tag, TagDto> HOOKED = Shop.TAG.afterForward((tag, dto) -> new TagDto(dto.name() + "!"));
+          public static final TwoWayMapper<List<Tag>, List<TagDto>> LIFTED = Shop.TAG.liftList();
           public static final ForwardMapper<Line, LineView> VIEWED = Shop.VIEW.afterForward(view -> view);
 
-          public static Mapper<Box, BoxDto> preBound(final Skus skus) {
+          public static TwoWayMapper<Box, BoxDto> preBound(final Skus skus) {
             return mapper(Box.class, BoxDto.class, via(Box::tag, BoxDto::tag, Shop.TAG.with(skus)));
           }
         }
@@ -23832,7 +23833,7 @@ class CrossPathCorpusTest {
       );
       bothOwe("TagDto[name=B-9] TagDto[name=t] Tag[name=q]", (l, s) -> {
         @SuppressWarnings("unchecked")
-        final var tag = ((Mapper<Object, Object>) field(l, "TAG")).with(s.get("skus"));
+        final var tag = ((TwoWayMapper<Object, Object>) field(l, "TAG")).with(s.get("skus"));
         return (
           tag.forward(make(l, "Tag", (Object) null)) +
           " " +
@@ -23900,7 +23901,7 @@ class CrossPathCorpusTest {
     void boundCopyKeepsItsName() throws Exception {
       bothOwe(
         "refused: Shop.TAG.with(...) was handed a Catalog, which no row it converts through calls; it calls Skus.",
-        (l, s) -> ((Mapper<?, ?>) field(l, "TAG")).with(s.get("skus")).with(s.get("catalog"))
+        (l, s) -> ((TwoWayMapper<?, ?>) field(l, "TAG")).with(s.get("skus")).with(s.get("catalog"))
       );
       bothOwe(
         "refused: Shop.LINE.with(...) was handed a Labels, which no row it converts through calls; it calls" +
@@ -23917,9 +23918,9 @@ class CrossPathCorpusTest {
         (l, s) -> {
           final var hooks = l.loadClass("svc.Hooks");
           return (
-            ((Mapper<?, ?>) hooks.getField("HOOKED").get(null)).services() +
+            ((TwoWayMapper<?, ?>) hooks.getField("HOOKED").get(null)).services() +
             " " +
-            ((Mapper<?, ?>) hooks.getField("LIFTED").get(null)).services() +
+            ((TwoWayMapper<?, ?>) hooks.getField("LIFTED").get(null)).services() +
             " " +
             ((ForwardMapper<?, ?>) hooks.getField("VIEWED").get(null)).services()
           );
@@ -23928,24 +23929,24 @@ class CrossPathCorpusTest {
       bothOwe("TagDto[name=B-9!] [TagDto[name=B-9]]", (l, s) -> {
         final var hooks = l.loadClass("svc.Hooks");
         @SuppressWarnings("unchecked")
-        final var hooked = ((Mapper<Object, Object>) hooks.getField("HOOKED").get(null)).with(s.get("skus"));
+        final var hooked = ((TwoWayMapper<Object, Object>) hooks.getField("HOOKED").get(null)).with(s.get("skus"));
         @SuppressWarnings("unchecked")
-        final var lifted = ((Mapper<Object, Object>) hooks.getField("LIFTED").get(null)).with(s.get("skus"));
+        final var lifted = ((TwoWayMapper<Object, Object>) hooks.getField("LIFTED").get(null)).with(s.get("skus"));
         return (
           hooked.forward(make(l, "Tag", (Object) null)) + " " + lifted.forward(List.of(make(l, "Tag", (Object) null)))
         );
       });
       bothOwe("[class svc.Skus] replaced", (l, s) -> {
         @SuppressWarnings("unchecked")
-        final var hooked = ((Mapper<Object, Object>) field(l, "TAG")).with(s.get("skus")).afterForward(dto ->
+        final var hooked = ((TwoWayMapper<Object, Object>) field(l, "TAG")).with(s.get("skus")).afterForward(dto ->
           "replaced"
         );
         return hooked.services() + " " + hooked.forward(make(l, "Tag", (Object) null));
       });
       bothOwe(
         "refused: Shop.TAG needs a bound Skus for toOrElseGet(Tag::name, TagDto::name, service(Skus::next)), and none" +
-          " is bound. Inject the Mapper<Tag, TagDto> bean, or bind one with Shop.TAG.with(skus).",
-        (l, s) -> ((Mapper<?, ?>) l.loadClass("svc.Hooks").getField("HOOKED").get(null)).forward(null)
+          " is bound. Inject the TwoWayMapper<Tag, TagDto> bean, or bind one with Shop.TAG.with(skus).",
+        (l, s) -> ((TwoWayMapper<?, ?>) l.loadClass("svc.Hooks").getField("HOOKED").get(null)).forward(null)
       );
     }
 
@@ -23954,7 +23955,7 @@ class CrossPathCorpusTest {
     void boundNestedSatisfiesItself() throws Exception {
       bothOwe("[] BoxDto[id=b, tag=TagDto[name=B-9]]", (l, s) -> {
         @SuppressWarnings("unchecked")
-        final var box = (Mapper<Object, Object>) l
+        final var box = (TwoWayMapper<Object, Object>) l
           .loadClass("svc.Hooks")
           .getMethod("preBound", l.loadClass("svc.Skus"))
           .invoke(null, s.get("skus"));
@@ -24059,7 +24060,7 @@ class CrossPathCorpusTest {
 
       import io.github.eschizoid.telescope.annotations.Bridge;
       import io.github.eschizoid.telescope.conversion.EditMapper;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
       public final class Levels {
         private Levels() {}
@@ -24131,17 +24132,17 @@ class CrossPathCorpusTest {
 
         // Two-way, three levels by via.
         @Bridge
-        public static final Mapper<Tag, TagDto> TAG = mapper(
+        public static final TwoWayMapper<Tag, TagDto> TAG = mapper(
           Tag.class,
           TagDto.class,
           toOrElseGet(Tag::name, TagDto::name, service(Skus::next))
         );
 
         @Bridge
-        public static final Mapper<Box, BoxDto> BOX = mapper(Box.class, BoxDto.class, via(Box::tag, BoxDto::tag, TAG));
+        public static final TwoWayMapper<Box, BoxDto> BOX = mapper(Box.class, BoxDto.class, via(Box::tag, BoxDto::tag, TAG));
 
         @Bridge
-        public static final Mapper<Crate, CrateDto> CRATE = mapper(
+        public static final TwoWayMapper<Crate, CrateDto> CRATE = mapper(
           Crate.class,
           CrateDto.class,
           via(Crate::box, CrateDto::box, BOX)
@@ -24375,10 +24376,10 @@ class CrossPathCorpusTest {
     @Test
     @DisplayName("a two-way mapper three levels of via rows above a service row takes and hands it on, both ways")
     void twoWayChain() throws Exception {
-      bothOwe("[class deep.Skus]", l -> ((Mapper<?, ?>) field(l, "CRATE")).services());
+      bothOwe("[class deep.Skus]", l -> ((TwoWayMapper<?, ?>) field(l, "CRATE")).services());
       bothOwe("CrateDto[box=BoxDto[id=b, tag=TagDto[name=S-1]]] Crate[box=Box[id=b, tag=Tag[name=t]]]", l -> {
         @SuppressWarnings("unchecked")
-        final var crate = ((Mapper<Object, Object>) field(l, "CRATE")).with(make(l, "Skus"));
+        final var crate = ((TwoWayMapper<Object, Object>) field(l, "CRATE")).with(make(l, "Skus"));
         return (
           crate.forward(make(l, "Crate", make(l, "Box", "b", make(l, "Tag", (Object) null)))) +
           " " +

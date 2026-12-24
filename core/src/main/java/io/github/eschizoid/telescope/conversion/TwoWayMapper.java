@@ -39,7 +39,7 @@ import java.util.function.Supplier;
  * value through the right reflective and rebuilds the source through its writer (canonical
  * constructor for records, auto-detected write strategy for beans).
  */
-public class Mapper<A, B> {
+public class TwoWayMapper<A, B> {
 
   /**
    * <b>Module-internal seam — NOT public API.</b> One entry of the patch table — when overlaying a
@@ -48,9 +48,10 @@ public class Mapper<A, B> {
    *
    * <p>Declared {@code public} solely so the cross-package {@link
    * io.github.eschizoid.telescope.DeepMap} engine can construct entries when building a {@link
-   * Mapper} via {@link Mapper#Mapper(Iso, Class, Class, Map)}. The raw {@link Function} field is
-   * part of that internal contract; external code must not depend on this record's shape. Treat as
-   * private to the module — it may change or disappear without a deprecation cycle.
+   * TwoWayMapper} via {@link TwoWayMapper#TwoWayMapper(Iso, Class, Class, Map)}. The raw {@link
+   * Function} field is part of that internal contract; external code must not depend on this
+   * record's shape. Treat as private to the module — it may change or disappear without a
+   * deprecation cycle.
    *
    * <p>{@code intoElements} gives, for a collection whose elements convert through a conversion
    * that can write one element into another in place, that conversion, for the target property
@@ -90,7 +91,7 @@ public class Mapper<A, B> {
    * the two, which {@link #patch} and {@link #into} hand a value of that case to. Declared {@code
    * public} for the same reason as {@link PatchEntry}.
    */
-  public record CaseEntry(Class<?> sourceCase, Class<?> targetCase, Mapper<?, ?> mapper) {}
+  public record CaseEntry(Class<?> sourceCase, Class<?> targetCase, TwoWayMapper<?, ?> mapper) {}
 
   /**
    * <b>Module-internal seam — NOT public API.</b> What the mapper an {@link EditMapper} runs needs
@@ -138,8 +139,11 @@ public class Mapper<A, B> {
    * {@code into}, an edit mapper's {@code patchInto} and {@code patch}, and the write of one
    * element a container policy makes in place.
    */
-  public static <A, B> Mapper<A, B> checkingVersions(final Mapper<A, B> mapper, final List<VersionCheck> versions) {
-    return versions.isEmpty() ? mapper : new Mapper<>(mapper, List.copyOf(versions));
+  public static <A, B> TwoWayMapper<A, B> checkingVersions(
+    final TwoWayMapper<A, B> mapper,
+    final List<VersionCheck> versions
+  ) {
+    return versions.isEmpty() ? mapper : new TwoWayMapper<>(mapper, List.copyOf(versions));
   }
 
   /**
@@ -149,7 +153,7 @@ public class Mapper<A, B> {
    * EditMapper#patch} make. Fenced like {@link #ofIso}.
    */
   @SuppressWarnings("exports")
-  public static <A, B> Mapper<A, B> ofEdits(
+  public static <A, B> TwoWayMapper<A, B> ofEdits(
     final Iso<A, B> iso,
     final Class<A> sourceClass,
     final Class<B> targetClass,
@@ -159,7 +163,7 @@ public class Mapper<A, B> {
     final List<CaseEntry> cases,
     final EditWrites edits
   ) {
-    return new Mapper<>(
+    return new TwoWayMapper<>(
       iso,
       sourceClass,
       targetClass,
@@ -219,7 +223,8 @@ public class Mapper<A, B> {
   // `OpticLawsTest` pins. That's worse than admitting the hook isn't lattice-shaped. The Telescope-
   // level equivalents (`Telescope.after/before`) get away with the partial-Iso shape
   // because Telescope is read-or-write through a Traversal — there's no single-value round-trip
-  // through both legs. `Mapper.forward(a)` and `Mapper.backward(b)` ARE both surfaces of a single
+  // through both legs. `TwoWayMapper.forward(a)` and `TwoWayMapper.backward(b)` ARE both surfaces
+  // of a single
   // contract, so the lattice-routed shape would break composition. The four hook fields below own
   // that responsibility instead, and the engine `forward` / `backward` methods (just above)
   // compose them around the underlying iso explicitly.
@@ -296,7 +301,7 @@ public class Mapper<A, B> {
    * {@code lift*} helpers below) construct mappers. External code uses {@link Telescope#mapper(
    * Class, Class, MapStep...)}.
    */
-  Mapper(
+  TwoWayMapper(
     final Iso<A, B> iso,
     final Class<A> sourceClass,
     final Class<B> targetClass,
@@ -305,7 +310,7 @@ public class Mapper<A, B> {
     this(iso, sourceClass, targetClass, patchByTargetField, null, null, null, null, List.of(), null, null, null, null);
   }
 
-  private Mapper(
+  private TwoWayMapper(
     final Iso<A, B> iso,
     final Class<A> sourceClass,
     final Class<B> targetClass,
@@ -374,9 +379,9 @@ public class Mapper<A, B> {
    * @throws IllegalArgumentException if {@code grant} is not the one core hands out, or {@code
    *     built} is not a mapper over a generated bridge with no hooks
    */
-  protected Mapper(final Mapper<A, B> built, final BridgeGrant grant) {
+  protected TwoWayMapper(final TwoWayMapper<A, B> built, final BridgeGrant grant) {
     if (grant != BridgeGrant.INSTANCE) throw new IllegalArgumentException(
-      "Only the class generated for a @Bridge field extends Mapper, with the grant its provider is handed"
+      "Only the class generated for a @Bridge field extends TwoWayMapper, with the grant its provider is handed"
     );
     if (built.generated == null) throw new IllegalArgumentException(
       "Only a mapper over a generated bridge with no hooks is specialised by a generated class"
@@ -404,7 +409,7 @@ public class Mapper<A, B> {
   }
 
   /** {@code from}, holding {@code services}. */
-  private Mapper(final Mapper<A, B> from, final ServiceNeeds services) {
+  private TwoWayMapper(final TwoWayMapper<A, B> from, final ServiceNeeds services) {
     this.iso = from.iso;
     this.sourceClass = from.sourceClass;
     this.targetClass = from.targetClass;
@@ -428,7 +433,7 @@ public class Mapper<A, B> {
   }
 
   /** {@code from}, checking {@code versions}. */
-  private Mapper(final Mapper<A, B> from, final List<VersionCheck> versions) {
+  private TwoWayMapper(final TwoWayMapper<A, B> from, final List<VersionCheck> versions) {
     this.iso = from.iso;
     this.sourceClass = from.sourceClass;
     this.targetClass = from.targetClass;
@@ -471,8 +476,11 @@ public class Mapper<A, B> {
    * <b>Module-internal seam — NOT public API.</b> {@code mapper}, holding {@code services}, the
    * services its rows call.
    */
-  public static <A, B> Mapper<A, B> withServiceNeeds(final Mapper<A, B> mapper, final ServiceNeeds services) {
-    return new Mapper<>(mapper, services);
+  public static <A, B> TwoWayMapper<A, B> withServiceNeeds(
+    final TwoWayMapper<A, B> mapper,
+    final ServiceNeeds services
+  ) {
+    return new TwoWayMapper<>(mapper, services);
   }
 
   /** The services this mapper's rows call, or null where they call none. */
@@ -505,12 +513,12 @@ public class Mapper<A, B> {
    *     two values for one service, or a service not given
    */
   @SuppressWarnings("unchecked")
-  public final Mapper<A, B> with(final Object... services) {
+  public final TwoWayMapper<A, B> with(final Object... services) {
     if (this.services == null) {
       ServiceNeeds.refuseAny(typeName(), services);
       return this;
     }
-    return (Mapper<A, B>) this.services.bind(this, services);
+    return (TwoWayMapper<A, B>) this.services.bind(this, services);
   }
 
   /**
@@ -519,13 +527,18 @@ public class Mapper<A, B> {
    * again from the bound copy otherwise.
    */
   @SuppressWarnings("unchecked")
-  private <C, D> Mapper<C, D> carrying(final Mapper<C, D> built, final Function<Mapper<A, B>, Mapper<C, D>> again) {
-    return services == null ? built : new Mapper<>(built, services.rebuilt(this, m -> again.apply((Mapper<A, B>) m)));
+  private <C, D> TwoWayMapper<C, D> carrying(
+    final TwoWayMapper<C, D> built,
+    final Function<TwoWayMapper<A, B>, TwoWayMapper<C, D>> again
+  ) {
+    return services == null
+      ? built
+      : new TwoWayMapper<>(built, services.rebuilt(this, m -> again.apply((TwoWayMapper<A, B>) m)));
   }
 
-  /** The type a message names this mapper by, as {@code Mapper<Order, OrderDto>}. */
+  /** The type a message names this mapper by, as {@code TwoWayMapper<Order, OrderDto>}. */
   private String typeName() {
-    return "Mapper<" + sourceClass.getSimpleName() + ", " + targetClass.getSimpleName() + ">";
+    return "TwoWayMapper<" + sourceClass.getSimpleName() + ", " + targetClass.getSimpleName() + ">";
   }
 
   /**
@@ -538,16 +551,16 @@ public class Mapper<A, B> {
   }
 
   /**
-   * Build a {@code Mapper<A, B>} from a forward/backward function pair and the source/target
+   * Build a {@code TwoWayMapper<A, B>} from a forward/backward function pair and the source/target
    * classes. Cross-package factory used by {@code DeepMap#resolveMapper(Class, Class,
    * io.github.eschizoid.telescope.mapping.MapStep[])} — takes only public {@link Function} types so
    * the lattice {@code Iso} never appears in this class's public signatures even after {@code
-   * Mapper} moves to its own sub-package.
+   * TwoWayMapper} moves to its own sub-package.
    *
    * <p>The {@code patchByTargetField} map is keyed by target-component name; an empty map means no
    * sparse-overlay semantics for {@link #patch}.
    */
-  public static <A, B> Mapper<A, B> create(
+  public static <A, B> TwoWayMapper<A, B> create(
     final Function<? super A, ? extends B> forward,
     final Function<? super B, ? extends A> backward,
     final Class<A> sourceClass,
@@ -563,7 +576,7 @@ public class Mapper<A, B> {
    * {@code DeepMap#resolveMapper} passes the captured {@link OpticNode} list here so {@link
    * #explain()} can surface it.
    */
-  public static <A, B> Mapper<A, B> create(
+  public static <A, B> TwoWayMapper<A, B> create(
     final Function<? super A, ? extends B> forward,
     final Function<? super B, ? extends A> backward,
     final Class<A> sourceClass,
@@ -571,7 +584,7 @@ public class Mapper<A, B> {
     final Map<String, PatchEntry> patchByTargetField,
     final List<OpticNode> explainTrail
   ) {
-    return new Mapper<>(
+    return new TwoWayMapper<>(
       Iso.of(forward, backward),
       sourceClass,
       targetClass,
@@ -604,10 +617,10 @@ public class Mapper<A, B> {
    * relies on: both are qualified-exported from {@code :internal} to {@code :core} only, so no
    * downstream module can resolve — let alone call — this method; it stays invisible to real API
    * consumers. It is the only way {@code DeepMap.resolveMapper} (a different package) can hand its
-   * leaf Iso to {@code Mapper}'s package-private constructor without the double wrap.
+   * leaf Iso to {@code TwoWayMapper}'s package-private constructor without the double wrap.
    */
   @SuppressWarnings("exports")
-  public static <A, B> Mapper<A, B> ofIso(
+  public static <A, B> TwoWayMapper<A, B> ofIso(
     final Iso<A, B> iso,
     final Class<A> sourceClass,
     final Class<B> targetClass,
@@ -615,7 +628,7 @@ public class Mapper<A, B> {
     final List<OpticNode> explainTrail,
     final Reflective beanRefl
   ) {
-    return new Mapper<>(
+    return new TwoWayMapper<>(
       iso,
       sourceClass,
       targetClass,
@@ -638,14 +651,14 @@ public class Mapper<A, B> {
    * #patch} and {@link #into} dispatch to the same way. Fenced like {@link #ofIso}.
    */
   @SuppressWarnings("exports")
-  public static <A, B> Mapper<A, B> ofCases(
+  public static <A, B> TwoWayMapper<A, B> ofCases(
     final Iso<A, B> iso,
     final Class<A> sourceClass,
     final Class<B> targetClass,
     final List<CaseEntry> cases,
     final List<OpticNode> explainTrail
   ) {
-    return new Mapper<>(
+    return new TwoWayMapper<>(
       iso,
       sourceClass,
       targetClass,
@@ -669,7 +682,7 @@ public class Mapper<A, B> {
    * intoNames} are the target properties {@link #into} writes. Fenced like {@link #ofIso}.
    */
   @SuppressWarnings("exports")
-  public static <A, B> Mapper<A, B> ofPatcher(
+  public static <A, B> TwoWayMapper<A, B> ofPatcher(
     final Iso<A, B> iso,
     final Class<A> sourceClass,
     final Class<B> targetClass,
@@ -685,13 +698,13 @@ public class Mapper<A, B> {
    * {@code bridge} directly, {@link #patch} and {@link #into} refuse as they do on every mapper a
    * merge builds, and {@link #explain()} reports {@code explainTrail}.
    */
-  public static <A, B> Mapper<A, B> ofGeneratedForwardOnly(
+  public static <A, B> TwoWayMapper<A, B> ofGeneratedForwardOnly(
     final BridgeFn<A, B> bridge,
     final Class<A> sourceClass,
     final Class<B> targetClass,
     final List<OpticNode> explainTrail
   ) {
-    return new Mapper<>(
+    return new TwoWayMapper<>(
       new GeneratedIso<>(bridge),
       sourceClass,
       targetClass,
@@ -713,7 +726,7 @@ public class Mapper<A, B> {
    * and {@code backward} call {@code bridge} directly, {@link #patch} is {@code patcher}, and
    * {@link #explain()} reports {@code explainTrail}.
    */
-  public static <A, B> Mapper<A, B> ofGenerated(
+  public static <A, B> TwoWayMapper<A, B> ofGenerated(
     final BridgeFn<A, B> bridge,
     final Class<A> sourceClass,
     final Class<B> targetClass,
@@ -729,7 +742,7 @@ public class Mapper<A, B> {
    * BiFunction, List)}, with the trail {@link #explain()} reports. Fenced like {@link #ofIso}.
    */
   @SuppressWarnings("exports")
-  public static <A, B> Mapper<A, B> ofPatcher(
+  public static <A, B> TwoWayMapper<A, B> ofPatcher(
     final Iso<A, B> iso,
     final Class<A> sourceClass,
     final Class<B> targetClass,
@@ -740,7 +753,7 @@ public class Mapper<A, B> {
     final var table = new LinkedHashMap<String, PatchEntry>();
     // into reads only the keys; patch goes to the patcher whole and never reads an entry.
     for (final var name : intoNames) table.put(name, new PatchEntry(name, Function.identity()));
-    return new Mapper<>(
+    return new TwoWayMapper<>(
       iso,
       sourceClass,
       targetClass,
@@ -823,8 +836,8 @@ public class Mapper<A, B> {
 
   /**
    * Project this bidirectional mapper to a {@link ForwardMapper} that exposes only the forward
-   * direction. Useful when threading a bidirectional `Mapper` into a forward-only API surface (CDI
-   * bean wiring, Spring controllers, audit projections) without the call site needing the
+   * direction. Useful when threading a bidirectional `TwoWayMapper` into a forward-only API surface
+   * (CDI bean wiring, Spring controllers, audit projections) without the call site needing the
    * `backward()` half.
    *
    * <p><b>Hooks are carried over.</b> The projection routes through {@code this::forward}, which
@@ -833,7 +846,7 @@ public class Mapper<A, B> {
    * drop its hooks if the projection bypassed the chain.
    *
    * <pre>{@code
-   * Mapper<UserEntity, UserDto> bidi = Telescope.mapper(UserEntity.class, UserDto.class, ...)
+   * TwoWayMapper<UserEntity, UserDto> bidi = Telescope.mapper(UserEntity.class, UserDto.class, ...)
    *     .afterForward(dto -> { dto.setStamp("audited"); return dto; });
    * ForwardMapper<UserEntity, UserDto> projector = bidi.toForwardMapper();
    * // projector.forward(entity) runs the afterForward stamp, same as bidi.forward(entity).
@@ -894,7 +907,7 @@ public class Mapper<A, B> {
     if (cases != null) {
       final var entry = caseOfSource(base);
       final var sameCase = entry.targetCase().isInstance(partial) ? partial : null;
-      return (A) ((Mapper<Object, Object>) entry.mapper()).patch(base, sameCase);
+      return (A) ((TwoWayMapper<Object, Object>) entry.mapper()).patch(base, sameCase);
     }
     if (patcher != null) return patcher.apply(base, partial);
     if (!rebuildable()) throw new UnsupportedOperationException(
@@ -968,7 +981,7 @@ public class Mapper<A, B> {
 
   /**
    * Forward conversion {@code A → B}. Public so the {@code mapping} sub-package can wrap a {@link
-   * Mapper} as an {@link Iso} when stitching deep recursive mappings together (the {@link
+   * TwoWayMapper} as an {@link Iso} when stitching deep recursive mappings together (the {@link
    * io.github.eschizoid.telescope.mapping.Mapping#via via(...)} row).
    *
    * <p>A {@code List}, {@code Set} or {@code Map} component whose type is the same on both sides
@@ -1149,7 +1162,7 @@ public class Mapper<A, B> {
       // partial of another case is ignored, since it would change which case the target is.
       final var entry = caseOfTarget(target);
       if (!entry.sourceCase().isInstance(partial)) return target;
-      return (B) ((Mapper<Object, Object>) entry.mapper()).editPatchInto(target, partial);
+      return (B) ((TwoWayMapper<Object, Object>) entry.mapper()).editPatchInto(target, partial);
     }
     refuseRecordTarget(Beans.persistentClassOf(target));
     if (partial == null) return target;
@@ -1234,7 +1247,7 @@ public class Mapper<A, B> {
     if (cases != null) {
       final var entry = caseOfTarget(base);
       final var sameCase = entry.sourceCase().isInstance(partial) ? partial : null;
-      return (B) ((Mapper<Object, Object>) entry.mapper()).editPatch(base, sameCase);
+      return (B) ((TwoWayMapper<Object, Object>) entry.mapper()).editPatch(base, sameCase);
     }
     if (targetClass.isEnum() || (!targetClass.isRecord() && targetRefl.writerFor(targetClass) == null)) {
       throw new UnsupportedOperationException(
@@ -1274,7 +1287,7 @@ public class Mapper<A, B> {
    * mapper of the case {@code target} is; null where that mapper has no table to write through,
    * which {@link #writeInto} refuses.
    */
-  private Mapper<?, ?> writerOf(final Object target) {
+  private TwoWayMapper<?, ?> writerOf(final Object target) {
     if (cases == null) return patchByTargetField == null ? null : this;
     for (final var entry : cases) {
       if (entry.targetCase().isInstance(target)) return entry.mapper().writerOf(target);
@@ -1305,7 +1318,7 @@ public class Mapper<A, B> {
     if (cases != null) {
       final var entry = caseOfTarget(target);
       if (produced != null && !entry.targetCase().isInstance(produced)) throw new IllegalArgumentException(
-        "Mapper.into(target, source): the source converts to " +
+        "TwoWayMapper.into(target, source): the source converts to " +
           PairingMessages.className(produced.getClass()) +
           ", and the target is a " +
           PairingMessages.className(target.getClass()) +
@@ -1313,7 +1326,7 @@ public class Mapper<A, B> {
           " change the case."
       );
       refuseRecordTarget(entry.targetCase());
-      return (B) ((Mapper<Object, Object>) entry.mapper()).writeInto(target, produced, deferred, from);
+      return (B) ((TwoWayMapper<Object, Object>) entry.mapper()).writeInto(target, produced, deferred, from);
     }
     // Two-phase apply for atomicity AND scoping.
     //
@@ -1652,7 +1665,7 @@ public class Mapper<A, B> {
   private CaseEntry caseOfSource(final Object value) {
     for (final var entry : cases) if (entry.sourceCase().isInstance(value)) return entry;
     throw new IllegalStateException(
-      "Mapper: " + value.getClass().getName() + " is no case of sealed " + sourceClass.getName()
+      "TwoWayMapper: " + value.getClass().getName() + " is no case of sealed " + sourceClass.getName()
     );
   }
 
@@ -1660,7 +1673,7 @@ public class Mapper<A, B> {
   private CaseEntry caseOfTarget(final Object value) {
     for (final var entry : cases) if (entry.targetCase().isInstance(value)) return entry;
     throw new IllegalStateException(
-      "Mapper: " + value.getClass().getName() + " is no case of sealed " + targetClass.getName()
+      "TwoWayMapper: " + value.getClass().getName() + " is no case of sealed " + targetClass.getName()
     );
   }
 
@@ -1812,7 +1825,7 @@ public class Mapper<A, B> {
    * both immutable record sources (return a new {@code A} with the hook's changes) and mutable bean
    * sources (mutate {@code a} in place and {@code return a} the same instance).
    *
-   * <p>Returns a new {@code Mapper} — chains compose left-to-right.
+   * <p>Returns a new {@code TwoWayMapper} — chains compose left-to-right.
    *
    * <pre>{@code
    * Telescope.mapper(Entity.class, Dto.class, ...)
@@ -1822,11 +1835,11 @@ public class Mapper<A, B> {
    * @see io.github.eschizoid.telescope.Telescope#before(Function) for the path-level (single-
    *     direction, lattice-native) sibling that composes through {@code .then(...)} chains.
    */
-  public final Mapper<A, B> beforeForward(final Function<? super A, ? extends A> hook) {
+  public final TwoWayMapper<A, B> beforeForward(final Function<? super A, ? extends A> hook) {
     final Function<A, A> prev = this.preForward;
     final Function<A, A> next = prev == null ? hook::apply : a -> hook.apply(prev.apply(a));
     return carrying(
-      new Mapper<>(
+      new TwoWayMapper<>(
         iso,
         sourceClass,
         targetClass,
@@ -1856,8 +1869,9 @@ public class Mapper<A, B> {
    * both immutable record targets (return a new {@code B} with the hook's changes) and mutable bean
    * targets (mutate {@code b} in place and {@code return b} the same instance).
    *
-   * <p>Returns a new {@code Mapper} — chains compose left-to-right (the first {@code afterForward}
-   * call's hook runs first, the second runs second, etc.). The backward direction is unchanged.
+   * <p>Returns a new {@code TwoWayMapper} — chains compose left-to-right (the first {@code
+   * afterForward} call's hook runs first, the second runs second, etc.). The backward direction is
+   * unchanged.
    *
    * <pre>{@code
    * Telescope.mapper(Entity.class, Dto.class, ...)
@@ -1867,7 +1881,7 @@ public class Mapper<A, B> {
    * @see io.github.eschizoid.telescope.Telescope#after(Function) for the path-level (single-
    *     direction, lattice-native) sibling that composes through {@code .then(...)} chains.
    */
-  public final Mapper<A, B> afterForward(final Function<? super B, ? extends B> hook) {
+  public final TwoWayMapper<A, B> afterForward(final Function<? super B, ? extends B> hook) {
     return afterForward((a, b) -> hook.apply(b));
   }
 
@@ -1883,11 +1897,11 @@ public class Mapper<A, B> {
    *     .afterForward((src, dto) -> dto.withDisplayName(src.firstName() + " " + src.lastName()));
    * }</pre>
    */
-  public final Mapper<A, B> afterForward(final BiFunction<? super A, ? super B, ? extends B> hook) {
+  public final TwoWayMapper<A, B> afterForward(final BiFunction<? super A, ? super B, ? extends B> hook) {
     final BiFunction<A, B, B> prev = this.postForward;
     final BiFunction<A, B, B> next = prev == null ? hook::apply : (a, b) -> hook.apply(a, prev.apply(a, b));
     return carrying(
-      new Mapper<>(
+      new TwoWayMapper<>(
         iso,
         sourceClass,
         targetClass,
@@ -1911,7 +1925,7 @@ public class Mapper<A, B> {
    * {@code hook} on it and feed the result into {@code backward}. The MapStruct
    * {@code @BeforeMapping} equivalent for the backward direction.
    *
-   * <p>Returns a new {@code Mapper} — chains compose left-to-right (the first {@code
+   * <p>Returns a new {@code TwoWayMapper} — chains compose left-to-right (the first {@code
    * beforeBackward} call's hook runs first on a backward invocation). The forward direction is
    * unchanged.
    *
@@ -1920,11 +1934,11 @@ public class Mapper<A, B> {
    *     .beforeBackward(dto -> dto.normalised());
    * }</pre>
    */
-  public final Mapper<A, B> beforeBackward(final Function<? super B, ? extends B> hook) {
+  public final TwoWayMapper<A, B> beforeBackward(final Function<? super B, ? extends B> hook) {
     final Function<B, B> prev = this.preBackward;
     final Function<B, B> next = prev == null ? hook::apply : b -> hook.apply(prev.apply(b));
     return carrying(
-      new Mapper<>(
+      new TwoWayMapper<>(
         iso,
         sourceClass,
         targetClass,
@@ -1956,7 +1970,7 @@ public class Mapper<A, B> {
    *     .afterBackward(e -> e.withLastModifiedAt(Instant.now()));
    * }</pre>
    */
-  public final Mapper<A, B> afterBackward(final Function<? super A, ? extends A> hook) {
+  public final TwoWayMapper<A, B> afterBackward(final Function<? super A, ? extends A> hook) {
     return afterBackward((b, a) -> hook.apply(a));
   }
 
@@ -1971,11 +1985,11 @@ public class Mapper<A, B> {
    *     .afterBackward((dto, entity) -> entity.withAuditTrail(dto.actor() + "@" + Instant.now()));
    * }</pre>
    */
-  public final Mapper<A, B> afterBackward(final BiFunction<? super B, ? super A, ? extends A> hook) {
+  public final TwoWayMapper<A, B> afterBackward(final BiFunction<? super B, ? super A, ? extends A> hook) {
     final BiFunction<B, A, A> prev = this.postBackward;
     final BiFunction<B, A, A> next = prev == null ? hook::apply : (b, a) -> hook.apply(b, prev.apply(b, a));
     return carrying(
-      new Mapper<>(
+      new TwoWayMapper<>(
         iso,
         sourceClass,
         targetClass,
@@ -1995,45 +2009,51 @@ public class Mapper<A, B> {
   }
 
   /**
-   * Lift this element-level mapper to a {@code Mapper<List<A>, List<B>>}. Forward maps each element
-   * through {@link #forward}; backward maps each element through {@link #backward}. {@code null}
-   * lists round-trip to {@code null} (mirrors the null-pass-through convention of {@link
+   * Lift this element-level mapper to a {@code TwoWayMapper<List<A>, List<B>>}. Forward maps each
+   * element through {@link #forward}; backward maps each element through {@link #backward}. {@code
+   * null} lists round-trip to {@code null} (mirrors the null-pass-through convention of {@link
    * io.github.eschizoid.telescope.internal.optics.Iso#liftList}).
    *
    * <p>The lifted mapper's {@link #patch} and {@link #into} throw {@link
    * UnsupportedOperationException}: a list-shaped root has no fields to overlay. Use it as a
    * building block in {@link
    * io.github.eschizoid.telescope.mapping.Mapping#via(io.github.eschizoid.telescope.Telescope.Accessor,
-   * io.github.eschizoid.telescope.Telescope.Accessor, Mapper) Mapping.via} or hand-roll the
+   * io.github.eschizoid.telescope.Telescope.Accessor, TwoWayMapper) Mapping.via} or hand-roll the
    * forward/backward calls at a {@code List} call site.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  public final Mapper<List<A>, List<B>> liftList() {
+  public final TwoWayMapper<List<A>, List<B>> liftList() {
     final var lifted = Iso.liftList(iso);
-    return carrying(new Mapper<>(lifted, (Class) List.class, (Class) List.class, null), Mapper::liftList);
+    return carrying(new TwoWayMapper<>(lifted, (Class) List.class, (Class) List.class, null), TwoWayMapper::liftList);
   }
 
-  /** Same as {@link #liftList()} but produces a {@code Mapper<Set<A>, Set<B>>}. */
+  /** Same as {@link #liftList()} but produces a {@code TwoWayMapper<Set<A>, Set<B>>}. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  public final Mapper<Set<A>, Set<B>> liftSet() {
+  public final TwoWayMapper<Set<A>, Set<B>> liftSet() {
     final var lifted = Iso.liftSet(iso);
-    return carrying(new Mapper<>(lifted, (Class) Set.class, (Class) Set.class, null), Mapper::liftSet);
+    return carrying(new TwoWayMapper<>(lifted, (Class) Set.class, (Class) Set.class, null), TwoWayMapper::liftSet);
   }
 
-  /** Same as {@link #liftList()} but produces a {@code Mapper<Optional<A>, Optional<B>>}. */
+  /** Same as {@link #liftList()} but produces a {@code TwoWayMapper<Optional<A>, Optional<B>>}. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  public final Mapper<Optional<A>, Optional<B>> liftOptional() {
+  public final TwoWayMapper<Optional<A>, Optional<B>> liftOptional() {
     final var lifted = Iso.liftOptional(iso);
-    return carrying(new Mapper<>(lifted, (Class) Optional.class, (Class) Optional.class, null), Mapper::liftOptional);
+    return carrying(
+      new TwoWayMapper<>(lifted, (Class) Optional.class, (Class) Optional.class, null),
+      TwoWayMapper::liftOptional
+    );
   }
 
   /**
-   * Same as {@link #liftList()} but produces a {@code Mapper<Map<K, A>, Map<K, B>>}. Keys are
+   * Same as {@link #liftList()} but produces a {@code TwoWayMapper<Map<K, A>, Map<K, B>>}. Keys are
    * preserved; only the values flow through {@link #forward}/{@link #backward}.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  public final <K> Mapper<Map<K, A>, Map<K, B>> liftMapValues() {
+  public final <K> TwoWayMapper<Map<K, A>, Map<K, B>> liftMapValues() {
     final var lifted = Iso.<K, A, B>liftMapValues(iso);
-    return carrying(new Mapper<>(lifted, (Class) Map.class, (Class) Map.class, null), Mapper::<K>liftMapValues);
+    return carrying(
+      new TwoWayMapper<>(lifted, (Class) Map.class, (Class) Map.class, null),
+      TwoWayMapper::<K>liftMapValues
+    );
   }
 }

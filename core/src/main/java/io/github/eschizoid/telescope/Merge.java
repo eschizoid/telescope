@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.Records;
 import io.github.eschizoid.telescope.internal.Reflective;
@@ -35,7 +35,7 @@ import java.util.function.Function;
  * name — distinguishing "user forgot to bind a source" from a build-time misconfiguration.
  *
  * <p>Backward is documented as unsupported — the multi-source case has no general inverse, so the
- * backward {@link Function} on the produced {@link Mapper} throws.
+ * backward {@link Function} on the produced {@link TwoWayMapper} throws.
  */
 final class Merge {
 
@@ -47,7 +47,7 @@ final class Merge {
    * field declares runs on the runtime path.
    */
   @SuppressWarnings("unchecked")
-  static <T> Mapper<Sources, T> build(
+  static <T> TwoWayMapper<Sources, T> build(
     final Class<T> target,
     final MergeStep<T>[] steps,
     final OpticNode.Declared declared
@@ -88,9 +88,9 @@ final class Merge {
       if (r != null) trail.add(new OpticNode.Mapped(r.sourceClass().getSimpleName() + "." + r.srcName(), r.tgtName()));
       else trail.add(new OpticNode.Skipped(name, OpticNode.Reason.MISSING_SOURCE));
     }
-    // A null patch table signals "patch unsupported" — Mapper.patch/into then throw the same
+    // A null patch table signals "patch unsupported" — TwoWayMapper.patch/into then throw the same
     // UnsupportedOperationException shape backward does, instead of silently no-op-ing.
-    return Mapper.create(forward, backward, Sources.class, target, null, trail);
+    return TwoWayMapper.create(forward, backward, Sources.class, target, null, trail);
   }
 
   /**

@@ -2686,7 +2686,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, String customer, String payment) {
             @Bridge
-            public static final Mapper<Order, OrderEntity> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderEntity> MAPPER = Telescope.mapper(
               Order.class,
               OrderEntity.class,
               drop(Order::payment)
@@ -2731,7 +2731,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id, int age, boolean active) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               drop(A::age),
@@ -2772,7 +2772,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id, String payment) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               drop(A::payement)
@@ -2827,7 +2827,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.conversion.*;
           public record A(String id, Integer n) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               to(A::n, B::n, TagFn.class)
@@ -2849,7 +2849,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.conversion.*;
           public record A(String id, Integer n) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               to(A::n, B::label, TagFn.class)
@@ -2887,7 +2887,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(Long id, String orderNumber) {
             @Bridge
-            public static final Mapper<Order, OrderEntity> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderEntity> MAPPER = Telescope.mapper(
               Order.class,
               OrderEntity.class,
               to(Order::orderNumber, OrderEntity::referenceCode)
@@ -2930,7 +2930,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(Long id, String orderNumber) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               to(A::ordreNumber, B::referenceCode)
@@ -2968,7 +2968,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(Long id, String orderNumber) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               to(A::orderNumber, B::refrenceCode)
@@ -3006,7 +3006,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(Long id, String orderNumber) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               drop(A::orderNumber),
@@ -3046,7 +3046,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Src(String id, String label) {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(
               Src.class,
               Tgt.class,
               to(Src::label, Tgt::label, NotAnFn.class)
@@ -3161,7 +3161,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Src(String label) {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(
               Src.class,
               Tgt.class,
               to(Src::label, Tgt::label, IdFn.RAW)
@@ -3217,7 +3217,7 @@ class BridgeProcessorTest {
           public record Src(Number amount) {
             @Bridge
             @SuppressWarnings("unchecked")
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(
               Src.class,
               Tgt.class,
               to(Src::amount, Tgt::amount, IdFn.RAW)
@@ -3271,7 +3271,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Src(String id, String label) {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(
               Src.class,
               Tgt.class,
               to(Src::label, Tgt::label, LenFn.class)
@@ -3400,7 +3400,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Src(String id, String label) {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(
               Src.class,
               Tgt.class,
               to(Src::label, Tgt::label, BadFn.class)
@@ -3450,7 +3450,7 @@ class BridgeProcessorTest {
           import java.math.BigDecimal;
           public record LineItem(String id, BigDecimal unitPrice) {
             @Bridge
-            public static final Mapper<LineItem, LineItemEntity> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<LineItem, LineItemEntity> MAPPER = Telescope.mapper(
               LineItem.class,
               LineItemEntity.class,
               to(LineItem::unitPrice, LineItemEntity::unitPrice, CentsConverter.class)
@@ -3843,7 +3843,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String name) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               to(A::nmae, B::name, Conv.class)
@@ -3881,7 +3881,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record LineItem(String id) {
             @Bridge
-            public static final Mapper<LineItem, LineItemEntity> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<LineItem, LineItemEntity> MAPPER = Telescope.mapper(
               LineItem.class,
               LineItemEntity.class,
               constant(LineItemEntity::source, "API")
@@ -3929,7 +3929,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               constant(B::version, 1)
@@ -3970,7 +3970,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               constant(B::note, null)
@@ -4007,7 +4007,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               constant(B::version, "v2")
@@ -4047,7 +4047,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               constant(B::ghost, "x")
@@ -4097,7 +4097,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               compute(B::createdAt, NowSupplier.INSTANCE)
@@ -4164,7 +4164,7 @@ class BridgeProcessorTest {
           public record A(String id) {
             @Bridge
             @SuppressWarnings({ "rawtypes", "unchecked" })
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               io.github.eschizoid.telescope.mapping.Mapping.<A, B<String>, String>compute(
@@ -4205,7 +4205,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String name) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               to(A::name, B::a),
@@ -4380,7 +4380,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record User(String id, String region) {
             @Bridge
-            public static final Mapper<User, UserEntity> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<User, UserEntity> MAPPER = Telescope.mapper(
               User.class,
               UserEntity.class,
               toOrElse(User::region, UserEntity::region, "EMEA")
@@ -4435,7 +4435,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record User(String id, String region) {
             @Bridge
-            public static final Mapper<User, UserDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<User, UserDto> MAPPER = Telescope.mapper(
               User.class,
               UserDto.class,
               toOrElse(User::region, UserDto::area, "EMEA")
@@ -4509,7 +4509,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               via(Order::address, OrderDto::address, AddressBridge.class)
@@ -4562,10 +4562,10 @@ class BridgeProcessorTest {
           package demo;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           public record Address(String line) {
             @Bridge
-            public static final Mapper<Address, AddressDto> MAPPER = Telescope.mapper(Address.class, AddressDto.class);
+            public static final TwoWayMapper<Address, AddressDto> MAPPER = Telescope.mapper(Address.class, AddressDto.class);
           }
           """
         ),
@@ -4580,7 +4580,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               via(Order::address, OrderDto::address, Address.MAPPER)
@@ -4610,10 +4610,10 @@ class BridgeProcessorTest {
           package demo;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           public record Address(String line) {
             @Bridge
-            public static final Mapper<Address, AddressDto> MAPPER = Telescope.mapper(Address.class, AddressDto.class);
+            public static final TwoWayMapper<Address, AddressDto> MAPPER = Telescope.mapper(Address.class, AddressDto.class);
           }
           """
         ),
@@ -4630,7 +4630,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address, demo.Address billing, demo.Item item) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               via(Order::address, OrderDto::address, Address.MAPPER)
@@ -4692,7 +4692,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               via(Order::address, OrderDto::address, MissingBridge.class)
@@ -4729,10 +4729,10 @@ class BridgeProcessorTest {
           package demo;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           public record Leaf(String line) {
             @Bridge
-            public static final Mapper<Leaf, LeafDto> MAPPER = Telescope.mapper(Leaf.class, LeafDto.class);
+            public static final TwoWayMapper<Leaf, LeafDto> MAPPER = Telescope.mapper(Leaf.class, LeafDto.class);
           }
           """
         ),
@@ -4749,7 +4749,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public final class CaMapping {
             @Bridge
-            public static final Mapper<CaChild, CaChildDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<CaChild, CaChildDto> MAPPER = Telescope.mapper(
               CaChild.class,
               CaChildDto.class,
               via(CaChild::leaf, CaChildDto::leaf, Leaf.MAPPER)
@@ -4834,7 +4834,7 @@ class BridgeProcessorTest {
           source(
             "demo.Order",
             "package demo;\npublic record Order(String id) {\n  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-              "  public static final io.github.eschizoid.telescope.conversion.Mapper<Order, OrderDto> MAPPER =" +
+              "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<Order, OrderDto> MAPPER =" +
               " io.github.eschizoid.telescope.Telescope.mapper(Order.class, OrderDto.class, " +
               row +
               ");\n}\n"
@@ -4877,11 +4877,11 @@ class BridgeProcessorTest {
           package demo;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           @lombok.Data
           public record Address(String line) {
             @Bridge
-            public static final Mapper<Address, AddressDto> MAPPER = Telescope.mapper(Address.class, AddressDto.class);
+            public static final TwoWayMapper<Address, AddressDto> MAPPER = Telescope.mapper(Address.class, AddressDto.class);
           }
           """
         ),
@@ -4896,7 +4896,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               via(Order::address, OrderDto::address, Address.MAPPER)
@@ -4932,11 +4932,11 @@ class BridgeProcessorTest {
           package demo;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           import io.github.eschizoid.telescope.mapping.Mapping;
           public class InOut {
             @Bridge
-            public static final Mapper<In, Out> MAPPER = Telescope.mapper(In.class, Out.class,
+            public static final TwoWayMapper<In, Out> MAPPER = Telescope.mapper(In.class, Out.class,
               Mapping.<In, Out, String, Integer>to(In::v, Out::v, s -> 99, i -> "nm"));
           }
           """
@@ -4950,10 +4950,10 @@ class BridgeProcessorTest {
           import static io.github.eschizoid.telescope.mapping.Mapping.*;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.TwoWayMapper;
           public class Carrier {
             @Bridge
-            public static final Mapper<Src, Tgt> MAPPER =
+            public static final TwoWayMapper<Src, Tgt> MAPPER =
               Telescope.mapper(Src.class, Tgt.class, via(Src::a, Tgt::a, InOut.MAPPER));
           }
           """
@@ -5001,7 +5001,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               via(Order::address, OrderDto::address, AddressBridge.class)
@@ -5016,7 +5016,7 @@ class BridgeProcessorTest {
       final var bridge = compilation.generated().get("demo.OrderToOrderDtoBridge");
       assertNotNull(bridge, () -> "OrderBridge missing; saw " + compilation.generated().keySet());
 
-      // A non-null partial slot is written WHOLE: Mapper#patch documents whole-value writes
+      // A non-null partial slot is written WHOLE: TwoWayMapper#patch documents whole-value writes
       // for nested components, and the runtime patch table applies every non-null partial
       // value through the row's backward, via rows included. Delegating to the user
       // bridge's patch would deep-merge, and its base == null guard would silently drop the
@@ -5058,7 +5058,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               toOrElse(Order::address, OrderDto::address, null),
@@ -5108,7 +5108,8 @@ class BridgeProcessorTest {
         bridge.contains("public static demo.User patch(final demo.User base, final demo.UserDto partial)"),
         () -> "expected patch(base, partial) signature, saw: " + bridge
       );
-      // Only a null base short-circuits; a null partial rebuilds base, as the runtime Mapper#patch
+      // Only a null base short-circuits; a null partial rebuilds base, as the runtime
+      // TwoWayMapper#patch
       // does.
       assertTrue(
         bridge.contains("if (base == null) return null;"),
@@ -5177,7 +5178,8 @@ class BridgeProcessorTest {
       assertNotNull(bridge, () -> "OrderBridge missing; saw " + compilation.generated().keySet());
 
       // A non-null partial nested slot is written WHOLE through the sub-bridge's backward:
-      // Mapper#patch documents whole-value writes for nested components, and the runtime patch
+      // TwoWayMapper#patch documents whole-value writes for nested components, and the runtime
+      // patch
       // table applies every non-null partial value through the row's backward. A recursive
       // sub-patch would deep-merge, and its base == null guard would silently drop the
       // partial's value whenever the base slot is null. __pp_customer is the P5-DBL local that
@@ -5302,7 +5304,7 @@ class BridgeProcessorTest {
           import java.util.List;
           public record Cart(String id, List<String> items) {
             @Bridge
-            public static final Mapper<Cart, CartDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Cart, CartDto> MAPPER = Telescope.mapper(
               Cart.class,
               CartDto.class,
               toOrElse(Cart::items, CartDto::items, null)
@@ -5406,7 +5408,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record User(String id, String secret) {
             @Bridge
-            public static final Mapper<User, UserDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<User, UserDto> MAPPER = Telescope.mapper(
               User.class,
               UserDto.class,
               drop(User::secret)
@@ -5725,7 +5727,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String name) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               to(A::name, B::name, NoopFn.class),
@@ -5806,7 +5808,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, String name, String tag, String qty, demo.Address addr) {
             @Bridge
-            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<Order, OrderDto> MAPPER = Telescope.mapper(
               Order.class,
               OrderDto.class,
               drop(Order::id),
@@ -5925,7 +5927,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id, String ts) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               compute(B::ts, NowSupplier.INSTANCE),
@@ -5982,7 +5984,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id, String ts) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               compute(B::ts, NowSupplier.INSTANCE),
@@ -6039,7 +6041,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String id, demo.Inner inner) {
             @Bridge
-            public static final Mapper<A, B> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<A, B> MAPPER = Telescope.mapper(
               A.class,
               B.class,
               compute(B::inner, NowSupplier.INSTANCE),
@@ -6585,7 +6587,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public class CarrierRD {
             @Bridge
-            public static final Mapper<a.SrcRD, b.DstRD> MAPPER = Telescope.mapper(
+            public static final TwoWayMapper<a.SrcRD, b.DstRD> MAPPER = Telescope.mapper(
               a.SrcRD.class,
               b.DstRD.class,
               drop(a.SrcRD::stripMe),

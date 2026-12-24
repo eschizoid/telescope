@@ -395,9 +395,9 @@ final class FieldRows {
   }
 
   /**
-   * The simple name of the bridge {@code field} declares, read from the pair its {@code Mapper<A,
-   * B>} or {@code ForwardMapper<A, B>} type names, else from the class literals of its initializer,
-   * or null when neither names the pair.
+   * The simple name of the bridge {@code field} declares, read from the pair its {@code
+   * TwoWayMapper<A, B>} or {@code ForwardMapper<A, B>} type names, else from the class literals of
+   * its initializer, or null when neither names the pair.
    */
   String bridgeSimpleName(final VariableElement field) {
     if (field.asType() instanceof DeclaredType declared && declared.getTypeArguments().size() == 2) {
@@ -977,7 +977,7 @@ final class FieldRows {
   private static final Set<String> MAPPER_TYPES = Set.of(
     "io.github.eschizoid.telescope.conversion.ForwardMapper",
     "io.github.eschizoid.telescope.conversion.Updater",
-    "io.github.eschizoid.telescope.conversion.Mapper",
+    "io.github.eschizoid.telescope.conversion.TwoWayMapper",
     "io.github.eschizoid.telescope.MapChain",
     EDIT_MAPPER_FQN
   );
@@ -4535,7 +4535,7 @@ final class FieldRows {
             owner.getSimpleName() +
             "." +
             mapperField.getSimpleName() +
-            ", whose type does not name its pair; declare it as Mapper<Source, Target>"
+            ", whose type does not name its pair; declare it as TwoWayMapper<Source, Target>"
         );
       }
       final var via = (ownerPkg.isEmpty() ? "" : ownerPkg + ".") + viaName;

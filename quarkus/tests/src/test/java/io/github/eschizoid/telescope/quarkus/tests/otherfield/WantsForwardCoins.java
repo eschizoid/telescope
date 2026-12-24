@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests.otherfield;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import jakarta.inject.Singleton;
 
-/** Asks for a forward mapper of the pair the {@code Mapper} field declares. */
+/** Asks for a forward mapper of the pair the {@code TwoWayMapper} field declares. */
 @Singleton
 public class WantsForwardCoins {
 

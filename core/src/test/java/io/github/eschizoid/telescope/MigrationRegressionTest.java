@@ -1152,7 +1152,7 @@ class MigrationRegressionTest {
   }
 
   @Nested
-  @DisplayName("Mapper.forward(null) / backward(null) returns null instead of NPE")
+  @DisplayName("TwoWayMapper.forward(null) / backward(null) returns null instead of NPE")
   class MapperNullSafe {
 
     record SrcRec(String id, String name) {}
@@ -1204,28 +1204,28 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("Mapper.forward(null) returns null (records)")
+    @DisplayName("TwoWayMapper.forward(null) returns null (records)")
     void mapperForwardNullReturnsNullRecords() {
       final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
       assertNull(mapper.forward(null));
     }
 
     @Test
-    @DisplayName("Mapper.backward(null) returns null (records)")
+    @DisplayName("TwoWayMapper.backward(null) returns null (records)")
     void mapperBackwardNullReturnsNullRecords() {
       final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class);
       assertNull(mapper.backward(null));
     }
 
     @Test
-    @DisplayName("Mapper.forward(null) returns null (beans)")
+    @DisplayName("TwoWayMapper.forward(null) returns null (beans)")
     void mapperForwardNullReturnsNullBeans() {
       final var mapper = Telescope.mapper(SrcBean.class, TgtBean.class, writeBeans(WriteStrategy.SETTERS));
       assertNull(mapper.forward(null));
     }
 
     @Test
-    @DisplayName("Mapper.forward(non-null) still threads through hooks")
+    @DisplayName("TwoWayMapper.forward(non-null) still threads through hooks")
     void hooksStillFireOnNonNullInput() {
       final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class).afterForward(t ->
         new TgtRec(t.id() + "-X", t.name())
@@ -1242,7 +1242,7 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("Mapper.forward — preForward returning null propagates as null (no NPE in iso.to)")
+    @DisplayName("TwoWayMapper.forward — preForward returning null propagates as null (no NPE in iso.to)")
     void preForwardReturningNullPropagatesAsNull() {
       // A normalisation hook that maps a sentinel (empty id) to null must not crash the mapper.
       final var mapper = Telescope.mapper(SrcRec.class, TgtRec.class).beforeForward(s -> s.id().isEmpty() ? null : s);
@@ -1250,7 +1250,7 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("Mapper.backward — preBackward returning null propagates as null (no NPE in iso.from)")
+    @DisplayName("TwoWayMapper.backward — preBackward returning null propagates as null (no NPE in iso.from)")
     void preBackwardReturningNullPropagatesAsNull() {
       // Symmetric pin for the backward path: without this, a future revert of the backward guard
       // goes unnoticed because no other test exercises preBackward returning null.
@@ -2682,7 +2682,7 @@ class MigrationRegressionTest {
   }
 
   @Nested
-  @DisplayName("Bidirectional Mapper — a same-typed to(src, tgt) rename with mismatched leaf types fails fast")
+  @DisplayName("Bidirectional TwoWayMapper — a same-typed to(src, tgt) rename with mismatched leaf types fails fast")
   class BidirectionalRenameLeafTypeMismatch {
 
     // Source carries an Integer; the target carries a String under a different name — the adopter's

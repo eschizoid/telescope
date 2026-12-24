@@ -254,7 +254,7 @@ public final class Cents implements BridgeFn<BigDecimal, Long> {
 
 public record OrderEntity(String orderNumber, BigDecimal total, String region, String internalNote) {
   @Bridge
-  static final Mapper<OrderEntity, OrderDto> DTO = mapper(
+  static final TwoWayMapper<OrderEntity, OrderDto> DTO = mapper(
     OrderEntity.class,
     OrderDto.class,
     to(OrderEntity::orderNumber, OrderDto::reference),

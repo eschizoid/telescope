@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -39,7 +39,7 @@ public class SameTypedContainerBenchmark {
   @Param({ "MUTABLE", "UNMODIFIABLE" })
   public String source;
 
-  private Mapper<Object, Object> mapper;
+  private TwoWayMapper<Object, Object> mapper;
   private Function<Object, Object> bridge;
   private Function<Object, Object> share;
   private Function<Object, Object> copy;
@@ -54,7 +54,7 @@ public class SameTypedContainerBenchmark {
         final var values = new ArrayList<Integer>(size);
         for (int i = 0; i < size; i++) values.add(i);
         input = new SameTypedList(mutable ? values : List.copyOf(values));
-        mapper = (Mapper) Telescope.mapper(SameTypedList.class, SameTypedListDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(SameTypedList.class, SameTypedListDto.class);
         bridge = in -> SameTypedListBridge.forward((SameTypedList) in);
         share = in -> new SameTypedListDto(((SameTypedList) in).values());
         copy = in -> new SameTypedListDto(new ArrayList<>(((SameTypedList) in).values()));
@@ -63,7 +63,7 @@ public class SameTypedContainerBenchmark {
         final var values = new LinkedHashSet<Integer>();
         for (int i = 0; i < size; i++) values.add(i);
         input = new SameTypedSet(mutable ? values : Set.copyOf(values));
-        mapper = (Mapper) Telescope.mapper(SameTypedSet.class, SameTypedSetDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(SameTypedSet.class, SameTypedSetDto.class);
         bridge = in -> SameTypedSetBridge.forward((SameTypedSet) in);
         share = in -> new SameTypedSetDto(((SameTypedSet) in).values());
         copy = in -> new SameTypedSetDto(new LinkedHashSet<>(((SameTypedSet) in).values()));
@@ -72,7 +72,7 @@ public class SameTypedContainerBenchmark {
         final var values = new LinkedHashMap<Integer, Integer>();
         for (int i = 0; i < size; i++) values.put(i, i);
         input = new SameTypedMap(mutable ? values : Map.copyOf(values));
-        mapper = (Mapper) Telescope.mapper(SameTypedMap.class, SameTypedMapDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(SameTypedMap.class, SameTypedMapDto.class);
         bridge = in -> SameTypedMapBridge.forward((SameTypedMap) in);
         share = in -> new SameTypedMapDto(((SameTypedMap) in).values());
         copy = in -> new SameTypedMapDto(new LinkedHashMap<>(((SameTypedMap) in).values()));

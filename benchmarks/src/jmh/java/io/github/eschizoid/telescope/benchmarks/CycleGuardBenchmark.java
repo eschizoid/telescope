@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -37,10 +37,10 @@ public class CycleGuardBenchmark {
 
   private CycleEmployee chain;
   private CycleEmployee ring;
-  private Mapper<CycleEmployee, CycleEmployeeDto> mapper;
+  private TwoWayMapper<CycleEmployee, CycleEmployeeDto> mapper;
   private CycleTeam teamChain;
   private CycleTeam teamRing;
-  private Mapper<CycleTeam, CycleTeamDto> teamMapper;
+  private TwoWayMapper<CycleTeam, CycleTeamDto> teamMapper;
 
   @Setup
   public void setup() {

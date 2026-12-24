@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
@@ -61,7 +61,7 @@ class ViaFixedResultTest {
 
   /** The runtime mapper for two classes the row names raw. */
   @SuppressWarnings("unchecked")
-  private static <A, B> Mapper<A, B> mapper(final Class source, final Class target, final MapStep row) {
+  private static <A, B> TwoWayMapper<A, B> mapper(final Class source, final Class target, final MapStep row) {
     return Telescope.mapper(source, target, row);
   }
 
@@ -108,7 +108,7 @@ class ViaFixedResultTest {
   @Test
   @DisplayName("a via mapper returning the class the property is fixed to converts both ways")
   void aFittingViaMapperConverts() {
-    final Mapper<Through<Ch>, FixedDto> mapper = mapper(
+    final TwoWayMapper<Through<Ch>, FixedDto> mapper = mapper(
       Through.class,
       FixedDto.class,
       Mapping.<Through, FixedDto>via(Through::getChild, FixedDto::getChild, Telescope.mapper(Ch.class, ChDto.class))
@@ -120,7 +120,7 @@ class ViaFixedResultTest {
   @Test
   @DisplayName("a transform result of another class than the target's fixed one is refused by name as it is written")
   void aTransformResultIsCheckedAgainstTheFixedClass() {
-    final Mapper<Through<Object>, FixedString> mapper = mapper(
+    final TwoWayMapper<Through<Object>, FixedString> mapper = mapper(
       Through.class,
       FixedString.class,
       Mapping.<Through, FixedString, Object, Object>to(Through::getChild, FixedString::getChild, v -> v, v -> v)

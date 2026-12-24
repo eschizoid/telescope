@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Array;
@@ -57,7 +57,7 @@ final class FieldTwin {
    */
   private static final Pattern FIELD = Pattern.compile(
     "@(?:io\\.github\\.eschizoid\\.telescope\\.annotations\\.)?Bridge\\s+" +
-      "(?:(?:public|private|protected|static|final)\\s+)*(?:[\\w.]+\\.)?(Mapper|ForwardMapper)\\s*<\\s*([\\w.]+)\\s*,\\s*" +
+      "(?:(?:public|private|protected|static|final)\\s+)*(?:[\\w.]+\\.)?(TwoWayMapper|ForwardMapper)\\s*<\\s*([\\w.]+)\\s*,\\s*" +
       "([\\w.]+)\\s*>\\s+(\\w+)\\s*="
   );
 
@@ -222,7 +222,7 @@ final class FieldTwin {
           continue;
         }
         final var mapper = outcomeOf(() -> built.loadClass(pair.carrier()).getField(pair.field()).get(null));
-        if (!(mapper.value() instanceof Mapper<?, ?>) && !(mapper.value() instanceof ForwardMapper<?, ?>)) {
+        if (!(mapper.value() instanceof TwoWayMapper<?, ?>) && !(mapper.value() instanceof ForwardMapper<?, ?>)) {
           throw new AssertionError("the runtime path does not build " + pair + ": " + mapper);
         }
         final var expected = outcomeOf(() ->
@@ -230,19 +230,19 @@ final class FieldTwin {
         );
         final var builtSample = sample(built, pair.source());
         final var actual = outcomeOf(() ->
-          mapper.value() instanceof Mapper<?, ?> m
-            ? ((Mapper<Object, Object>) m).forward(builtSample)
+          mapper.value() instanceof TwoWayMapper<?, ?> m
+            ? ((TwoWayMapper<Object, Object>) m).forward(builtSample)
             : ((ForwardMapper<Object, Object>) mapper.value()).forward(builtSample)
         );
         assertEquals(expected.text(), actual.text(), () -> pair + " forward");
         RUN_BOTH_WAYS.incrementAndGet();
         final var targetSample = sample(generated, pair.target());
-        if (pair.lenient() || targetSample == null || !(mapper.value() instanceof Mapper<?, ?> two)) continue;
+        if (pair.lenient() || targetSample == null || !(mapper.value() instanceof TwoWayMapper<?, ?> two)) continue;
         final var back = outcomeOf(() ->
           bridge.getMethod("backward", targetSample.getClass()).invoke(null, targetSample)
         );
         final var builtTarget = sample(built, pair.target());
-        final var builtBack = outcomeOf(() -> ((Mapper<Object, Object>) two).backward(builtTarget));
+        final var builtBack = outcomeOf(() -> ((TwoWayMapper<Object, Object>) two).backward(builtTarget));
         assertEquals(back.text(), builtBack.text(), () -> pair + " backward");
       }
     }
@@ -525,7 +525,7 @@ final class FieldTwin {
     if (target == null) return null;
     final var targetSimple = target.substring(target.lastIndexOf('.') + 1);
     names.put(root.name() + "To" + targetSimple + "Bridge", root.name() + "Bridge");
-    final var type = lenient ? "ForwardMapper" : "Mapper";
+    final var type = lenient ? "ForwardMapper" : "TwoWayMapper";
     return (
       "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
       "  public static final io.github.eschizoid.telescope.conversion." +

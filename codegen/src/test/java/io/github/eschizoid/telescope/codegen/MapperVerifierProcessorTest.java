@@ -974,11 +974,11 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a) {}
         record Tgt(String a, String b) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -993,11 +993,11 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a, String extra) {}
         record Tgt(String a) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -1017,11 +1017,11 @@ class MapperVerifierProcessorTest {
         package demo;
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String n) {}
         record Tgt(String label, String n) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class, to(Src::n, Tgt::label));
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class, to(Src::n, Tgt::label));
         }
         """
       );
@@ -1042,7 +1042,7 @@ class MapperVerifierProcessorTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.conversion.ForwardMapper;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Num(Integer n) {}
         record NumDto(String label, Long n) {}
         record Outer(String id, Num in) {}
@@ -1050,7 +1050,7 @@ class MapperVerifierProcessorTest {
         class Holder {
           static String show(Integer n) { return "#" + n; }
           static Integer read(String s) { return Integer.valueOf(s.substring(1)); }
-          static final Mapper<Num, NumDto> FLAT =
+          static final TwoWayMapper<Num, NumDto> FLAT =
             Telescope.mapper(Num.class, NumDto.class, to(Num::n, NumDto::label, Holder::show, Holder::read),
               constant(NumDto::n, 5L));
           static final ForwardMapper<Outer, OuterDto> NESTED =
@@ -1071,7 +1071,7 @@ class MapperVerifierProcessorTest {
         package demo;
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Num(Integer n) {}
         record NumDto(String label, Long n) {}
         record Outer(String id, Num in) {}
@@ -1079,7 +1079,7 @@ class MapperVerifierProcessorTest {
         class Holder {
           static String show(Integer n) { return "#" + n; }
           static Integer read(String s) { return Integer.valueOf(s.substring(1)); }
-          static final Mapper<Outer, OuterDto> NESTED =
+          static final TwoWayMapper<Outer, OuterDto> NESTED =
             Telescope.mapper(Outer.class, OuterDto.class, to(Num::n, NumDto::label, Holder::show, Holder::read));
         }
         """
@@ -1102,11 +1102,11 @@ class MapperVerifierProcessorTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.constant;
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String n) {}
         record Tgt(String label, String n, String x) {}
         class Holder {
-          static final Mapper<Src, Tgt> M =
+          static final TwoWayMapper<Src, Tgt> M =
             Telescope.mapper(Src.class, Tgt.class, to(Src::n, Tgt::label), constant(Tgt::x, "k"));
         }
         """
@@ -1129,13 +1129,13 @@ class MapperVerifierProcessorTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.constant;
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String n) {}
         record Tgt(String label, String n) {}
         record Out(String id, String k, Src in) {}
         record OutD(String id, String k, Tgt in) {}
         class Holder {
-          static final Mapper<Out, OutD> M =
+          static final TwoWayMapper<Out, OutD> M =
             Telescope.mapper(Out.class, OutD.class, constant(OutD::k, "c"), to(Src::n, Tgt::label));
         }
         """
@@ -1156,13 +1156,13 @@ class MapperVerifierProcessorTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.constant;
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String n) {}
         record Tgt(String label, String n) {}
         record Out(String id, Src in) {}
         record OutD(String id, Tgt in) {}
         class Holder {
-          static final Mapper<Out, OutD> M = Telescope.mapper(Out.class, OutD.class,
+          static final TwoWayMapper<Out, OutD> M = Telescope.mapper(Out.class, OutD.class,
             constant(Telescope.of(OutD.class).field(OutD::in).field(Tgt::n), "k"), to(Src::n, Tgt::label));
         }
         """
@@ -1177,11 +1177,11 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a, Integer n) {}
         record Tgt(String a, Integer n) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -1195,12 +1195,12 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import io.github.eschizoid.telescope.mapping.Mapping;
         record Src(String email) {}
         record Tgt(String contactEmail) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(
             Src.class, Tgt.class, Mapping.to(Src::email, Tgt::contactEmail));
         }
         """
@@ -1386,12 +1386,12 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import io.github.eschizoid.telescope.mapping.Mapping;
         record Src(Integer count) {}
         record Tgt(Boolean label) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(
             Src.class, Tgt.class, Mapping.to(Src::count, Tgt::label));
         }
         """
@@ -1408,13 +1408,13 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record SrcIn(Integer v) {}
         record TgtIn(Boolean v) {}
         record Src(SrcIn in) {}
         record Tgt(TgtIn in) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -1429,12 +1429,12 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import java.util.List;
         record Src(List<Integer> xs) {}
         record Tgt(List<Boolean> xs) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -1449,12 +1449,12 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import io.github.eschizoid.telescope.mapping.Mapping;
         record Src(Integer count) {}
         record Tgt(String label) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(
             Src.class, Tgt.class,
             Mapping.to(Src::count, Tgt::label, i -> i == null ? null : String.valueOf(i), s -> s == null ? null : Integer.parseInt(s)));
         }
@@ -1475,13 +1475,13 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import io.github.eschizoid.telescope.mapping.Mapping;
         record Src(Integer count, String orphan) {}
         record Tgt(Boolean label) {}
         class Holder {
           static Mapping<Src, Tgt> helperRow() { return null; }
-          static final Mapper<Src, Tgt> M = Telescope.mapper(
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(
             Src.class, Tgt.class, Mapping.to(Src::count, Tgt::label), helperRow());
         }
         """
@@ -1498,12 +1498,12 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a) {}
         record Tgt(String a, String b) {}
         class Holder {
           static final Class<Src> SRC = Src.class;
-          static final Mapper<Src, Tgt> M = Telescope.mapper(SRC, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(SRC, Tgt.class);
         }
         """
       );
@@ -1518,12 +1518,12 @@ class MapperVerifierProcessorTest {
         package demo;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.UncheckedMapping;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a) {}
         record Tgt(String a, String b) {}
         class Holder {
           @UncheckedMapping("intentionally partial in this test")
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -1538,11 +1538,11 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a) {}
         record Tgt(String a, String b) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -1557,11 +1557,11 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a) {}
         record Tgt(String a, String b) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
         """
       );
@@ -1592,11 +1592,11 @@ class MapperVerifierProcessorTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.SETTERS;
         import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Src(String a) {}
         record Tgt(String a) {}
         class Holder {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class, writeBean(Tgt.class, SETTERS));
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class, writeBean(Tgt.class, SETTERS));
         }
         """
       );
@@ -1612,12 +1612,12 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import io.github.eschizoid.telescope.mapping.Mapping;
       record Src(String a) {}
       record Tgt(String a, String extra) {}
       class Holder {
-        static final Mapper<Src, Tgt> M = Telescope.mapper(
+        static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(
           Src.class, Tgt.class, Mapping.when(s -> true, Mapping.constant(Tgt::extra, "x")));
       }
       """
@@ -1652,12 +1652,12 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import java.util.List;
       record Src(List<? extends CharSequence> xs) {}
       record Tgt(List<? extends CharSequence> xs) {}
       class Holder {
-        static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+        static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
       }
       """
     );
@@ -1671,14 +1671,14 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import java.util.SortedSet;
       record Leaf(String v) implements Comparable<Leaf> { public int compareTo(Leaf o) { return v.compareTo(o.v()); } }
       record LeafDto(String v) {}
       record Src(SortedSet<Leaf> xs) {}
       record Tgt(SortedSet<LeafDto> xs) {}
       class Holder {
-        static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+        static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
       }
       """
     );
@@ -1695,12 +1695,12 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import java.util.List;
       record Src(List<? super String> xs) {}
       record Tgt(List<? super Integer> xs) {}
       class Holder {
-        static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+        static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
       }
       """
     );
@@ -1715,13 +1715,13 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import io.github.eschizoid.telescope.mapping.Mapping;
       record Box<T>(String payload) {}
       record BoxDto(String data) {}
       class Holder {
         @SuppressWarnings("rawtypes")
-        static final Mapper<Box, BoxDto> M = Telescope.mapper(
+        static final TwoWayMapper<Box, BoxDto> M = Telescope.mapper(
           Box.class, BoxDto.class, Mapping.<Box, BoxDto, String>to(Box::payload, BoxDto::data));
       }
       """
@@ -1736,12 +1736,12 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       import io.github.eschizoid.telescope.mapping.Mapping;
       record Src(String a, String b) {}
       record Tgt(String x) {}
       class Holder {
-        static final Mapper<Src, Tgt> M = Telescope.mapper(
+        static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(
           Src.class, Tgt.class, Mapping.to(Src::a, Tgt::x), Mapping.to(Src::b, Tgt::x));
       }
       """
@@ -1769,12 +1769,12 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       record Src(String a) {}
       record Tgt(String a, String b) {}
       class Holder {
         static class Inner {
-          static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+          static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
         }
       }
       """
@@ -1800,11 +1800,11 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       record Src(String a) {}
       record Tgt(String a, String b) {}
       class Holder {
-        static final Mapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
+        static final TwoWayMapper<Src, Tgt> M = Telescope.mapper(Src.class, Tgt.class);
       }
       """
     );

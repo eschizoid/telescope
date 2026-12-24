@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * A record whose {@code a} a mapper converts backward from an {@code Integer} into an {@code int},
@@ -17,7 +17,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 public record BenchWrapSrc(int a, Integer b) {
   /** The bridge {@link WrapperResultBenchmark} measures, converting each value by a via row. */
   @Bridge
-  public static final Mapper<BenchWrapSrc, BenchWrapTgt> TGT = mapper(
+  public static final TwoWayMapper<BenchWrapSrc, BenchWrapTgt> TGT = mapper(
     BenchWrapSrc.class,
     BenchWrapTgt.class,
     via(BenchWrapSrc::a, BenchWrapTgt::a, BenchWrapAMap.class),

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -122,7 +122,7 @@ class WriteHintRowTest {
     "wh.HalfF",
     HEADER +
       "public record HalfF(Acct src) {\n" +
-      "  @Bridge static final Mapper<HalfF, HalfFDto> OWN = Telescope.mapper(HalfF.class, HalfFDto.class);\n" +
+      "  @Bridge static final TwoWayMapper<HalfF, HalfFDto> OWN = Telescope.mapper(HalfF.class, HalfFDto.class);\n" +
       "}\n",
     "wh.HalfFDto",
     "package wh; public record HalfFDto(Ledger src) {}",
@@ -177,7 +177,10 @@ class WriteHintRowTest {
     all.add(HEADER + "public final class Plain {\n  public static Object build() { return " + mapper + "; }\n}\n");
     all.add("wh.Fields");
     all.add(
-      HEADER + "public final class Fields {\n  @Bridge public static final Mapper<?, ?> GEN = " + mapper + ";\n}\n"
+      HEADER +
+        "public final class Fields {\n  @Bridge public static final TwoWayMapper<?, ?> GEN = " +
+        mapper +
+        ";\n}\n"
     );
     return all;
   }
@@ -309,7 +312,7 @@ class WriteHintRowTest {
           compilation == generated
             ? loader.loadClass("wh.Fields").getField("GEN").get(null)
             : loader.loadClass("wh.Plain").getMethod("build").invoke(null);
-        final var m = (Mapper<Object, Object>) built;
+        final var m = (TwoWayMapper<Object, Object>) built;
         final var runs = m.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME);
         assertEquals(compilation == generated ? OpticNode.Runs.GENERATED : OpticNode.Runs.RUNTIME, runs, shape);
         final Object converted;
@@ -467,7 +470,7 @@ class WriteHintRowTest {
     final var converted = new ArrayList<String>();
     for (final var compilation : List.of(generated, runtime)) {
       try (final var loader = load(compilation)) {
-        final var m = (Mapper<Object, Object>) (compilation == generated
+        final var m = (TwoWayMapper<Object, Object>) (compilation == generated
           ? loader.loadClass("wh.Fields").getField("GEN").get(null)
           : loader.loadClass("wh.Plain").getMethod("build").invoke(null));
         final var runs = m.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME);

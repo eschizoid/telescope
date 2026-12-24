@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * End-to-end contract tests for {@code Mapper.explain()} — a real mapper built through {@code
+ * End-to-end contract tests for {@code TwoWayMapper.explain()} — a real mapper built through {@code
  * Telescope.mapper(...)} must surface a report whose rows match the field decisions the
  * deep-mapping engine actually made. Pins that same-name fields become {@code Mapped}, renamed
  * fields become {@code Mapped} under the target name, cross-type rows become {@code Transformed},

@@ -6,7 +6,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.constant;
 import static io.github.eschizoid.telescope.mapping.Mapping.toOrElse;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * The source {@link FillRowBenchmark} converts into {@link FillTgt} through a {@code @Bridge} field
@@ -18,7 +18,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  */
 public record FillSrc(String id, String region) {
   @Bridge
-  public static final Mapper<FillSrc, FillTgt> TGT = mapper(
+  public static final TwoWayMapper<FillSrc, FillTgt> TGT = mapper(
     FillSrc.class,
     FillTgt.class,
     toOrElse(FillSrc::region, FillTgt::region, "EMEA"),

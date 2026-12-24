@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -14,9 +14,9 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * {@code Mapper.into(target, source)} against {@code forward(source)} on the same pair. Both walk
- * the same fields; {@code into} additionally reads each produced value back and writes it onto a
- * caller-supplied target, so it should cost a constant multiple of {@code forward} and scale the
+ * {@code TwoWayMapper.into(target, source)} against {@code forward(source)} on the same pair. Both
+ * walk the same fields; {@code into} additionally reads each produced value back and writes it onto
+ * a caller-supplied target, so it should cost a constant multiple of {@code forward} and scale the
  * same way with property count. A ratio that grows with arity means per-property work that belongs
  * at bind time is being redone per call.
  *
@@ -60,10 +60,10 @@ public class IntoBenchmark {
     String f19
   ) {}
 
-  private Mapper<NarrowRec, IntoNarrow> narrow;
+  private TwoWayMapper<NarrowRec, IntoNarrow> narrow;
   private NarrowRec narrowSource;
   private IntoNarrow narrowTarget;
-  private Mapper<WideRec, IntoWide> wide;
+  private TwoWayMapper<WideRec, IntoWide> wide;
   private WideRec wideSource;
   private IntoWide wideTarget;
   private IntoFieldSrc narrowFieldSource;

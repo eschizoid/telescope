@@ -14,8 +14,8 @@
  *       mapping factory), {@link io.github.eschizoid.telescope.Indexed} for indexed traversals, and
  *       the multi-edit primitive {@link io.github.eschizoid.telescope.Edit}.
  *   <li>{@link io.github.eschizoid.telescope.conversion} — {@link
- *       io.github.eschizoid.telescope.conversion.Mapper} (bidirectional graph mapper with {@code
- *       forward} / {@code backward} / {@code patch} / {@code asTelescope} / container-lift
+ *       io.github.eschizoid.telescope.conversion.TwoWayMapper} (bidirectional graph mapper with
+ *       {@code forward} / {@code backward} / {@code patch} / {@code asTelescope} / container-lift
  *       surface).
  *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL that the deep-mapping
  *       factory accepts as varargs: {@link io.github.eschizoid.telescope.mapping.Mapping#to to},
@@ -52,7 +52,7 @@
  * EitherK}, {@code ValidatedK}, {@code CompletableFutureK}), plus the reflection helpers ({@code
  * Records}, {@code Beans}, {@code Reflective}, {@code LambdaIntrospection}, {@code
  * MetadataHolderProbe}, {@code NullDefaults}). Users never type these names — the public API
- * surfaces them as plain method calls on {@code Telescope} and {@code Mapper}.
+ * surfaces them as plain method calls on {@code Telescope} and {@code TwoWayMapper}.
  *
  * <p>Promoting any internal type to public API in a future version is one {@code exports} line
  * away; until then, encapsulation is enforced at the JPMS level.

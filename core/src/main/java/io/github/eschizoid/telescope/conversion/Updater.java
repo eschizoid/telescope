@@ -21,7 +21,7 @@ import java.util.function.Supplier;
  * }</pre>
  *
  * <p>Both return the object they were given, never a copy, and make every refusal before the first
- * write. An updater is no {@code java.util.function.Function}, and no {@link Mapper}, {@link
+ * write. An updater is no {@code java.util.function.Function}, and no {@link TwoWayMapper}, {@link
  * ForwardMapper} or {@link EditMapper}: it makes no new object of its own, and a mapper of {@link
  * Telescope#map(Class)} that names it in an {@code each} makes the new elements.
  *

@@ -13,9 +13,9 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins {@code Mapper.into(target, source)} — the {@code @MappingTarget} equivalent for in-place
- * bean target updates. Common JPA pattern: load entity by ID, mutate with DTO fields, save —
- * preserving the entity's identity so the persistence context's tracking survives.
+ * Pins {@code TwoWayMapper.into(target, source)} — the {@code @MappingTarget} equivalent for
+ * in-place bean target updates. Common JPA pattern: load entity by ID, mutate with DTO fields, save
+ * — preserving the entity's identity so the persistence context's tracking survives.
  */
 class MapperIntoTest {
 

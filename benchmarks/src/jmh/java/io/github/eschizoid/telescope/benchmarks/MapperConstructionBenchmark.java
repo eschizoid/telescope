@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.benchmarks;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -41,17 +41,17 @@ import org.openjdk.jmh.annotations.State;
 public class MapperConstructionBenchmark {
 
   @Benchmark
-  public Mapper<McFlatRec, McFlatBean> constructFlat() {
+  public TwoWayMapper<McFlatRec, McFlatBean> constructFlat() {
     return Telescope.mapper(McFlatRec.class, McFlatBean.class);
   }
 
   @Benchmark
-  public Mapper<McCompanyRec, McCompanyBean> constructDeep() {
+  public TwoWayMapper<McCompanyRec, McCompanyBean> constructDeep() {
     return Telescope.mapper(McCompanyRec.class, McCompanyBean.class);
   }
 
   @Benchmark
-  public Mapper<McCompanyRec, McCompanyBean> constructDeepKeyedBelow() {
+  public TwoWayMapper<McCompanyRec, McCompanyBean> constructDeepKeyedBelow() {
     return Telescope.mapper(McCompanyRec.class, McCompanyBean.class, to(McTeamRec::name, McTeamBean::getName));
   }
 }

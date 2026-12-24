@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.List;
 
 /**
@@ -13,7 +13,7 @@ import java.util.List;
  */
 public record VbSrc(List<VbItem> items) {
   @Bridge
-  public static final Mapper<VbSrc, VbTgt> TGT = mapper(
+  public static final TwoWayMapper<VbSrc, VbTgt> TGT = mapper(
     VbSrc.class,
     VbTgt.class,
     via(VbSrc::items, VbTgt::items, VbItemMap.class)

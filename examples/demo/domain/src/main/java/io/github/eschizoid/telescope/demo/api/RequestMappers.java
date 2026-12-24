@@ -8,7 +8,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * The mappers from the shapes requests arrive in to {@link PlaceOrder}, the one shape the service
@@ -25,7 +25,7 @@ public final class RequestMappers {
    * ItemsV2}; the app's set of labels becomes the service's list of tags without a row.
    */
   @Bridge
-  public static final Mapper<PlaceOrderV2, PlaceOrder> V2 = mapper(
+  public static final TwoWayMapper<PlaceOrderV2, PlaceOrder> V2 = mapper(
     PlaceOrderV2.class,
     PlaceOrder.class,
     to(PlaceOrderV2::buyerEmail, PlaceOrder::customerEmail),

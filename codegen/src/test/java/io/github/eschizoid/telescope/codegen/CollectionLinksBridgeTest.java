@@ -140,7 +140,7 @@ class CollectionLinksBridgeTest {
     PKG +
     ";\npublic class MbHolder {\n" +
     "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-    "  public static final io.github.eschizoid.telescope.conversion.Mapper<MbSrc, MbOrder> MAPPER =\n" +
+    "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<MbSrc, MbOrder> MAPPER =\n" +
     "    io.github.eschizoid.telescope.Telescope.mapper(MbSrc.class, MbOrder.class);\n}\n";
 
   @Test
@@ -275,7 +275,7 @@ class CollectionLinksBridgeTest {
         "package " +
           PKG +
           ";\npublic class PtHolder {\n  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-          "  public static final io.github.eschizoid.telescope.conversion.Mapper<PtOrderDto, PtOrder> MAPPER =\n" +
+          "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<PtOrderDto, PtOrder> MAPPER =\n" +
           "    io.github.eschizoid.telescope.Telescope.mapper(PtOrderDto.class, PtOrder.class);\n}\n"
       )
     );

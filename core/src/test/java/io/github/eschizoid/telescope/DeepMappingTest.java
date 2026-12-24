@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -208,7 +208,7 @@ class DeepMappingTest {
     @Test
     @DisplayName("backward(forward(entity)) equals entity for a 5-level mapping")
     void deepRoundTrip() {
-      final Mapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
+      final TwoWayMapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
         CompanyEntity.class,
         CompanyDto.class,
         to(CompanyEntity::founded, CompanyDto::since),
@@ -292,7 +292,7 @@ class DeepMappingTest {
   }
 
   @Nested
-  @DisplayName("Mapper.patch — sparse overlay using the per-component backward Iso")
+  @DisplayName("TwoWayMapper.patch — sparse overlay using the per-component backward Iso")
   class Patch {
 
     record FlatEntity(String id, String email, String name) {}
@@ -494,7 +494,8 @@ class DeepMappingTest {
     //
     // Today this throws "incompatible source/target shapes" because Via stores the mapper at
     // src/tgt accessor type level. When srcAcc returns List<X> and tgtAcc returns List<Y>, the
-    // user expects to pass a Mapper<X, Y> and have it auto-lift via Iso.liftList. Without this,
+    // user expects to pass a TwoWayMapper<X, Y> and have it auto-lift via Iso.liftList. Without
+    // this,
     // every nested-collection mapping forces the user to either hoist the element-level rows up
     // to the parent or hand-roll list lifting.
 
@@ -513,7 +514,7 @@ class DeepMappingTest {
       // whatever the other side turns out to be. A lift that reads the two views without settling
       // them finds two shapeless views, finds their kinds equal, and reaches a lift no allocator
       // answers for.
-      final Mapper<UserEntity, UserDto> userMapper = Telescope.mapper(
+      final TwoWayMapper<UserEntity, UserDto> userMapper = Telescope.mapper(
         UserEntity.class,
         UserDto.class,
         to(UserEntity::name, UserDto::fullName)
@@ -541,7 +542,7 @@ class DeepMappingTest {
     void viaAutoLiftsThroughList() {
       // Build a UserEntity → UserDto element mapper with a rename that should fire on every list
       // element, not just at the auto-recursive default.
-      final Mapper<UserEntity, UserDto> userMapper = Telescope.mapper(
+      final TwoWayMapper<UserEntity, UserDto> userMapper = Telescope.mapper(
         UserEntity.class,
         UserDto.class,
         to(UserEntity::name, UserDto::fullName)
@@ -575,7 +576,7 @@ class DeepMappingTest {
     void viaWinsOverAuto() {
       // An address mapper that "shouts" — replaces the city. Lets us see whether deep recursion
       // built it or our via override won.
-      final Mapper<AddressEntity, AddressDto> loudAddress = Telescope.mapper(
+      final TwoWayMapper<AddressEntity, AddressDto> loudAddress = Telescope.mapper(
         AddressEntity.class,
         AddressDto.class,
         to(AddressEntity::city, AddressDto::city, String::toUpperCase, String::toLowerCase),

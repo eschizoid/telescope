@@ -193,10 +193,10 @@ class TransformOverloadResolutionTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         public record Src(%s v) {
           @Bridge
-          public static final Mapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class, to(Src::v, Tgt::v, Fn.class));
+          public static final TwoWayMapper<Src, Tgt> MAPPER = Telescope.mapper(Src.class, Tgt.class, to(Src::v, Tgt::v, Fn.class));
         }
         """.formatted(c.srcField())
       ),

@@ -5,7 +5,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.toFormatted;
 import static io.github.eschizoid.telescope.mapping.Mapping.toFormattedNumber;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * The generated mappers {@link FormattedRowBenchmark} declares on fields: one formatting a date and
@@ -22,7 +22,7 @@ public final class FmtMappers {
   public static final String AMOUNT = "$#,##0.00";
 
   @Bridge
-  public static final Mapper<FmtOrder, FmtOrderDto> DTO = mapper(
+  public static final TwoWayMapper<FmtOrder, FmtOrderDto> DTO = mapper(
     FmtOrder.class,
     FmtOrderDto.class,
     toFormatted(FmtOrder::shipDate, FmtOrderDto::shipDate, DATE),
@@ -30,5 +30,5 @@ public final class FmtMappers {
   );
 
   @Bridge
-  public static final Mapper<FmtPlain, FmtOrderDto> PLAIN = mapper(FmtPlain.class, FmtOrderDto.class);
+  public static final TwoWayMapper<FmtPlain, FmtOrderDto> PLAIN = mapper(FmtPlain.class, FmtOrderDto.class);
 }

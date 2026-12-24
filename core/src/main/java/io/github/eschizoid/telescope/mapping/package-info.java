@@ -23,8 +23,8 @@
  *   <li>{@link
  *       io.github.eschizoid.telescope.mapping.Mapping#via(io.github.eschizoid.telescope.Telescope.Accessor,
  *       io.github.eschizoid.telescope.Telescope.Accessor,
- *       io.github.eschizoid.telescope.conversion.Mapper) Mapping.via(srcAcc, tgtAcc, nested)} —
- *       nested mapper for a sub-graph (e.g. {@code Address ↔ AddressDto}). Auto-lifts through
+ *       io.github.eschizoid.telescope.conversion.TwoWayMapper) Mapping.via(srcAcc, tgtAcc, nested)}
+ *       — nested mapper for a sub-graph (e.g. {@code Address ↔ AddressDto}). Auto-lifts through
  *       {@code List} / {@code Set} / {@code Optional} / {@code Map} values when the accessors point
  *       at a container of the nested mapper's element type.
  *   <li>{@link

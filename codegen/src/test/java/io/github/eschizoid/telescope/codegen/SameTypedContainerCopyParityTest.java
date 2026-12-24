@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.lang.invoke.MethodHandles;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -136,7 +136,7 @@ class SameTypedContainerCopyParityTest {
       }
     };
 
-    final Mapper<Object, Object> mapper = Telescope.mapper(cast(src), cast(tgt));
+    final TwoWayMapper<Object, Object> mapper = Telescope.mapper(cast(src), cast(tgt));
     final Path reflective = new Path() {
       @Override
       public Object forward(final Object source) {

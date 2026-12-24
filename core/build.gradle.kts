@@ -117,7 +117,7 @@ tasks.withType<Javadoc>().configureEach {
 
 dependencies {
     // telescope-internal carries the optic lattice + HKT emulation + reflection helpers.
-    // `api` so :core's public types (Telescope, Mapper) can reference internal optic types in their
+    // `api` so :core's public types (Telescope, TwoWayMapper) can reference internal optic types in their
     // bodies without leaking them at module exports — the qualified-export in :internal's
     // module-info confines visibility to :core only.
     api(project(":internal"))
