@@ -44,6 +44,7 @@ import io.github.eschizoid.telescope.mapping.ComputeFromSource;
 import io.github.eschizoid.telescope.mapping.Conditional;
 import io.github.eschizoid.telescope.mapping.Constant;
 import io.github.eschizoid.telescope.mapping.Drop;
+import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.ForwardOnlyTransformTo;
 import io.github.eschizoid.telescope.mapping.FromTelescopeTo;
 import io.github.eschizoid.telescope.mapping.Keep;
@@ -191,6 +192,32 @@ public final class DeepMap {
   }
 
   /**
+   * The {@link Declaration} for a chain started by {@code map(...)} from {@code caller}'s static
+   * initialiser, whose words are of the kinds {@code kinds} and name the accessors {@code
+   * accessors} gives, as {@link #declaration} reads a mapper factory's rows.
+   */
+  static Declaration chainDeclaration(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final List<String> kinds,
+    final Supplier<List<String>> accessors
+  ) {
+    if (caller == null) return Declaration.NONE;
+    final var declared = declared(caller, source, target, kinds, accessors, true);
+    if (declared.provider() == null) return declared;
+    final var bridgeName = declared.provider().getClass().getName().replaceFirst("Provider$", "");
+    return new Declaration(
+      declared.provider(),
+      new OpticNode.Declared(
+        caller.getName(),
+        OpticNode.Runs.GENERATED,
+        "the bridge " + bridgeName + ", generated from its chain"
+      )
+    );
+  }
+
+  /**
    * The {@link Declaration} for a {@code Telescope.merge} call from {@code caller} building {@code
    * target} from {@code steps}, as {@link #declaration} reads it for a mapper of one source: a
    * merge converts from the {@link Sources} bag, and each row is named by the source class and the
@@ -227,7 +254,22 @@ public final class DeepMap {
     final List<String> given,
     final Supplier<List<String>> accessors
   ) {
-    final var provider = BridgeRegistry.declaredBy(caller, source, target).orElse(null);
+    return declared(caller, source, target, given, accessors, false);
+  }
+
+  /**
+   * As {@link #declared(Class, Class, Class, List, Supplier)}, among the bridges generated from
+   * chains where {@code chain}, and among the others where not.
+   */
+  private static Declaration declared(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final List<String> given,
+    final Supplier<List<String>> accessors,
+    final boolean chain
+  ) {
+    final var provider = BridgeRegistry.declaredBy(caller, source, target, chain).orElse(null);
     if (provider == null) {
       if (!UNREAD_ROWS.get(caller).contains(source.getName() + " -> " + target.getName())) return Declaration.NONE;
       return new Declaration(
@@ -804,6 +846,41 @@ public final class DeepMap {
     );
   }
 
+  /**
+   * The forward mapper of a chain's rows: as {@link #resolveForwardMapper(Class, Class, MapStep[],
+   * OpticNode, Class)}, with every pair below the chain's own converted by its names.
+   */
+  static <A, B> ForwardMapper<A, B> resolveChainMapper(
+    final Class<A> source,
+    final Class<B> target,
+    final MapStep[] steps,
+    final OpticNode note,
+    final Class<?> caller
+  ) {
+    final var r = resolution(source, target, steps, true, false, null, null, true);
+    final var mapper = ForwardMapper.create(
+      r.iso::to,
+      source,
+      target,
+      ServiceRows.withNodes(noted(r.trail, note), steps)
+    );
+    if (!ServiceRows.any(steps)) return mapper;
+    final var type = ServiceRows.typeOf("ForwardMapper", source, target);
+    return ForwardMapper.withServiceNeeds(
+      mapper,
+      ServiceNeeds.unbound(
+        () -> ServiceRows.needs(steps),
+        held -> ServiceRows.nameOf(caller, held, type),
+        type,
+        binding ->
+          ForwardMapper.withServiceNeeds(
+            resolveChainMapper(source, target, ServiceRows.bind(steps, binding.services()), note, null),
+            binding.needs()
+          )
+      )
+    );
+  }
+
   // ---------- Resolution (shared by both public entries) ----------
 
   @SuppressWarnings("unchecked")
@@ -847,6 +924,25 @@ public final class DeepMap {
     final boolean edit,
     final Class<?> caller,
     final Map<Class<?>, Object> services
+  ) {
+    return resolution(source, target, steps, lenient, edit, caller, services, false);
+  }
+
+  /**
+   * As {@link #resolution(Class, Class, MapStep[], boolean, boolean, Class, Map)}; where {@code
+   * byName}, as for a chain, every pair below the mapper's own converts by its names, never through
+   * a bridge of its own.
+   */
+  @SuppressWarnings("unchecked")
+  private static <A, B> Resolution<A, B> resolution(
+    final Class<A> source,
+    final Class<B> target,
+    final MapStep[] steps,
+    final boolean lenient,
+    final boolean edit,
+    final Class<?> caller,
+    final Map<Class<?>, Object> services,
+    final boolean byName
   ) {
     // An edit mapper converts forward alone and is strict on both sides; every other factory
     // refuses the rows only an edit mapper takes.
@@ -894,11 +990,13 @@ public final class DeepMap {
       overrideTable,
       caseRows,
       hintMap.keySet(),
-      nullStrategy == NullHint.NullStrategy.DEFAULT
-        ? "the mapper's nullSourceValues(DEFAULT) reaches every pair, and a bridge has no counterpart for it"
-        : defaultStrategy != null
-          ? "the mapper's writeBeans(...) default reaches every pair, and a bridge has no counterpart for it"
-          : null,
+      byName
+        ? "a chain converts every pair below its own by name, never through a mapper it does not name"
+        : nullStrategy == NullHint.NullStrategy.DEFAULT
+          ? "the mapper's nullSourceValues(DEFAULT) reaches every pair, and a bridge has no counterpart for it"
+          : defaultStrategy != null
+            ? "the mapper's writeBeans(...) default reaches every pair, and a bridge has no counterpart for it"
+            : null,
       cyclicPairs
     );
     final var sealedCases = new SealedCases(caseRows);
@@ -1438,6 +1536,7 @@ public final class DeepMap {
       case TypedTransformTo<?, ?, ?, ?> __ -> PairWalk.RowKind.CONVERTING;
       case ForwardOnlyTransformTo<?, ?, ?, ?> __ -> PairWalk.RowKind.CONVERTING;
       case Via<?, ?> __ -> PairWalk.RowKind.CONVERTING;
+      case Each<?, ?> __ -> PairWalk.RowKind.CONVERTING;
       case ViaClass<?, ?> __ -> PairWalk.RowKind.CONVERTING;
       case ViaMethods<?, ?> __ -> PairWalk.RowKind.CONVERTING;
       case Drop<?, ?, ?> __ -> PairWalk.RowKind.DROP;
@@ -2334,6 +2433,7 @@ public final class DeepMap {
           case TypedTransformTo<?, ?, ?, ?> __ -> true;
           case ForwardOnlyTransformTo<?, ?, ?, ?> __ -> true;
           case Via<?, ?> __ -> true;
+          case Each<?, ?> __ -> true;
           case ViaClass<?, ?> __ -> true;
           case ViaMethods<?, ?> __ -> true;
         };
@@ -3408,6 +3508,13 @@ public final class DeepMap {
       refuseResultUnfit(sides, "target", sides.tgtField(), nested.targetClass(), fixedTarget);
       refuseResultUnfit(sides, "source", sides.srcField(), nested.sourceClass(), fixedSource);
     }
+    if (row instanceof Each<?, ?> each) refuseResultUnfit(
+      sides,
+      "target",
+      sides.tgtField(),
+      each.mapper().targetClass(),
+      fixedTarget
+    );
     final var intoTarget = narrower(Beans.writtenClass(targetWriter, sides.target(), sides.tgtField()), fixedTarget);
     final var intoSource = forwardOnly
       ? null
@@ -3824,6 +3931,7 @@ public final class DeepMap {
         yield Iso.of((Function) r.forward(), throwingBackward);
       }
       case Via<?, ?> r -> liftViaIfNeeded(r, srcType, tgtType, sides, null, null);
+      case Each<?, ?> r -> liftEach(r, srcType, tgtType, sides);
       case ViaClass<?, ?> __ -> throw new IllegalStateException(
         "A via row naming a class reaches its field's iso only as the row resolvedRow makes of it"
       );
@@ -3883,9 +3991,61 @@ public final class DeepMap {
     // pull the source/target classes from the same Mapper. Reading the public components inline
     // keeps Iso / Class accessors off Via's public surface.
     final var raw = (Mapper<Object, Object>) row.nested();
-    final var elementIso = Iso.of(raw::forward, raw::backward);
-    final var mapperSrc = raw.sourceClass();
-    final var mapperTgt = raw.targetClass();
+    return liftNested(
+      Iso.of(raw::forward, raw::backward),
+      raw.sourceClass(),
+      raw.targetClass(),
+      srcType,
+      tgtType,
+      sides,
+      methods,
+      backwardTakes
+    );
+  }
+
+  /**
+   * The iso of an {@code each} row: the elements of the target collection are what the row's
+   * forward-only mapper makes of the elements of the source collection of the same name. A chain
+   * never converts backward, so the iso's backward refuses.
+   */
+  @SuppressWarnings("unchecked")
+  private static Iso<?, ?> liftEach(
+    final Each<?, ?> row,
+    final Type srcType,
+    final Type tgtType,
+    final RowSides sides
+  ) {
+    final var mapper = (ForwardMapper<Object, Object>) row.mapper();
+    final Function<Object, Object> backward = value -> {
+      throw new UnsupportedOperationException("each(...) converts forward only");
+    };
+    return liftNested(
+      Iso.of(mapper::forward, backward),
+      mapper.sourceClass(),
+      mapper.targetClass(),
+      srcType,
+      tgtType,
+      sides,
+      null,
+      null
+    );
+  }
+
+  /**
+   * {@code elementIso}, converting {@code mapperSrc} into {@code mapperTgt}, lifted over the
+   * container shape the two property types share, or as it is where they convert the property
+   * itself.
+   */
+  private static Iso<?, ?> liftNested(
+    final Iso<Object, Object> elementIso,
+    final Class<?> mapperSrc,
+    final Class<?> mapperTgt,
+    final Type srcType,
+    final Type tgtType,
+    final RowSides sides,
+    final LambdaIntrospection.Conversion methods,
+    final Class<?> backwardTakes
+  ) {
     final var srcView = PAIRING.containerViewOf(srcType);
     final var tgtView = PAIRING.containerViewOf(tgtType);
     // A Collection-declared field names no shape of its own, so each view is settled against the

@@ -76,7 +76,8 @@ public sealed interface Mapping<A, B>
     Compute,
     ComputeFromSource,
     Conditional,
-    Keep
+    Keep,
+    Each
 {
   /** {@link WriteStrategy#BUILDER}, here so the import that brings the rows brings it. */
   WriteStrategy BUILDER = WriteStrategy.BUILDER;

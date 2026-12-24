@@ -564,4 +564,16 @@ class LambdaIntrospectionTest {
     );
     else assertEquals("Expected a method reference to a record component / bean property accessor", ex.getMessage());
   }
+
+  @Test
+  @DisplayName("a lambda reads as one, and a method reference does not")
+  void isLambdaTellsALambdaFromAReference() {
+    final Accessor<String, Integer> reference = String::length;
+    final Accessor<String, Integer> lambda = text -> text.length();
+    assertTrue(LambdaIntrospection.isLambda(lambda));
+    assertFalse(LambdaIntrospection.isLambda(reference));
+  }
+
+  /** A serializable function, as the rows take one. */
+  interface Accessor<A, B> extends Function<A, B>, Serializable {}
 }

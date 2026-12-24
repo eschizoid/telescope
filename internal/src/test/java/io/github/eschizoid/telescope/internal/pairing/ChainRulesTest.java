@@ -1,0 +1,232 @@
+package io.github.eschizoid.telescope.internal.pairing;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.eschizoid.telescope.internal.Beans;
+import java.lang.reflect.Type;
+import java.util.List;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The rules of a {@code map(...).to(...)} chain, decided over the reflection world: what a chain
+ * refuses, and which case of a sealed target each case of a sealed source becomes.
+ */
+class ChainRulesTest {
+
+  private static final ChainRules<Type> RULES = new ChainRules<>(new ReflectionProps());
+
+  record Line(String sku, int quantity) {}
+
+  record Order(String number, List<Line> lines, Pay pay) {}
+
+  record PickLine(String sku, int quantity) {}
+
+  record Boxed(String sku, String bin) {}
+
+  record PickList(String number, List<PickLine> lines) {}
+
+  record BoxList(String number, List<Boxed> lines) {}
+
+  record Gift(String number, String note) {}
+
+  sealed interface Pay permits Card, Cash {}
+
+  record Card(String last4, String token) implements Pay {}
+
+  record Cash(String currency) implements Pay {}
+
+  sealed interface Shown permits CardShown, CashShown {}
+
+  record CardShown(String last4) implements Shown {}
+
+  record CashShown(String currency) implements Shown {}
+
+  sealed interface Twice permits Masked, Plain {}
+
+  record Masked(String last4) implements Twice {}
+
+  record Plain(String last4) implements Twice {}
+
+  sealed interface Elsewhere permits Iban {}
+
+  record Iban(String iban) implements Elsewhere {}
+
+  record Receipt(String number, Shown pay) {}
+
+  record Ambiguous(String number, Twice pay) {}
+
+  /** A bean whose total is derived from its other state: no member writes it. */
+  public static final class Summary {
+
+    private String number;
+
+    public String getNumber() {
+      return number;
+    }
+
+    public void setNumber(final String number) {
+      this.number = number;
+    }
+
+    public int getTotal() {
+      return number == null ? 0 : number.length();
+    }
+  }
+
+  private static ChainRules.Checked<Type> check(
+    final Class<?> source,
+    final Class<?> target,
+    final List<PairWalk.KeyedRow<Type>> rows
+  ) {
+    return RULES.check("Mappers.X", source, target, rows, (owner, property) ->
+      Beans.noWriteMember((Class<?>) owner, property)
+    );
+  }
+
+  @Test
+  @DisplayName("properties of one name fill a target at every depth, a sealed pair included")
+  void namesakesFill() {
+    assertNull(check(Order.class, PickList.class, List.of()).refusal());
+    final var checked = check(Order.class, Receipt.class, List.of());
+    assertNull(checked.refusal());
+    assertEquals(
+      List.of(
+        new PairWalk.Pair<Type>(Card.class, CardShown.class),
+        new PairWalk.Pair<Type>(Cash.class, CashShown.class)
+      ),
+      checked.casePairs()
+    );
+  }
+
+  @Test
+  @DisplayName("a target property nothing fills at the chain's own pair is refused, offering set")
+  void unfilledAtTop() {
+    assertEquals(
+      "Mappers.X: nothing fills Gift.note from Order\n  Add note to Order, or set(Gift::note).from(...)",
+      check(Order.class, Gift.class, List.of()).refusal()
+    );
+  }
+
+  @Test
+  @DisplayName("a word of the chain filling the target property leaves nothing to refuse")
+  void filledByAWord() {
+    assertNull(
+      check(
+        Order.class,
+        Gift.class,
+        List.of(new PairWalk.KeyedRow<>(Order.class, Gift.class, PairWalk.RowKind.KEEP, null, "note"))
+      ).refusal()
+    );
+  }
+
+  @Test
+  @DisplayName("a target property nothing fills below the chain's own pair is refused, offering no set")
+  void unfilledBelow() {
+    assertEquals(
+      "Mappers.X: nothing fills Boxed.bin from Line\n  Add bin to Line, or remove bin from Boxed",
+      check(Order.class, BoxList.class, List.of()).refusal()
+    );
+  }
+
+  @Test
+  @DisplayName("a getter no member writes is derived, and is not refused")
+  void derivedIsNotRefused() {
+    assertNull(check(Order.class, Summary.class, List.of()).refusal());
+  }
+
+  @Test
+  @DisplayName("an each converting the elements leaves the pair below it to the mapper it names")
+  void eachStandsForThePairBelow() {
+    assertNull(
+      check(
+        Order.class,
+        BoxList.class,
+        List.of(new PairWalk.KeyedRow<>(Order.class, BoxList.class, PairWalk.RowKind.CONVERTING, "lines", "lines"))
+      ).refusal()
+    );
+  }
+
+  @Test
+  @DisplayName("a source case that has every property of two target cases is refused")
+  void ambiguousCase() {
+    assertEquals(
+      "Mappers.X: Card of Pay could become Masked or Plain of Twice, since Card has every property of each\n" +
+        "  Give Plain a property Card lacks, so Card becomes Masked",
+      check(Order.class, Ambiguous.class, List.of()).refusal()
+    );
+  }
+
+  @Test
+  @DisplayName("a source case no target case can take is refused")
+  void unpairedCase() {
+    assertEquals(
+      "Mappers.X: no case of Elsewhere can take Card of Pay, since each has a property Card lacks\n" +
+        "  Give one case of Elsewhere only properties Card has",
+      RULES.casePairs("Mappers.X", Pay.class, Elsewhere.class)
+    );
+  }
+
+  @Test
+  @DisplayName("two words filling one property are refused, naming it once")
+  void filledTwice() {
+    assertNull(RULES.filledTwice("Mappers.X", Gift.class, List.of("number", "note")));
+    assertEquals(
+      "Mappers.X: Gift.note is filled twice\n  Keep one set(Gift::note) or each(Gift::note, ...)",
+      RULES.filledTwice("Mappers.X", Gift.class, List.of("note", "number", "note"))
+    );
+    assertEquals(
+      "Mappers.X: Summary.number is filled twice\n  Keep one set(Summary::getNumber) or each(Summary::getNumber, ...)",
+      RULES.filledTwice("Mappers.X", Summary.class, List.of("number", "number"))
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "an each is refused where the source has no collection of the name, or the mapper converts other elements"
+  )
+  void eachRefusals() {
+    assertNull(RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", Line.class, PickLine.class));
+    assertEquals(
+      "Mappers.X: each fills Gift.note from Order.note, which Order does not have\n  Add note to Order",
+      RULES.eachRefusal("Mappers.X", Order.class, Gift.class, "note", Line.class, PickLine.class)
+    );
+    assertEquals(
+      "Mappers.X: each converts Order.lines, List<Line>, through a mapper that takes PickLine\n" +
+        "  Name a mapper that takes the elements of Order.lines",
+      RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", PickLine.class, PickLine.class)
+    );
+    assertEquals(
+      "Mappers.X: each converts PickList.lines, List<PickLine>, through a mapper that makes Line\n" +
+        "  Name a mapper that makes the elements of PickList.lines",
+      RULES.eachRefusal("Mappers.X", Order.class, PickList.class, "lines", Line.class, Line.class)
+    );
+  }
+
+  @Test
+  @DisplayName("an each's elements are the pair its mapper declares only where both are exactly its classes")
+  void elementsArePair() {
+    assertTrue(RULES.elementsArePair(Order.class, PickList.class, "lines", Line.class, PickLine.class));
+    assertFalse(RULES.elementsArePair(Order.class, PickList.class, "lines", Line.class, Boxed.class));
+    assertFalse(RULES.elementsArePair(Order.class, Gift.class, "number", Line.class, PickLine.class));
+  }
+
+  @Test
+  @DisplayName(
+    "a refusal is put in a chain's words only where its first sentence survives, and never loses its first line"
+  )
+  void chainWordsKeepTheFirstLine() {
+    assertEquals(
+      "M.X: @Bridge source A has no constructor. Add one.",
+      ChainWording.inChainWords("M.X", "@Bridge source A has no constructor. Add one.")
+    );
+    assertEquals(
+      "M.X: component 'a' cannot convert.\n  Fill the property with set(...).from(...) or set(...).using(...), or give" +
+        " both sides one type",
+      ChainWording.inChainWords("M.X", "component 'a' cannot convert. Add a to(src, tgt, f, b) row.")
+    );
+  }
+}

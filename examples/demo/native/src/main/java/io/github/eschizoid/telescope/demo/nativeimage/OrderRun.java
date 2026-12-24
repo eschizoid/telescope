@@ -138,6 +138,7 @@ public final class OrderRun {
     results.add(step("a carrier label is mapped at run time through a builder", OrderRun::carrierLabel));
     results.add(step("a parcel converts through the constant its class-level @Bridge generates", OrderRun::parcelView));
     results.add(step("a pick list is cleaned by navigator paths alone, with no registration", OrderRun::pickList));
+    results.add(step("a shelf tag converts through the mapper generated from its chain", OrderRun::shelfTag));
     results.add(step("a carrier webhook is read as the class its envelope's type argument names", OrderRun::webhook));
     results.add(step("a restocking batch converts at run time through a via row naming a class", OrderRun::restocking));
     results.add(
@@ -465,6 +466,19 @@ public final class OrderRun {
       List.of(new Pick("MUG-01", 2, "BIN-A4"), new Pick("TEE-02", 1, "BIN-C1"))
     );
     expect(expected.equals(cleaned), "pick list: " + cleaned);
+  }
+
+  // A chain reads none of its words on the generated path inside an image, so the chain's class
+  // needs no serialization registration.
+  private static void shelfTag() {
+    final var shelf = new Shelf();
+    shelf.setSku("mug-01");
+    shelf.setCount(12);
+    shelf.setBin("A4");
+    final var tag = WarehouseMappers.TAG.forward(shelf);
+    expect(new ShelfTag("mug-01", 12, "A4").equals(tag), "tag: " + tag);
+    final var runs = WarehouseMappers.TAG.explain().declared().map(OpticNode.Declared::runs).orElse(null);
+    expect(runs == OpticNode.Runs.GENERATED, "runs: " + runs);
   }
 
   // Envelope declares its payload with a type variable, so each row reads it as the class its type

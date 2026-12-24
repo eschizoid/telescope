@@ -53,7 +53,12 @@ final class RuntimePaths {
   private static final Logger LOGGER = System.getLogger(Telescope.class.getName());
 
   /** The types a mapper factory returns, which a starter registers a field of as a bean. */
-  private static final Set<Class<?>> MAPPER_TYPES = Set.of(Mapper.class, ForwardMapper.class, EditMapper.class);
+  private static final Set<Class<?>> MAPPER_TYPES = Set.of(
+    Mapper.class,
+    ForwardMapper.class,
+    MapChain.class,
+    EditMapper.class
+  );
 
   /** A static field of a mapper type for a pair, and whether it carries {@code @Bridge}. */
   record MapperField(String name, Class<?> source, Class<?> target, boolean bridged) {}
@@ -207,6 +212,149 @@ final class RuntimePaths {
         " rows. Add @Bridge to the field, with telescope-codegen on the annotation processor path of the" +
         " module that compiles it."
     );
+    return null;
+  }
+
+  /**
+   * The name of the static field of {@code caller} holding {@code chain}, a mapper declared as a
+   * chain for the pair, or null where none does or the fields cannot be read. Inside a native image
+   * the fields are not read, and the one field the processor recorded for the pair answers.
+   */
+  static String chainField(final Class<?> caller, final Object chain, final Class<?> source, final Class<?> target) {
+    if (caller == null) return null;
+    if (NativeImage.IN_IMAGE) {
+      String found = null;
+      for (final var each : RECORDED.get(caller)) {
+        if (!each.source().equals(source.getName()) || !each.target().equals(target.getName())) continue;
+        if (found != null) return null;
+        found = each.field();
+      }
+      return found;
+    }
+    try {
+      for (final var field : caller.getDeclaredFields()) {
+        if (!Modifier.isStatic(field.getModifiers()) || !MAPPER_TYPES.contains(field.getType())) continue;
+        if (!field.canAccess(null) && !field.trySetAccessible()) continue;
+        if (field.get(null) == chain) return field.getName();
+      }
+    } catch (final IllegalAccessException | SecurityException | LinkageError e) {
+      return null;
+    }
+    return null;
+  }
+
+  /**
+   * Another static field of {@code caller} declaring the pair {@code field} holds a chain for, a
+   * chain or a {@code @Bridge} field, or null; inside a native image, where fields are not read,
+   * null.
+   */
+  static String otherDeclaringField(
+    final Class<?> caller,
+    final String field,
+    final Class<?> source,
+    final Class<?> target
+  ) {
+    if (caller == null || field == null || NativeImage.IN_IMAGE) return null;
+    final var known = FIELDS.get(caller);
+    if (known.isEmpty()) return null;
+    for (final var each : known.get()) {
+      if (each.name().equals(field) || each.source() != source || each.target() != target) continue;
+      if (each.bridged() || holdsChain(caller, each.name())) return each.name();
+    }
+    return null;
+  }
+
+  private static boolean holdsChain(final Class<?> caller, final String name) {
+    try {
+      final var field = caller.getDeclaredField(name);
+      if (!field.canAccess(null) && !field.trySetAccessible()) return false;
+      return field.get(null) instanceof MapChain<?, ?>;
+    } catch (final ReflectiveOperationException | RuntimeException | LinkageError e) {
+      return false;
+    }
+  }
+
+  /**
+   * Says why the chain held by the field {@code field} of {@code caller} runs on the runtime path,
+   * and refuses it when generated code is required, as {@link #onRuntimePath} does for a mapper
+   * factory; {@code declared} is the node the declaration found, when it found a reason already. A
+   * chain no field holds is said nothing of. Returns the node {@code explain()} reports.
+   *
+   * @throws IllegalStateException when {@value BridgeRegistry#REQUIRE_GENERATED} is set and a field
+   *     holds the chain
+   */
+  static OpticNode.Declared onChainRuntimePath(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final OpticNode.Declared declared,
+    final String field
+  ) {
+    if (caller == null || field == null) return declared;
+    final var pair = PairingMessages.className(source) + " → " + PairingMessages.className(target);
+    final var subject = "the mapper field " + caller.getName() + "." + field;
+    final String why;
+    final String fix;
+    final var left = leftReason(caller, field);
+    if (declared != null) {
+      why = declared.why();
+      fix = "";
+    } else if (left != null) {
+      why = "telescope-codegen compiled " + caller.getName() + " and generated no mapper for this chain, since " + left;
+      fix = " The compiler's message on the field says what to write.";
+    } else {
+      Recorded recorded = null;
+      for (final var each : RECORDED.get(caller)) {
+        if (each.source().equals(source.getName()) && each.target().equals(target.getName())) recorded = each;
+      }
+      if (recorded != null) {
+        why =
+          "telescope-codegen generated " +
+          recorded.provider().replaceFirst("Provider$", "") +
+          " from its chain, but ServiceLoader finds no provider for it";
+        fix =
+          " Keep META-INF/services/" +
+          BridgeProvider.class.getName() +
+          " in the jar and in the native image, and in a named module declare " +
+          recorded.provider() +
+          " in its provides directive.";
+      } else {
+        why = "telescope-codegen did not compile " + caller.getName() + ", so no mapper was generated from its chain";
+        fix =
+          " Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there" +
+          " already, a processor ahead of it claimed every annotation and started no further round, so javac never" +
+          " called it: put telescope-codegen before the other processors on the path.";
+      }
+    }
+    refuseIfRequired(subject + " (" + pair + ")", why + "." + fix);
+    warnOnce(caller, source, target, subject, false, pair, why + "." + fix);
+    return declared != null ? declared : new OpticNode.Declared(caller.getName(), OpticNode.Runs.RUNTIME, why);
+  }
+
+  /**
+   * What the processor recorded of a class's chains it read and generated no mapper for, read once
+   * per class.
+   */
+  private static final ClassValue<List<String>> LEFT = new ClassValue<>() {
+    @Override
+    protected List<String> computeValue(final Class<?> type) {
+      final var loader = type.getClassLoader() != null ? type.getClassLoader() : RuntimePaths.class.getClassLoader();
+      final var resource = loader.getResource(BridgeProvider.CHAINS_LEFT_PREFIX + type.getName());
+      if (resource == null) return List.of();
+      try (final var in = resource.openStream()) {
+        return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
+      } catch (final IOException e) {
+        return List.of();
+      }
+    }
+  };
+
+  /**
+   * Why the processor generated no mapper for the chain {@code field} of {@code caller} holds, or
+   * null.
+   */
+  private static String leftReason(final Class<?> caller, final String field) {
+    for (final var line : LEFT.get(caller)) if (line.startsWith(field + " ")) return line.substring(field.length() + 1);
     return null;
   }
 

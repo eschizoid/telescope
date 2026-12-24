@@ -125,6 +125,19 @@ public final class LambdaIntrospection {
     );
   }
 
+  /**
+   * Whether {@code function} is a lambda rather than a method reference: its implementation is a
+   * method the compiler synthesised, which names no member a mapper can read or a generated class
+   * can call.
+   */
+  public static boolean isLambda(final Serializable function) {
+    try {
+      return serializedOf(function).getImplMethodName().startsWith("lambda$");
+    } catch (final ReflectiveOperationException e) {
+      return false;
+    }
+  }
+
   /** The {@code SerializedLambda} a Serializable lambda or method reference writes itself as. */
   private static SerializedLambda serializedOf(final Serializable lambda) throws ReflectiveOperationException {
     final var writeReplace = lambda.getClass().getDeclaredMethod("writeReplace");

@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.conversion;
 
+import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.internal.optics.Getter;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * A forward-only {@code A → B} mapper produced by {@link Telescope#mapperForward(Class, Class,
@@ -54,6 +56,9 @@ public class ForwardMapper<A, B> {
 
   // The services the mapper's rows call, or null where they call none.
   private final ServiceNeeds services;
+  // For a mapper declared as a chain, the mapper of its words, built the first time it is needed;
+  // null for every other mapper.
+  private final Supplier<ForwardMapper<A, B>> chain;
 
   private static boolean traced(final List<OpticNode> trail) {
     for (final var node : trail) if (!(node instanceof OpticNode.Declared)) return true;
@@ -92,6 +97,7 @@ public class ForwardMapper<A, B> {
   ) {
     this.generated = generated;
     this.services = null;
+    this.chain = null;
     this.forward = forward;
     this.sourceClass = sourceClass;
     this.targetClass = targetClass;
@@ -132,6 +138,30 @@ public class ForwardMapper<A, B> {
     this.logger = built.logger;
     this.generated = true;
     this.services = built.services;
+    this.chain = null;
+  }
+
+  /**
+   * <b>Module-internal seam — NOT public API.</b> The mapper a chain declared by {@code
+   * Telescope.map(...)} is: every method answers as {@code built} does, the mapper of the chain's
+   * words, built the first time a conversion, {@link #explain()}, {@link #services()} or {@link
+   * #with} needs it, and refused then.
+   *
+   * @throws IllegalArgumentException for any class but the chain's own
+   */
+  protected ForwardMapper(final Class<A> source, final Class<B> target, final Supplier<ForwardMapper<A, B>> built) {
+    if (getClass() != MapChain.class) throw new IllegalArgumentException(
+      "Only a chain started by Telescope.map(...) is built on first use"
+    );
+    this.forward = a -> built.get().forward(a);
+    this.sourceClass = source;
+    this.targetClass = target;
+    this.explainTrail = List.of();
+    this.traced = false;
+    this.logger = System.getLogger(LOGGER_PREFIX + source.getSimpleName() + "." + target.getSimpleName());
+    this.generated = false;
+    this.services = null;
+    this.chain = built;
   }
 
   /** {@code from}, holding {@code services}. */
@@ -144,6 +174,7 @@ public class ForwardMapper<A, B> {
     this.logger = from.logger;
     this.generated = from.generated;
     this.services = services;
+    this.chain = null;
   }
 
   /**
@@ -159,11 +190,13 @@ public class ForwardMapper<A, B> {
 
   /** The services this mapper's rows call, or null where they call none. */
   final ServiceNeeds serviceNeeds() {
+    if (chain != null) return chain.get().serviceNeeds();
     return services;
   }
 
   /** The classes of service this mapper's rows call, as {@link Mapper#services()} lists them. */
   public final List<Class<?>> services() {
+    if (chain != null) return chain.get().services();
     return services == null ? List.of() : services.classes();
   }
 
@@ -175,6 +208,7 @@ public class ForwardMapper<A, B> {
    */
   @SuppressWarnings("unchecked")
   public final ForwardMapper<A, B> with(final Object... services) {
+    if (chain != null) return chain.get().with(services);
     if (this.services == null) {
       ServiceNeeds.refuseAny(
         "ForwardMapper<" + sourceClass.getSimpleName() + ", " + targetClass.getSimpleName() + ">",
@@ -265,6 +299,7 @@ public class ForwardMapper<A, B> {
    * @return the structure of this mapper's conversion; never null
    */
   public final OpticReport explain() {
+    if (chain != null) return chain.get().explain();
     return new OpticReport(ServiceNeeds.withNested(explainTrail, services));
   }
 
@@ -277,6 +312,7 @@ public class ForwardMapper<A, B> {
    * @return the per-field value trace; never null
    */
   public final Trace trace(final A input) {
+    if (chain != null) return chain.get().trace(input);
     return MappingTraces.of(input, forward(input), explainTrail);
   }
 

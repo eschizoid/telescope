@@ -83,6 +83,65 @@ one included, and with `telescope-jpa` a managed collection is merged by `@Id`: 
 nothing, and a changed one exactly one UPDATE. Only `edits` accepts `keep` and a `via` row naming an edit mapper;
 `mapper` and `mapperForward` refuse both by name.
 
+## A chain: `map(A.class).to(B.class)`
+
+A forward mapper can also be declared as a chain of words, with no annotation:
+
+```java
+interface OrderMappers {
+  ForwardMapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+
+  ForwardMapper<Checkout, Order> ORDER = map(Checkout.class)
+    .to(Order.class)
+    .each(Order::getItems, ITEM)
+    .set(Order::getMargin)
+    .using(Pricing::margin)
+    .set(Order::getPlacedAt)
+    .using(Clock::instant);
+
+  ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+    .to(Receipt.class)
+    .set(Receipt::customerName)
+    .from(Order::getCustomer, Customer::getName)
+    .set(Receipt::total)
+    .from(Order::total);
+
+  ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+}
+```
+
+| Word                              | Fills the target property from                                           |
+| --------------------------------- | ------------------------------------------------------------------------ |
+| (none)                            | the source property of its name, at every depth, with the built-in rules |
+| `set(B::x).from(A::y)`            | one property of the source, or one method of it                          |
+| `set(B::x).from(A::y, Y::z, ...)` | a path of up to five properties; a step that gives null gives null       |
+| `set(B::x).using(Bean::method)`   | a method of a bean, taking the source or nothing, bound as a service is  |
+| `each(B::xs, MAPPER)`             | each element of the source collection of its name, through `MAPPER`      |
+| `set(B::x).from(A::y, MAPPER)`    | what `MAPPER` makes of one property of the source                        |
+
+A chain fills every property of what it builds. A target property nothing fills, at any depth, is refused; a source
+property nothing reads is fine. Two sealed interfaces convert case by case: a case of the source becomes the one case of
+the target whose properties are all among its own. With the processor the refusal is a compile error on the field;
+without it the chain runs on the runtime path and is refused, in the same words, the first time it is used:
+
+```
+OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
+  Add giftNote to Order, or set(Receipt::giftNote).from(...)
+```
+
+A chain never converts through a mapper it does not name: a pair below its own converts by its names, on both paths,
+whatever other mappers exist. Where the processor sees another chain of such a pair, it refuses the chain and shows the
+word that names it, `each(T::many, INNER)` for a collection or `set(T::single).from(Src::single, INNER)` for one value.
+A `@Bridge` field or class never takes part: a chain's generated classes are its own, and a `@Bridge` mapper converts
+the same way with or without a chain beside it. A chain reads its source and never builds one, so a class with no
+constructor the mapper can call, or an abstract class, can be the source, at its own pair and every pair below it; an
+interface cannot yet. A null written into a primitive property gives the primitive's default, `0` or `false`, on both
+paths, as a `@Bridge` field does.
+
+Two words filling one property, an `each` naming a mapper of other elements, and a lambda given to `from` or `using` are
+refused the same way; write each step as a method reference. A chain's generated mapper converts forward only. A chain
+held in a nested class, or mapping one, is checked by the processor and runs on the runtime path.
+
 ## Rows that call a service
 
 `service(Catalog::price)` marks a function as a call on a service bean: `catalog.price(line)`, with `catalog` the

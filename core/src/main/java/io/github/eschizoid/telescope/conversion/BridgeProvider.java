@@ -29,6 +29,12 @@ public interface BridgeProvider {
   String UNREAD_ROWS_PREFIX = "META-INF/telescope/unread-bridge-fields/";
 
   /**
+   * Where the processor records, per class by its binary name, each chain it read and generated no
+   * mapper for, as the field's name and why, which the runtime path's warning names.
+   */
+  String CHAINS_LEFT_PREFIX = "META-INF/telescope/chains-left/";
+
+  /**
    * The resource path, followed by a class's binary name, under which the processor lists the
    * {@code @Bridge} fields of the class it generated a bridge for, one {@code FIELD source ->
    * target provider} line each, with the binary names of the pair and of the provider.
@@ -77,6 +83,15 @@ public interface BridgeProvider {
    */
   default String fieldName() {
     return null;
+  }
+
+  /**
+   * Whether the bridge was generated from a {@code map(...).to(...)} chain. A chain's bridge is
+   * found only by the chain it was generated from, never as the bridge of its pair for any other
+   * mapper.
+   */
+  default boolean chain() {
+    return false;
   }
 
   /**

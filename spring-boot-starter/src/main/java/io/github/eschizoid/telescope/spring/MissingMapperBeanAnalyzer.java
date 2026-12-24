@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.spring;
 
+import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
@@ -39,7 +40,12 @@ public final class MissingMapperBeanAnalyzer
   implements Ordered
 {
 
-  private static final Set<Class<?>> MAPPER_TYPES = Set.of(Mapper.class, ForwardMapper.class, EditMapper.class);
+  private static final Set<Class<?>> MAPPER_TYPES = Set.of(
+    Mapper.class,
+    ForwardMapper.class,
+    MapChain.class,
+    EditMapper.class
+  );
 
   private final BeanFactory beanFactory;
 
