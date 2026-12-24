@@ -269,7 +269,7 @@ class ChainWordsTest {
 
   @Test
   @DisplayName(
-    "map keys, enums, an each of other elements and two mappers of one class are refused in a mapper's words"
+    "map keys, enums and an each of other elements are refused in a mapper's words, and two mappers of one pair are not"
   )
   void otherRefusals() throws IOException {
     refusal(X, "enum E1 { X }\nenum E2 { X }\nrecord A(Map<E1, String> m) {}\nrecord B(Map<E2, String> m) {}");
@@ -283,8 +283,7 @@ class ChainWordsTest {
       X + "\nForwardMapper<A, B> Y = map(A.class).to(B.class);",
       "record A(String c) {}\nrecord B(String c) {}"
     );
-    assertFalse(twice.compiled().isEmpty());
-    for (final var message : twice.compiled()) assertFalse(OLDER_WORDS.matcher(message).find(), message);
+    assertTrue(twice.compiled().isEmpty(), () -> String.join("\n", twice.compiled()));
   }
 
   @Test
