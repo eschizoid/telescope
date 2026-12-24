@@ -5,7 +5,7 @@ database or a profile kept in a map, and a request says how to change it, write 
 `apply(Sent.class).to(Held.class)`. What it gives is an `Updater`, with two operations:
 
 ```java
-PROFILE_CHANGES.update(profile, changes);   // writes only what was sent; nothing is removed
+PROFILE_CHANGES.update(profile, changes);   // writes what was sent and keeps what was not; a list of values is sent whole
 PROFILE_CHANGES.replace(profile, changes);  // writes everything; what was not sent becomes null or is removed
 ```
 
@@ -64,24 +64,30 @@ and the sound stay as they were, since none of them was sent.
 | `.orElse(...)`                  | only after a `from` whose first step gave a value                         |
 | a nested object                 | updated in the one held, or built whole where none is held                |
 | `each(H::xs, ITEM)`             | matched elements updated, new ones added, held ones not sent kept         |
-| a list or map of values         | its contents replaced where the one sent holds something                  |
+| a map                           | by key: an entry sent with a value written, one not sent kept             |
+| a map of objects                | by key: the object held under a key sent updated, a new one built         |
+| a list or set of values         | its contents replaced where the one sent holds something                  |
 
 A `using` and a `to(value)` read no value of what was sent, so `update` cannot tell whether they were meant to change,
 and leaves their property alone; `replace` and a new element write them. A change that sends a new SKU for line 2 leaves
 line 2's price as it was. In an updater with no `matching`, which never builds a new element, they would run on
 `replace` alone, so they are refused there: set the property in your service after `update`, and `protect` it. On an
 updater with `matching`, a `using` row runs only for new lines, and for every line on `replace`. A nested object follows
-the same rules at its own depth, a type that contains itself at every depth. An empty list changes nothing.
+the same rules at its own depth, a type that contains itself at every depth. A map sent is merged by key, so flags
+`{beta=on, dark=off}` sent `{dark=on}` hold `{beta=on, dark=on}`, a key sent with null changes nothing, and
+`{"home": {"city": "Oslo"}}` keeps the street of the home held. A list or set of values has no key to say which held
+value a sent one means, so one sent with something in it is the list: `update` keeps it only where none is sent. An
+empty list or map changes nothing.
 
 A class a change sends holds no primitive: an `int` would send 0 whenever the client leaves it out, so it is refused,
 saying to make it an `Integer`. The key `matching` names may stay primitive, and a primitive key of 0 names no line, on
 either side, as a persistence provider reads one not yet saved. A number sent is written into a property of its own
 type, or widened as a `map(...).to(...)` mapper widens it: an `Integer` sent writes a `long` held.
 
-`replace` writes everything: a null writes null, a null list empties the one held, the list sent is the list, and a held
-element not sent is removed. A null for a primitive of the held object, as `"sound": null`, is refused, since an `int`
-or a `boolean` cannot hold it, whether the client sent it, a step gave it or a bean did. Protected properties stay on
-both.
+`replace` writes everything: a null writes null, a null list empties the one held, the list sent is the list, the map
+sent is the map, and a held element not sent is removed. A null for a primitive of the held object, as `"sound": null`,
+is refused, since an `int` or a `boolean` cannot hold it, whether the client sent it, a step gave it or a bean did.
+Protected properties stay on both.
 
 ## A shop
 

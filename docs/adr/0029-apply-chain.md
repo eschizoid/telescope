@@ -36,10 +36,13 @@ chain of plain words. Changing an object the caller already holds had no such wo
    boxed or not, or widened as `map(...).to(...)` widens it, and into nothing else. A nested object sent is updated in
    the one held, or built whole where none is held. In a collection an `each` names, a matched element is updated, an
    element with no key is added, built whole, a held element not sent stays, and an empty or null collection changes
-   nothing. A collection of values sent with something in it replaces the held one's contents.
+   nothing. A map sent merges by key: an entry sent with a value is written and one not sent stays, a null value
+   changing nothing; in a map of objects, the object held under a key sent is changed property by property and one under
+   a new key built whole. A list or set of values, which has no key, sent with something in it replaces the held one's
+   contents.
 5. **What `replace` writes.** Everything, a null included: the collection sent is the collection, a null one empties the
    held one, a held element not sent is removed, and a null for a primitive is refused, whether it was sent, a step gave
-   it or a bean did. Protected properties stay.
+   it or a bean did. The map sent is the map. Protected properties stay.
 6. **The whole change first, then the writes.** Each operation works the change out at every depth before it writes
    anything: it reads what was sent, asks every bean, runs every step, builds every new element and makes every refusal,
    gathering the writes in `Writes`, and only then makes them. The new contents of a held collection or map are put

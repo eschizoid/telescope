@@ -515,8 +515,14 @@ class ApplyShapesTest {
         held.setAttrs(attrs);
         final var sentAttrs = new HashMap<String, String>();
         sentAttrs.put("k", null);
-        final var tags = run(held, new OrderEdit(null, null, sentAttrs, null));
-        return tags;
+        // An update sending null under a key changes nothing; a replace writes the null.
+        final var updated = run(held, new OrderEdit(null, null, sentAttrs, null));
+        try {
+          KindsMappers.ORDER.replace(held, new OrderEdit(null, null, sentAttrs, null));
+          return updated + " / " + held;
+        } catch (RuntimeException e) {
+          return updated + " / " + e.getClass().getSimpleName() + ": " + e.getMessage() + " | " + held;
+        }
       }
     }
 
@@ -534,8 +540,8 @@ class ApplyShapesTest {
     assertEquals("LinkedHashSet[Lnull] TreeSet[a, b] LinkedHashMap{k=v} ArrayList[n]", both("Kinds", "noneHeld"));
     assertEquals("LinkedHashSet[L1, Lnull] TreeSet[b, a] LinkedHashMap{k=w} ArrayList[n]", both("Kinds", "fixedHeld"));
     assertEquals(
-      "RefusedValueException: attrs: Order.attrs is a ConcurrentHashMap, which cannot hold what was sent; nothing was" +
-        " written | null TreeSet[a] ConcurrentHashMap{k=v} null",
+      "null TreeSet[a] ConcurrentHashMap{k=v} null / RefusedValueException: attrs: Order.attrs is a ConcurrentHashMap," +
+        " which cannot hold what was sent; nothing was written | null TreeSet[a] ConcurrentHashMap{k=v} null",
       both("Kinds", "refusing")
     );
   }

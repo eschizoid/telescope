@@ -528,6 +528,15 @@ final class Applying implements ApplyCode<Object, Object> {
               path,
               sentPath + "." + values.sent()
             );
+            case ApplyRules.Entries<Type> entries -> entries(
+              plan.name(),
+              sent,
+              held,
+              entries,
+              pairNode(entries.pair(), rules, path, sentPath + "." + entries.sent()),
+              path,
+              sentPath + "." + entries.sent()
+            );
             case ApplyRules.Refer<Type> refer -> refer(sent, held, refer, services, sentPath + "." + refer.sent());
             case ApplyRules.Worded<Type> worded -> worded(
               plan.name(),
@@ -707,6 +716,63 @@ final class Applying implements ApplyCode<Object, Object> {
       @Override
       public void build(final Object made, final Object s, final Writes writes) {
         Changes.valuesBuilt(made, holds, write, read.apply(s), declared, name, path, setter, field);
+      }
+    };
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Op entries(
+    final String name,
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Entries<Type> entries,
+    final Node node,
+    final String path,
+    final String sentPath
+  ) {
+    final var read = reader(sent, entries.sent());
+    final var holds = (Function<Object, Map<Object, Object>>) (Function<?, ?>) Beans.capturedReader(
+      held,
+      entries.property()
+    );
+    final var write = Beans.capturedWriter(held, entries.property());
+    final var declared = (Class<?>) PROPS.erasure(entries.type());
+    final var setter = setterOf(entries.property());
+    final var field = field(sentPath);
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        Changes.entries(
+          h,
+          holds,
+          write,
+          (Map<Object, Object>) read.apply(s),
+          update,
+          declared,
+          (at, value, into) -> node.prepare(at, value, update, into),
+          value -> node.build(value, writes),
+          name,
+          path,
+          setter,
+          field,
+          writes
+        );
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        Changes.entriesBuilt(
+          made,
+          holds,
+          write,
+          (Map<Object, Object>) read.apply(s),
+          declared,
+          value -> node.build(value, writes),
+          name,
+          path,
+          setter,
+          field
+        );
       }
     };
   }

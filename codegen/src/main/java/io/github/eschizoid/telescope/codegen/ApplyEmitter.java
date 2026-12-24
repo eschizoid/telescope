@@ -714,10 +714,17 @@ final class ApplyEmitter {
 
     /** The method name of the nested pair {@code step} reaches, numbered the first time. */
     private String nestedSuffix(final ApplyRules.Nested<TypeMirror> step) {
+      return pairNumber(step.pair());
+    }
+
+    /**
+     * The method name of nested pair {@code pair}, numbered the first time a property reaches it.
+     */
+    private String pairNumber(final String pair) {
       // A pair's refusals name its own classes; the property reaching it prefixes a refused field.
-      final var plan = analysis.plan().pairs().get(step.pair());
+      final var plan = analysis.plan().pairs().get(pair);
       return pairs.number(
-        step.pair(),
+        pair,
         asElement(plan.held()).getSimpleName().toString(),
         asElement(plan.sent()).getSimpleName().toString()
       );
@@ -781,6 +788,30 @@ final class ApplyEmitter {
             escape(sentField(values.sent())) +
             "\");"
         );
+        case ApplyRules.Entries<TypeMirror> entries -> {
+          final var number = pairNumber(entries.pair());
+          final var value = fresh();
+          out.line(
+            "    Changes.entriesBuilt(made, " +
+              accessors(property) +
+              ", " +
+              read(sent, "sent", entries.sent()) +
+              ", " +
+              declared(entries.type()) +
+              ", " +
+              value +
+              " -> build" +
+              number +
+              "(" +
+              value +
+              args(analysis.services()) +
+              ", writes), " +
+              messages(property) +
+              ", \"" +
+              escape(sentField(entries.sent())) +
+              "\");"
+          );
+        }
         case ApplyRules.Refer<TypeMirror> refer -> {
           final var value = fresh();
           out.line("    final var " + value + " = " + sentRead(refer.sent()) + ";");
@@ -994,6 +1025,52 @@ final class ApplyEmitter {
             escape(sentField(values.sent())) +
             "\", writes);"
         );
+        case ApplyRules.Entries<TypeMirror> entries -> {
+          final var number = pairNumber(entries.pair());
+          final var at = fresh();
+          final var value = fresh();
+          final var into = fresh();
+          final var made = fresh();
+          final var args = args(analysis.services());
+          out.line(
+            "    Changes.entries(held, " +
+              accessors(property) +
+              ", " +
+              read(sent, "sent", entries.sent()) +
+              ", " +
+              update +
+              ", " +
+              declared(entries.type()) +
+              ", (" +
+              at +
+              ", " +
+              value +
+              ", " +
+              into +
+              ") -> prepare" +
+              (update ? "Update" : "Replace") +
+              number +
+              "(" +
+              at +
+              ", " +
+              value +
+              args +
+              ", " +
+              into +
+              "), " +
+              made +
+              " -> build" +
+              number +
+              "(" +
+              made +
+              args +
+              ", writes), " +
+              messages(property) +
+              ", \"" +
+              escape(sentField(entries.sent())) +
+              "\", writes);"
+          );
+        }
         case ApplyRules.Refer<TypeMirror> refer -> {
           final var reference = links().reference(held, refer.property());
           final var resolver = serviceVariable(reference.resolver());

@@ -163,7 +163,7 @@ class ApplyEntitiesTest {
         session ->
           crate -> {
             final var slots = crate.getSlots();
-            path.getValue().update(crate, new CrateChanges(List.of(new SlotEdit(ids[2], 9))));
+            path.getValue().update(crate, new CrateChanges(List.of(new SlotEdit(ids[2], 9)), null));
             assertSame(slots, crate.getSlots(), path.getKey() + ": the managed set keeps its identity");
             return null;
           }
@@ -180,6 +180,31 @@ class ApplyEntitiesTest {
       assertEquals(2L, statements, path.getKey() + ": the slot's UPDATE and the crate's version");
       assertEquals(0L, inserted, path.getKey() + ": no insert");
       assertEquals(0L, deleted, path.getKey() + ": no delete");
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "an update of a managed map of labels writes the one label sent, keeps the other, and moves the crate's version"
+  )
+  void mapMerges() {
+    for (final var path : Map.of("generated", OrderMappers.CRATE, "runtime", Runtime.CRATE).entrySet()) {
+      final var ids = store.seedCrate();
+      store.withCrate(
+        ids[0],
+        session ->
+          crate -> {
+            final var labels = crate.getLabels();
+            path.getValue().update(crate, new CrateChanges(null, Map.of("dark", "on")));
+            assertSame(labels, crate.getLabels(), path.getKey() + ": the managed map keeps its identity");
+            return null;
+          }
+      );
+      final var statements = store.statistics().getPrepareStatementCount();
+      final var stored = store.storedCrate(ids[0]);
+      assertEquals(Map.of("beta", "on", "dark", "on"), stored.getLabels(), path.getKey());
+      assertEquals(1L, stored.getVersion(), path.getKey());
+      assertEquals(2L, statements, path.getKey() + ": the label's UPDATE and the crate's version");
     }
   }
 
