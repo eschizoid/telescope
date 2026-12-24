@@ -229,6 +229,8 @@ public interface BridgeFn<A, B> {
    *
    * @return the conversion, or null
    */
+  default void withFunctions(final java.util.List<Object> functions) {}
+
   default ContainerCopy.Elements targetWrite() {
     return null;
   }

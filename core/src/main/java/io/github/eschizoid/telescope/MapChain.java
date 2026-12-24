@@ -98,6 +98,15 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   public interface Read<A, X> extends Accessor<A, X>, Mapping.FromSource<A, X> {}
 
   /**
+   * A step of {@code from} written as a lambda, whose value Java checks against the property, type
+   * arguments included: the generated mapper calls the function the chain holds.
+   *
+   * @param <A> what it takes
+   * @param <X> what it gives
+   */
+  public interface Computed<A, X> extends Read<A, X> {}
+
+  /**
    * What {@code orElse} calls for the value of a property whose word gave null, as {@code
    * Notes::blank}: a method taking nothing.
    *
@@ -174,6 +183,18 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @return the chain, which takes an {@code orElse} next
      */
     public <M> Sourced<A, B, X> from(final Accessor<A, M> first, final Accessor<? super M, ?> second) {
+      return path(first, second);
+    }
+
+    /** Fills the property with what {@code function} makes of the source. */
+    public Sourced<A, B, X> from(final Computed<A, ? extends X> function) {
+      return chain.sourced(
+        new ChainWord.FromSource(target, List.of(Objects.requireNonNull(function, "function")), null)
+      );
+    }
+
+    /** Fills the property with what {@code second} makes of what {@code first} reads. */
+    public <M> Sourced<A, B, X> from(final Accessor<A, M> first, final Computed<? super M, ? extends X> second) {
       return path(first, second);
     }
 
@@ -574,6 +595,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       generatedMiss = declaration.node();
       return null;
     }
+    // Every step of every from, in order; the generated class keeps those it calls as functions,
+    // which the processor knows by place, so nothing here decodes a step.
+    final var steps = new ArrayList<Object>();
+    for (final var word : words) if (word instanceof ChainWord.FromSource from) steps.addAll(from.steps());
+    Telescope.bridgeFnOf(declaration.provider().bridge()).withFunctions(steps);
     return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0]);
   }
 
@@ -1003,6 +1029,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     };
     for (final var function : functions) {
       if (!LambdaIntrospection.isLambda(function)) continue;
+      if (word instanceof ChainWord.FromSource) continue;
       final var using = word instanceof ChainWord.Using;
       final var shown = using ? "Bean::method" : source.getSimpleName() + "::getX, X::getY";
       throw new IllegalStateException(

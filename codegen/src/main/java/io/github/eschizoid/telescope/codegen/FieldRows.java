@@ -30,6 +30,7 @@ import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -1800,6 +1801,54 @@ final class FieldRows {
     /** The static methods the generated mapper of a chain declares for its words. */
     private final List<String> chainMethods = new ArrayList<>();
 
+    /** Whether javac could not attribute {@code type}, or any type argument of it. */
+    private static boolean erroneous(final TypeMirror type) {
+      if (
+        type.getKind() != TypeKind.DECLARED &&
+        type.getKind() != TypeKind.TYPEVAR &&
+        !type.getKind().isPrimitive() &&
+        type.getKind() != TypeKind.ARRAY &&
+        type.getKind() != TypeKind.WILDCARD
+      ) return true;
+      return type instanceof DeclaredType declared && declared.getTypeArguments().stream().anyMatch(Rows::erroneous);
+    }
+
+    /**
+     * The type of each function a lambda step of the chain is, in the order the chain holds them.
+     */
+    private final List<String> functions = new ArrayList<>();
+
+    /** The place among all the steps of the chain's from words of each function above. */
+    private final List<Integer> functionPlaces = new ArrayList<>();
+
+    /** How many steps the from words read so far hold, as the chain counts them. */
+    private int fromSteps;
+
+    /** The place of each lambda step among all the steps of the chain's from words. */
+    private final Map<Tree, Integer> stepPlaces = new HashMap<>();
+
+    /** The chain's methods, and the functions its lambda steps are with the method taking them. */
+    private List<String> withFunctions(final List<String> methods) {
+      if (functions.isEmpty()) return methods;
+      final var all = new ArrayList<>(methods);
+      final var taking = new StringBuilder(
+        "  @SuppressWarnings(\"unchecked\")\n  static void __functions(final java.util.List<Object> functions) {\n"
+      );
+      for (var i = 0; i < functions.size(); i++) {
+        all.add("  private static " + functions.get(i) + " __fn" + i + ";\n");
+        taking
+          .append("    __fn")
+          .append(i)
+          .append(" = (")
+          .append(functions.get(i))
+          .append(") functions.get(")
+          .append(functionPlaces.get(i))
+          .append(");\n");
+      }
+      all.add(taking.append("  }\n").toString());
+      return List.copyOf(all);
+    }
+
     /**
      * The orElse helper of each {@code from(step, MAPPER)} word, by the target property it fills.
      */
@@ -1869,16 +1918,29 @@ final class FieldRows {
     Refused chainFrom(final MethodInvocationTree word, final ExpressionTree tgtArg, final MethodInvocationTree orElse) {
       order++;
       final List<? extends ExpressionTree> args = word.getArguments();
-      for (final var arg : args) {
-        if (arg instanceof LambdaExpressionTree lambda) return lambdaGiven("from", tgtArg, lambda);
-      }
       final var tgtMethod = methodName(tgtArg);
+      if (args.stream().anyMatch(LambdaExpressionTree.class::isInstance)) {
+        // Java checked what a lambda gives against the property; the generated mapper calls the
+        // function the chain holds, which the chain hands it when it is built.
+        final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
+        if (helper instanceof Refused refused) return refused;
+        for (var i = 0; i < args.size(); i++) stepPlaces.put(args.get(i), fromSteps + i);
+        fromSteps += args.size();
+        final var steps = new ArrayList<String>(args.size());
+        for (final var arg : args) steps.add(methodName(arg));
+        final var refused = stepsCalled(word, tgtArg, args, (String) helper, null);
+        if (refused != null) return refused;
+        recordChainWord("From", String.join(".", steps) + ">" + tgtMethod + (orElse == null ? "" : "?"));
+        chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, tgtMethod));
+        return null;
+      }
       if (args.size() == 2 && !(args.get(1) instanceof MemberReferenceTree)) {
         return chainThrough(word, tgtArg, args.get(0), args.get(1), orElse);
       }
       if (args.size() == 1 && !(args.getFirst() instanceof MemberReferenceTree)) {
         return chainWhole(word, tgtArg, args.getFirst(), orElse);
       }
+      fromSteps += args.size();
       final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
       if (helper instanceof Refused refused) return refused;
       final var conversion = fromConversion(tgtArg, args);
@@ -2262,6 +2324,16 @@ final class FieldRows {
      * it cannot reach are refused by name.
      */
     private Object chainStep(final ExpressionTree arg, final String value, final String written) {
+      if (arg instanceof LambdaExpressionTree lambda) {
+        final var type = trees.getTypeMirror(TreePath.getPath(unit, lambda));
+        if (type == null || erroneous(type)) {
+          return Refused.javacReports(arg);
+        }
+        final var function = "__fn" + functions.size();
+        functions.add(typeText(type));
+        functionPlaces.add(stepPlaces.get(lambda));
+        return function + ".apply(" + value + ")";
+      }
       if (!(arg instanceof MemberReferenceTree reference)) return Refused.javacReports(arg);
       if (!(trees.getElement(TreePath.getPath(unit, arg)) instanceof ExecutableElement method)) {
         return Refused.javacReports(arg);
@@ -2975,7 +3047,7 @@ final class FieldRows {
         chain == null ? null : List.copyOf(chain),
         constants,
         nestedThrough,
-        givens.isEmpty() ? List.copyOf(chainMethods) : withGivens(),
+        withFunctions(givens.isEmpty() ? List.copyOf(chainMethods) : withGivens()),
         Map.copyOf(throughDefaults),
         Map.copyOf(ownLanes)
       );

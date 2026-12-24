@@ -2007,6 +2007,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private record ChainExtras(List<String> methods, Map<String, String> throughDefaults) {}
 
+  /** Whether the class being written takes the functions of its chain's lambda steps. */
+  private static boolean takesFunctions;
+
   /** The extras of each chain whose words need any, by its pair. */
   private final Map<TypePair, ChainExtras> chainExtras = new HashMap<>();
 
@@ -4128,6 +4131,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       writtenTargets.computeIfAbsent(path.row().properties().getFirst(), unused -> new ArrayList<>()).add(path);
     }
     final var extras = chainExtras.get(thisPair);
+    takesFunctions =
+      extras != null &&
+      extras
+        .methods()
+        .stream()
+        .anyMatch(m -> m.contains(" __functions("));
     final var throughDefaults = extras == null ? Map.<String, String>of() : extras.throughDefaults();
     final Function<String, String> readForward = targetName -> {
       final var paths = writtenTargets.get(targetName);
@@ -6496,6 +6505,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     } else out.println("      return " + bridgeName + ".backward(t);");
     out.println("    }");
     out.println();
+    if (forwardOnly && takesFunctions) {
+      out.println("    @Override");
+      out.println("    public void withFunctions(final java.util.List<Object> functions) {");
+      out.println("      " + bridgeName + ".__functions(functions);");
+      out.println("    }");
+      out.println();
+    }
     if (!edits && !forwardOnly) {
       out.println("    @Override");
       out.println("    public " + sourceFq + " patch(final " + sourceFq + " base, final " + targetFq + " partial) {");
