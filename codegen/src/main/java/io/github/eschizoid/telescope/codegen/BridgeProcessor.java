@@ -223,23 +223,53 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /**
    * Identity key for a source/target pair. Compared by erasure of the declared types so generic
    * containers like {@code List<Foo>} vs {@code List<Foo>} match across encounters within the same
-   * processing run. The lane is the one it is planned in: a chain's pair and every pair below it
-   * are planned apart from {@code @Bridge} ones, under names of their own, so the two never share a
-   * generated class.
+   * processing run. The lane is the one it is planned in: null for {@code @Bridge} pairs, and for a
+   * chain's pair and every pair below it the chain's field, as {@code Carrier#FIELD}, so each chain
+   * is planned apart from every other mapper, two chains of one pair included, under names of its
+   * own, and no two share a generated class.
    */
-  private record TypePair(String sourceFq, String targetFq, boolean chain) {
+  private record TypePair(String sourceFq, String targetFq, String lane) {
     TypePair(final String sourceFq, final String targetFq) {
-      this(sourceFq, targetFq, false);
+      this(sourceFq, targetFq, null);
+    }
+
+    /** Whether the pair is in a chain's lane. */
+    boolean chain() {
+      return lane != null;
     }
   }
 
+  /** The lane {@link #declaredPairs} keys every chain's pair in, whichever field declares it. */
+  private static final String ANY_CHAIN = "";
+
+  /** The lane of the pair being planned, the chain field as {@code Carrier#FIELD}, or null. */
+  private String lane;
+
   /** Whether the pair being planned is in a chain's lane. */
-  private boolean chainLane;
+  private boolean chainLane() {
+    return lane != null;
+  }
 
   /** The pair of {@code sourceFq} and {@code targetFq} in the lane being planned. */
   private TypePair lanePair(final String sourceFq, final String targetFq) {
-    return new TypePair(sourceFq, targetFq, chainLane);
+    return new TypePair(sourceFq, targetFq, lane);
   }
+
+  /**
+   * The lane of the pair below the source property {@code property} of the pair being planned: the
+   * lane of the chain field its words name for it where the pair being planned is a chain's own,
+   * since that field's mapper converts it, else the lane being planned.
+   */
+  private String laneBelow(final String property) {
+    if (lane == null || !lane.equals(fieldOrigin)) return lane;
+    return ownLanes.getOrDefault(lane, Map.of()).getOrDefault(property, lane);
+  }
+
+  /**
+   * For each chain, as {@code Carrier#FIELD}, the lane of the chain field of this compilation its
+   * words name for a source property, by the property.
+   */
+  private final Map<String, Map<String, String>> ownLanes = new HashMap<>();
 
   // Source FQNs whose @Bridge appears more than once (via @Repeatable). The naming switches to the
   // long form `<Source>To<Target>Bridge` for ALL of their bridges to keep emitted class names
@@ -863,7 +893,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           new TypePair(
             ((TypeElement) from.asElement()).getQualifiedName().toString(),
             ((TypeElement) to.asElement()).getQualifiedName().toString(),
-            true
+            ANY_CHAIN
           ),
           new ChainRules.Declared(
             element.getEnclosingElement().getSimpleName() + "." + element.getSimpleName(),
@@ -1087,11 +1117,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var sourceEl = processingEnv.getElementUtils().getTypeElement(pair.sourceFq());
       final var targetEl = processingEnv.getElementUtils().getTypeElement(pair.targetFq());
       if (sourceEl == null || targetEl == null) continue;
-      chainLane = pair.chain();
+      lane = pair.lane();
       try {
         generate(sourceEl, targetEl, pending, seen);
       } finally {
-        chainLane = false;
+        lane = null;
       }
     }
     // Drain deferred pairs on the final round — Lombok's AST patches are guaranteed to have fired
@@ -1109,11 +1139,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           final var sourceEl = processingEnv.getElementUtils().getTypeElement(pair.sourceFq());
           final var targetEl = processingEnv.getElementUtils().getTypeElement(pair.targetFq());
           if (sourceEl == null || targetEl == null) continue;
-          chainLane = pair.chain();
+          lane = pair.lane();
           try {
             generate(sourceEl, targetEl, deferredPending, deferredSeen);
           } finally {
-            chainLane = false;
+            lane = null;
           }
         }
       } finally {
@@ -1471,7 +1501,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return null;
     }
     return declaredPairs.get(
-      new TypePair(source.getQualifiedName().toString(), target.getQualifiedName().toString(), true)
+      new TypePair(source.getQualifiedName().toString(), target.getQualifiedName().toString(), ANY_CHAIN)
     );
   }
 
@@ -1744,7 +1774,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var pair = new TypePair(
       parsed.source().getQualifiedName().toString(),
       parsed.target().getQualifiedName().toString(),
-      chained
+      chained ? FieldRows.chainKey(field) : null
     );
     final var fieldName = field.getSimpleName().toString();
     final var held = configOf(pair);
@@ -1752,16 +1782,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       held != null &&
       !(fieldName.equals(held.declaringField()) && carrier.getQualifiedName().contentEquals(held.carrierFq()))
     ) {
-      if (chained && held.declaringField() != null) error(
-        field,
-        ChainWording.declaredTwice(
-          carrier.getSimpleName() + "." + fieldName,
-          held.carrierFq().substring(held.carrierFq().lastIndexOf('.') + 1) + "." + held.declaringField(),
-          parsed.source().getSimpleName().toString(),
-          parsed.target().getSimpleName().toString()
-        )
-      );
-      else error(field, declaredTwice(pair, held));
+      error(field, declaredTwice(pair, held));
       return;
     }
     fieldCarriers.add(carrier.getQualifiedName().toString());
@@ -1778,19 +1799,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     seen.add(pair);
     final var fieldPackage = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
     if (chained) chainBridges.add(
-      (fieldPackage.isEmpty() ? "" : fieldPackage + ".") + FieldRows.chainSimpleName(parsed.source(), parsed.target())
+      (fieldPackage.isEmpty() ? "" : fieldPackage + ".") + FieldRows.chainSimpleName(field)
     );
     fieldBridges.add(
       (fieldPackage.isEmpty() ? "" : fieldPackage + ".") +
-        (chained
-          ? FieldRows.chainSimpleName(parsed.source(), parsed.target())
-          : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()))
+        (chained ? FieldRows.chainSimpleName(field) : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()))
     );
     if (field.getModifiers().contains(Modifier.PRIVATE)) privateFieldBridges.add(
       (fieldPackage.isEmpty() ? "" : fieldPackage + ".") +
-        (chained
-          ? FieldRows.chainSimpleName(parsed.source(), parsed.target())
-          : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()))
+        (chained ? FieldRows.chainSimpleName(field) : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()))
     );
     if (!parsed.services().isEmpty()) {
       // The container bean a starter registers for the field reads it from the field's provider.
@@ -1811,9 +1828,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var carrierPkg = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
       final var bridge =
         (carrierPkg.isEmpty() ? "" : carrierPkg + ".") +
-        (chained
-          ? FieldRows.chainSimpleName(parsed.source(), parsed.target())
-          : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()));
+        (chained ? FieldRows.chainSimpleName(field) : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()));
       fieldServiceUses.put(bridge, parsed.services());
       fieldLabels.put(bridge, carrier.getSimpleName() + "." + fieldName);
     }
@@ -1843,9 +1858,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var carrierPkg = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
       final var own =
         (carrierPkg.isEmpty() ? "" : carrierPkg + ".") +
-        (chained
-          ? FieldRows.chainSimpleName(parsed.source(), parsed.target())
-          : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()));
+        (chained ? FieldRows.chainSimpleName(field) : FieldRows.bridgeSimpleName(parsed.source(), parsed.target()));
       waitingOn.put(own, List.copyOf(parsed.awaits()));
       final var cycle = roundEnv.processingOver() ? cycleThrough(own) : null;
       if (cycle != null) {
@@ -1871,9 +1884,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var carrierPackage = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
     fieldBridgePairs.put(
       (carrierPackage.isEmpty() ? "" : carrierPackage + ".") +
-        (chained
-          ? FieldRows.chainSimpleName(parsed.source(), parsed.target())
-          : FieldRows.bridgeSimpleName(parsed.source(), parsed.target())),
+        (chained ? FieldRows.chainSimpleName(field) : FieldRows.bridgeSimpleName(parsed.source(), parsed.target())),
       pair
     );
     final var config = new BridgeConfig(
@@ -1908,6 +1919,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (!parsed.chainMethods().isEmpty() || !parsed.throughDefaults().isEmpty()) {
       chainExtras.put(pair, new ChainExtras(parsed.chainMethods(), parsed.throughDefaults()));
     }
+    if (pair.chain()) ownLanes.put(pair.lane(), parsed.ownLanes());
     if (
       !roundEnv.processingOver() && (carriesLombokTrigger(parsed.source()) || carriesLombokTrigger(parsed.target()))
     ) {
@@ -4457,7 +4469,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (builtForward == null) return;
     // A pair only chains reach is read and never rebuilt: its backward refuses, and it has no
     // patch.
-    final var readOnly = chainLane;
+    final var readOnly = chainLane();
     final var builtBackward = readOnly
       ? "{ throw new UnsupportedOperationException(" +
         literal(
@@ -4941,7 +4953,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           "." +
           cfg.declaringField() +
           "."
-        : chainLane
+        : chainLane()
           ? "Generated by telescope-codegen for types a map(...).to(...) mapper reaches, " +
             source.getSimpleName() +
             " to " +
@@ -5896,7 +5908,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // A case may have multiple @Bridge annotations (one for the sealed-target side, others for
       // unrelated targets); only the one matching the sealed target wires the dispatch switch.
       // A chain's sealed pair never converts a case through a @Bridge class.
-      final var caseBridges = chainLane ? List.<AnnotationMirror>of() : collectBridgeAnnotations(sourceCaseEl);
+      final var caseBridges = chainLane() ? List.<AnnotationMirror>of() : collectBridgeAnnotations(sourceCaseEl);
       TypeMirror caseTarget = null;
       for (final var bridgeAm : caseBridges) {
         final var raw = rawTargetValueFromMirror(bridgeAm);
@@ -5908,11 +5920,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         }
       }
       // A case whose pair a @Bridge field declares carries no annotation of its own.
-      if (caseTarget == null && !chainLane) caseTarget = fieldDeclaredTarget(sourceCaseEl, targetPermitsFq);
+      if (caseTarget == null && !chainLane()) caseTarget = fieldDeclaredTarget(sourceCaseEl, targetPermitsFq);
       // A case a chain reaches becomes the one case of the target whose properties are all its own,
       // where only chains reach the pair: any other mapper reaching it converts it as it does with
       // no chain in the compilation.
-      if (caseTarget == null && chainLane) {
+      if (caseTarget == null && chainLane()) {
         for (final var chosen : chainCases.getOrDefault(sourceCaseEl.getQualifiedName().toString(), List.of())) {
           if (targetPermitsFq.contains(chosen.getQualifiedName().toString())) caseTarget = chosen.asType();
         }
@@ -6035,7 +6047,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         }
         out.println("      .exhaustive();");
         out.println();
-        if (chainLane) {
+        if (chainLane()) {
           emitSealedForward(
             out,
             namesRaw,
@@ -7405,15 +7417,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       ) {
         final var subSourceEl = (TypeElement) st.asElement();
         final var subTargetEl = (TypeElement) tt.asElement();
-        final var subPair = lanePair(
+        final var subLane = laneBelow(sf.name());
+        final var subPair = new TypePair(
           subSourceEl.getQualifiedName().toString(),
-          subTargetEl.getQualifiedName().toString()
+          subTargetEl.getQualifiedName().toString(),
+          subLane
         );
         final var sealedSub = dispatchesCases(st, tt, sf.name());
         if (sealedSub) sealedSubPairParents.putIfAbsent(subPair, source);
         final var abstractSub = sealedSub
           ? null
-          : chainLane
+          : chainLane()
             ? firstAbstractSide(subTargetEl, subTargetEl)
             : firstAbstractSide(subSourceEl, subTargetEl);
         if (abstractSub != null) {
@@ -7443,7 +7457,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           editPairs.add(subPair);
           if (!noteElementsThrough(source, target, sf.name(), subPair)) return null;
         }
-        final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg);
+        final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg, subLane);
         threadPathTo(source, target, subSourceEl, subTargetEl, subBridgeName);
         plans.put(sf.name(), FieldPlan.recurse(subBridgeName));
         continue;
@@ -7636,9 +7650,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     ) {
       final var subSourceEl = (TypeElement) sd.asElement();
       final var subTargetEl = (TypeElement) td.asElement();
-      final var subPair = lanePair(
+      final var subLane = laneBelow(fieldName);
+      final var subPair = new TypePair(
         subSourceEl.getQualifiedName().toString(),
-        subTargetEl.getQualifiedName().toString()
+        subTargetEl.getQualifiedName().toString(),
+        subLane
       );
       if (dispatchesCases(sd, td, fieldName)) sealedSubPairParents.putIfAbsent(subPair, parentSource);
       if (!lenient) recordStrictReference(subPair, parentSource, parentTarget, srcElement, tgtElement, fieldName);
@@ -7653,7 +7669,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         editPairs.add(subPair);
         if (!noteElementsThrough(parentSource, parentTarget, fieldName, subPair)) return null;
       }
-      final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg);
+      final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg, subLane);
       threadPathTo(parentSource, parentTarget, subSourceEl, subTargetEl, subBridgeName);
       if (kind == FieldPlan.Kind.LIST || kind == FieldPlan.Kind.SET) elementBridges.add(subBridgeName);
       return FieldPlan.ofKind(kind, subBridgeName);
@@ -8300,7 +8316,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String element
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     out.println();
     out.println(helperSignature(direction, from, to, pathParameter(element)));
     out.println("    return src == null ? null : src.map(" + subFunction(element, direction) + ");");
@@ -8322,7 +8338,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror to
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     final var fromName = qualifiedName(from);
     final var toName = qualifiedName(to);
     final var unmatched = new HashSet<>(rules.enumCorrespondence(from, to).missingOnTarget());
@@ -8367,7 +8383,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final boolean backward
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     final var in = rules.scalarOf(from);
     final var outScalar = rules.scalarOf(to);
     out.println("    static " + scalarTypeName(to) + " " + direction + "(final " + scalarTypeName(from) + " in) {");
@@ -8469,7 +8485,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String bridgePkg
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     final var kind = containerShapeOf(to, from).kind();
     if (IDENTITY_ELEMENT_SENTINEL.equals(element)) {
       emitRawContainerHelper(out, direction, from, to, FieldPlan.ofKind(kind, element), direction, bridgePkg);
@@ -8501,7 +8517,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String bridgePkg
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     if (!copied || copiesThroughHelper(plan, outputImpl)) {
       emitRawContainerHelper(out, direction, from, to, plan, direction, bridgePkg);
       return;
@@ -8831,7 +8847,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // The bridge calls a mapper's methods on its class, so a name it declares only as an
       // instance method is one it cannot call, though javac would bind it on an instance. A chain's
       // class converts forward only, so it calls no backward.
-      for (final var name : chainLane ? List.of("forward") : List.of("forward", "backward")) {
+      for (final var name : chainLane() ? List.of("forward") : List.of("forward", "backward")) {
         if (viaCandidates(mapper, name, bridgePackage).isEmpty()) {
           errorOnProperty(source, field, unboundRefusal(site, mapper, name, sourceOwn, sourceHeld, bridgePackage));
           return null;
@@ -8849,7 +8865,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       if (forward.cast() != null) forwardCasts.put(field, forward.cast());
       if (forward.reached() != null) forwardReached.put(field, forward.reached());
-      if (uncalled || chainLane) continue;
+      if (uncalled || chainLane()) continue;
       final var backward = viaCall(mapper, "backward", targetOwn, targetHeld, bridgePackage);
       final var backRefusal =
         backward == null
@@ -8947,7 +8963,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var forwards = elementMethods(mapper, "forward", srcShape.elementType(), sourceOwn, bridgePackage);
     // A chain's class converts forward only, so it lifts no backward.
-    if (chainLane) {
+    if (chainLane()) {
       if (forwards.isEmpty()) return null;
       if (forwards.size() > 1) {
         return new ViaLift(
@@ -9814,7 +9830,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String bridgePkg
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     final var identity = IDENTITY_ELEMENT_SENTINEL.equals(plan.subBridgeName());
     final var sub = plan.subBridgeName();
     out.println();
@@ -10479,7 +10495,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String bridgePkg
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     out.println();
     if (
       mentionsRawUse(srcContainer) || mentionsRawUse(tgtContainer) || givesBridgedArguments(srcContainer)
@@ -10613,7 +10629,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String bridgePkg
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     out.println();
     if (
       mentionsRawUse(srcContainer) || mentionsRawUse(tgtContainer) || givesBridgedArguments(srcContainer)
@@ -10937,7 +10953,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String bridgePkg
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
-    if (chainLane && "backward".equals(direction)) return;
+    if (chainLane() && "backward".equals(direction)) return;
     out.println();
     if (
       mentionsRawUse(srcContainer) || mentionsRawUse(tgtContainer) || givesBridgedArguments(srcContainer)
@@ -11035,13 +11051,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var sourceFq = source.getQualifiedName().toString();
     final var pair = lanePair(sourceFq, target.getQualifiedName().toString());
     final var cfg = configOf(pair);
-    if (chainLane) {
-      // A chain's class sits beside the field declaring its pair, else beside the source, under a
-      // name no @Bridge class takes.
-      final var carrier = cfg == null || cfg.carrierFq() == null ? null : elements.getTypeElement(cfg.carrierFq());
+    if (chainLane()) {
+      // A chain's own class is named after the field holding it, beside the field's class; a pair
+      // below it is named after that field and the pair, beside the source. No @Bridge class takes
+      // either name, and no other chain's class does.
+      final var carrier =
+        cfg == null || cfg.carrierFq() == null || cfg.declaringField() == null
+          ? null
+          : elements.getTypeElement(cfg.carrierFq());
+      if (carrier != null) {
+        return new BridgeName(
+          elements.getPackageOf(carrier).getQualifiedName().toString(),
+          FieldRows.chainSimpleName(carrier.getSimpleName().toString(), cfg.declaringField())
+        );
+      }
+      final var at = lane.lastIndexOf('#');
+      final var owner = lane.substring(lane.lastIndexOf('.', at) + 1, at);
       return new BridgeName(
-        elements.getPackageOf(carrier != null ? carrier : source).getQualifiedName().toString(),
-        FieldRows.chainSimpleName(source, target)
+        elements.getPackageOf(source).getQualifiedName().toString(),
+        FieldRows.chainSimpleName(owner, lane.substring(at + 1)) +
+          "_" +
+          source.getSimpleName() +
+          "To" +
+          target.getSimpleName()
       );
     }
     final var carrierEl = cfg == null || cfg.carrierFq() == null ? null : elements.getTypeElement(cfg.carrierFq());
@@ -11179,6 +11211,25 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private String subBridgeReference(final TypeElement subSource, final TypeElement subTarget, final String parentPkg) {
     return bridgeNameOf(subSource, subTarget).referencedFrom(parentPkg);
+  }
+
+  /**
+   * As {@link #subBridgeReference(TypeElement, TypeElement, String)}, for the pair in {@code
+   * subLane}.
+   */
+  private String subBridgeReference(
+    final TypeElement subSource,
+    final TypeElement subTarget,
+    final String parentPkg,
+    final String subLane
+  ) {
+    final var previous = lane;
+    lane = subLane;
+    try {
+      return subBridgeReference(subSource, subTarget, parentPkg);
+    } finally {
+      lane = previous;
+    }
   }
 
   /**
@@ -11767,6 +11818,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     out.println();
   }
 
+  /** The markers this compilation wrote, by name. */
+  private final Set<String> markersWritten = new HashSet<>();
+
   /**
    * Write the marker that tells a compilation with the carrier only on its class path that the pair
    * of {@code source} and {@code target} has a bridge of its own ({@link CarrierMarkers}). It holds
@@ -11783,6 +11837,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       elements.getBinaryName(source).toString(),
       elements.getBinaryName(target).toString()
     );
+    // Two chains of one pair write one marker, which says only that the pair has a mapper.
+    if (!markersWritten.add(name)) return;
     try {
       final var file = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "", name, carrier);
       try (final var out = new PrintWriter(file.openWriter())) {

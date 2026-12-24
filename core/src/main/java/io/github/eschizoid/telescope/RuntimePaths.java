@@ -220,11 +220,15 @@ final class RuntimePaths {
   /**
    * The name of the static field of {@code caller} holding {@code chain}, a mapper declared as a
    * chain for the pair, or null where none does or the fields cannot be read. Inside a native image
-   * the fields are not read, and the one field the processor recorded for the pair answers.
+   * the fields are not read: the generated provider that reads the field holding {@code chain}
+   * answers, else the one field the processor recorded for the pair.
    */
   static String chainField(final Class<?> caller, final Object chain, final Class<?> source, final Class<?> target) {
     if (caller == null) return null;
     if (NativeImage.IN_IMAGE) {
+      for (final var provider : BridgeRegistry.fields(caller.getClassLoader())) {
+        if (provider.declaringType() == caller && provider.field() == chain) return provider.fieldName();
+      }
       String found = null;
       for (final var each : RECORDED.get(caller)) {
         if (!each.source().equals(source.getName()) || !each.target().equals(target.getName())) continue;
@@ -243,37 +247,6 @@ final class RuntimePaths {
       return null;
     }
     return null;
-  }
-
-  /**
-   * Another static field of {@code caller} declaring the pair {@code field} holds a chain for, a
-   * chain or a {@code @Bridge} field, or null; inside a native image, where fields are not read,
-   * null.
-   */
-  static String otherDeclaringField(
-    final Class<?> caller,
-    final String field,
-    final Class<?> source,
-    final Class<?> target
-  ) {
-    if (caller == null || field == null || NativeImage.IN_IMAGE) return null;
-    final var known = FIELDS.get(caller);
-    if (known.isEmpty()) return null;
-    for (final var each : known.get()) {
-      if (each.name().equals(field) || each.source() != source || each.target() != target) continue;
-      if (each.bridged() || holdsChain(caller, each.name())) return each.name();
-    }
-    return null;
-  }
-
-  private static boolean holdsChain(final Class<?> caller, final String name) {
-    try {
-      final var field = caller.getDeclaredField(name);
-      if (!field.canAccess(null) && !field.trySetAccessible()) return false;
-      return field.get(null) instanceof MapChain<?, ?>;
-    } catch (final ReflectiveOperationException | RuntimeException | LinkageError e) {
-      return false;
-    }
   }
 
   /**

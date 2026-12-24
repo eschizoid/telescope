@@ -26316,6 +26316,136 @@ class CrossPathCorpusTest {
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
 
+  /** Two classes of one package declaring three mappers of one pair, each led by {@code p}. */
+  private static List<JavaFileObject> twoOfOnePair(final String p) {
+    final var sources = new ArrayList<JavaFileObject>();
+    final BiConsumer<String, String> add = (name, code) ->
+      sources.add(
+        ProcessorHarness.source(PACKAGE + "." + p + name, "package " + PACKAGE + ";\n" + code.replace("$", p))
+      );
+    add.accept("Customer", "public record $Customer(String name) {}");
+    add.accept("CustomerView", "public record $CustomerView(String name) {}");
+    add.accept("Line", "public record $Line(String sku) {}");
+    add.accept("LineView", "public record $LineView(String sku, String bin) {}");
+    add.accept(
+      "Sale",
+      "public record $Sale(String number, String shopNote, String binNote, $Customer customer," +
+        " java.util.List<$Line> lines) {}"
+    );
+    add.accept(
+      "Receipt",
+      "public record $Receipt(String number, String note, $CustomerView customer, java.util.List<$LineView> lines) {}"
+    );
+    add.accept(
+      "Shop",
+      """
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public interface $Shop {
+        ForwardMapper<$Sale, $Receipt> SHOP = map($Sale.class).to($Receipt.class)
+          .set($Receipt::note).from($Sale::shopNote)
+          .each($Receipt::lines, $Warehouse.LINE);
+        ForwardMapper<$Sale, $Receipt> GIFT = map($Sale.class).to($Receipt.class)
+          .set($Receipt::note).to("gift")
+          .each($Receipt::lines, $Warehouse.LINE);
+      }
+      """
+    );
+    add.accept(
+      "Warehouse",
+      """
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public interface $Warehouse {
+        ForwardMapper<$Line, $LineView> LINE = map($Line.class).to($LineView.class).set($LineView::bin).to("A");
+        ForwardMapper<$Sale, $Receipt> BIN = map($Sale.class).to($Receipt.class)
+          .set($Receipt::note).from($Sale::binNote)
+          .each($Receipt::lines, LINE);
+      }
+      """
+    );
+    return sources;
+  }
+
+  @Test
+  @DisplayName(
+    "two map(...).to(...) mappers of one pair, in one class or two, each map by their own words on both paths"
+  )
+  @SuppressWarnings("unchecked")
+  void twoMappersOfOnePairEachMapByTheirOwnWords() throws ReflectiveOperationException {
+    final var p = "McTwo";
+    final var processed = bridged(twoOfOnePair(p).toArray(JavaFileObject[]::new));
+    assertTrue(processed.success(), processed::errorMessages);
+    // Each mapper's class is named after its field, and so is each pair below it.
+    for (final var name : List.of(
+      "Shop_SHOP",
+      "Shop_GIFT",
+      "Warehouse_BIN",
+      "Warehouse_LINE",
+      "Shop_SHOP_" + p + "CustomerTo" + p + "CustomerView",
+      "Shop_GIFT_" + p + "CustomerTo" + p + "CustomerView"
+    )) {
+      assertTrue(
+        processed.generated().containsKey(PACKAGE + "." + p + name),
+        () -> p + name + " in " + processed.generated().keySet()
+      );
+    }
+    final var plain = ProcessorHarness.compileFully(
+      List.of(),
+      List.of(),
+      twoOfOnePair(p + "R").toArray(JavaFileObject[]::new)
+    );
+    assertTrue(plain.success(), plain::errorMessages);
+    final var owed = Map.of(
+      "Shop.SHOP",
+      p +
+        "Receipt[number=S-1, note=gift wrap, customer=" +
+        p +
+        "CustomerView[name=Ada], lines=[" +
+        p +
+        "LineView[sku=k-1, bin=A]]]",
+      "Shop.GIFT",
+      p +
+        "Receipt[number=S-1, note=gift, customer=" +
+        p +
+        "CustomerView[name=Ada], lines=[" +
+        p +
+        "LineView[sku=k-1, bin=A]]]",
+      "Warehouse.BIN",
+      p +
+        "Receipt[number=S-1, note=bin 7, customer=" +
+        p +
+        "CustomerView[name=Ada], lines=[" +
+        p +
+        "LineView[sku=k-1, bin=A]]]"
+    );
+    final var failures = new ArrayList<String>();
+    for (final var column : List.of(p, p + "R")) {
+      final var classes = loadedApart(column.equals(p) ? processed : plain);
+      final Function<String, Class<?>> type = name -> classes.get(PACKAGE + "." + column + name);
+      final var customer = type.apply("Customer").getConstructors()[0].newInstance("Ada");
+      final var line = type.apply("Line").getConstructors()[0].newInstance("k-1");
+      final var sale = type
+        .apply("Sale")
+        .getConstructors()[0].newInstance("S-1", "gift wrap", "bin 7", customer, List.of(line));
+      for (final var entry : owed.entrySet()) {
+        final var at = entry.getKey().indexOf('.');
+        final var holder = entry.getKey().substring(0, at);
+        final var fieldName = entry.getKey().substring(at + 1);
+        final var mapper = (ForwardMapper<Object, Object>) type.apply(holder).getField(fieldName).get(null);
+        final var made = String.valueOf(mapper.forward(sale)).replace(column, p);
+        if (!made.equals(entry.getValue())) failures.add(column + " " + entry.getKey() + " gave " + made);
+        if (column.equals(p)) {
+          final var declared = mapper.explain().declared().orElseThrow();
+          if (!declared.runs().name().equals("GENERATED") || !declared.why().contains(p + holder + "_" + fieldName)) {
+            failures.add(entry.getKey() + " runs " + declared.runs() + ": " + declared.why());
+          }
+        }
+      }
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
   @Test
   @DisplayName("a chain's orElse and to hold one object, its supplier runs only where needed, on both paths")
   @SuppressWarnings("unchecked")
@@ -26339,7 +26469,7 @@ class CrossPathCorpusTest {
       final var blanks = type.apply("Texts").getField("blanks");
       // The generated column calls the generated mapper; the runtime column has none to find.
       final var generated = column.equals(p);
-      final var bridge = generated ? type.apply("TicketTo" + column + "SlipChain") : null;
+      final var bridge = generated ? type.apply("Mappers_SLIP") : null;
       final Function<Object, Object> convert = value -> {
         try {
           return generated
@@ -26522,7 +26652,7 @@ class CrossPathCorpusTest {
     final var high = type.apply("Level").getEnumConstants()[1];
     final var placed = LocalDate.of(2026, 12, 24);
     final var fees = type.apply("Fees").getConstructor().newInstance();
-    final var slip = bridge.apply("TicketTo" + p + "SlipChain");
+    final var slip = bridge.apply("Mappers_SLIP");
     return List.of(
       new ChainCell(
         "SLIP",
@@ -26559,7 +26689,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "NAMED",
         field.apply("NAMED"),
-        bridge.apply("NamedTo" + p + "NamedDtoChain"),
+        bridge.apply("Mappers_NAMED"),
         made.apply("Named:n"),
         new Object[0],
         "#0(name=\"n\")"
@@ -26567,7 +26697,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "NAMED2",
         field.apply("NAMED2"),
-        bridge.apply("Named2To" + p + "Named2DtoChain"),
+        bridge.apply("Mappers_NAMED2"),
         made.apply("Named2:n"),
         new Object[0],
         "#0(name=\"n\")"
@@ -26575,7 +26705,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "HOLDER",
         field.apply("HOLDER"),
-        bridge.apply("HolderTo" + p + "HolderDtoChain"),
+        bridge.apply("Mappers_HOLDER"),
         type.apply("Holder").getConstructors()[0].newInstance(made.apply("Owned:o"), List.of(made.apply("Owned:q"))),
         new Object[0],
         "#0(a=#1(name=\"o\"), all=[#2(name=\"q\")])"
@@ -26583,7 +26713,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "ABSTRACT",
         field.apply("ABSTRACT"),
-        bridge.apply("AbstractTo" + p + "AbstractDtoChain"),
+        bridge.apply("Mappers_ABSTRACT"),
         type.apply("Concrete").getConstructor().newInstance(),
         new Object[0],
         "#0(name=\"c\")"
@@ -26591,7 +26721,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "RNODE",
         field.apply("RNODE"),
-        bridge.apply("GraphTo" + p + "GraphDtoChain"),
+        bridge.apply("Mappers_RNODE"),
         root,
         new Object[0],
         "#0(name=\"root\", label=\"ROOT\", kids=[#1(name=\"kid\", label=\"KID\", kids=[#2(name=\"leaf\"," +
@@ -26601,7 +26731,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "RNODE",
         field.apply("RNODE"),
-        bridge.apply("GraphTo" + p + "GraphDtoChain"),
+        bridge.apply("Mappers_RNODE"),
         self,
         new Object[0],
         "#0(name=\"self\", label=\"SELF\", kids=[], parent=null, byName={})"
@@ -26609,7 +26739,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "RNODE",
         field.apply("RNODE"),
-        bridge.apply("GraphTo" + p + "GraphDtoChain"),
+        bridge.apply("Mappers_RNODE"),
         up,
         new Object[0],
         "#0(name=\"p\", label=\"P\", kids=[#1(name=\"c\", label=\"C\", kids=[], parent=null, byName={})]," +
@@ -26618,7 +26748,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "NODE",
         field.apply("NODE"),
-        bridge.apply("NodeTo" + p + "NodeDtoChain"),
+        bridge.apply("Mappers_NODE"),
         tree,
         new Object[0],
         "#0(name=\"r\", label=\"R\", kids=[#1(name=\"c\", label=\"C\", kids=[#2(name=\"g\", label=\"G\", kids=[]," +
@@ -26627,7 +26757,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "TEAM",
         field.apply("TEAM"),
-        bridge.apply("TeamTo" + p + "TeamDtoChain"),
+        bridge.apply("Mappers_TEAM"),
         team,
         new Object[0],
         "#0(label=\"core\", lead=#1(name=\"ada\", team=null), name=\"core\")"
@@ -26635,7 +26765,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "RECEIPT",
         field.apply("RECEIPT"),
-        bridge.apply("OrderTo" + p + "ReceiptChain"),
+        bridge.apply("Mappers_RECEIPT"),
         anOrder.apply(customer.newInstance("Ada", "a@x"), card.newInstance("4242", "tok")),
         new Object[0],
         "#0(number=\"A-1\", customerName=\"Ada\", total=10, payment=#1(last4=\"4242\"))"
@@ -26643,7 +26773,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "RECEIPT",
         field.apply("RECEIPT"),
-        bridge.apply("OrderTo" + p + "ReceiptChain"),
+        bridge.apply("Mappers_RECEIPT"),
         anOrder.apply(null, payPal.newInstance("a@x")),
         new Object[0],
         "#0(number=\"A-1\", customerName=null, total=10, payment=#1(email=\"a@x\"))"
@@ -26651,7 +26781,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "PICK_LIST",
         field.apply("PICK_LIST"),
-        bridge.apply("OrderTo" + p + "PickListChain"),
+        bridge.apply("Mappers_PICK_LIST"),
         anOrder.apply(null, null),
         new Object[0],
         "#0(number=\"A-1\", delivery=\"EXPRESS\", items=[#1(sku=\"sku-1\", quantity=2)])"
@@ -26659,7 +26789,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "ORDER",
         field.apply("ORDER"),
-        bridge.apply("CheckoutTo" + p + "OrderChain"),
+        bridge.apply("Mappers_ORDER"),
         checkout,
         new Object[] { catalog, pricing, clock },
         "#0(customer=#1(name=\"Ada\", email=\"a@x\"), delivery=" +
@@ -26670,7 +26800,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "THROUGH",
         field.apply("THROUGH"),
-        bridge.apply("SrcTo" + p + "TChain"),
+        bridge.apply("Mappers_THROUGH"),
         src,
         new Object[0],
         "#0(name=\"n\", single=#1(a=\"X\"), many=[#2(a=\"Y\")])"
@@ -26678,7 +26808,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "HOPS",
         field.apply("HOPS"),
-        bridge.apply("HopTo" + p + "HopsChain"),
+        bridge.apply("Mappers_HOPS"),
         hop.newInstance(l1),
         new Object[0],
         "#0(three=\"two\", four=\"three\", five=\"four\")"
@@ -26686,7 +26816,7 @@ class CrossPathCorpusTest {
       new ChainCell(
         "HOPS",
         field.apply("HOPS"),
-        bridge.apply("HopTo" + p + "HopsChain"),
+        bridge.apply("Mappers_HOPS"),
         hop.newInstance(type.apply("L1").getConstructors()[0].newInstance(cut, "one")),
         new Object[0],
         "#0(three=\"two\", four=null, five=null)"
@@ -26702,11 +26832,6 @@ class CrossPathCorpusTest {
       "AMBIGUOUS",
       "$Mappers.AMBIGUOUS: $Card of $Payment could become $Masked or $Plain of $Twice, since $Card has every property" +
         " of each"
-    ),
-    Map.entry(
-      "SALE",
-      "$Mappers.SALE: $Mappers.FULL maps $Order to $Labelled already, and a class declares one mapper from one type to" +
-        " another"
     ),
     Map.entry(
       "UNPAIRED",
@@ -26776,13 +26901,6 @@ class CrossPathCorpusTest {
         "ForwardMapper<$Checkout, $Order> EACH = map($Checkout.class).to($Order.class)\n" +
         "  .each($Order::getItems, OTHER)\n" +
         "  .set($Order::getMargin).using($Pricing::margin).set($Order::getPlacedAt).using(java.time.Clock::instant);\n"
-    );
-    mistakes.put(
-      "SALE",
-      "ForwardMapper<$Order, $Labelled> FULL = map($Order.class).to($Labelled.class).set($Labelled::label)" +
-        ".from($Order::getNumber);\n" +
-        "ForwardMapper<$Order, $Labelled> SALE = map($Order.class).to($Labelled.class).set($Labelled::label)" +
-        ".from($Order::getNumber);\n"
     );
     mistakes.put(
       "LAMBDA",
@@ -26991,8 +27109,8 @@ class CrossPathCorpusTest {
     final var p = "McEn";
     final var processed = bridged(enumShop(p, ENUM_SHOP_MAPPERS).toArray(JavaFileObject[]::new));
     assertTrue(processed.success(), () -> "the shop should compile: " + processed.errorMessages());
-    assertFalse(processed.generated().containsKey(PACKAGE + ".SizeToCutChain"));
-    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "ParcelTo" + p + "ParcelViewChain"));
+    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_CUT"));
+    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "Mappers_PARCEL"));
     final var plain = ProcessorHarness.compileFully(
       List.of(),
       List.of(),
@@ -27050,7 +27168,7 @@ class CrossPathCorpusTest {
         new ChainEnumCell(
           "STATUS",
           field.apply("STATUS"),
-          type.apply("StatusTo" + p + "StatusViewChain"),
+          type.apply("Mappers_STATUS"),
           type.apply("Status"),
           status[i],
           owner + "StatusView." + shown.get(i)
@@ -27061,7 +27179,7 @@ class CrossPathCorpusTest {
       new ChainEnumCell(
         "STATUS",
         field.apply("STATUS"),
-        type.apply("StatusTo" + p + "StatusViewChain"),
+        type.apply("Mappers_STATUS"),
         type.apply("Status"),
         null,
         "null"
@@ -27071,7 +27189,7 @@ class CrossPathCorpusTest {
       new ChainEnumCell(
         "LEVEL",
         field.apply("LEVEL"),
-        type.apply("LevelTo" + p + "GradeChain"),
+        type.apply("Mappers_LEVEL"),
         type.apply("Level"),
         level[1],
         owner + "Grade.TOP"
@@ -27081,7 +27199,7 @@ class CrossPathCorpusTest {
       new ChainEnumCell(
         "LEVEL",
         field.apply("LEVEL"),
-        type.apply("LevelTo" + p + "GradeChain"),
+        type.apply("Mappers_LEVEL"),
         type.apply("Level"),
         level[0],
         owner + "Grade.LOW"
@@ -27093,7 +27211,7 @@ class CrossPathCorpusTest {
         new ChainEnumCell(
           "TIDY",
           field.apply("TIDY"),
-          type.apply("StatusTo" + p + "StatusChain"),
+          type.apply("Mappers_TIDY"),
           type.apply("Status"),
           status[i],
           owner + "Status." + tidied.get(i)
@@ -27104,7 +27222,7 @@ class CrossPathCorpusTest {
       new ChainEnumCell(
         "DELIVERY",
         field.apply("DELIVERY"),
-        type.apply("DeliveryTo" + p + "DeliveryViewChain"),
+        type.apply("Mappers_DELIVERY"),
         type.apply("Delivery"),
         delivery[1],
         owner + "DeliveryView.EXPRESS"
@@ -27128,7 +27246,7 @@ class CrossPathCorpusTest {
       new ChainEnumCell(
         "VIEW",
         field.apply("VIEW"),
-        type.apply("OrderTo" + p + "OrderViewChain"),
+        type.apply("Mappers_VIEW"),
         type.apply("Order"),
         order.newInstance(
           "A-1",
@@ -27162,7 +27280,7 @@ class CrossPathCorpusTest {
       new ChainEnumCell(
         "VIEW",
         field.apply("VIEW"),
-        type.apply("OrderTo" + p + "OrderViewChain"),
+        type.apply("Mappers_VIEW"),
         type.apply("Order"),
         order.newInstance("B-2", null, null, null, Optional.empty(), null, null, null, null),
         "#0(number=\"B-2\", status=null, history=null, seen=null, delivery=empty, byCode=null, notes=null," +

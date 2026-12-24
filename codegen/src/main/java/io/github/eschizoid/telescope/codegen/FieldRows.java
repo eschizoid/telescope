@@ -21,6 +21,7 @@ import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.MergeReaders;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -204,7 +205,10 @@ final class FieldRows {
     List<String> chainMethods,
     // For a chain, the orElse helper of each from(step, MAPPER) word, by the target property it
     // fills: the bridge passes what the mapper makes through it. Empty for every other field.
-    Map<String, String> throughDefaults
+    Map<String, String> throughDefaults,
+    // For a chain, the chain field of this compilation, as Carrier#FIELD, whose mapper converts
+    // a source property as a pair below this one, by the property. Empty for every other field.
+    Map<String, String> ownLanes
   ) implements Result {
     /** Every target property a {@code compute} row fills, from a supplier or from the source. */
     Set<String> computedTargets() {
@@ -371,11 +375,23 @@ final class FieldRows {
   }
 
   /**
-   * The simple name of the class a chain, or a pair below one, is generated as: named by the pair,
-   * ending where no {@code @Bridge} class's name ends, so the two never share a class.
+   * The simple name of the class the chain {@code field} holds is generated as, after the class
+   * declaring the field and the field, so two fields of one pair get two classes.
    */
-  static String chainSimpleName(final TypeElement source, final TypeElement target) {
-    return source.getSimpleName() + "To" + target.getSimpleName() + "Chain";
+  static String chainSimpleName(final VariableElement field) {
+    return chainSimpleName(field.getEnclosingElement().getSimpleName().toString(), field.getSimpleName().toString());
+  }
+
+  /**
+   * The simple name of the class generated for the chain field {@code field} of {@code declaring}.
+   */
+  static String chainSimpleName(final String declaring, final String field) {
+    return GeneratedNames.simple(List.of(declaring), field);
+  }
+
+  /** The chain field {@code field} as {@code Carrier#FIELD}, the key of the pairs below it. */
+  static String chainKey(final VariableElement field) {
+    return ((TypeElement) field.getEnclosingElement()).getQualifiedName() + "#" + field.getSimpleName();
   }
 
   /**
@@ -1088,7 +1104,7 @@ final class FieldRows {
     final var target = classLiteral(unit, sides.get(1));
     if (source == null || target == null) return null;
     final var pkg = env.getElementUtils().getPackageOf(field.getEnclosingElement()).getQualifiedName().toString();
-    return (pkg.isEmpty() ? "" : pkg + ".") + chainSimpleName(source, target);
+    return (pkg.isEmpty() ? "" : pkg + ".") + chainSimpleName(field);
   }
 
   /**
@@ -1111,7 +1127,7 @@ final class FieldRows {
       return new Refused(chain.start(), fieldName + ": map(...) and to(...) name their classes as class literals");
     }
     final var pkg = env.getElementUtils().getPackageOf(field.getEnclosingElement()).getQualifiedName().toString();
-    final var rows = new Rows(unit, source, target, false, false, pkg, chainSimpleName(source, target), fieldName);
+    final var rows = new Rows(unit, source, target, false, false, pkg, chainSimpleName(field), fieldName);
     rows.chain = new ArrayList<>();
     rows.chainField = field;
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
@@ -1778,6 +1794,8 @@ final class FieldRows {
      */
     private final Map<String, String> throughDefaults = new LinkedHashMap<>();
 
+    private final Map<String, String> ownLanes = new LinkedHashMap<>();
+
     /**
      * The orElse helper the value of the word being read passes through, before a primitive
      * property's default, or null where the word has no orElse.
@@ -2362,7 +2380,7 @@ final class FieldRows {
       final var via =
         (ownerPkg.isEmpty() ? "" : ownerPkg + ".") +
         (trees.getTree(mapperField) instanceof VariableTree named && chainOf(named.getInitializer()) != null
-          ? chainSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement())
+          ? chainSimpleName(mapperField)
           : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
       final var types = env.getTypeUtils();
       // A pair of enums is converted through the class the field names, whose switch says what
@@ -2374,6 +2392,7 @@ final class FieldRows {
         chainOf(declared.getInitializer()) != null &&
         types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
         types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget));
+      if (ownPair) ownLanes.putIfAbsent(s.property(), chainKey(mapperField));
       if (!ownPair) {
         viaMappers.putIfAbsent(s.property(), via);
         if (env.getElementUtils().getTypeElement(via) == null) {
@@ -2503,7 +2522,7 @@ final class FieldRows {
       final var via =
         (ownerPkg.isEmpty() ? "" : ownerPkg + ".") +
         (trees.getTree(mapperField) instanceof VariableTree named && chainOf(named.getInitializer()) != null
-          ? chainSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement())
+          ? chainSimpleName(mapperField)
           : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
       // A chain of this compilation declaring the pair of the two collections' elements is that
       // pair's own bridge, which the elements convert through as a nested pair, by its name. That
@@ -2521,6 +2540,7 @@ final class FieldRows {
           mapperSource,
           mapperTarget
         );
+      if (ownPair) ownLanes.putIfAbsent(t.property(), chainKey(mapperField));
       if (!ownPair) viaMappers.putIfAbsent(t.property(), via);
       if (!ownPair && env.getElementUtils().getTypeElement(via) == null) {
         if (trees.getTree(mapperField) == null) {
@@ -2623,7 +2643,8 @@ final class FieldRows {
         constants,
         nestedThrough,
         givens.isEmpty() ? List.copyOf(chainMethods) : withGivens(),
-        Map.copyOf(throughDefaults)
+        Map.copyOf(throughDefaults),
+        Map.copyOf(ownLanes)
       );
     }
 

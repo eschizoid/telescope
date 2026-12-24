@@ -366,7 +366,7 @@ class FieldBeansTest {
 
   /**
    * The warehouse's receipt, a second mapper of the shop's pair, as the warehouse's own module
-   * declares it: one compilation refuses a second mapper of a pair, so it is compiled apart.
+   * declares it, compiled apart from the shop's.
    */
   private static final List<JavaFileObject> WAREHOUSE = List.of(
     ProcessorHarness.source(

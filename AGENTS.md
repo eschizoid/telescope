@@ -238,14 +238,16 @@ common core rather than the full surface — `bridge`, `asList`/`asSet`/`asMap`/
   pair below its own by name, never through a mapper it does not name (`DeepMap.resolveChainMapper` walks every pair;
   the processor refuses a chain reaching a pair another chain of the compilation declares), and
   `set(B::x).from(A::y, MAPPER)` names one for a single value. A chain and every pair below it are planned in a lane of
-  their own (`TypePair.chain`) and generated as `<S>To<T>Chain` classes with no `backward` and no `patch`, whose
-  providers answer `BridgeProvider.chain()`: `BridgeRegistry` finds them only for the chain they were generated from,
-  never as the bridge of their pair, and no `@Bridge` output changes with a chain in the build. A field declared as
-  `MapChain<A, B>` is a mapper field like the other three types. Between two enums, `set(T constant)` returns a
-  `MapChain.ConstantSetting` whose `from(S first, S... more)` sends those source constants to it; every other constant
-  maps by name, and `ChainRules.constantsRefusal` refuses a source constant going nowhere or named twice. The processor
-  writes such a chain's class directly (`generateEnumChain`), one `switch` whose `default` refuses a constant the enum
-  gained later, and a chain naming it converts through that class as a `via`, never by name.
+  their own, keyed by the chain's field (`TypePair.lane`), and generated with no `backward` and no `patch`: the chain as
+  `<Declaring>_<FIELD>`, by the `GeneratedNames` rule, and each pair below it as `<Declaring>_<FIELD>_<S>To<T>`, so two
+  chains of one pair, in one class or two, each get their own. Their providers answer `BridgeProvider.chain()`: the
+  runtime finds a chain's class by the field holding the chain, never as the bridge of its pair, and no `@Bridge` output
+  changes with a chain in the build. A field declared as `MapChain<A, B>` is a mapper field like the other three types.
+  Between two enums, `set(T constant)` returns a `MapChain.ConstantSetting` whose `from(S first, S... more)` sends those
+  source constants to it; every other constant maps by name, and `ChainRules.constantsRefusal` refuses a source constant
+  going nowhere or named twice. The processor writes such a chain's class directly (`generateEnumChain`), one `switch`
+  whose `default` refuses a constant the enum gained later, and a chain naming it converts through that class as a
+  `via`, never by name.
 - **Indexed chain:** `withIndex()` → `WithIndex<S, A>` for indexed traversal terminals.
 
 ### `:internal` — substrate (`io.github.eschizoid.telescope.internal`)
@@ -716,9 +718,9 @@ bean's, which finds the provider through `BridgeRegistry.field` and the loader o
 builds it; the ones with services are built at startup, and the service beans are kept from removal. No bean of a
 service, and two with none primary, fail startup in `EndpointMappers`' words. A field's bean is an ordinary bean of its
 type: a bean of the same type the application declares stands beside it, so an unqualified injection point is the
-container's own ambiguity error and the field's name picks it. Two fields of one pair are two such beans, which only
-separate compilations declare (one compilation refuses a second mapper of a pair); `FieldBeansTest` on Spring and
-`TwoMappersOfOnePairTest` on Quarkus inject each by its name.
+container's own ambiguity error and the field's name picks it. Two `map(...).to(...)` fields of one pair, in one class
+or two, are two such beans, each converting through the class generated for its own field; `FieldBeansTest` on Spring
+and `TwoMappersOfOnePairTest` on Quarkus inject each by its name.
 
 **No mapped bodies, both starters (ADR-0030).** A controller or resource method injects the bean of a mapper field and
 calls it, and declares the type it answers; neither starter routes, reads or writes a body, documents an API or takes a

@@ -183,18 +183,35 @@ public final class DeepMap {
 
   /**
    * The {@link Declaration} for a chain started by {@code map(...)} from {@code caller}'s static
-   * initialiser, whose words are of the kinds {@code kinds} and name the accessors {@code
-   * accessors} gives, as {@link #declaration} reads a mapper factory's rows.
+   * initialiser and held by its field {@code field}, or by no field known where null, whose words
+   * are of the kinds {@code kinds} and name the accessors {@code accessors} gives, as {@link
+   * #declaration} reads a mapper factory's rows. Two fields may hold chains of one pair, so a held
+   * chain's code is found by its field.
    */
   static Declaration chainDeclaration(
     final Class<?> caller,
+    final String field,
     final Class<?> source,
     final Class<?> target,
     final List<String> kinds,
     final Supplier<List<String>> accessors
   ) {
     if (caller == null) return Declaration.NONE;
-    final var declared = declared(caller, source, target, kinds, accessors, true);
+    final var held = field == null ? null : BridgeRegistry.field(caller, field);
+    final var declared =
+      field == null
+        ? declared(caller, source, target, kinds, accessors, true)
+        : declared(
+            caller,
+            source,
+            target,
+            kinds,
+            accessors,
+            true,
+            held != null && held.chain() && !held.apply() && held.sourceType() == source && held.targetType() == target
+              ? held
+              : null
+          );
     if (declared.provider() == null) return declared;
     final var bridgeName = declared.provider().getClass().getName().replaceFirst("Provider$", "");
     return new Declaration(
@@ -259,7 +276,30 @@ public final class DeepMap {
     final Supplier<List<String>> accessors,
     final boolean chain
   ) {
-    final var provider = BridgeRegistry.declaredBy(caller, source, target, chain).orElse(null);
+    return declared(
+      caller,
+      source,
+      target,
+      given,
+      accessors,
+      chain,
+      BridgeRegistry.declaredBy(caller, source, target, chain).orElse(null)
+    );
+  }
+
+  /**
+   * As {@link #declared(Class, Class, Class, List, Supplier, boolean)}, for {@code provider}, the
+   * one found for the mapper, or null where none was.
+   */
+  private static Declaration declared(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final List<String> given,
+    final Supplier<List<String>> accessors,
+    final boolean chain,
+    final BridgeProvider provider
+  ) {
     if (provider == null) {
       if (!UNREAD_ROWS.get(caller).contains(source.getName() + " -> " + target.getName())) return Declaration.NONE;
       return new Declaration(

@@ -187,21 +187,6 @@ public final class ChainWording {
     );
   }
 
-  /** A chain for a pair another mapper field of its class declares already. */
-  public static String declaredTwice(final String field, final String other, final String source, final String target) {
-    return (
-      field +
-      ": " +
-      other +
-      " maps " +
-      source +
-      " to " +
-      target +
-      " already, and a class declares one mapper from one type to another" +
-      "\n  Keep one of the two, or declare the other in a class of its own"
-    );
-  }
-
   /**
    * {@code message}, a refusal of the rows a chain stands for, led by the field holding it and in
    * the chain's words: a sentence naming a row or an annotation a chain does not write is left out,

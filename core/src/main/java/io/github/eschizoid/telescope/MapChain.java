@@ -527,20 +527,9 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
       synchronized (this) {
         known = built;
         if (known == null) {
-          known = generated();
-          if (known == null) {
-            final var field = RuntimePaths.chainField(caller, this, source, target);
-            final var other = RuntimePaths.otherDeclaringField(caller, field, source, target);
-            if (other != null) throw new IllegalStateException(
-              ChainWording.declaredTwice(
-                caller.getSimpleName() + "." + field,
-                caller.getSimpleName() + "." + other,
-                source.getSimpleName(),
-                target.getSimpleName()
-              )
-            );
-            known = build(field, field != null ? caller.getSimpleName() + "." + field : unheldName());
-          }
+          final var field = RuntimePaths.chainField(caller, this, source, target);
+          known = generated(field);
+          if (known == null) known = build(field, field != null ? caller.getSimpleName() + "." + field : unheldName());
           built = known;
         }
       }
@@ -550,13 +539,14 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
 
   /**
    * The mapper generated from this chain, found by the class whose static initialiser started it
-   * and the pair, or null where none was generated from these words. The processor checked the
-   * words, so nothing here reads them beyond their kinds, and on the JVM the accessors they name.
+   * and {@code field}, the field holding it, or by the pair where no field is known to; or null
+   * where none was generated from these words. The processor checked the words, so nothing here
+   * reads them beyond their kinds, and on the JVM the accessors they name.
    */
-  private ForwardMapper<A, B> generated() {
+  private ForwardMapper<A, B> generated(final String field) {
     final var kinds = new ArrayList<String>(words.size());
     for (final var word : words) kinds.add(kind(word));
-    final var declaration = DeepMap.chainDeclaration(caller, source, target, kinds, this::accessors);
+    final var declaration = DeepMap.chainDeclaration(caller, field, source, target, kinds, this::accessors);
     if (declaration.provider() == null) {
       generatedMiss = declaration.node();
       return null;

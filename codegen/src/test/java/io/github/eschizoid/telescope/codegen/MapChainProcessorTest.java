@@ -202,10 +202,10 @@ class MapChainProcessorTest {
     final var compiled = compile(MAPPERS);
     assertTrue(compiled.success(), () -> compiled.errorMessages());
     for (final var bridge : List.of(
-      "shop.CartItemToItemChain",
-      "shop.CheckoutToOrderChain",
-      "shop.OrderToReceiptChain",
-      "shop.OrderToPickListChain"
+      "shop.OrderMappers_ITEM",
+      "shop.OrderMappers_ORDER",
+      "shop.OrderMappers_RECEIPT",
+      "shop.OrderMappers_PICK_LIST"
     )) {
       assertTrue(compiled.generated().containsKey(bridge), () -> bridge + " in " + compiled.generated().keySet());
     }
@@ -216,7 +216,7 @@ class MapChainProcessorTest {
   void generatedSourceReadsLikeCode() {
     final var compiled = compile(MAPPERS);
     assertTrue(compiled.success(), compiled::errorMessages);
-    final var receipt = compiled.generated().get("shop.OrderToReceiptChain");
+    final var receipt = compiled.generated().get("shop.OrderMappers_RECEIPT");
     final var forward = receipt.substring(
       receipt.indexOf("public static shop.Receipt forward"),
       receipt.indexOf("\n  }\n", receipt.indexOf("public static shop.Receipt forward")) + 4
@@ -230,7 +230,7 @@ class MapChainProcessorTest {
         "final java.lang.String __fs_customer__name = __fs_customer == null ? null : __fs_customer.name();",
         "final shop.Payment __fs_payment = s.getPayment();",
         "final java.math.BigDecimal __cv_total = s.total();",
-        "final shop.PaymentShown __cv_payment = PaymentToPaymentShownChain.forward(__fs_payment);",
+        "final shop.PaymentShown __cv_payment = OrderMappers_RECEIPT_PaymentToPaymentShown.forward(__fs_payment);",
         "return new shop.Receipt(__fs_number, __fs_customer__name, __cv_total, __cv_payment);",
         "}"
       ),
@@ -288,7 +288,7 @@ class MapChainProcessorTest {
       ),
       () -> String.join("\n", warnings)
     );
-    assertFalse(compiled.generated().containsKey("shop.OrderToPickListChain"));
+    assertFalse(compiled.generated().containsKey("shop.OrderMappers_PICK_LIST"));
   }
 
   @Test
@@ -378,7 +378,7 @@ class MapChainProcessorTest {
       TEXTS
     );
     assertTrue(compiled.success(), compiled::errorMessages);
-    final var receipt = compiled.generated().get("shop.OrderToReceiptChain");
+    final var receipt = compiled.generated().get("shop.OrderMappers_RECEIPT");
     for (final var line : List.of(
       "final shop.Customer __s1 = s.getCustomer();",
       "if (__s1 == null) return null;",
@@ -615,7 +615,7 @@ class MapChainProcessorTest {
       )
     );
     assertTrue(compiled.success(), compiled::errorMessages);
-    assertTrue(compiled.generated().containsKey("shop.NodeToNodeDtoChain"));
+    assertTrue(compiled.generated().containsKey("shop.M_NODE"));
   }
 
   @Test
@@ -740,11 +740,11 @@ class MapChainProcessorTest {
       )
     );
     assertTrue(compiled.success(), compiled::errorMessages);
-    for (final var bridge : List.of("shop.AToB1Chain", "shop.AToB2Chain", "shop.AToB3Chain")) {
+    for (final var bridge : List.of("shop.Forms_PAREN", "shop.Forms_CAST", "shop.Forms_TYPED")) {
       assertTrue(compiled.generated().containsKey(bridge), () -> bridge + " in " + compiled.generated().keySet());
     }
-    assertFalse(compiled.generated().containsKey("shop.AToB4Chain"));
-    assertFalse(compiled.generated().containsKey("shop.AToB5Chain"));
+    assertFalse(compiled.generated().containsKey("shop.Forms_STATIC"));
+    assertFalse(compiled.generated().containsKey("shop.Forms_inst"));
     final var warnings = new ArrayList<String>();
     for (final var diagnostic : compiled.diagnostics()) {
       if (diagnostic.getKind() == Diagnostic.Kind.WARNING) warnings.add(
@@ -780,7 +780,7 @@ class MapChainProcessorTest {
     );
     final var generated = new TreeMap<String, String>();
     for (final var entry : compiled.generated().entrySet()) {
-      if (!entry.getKey().endsWith("Chain") && !entry.getKey().endsWith("ChainProvider")) {
+      if (!entry.getKey().contains("_")) {
         generated.put(entry.getKey(), entry.getValue());
       }
     }
@@ -930,7 +930,7 @@ class MapChainProcessorTest {
   void enumChainIsOneSwitch() {
     final var compiled = enums(STATUS);
     assertTrue(compiled.success(), compiled::errorMessages);
-    final var bridge = compiled.generated().get("e.StatusToStatusViewChain");
+    final var bridge = compiled.generated().get("e.OrderMappers_STATUS");
     final var forward = bridge.substring(
       bridge.indexOf("public static e.StatusView forward"),
       bridge.indexOf("\n  }\n", bridge.indexOf("public static e.StatusView forward")) + 4
@@ -982,7 +982,7 @@ class MapChainProcessorTest {
       }
     };
     final var status = loader.loadClass("e.Status");
-    final var forward = loader.loadClass("e.StatusToStatusViewChain").getMethod("forward", status);
+    final var forward = loader.loadClass("e.OrderMappers_STATUS").getMethod("forward", status);
     assertEquals("CLOSED", forward.invoke(null, status.getEnumConstants()[3]).toString());
     final var refused = assertThrows(InvocationTargetException.class, () ->
       forward.invoke(null, status.getEnumConstants()[4])
@@ -1066,8 +1066,8 @@ class MapChainProcessorTest {
         "ForwardMapper<Same, SameView> SAME = map(Same.class).to(SameView.class);\n"
     );
     assertTrue(compiled.success(), compiled::errorMessages);
-    final var same = compiled.generated().get("e.SameToSameViewChain");
-    assertFalse(same.contains("StatusToStatusChain"), same);
+    final var same = compiled.generated().get("e.OrderMappers_SAME");
+    assertFalse(same.contains("OrderMappers_TIDY"), same);
   }
 
   @Test
