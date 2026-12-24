@@ -195,7 +195,8 @@ public final class ChainRules<T> {
    * for a pair below the chain's own, the other mappers of that pair the world can see, or an empty
    * list or null where there are none. A chain maps each pair below it by name, never through a
    * mapper it does not name, so such a pair is refused, showing the word that names the other
-   * mapper.
+   * mapper, and a mapper of the pair declared beside this one where the pair passes by name on its
+   * own.
    */
   public Checked<T> check(
     final String field,
@@ -204,6 +205,38 @@ public final class ChainRules<T> {
     final List<PairWalk.KeyedRow<T>> rows,
     final BiPredicate<T, String> unwritable,
     final BiFunction<T, T, List<Declared>> declaredBy
+  ) {
+    return check(field, source, target, rows, unwritable, declaredBy, true);
+  }
+
+  /**
+   * Whether a chain of {@code s} into {@code t} with no word passes these checks, as a mapper of
+   * the pair declared by name would.
+   */
+  private boolean passesByName(
+    final String field,
+    final T s,
+    final T t,
+    final BiPredicate<T, String> unwritable,
+    final BiFunction<T, T, List<Declared>> declaredBy
+  ) {
+    final var checked = check(field, s, t, List.of(), unwritable, declaredBy, false);
+    return checked.refusal() == null && checked.unnamed().isEmpty();
+  }
+
+  /**
+   * As {@link #check(String, Object, Object, List, BiPredicate, BiFunction)}, offering a mapper by
+   * name for a pair another mapper maps only where {@code offerByName}, so the check of whether it
+   * would pass asks nothing further.
+   */
+  private Checked<T> check(
+    final String field,
+    final T source,
+    final T target,
+    final List<PairWalk.KeyedRow<T>> rows,
+    final BiPredicate<T, String> unwritable,
+    final BiFunction<T, T, List<Declared>> declaredBy,
+    final boolean offerByName
   ) {
     final var filled = new LinkedHashMap<String, Set<String>>();
     final var byName = new HashMap<String, Set<String>>();
@@ -232,7 +265,17 @@ public final class ChainRules<T> {
           final var other = declaredBy.apply(s, t);
           if (other == null || other.isEmpty()) return false;
           if (!refusedPairs.add(key(s, t))) return true;
-          otherRefusals.add(otherMapperRefusal(field, around.getFirst(), s, t, other, claimedBy(rows, target)));
+          otherRefusals.add(
+            otherMapperRefusal(
+              field,
+              around.getFirst(),
+              s,
+              t,
+              other,
+              claimedBy(rows, target),
+              offerByName && passesByName(field, s, t, unwritable, declaredBy)
+            )
+          );
           return true;
         }
 
@@ -482,10 +525,10 @@ public final class ChainRules<T> {
         case OPTIONAL, MAP_VALUES -> null;
       };
     final var other = declaredBy == null ? null : declaredBy.apply(props.rawType(from), props.rawType(to));
-    if (other != null && !other.isEmpty() && word.apply("") != null) {
-      return otherMappers(field, sourceOwner, targetOwner, property, fromName, toName, other, word);
-    }
     final var missing = rules.enumCorrespondence(from, to).missingOnTarget();
+    if (other != null && !other.isEmpty() && word.apply("") != null) {
+      return otherMappers(field, sourceOwner, targetOwner, property, fromName, toName, other, word, missing.isEmpty());
+    }
     if (missing.isEmpty()) return null;
     final var mapperField = ChainWording.mapperFieldFor(fromName);
     return ChainWording.enumUnsaid(
@@ -509,7 +552,8 @@ public final class ChainRules<T> {
   /**
    * The refusal of a pair of {@code s} and {@code t}, reached from {@code parent} by name, that
    * {@code other} maps too, naming the property and showing the word to write: {@code each} for a
-   * collection, and a {@code from} ending at the mapper for one value.
+   * collection, and a {@code from} ending at the mapper for one value. {@code byNamePasses} says
+   * whether a mapper of the pair by name, with no word, would pass.
    */
   private String otherMapperRefusal(
     final String field,
@@ -517,7 +561,8 @@ public final class ChainRules<T> {
     final T s,
     final T t,
     final List<Declared> other,
-    final Set<String> claimed
+    final Set<String> claimed,
+    final boolean byNamePasses
   ) {
     final var targetOwner = props.rawType(parent.target());
     final var sourceOwner = props.rawType(parent.source());
@@ -558,7 +603,8 @@ public final class ChainRules<T> {
         props.simpleName(s),
         props.simpleName(t),
         other,
-        word
+        word,
+        byNamePasses
       );
     }
     return otherMappers(
@@ -569,7 +615,8 @@ public final class ChainRules<T> {
       props.simpleName(s),
       props.simpleName(t),
       other,
-      null
+      null,
+      false
     );
   }
 
@@ -577,7 +624,8 @@ public final class ChainRules<T> {
    * The refusal of the property {@code property} of {@code sourceOwner}, mapping {@code from} to
    * {@code to} by name, a pair the mappers {@code others} map too, with {@code word} writing the
    * word that names a mapper, or null where none can be named: the word naming each mapper a field
-   * holds, and a mapper of the pair declared beside this one that maps it by name.
+   * holds, and, where {@code byNamePasses}, a mapper of the pair declared beside this one that maps
+   * it by name.
    */
   private String otherMappers(
     final String field,
@@ -587,7 +635,8 @@ public final class ChainRules<T> {
     final String from,
     final String to,
     final List<Declared> others,
-    final Function<String, String> word
+    final Function<String, String> word,
+    final boolean byNamePasses
   ) {
     // A mapper of another class is named with its class, as the chain's class reaches it.
     final var ownClass = field.substring(0, field.indexOf('.') + 1);
@@ -602,7 +651,7 @@ public final class ChainRules<T> {
       words.add(word.apply(named));
     }
     String byName = null;
-    if (word != null && !words.isEmpty()) {
+    if (byNamePasses && word != null && !words.isEmpty()) {
       final var plain = ChainWording.mapperFieldFor(to);
       var name = plain;
       for (var i = 2; taken.contains(name) || this.taken.test(name); i++) name = plain + "_BY_NAME" + (i == 2 ? "" : i);
