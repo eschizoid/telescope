@@ -201,6 +201,15 @@ final class MirrorLinks {
   }
 
   /**
+   * The adder and remover of collection {@code property} of {@code owner}, as the runtime finds
+   * them; none for a property that is no collection.
+   */
+  CollectionLinks.Members<ExecutableElement> membersOf(final TypeElement owner, final String property) {
+    final var found = members(owner).get(property);
+    return found == null ? CollectionLinks.Members.empty() : found;
+  }
+
+  /**
    * The adder and remover of each collection of {@code owner}, as {@link CollectionLinks} picks.
    */
   private Map<String, CollectionLinks.Members<ExecutableElement>> members(final TypeElement owner) {
@@ -683,6 +692,15 @@ final class MirrorLinks {
       );
     }
     return null;
+  }
+
+  /**
+   * The element's property {@code @OneToMany(mappedBy)} names on collection {@code property} of
+   * {@code owner}, as {@code telescope-jpa} answers at run time; null where it names none or {@code
+   * telescope-jpa} is not on the class path.
+   */
+  String backReference(final TypeElement owner, final String property) {
+    return elements.getTypeElement(JPA_POLICY) == null ? null : mappedBy(owner, property);
   }
 
   /**

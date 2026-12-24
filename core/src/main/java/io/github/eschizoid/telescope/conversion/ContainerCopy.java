@@ -289,6 +289,39 @@ public final class ContainerCopy {
     }
 
     /**
+     * Hears that a change wrote collection {@code property} of {@code owner}, which holds {@code
+     * collection}: its members where {@code members}, and the state of each of {@code inPlace}. A
+     * persistence module increments the owner's version where the collection is one its elements
+     * map and the write changed something. The standard behavior does nothing.
+     *
+     * @param owner the object holding the collection
+     * @param property the name of the collection property
+     * @param collection the collection it holds
+     * @param members whether elements were added or removed
+     * @param inPlace the elements written into
+     */
+    default void changed(
+      final Object owner,
+      final String property,
+      final Object collection,
+      final boolean members,
+      final List<Object> inPlace
+    ) {}
+
+    /**
+     * Whether {@code container}, of a class outside the JDK, is one this policy knows takes every
+     * write a change makes into it, as a persistence provider's managed collection does. A change
+     * writes into a container where it is only where the JDK's own class or this answer says it
+     * may, and gives the object a new one through its setter otherwise. The standard answer is no.
+     *
+     * @param container the container an object holds, not null
+     * @return whether a change may write into it where it is
+     */
+    default boolean writable(final Object container) {
+      return false;
+    }
+
+    /**
      * Whether this policy applies in this runtime, such as whether the persistence API it consults
      * is on the class path. A policy that answers false is passed over as if it were not
      * registered, so a module carrying one costs nothing where what it knows about is absent.
@@ -915,6 +948,62 @@ public final class ContainerCopy {
     return reference;
   }
 
+  /**
+   * Refuses {@code identifier} where it names no entity of class {@code entity}, asked through
+   * {@code resolver} as {@link #resolve} asks, naming {@code field}, the sent property holding it.
+   * Nothing for a null identifier.
+   *
+   * <p>Codegen-support seam: a mapper of {@code apply(...).to(...)} checks each reference it will
+   * make through it before it writes anything, and then makes it with {@link #referenceTo}.
+   *
+   * @throws RefusedValueException where the identifier names no entity
+   */
+  public static void requireReference(
+    final Object resolver,
+    final Class<?> entity,
+    final Object identifier,
+    final String field
+  ) {
+    if (identifier == null) return;
+    Objects.requireNonNull(resolver, "resolver");
+    final var reference = POLICY.resolve(resolver, entity, identifier);
+    if (!POLICY.missing(resolver, entity, Map.of(identifier, reference)).isEmpty()) {
+      throw missingReference(entity, identifier).under(field);
+    }
+  }
+
+  /**
+   * The entity of class {@code entity} whose identifier is {@code identifier}, made through {@code
+   * resolver} as {@link #resolve} makes it, with no check that it exists: one {@link
+   * #requireReference} made before. Null for a null identifier.
+   *
+   * <p>Codegen-support seam, as {@link #requireReference} is.
+   */
+  public static Object referenceTo(final Object resolver, final Class<?> entity, final Object identifier) {
+    if (identifier == null) return null;
+    return POLICY.resolve(Objects.requireNonNull(resolver, "resolver"), entity, identifier);
+  }
+
+  /**
+   * Tells the container policy that a change wrote collection {@code property} of {@code owner},
+   * which holds {@code collection}: its members where {@code members}, and the state of each of
+   * {@code inPlace}, elements it wrote into. A persistence module increments the owner's version
+   * where the collection is one its elements map and something changed.
+   *
+   * <p>Codegen-support seam: a mapper of {@code apply(...).to(...)} reports each {@code each} it
+   * wrote through it.
+   */
+  public static void changed(
+    final Object owner,
+    final String property,
+    final Object collection,
+    final boolean members,
+    final List<Object> inPlace
+  ) {
+    if (collection == null || (!members && inPlace.isEmpty())) return;
+    POLICY.changed(owner, property, collection, members, inPlace);
+  }
+
   /** The refusal of a reference to {@code entity} by {@code identifier}, which names none. */
   private static RefusedValueException missingReference(final Class<?> entity, final Object identifier) {
     return new RefusedValueException(PairingMessages.referenceMissing(entity.getSimpleName(), identifier));
@@ -1511,6 +1600,42 @@ public final class ContainerCopy {
   /** Whether {@code held} is a container that is not known to be unchangeable. */
   private static boolean changeable(final Object held) {
     return held != null && !UNMODIFIABLE.contains(held.getClass());
+  }
+
+  /**
+   * Whether a change may write into {@code held} where it is: a JDK container whose class telescope
+   * copies into itself, and so knows to take every element its kind takes, or one the registered
+   * {@link Policy} knows takes them, as a persistence provider's managed collection. A JDK view or
+   * wrapper, as {@code Arrays.asList} or {@code Collections.checkedList} give, a subclass of a JDK
+   * container and a container of any other library are not.
+   */
+  static boolean writableInPlace(final Object held) {
+    if (held == null || UNMODIFIABLE.contains(held.getClass())) return false;
+    if (held.getClass().getModule() != Object.class.getModule()) return POLICY.writable(held);
+    return OWN_CLASS_COPIES.get(held.getClass()) != NO_COPY;
+  }
+
+  /**
+   * An empty container of the kind of {@code held}: its own class where telescope copies it into
+   * itself, a sorted one keeping its comparator, else the class the shared allocation rules rebuild
+   * {@code declared} as, which is also what a null {@code held} gives.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  static Object emptyLike(final Object held, final Class<?> declared) {
+    if (held != null && OWN_CLASS_COPIES.get(held.getClass()) != NO_COPY) {
+      final var copy = OWN_CLASS_COPIES.get(held.getClass()).apply(held);
+      if (copy instanceof Map map) map.clear();
+      else ((Collection) copy).clear();
+      return copy;
+    }
+    if (held instanceof SortedSet sorted && declared.isAssignableFrom(TreeSet.class)) {
+      return new TreeSet<>(sorted.comparator());
+    }
+    if (held instanceof SortedMap sorted && declared.isAssignableFrom(TreeMap.class)) {
+      return new TreeMap<>(sorted.comparator());
+    }
+    final var map = Map.class.isAssignableFrom(declared);
+    return DECLARED_COPIES.get(declared).apply(map ? Collections.emptySortedMap() : Collections.emptySortedSet());
   }
 
   private static IllegalArgumentException unwritable(

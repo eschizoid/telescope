@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.jpa;
 
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.internal.Beans;
+import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
@@ -114,6 +115,48 @@ public final class LoadedContainers implements ContainerCopy.Policy {
   public Set<Object> missing(final Object resolver, final Class<?> entity, final Map<Object, Object> references) {
     return References.missing(resolver, entity, references);
   }
+
+  @Override
+  public void changed(
+    final Object owner,
+    final String property,
+    final Object collection,
+    final boolean members,
+    final List<Object> inPlace
+  ) {
+    if (InverseVersions.tracks(owner, property)) InverseVersions.changed(
+      owner,
+      collection,
+      new IdMerge.Change(members, List.copyOf(inPlace))
+    );
+  }
+
+  @Override
+  public boolean writable(final Object container) {
+    return MANAGED.get(container.getClass());
+  }
+
+  /**
+   * Whether a class is a collection Hibernate manages, named rather than linked: one implementing
+   * its {@code PersistentCollection}, anywhere above it.
+   */
+  private static final ClassValue<Boolean> MANAGED = new ClassValue<>() {
+    @Override
+    protected Boolean computeValue(final Class<?> type) {
+      for (var each = type; each != null; each = each.getSuperclass()) {
+        for (final var implemented : each.getInterfaces()) {
+          if (managed(implemented)) return true;
+        }
+      }
+      return false;
+    }
+
+    private boolean managed(final Class<?> type) {
+      if (type.getName().equals("org.hibernate.collection.spi.PersistentCollection")) return true;
+      for (final var above : type.getInterfaces()) if (managed(above)) return true;
+      return false;
+    }
+  };
 
   @Override
   public ContainerCopy.Unique unique(final Throwable failure) {

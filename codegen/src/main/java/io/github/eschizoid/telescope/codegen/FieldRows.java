@@ -463,6 +463,10 @@ final class FieldRows {
    * classes resolve it, read by name for a tree nothing has attributed yet; or null when it
    * resolves to no class the compilation has.
    */
+  TypeElement typeByName(final CompilationUnitTree unit, final String name, final TypeElement enclosing) {
+    return typeNamed(unit, name, enclosing);
+  }
+
   private TypeElement typeNamed(final CompilationUnitTree unit, final String name, final TypeElement enclosing) {
     final var elements = env.getElementUtils();
     final var candidates = new ArrayList<String>();
@@ -956,6 +960,7 @@ final class FieldRows {
   /** The classes a field declared as a mapper is declared as. */
   private static final Set<String> MAPPER_TYPES = Set.of(
     "io.github.eschizoid.telescope.conversion.ForwardMapper",
+    "io.github.eschizoid.telescope.conversion.Updater",
     "io.github.eschizoid.telescope.conversion.Mapper",
     "io.github.eschizoid.telescope.MapChain",
     EDIT_MAPPER_FQN

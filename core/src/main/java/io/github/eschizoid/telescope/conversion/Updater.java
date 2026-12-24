@@ -1,0 +1,127 @@
+package io.github.eschizoid.telescope.conversion;
+
+import io.github.eschizoid.telescope.ApplyChain;
+import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.introspection.OpticNode;
+import io.github.eschizoid.telescope.introspection.OpticReport;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * Changes an object you already have from what a change sends, built by {@link
+ * Telescope#apply(Class)}:
+ *
+ * <pre>{@code
+ * Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.class)
+ *     .each(Order::getLines, ORDER_LINE)
+ *     .protect(Order::getNumber, Order::getCustomer, Order::getVersion);
+ *
+ * ORDER_CHANGES.update(order, changes);   // only what was sent, at every depth
+ * ORDER_CHANGES.replace(order, changes);  // everything; the list sent is the list
+ * }</pre>
+ *
+ * <p>Both return the object they were given, never a copy, and make every refusal before the first
+ * write. An updater is no {@code java.util.function.Function}, and no {@link Mapper}, {@link
+ * ForwardMapper} or {@link EditMapper}: it makes no new object of its own, and a mapper of {@link
+ * Telescope#map(Class)} that names it in an {@code each} makes the new elements.
+ *
+ * @param <P> what a change sends
+ * @param <E> what it changes
+ */
+public abstract class Updater<P, E> {
+
+  private final Class<P> sourceClass;
+  private final Class<E> targetClass;
+  private final ServiceNeeds services;
+  private final Supplier<List<OpticNode>> trail;
+
+  /**
+   * <b>Module-internal seam — NOT public API.</b> The state of the updater a chain started by
+   * {@code Telescope.apply(...)} is: {@link #services()} and {@link #with} answer through {@code
+   * services}, and {@link #explain()} reports what {@code trail} gives the first time it is asked.
+   *
+   * @throws IllegalArgumentException for any class but the chain's own
+   */
+  protected Updater(
+    final Class<P> sourceClass,
+    final Class<E> targetClass,
+    final ServiceNeeds services,
+    final Supplier<List<OpticNode>> trail
+  ) {
+    if (!(this instanceof ApplyChain<?, ?>)) throw new IllegalArgumentException(
+      "Only a chain started by Telescope.apply(...) is an Updater"
+    );
+    this.sourceClass = sourceClass;
+    this.targetClass = targetClass;
+    this.services = services;
+    this.trail = trail;
+  }
+
+  /**
+   * Writes into {@code held} only what {@code sent} sends, at every depth, and returns {@code held}
+   * itself. A null was not sent, and a {@code using} or a {@code to} is no value sent, so the
+   * property it writes stays as it is. A matched element is updated, a sent element with no key is
+   * added, built whole, a held element not sent stays, and an empty collection changes nothing.
+   * Nothing is written for a null {@code sent}.
+   *
+   * @return {@code held} itself
+   * @throws NullPointerException if {@code held} is null
+   * @throws RefusedValueException for a sent key {@code held} holds no element of, a key sent
+   *     twice, or a reference naming no entity, before anything is written
+   */
+  public abstract E update(E held, P sent);
+
+  /**
+   * Writes everything {@code sent} sends into {@code held}, a null included, and returns {@code
+   * held} itself: a collection sent is the collection, held elements not sent are removed, and a
+   * protected property keeps what {@code held} holds.
+   *
+   * @return {@code held} itself
+   * @throws NullPointerException if {@code held} or {@code sent} is null
+   * @throws RefusedValueException for a sent key {@code held} holds no element of, a key sent
+   *     twice, a null sent for a primitive, or a reference naming no entity, before anything is
+   *     written
+   */
+  public abstract E replace(E held, P sent);
+
+  /** The services this updater's words call, their own and those of the updaters they name. */
+  final ServiceNeeds serviceNeeds() {
+    return services;
+  }
+
+  /**
+   * The classes of service this updater's words call through {@code using}, then those of each
+   * updater an {@code each} names, each class once. Empty for an updater calling none.
+   */
+  public final List<Class<?>> services() {
+    return services.classes();
+  }
+
+  /**
+   * A copy of this updater bound to {@code services}, one value for each class {@link #services()}
+   * lists. In an application on a telescope starter, the container injects the field's updater
+   * already bound; {@code with} is for code with no container and for tests.
+   *
+   * @throws IllegalArgumentException naming what is wrong, for a null, a value no service accepts,
+   *     two values for one service, or a service not given
+   */
+  @SuppressWarnings("unchecked")
+  public final Updater<P, E> with(final Object... services) {
+    return (Updater<P, E>) this.services.bind(this, services);
+  }
+
+  /** What this updater does, as a queryable {@link OpticReport}. */
+  public final OpticReport explain() {
+    return new OpticReport(ServiceNeeds.withNested(trail.get(), services));
+  }
+
+  /** The class a change sends. */
+  public final Class<P> sourceClass() {
+    return sourceClass;
+  }
+
+  /** The class a change writes into. */
+  public final Class<E> targetClass() {
+    return targetClass;
+  }
+}

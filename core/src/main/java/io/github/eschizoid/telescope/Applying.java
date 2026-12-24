@@ -1,0 +1,1009 @@
+package io.github.eschizoid.telescope;
+
+import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.ApplyCode;
+import io.github.eschizoid.telescope.conversion.Changes;
+import io.github.eschizoid.telescope.conversion.ContainerCopy;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Matching;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.ServiceNeeds;
+import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.conversion.Writes;
+import io.github.eschizoid.telescope.internal.Beans;
+import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import io.github.eschizoid.telescope.internal.Records;
+import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
+import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import java.io.Serializable;
+import java.lang.reflect.Type;
+import java.text.Format;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+/**
+ * The runtime path of a mapper declared by {@code apply(...).to(...)}: its words read and checked
+ * by the shared {@link ApplyRules}, then run through the accessors {@link Beans} and {@link
+ * Records} bind, with no generated code. Every refusal of a change is made by {@link #prepare}, at
+ * every depth, before any write is made.
+ */
+final class Applying implements ApplyCode<Object, Object> {
+
+  private static final ReflectionProps PROPS = new ReflectionProps();
+
+  /** What the world of classes at run time knows of a held class. */
+  private static final ApplyRules.Facts<Type> FACTS = new ApplyRules.Facts<>() {
+    @Override
+    public boolean setter(final Type owner, final String property) {
+      final var type = (Class<?>) PROPS.erasure(owner);
+      return !type.isRecord() && Beans.capturedWriter(type, property) != null;
+    }
+
+    @Override
+    public boolean buildable(final Type owner) {
+      return Beans.noArgConstructor((Class<?>) PROPS.erasure(owner)) != null;
+    }
+
+    @Override
+    public boolean generated(final Type owner, final String property) {
+      return ContainerCopy.generated((Class<?>) PROPS.erasure(owner), property);
+    }
+
+    @Override
+    public ApplyRules.Reference<Type> reference(final Type owner, final String property) {
+      final var reference = ContainerCopy.reference((Class<?>) PROPS.erasure(owner), property);
+      return reference == null
+        ? null
+        : new ApplyRules.Reference<>(reference.entity(), reference.identifier(), reference.identifierType());
+    }
+
+    @Override
+    public String accessor(final Type owner, final String property) {
+      return getter((Class<?>) PROPS.erasure(owner), property);
+    }
+  };
+
+  private static final ApplyRules<Type> RULES = new ApplyRules<>(PROPS, FACTS);
+
+  /**
+   * The chain read and checked: the plan the shared rules decided, the words it refers to, and what
+   * the mapper needs.
+   */
+  record Plan(String name, ApplyRules.Plan<Type> rules, List<ChainWord> words, List<ServiceNeeds.Need> needs) {}
+
+  /**
+   * Reads {@code words}, of the mapper {@code name} names changing a {@code held} from a {@code
+   * sent}, refusing in one message every property nothing accounts for, every word naming what no
+   * change can write, and every lambda where a word takes a method reference.
+   *
+   * @throws IllegalStateException listing every refusal
+   */
+  static Plan plan(final String name, final Class<?> sent, final Class<?> held, final List<ChainWord> words) {
+    final var ruleWords = new ArrayList<ApplyRules.Word<Type>>();
+    final var protects = new ArrayList<ApplyRules.Protect>();
+    final var kept = new ArrayList<ChainWord>();
+    final var own = new ArrayList<ServiceNeeds.Need>();
+    final var nested = new ArrayList<Object>();
+    final var refusals = new ArrayList<String>();
+    String keyHeld = null;
+    String keySent = null;
+    var keyed = false;
+    for (final var word : words) {
+      switch (word) {
+        case ChainWord.Protect protect -> {
+          for (final var accessor : protect.properties()) {
+            final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(accessor);
+            if (LambdaIntrospection.isLambda(accessor)) {
+              refusals.add(
+                ChainWording.lambdaGiven(
+                  name,
+                  "protect",
+                  held.getSimpleName(),
+                  "protect(" + held.getSimpleName() + "::...)"
+                )
+              );
+              continue;
+            }
+            protects.add(new ApplyRules.Protect(propertyOf(accessor, held), written));
+          }
+        }
+        case ChainWord.Matching matching -> {
+          if (keyed) {
+            refusals.add(ApplyWording.matchingTwice(name));
+            continue;
+          }
+          keyed = true;
+          keyHeld = propertyOf(matching.held(), held);
+          keySent = matching.sent() == null ? null : propertyOf(matching.sent(), sent);
+        }
+        case ChainWord.EachEdit each -> {
+          final var refused = refusedLambda(name, held, each);
+          if (refused != null) {
+            refusals.add(refused);
+            continue;
+          }
+          if (each.mapper() == null) {
+            refusals.add(
+              ApplyWording.eachOfItself(
+                name,
+                held.getSimpleName() + "::" + ApplyChain.nameOf(each.target()),
+                propertyOf(each.target(), held),
+                sent.getSimpleName()
+              )
+            );
+            continue;
+          }
+          final var mapper = each.mapper();
+          ruleWords.add(
+            new ApplyRules.Word<>(
+              ApplyRules.Kind.EACH,
+              propertyOf(each.target(), held),
+              held.getSimpleName() + "::" + ApplyChain.nameOf(each.target()),
+              null,
+              mapper.sourceClass(),
+              mapper.targetClass(),
+              mapper instanceof ApplyChain<?, ?> chain && chain.code().keyed(),
+              nameOfMapper(mapper)
+            )
+          );
+          kept.add(word);
+          nested.add(mapper);
+        }
+        default -> {
+          final var refused = refusedLambda(name, held, word);
+          if (refused != null) {
+            refusals.add(refused);
+            continue;
+          }
+          final var unheld = refusedValue(name, held, word);
+          if (unheld != null) {
+            refusals.add(unheld);
+            continue;
+          }
+          final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
+          final var property = propertyOf(word.target(), held);
+          switch (word) {
+            case ChainWord.FromSource from -> ruleWords.add(
+              new ApplyRules.Word<>(
+                ApplyRules.Kind.FROM,
+                property,
+                written,
+                read(from.steps().getFirst(), sent),
+                null,
+                null,
+                false,
+                null
+              )
+            );
+            case ChainWord.Through through -> {
+              ruleWords.add(
+                new ApplyRules.Word<>(
+                  ApplyRules.Kind.FROM,
+                  property,
+                  written,
+                  read(through.step(), sent),
+                  null,
+                  null,
+                  false,
+                  null
+                )
+              );
+              nested.add(through.mapper());
+            }
+            case ChainWord.Using using -> {
+              final var service = LambdaIntrospection.serviceOf(using.method());
+              own.add(
+                new ServiceNeeds.Need(
+                  service.service(),
+                  "set(" + written + ").using(" + service.name() + ")",
+                  null,
+                  held.getSimpleName() + "." + property + ": computed by " + service.name()
+                )
+              );
+              ruleWords.add(
+                new ApplyRules.Word<>(ApplyRules.Kind.USING, property, written, null, null, null, false, service.name())
+              );
+            }
+            case ChainWord.Fixed __ -> ruleWords.add(
+              new ApplyRules.Word<>(ApplyRules.Kind.TO, property, written, null, null, null, false, null)
+            );
+            default -> throw new IllegalStateException("not a word of apply(...): " + word);
+          }
+          kept.add(word);
+        }
+      }
+    }
+    if (!refusals.isEmpty()) throw new IllegalStateException(String.join("\n", refusals));
+    final var checked = RULES.check(new ApplyRules.Declared<>(name, sent, held, ruleWords, protects, keyHeld, keySent));
+    if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
+    references(checked.plan(), own);
+    for (final var pair : checked.plan().pairs().values()) references(pair, own);
+    return new Plan(name, checked.plan(), List.copyOf(kept), ServiceNeeds.joined(own, nested));
+  }
+
+  /** Adds the need of each reference {@code plan} makes, at every depth, to {@code needs}. */
+  private static void references(final ApplyRules.Plan<Type> plan, final List<ServiceNeeds.Need> needs) {
+    for (final var step : plan.steps()) {
+      if (!(step instanceof ApplyRules.Refer<Type> refer)) continue;
+      final var owner = (Class<?>) PROPS.erasure(plan.held());
+      final var reference = ContainerCopy.reference(owner, refer.property());
+      final var names = new ReferenceShapes.Names(
+        owner.getSimpleName(),
+        refer.property(),
+        ((Class<?>) PROPS.erasure(plan.sent())).getSimpleName(),
+        refer.sent(),
+        reference.entity().getSimpleName()
+      );
+      needs.add(
+        new ServiceNeeds.Need(
+          reference.resolver(),
+          ReferenceShapes.row(names, reference.identifier()),
+          null,
+          ReferenceShapes.explain(names, reference.identifier(), null),
+          reference.entity()
+        )
+      );
+    }
+  }
+
+  /** The refusal of a lambda given where {@code word} takes a method reference, or null. */
+  private static String refusedLambda(final String name, final Class<?> held, final ChainWord word) {
+    final var target = word.target();
+    if (target != null && LambdaIntrospection.isLambda(target)) {
+      final var verb = word instanceof ChainWord.EachEdit ? "each" : "set";
+      return ChainWording.lambdaGiven(name, verb, held.getSimpleName(), verb + "(" + held.getSimpleName() + "::...)");
+    }
+    final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(target);
+    final List<? extends Serializable> functions = switch (word) {
+      case ChainWord.FromSource from -> from.steps();
+      case ChainWord.Through through -> List.of(through.step());
+      case ChainWord.Using using -> List.of(using.method());
+      default -> List.of();
+    };
+    for (final var function : functions) {
+      if (!LambdaIntrospection.isLambda(function)) continue;
+      final var using = word instanceof ChainWord.Using;
+      return ChainWording.lambdaGiven(
+        name,
+        using ? "using" : "from",
+        written,
+        "set(" + written + ")." + (using ? "using(Bean::method)" : "from(Sent::getX, X::getY)")
+      );
+    }
+    final var given = orElseOf(word);
+    if (given != null && given.supplier() != null && LambdaIntrospection.isLambda(given.supplier())) {
+      return ChainWording.lambdaGiven(name, "orElse", written, "orElse(Owner::method), a method taking nothing");
+    }
+    return null;
+  }
+
+  /**
+   * The refusal of {@code to(null)}, {@code orElse(null)} and a step calling a method of a {@link
+   * Format}, which keeps state while it formats, or null.
+   */
+  private static String refusedValue(final String name, final Class<?> held, final ChainWord word) {
+    final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
+    if (word instanceof ChainWord.Fixed fixed && fixed.value() == null) return ChainWording.nullGiven(
+      name,
+      "to",
+      written
+    );
+    final var given = orElseOf(word);
+    if (given != null && given.value() == null && given.supplier() == null) {
+      return ChainWording.nullGiven(name, "orElse", written);
+    }
+    final List<Accessor<?, ?>> steps = switch (word) {
+      case ChainWord.FromSource from -> from.steps();
+      case ChainWord.Through through -> List.of(through.step());
+      default -> List.of();
+    };
+    for (final var step : steps) {
+      if (LambdaIntrospection.boundReceiverOf(step) instanceof Format format) return ChainWording.formatReceiver(
+        name,
+        LambdaIntrospection.methodNameOf(step),
+        written,
+        format.getClass().getSimpleName()
+      );
+    }
+    return null;
+  }
+
+  private static ChainWord.Default orElseOf(final ChainWord word) {
+    return switch (word) {
+      case ChainWord.FromSource from -> from.orElse();
+      case ChainWord.Using using -> using.orElse();
+      case ChainWord.Through through -> through.orElse();
+      default -> null;
+    };
+  }
+
+  /** How a message names {@code mapper}: the field holding it, or its type. */
+  private static String nameOfMapper(final Updater<?, ?> mapper) {
+    return ((ApplyChain<?, ?>) mapper).built().name();
+  }
+
+  /** The sent property {@code step}, a first step, reads, or null where it reads none. */
+  private static String read(final Accessor<?, ?> step, final Class<?> sent) {
+    if (!LambdaIntrospection.takesReceiver(step)) return null;
+    final var property = propertyOf(step, sent);
+    for (final var each : PROPS.properties(sent)) if (each.name().equals(property)) return property;
+    return null;
+  }
+
+  /** The property {@code accessor} names on {@code owner}. */
+  static String propertyOf(final Accessor<?, ?> accessor, final Class<?> owner) {
+    final var method = LambdaIntrospection.methodNameOf(accessor);
+    return owner.isRecord() ? method : PropertyNames.property(method);
+  }
+
+  /** The getter a message names {@code property} of {@code owner} by. */
+  static String getter(final Class<?> owner, final String property) {
+    if (owner.isRecord()) return property;
+    final var cap = Character.toUpperCase(property.charAt(0)) + property.substring(1);
+    for (final var method : owner.getMethods()) {
+      if (method.getParameterCount() == 0 && method.getName().equals("is" + cap)) return method.getName();
+    }
+    return "get" + cap;
+  }
+
+  // ---------------------------------------------------------------- running
+
+  /**
+   * The code of {@code chain}, whose plan {@code built} holds, bound to {@code services} where it
+   * is a bound copy: the mappers its words name bound to the same services.
+   */
+  static Applying of(final ApplyChain.Built built, final ApplyChain<?, ?> chain, final Map<Class<?>, Object> services) {
+    final var plan = built.plan();
+    return new Applying(plan, services, (Class<?>) plan.rules().sent(), (Class<?>) plan.rules().held());
+  }
+
+  private final Plan plan;
+  private final Node root;
+  private final Function<Object, Object> sentKey;
+  private final Function<Object, Object> heldKey;
+
+  private Applying(final Plan plan, final Map<Class<?>, Object> services, final Class<?> sent, final Class<?> held) {
+    this.plan = plan;
+    final var rules = plan.rules();
+    this.root = new Nodes(plan, services).node(rules, held.getSimpleName(), sent.getSimpleName());
+    final var zero = rules.zeroIsNone();
+    final var readSent = rules.keyHeld() == null ? null : reader(sent, rules.keySent());
+    final var readHeld = rules.keyHeld() == null ? null : reader(held, rules.keyHeld());
+    this.sentKey = readSent == null ? null : s -> Matching.named(readSent.apply(s), zero);
+    this.heldKey = readHeld == null ? null : h -> Matching.named(readHeld.apply(h), zero);
+  }
+
+  @Override
+  public String field() {
+    return null;
+  }
+
+  @Override
+  public List<String> words() {
+    return List.of();
+  }
+
+  @Override
+  public List<ServiceNeeds.Need> needs() {
+    return plan.needs();
+  }
+
+  @Override
+  public Object forward(final Object sent, final Object[] services) {
+    if (sent == null) return null;
+    return root.build(sent, new Writes());
+  }
+
+  @Override
+  public void prepare(
+    final Object held,
+    final Object sent,
+    final boolean update,
+    final Object[] services,
+    final Writes writes
+  ) {
+    if (heldKey != null) {
+      final var key = sentKey.apply(sent);
+      final var holds = heldKey.apply(held);
+      if (key != null && !key.equals(holds)) throw new RefusedValueException(
+        plan.rules().keySent(),
+        ApplyWording.keyDiffers(
+          Beans.persistentClassOf(sent).getSimpleName() + "." + plan.rules().keySent(),
+          key,
+          Beans.persistentClassOf(held).getSimpleName(),
+          holds
+        )
+      );
+    }
+    root.prepare(held, sent, update, writes);
+  }
+
+  @Override
+  public boolean keyed() {
+    return heldKey != null;
+  }
+
+  @Override
+  public Object key(final Object sent) {
+    return sentKey == null ? null : sentKey.apply(sent);
+  }
+
+  @Override
+  public Object heldKey(final Object held) {
+    return heldKey == null ? null : heldKey.apply(held);
+  }
+
+  /** One held property's write, at one pair. */
+  private interface Op {
+    /**
+     * Works out the property's write from {@code sent}: reads it, asks the bean, runs the steps,
+     * builds what is new and refuses, now, and adds the write itself to {@code writes}.
+     */
+    void prepare(Object held, Object sent, boolean update, Writes writes);
+
+    /** Writes the property of {@code made}, a new object, from {@code sent}. */
+    void build(Object made, Object sent, Writes writes);
+  }
+
+  /** The writes of one pair, and how a new held object of it is built. */
+  private static final class Node {
+
+    private List<Op> ops = List.of();
+    private Supplier<Object> make;
+    private String held;
+
+    void prepare(final Object held, final Object sent, final boolean update, final Writes writes) {
+      for (final var op : ops) op.prepare(held, sent, update, writes);
+    }
+
+    Object build(final Object sent, final Writes writes) {
+      if (make == null) throw new IllegalStateException(
+        held + " has no constructor taking nothing, so no change builds one"
+      );
+      final var made = make.get();
+      for (final var op : ops) op.build(made, sent, writes);
+      return made;
+    }
+  }
+
+  /**
+   * The nodes of one mapper, one per pair of nested objects, made the first time a pair is met, so
+   * a recursive type reaches the node it is being made in.
+   */
+  private static final class Nodes {
+
+    private final Plan plan;
+    private final Map<Class<?>, Object> services;
+    private final Map<String, Node> made = new HashMap<>();
+
+    Nodes(final Plan plan, final Map<Class<?>, Object> services) {
+      this.plan = plan;
+      this.services = services;
+    }
+
+    /** The node of the mapper's own pair. */
+    Node node(final ApplyRules.Plan<Type> rules, final String heldPath, final String sentPath) {
+      return fill(new Node(), rules, heldPath, sentPath);
+    }
+
+    private Node fill(
+      final Node node,
+      final ApplyRules.Plan<Type> rules,
+      final String heldPath,
+      final String sentPath
+    ) {
+      final var sent = (Class<?>) PROPS.erasure(rules.sent());
+      final var held = (Class<?>) PROPS.erasure(rules.held());
+      node.make = Beans.noArgConstructor(held);
+      node.held = held.getSimpleName();
+      final var ops = new ArrayList<Op>();
+      for (final var step : rules.steps()) {
+        final var path = heldPath + "." + step.property();
+        ops.add(
+          switch (step) {
+            case ApplyRules.Copy<Type> copy -> copy(sent, held, copy, path, sentPath + "." + copy.sent());
+            case ApplyRules.Nested<Type> nested -> nested(
+              sent,
+              held,
+              nested,
+              pairNode(nested.pair(), rules, path, sentPath + "." + nested.sent()),
+              sentPath + "." + nested.sent()
+            );
+            case ApplyRules.Values<Type> values -> values(
+              plan.name(),
+              sent,
+              held,
+              values,
+              path,
+              sentPath + "." + values.sent()
+            );
+            case ApplyRules.Refer<Type> refer -> refer(sent, held, refer, services, sentPath + "." + refer.sent());
+            case ApplyRules.Worded<Type> worded -> worded(
+              plan.name(),
+              sent,
+              held,
+              worded,
+              plan.words().get(worded.word()),
+              services,
+              path
+            );
+            case ApplyRules.Each<Type> each -> each(
+              plan.name(),
+              sent,
+              held,
+              each,
+              (ChainWord.EachEdit) plan.words().get(each.word()),
+              path,
+              sentPath + "." + each.sent(),
+              services
+            );
+          }
+        );
+      }
+      node.ops = List.copyOf(ops);
+      return node;
+    }
+
+    /** The node of {@code pair}, made now where no node of it is made or being made. */
+    private Node pairNode(
+      final String pair,
+      final ApplyRules.Plan<Type> rules,
+      final String heldPath,
+      final String sentPath
+    ) {
+      final var known = made.get(pair);
+      if (known != null) return known;
+      final var node = new Node();
+      made.put(pair, node);
+      // A pair's refusals name its own classes and properties; the property reaching it prefixes
+      // the
+      // field a refused value names, so the field is that of the value sent at every depth.
+      final var plan = rules.pairs().get(pair);
+      return fill(
+        node,
+        plan,
+        ((Class<?>) PROPS.erasure(plan.held())).getSimpleName(),
+        ((Class<?>) PROPS.erasure(plan.sent())).getSimpleName()
+      );
+    }
+  }
+
+  private static Op copy(
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Copy<Type> copy,
+    final String path,
+    final String sentPath
+  ) {
+    final var read = reader(sent, copy.sent());
+    final var write = Beans.capturedWriter(held, copy.property());
+    final var holds = Beans.capturedReader(held, copy.property());
+    final var type = ((Class<?>) PROPS.erasure(copy.type())).getSimpleName();
+    final Function<Object, Object> convert = copy.widen() == null ? v -> v : v -> widened((Number) v, copy.widen());
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        if (copy.key()) return;
+        final var value = read.apply(s);
+        if (value == null) {
+          if (update) return;
+          if (copy.primitive()) throw new RefusedValueException(
+            field(sentPath),
+            ApplyWording.nullIntoPrimitive(path, type)
+          );
+        }
+        final var converted = value == null ? null : convert.apply(value);
+        writes.set(() -> holds.apply(h), v -> write.accept(h, v), converted);
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        final var value = read.apply(s);
+        if (value != null) write.accept(made, convert.apply(value));
+        else if (!copy.primitive()) write.accept(made, null);
+      }
+    };
+  }
+
+  /**
+   * {@code value} widened into the boxed number named {@code into}, as map(...).to(...) widens it.
+   */
+  private static Object widened(final Number value, final String into) {
+    return switch (into) {
+      case "Short" -> value.shortValue();
+      case "Integer" -> value.intValue();
+      case "Long" -> value.longValue();
+      case "Float" -> value.floatValue();
+      case "Double" -> value.doubleValue();
+      default -> throw new IllegalStateException("no number widens into " + into);
+    };
+  }
+
+  private static Op nested(
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Nested<Type> nested,
+    final Node node,
+    final String sentPath
+  ) {
+    final var read = reader(sent, nested.sent());
+    final var holds = Beans.capturedReader(held, nested.property());
+    final var write = Beans.capturedWriter(held, nested.property());
+    final var field = field(sentPath);
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        final var value = read.apply(s);
+        if (value == null) {
+          if (!update) writes.set(() -> holds.apply(h), v -> write.accept(h, v), null);
+          return;
+        }
+        writes.enter(value, field);
+        final var at = holds.apply(h);
+        try {
+          if (at != null) {
+            node.prepare(at, value, update, writes);
+            // A getter giving a new object each time took the change into a copy: write it back.
+            if (holds.apply(h) != at) writes.set(() -> holds.apply(h), v -> write.accept(h, v), at);
+          } else {
+            final var built = node.build(value, writes);
+            writes.set(() -> holds.apply(h), v -> write.accept(h, v), built);
+          }
+        } catch (final RefusedValueException refused) {
+          throw Changes.under(refused, nested.sent());
+        }
+        writes.leave(value);
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        final var value = read.apply(s);
+        if (value == null) {
+          write.accept(made, null);
+          return;
+        }
+        writes.enter(value, field);
+        try {
+          write.accept(made, node.build(value, writes));
+        } catch (final RefusedValueException refused) {
+          throw Changes.under(refused, nested.sent());
+        }
+        writes.leave(value);
+      }
+    };
+  }
+
+  private static Op values(
+    final String name,
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Values<Type> values,
+    final String path,
+    final String sentPath
+  ) {
+    final var read = reader(sent, values.sent());
+    final var holds = Beans.capturedReader(held, values.property());
+    final var write = Beans.capturedWriter(held, values.property());
+    final var declared = (Class<?>) PROPS.erasure(values.type());
+    final var setter = setterOf(values.property());
+    final var field = field(sentPath);
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        Changes.values(h, holds, write, read.apply(s), update, declared, name, path, setter, field, writes);
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        Changes.valuesBuilt(made, holds, write, read.apply(s), declared, name, path, setter, field);
+      }
+    };
+  }
+
+  private static String setterOf(final String property) {
+    return "set" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
+  }
+
+  private static Op refer(
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Refer<Type> refer,
+    final Map<Class<?>, Object> services,
+    final String sentPath
+  ) {
+    final var read = reader(sent, refer.sent());
+    final var write = Beans.capturedWriter(held, refer.property());
+    final var holds = Beans.capturedReader(held, refer.property());
+    final var reference = ContainerCopy.reference(held, refer.property());
+    final var carried =
+      refer.carried() == null
+        ? null
+        : reader(
+            (Class<?>) PROPS.erasure(
+              PROPS.properties(sent)
+                .stream()
+                .filter(p -> p.name().equals(refer.sent()))
+                .findFirst()
+                .orElseThrow()
+                .member()
+            ),
+            refer.carried()
+          );
+    final Supplier<Object> resolver = () -> services == null ? null : services.get(reference.resolver());
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        final var value = read.apply(s);
+        if (update && value == null) return;
+        final var identifier = value == null ? null : carried == null ? value : carried.apply(value);
+        ContainerCopy.requireReference(resolver.get(), reference.entity(), identifier, field(sentPath));
+        final var made = ContainerCopy.referenceTo(resolver.get(), reference.entity(), identifier);
+        writes.set(() -> holds.apply(h), v -> write.accept(h, v), made);
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        final var value = read.apply(s);
+        final var identifier = value == null ? null : carried == null ? value : carried.apply(value);
+        write.accept(made, ContainerCopy.resolve(resolver.get(), reference.entity(), identifier));
+      }
+    };
+  }
+
+  /**
+   * The write of a word. Each reads a first value, {@code first} of what was sent, or the bean's
+   * answer, or the value given, then makes {@code then} of it. An update writes only a word reading
+   * a property of what was sent ({@code sent}), and only where that property gives a value and so
+   * does the rest. A replace refuses a null for a primitive, a new object leaves the primitive at
+   * its default, and a word writing the key a {@code matching} names writes a new object alone.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private static Op worded(
+    final String name,
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Worded<Type> worded,
+    final ChainWord word,
+    final Map<Class<?>, Object> services,
+    final String path
+  ) {
+    final var write = Beans.capturedWriter(held, worded.property());
+    final var holds = Beans.capturedReader(held, worded.property());
+    final var primitive = PROPS.isPrimitive(worded.type());
+    final var type = ((Class<?>) PROPS.erasure(worded.type())).getSimpleName();
+    return switch (word) {
+      case ChainWord.FromSource from -> {
+        final var first = (Function<Object, Object>) from.steps().getFirst();
+        final var rest = new ChainWord.Steps(from.steps().subList(1, from.steps().size()), fallback(from.orElse()));
+        final var reads = read(from.steps().getFirst(), sent);
+        yield written(worded, write, holds, first, rest, true, primitive, () ->
+          new RefusedValueException(
+            reads == null ? worded.property() : reads,
+            ApplyWording.nullIntoPrimitive(path, type)
+          )
+        );
+      }
+      case ChainWord.Through through -> {
+        final var step = (Function<Object, Object>) (Function) through.step();
+        final var convert = (ForwardMapper<Object, Object>) (services == null
+          ? through.mapper()
+          : ServiceNeeds.bindFrom(through.mapper(), ServiceNeeds.of(through.mapper()), services));
+        final var fallback = fallback(through.orElse());
+        final var reads = read(through.step(), sent);
+        yield written(
+          worded,
+          write,
+          holds,
+          step,
+          v -> {
+            final var converted = v == null ? null : convert.forward(v);
+            return converted != null || fallback == null ? converted : fallback.get();
+          },
+          true,
+          primitive,
+          () ->
+            new RefusedValueException(
+              reads == null ? worded.property() : reads,
+              ApplyWording.nullIntoPrimitive(path, type)
+            )
+        );
+      }
+      case ChainWord.Using using -> {
+        final var serviceOf = LambdaIntrospection.serviceOf(using.method());
+        final var service = serviceOf.service();
+        final var fallback = fallback(using.orElse());
+        final Function<Object, Object> call = using.supplier()
+          ? s -> ((Function<Object, Object>) using.method()).apply(services.get(service))
+          : s -> ((BiFunction<Object, Object, Object>) using.method()).apply(services.get(service), s);
+        yield written(
+          worded,
+          write,
+          holds,
+          call,
+          v -> v != null || fallback == null ? v : fallback.get(),
+          false,
+          primitive,
+          () -> new IllegalStateException(ApplyWording.nullFromBean(name, serviceOf.name(), path, type))
+        );
+      }
+      case ChainWord.Fixed fixed -> written(worded, write, holds, s -> fixed.value(), v -> v, false, primitive, null);
+      default -> throw new IllegalStateException("not a set word: " + word);
+    };
+  }
+
+  private static Supplier<?> fallback(final ChainWord.Default given) {
+    return given == null ? null : given.fallback();
+  }
+
+  /**
+   * The write of a word, as {@link #worded} says, {@code refused} the refusal of a null on replace.
+   */
+  private static Op written(
+    final ApplyRules.Worded<Type> worded,
+    final BiConsumer<Object, Object> write,
+    final Function<Object, Object> holds,
+    final Function<Object, Object> read,
+    final Function<Object, Object> then,
+    final boolean sent,
+    final boolean primitive,
+    final Supplier<? extends RuntimeException> refused
+  ) {
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        if (worded.key() || (update && !sent)) return;
+        final var first = read.apply(s);
+        if (update && first == null) return;
+        final var value = then.apply(first);
+        if (value == null) {
+          if (update) return;
+          if (primitive) throw refused.get();
+        }
+        writes.set(() -> holds.apply(h), v -> write.accept(h, v), value);
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        final var value = then.apply(read.apply(s));
+        if (value != null || !primitive) write.accept(made, value);
+      }
+    };
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Op each(
+    final String name,
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Each<Type> each,
+    final ChainWord.EachEdit word,
+    final String path,
+    final String sentPath,
+    final Map<Class<?>, Object> services
+  ) {
+    final var read = reader(sent, each.sent());
+    final var holds = (Function<Object, Collection<Object>>) (Function<?, ?>) Beans.capturedReader(
+      held,
+      each.property()
+    );
+    final var write = Beans.capturedWriter(held, each.property());
+    final var members = Beans.collectionMembers(held, each.property());
+    final var chain = (ApplyChain<Object, Object>) (services == null
+      ? word.mapper()
+      : ServiceNeeds.bindFrom(word.mapper(), ServiceNeeds.of(word.mapper()), services));
+    final var mapperName = nameOfMapper(word.mapper());
+    final var accessor = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
+    final var elementClass = word.mapper().targetClass();
+    final var sentElement = word.mapper().sourceClass().getSimpleName();
+    final var backReference = ContainerCopy.backReference(held, each.property());
+    final var pointBack = backReference == null ? null : Beans.capturedWriter(elementClass, backReference);
+    final var pointsAt = backReference == null ? null : Beans.capturedReader(elementClass, backReference);
+    final var declared = (Class<?>) PROPS.erasure(
+      PROPS.properties(held)
+        .stream()
+        .filter(p -> p.name().equals(each.property()))
+        .findFirst()
+        .orElseThrow()
+        .member()
+    );
+    final Matching.Key<Object, Object> key = chain.code().keyed()
+      ? Matching.key(
+          name,
+          path,
+          sentPath,
+          sentElement,
+          elementClass.getSimpleName(),
+          keyName(chain, false),
+          keyName(chain, true),
+          h -> chain.code().heldKey(h),
+          s -> chain.code().key(s),
+          false
+        )
+      : Matching.unkeyed(
+          name,
+          sentPath,
+          sentElement,
+          "each(" + accessor + ", " + mapperName + ")",
+          mapperName,
+          RULES.matchingLine(elementClass)
+        );
+    final var setter = setterOf(each.property());
+    final var adder = members.adder();
+    final var remover = members.remover();
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        final var heldElements = holds.apply(h);
+        final var sending = (Collection<Object>) read.apply(s);
+        final var matched = update ? key.update(heldElements, sending) : key.replace(heldElements, sending);
+        matched.prepare(
+          (heldElement, sentElement, into) ->
+            chain.code().prepare(heldElement, sentElement, update, chain.values(), into),
+          writes
+        );
+        final var made = matched.build(chain::make);
+        Changes.elements(
+          h,
+          holds,
+          write,
+          adder,
+          remover,
+          pointBack,
+          pointsAt,
+          matched,
+          made,
+          declared,
+          each.property(),
+          name,
+          path,
+          setter,
+          writes
+        );
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        final var sending = (Collection<Object>) read.apply(s);
+        if (sending == null) return;
+        final var built = key.all(sending).build(chain::make);
+        Changes.elementsBuilt(made, holds, write, adder, pointBack, built, declared, name, path, setter);
+      }
+    };
+  }
+
+  /**
+   * The name of the key {@code chain} matches by, its held side or, where {@code sent}, its sent
+   * side.
+   */
+  private static String keyName(final ApplyChain<?, ?> chain, final boolean sent) {
+    for (final var word : chain.words()) {
+      if (!(word instanceof ChainWord.Matching matching)) continue;
+      if (sent && matching.sent() != null) return propertyOf(matching.sent(), chain.sourceClass());
+      return propertyOf(matching.held(), chain.targetClass());
+    }
+    return "key";
+  }
+
+  /** The field a refused value names for {@code sentPath}, the path less the sent class's name. */
+  private static String field(final String sentPath) {
+    final var dot = sentPath.indexOf('.');
+    return dot < 0 ? sentPath : sentPath.substring(dot + 1);
+  }
+
+  /** A reader of {@code property} of {@code owner}, a record or a bean. */
+  static Function<Object, Object> reader(final Class<?> owner, final String property) {
+    if (owner.isRecord()) return value -> value == null ? null : Records.read(value, property);
+    return Beans.capturedReader(owner, property);
+  }
+}

@@ -10,6 +10,7 @@ import io.github.eschizoid.telescope.conversion.FromMapProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRefusalMapper;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
 import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldCreator;
@@ -62,7 +63,8 @@ class TelescopeProcessor {
     MAPPER,
     DotName.createSimple(ForwardMapper.class),
     DotName.createSimple(MapChain.class),
-    DotName.createSimple(EditMapper.class)
+    DotName.createSimple(EditMapper.class),
+    DotName.createSimple(Updater.class)
   );
   // The service ArC fires the startup event in, which builds the startup beans.
   private static final String STARTUP_EVENT = "io.quarkus.arc.startup-event";

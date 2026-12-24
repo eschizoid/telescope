@@ -1,0 +1,1670 @@
+package io.github.eschizoid.telescope.codegen;
+
+import com.sun.source.util.Trees;
+import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
+import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import javax.annotation.processing.FilerException;
+import javax.annotation.processing.ProcessingEnvironment;
+import javax.lang.model.SourceVersion;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
+import javax.lang.model.element.ExecutableElement;
+import javax.lang.model.element.Modifier;
+import javax.lang.model.element.TypeElement;
+import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
+import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.TypeKind;
+import javax.lang.model.type.TypeMirror;
+import javax.lang.model.util.ElementFilter;
+import javax.tools.Diagnostic;
+
+/**
+ * Writes the code of each field declared as a mapper and initialised by an {@code
+ * apply(Sent.class).to(Held.class)} chain: a class {@code <Declaring>_<FIELD>} in the package of
+ * the class declaring the field, whose static methods call the setters directly, and a provider
+ * registering it, so a container finds the field. Each chain is checked by the shared {@link
+ * ApplyRules}, as the runtime path checks it, and refused at compile time in the same words.
+ *
+ * <p>A chain over classes Lombok fills in waits for the final round, as do the chains naming it in
+ * an {@code each}; every other chain is written in the round it is found.
+ */
+final class ApplyEmitter {
+
+  private final ProcessingEnvironment env;
+  private final Predicate<TypeElement> lombok;
+  private final Set<String> providers;
+  // By the field's key, as key(...) writes it: javac enters every class again each round, so an
+  // element read in one round is not the element of the same field in the next.
+  private final Map<String, Analysis> analysed = new HashMap<>();
+  private final Set<String> pending = new LinkedHashSet<>();
+  private final Map<String, String[]> written = new HashMap<>();
+  private Trees trees;
+
+  /** What a field's chain came to: what the emitter writes, its class and what it takes. */
+  private record Analysis(
+    ApplyWords.Read read,
+    ApplyRules.Plan<TypeMirror> plan,
+    String pkg,
+    String simple,
+    List<Service> services,
+    List<Need> needs
+  ) {
+    String qualified() {
+      return (pkg.isEmpty() ? "" : pkg + ".") + simple;
+    }
+  }
+
+  /** A service the code takes: its class and the name it is passed by. */
+  private record Service(TypeElement type, String variable) {}
+
+  /** A need the generated {@code needs()} lists, as {@code ServiceNeeds.Need} holds it. */
+  private record Need(TypeElement service, String row, String in, String explain, TypeElement referenced) {}
+
+  /**
+   * @param lombok whether a class carries an annotation Lombok fills it in for
+   * @param providers where the qualified names of the providers written are added, for the
+   *     processor's {@code ServiceLoader} registration
+   */
+  ApplyEmitter(
+    final ProcessingEnvironment env,
+    final Predicate<TypeElement> lombok,
+    final Set<String> providers,
+    final Recorder recorder
+  ) {
+    this.env = env;
+    this.lombok = lombok;
+    this.providers = providers;
+    this.recorder = recorder;
+  }
+
+  /**
+   * Records that the provider of a field's code was written, by the field's class, its name, the
+   * binary names of its two classes and of the provider, which a native image reads in place of the
+   * fields it does not read.
+   */
+  @FunctionalInterface
+  interface Recorder {
+    void record(TypeElement carrier, String field, String source, String target, String provider);
+  }
+
+  private final Recorder recorder;
+
+  /** Takes {@code field}, initialised by an {@code apply} chain, to be written once it is ready. */
+  void collect(final Trees trees, final VariableElement field) {
+    this.trees = trees;
+    if (!analysed.containsKey(keyOf(field))) pending.add(keyOf(field));
+  }
+
+  /** Whether {@code field} is one this emitter takes. */
+  boolean takes(final VariableElement field) {
+    return pending.contains(keyOf(field)) || analysed.containsKey(keyOf(field));
+  }
+
+  /**
+   * Writes every chain taken that is ready: in the final round all of them, before it those over no
+   * class Lombok fills in, nor naming a chain that waits.
+   */
+  void round(final boolean last) {
+    if (pending.isEmpty()) return;
+    final var words = new ApplyWords(env, trees);
+    final var current = new ArrayList<VariableElement>();
+    for (final var key : List.copyOf(pending)) {
+      final var field = fieldOf(key);
+      if (field == null || trees.getTree(field) == null) pending.remove(key);
+      else current.add(field);
+    }
+    final var waiting = new HashSet<String>();
+    if (!last) {
+      for (final var field : current) if (lombokReached(words, field)) waiting.add(keyOf(field));
+      var grew = true;
+      while (grew) {
+        grew = false;
+        for (final var field : current) {
+          if (waiting.contains(keyOf(field))) continue;
+          for (final var named : words.eachFields(field)) {
+            if (waiting.contains(keyOf(named))) {
+              waiting.add(keyOf(field));
+              grew = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+    final var ready = new ArrayList<VariableElement>();
+    for (final var field : current) if (!waiting.contains(keyOf(field))) ready.add(field);
+    for (final var field : ready) pending.remove(keyOf(field));
+    final var all = new HashSet<String>(pending);
+    for (final var field : ready) all.add(keyOf(field));
+    all.addAll(analysed.keySet());
+    for (final var field : ordered(words, ready)) analyse(words, field, all);
+  }
+
+  /** {@code fields}, each after the fields its {@code each} words name. */
+  private List<VariableElement> ordered(final ApplyWords words, final List<VariableElement> fields) {
+    final var out = new ArrayList<VariableElement>();
+    final var seen = new HashSet<VariableElement>();
+    for (final var field : fields) visit(words, field, fields, seen, out);
+    return out;
+  }
+
+  private void visit(
+    final ApplyWords words,
+    final VariableElement field,
+    final List<VariableElement> fields,
+    final Set<VariableElement> seen,
+    final List<VariableElement> out
+  ) {
+    if (!seen.add(field)) return;
+    for (final var named : words.eachFields(field)) if (fields.contains(named)) visit(words, named, fields, seen, out);
+    out.add(field);
+  }
+
+  /**
+   * Whether the chain of {@code field} reaches a class Lombok fills in, read by the fields
+   * declared.
+   */
+  private boolean lombokReached(final ApplyWords words, final VariableElement field) {
+    final var sides = words.sides(field);
+    if (sides == null) return false;
+    final var queue = new ArrayList<TypeElement>(List.of(sides));
+    final var seen = new HashSet<TypeElement>();
+    while (!queue.isEmpty()) {
+      final var type = queue.removeLast();
+      if (!seen.add(type)) continue;
+      if (lombok.test(type)) return true;
+      for (final var declared : ElementFilter.fieldsIn(type.getEnclosedElements())) {
+        if (declared.getModifiers().contains(Modifier.STATIC)) continue;
+        collectTypes(declared.asType(), queue);
+      }
+    }
+    return false;
+  }
+
+  private void collectTypes(final TypeMirror type, final List<TypeElement> into) {
+    if (!(type instanceof DeclaredType declared)) return;
+    final var element = (TypeElement) declared.asElement();
+    final var name = element.getQualifiedName().toString();
+    if (!name.startsWith("java.") && !name.startsWith("javax.")) into.add(element);
+    for (final var argument : declared.getTypeArguments()) collectTypes(argument, into);
+  }
+
+  // ---------------------------------------------------------------- analysis
+
+  /** The key of {@code field}: the binary name of its class, {@code #} and its name. */
+  private String keyOf(final VariableElement field) {
+    return env.getElementUtils().getBinaryName((TypeElement) field.getEnclosingElement()) + "#" + field.getSimpleName();
+  }
+
+  /** The field {@code key} names, as this round's elements hold it, or null. */
+  private VariableElement fieldOf(final String key) {
+    final var at = key.indexOf('#');
+    final var type = env.getElementUtils().getTypeElement(key.substring(0, at).replace('$', '.'));
+    if (type == null) return null;
+    for (final var field : ElementFilter.fieldsIn(type.getEnclosedElements())) {
+      if (field.getSimpleName().contentEquals(key.substring(at + 1))) return field;
+    }
+    return null;
+  }
+
+  private void analyse(final ApplyWords words, final VariableElement field, final Set<String> applyFields) {
+    final var read = words.read(field, applyFields);
+    if (read.error() != null) {
+      error(field, read.error());
+      return;
+    }
+    if (read.runtime() != null) {
+      warn(
+        field,
+        read.label() +
+          ": no code is generated for this mapper, since " +
+          read.runtime() +
+          ", so it works out each change as it runs, which is slower"
+      );
+      return;
+    }
+    if (field.getEnclosingElement().getEnclosingElement().getKind() != ElementKind.PACKAGE) return;
+    final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+    final var facts = new MirrorFacts(props);
+    final var ruleWords = new ArrayList<ApplyRules.Word<TypeMirror>>();
+    for (final var word : read.words()) {
+      ruleWords.add(
+        new ApplyRules.Word<>(
+          word.kind(),
+          word.property(),
+          word.written(),
+          word.reads(),
+          word.elementSent() == null ? null : word.elementSent().asType(),
+          word.elementHeld() == null ? null : word.elementHeld().asType(),
+          word.elementKeyed(),
+          word.element() != null
+            ? label(word.element())
+            : word.service() != null
+              ? word.service().getSimpleName() + "::" + word.serviceMethod()
+              : null
+        )
+      );
+    }
+    final var checked = new ApplyRules<>(props, facts).check(
+      new ApplyRules.Declared<>(
+        read.label(),
+        read.sent().asType(),
+        read.held().asType(),
+        ruleWords,
+        read.protects(),
+        read.keyHeld(),
+        read.keySent()
+      )
+    );
+    if (checked.refusal() != null) {
+      error(field, checked.refusal());
+      return;
+    }
+    final var pkg = env.getElementUtils().getPackageOf(read.declaring()).getQualifiedName().toString();
+    final var declaring = new ArrayList<String>();
+    for (Element type = read.declaring(); type instanceof TypeElement each; type = type.getEnclosingElement()) {
+      declaring.addFirst(each.getSimpleName().toString());
+    }
+    final var simple = GeneratedNames.simple(declaring, read.field().getSimpleName().toString());
+    for (final var word : read.words()) {
+      if (word.element() != null && !analysed.containsKey(keyOf(word.element()))) {
+        warn(
+          field,
+          read.label() +
+            ": no code is generated for this mapper, since " +
+            label(word.element()) +
+            ", which its each names, has none, so it works out each change as it runs, which is slower"
+        );
+        return;
+      }
+    }
+    final var other = written.putIfAbsent(GeneratedNames.clashKey(pkg, simple), new String[] { read.label(), simple });
+    if (other != null) {
+      error(field, ApplyWording.generatedTwice(read.label(), simple, other[0], other[1]));
+      return;
+    }
+    final var services = new ArrayList<Service>();
+    final var needs = new ArrayList<Need>();
+    for (final var word : read.words()) {
+      if (word.kind() != ApplyRules.Kind.USING) continue;
+      addService(services, word.service());
+      final var called = word.service().getSimpleName() + "::" + word.serviceMethod();
+      needs.add(
+        new Need(
+          word.service(),
+          "set(" + word.written() + ").using(" + called + ")",
+          null,
+          read.held().getSimpleName() + "." + word.property() + ": computed by " + called,
+          null
+        )
+      );
+    }
+    references(checked.plan(), services, needs);
+    for (final var pair : checked.plan().pairs().values()) references(pair, services, needs);
+    for (final var word : read.words()) {
+      if (word.element() == null) continue;
+      final var element = analysed.get(keyOf(word.element()));
+      for (final var service : element.services()) addService(services, current(service.type()));
+      for (final var need : element.needs()) {
+        needs.add(
+          new Need(
+            current(need.service()),
+            need.row(),
+            need.in() == null ? label(word.element()) : need.in(),
+            need.explain(),
+            need.referenced() == null ? null : current(need.referenced())
+          )
+        );
+      }
+    }
+    final var analysis = new Analysis(read, checked.plan(), pkg, simple, List.copyOf(services), List.copyOf(needs));
+    analysed.put(keyOf(field), analysis);
+    write(analysis);
+  }
+
+  private void references(
+    final ApplyRules.Plan<TypeMirror> plan,
+    final List<Service> services,
+    final List<Need> needs
+  ) {
+    for (final var step : plan.steps()) {
+      if (!(step instanceof ApplyRules.Refer<TypeMirror> refer)) continue;
+      final var owner = asElement(plan.held());
+      final var reference = links().reference(owner, refer.property());
+      addService(services, reference.resolver());
+      final var names = new ReferenceShapes.Names(
+        owner.getSimpleName().toString(),
+        refer.property(),
+        asElement(plan.sent()).getSimpleName().toString(),
+        refer.sent(),
+        reference.entity().getSimpleName().toString()
+      );
+      needs.add(
+        new Need(
+          reference.resolver(),
+          ReferenceShapes.row(names, reference.identifier()),
+          null,
+          ReferenceShapes.explain(names, reference.identifier(), null),
+          reference.entity()
+        )
+      );
+    }
+  }
+
+  /** {@code type} as this round's elements hold it. */
+  private TypeElement current(final TypeElement type) {
+    final var found = env.getElementUtils().getTypeElement(type.getQualifiedName());
+    return found != null ? found : type;
+  }
+
+  private void addService(final List<Service> services, final TypeElement type) {
+    for (final var service : services) if (service.type().equals(type)) return;
+    var variable = decapitalized(type.getSimpleName().toString());
+    // The names the code declares itself: its parameters, and its locals, all v and a number.
+    final var taken = new HashSet<String>(Set.of("held", "sent", "made", "writes"));
+    for (final var service : services) taken.add(service.variable());
+    while (taken.contains(variable) || SourceVersion.isKeyword(variable) || variable.matches("v[0-9]+")) variable =
+      variable + "Service";
+    services.add(new Service(type, variable));
+  }
+
+  /** {@code need} as the generated {@code needs()} lists it, written as Java. */
+  private String need(final Need need) {
+    return (
+      "\n        new ServiceNeeds.Need(" +
+      name(need.service()) +
+      ".class, \"" +
+      escape(need.row()) +
+      "\", " +
+      (need.in() == null ? "null" : "\"" + escape(need.in()) + "\"") +
+      ", \"" +
+      escape(need.explain()) +
+      "\"" +
+      (need.referenced() == null ? "" : ", " + name(need.referenced()) + ".class") +
+      ")"
+    );
+  }
+
+  // ---------------------------------------------------------------- writing
+
+  private String genPkg;
+
+  private void write(final Analysis analysis) {
+    genPkg = analysis.pkg();
+    final var read = analysis.read();
+    final var out = new Source();
+    if (!analysis.pkg().isEmpty()) out.line("package " + analysis.pkg() + ";").blank();
+    final var body = new Source();
+    final var keys = new Source();
+    final var services = params(analysis.services());
+    final var args = args(analysis.services());
+    final var held = name(read.held());
+    final var sent = name(read.sent());
+    body.line("  private " + analysis.simple() + "() {}").blank();
+    body.line(
+      "  /** A new {@code " +
+        read.held().getSimpleName() +
+        "} built whole from {@code sent}; null for a null {@code sent}. */"
+    );
+    body.line("  public static " + held + " forward(final " + sent + " sent" + services + ") {");
+    body.line("    if (sent == null) return null;");
+    body.line("    return build(sent" + args + ", new Writes());");
+    body.line("  }").blank();
+    body.line("  /** Writes into {@code held} only what {@code sent} sends, and returns {@code held}. */");
+    body.line(
+      "  public static " + held + " update(final " + held + " held, final " + sent + " sent" + services + ") {"
+    );
+    body.line("    final var writes = new Writes();");
+    body.line("    try {");
+    body.line("      prepareUpdate(held, sent" + args + ", writes);");
+    body.line("    } catch (final RuntimeException refused) {");
+    body.line("      writes.undo();");
+    body.line("      throw refused;");
+    body.line("    }");
+    body.line("    writes.run();");
+    body.line("    return held;");
+    body.line("  }").blank();
+    body.line("  /** Writes everything {@code sent} sends into {@code held}, and returns {@code held}. */");
+    body.line(
+      "  public static " + held + " replace(final " + held + " held, final " + sent + " sent" + services + ") {"
+    );
+    body.line("    final var writes = new Writes();");
+    body.line("    try {");
+    body.line("      prepareReplace(held, sent" + args + ", writes);");
+    body.line("    } catch (final RuntimeException refused) {");
+    body.line("      writes.undo();");
+    body.line("      throw refused;");
+    body.line("    }");
+    body.line("    writes.run();");
+    body.line("    return held;");
+    body.line("  }").blank();
+    new Pairs(analysis, keys).emit(body);
+    final var plan = analysis.plan();
+    body.line("  /** The key {@code sent} names, or null where it names none. */");
+    body.line("  public static Object key(final " + sent + " sent) {");
+    body.line(
+      "    return " +
+        (plan.keyHeld() == null
+          ? "null"
+          : "Matching.named(" + read(read.sent(), "sent", plan.keySent()) + ", " + plan.zeroIsNone() + ")") +
+        ";"
+    );
+    body.line("  }").blank();
+    body.line("  /** The key {@code held} has. */");
+    body.line("  public static Object heldKey(final " + held + " held) {");
+    body.line(
+      "    return " +
+        (plan.keyHeld() == null
+          ? "null"
+          : "Matching.named(held." + getter(read.held(), plan.keyHeld()) + "(), " + plan.zeroIsNone() + ")") +
+        ";"
+    );
+    body.line("  }").blank();
+    code(body, analysis);
+    if (!read.givens().isEmpty()) {
+      body
+        .blank()
+        .line("  /** The values the mapper's words give, read from its field the first time one is needed. */");
+      body.line("  private static final class Given {").blank();
+      for (final var given : read.givens()) {
+        final var type = env.getTypeUtils().erasure(given.type()).toString();
+        body.line(
+          "    static final " +
+            type +
+            " " +
+            ApplyWords.constantName(PropertyNames.property(given.accessor())) +
+            " = (" +
+            type +
+            ") ApplyChain.given(" +
+            name(read.declaring()) +
+            "." +
+            read.field().getSimpleName() +
+            ", \"" +
+            given.accessor() +
+            "\");"
+        );
+      }
+      body.line("  }");
+    }
+    final var text = body.toString() + keys;
+    final var imports = new ArrayList<String>();
+    if (text.contains("ApplyChain.")) imports.add("io.github.eschizoid.telescope.ApplyChain");
+    imports.add("io.github.eschizoid.telescope.conversion.ApplyCode");
+    imports.add("io.github.eschizoid.telescope.conversion.Changes");
+    if (text.contains("ContainerCopy.")) imports.add("io.github.eschizoid.telescope.conversion.ContainerCopy");
+    if (text.contains("Matching.")) imports.add("io.github.eschizoid.telescope.conversion.Matching");
+    if (text.contains("RefusedValueException")) imports.add(
+      "io.github.eschizoid.telescope.conversion.RefusedValueException"
+    );
+    imports.add("io.github.eschizoid.telescope.conversion.ServiceNeeds");
+    imports.add("io.github.eschizoid.telescope.conversion.Writes");
+    imports.add("java.util.List");
+    for (final var imported : imports) out.line("import " + imported + ";");
+    out.blank();
+    out.line("/**");
+    out.line(
+      " * The code telescope-codegen generated for {@code " +
+        read.label() +
+        "}, which changes " +
+        article(read.held().getSimpleName().toString())
+    );
+    out.line(" * from " + article(read.sent().getSimpleName().toString()) + ".");
+    out.line(" */");
+    out.line("public final class " + analysis.simple() + " {").blank();
+    if (keys.length() > 0) out.raw(keys.toString()).blank();
+    out.raw(body.toString());
+    out.line("}");
+    writeFile(analysis.qualified(), out.toString(), read.field());
+    writeProvider(analysis);
+  }
+
+  /** The {@code ApplyCode} the mapper runs, as a constant of the class. */
+  private void code(final Source body, final Analysis analysis) {
+    final var read = analysis.read();
+    final var held = name(read.held());
+    final var sent = name(read.sent());
+    final var cast = new StringBuilder();
+    for (var i = 0; i < analysis.services().size(); i++) {
+      cast.append(", (").append(name(analysis.services().get(i).type())).append(") services[").append(i).append("]");
+    }
+    body.line("  /** What the mapper runs, which its provider hands to it. */");
+    body.line("  public static final ApplyCode<" + sent + ", " + held + "> CODE = new Code();").blank();
+    body.line("  private static final class Code implements ApplyCode<" + sent + ", " + held + "> {").blank();
+    body.line("    @Override");
+    body.line("    public String field() {");
+    body.line(
+      "      return \"" +
+        env.getElementUtils().getBinaryName(read.declaring()) +
+        "#" +
+        read.field().getSimpleName() +
+        "\";"
+    );
+    body.line("    }").blank();
+    body.line("    @Override");
+    body.line("    public List<String> words() {");
+    body.line("      return List.of(" + quoted(read.kinds()) + ");");
+    body.line("    }").blank();
+    body.line("    @Override");
+    body.line("    public List<ServiceNeeds.Need> needs() {");
+    final var needs = new ArrayList<String>();
+    for (final var need : analysis.needs()) needs.add(need(need));
+    body.line("      return List.of(" + String.join(",", needs) + (needs.isEmpty() ? "" : "\n      ") + ");");
+    body.line("    }").blank();
+    body.line("    @Override");
+    body.line("    public " + held + " forward(final " + sent + " sent, final Object[] services) {");
+    body.line("      return " + analysis.simple() + ".forward(sent" + cast + ");");
+    body.line("    }").blank();
+    body.line("    @Override");
+    body.line(
+      "    public void prepare(final " +
+        held +
+        " held, final " +
+        sent +
+        " sent, final boolean update, final Object[] services, final Writes writes) {"
+    );
+    body.line("      if (update) prepareUpdate(held, sent" + cast + ", writes);");
+    body.line("      else prepareReplace(held, sent" + cast + ", writes);");
+    body.line("    }").blank();
+    body.line("    @Override");
+    body.line("    public boolean keyed() {");
+    body.line("      return " + (analysis.plan().keyHeld() != null) + ";");
+    body.line("    }").blank();
+    body.line("    @Override");
+    body.line("    public Object key(final " + sent + " sent) {");
+    body.line("      return " + analysis.simple() + ".key(sent);");
+    body.line("    }").blank();
+    body.line("    @Override");
+    body.line("    public Object heldKey(final " + held + " held) {");
+    body.line("      return " + analysis.simple() + ".heldKey(held);");
+    body.line("    }");
+    body.line("  }");
+  }
+
+  /**
+   * The methods of the mapper's own pair, and of every pair of nested objects its plan reaches, one
+   * set per pair, so a recursive type calls the methods it is in. No local, parameter or member the
+   * code declares is named after anything of the application's: locals are numbered, and a
+   * service's variable never takes a name the code uses.
+   */
+  private final class Pairs {
+
+    private final Analysis analysis;
+    private final Source keys;
+    private final Map<String, Integer> numbers = new LinkedHashMap<>();
+    private final Map<String, String[]> paths = new LinkedHashMap<>();
+    private final List<String> order = new ArrayList<>();
+    private int matchings;
+
+    Pairs(final Analysis analysis, final Source keys) {
+      this.analysis = analysis;
+      this.keys = keys;
+    }
+
+    /** Writes every pair's methods into {@code out}: the mapper's own first. */
+    void emit(final Source out) {
+      final var top = analysis.plan();
+      final var read = analysis.read();
+      new Pair(this, top, "", read.held().getSimpleName().toString(), read.sent().getSimpleName().toString()).emit(
+        out,
+        true
+      );
+      for (var i = 0; i < order.size(); i++) {
+        final var key = order.get(i);
+        final var at = paths.get(key);
+        new Pair(this, top.pairs().get(key), String.valueOf(numbers.get(key)), at[0], at[1]).emit(out, false);
+      }
+    }
+
+    /** The number of {@code pair}'s methods, given the first time a property reaches it. */
+    String number(final String pair, final String heldPath, final String sentPath) {
+      if (!numbers.containsKey(pair)) {
+        numbers.put(pair, numbers.size() + 1);
+        paths.put(pair, new String[] { heldPath, sentPath });
+        order.add(pair);
+      }
+      return String.valueOf(numbers.get(pair));
+    }
+
+    String matching() {
+      return "MATCHING_" + ++matchings;
+    }
+  }
+
+  /** One pair's methods. */
+  private final class Pair {
+
+    private final Pairs pairs;
+    private final Analysis analysis;
+    private final ApplyRules.Plan<TypeMirror> plan;
+    private final String suffix;
+    private final String heldPath;
+    private final String sentPath;
+    private final TypeElement held;
+    private final TypeElement sent;
+    private int locals;
+
+    Pair(
+      final Pairs pairs,
+      final ApplyRules.Plan<TypeMirror> plan,
+      final String suffix,
+      final String heldPath,
+      final String sentPath
+    ) {
+      this.pairs = pairs;
+      this.analysis = pairs.analysis;
+      this.plan = plan;
+      this.suffix = suffix;
+      this.heldPath = heldPath;
+      this.sentPath = sentPath;
+      this.held = asElement(plan.held());
+      this.sent = asElement(plan.sent());
+    }
+
+    /**
+     * The write of {@code value} into {@code property} of {@code held}, which remembers the value
+     * it replaces, so a set's refusal made after it can put that value back.
+     */
+    private String setTo(final String property, final String value) {
+      return "writes.set(held::" + getter(held, property) + ", held::" + setter(property) + ", " + value + ");";
+    }
+
+    /** A local not yet declared in the method being written. */
+    private String fresh() {
+      return "v" + ++locals;
+    }
+
+    void emit(final Source out, final boolean top) {
+      final var services = params(analysis.services());
+      final var heldName = name(held);
+      final var sentName = name(sent);
+      locals = 0;
+      out.line(
+        "  private static " +
+          heldName +
+          " build" +
+          suffix +
+          "(final " +
+          sentName +
+          " sent" +
+          services +
+          ", final Writes writes) {"
+      );
+      out.line("    final var made = new " + heldName + "();");
+      for (final var step : plan.steps()) build(out, step);
+      out.line("    return made;");
+      out.line("  }").blank();
+      prepareMethod(out, top, true);
+      prepareMethod(out, top, false);
+    }
+
+    /** The method name of the nested pair {@code step} reaches, numbered the first time. */
+    private String nestedSuffix(final ApplyRules.Nested<TypeMirror> step) {
+      // A pair's refusals name its own classes; the property reaching it prefixes a refused field.
+      final var plan = analysis.plan().pairs().get(step.pair());
+      return pairs.number(
+        step.pair(),
+        asElement(plan.held()).getSimpleName().toString(),
+        asElement(plan.sent()).getSimpleName().toString()
+      );
+    }
+
+    /** The read of sent property {@code property}, boxed, so a null test reads it. */
+    private String sentRead(final String property) {
+      return "Changes.box(" + read(sent, "sent", property) + ")";
+    }
+
+    private String sentField(final String property) {
+      return field(sentPath + "." + property);
+    }
+
+    /** The value a copy writes of {@code local}: itself, or widened. */
+    private String converted(final ApplyRules.Copy<TypeMirror> copy, final String local) {
+      return copy.widen() == null
+        ? local
+        : local + "." + copy.widen().toLowerCase().replace("integer", "int") + "Value()";
+    }
+
+    private void build(final Source out, final ApplyRules.Step<TypeMirror> step) {
+      final var property = step.property();
+      final var write = "made." + setter(property);
+      switch (step) {
+        case ApplyRules.Copy<TypeMirror> copy -> {
+          final var value = fresh();
+          out.line("    final var " + value + " = " + sentRead(copy.sent()) + ";");
+          if (copy.primitive()) out.line(
+            "    if (" + value + " != null) " + write + "(" + converted(copy, value) + ");"
+          );
+          else if (copy.widen() == null) out.line("    " + write + "(" + value + ");");
+          else out.line("    " + write + "(" + value + " == null ? null : " + converted(copy, value) + ");");
+        }
+        case ApplyRules.Nested<TypeMirror> nested -> {
+          final var number = nestedSuffix(nested);
+          final var value = fresh();
+          out.line("    final var " + value + " = " + sentRead(nested.sent()) + ";");
+          out.line("    if (" + value + " == null) " + write + "(null);");
+          out.line("    else {");
+          out.line("      writes.enter(" + value + ", \"" + escape(sentField(nested.sent())) + "\");");
+          out.line("      try {");
+          out.line("        " + write + "(build" + number + "(" + value + args(analysis.services()) + ", writes));");
+          final var refused = fresh();
+          out.line("      } catch (final RefusedValueException " + refused + ") {");
+          out.line("        throw Changes.under(" + refused + ", \"" + nested.sent() + "\");");
+          out.line("      }");
+          out.line("      writes.leave(" + value + ");");
+          out.line("    }");
+        }
+        case ApplyRules.Values<TypeMirror> values -> out.line(
+          "    Changes.valuesBuilt(made, " +
+            accessors(property) +
+            ", " +
+            read(sent, "sent", values.sent()) +
+            ", " +
+            declared(values.type()) +
+            ", " +
+            messages(property) +
+            ", \"" +
+            escape(sentField(values.sent())) +
+            "\");"
+        );
+        case ApplyRules.Refer<TypeMirror> refer -> {
+          final var value = fresh();
+          out.line("    final var " + value + " = " + sentRead(refer.sent()) + ";");
+          out.line("    " + write + "(" + referred(refer, value) + ");");
+        }
+        case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, null);
+        case ApplyRules.Each<TypeMirror> each -> {
+          final var element = element(each);
+          final var made = fresh();
+          final var added = fresh();
+          out.line(
+            "    final var " +
+              made +
+              " = " +
+              matching(each) +
+              ".all(" +
+              sentRead(each.sent()) +
+              ").build(" +
+              added +
+              " -> " +
+              element.simple() +
+              ".forward(" +
+              added +
+              elementArgs(element) +
+              "));"
+          );
+          out.line(
+            "    Changes.elementsBuilt(made, " +
+              accessors(property) +
+              ", " +
+              adder(each) +
+              ", " +
+              pointBack(each) +
+              ", " +
+              made +
+              ", " +
+              declared(propertyType(held, property)) +
+              ", " +
+              messages(property) +
+              ");"
+          );
+        }
+      }
+    }
+
+    /** The getter and the setter, or null, of {@code property}, as method references. */
+    private String accessors(final String property) {
+      return (
+        name(held) +
+        "::" +
+        getter(held, property) +
+        ", " +
+        (hasSetter(held, property) ? name(held) + "::" + setter(property) : "null")
+      );
+    }
+
+    /** The field, the path and the setter a refusal of a container names. */
+    private String messages(final String property) {
+      return (
+        "\"" +
+        escape(analysis.read().label()) +
+        "\", \"" +
+        escape(heldPath + "." + property) +
+        "\", \"" +
+        setter(property) +
+        "\""
+      );
+    }
+
+    /** The class literal of the erasure of {@code type}. */
+    private String declared(final TypeMirror type) {
+      return name(asElement(type)) + ".class";
+    }
+
+    private String elementArgs(final Analysis element) {
+      final var out = new StringBuilder();
+      for (final var service : element.services()) out.append(", ").append(serviceVariable(current(service.type())));
+      return out.toString();
+    }
+
+    /** The prepare method of this pair for an update, or a replace, written into {@code out}. */
+    private void prepareMethod(final Source out, final boolean top, final boolean update) {
+      locals = 0;
+      final var services = params(analysis.services());
+      final var verb = update ? "Update" : "Replace";
+      out.line(
+        "  /** Works out " +
+          (update ? "an update" : "a replace") +
+          " of {@code held} from {@code sent}, refusing or adding each write to {@code writes}. */"
+      );
+      out.line(
+        "  " +
+          (top ? "public static" : "private static") +
+          " void prepare" +
+          verb +
+          suffix +
+          "(final " +
+          name(held) +
+          " held, final " +
+          name(sent) +
+          " sent" +
+          services +
+          ", final Writes writes) {"
+      );
+      if (top && plan.keyHeld() != null) {
+        final var key = fresh();
+        final var holds = fresh();
+        out.line("    final var " + key + " = key(sent);");
+        out.line("    final var " + holds + " = heldKey(held);");
+        out.line("    if (" + key + " != null && !" + key + ".equals(" + holds + ")) {");
+        out.line("      throw new RefusedValueException(");
+        out.line("        \"" + plan.keySent() + "\",");
+        out.line(
+          "        \"" +
+            escape(sent.getSimpleName() + "." + plan.keySent()) +
+            " is \" + " +
+            key +
+            " + \", and the " +
+            escape(held.getSimpleName().toString()) +
+            " changed holds \" + " +
+            holds +
+            " + \"; nothing was written\""
+        );
+        out.line("      );");
+        out.line("    }");
+      }
+      for (final var step : plan.steps()) prepare(out, step, update);
+      out.line("  }").blank();
+    }
+
+    /** The lines working out one step's write, which they add to {@code writes}. */
+    private void prepare(final Source out, final ApplyRules.Step<TypeMirror> step, final boolean update) {
+      final var property = step.property();
+      final var set = "held." + setter(property);
+      switch (step) {
+        case ApplyRules.Copy<TypeMirror> copy -> {
+          if (copy.key()) return;
+          final var value = fresh();
+          out.line("    final var " + value + " = " + sentRead(copy.sent()) + ";");
+          if (update) {
+            out.line("    if (" + value + " != null) " + setTo(property, converted(copy, value)));
+            return;
+          }
+          if (copy.primitive()) {
+            out.line("    if (" + value + " == null) {");
+            out.line("      throw new RefusedValueException(");
+            out.line("        \"" + escape(sentField(copy.sent())) + "\",");
+            out.line(
+              "        \"" +
+                escape(ApplyWording.nullIntoPrimitive(heldPath + "." + property, copy.type().toString())) +
+                "\""
+            );
+            out.line("      );");
+            out.line("    }");
+            out.line("    " + setTo(property, converted(copy, value)));
+          } else if (copy.widen() == null) out.line("    " + setTo(property, value));
+          else out.line("    " + setTo(property, value + " == null ? null : " + converted(copy, value)));
+        }
+        case ApplyRules.Nested<TypeMirror> nested -> {
+          final var number = nestedSuffix(nested);
+          final var args = args(analysis.services());
+          final var value = fresh();
+          final var at = fresh();
+          final var built = fresh();
+          out.line("    final var " + value + " = " + sentRead(nested.sent()) + ";");
+          if (update) out.line("    if (" + value + " != null) {");
+          else {
+            out.line("    if (" + value + " == null) " + setTo(property, "null"));
+            out.line("    else {");
+          }
+          final var refused = fresh();
+          out.line("      writes.enter(" + value + ", \"" + escape(sentField(nested.sent())) + "\");");
+          out.line("      final var " + at + " = held." + getter(held, property) + "();");
+          out.line("      try {");
+          out.line("        if (" + at + " != null) {");
+          out.line(
+            "          prepare" +
+              (update ? "Update" : "Replace") +
+              number +
+              "(" +
+              at +
+              ", " +
+              value +
+              args +
+              ", writes);"
+          );
+          out.line("          // A getter giving a new object each time took the change into a copy: write it back.");
+          out.line("          if (held." + getter(held, property) + "() != " + at + ") " + setTo(property, at));
+          out.line("        } else {");
+          out.line("          final var " + built + " = build" + number + "(" + value + args + ", writes);");
+          out.line("          " + setTo(property, built));
+          out.line("        }");
+          out.line("      } catch (final RefusedValueException " + refused + ") {");
+          out.line("        throw Changes.under(" + refused + ", \"" + nested.sent() + "\");");
+          out.line("      }");
+          out.line("      writes.leave(" + value + ");");
+          out.line("    }");
+        }
+        case ApplyRules.Values<TypeMirror> values -> out.line(
+          "    Changes.values(held, " +
+            accessors(property) +
+            ", " +
+            read(sent, "sent", values.sent()) +
+            ", " +
+            update +
+            ", " +
+            declared(values.type()) +
+            ", " +
+            messages(property) +
+            ", \"" +
+            escape(sentField(values.sent())) +
+            "\", writes);"
+        );
+        case ApplyRules.Refer<TypeMirror> refer -> {
+          final var reference = links().reference(held, refer.property());
+          final var resolver = serviceVariable(reference.resolver());
+          final var entity = name(reference.entity());
+          final var value = fresh();
+          final var id = fresh();
+          final var made = fresh();
+          final var identifier =
+            refer.carried() == null ? value : value + " == null ? null : " + identifier(refer, value);
+          out.line("    final var " + value + " = " + sentRead(refer.sent()) + ";");
+          final var indent = update ? "      " : "    ";
+          if (update) out.line("    if (" + value + " != null) {");
+          out.line(indent + "final var " + id + " = " + identifier + ";");
+          out.line(
+            indent +
+              "ContainerCopy.requireReference(" +
+              resolver +
+              ", " +
+              entity +
+              ".class, " +
+              id +
+              ", \"" +
+              escape(sentField(refer.sent())) +
+              "\");"
+          );
+          out.line(
+            indent +
+              "final var " +
+              made +
+              " = (" +
+              entity +
+              ") ContainerCopy.referenceTo(" +
+              resolver +
+              ", " +
+              entity +
+              ".class, " +
+              id +
+              ");"
+          );
+          out.line(indent + setTo(property, made));
+          if (update) out.line("    }");
+        }
+        case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, update);
+        case ApplyRules.Each<TypeMirror> each -> {
+          final var element = element(each);
+          final var verb = update ? "Update" : "Replace";
+          final var matched = fresh();
+          final var heldOne = fresh();
+          final var sentOne = fresh();
+          final var into = fresh();
+          final var made = fresh();
+          final var added = fresh();
+          final var elementArgs = elementArgs(element);
+          out.line(
+            "    final var " +
+              matched +
+              " = " +
+              matching(each) +
+              "." +
+              (update ? "update" : "replace") +
+              "(held." +
+              getter(held, property) +
+              "(), " +
+              sentRead(each.sent()) +
+              ");"
+          );
+          out.line(
+            "    " +
+              matched +
+              ".prepare((" +
+              heldOne +
+              ", " +
+              sentOne +
+              ", " +
+              into +
+              ") -> " +
+              element.simple() +
+              ".prepare" +
+              verb +
+              "(" +
+              heldOne +
+              ", " +
+              sentOne +
+              elementArgs +
+              ", " +
+              into +
+              "), writes);"
+          );
+          out.line(
+            "    final var " +
+              made +
+              " = " +
+              matched +
+              ".build(" +
+              added +
+              " -> " +
+              element.simple() +
+              ".forward(" +
+              added +
+              elementArgs +
+              "));"
+          );
+          out.line(
+            "    Changes.elements(held, " +
+              accessors(property) +
+              ", " +
+              adder(each) +
+              ", " +
+              remover(each) +
+              ", " +
+              pointBack(each) +
+              ", " +
+              pointsAt(each) +
+              ", " +
+              matched +
+              ", " +
+              made +
+              ", " +
+              declared(propertyType(held, property)) +
+              ", \"" +
+              property +
+              "\", " +
+              messages(property) +
+              ", writes);"
+          );
+        }
+      }
+    }
+
+    /**
+     * The lines of a word: for a new object ({@code update} null) writing into {@code made}, else
+     * adding the write into {@code held} to {@code writes}. An update writes a {@code from} alone,
+     * where its first step gives a value; a replace refuses a null for a primitive; a new object
+     * leaves a primitive at its default; and a word writing the key a {@code matching} names writes
+     * a new object alone.
+     */
+    private void worded(final Source out, final ApplyRules.Worded<TypeMirror> worded, final Boolean update) {
+      final var word = analysis.read().words().get(worded.word());
+      final var property = worded.property();
+      final var type = propertyType(held, property);
+      final var primitive = ApplyWords.primitive(type);
+      final var building = update == null;
+      if (!building && (worded.key() || (update && word.kind() != ApplyRules.Kind.FROM))) return;
+      final var write = building ? "made." + setter(property) : "held." + setter(property);
+      final String value;
+      var indent = "    ";
+      switch (word.kind()) {
+        case FROM -> {
+          final var steps = word.steps();
+          var at = fresh();
+          out.line(indent + "final var " + at + " = Changes.box(" + call(steps.getFirst(), "sent") + ");");
+          if (!building && update) {
+            out.line(indent + "if (" + at + " != null) {");
+            indent = "      ";
+          }
+          for (var i = 1; i < steps.size(); i++) {
+            final var next = fresh();
+            out.line(
+              indent +
+                "final var " +
+                next +
+                " = " +
+                at +
+                " == null ? null : Changes.box(" +
+                call(steps.get(i), at) +
+                ");"
+            );
+            at = next;
+          }
+          if (word.orElse() != null) {
+            final var or = fresh();
+            out.line(
+              indent + "final var " + or + " = " + at + " != null ? " + at + " : Changes.box(" + word.orElse() + ");"
+            );
+            at = or;
+          }
+          value = at;
+        }
+        case USING -> {
+          final var service = serviceVariable(word.service());
+          var at = fresh();
+          out.line(
+            indent +
+              "final var " +
+              at +
+              " = Changes.box(" +
+              service +
+              "." +
+              word.serviceMethod() +
+              "(" +
+              (word.takesSent() ? "sent" : "") +
+              "));"
+          );
+          if (word.orElse() != null) {
+            final var or = fresh();
+            out.line(
+              indent + "final var " + or + " = " + at + " != null ? " + at + " : Changes.box(" + word.orElse() + ");"
+            );
+            at = or;
+          }
+          value = at;
+        }
+        case TO -> {
+          out.line(indent + (building ? write + "(" + word.value() + ");" : setTo(property, word.value())));
+          return;
+        }
+        case EACH -> throw new IllegalStateException("each is no set word");
+        default -> throw new IllegalStateException("no word " + word.kind());
+      }
+      if (building) {
+        if (primitive) out.line(indent + "if (" + value + " != null) " + write + "(" + value + ");");
+        else out.line(indent + write + "(" + value + ");");
+        return;
+      }
+      if (update) {
+        out.line(indent + "if (" + value + " != null) " + setTo(property, value));
+        out.line("    }");
+        return;
+      }
+      if (primitive) {
+        final var path = heldPath + "." + property;
+        if (word.kind() == ApplyRules.Kind.FROM) {
+          out.line(
+            indent +
+              "if (" +
+              value +
+              " == null) throw new RefusedValueException(\"" +
+              escape(word.reads() != null ? word.reads() : property) +
+              "\", \"" +
+              escape(ApplyWording.nullIntoPrimitive(path, type.toString())) +
+              "\");"
+          );
+        } else {
+          out.line(
+            indent +
+              "if (" +
+              value +
+              " == null) throw new IllegalStateException(\"" +
+              escape(
+                ApplyWording.nullFromBean(
+                  analysis.read().label(),
+                  word.service().getSimpleName() + "::" + word.serviceMethod(),
+                  path,
+                  type.toString()
+                )
+              ) +
+              "\");"
+          );
+        }
+      }
+      out.line(indent + setTo(property, value));
+    }
+
+    private String serviceVariable(final TypeElement service) {
+      for (final var each : analysis.services()) if (each.type().equals(service)) return each.variable();
+      throw new IllegalStateException("no service " + service);
+    }
+
+    /** The call of one step of a {@code from} on {@code value}. */
+    private String call(final ApplyWords.Step step, final String value) {
+      return switch (step.kind()) {
+        case INSTANCE -> value + "." + step.method() + "()";
+        case STATIC -> step.owner() + "." + step.method() + "(" + value + ")";
+        case BOUND -> step.owner() + "." + step.method() + "(" + value + ")";
+      };
+    }
+
+    private String referred(final ApplyRules.Refer<TypeMirror> refer, final String local) {
+      final var reference = links().reference(held, refer.property());
+      final var resolver = serviceVariable(reference.resolver());
+      final var identifier = identifier(refer, local);
+      return (
+        local +
+        " == null ? null : (" +
+        name(reference.entity()) +
+        ") ContainerCopy.referenceTo(" +
+        resolver +
+        ", " +
+        name(reference.entity()) +
+        ".class, " +
+        identifier +
+        ")"
+      );
+    }
+
+    /** The identifier a reference is made by: the sent value, or the property of it carrying it. */
+    private String identifier(final ApplyRules.Refer<TypeMirror> refer, final String local) {
+      return refer.carried() == null
+        ? local
+        : local + "." + readMethod(asElement(propertyType(sent, refer.sent())), refer.carried()) + "()";
+    }
+
+    private Analysis element(final ApplyRules.Each<TypeMirror> each) {
+      return analysed.get(keyOf(analysis.read().words().get(each.word()).element()));
+    }
+
+    /** A new constant matching the elements of {@code each}. */
+    private String matching(final ApplyRules.Each<TypeMirror> each) {
+      final var constant = pairs.matching();
+      final var keys = pairs.keys;
+      final var element = element(each);
+      final var word = analysis.read().words().get(each.word());
+      final var elementHeld = name(word.elementHeld());
+      final var elementSent = name(word.elementSent());
+      final var label = analysis.read().label();
+      final var plan = element.plan();
+      if (plan.keyHeld() != null) {
+        keys.line(
+          "  private static final Matching.Key<" +
+            elementHeld +
+            ", " +
+            elementSent +
+            "> " +
+            constant +
+            " = Matching.key("
+        );
+        keys.line("    \"" + escape(label) + "\",");
+        keys.line("    \"" + heldPath + "." + each.property() + "\",");
+        keys.line("    \"" + sentPath + "." + each.sent() + "\",");
+        keys.line("    \"" + word.elementSent().getSimpleName() + "\",");
+        keys.line("    \"" + word.elementHeld().getSimpleName() + "\",");
+        keys.line("    \"" + plan.keyHeld() + "\",");
+        keys.line("    \"" + plan.keySent() + "\",");
+        keys.line("    " + element.simple() + "::heldKey,");
+        keys.line("    " + element.simple() + "::key,");
+        keys.line("    false");
+        keys.line("  );");
+      } else {
+        final var mapper = label(word.element());
+        keys.line(
+          "  private static final Matching.Key<" +
+            elementHeld +
+            ", " +
+            elementSent +
+            "> " +
+            constant +
+            " = Matching.unkeyed("
+        );
+        keys.line("    \"" + escape(label) + "\",");
+        keys.line("    \"" + sentPath + "." + each.sent() + "\",");
+        keys.line("    \"" + word.elementSent().getSimpleName() + "\",");
+        keys.line("    \"each(" + word.written() + ", " + mapper + ")\",");
+        keys.line("    \"" + mapper + "\",");
+        final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+        final var line = new ApplyRules<>(props, new MirrorFacts(props)).matchingLine(word.elementHeld().asType());
+        keys.line("    " + (line == null ? "null" : "\"" + escape(line) + "\""));
+        keys.line("  );");
+      }
+      return constant;
+    }
+
+    /** The class's adder of collection {@code each} as a method reference, or null. */
+    private String adder(final ApplyRules.Each<TypeMirror> each) {
+      final var members = links().membersOf(held, each.property());
+      return members.adder() == null ? "null" : name(held) + "::" + members.adder().getSimpleName();
+    }
+
+    /** The class's remover of collection {@code each} as a method reference, or null. */
+    private String remover(final ApplyRules.Each<TypeMirror> each) {
+      final var members = links().membersOf(held, each.property());
+      return members.remover() == null ? "null" : name(held) + "::" + members.remover().getSimpleName();
+    }
+
+    /** The setter of the elements' back-reference as a method reference, or null. */
+    private String pointBack(final ApplyRules.Each<TypeMirror> each) {
+      final var back = links().backReference(held, each.property());
+      final var element = analysis.read().words().get(each.word()).elementHeld();
+      return back == null ? "null" : name(element) + "::" + setter(back);
+    }
+
+    /** The getter of the elements' back-reference as a method reference, or null. */
+    private String pointsAt(final ApplyRules.Each<TypeMirror> each) {
+      final var back = links().backReference(held, each.property());
+      final var element = analysis.read().words().get(each.word()).elementHeld();
+      return back == null ? "null" : name(element) + "::" + getter(element, back);
+    }
+  }
+
+  private void writeProvider(final Analysis analysis) {
+    final var read = analysis.read();
+    final var provider = analysis.simple() + "Provider";
+    final var held = name(read.held());
+    final var sent = name(read.sent());
+    final var out = new Source();
+    if (!analysis.pkg().isEmpty()) out.line("package " + analysis.pkg() + ";").blank();
+    out.line("import io.github.eschizoid.telescope.conversion.BridgeProvider;");
+    out.line("import io.github.eschizoid.telescope.conversion.Updater;");
+    out.line("import java.util.List;").blank();
+    out.line(
+      "/** Registers {@link " +
+        analysis.simple() +
+        "}, the code of {@code " +
+        read.label() +
+        "}, so a container finds the field. */"
+    );
+    out.line("public final class " + provider + " implements BridgeProvider {").blank();
+    out.line("  /** Called by {@code ServiceLoader}. */");
+    out.line("  public " + provider + "() {}").blank();
+    final var readable = !read.field().getModifiers().contains(Modifier.PRIVATE);
+    method(out, "Class<?>", "sourceType", sent + ".class");
+    method(out, "Class<?>", "targetType", held + ".class");
+    method(out, "Object", "bridge", analysis.simple() + ".CODE");
+    method(out, "Class<?>", "declaringType", name(read.declaring()) + ".class");
+    method(out, "String", "fieldName", readable ? "\"" + read.field().getSimpleName() + "\"" : "null");
+    method(out, "Class<?>", "fieldType", readable ? "Updater.class" : "null");
+    method(out, "boolean", "chain", "true");
+    method(out, "boolean", "apply", "true");
+    method(out, "List<String>", "rowKinds", "List.of(" + quoted(read.kinds()) + ")");
+    final var classes = new ArrayList<String>();
+    for (final var service : analysis.services()) classes.add(name(service.type()) + ".class");
+    method(out, "List<Class<?>>", "services", "List.of(" + String.join(", ", classes) + ")");
+    method(out, "Object", "field", readable ? name(read.declaring()) + "." + read.field().getSimpleName() : "null");
+    out.line("}");
+    final var qualified = (analysis.pkg().isEmpty() ? "" : analysis.pkg() + ".") + provider;
+    writeFile(qualified, out.toString(), read.field());
+    providers.add(qualified);
+    final var elements = env.getElementUtils();
+    recorder.record(
+      read.declaring(),
+      read.field().getSimpleName().toString(),
+      elements.getBinaryName(read.sent()).toString(),
+      elements.getBinaryName(read.held()).toString(),
+      qualified
+    );
+  }
+
+  private static void method(final Source out, final String type, final String name, final String value) {
+    out.line("  @Override");
+    out.line("  public " + type + " " + name + "() {");
+    out.line("    return " + value + ";");
+    out.line("  }").blank();
+  }
+
+  private void writeFile(final String qualified, final String text, final Element origin) {
+    try {
+      final var file = env.getFiler().createSourceFile(qualified, origin);
+      try (final var out = new PrintWriter(file.openWriter())) {
+        out.print(text);
+      }
+    } catch (final FilerException e) {
+      error(origin, "Cannot generate " + qualified + ": that name is already taken in this compilation");
+    } catch (final IOException e) {
+      error(origin, "Failed to write " + qualified + ": " + e.getMessage());
+    }
+  }
+
+  // ---------------------------------------------------------------- names and facts
+
+  private String label(final VariableElement field) {
+    return field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
+  }
+
+  private String params(final List<Service> services) {
+    final var out = new StringBuilder();
+    for (final var service : services)
+      out.append(", final ").append(name(service.type())).append(' ').append(service.variable());
+    return out.toString();
+  }
+
+  private static String args(final List<Service> services) {
+    final var out = new StringBuilder();
+    for (final var service : services) out.append(", ").append(service.variable());
+    return out.toString();
+  }
+
+  /**
+   * The simple names the generated classes import, which a class of the package would lose to them.
+   */
+  private static final Set<String> IMPORTED = Set.of(
+    "ApplyChain",
+    "ApplyCode",
+    "BridgeProvider",
+    "Changes",
+    "ContainerCopy",
+    "List",
+    "Matching",
+    "RefusedValueException",
+    "ServiceNeeds",
+    "Updater",
+    "Writes"
+  );
+
+  /**
+   * How the generated code names {@code type}: by its simple name in its own package and in {@code
+   * java.lang}, and in full where a class it imports takes the simple name of the outermost class.
+   */
+  private String name(final TypeElement type) {
+    final var pkg = env.getElementUtils().getPackageOf(type).getQualifiedName().toString();
+    final var qualified = type.getQualifiedName().toString();
+    var outer = type;
+    while (outer.getEnclosingElement() instanceof TypeElement enclosing) outer = enclosing;
+    if (IMPORTED.contains(outer.getSimpleName().toString())) return qualified;
+    if (pkg.equals(genPkg) && !pkg.isEmpty()) return qualified.substring(pkg.length() + 1);
+    if (pkg.equals("java.lang")) return qualified.substring(10);
+    return qualified;
+  }
+
+  private TypeElement asElement(final TypeMirror type) {
+    return (TypeElement) env.getTypeUtils().asElement(env.getTypeUtils().erasure(type));
+  }
+
+  /**
+   * The read of {@code property} of {@code owner} from {@code value}: a component, or a getter
+   * call.
+   */
+  private String read(final TypeElement owner, final String value, final String property) {
+    return value + "." + readMethod(owner, property) + "()";
+  }
+
+  private String readMethod(final TypeElement owner, final String property) {
+    return owner.getKind() == ElementKind.RECORD ? property : getter(owner, property);
+  }
+
+  private String getter(final TypeElement owner, final String property) {
+    final var cap = capitalized(property);
+    for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))) {
+      if (method.getParameters().isEmpty() && method.getSimpleName().contentEquals("is" + cap)) return "is" + cap;
+    }
+    return "get" + cap;
+  }
+
+  private static String setter(final String property) {
+    return "set" + capitalized(property);
+  }
+
+  private boolean hasSetter(final TypeElement owner, final String property) {
+    return new MirrorFacts(new MirrorProps(env.getTypeUtils(), env.getElementUtils())).setter(owner.asType(), property);
+  }
+
+  private TypeMirror propertyType(final TypeElement owner, final String property) {
+    for (final var each : new MirrorProps(env.getTypeUtils(), env.getElementUtils()).properties(owner.asType())) {
+      if (each.name().equals(property)) return each.member();
+    }
+    return env.getTypeUtils().getNoType(TypeKind.NONE);
+  }
+
+  private MirrorLinks links() {
+    return new MirrorLinks(
+      env.getElementUtils(),
+      env.getTypeUtils(),
+      new MirrorProps(env.getTypeUtils(), env.getElementUtils())
+    );
+  }
+
+  /** The field a refused value names for {@code sentPath}, the path less the sent class's name. */
+  private static String field(final String sentPath) {
+    final var dot = sentPath.indexOf('.');
+    return dot < 0 ? sentPath : sentPath.substring(dot + 1);
+  }
+
+  private static String capitalized(final String text) {
+    return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+  }
+
+  private static String decapitalized(final String text) {
+    return text.isEmpty() ? text : Character.toLowerCase(text.charAt(0)) + text.substring(1);
+  }
+
+  private static String article(final String type) {
+    return ("aeiou".indexOf(Character.toLowerCase(type.charAt(0))) >= 0 ? "an {@code " : "a {@code ") + type + "}";
+  }
+
+  private static String quoted(final List<String> values) {
+    final var out = new ArrayList<String>();
+    for (final var value : values) out.add("\"" + escape(value) + "\"");
+    return String.join(", ", out);
+  }
+
+  private static String escape(final String text) {
+    return text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n");
+  }
+
+  private void error(final Element on, final String message) {
+    env.getMessager().printMessage(Diagnostic.Kind.ERROR, message, on);
+  }
+
+  private void warn(final Element on, final String message) {
+    env.getMessager().printMessage(Diagnostic.Kind.WARNING, message, on);
+  }
+
+  /** What the compile-time world knows of a held class, as the runtime path's facts answer. */
+  private final class MirrorFacts implements ApplyRules.Facts<TypeMirror> {
+
+    private final MirrorProps props;
+
+    MirrorFacts(final MirrorProps props) {
+      this.props = props;
+    }
+
+    @Override
+    public boolean setter(final TypeMirror owner, final String property) {
+      final var type = asElement(owner);
+      if (type.getKind() == ElementKind.RECORD) return false;
+      TypeMirror read = null;
+      for (final var each : props.properties(type.asType())) if (each.name().equals(property)) read = each.member();
+      if (read == null) return false;
+      final var types = env.getTypeUtils();
+      for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(type))) {
+        if (
+          method.getModifiers().contains(Modifier.PUBLIC) &&
+          !method.getModifiers().contains(Modifier.STATIC) &&
+          method.getParameters().size() == 1 &&
+          method.getSimpleName().contentEquals("set" + capitalized(property)) &&
+          types.isAssignable(
+            read,
+            ((ExecutableType) types.asMemberOf((DeclaredType) type.asType(), method)).getParameterTypes().getFirst()
+          )
+        ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    @Override
+    public boolean buildable(final TypeMirror owner) {
+      final var type = asElement(owner);
+      if (type.getModifiers().contains(Modifier.ABSTRACT) || type.getKind() != ElementKind.CLASS) return false;
+      for (final ExecutableElement ctor : ElementFilter.constructorsIn(type.getEnclosedElements())) {
+        if (ctor.getParameters().isEmpty() && !ctor.getModifiers().contains(Modifier.PRIVATE)) return true;
+      }
+      return false;
+    }
+
+    @Override
+    public boolean generated(final TypeMirror owner, final String property) {
+      return links().generated(asElement(owner)).contains(property);
+    }
+
+    @Override
+    public ApplyRules.Reference<TypeMirror> reference(final TypeMirror owner, final String property) {
+      final var reference = links().reference(asElement(owner), property);
+      return reference == null
+        ? null
+        : new ApplyRules.Reference<>(reference.entity().asType(), reference.identifier(), reference.identifierType());
+    }
+
+    @Override
+    public String accessor(final TypeMirror owner, final String property) {
+      final var type = asElement(owner);
+      return type.getKind() == ElementKind.RECORD ? property : getter(type, property);
+    }
+  }
+
+  /** Lines of source, two spaces to a level. */
+  private static final class Source {
+
+    private final StringBuilder text = new StringBuilder();
+
+    Source line(final String line) {
+      text.append(line).append('\n');
+      return this;
+    }
+
+    Source raw(final String raw) {
+      text.append(raw);
+      return this;
+    }
+
+    Source blank() {
+      text.append('\n');
+      return this;
+    }
+
+    int length() {
+      return text.length();
+    }
+
+    @Override
+    public String toString() {
+      return text.toString();
+    }
+  }
+}

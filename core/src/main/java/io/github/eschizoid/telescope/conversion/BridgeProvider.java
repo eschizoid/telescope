@@ -95,6 +95,14 @@ public interface BridgeProvider {
   }
 
   /**
+   * Whether {@link #bridge()} is the {@link ApplyCode} generated for an {@code apply(...).to(...)}
+   * mapper, found only by the field that declares it. Such a provider is also a {@link #chain()}.
+   */
+  default boolean apply() {
+    return false;
+  }
+
+  /**
    * For a bridge a field declared, the field's raw type, {@code Mapper}, {@code ForwardMapper} or
    * {@code EditMapper}, whose type arguments are {@link #sourceType()} and {@link #targetType()};
    * null where {@link #fieldName()} is.

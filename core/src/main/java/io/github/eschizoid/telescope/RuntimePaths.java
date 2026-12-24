@@ -6,6 +6,7 @@ import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -57,7 +58,8 @@ final class RuntimePaths {
     Mapper.class,
     ForwardMapper.class,
     MapChain.class,
-    EditMapper.class
+    EditMapper.class,
+    Updater.class
   );
 
   /** A static field of a mapper type for a pair, and whether it carries {@code @Bridge}. */

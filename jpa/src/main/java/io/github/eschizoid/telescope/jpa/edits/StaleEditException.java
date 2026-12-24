@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.jpa.edits;
 
+import io.github.eschizoid.telescope.internal.Beans;
 import jakarta.persistence.OptimisticLockException;
 
 /**
@@ -38,6 +39,34 @@ public class StaleEditException extends OptimisticLockException {
     super(message, null, entity);
     this.heldVersion = heldVersion;
     this.sentVersion = sentVersion;
+  }
+
+  /**
+   * The refusal of a change made against version {@code sentVersion} of {@code entity}, which holds
+   * {@code heldVersion}: what a service throws when the version its client read is not the one the
+   * entity holds, which both telescope starters answer with {@code 409 Conflict}.
+   *
+   * <pre>{@code
+   * if (order.getVersion() != version) throw new StaleEditException(order, order.getVersion(), version);
+   * }</pre>
+   *
+   * @param entity the entity the change writes into
+   * @param heldVersion the version the entity holds
+   * @param sentVersion the version the client read
+   */
+  public StaleEditException(final Object entity, final Object heldVersion, final Object sentVersion) {
+    this(message(entity, heldVersion, sentVersion), entity, heldVersion, sentVersion);
+  }
+
+  private static String message(final Object entity, final Object held, final Object sent) {
+    return (
+      (entity == null ? "The entity" : Beans.persistentClassOf(entity).getSimpleName()) +
+      " has changed since its client read it: it holds version " +
+      held +
+      ", and the change was made against version " +
+      sent +
+      ". Read it again and resend the change."
+    );
   }
 
   /**
