@@ -14,6 +14,7 @@ import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.internal.pairing.Allocation;
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
@@ -21,6 +22,7 @@ import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
 import io.github.eschizoid.telescope.internal.pairing.FixedFit;
+import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedProperties;
 import io.github.eschizoid.telescope.internal.pairing.KeptNames;
 import io.github.eschizoid.telescope.internal.pairing.Ordering;
@@ -1777,6 +1779,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       chained ? FieldRows.chainKey(field) : null
     );
     final var fieldName = field.getSimpleName().toString();
+    if (chained) {
+      final var pkg = processingEnv.getElementUtils().getPackageOf(carrier).getQualifiedName().toString();
+      final var simple = FieldRows.chainSimpleName(field);
+      final var label = carrier.getSimpleName() + "." + fieldName;
+      final var other = chainClassNames.putIfAbsent(
+        GeneratedNames.clashKey(pkg, simple),
+        new String[] { label, simple }
+      );
+      if (other != null && !other[0].equals(label)) {
+        error(field, ApplyWording.generatedTwice(label, simple, other[0], other[1]));
+        return;
+      }
+    }
     final var held = configOf(pair);
     if (
       held != null &&
@@ -11023,6 +11038,86 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return configOf(pair) != null;
   }
 
+  /** The name of each pair below a chain, decided once, by its pair in its chain's lane. */
+  private final Map<TypePair, BridgeName> chainNames = new HashMap<>();
+
+  /**
+   * The name of a pair below the chain being planned: after the chain's field and the pair, in the
+   * package of the class declaring the field where the generated class can read and build both
+   * sides from there, and otherwise in the source's package, with the declaring package in the
+   * name, so two chains of one name in two packages never share a class. A name another pair of
+   * this compilation holds already, as two classes of one simple name in two packages reached by
+   * one chain give, takes the first free number after it.
+   */
+  private BridgeName pairBelowChainName(final TypeElement source, final TypeElement target) {
+    final var elements = processingEnv.getElementUtils();
+    final var at = lane.lastIndexOf('#');
+    final var carrier = elements.getTypeElement(lane.substring(0, at));
+    final var owner = lane.substring(lane.lastIndexOf('.', at) + 1, at);
+    final var base =
+      FieldRows.chainSimpleName(owner, lane.substring(at + 1)) +
+      "_" +
+      source.getSimpleName() +
+      "To" +
+      target.getSimpleName();
+    final var sourcePkg = elements.getPackageOf(source).getQualifiedName().toString();
+    final var carrierPkg = carrier == null ? sourcePkg : elements.getPackageOf(carrier).getQualifiedName().toString();
+    final String pkg;
+    final String simple;
+    if (carrierPkg.equals(sourcePkg) || (openFromAnywhere(source) && openFromAnywhere(target))) {
+      pkg = carrierPkg;
+      simple = base;
+    } else {
+      pkg = sourcePkg;
+      simple = carrierPkg.isEmpty() ? base : carrierPkg.replace('.', '_') + "_" + base;
+    }
+    var name = new BridgeName(pkg, simple);
+    for (var n = 2; taken(name.qualified()); n++) name = new BridgeName(pkg, simple + n);
+    return name;
+  }
+
+  /** Whether a pair below a chain other than the one being named holds {@code qualified}. */
+  private boolean taken(final String qualified) {
+    for (final var held : chainNames.values()) if (held.qualified().equals(qualified)) return true;
+    return bridgeNameOwner.containsKey(qualified);
+  }
+
+  /**
+   * Whether code in any package can read and build {@code type}: the class, and each class it
+   * extends below {@code Object}, is public, every constructor and method it declares is public or
+   * private, and every public one names only public types.
+   */
+  private boolean openFromAnywhere(final TypeElement type) {
+    if (!type.getModifiers().contains(Modifier.PUBLIC)) return false;
+    for (final var member : type.getEnclosedElements()) {
+      if (!(member instanceof ExecutableElement executable)) continue;
+      if (executable.getModifiers().contains(Modifier.PRIVATE)) continue;
+      if (!executable.getModifiers().contains(Modifier.PUBLIC)) return false;
+      if (!typeOpen(executable.getReturnType())) return false;
+      for (final var parameter : executable.getParameters()) if (!typeOpen(parameter.asType())) return false;
+    }
+    final var superclass = type.getSuperclass();
+    if (
+      superclass instanceof DeclaredType declared &&
+      declared.asElement() instanceof TypeElement parent &&
+      !parent.getQualifiedName().toString().startsWith("java.")
+    ) {
+      return openFromAnywhere(parent);
+    }
+    return true;
+  }
+
+  /** Whether {@code type} names only public classes, its type arguments included. */
+  private static boolean typeOpen(final TypeMirror type) {
+    if (type instanceof ArrayType array) return typeOpen(array.getComponentType());
+    if (!(type instanceof DeclaredType declared)) return true;
+    for (Element at = declared.asElement(); at instanceof TypeElement each; at = each.getEnclosingElement()) {
+      if (!each.getModifiers().contains(Modifier.PUBLIC)) return false;
+    }
+    for (final var argument : declared.getTypeArguments()) if (!typeOpen(argument)) return false;
+    return true;
+  }
+
   /**
    * The name and package of a pair's bridge. This is the only place either is decided: the bridge
    * is written under it and every other bridge refers to it through it, so a reference cannot name
@@ -11065,16 +11160,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           FieldRows.chainSimpleName(carrier.getSimpleName().toString(), cfg.declaringField())
         );
       }
-      final var at = lane.lastIndexOf('#');
-      final var owner = lane.substring(lane.lastIndexOf('.', at) + 1, at);
-      return new BridgeName(
-        elements.getPackageOf(source).getQualifiedName().toString(),
-        FieldRows.chainSimpleName(owner, lane.substring(at + 1)) +
-          "_" +
-          source.getSimpleName() +
-          "To" +
-          target.getSimpleName()
-      );
+      return chainNames.computeIfAbsent(pair, unused -> pairBelowChainName(source, target));
     }
     final var carrierEl = cfg == null || cfg.carrierFq() == null ? null : elements.getTypeElement(cfg.carrierFq());
     if (carrierEl != null) {
@@ -11817,6 +11903,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     out.println("  }");
     out.println();
   }
+
+  /**
+   * The classes the chains of this compilation are generated as, by {@link
+   * GeneratedNames#clashKey}, each with the field holding the chain and the class's simple name.
+   */
+  private final Map<String, String[]> chainClassNames = new HashMap<>();
 
   /** The markers this compilation wrote, by name. */
   private final Set<String> markersWritten = new HashSet<>();

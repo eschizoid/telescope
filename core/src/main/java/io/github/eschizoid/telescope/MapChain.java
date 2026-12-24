@@ -458,6 +458,24 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
   }
 
   /**
+   * Fills each value of the target map {@code target} with what {@code mapper} makes of the value
+   * of the source map of its name, under the same key.
+   *
+   * @param target the target map, as a method reference
+   * @param mapper the mapper converting one value
+   * @param <E> the target's value
+   * @return the chain
+   */
+  // Overloads differing only in the functional interface one position takes are ambiguous for an
+  // implicitly typed lambda there, which the overloads lint reports; a chain refuses a lambda.
+  @SuppressWarnings("overloads")
+  public <E> MapChain<A, B> each(final Telescope.MapAccessor<B, E> target, final ForwardMapper<?, ? extends E> mapper) {
+    return and(
+      new ChainWord.EachOf(Objects.requireNonNull(target, "target"), Objects.requireNonNull(mapper, "mapper"))
+    );
+  }
+
+  /**
    * Fills each element of the target collection {@code target} with a new element {@code mapper}
    * builds whole from the element of the source collection of its name, as its {@code forward}
    * builds one: the mapper of {@code apply(...).to(...)} that changes such an element also makes

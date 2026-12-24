@@ -239,15 +239,18 @@ common core rather than the full surface — `bridge`, `asList`/`asSet`/`asMap`/
   the processor refuses a chain reaching a pair another chain of the compilation declares), and
   `set(B::x).from(A::y, MAPPER)` names one for a single value. A chain and every pair below it are planned in a lane of
   their own, keyed by the chain's field (`TypePair.lane`), and generated with no `backward` and no `patch`: the chain as
-  `<Declaring>_<FIELD>`, by the `GeneratedNames` rule, and each pair below it as `<Declaring>_<FIELD>_<S>To<T>`, so two
-  chains of one pair, in one class or two, each get their own. Their providers answer `BridgeProvider.chain()`: the
-  runtime finds a chain's class by the field holding the chain, never as the bridge of its pair, and no `@Bridge` output
-  changes with a chain in the build. A field declared as `MapChain<A, B>` is a mapper field like the other three types.
-  Between two enums, `set(T constant)` returns a `MapChain.ConstantSetting` whose `from(S first, S... more)` sends those
-  source constants to it; every other constant maps by name, and `ChainRules.constantsRefusal` refuses a source constant
-  going nowhere or named twice. The processor writes such a chain's class directly (`generateEnumChain`), one `switch`
-  whose `default` refuses a constant the enum gained later, and a chain naming it converts through that class as a
-  `via`, never by name.
+  `<Declaring>_<FIELD>`, by the `GeneratedNames` rule, and each pair below it as `<Declaring>_<FIELD>_<S>To<T>`, beside
+  the declaring class where both sides are open to any package and otherwise beside the source with the declaring
+  package leading the name, so two chains of one pair, in one class or two packages, each get their own. Two chain
+  fields whose classes differ only in case are refused, as two `apply(...).to(...)` fields are. A source property two
+  `from(step, MAPPER)` words read through two mappers converts once per target property, and `each` takes a map's values
+  through `Telescope.MapAccessor`. Their providers answer `BridgeProvider.chain()`: the runtime finds a chain's class by
+  the field holding the chain, never as the bridge of its pair, and no `@Bridge` output changes with a chain in the
+  build. A field declared as `MapChain<A, B>` is a mapper field like the other three types. Between two enums,
+  `set(T constant)` returns a `MapChain.ConstantSetting` whose `from(S first, S... more)` sends those source constants
+  to it; every other constant maps by name, and `ChainRules.constantsRefusal` refuses a source constant going nowhere or
+  named twice. The processor writes such a chain's class directly (`generateEnumChain`), one `switch` whose `default`
+  refuses a constant the enum gained later, and a chain naming it converts through that class as a `via`, never by name.
 - **Indexed chain:** `withIndex()` → `WithIndex<S, A>` for indexed traversal terminals.
 
 ### `:internal` — substrate (`io.github.eschizoid.telescope.internal`)

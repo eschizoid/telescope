@@ -26316,6 +26316,151 @@ class CrossPathCorpusTest {
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
 
+  /** {@code files}, by binary name and source with {@code $} for {@code q}, as sources. */
+  private static JavaFileObject[] sourcesOf(final String q, final String... files) {
+    final var sources = new ArrayList<JavaFileObject>();
+    for (var i = 0; i < files.length; i += 2) {
+      final var name = files[i].replace("$", q);
+      sources.add(
+        ProcessorHarness.source(
+          name,
+          "package " + name.substring(0, name.lastIndexOf('.')) + ";\n" + files[i + 1].replace("$", q)
+        )
+      );
+    }
+    return sources.toArray(JavaFileObject[]::new);
+  }
+
+  /** The value {@code holder}'s mapper field {@code field} makes of {@code input}, as a string. */
+  @SuppressWarnings("unchecked")
+  private static String mapped(
+    final Map<String, Class<?>> classes,
+    final String holder,
+    final String field,
+    final Object input
+  ) throws ReflectiveOperationException {
+    return String.valueOf(
+      ((ForwardMapper<Object, Object>) classes.get(holder).getField(field).get(null)).forward(input)
+    );
+  }
+
+  private static final String[] TWO_PACKAGES = {
+    "$.m.Ad",
+    "public record Ad(String c) {}",
+    "$.m.AdD",
+    "public record AdD(String c) {}",
+    "$.m.Order",
+    "public record Order(String n, Ad ad) {}",
+    "$.m.OrderD",
+    "public record OrderD(String n, AdD ad) {}",
+    "$.m.Bill",
+    "public record Bill(String t, Ad ad) {}",
+    "$.m.BillD",
+    "public record BillD(String t, AdD ad) {}",
+    "$.orders.Mappers",
+    "import static io.github.eschizoid.telescope.Telescope.map;\nimport $.m.*;\n" +
+    "public interface Mappers {\n" +
+    "  io.github.eschizoid.telescope.conversion.ForwardMapper<Order, OrderD> TO_DTO = map(Order.class).to(OrderD.class);\n" +
+    "}\n",
+    "$.billing.Mappers",
+    "import static io.github.eschizoid.telescope.Telescope.map;\nimport $.m.*;\n" +
+    "public interface Mappers {\n" +
+    "  io.github.eschizoid.telescope.conversion.ForwardMapper<Bill, BillD> TO_DTO = map(Bill.class).to(BillD.class);\n" +
+    "}\n",
+  };
+
+  @Test
+  @DisplayName("two classes of one name in two packages, each a chain reaching one pair by name, compile and map")
+  void chainsOfOneClassNameInTwoPackages() throws ReflectiveOperationException {
+    final var q = PACKAGE + ".mctp";
+    final var processed = bridged(sourcesOf(q, TWO_PACKAGES));
+    assertTrue(processed.success(), processed::errorMessages);
+    // The pair below each chain sits beside the chain's class, which can read and build it.
+    for (final var name : List.of(".orders.Mappers_TO_DTO_AdToAdD", ".billing.Mappers_TO_DTO_AdToAdD")) {
+      assertTrue(processed.generated().containsKey(q + name), () -> name + " in " + processed.generated().keySet());
+    }
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", TWO_PACKAGES));
+    assertTrue(plain.success(), plain::errorMessages);
+    for (final var column : List.of(q, q + "r")) {
+      final var classes = loadedApart(column.equals(q) ? processed : plain);
+      final var ad = classes.get(column + ".m.Ad").getConstructors()[0].newInstance("rome");
+      final var order = classes.get(column + ".m.Order").getConstructors()[0].newInstance("n", ad);
+      final var bill = classes.get(column + ".m.Bill").getConstructors()[0].newInstance("t", ad);
+      assertEquals("OrderD[n=n, ad=AdD[c=rome]]", mapped(classes, column + ".orders.Mappers", "TO_DTO", order), column);
+      assertEquals("BillD[t=t, ad=AdD[c=rome]]", mapped(classes, column + ".billing.Mappers", "TO_DTO", bill), column);
+    }
+  }
+
+  private static final String[] ONE_PROPERTY_TWO_MAPPERS = {
+    "$.Ad",
+    "public record Ad(String c) {}",
+    "$.AdD",
+    "public record AdD(String c) {}",
+    "$.O",
+    "public record O(Ad a, Ad b, java.util.Map<String, Ad> m) {}",
+    "$.D",
+    "public record D(AdD a, AdD b, java.util.Map<String, AdD> m) {}",
+    "$.F",
+    "public class F { public static String up(String s) { return s == null ? null : s.toUpperCase(); } }",
+    "$.M",
+    "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+    "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+    "public interface M {\n" +
+    "  ForwardMapper<Ad, AdD> UP = map(Ad.class).to(AdD.class).set(AdD::c).from(Ad::c, F::up);\n" +
+    "  ForwardMapper<Ad, AdD> BANG = map(Ad.class).to(AdD.class).set(AdD::c).to(\"!\");\n" +
+    "  ForwardMapper<O, D> SW = map(O.class).to(D.class)\n" +
+    "    .set(D::a).from(O::b, UP).set(D::b).from(O::b, BANG).each(D::m, UP);\n" +
+    "}\n",
+  };
+
+  @Test
+  @DisplayName("one source property through two mappers, and the values of a map through each, on both paths")
+  void onePropertyThroughTwoMappersAndAMapThroughEach() throws ReflectiveOperationException {
+    final var q = PACKAGE + ".mcpm";
+    final var processed = bridged(sourcesOf(q, ONE_PROPERTY_TWO_MAPPERS));
+    assertTrue(processed.success(), processed::errorMessages);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", ONE_PROPERTY_TWO_MAPPERS));
+    assertTrue(plain.success(), plain::errorMessages);
+    for (final var column : List.of(q, q + "r")) {
+      final var classes = loadedApart(column.equals(q) ? processed : plain);
+      final var ad = classes.get(column + ".Ad").getConstructors()[0];
+      final var o = classes
+        .get(column + ".O")
+        .getConstructors()[0].newInstance(ad.newInstance("a"), ad.newInstance("b"), Map.of("k", ad.newInstance("v")));
+      assertEquals("D[a=AdD[c=B], b=AdD[c=!], m={k=AdD[c=V]}]", mapped(classes, column + ".M", "SW", o), column);
+    }
+  }
+
+  @Test
+  @DisplayName("two chains whose classes would differ only in case are refused, naming both fields")
+  void chainsOfOneNameIgnoringCaseAreRefused() {
+    final var q = PACKAGE + ".mccase";
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      sourcesOf(
+        q,
+        "$.A",
+        "public record A(String x) {}",
+        "$.B",
+        "public record B(String x) {}",
+        "$.M",
+        "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+          "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+          "public interface M {\n" +
+          "  ForwardMapper<A, B> line = map(A.class).to(B.class);\n" +
+          "  ForwardMapper<A, B> LINE = map(A.class).to(B.class).set(B::x).to(\"x\");\n" +
+          "}\n"
+      )
+    );
+    assertTrue(
+      processed.hasError(
+        "M.LINE: its code would be M_LINE, and the code of M.line is M_line, one name to a file system that ignores case"
+      ),
+      processed::errorMessages
+    );
+  }
+
   /** Two classes of one package declaring three mappers of one pair, each led by {@code p}. */
   private static List<JavaFileObject> twoOfOnePair(final String p) {
     final var sources = new ArrayList<JavaFileObject>();

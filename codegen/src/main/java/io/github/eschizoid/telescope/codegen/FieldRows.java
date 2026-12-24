@@ -2365,7 +2365,10 @@ final class FieldRows {
             " from(Src::single, INNER), so the generated mapper converts the value through that field's own"
         );
       }
-      final var refusal = write(word, s.property(), t.property(), mapperField);
+      // A source property another word converts through another mapper is converted again here.
+      final var again =
+        written.containsKey(s.property()) && !Objects.equals(conversions.get(s.property()), mapperField);
+      final var refusal = again ? null : write(word, s.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
       if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
         rowKinds.add("From");
@@ -2392,6 +2395,9 @@ final class FieldRows {
         chainOf(declared.getInitializer()) != null &&
         types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
         types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget));
+      if (again) {
+        return throughAgain(word, s, t, via, mapperField, helper == null ? null : (String) helper, mark);
+      }
       if (ownPair) ownLanes.putIfAbsent(s.property(), chainKey(mapperField));
       if (!ownPair) {
         viaMappers.putIfAbsent(s.property(), via);
@@ -2414,6 +2420,60 @@ final class FieldRows {
           awaits.add(via);
         }
       }
+      rowKinds.add("From");
+      rowAccessors.add(s.method() + ">" + t.method() + mark);
+      chain.add(
+        new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.CONVERTING, s.method(), t.method())
+      );
+      return null;
+    }
+
+    /**
+     * A {@code from(step, MAPPER)} reading a source property another word already converts through
+     * another mapper: a static method of the generated mapper reads the property once and hands it
+     * to {@code via}, the class generated for the mapper's field, giving null for null, and the
+     * value fills the target property as a computed one, through the word's orElse where it has
+     * one.
+     */
+    private Refused throughAgain(
+      final MethodInvocationTree word,
+      final Accessor s,
+      final Accessor t,
+      final String via,
+      final VariableElement mapperField,
+      final String helper,
+      final String mark
+    ) {
+      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+        return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
+      }
+      throughDefaults.remove(t.property());
+      final var method = "__through_" + t.property();
+      chainMethods.add(
+        "  private static " +
+          typeText(t.type()) +
+          " " +
+          method +
+          "(final " +
+          typeText(source.asType()) +
+          " " +
+          SOURCE +
+          ") {\n" +
+          "    final " +
+          typeText(s.type()) +
+          " __v = " +
+          SOURCE +
+          "." +
+          s.method() +
+          "();\n" +
+          "    return __v == null ? null : " +
+          via +
+          ".forward(__v);\n" +
+          "  }\n"
+      );
+      if (env.getElementUtils().getTypeElement(via) == null && trees.getTree(mapperField) != null) awaits.add(via);
+      computedFrom.put(t.property(), defaultedOr(method + "(" + SOURCE + ")", helper));
+      lastFilled = t.property();
       rowKinds.add("From");
       rowAccessors.add(s.method() + ">" + t.method() + mark);
       chain.add(

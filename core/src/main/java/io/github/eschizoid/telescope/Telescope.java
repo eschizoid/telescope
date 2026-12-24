@@ -115,6 +115,18 @@ public sealed class Telescope<
   @FunctionalInterface
   public interface IterableAccessor<A, E> extends Accessor<A, Iterable<E>> {}
 
+  /**
+   * An {@link Accessor} of a property holding a {@link Map}, the form {@code each} of a {@code
+   * map(...).to(...)} mapper takes for a map whose values go through a mapper.
+   *
+   * <p>Users never write the name: a method reference whose method returns a {@code Map}, such as
+   * {@code OrderDto::linesBySku}, converts to it, and Java picks the {@code each} taking it over
+   * the one taking a collection. It exists because two overloads differing only in an {@code
+   * Accessor}'s type arguments erase to one method.
+   */
+  @FunctionalInterface
+  public interface MapAccessor<A, V> extends Accessor<A, Map<?, V>> {}
+
   // Package-private — read by the conversion-builder classes in this same package (e.g.
   // BeanTo's iso-unwrap check, Mapper's asTelescope) AND by the holder-extraction helpers below
   // (singleHolderLens, holderReadersFor) which unwrap codegen-emitted Telescope constants to

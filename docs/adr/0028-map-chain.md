@@ -199,6 +199,8 @@ it is left for its own change.
 
 A chain's class is named after the class declaring its field and the field, `OrderMappers_RECEIPT`, by the
 `GeneratedNames` rule of ADR-0029, and each pair below it after that field and the pair,
-`OrderMappers_RECEIPT_CustomerToCustomerView`. The runtime finds a chain's class by the field holding it. Named by the
-pair, as decision 3 had it, two chains of one pair could not both be generated, so the processor refused the second
-while the runtime path ran both; now two chains of one pair stand side by side, in one class or two.
+`OrderMappers_RECEIPT_CustomerToCustomerView`, beside the declaring class where both sides are open to any package, and
+otherwise beside the source with the declaring package leading the name. The runtime finds a chain's class by the field
+holding it. Named by the pair, as decision 3 had it, two chains of one pair could not both be generated, so the
+processor refused the second while the runtime path ran both; now two chains of one pair stand side by side, in one
+class or two.
