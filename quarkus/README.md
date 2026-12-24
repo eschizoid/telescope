@@ -183,6 +183,40 @@ public class OrderResource {
   `@Named` after its field and injected by that name. An injection point of the pair with no name fails the build with
   ArC's ambiguity error, naming both.
 
+### Choosing a mapper by class
+
+Inject the mapper you need whenever the types are known when you write the code. When the class is only known at run
+time, as in an outbox publisher handed any event, take every `ForwardMapper` bean, field beans included, and index them
+by source class:
+
+```java
+@Singleton
+public class Publisher {
+
+  private final Map<Class<?>, ForwardMapper<?, ?>> bySource;
+
+  Publisher(@Any Instance<ForwardMapper<?, ?>> mappers) {
+    // every ForwardMapper bean
+    bySource = mappers.stream().collect(Collectors.toMap(ForwardMapper::sourceClass, Function.identity()));
+  }
+
+  public Object wireOf(Object event) {
+    // the wire type to send
+    final var mapper = bySource.get(event.getClass());
+    if (mapper == null) throw new IllegalArgumentException("No mapper from " + event.getClass().getName());
+    return forward(mapper, event);
+  }
+
+  private static <A> Object forward(ForwardMapper<A, ?> mapper, Object event) {
+    return mapper.forward(mapper.sourceClass().cast(event));
+  }
+}
+```
+
+Two mappers from one source class fail the publisher when it is built, with the `IllegalStateException` of
+`Collectors.toMap`, which names the class, and an event no mapper takes is refused by name. `PublisherTest` and
+`PublisherDuplicateTest` in [`tests`](tests/) run this class.
+
 ### A mapper with no bean
 
 A field without `@Bridge`, or one in a module whose build lost `telescope-codegen`, has no bean, so an injection point
