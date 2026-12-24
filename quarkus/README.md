@@ -1,13 +1,12 @@
 # telescope-quarkus
 
 `telescope-quarkus` is a Quarkus 4 extension for the [telescope](../README.md) mappers an application defines. It adds a
-registry, `TelescopeMapperRegistry`, that finds a `Mapper<A, B>` by its source class and target class, and it maps
-request and response bodies on Quarkus REST: a resource method returns its domain type and `@TelescopeResponse` names
-the type the client receives; see [Mapped request and response bodies](#mapped-request-and-response-bodies). Both are
-the Quarkus counterparts of the [Spring Boot starter](../spring-boot-starter/README.md)'s. Every `@Bridge` mapper field
-of the application is a CDI bean of the field's own type; see
-[Every mapper field is a bean](#every-mapper-field-is-a-bean). With [`telescope-jackson`](../jackson/README.md) in the
-application, it installs that module's `TelescopeModule` in the `JsonMapper` Quarkus builds; see [Jackson](#jackson).
+registry, `TelescopeMapperRegistry`, that finds a `Mapper<A, B>` by its source class and target class, and it answers
+telescope's refusals on Quarkus REST; see [Mapping in a resource](#mapping-in-a-resource). Both are the Quarkus
+counterparts of the [Spring Boot starter](../spring-boot-starter/README.md)'s. Every `@Bridge` mapper field of the
+application is a CDI bean of the field's own type; see [Every mapper field is a bean](#every-mapper-field-is-a-bean).
+With [`telescope-jackson`](../jackson/README.md) in the application, it installs that module's `TelescopeModule` in the
+`JsonMapper` Quarkus builds; see [Jackson](#jackson).
 
 The extension's build steps ship in `telescope-quarkus-deployment`, which Quarkus resolves on its own from the runtime
 jar's extension descriptor. An application adds only `telescope-quarkus`, and needs no annotation to switch it on and no
@@ -37,9 +36,8 @@ dependencies {
 ```
 
 The artifact brings in `telescope-core` and `io.quarkus:quarkus-arc`, and it imports the Quarkus 4.0.1 platform BOM to
-set the `quarkus-arc` version. Your application's own Quarkus BOM normally sets the Quarkus versions you get. The mapped
-bodies need `quarkus-rest` with a JSON provider such as `quarkus-rest-jackson`, which a REST application has already,
-and validate as read when `quarkus-hibernate-validator` is present.
+set the `quarkus-arc` version. Your application's own Quarkus BOM normally sets the Quarkus versions you get. The
+answers to telescope's refusals are registered where the application has `quarkus-rest`.
 
 ## Example
 
@@ -88,137 +86,44 @@ public class Converter {
 The lookup uses the exact class. A subclass of `Order`, or a proxy class that wraps one, does not find the
 `Mapper<Order, OrderDto>`.
 
-## Mapped request and response bodies
+## Mapping in a resource
 
-A resource method returns the type its service gives it, and `@TelescopeResponse` beside `@GET` names the type the
-client receives. Quarkus REST writes the mapped value; a Java caller of the method still receives what it returned.
+A resource method maps what its service answers by calling the bean of a mapper field, and declares the type it answers,
+so Quarkus REST, SmallRye OpenAPI and a native image see the type the client receives:
 
 ```java
 @GET
 @Path("/{number}")
-@TelescopeResponse(to = OrderV2Dto.class)
-public Order get(@PathParam("number") String number) {
-  return desk.get(number);
+@Transactional
+public OrderV2Dto get(@PathParam("number") String number) {
+  return v2.forward(desk.get(number)); // v2 is the bean of OrderMappers.V2
 }
 ```
 
-A body parameter annotated `@TelescopeRequestBody(from = ...)` is read as the type the client sends, validated as read
-when it carries `@Valid`, and mapped to the parameter's type before the method runs. A violation is the usual `400`
-naming the wire type's fields. A `TelescopeRequest<S, T>` parameter carries the body as read and as mapped, and takes
-both types from its type arguments.
+A list maps with `stream().map(v2::forward)`, a `RestResponse` takes the mapped value as its entity, a `Uni` maps with
+`.map(v2::forward)`, and a request body is read as the type the client sends and mapped by the method before it calls
+the service. Quarkus closes the session with the transaction and has no Open Session In View, so a response type that
+reads a lazy property is mapped inside `@Transactional`, after a flush when it shows the version:
+[mapping an entity to a response](../jpa/README.md#mapping-an-entity-to-a-response) says where, and why.
 
-```java
-@POST
-@TelescopeResponse(to = OrderV2Dto.class)
-public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class) @Valid PlaceOrder command) {
-  final var order = desk.place(command);
-  return RestResponse.ResponseBuilder.<Order>created(URI.create("/v2/orders/" + order.getNumber()))
-    .entity(order)
-    .build();
-}
-```
-
-| Body     | Shapes                                                                                                                                                            |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| response | `S`, `List<S>`, `Collection<S>`, `Set<S>`, `Optional<S>`, a `RestResponse` of one of those, and a `Uni`, `CompletionStage` or `CompletableFuture` of any of these |
-| request  | `T`, `List<T>`, `Collection<T>`, `Set<T>`, or `TelescopeRequest<S, T>`                                                                                            |
-
-A resource method that runs in a transaction, `@Transactional` on the method or on its class, has its response mapped
-inside that transaction, before it commits: the persistence contexts joined to it are flushed, then the value is mapped
-while they are still open. A response type that reads a lazy collection or a lazy `@ManyToOne` reads it there, and it
-carries what the commit writes, such as the version the flush increments. An interceptor bound to every resource class
-that routes a mapped method does it, at a priority inside the one of `@Transactional`. A transaction marked for rollback
-is not flushed, and a method that runs in no transaction has its response mapped where it is written. A transaction
-begun in the method body, with `QuarkusTransaction` or by calling a `@Transactional` service, has ended by the time the
-method returns, so its response is mapped after it. Quarkus closes the session with the transaction and has no Open
-Session In View, so a response type that reads a lazy field then fails with a `LazyInitializationException`. Put
-`@Transactional` on the method or its class instead, and a service it calls joins that transaction.
-
-An asynchronous method's response is mapped inside its transaction only where the value arrives on a thread that holds
-the transaction, and otherwise after the transaction. `@Transactional` keeps the transaction of a method returning a
-`Uni` or a `CompletionStage` open until the value arrives, and commits it then, but suspends it from the calling thread
-when the method returns, and the persistence contexts can be flushed and read only on a thread that holds it. A value
-already there when the method returns is mapped inside the transaction, as is the value of a `Uni` wherever it arrives,
-since Quarkus propagates the transaction along a Mutiny pipeline, and of a stage made with
-`ThreadContext.withContextCapture`. A plain `CompletionStage` carries no context, so the value of one that another
-thread completes after the method has returned is mapped after the transaction, where it is written. It carries what the
-commit wrote, but a response type that reads a lazy field the method did not load fails with a
-`LazyInitializationException`, and the client gets 500 for a change that was committed. Whether a stage another thread
-completes, one from `CompletableFuture.supplyAsync` for example, is already done when the method returns depends on
-timing, so such a response can read its lazy fields in tests and fail under load. Load what the response reads in the
-method, with a `join fetch` for example, or return a `Uni`.
-
-The mapper for each pair is found in this order: the `Mapper` bean the registry holds for it, else the bean of the
-`@Bridge` field declaring the pair, else `Telescope.mapperForward`, which takes a generated `@Bridge` or the same-name
-forward mapping. A same-name forward mapping where no property of the target is named like a property of the source is
-refused, since every body would carry only defaults; a pair where some property pairs maps, and leaves the others at
-their defaults. `@TelescopeResponse` names its type with `to`, and `@TelescopeRequestBody` its wire type with `from`;
-the build refuses one that leaves it out.
-
-Nothing at the resource method names the mapper, so when the application starts the extension logs one block at `INFO`
-under `io.github.eschizoid.telescope.quarkus.rest.TelescopeEndpoints`, one line per mapped body, and only where the
-application has one:
-
-```text
-Mapped bodies and the mapper each converts through:
-  GET /orders OrderResource#list → OrderMappers.DTO (Order → OrderDto, generated)
-  POST /orders OrderResource#create → OrderMappers.DTO (Order → OrderDto, generated)
-  GET /orders/{number} OrderResource#get → OrderMappers.DTO (Order → OrderDto, generated)
-  PATCH /orders/{number} OrderResource#change → OrderMappers.DTO (Order → OrderDto, generated)
-```
-
-After the arrow comes the mapper: a `@Bridge` field's bean by its name, `bean` and the name of a `Mapper` bean of the
-application's own, a generated bridge class, or `same-name mapping`; in brackets come the pair and `generated` or
-`runtime`. Quarkus REST ignores a trailing slash, so the line has none. The path is the one Quarkus REST serves the
-method under, through every sub-resource locator above it, without the root path, `quarkus.rest.path` or an
-`@ApplicationPath`. The handler is the resource class routing the method, also for a method an interface or a base class
-declares, and a request body names its parameter, as `OrderResource#place(command)`. A `Mapper` bean of the
-application's own is named by its `@Named` value, else by its producer, as `bean OrderConfig#orderDto`. Inject
-`TelescopeEndpoints`, in `io.github.eschizoid.telescope.quarkus.rest`, to ask the same from a test: `all()` lists each
-body as an `EndpointMapper` record, sorted by path, then HTTP method, then handler, and `toString()` is the block. The
-bean is in every application, and lists nothing in one without Quarkus REST.
-
-The build reads the annotations from the Jandex index and refuses a misconfigured method with the method named, for
-example a bare `Response`, which names no entity type (return `RestResponse<S>`), or a `Multi`, whose elements are
-written as they arrive (return `Uni<List<S>>`). The mappers are resolved once, at startup, and one that cannot be
-resolved fails the application with the method named. In dev and test mode the build runs when the application boots, so
-every refusal is a boot failure there.
-
-The build registers each type a body is read or written as for reflection, and the generated bridge of each pair, so a
-native image writes an `OrderV2Dto` that no resource signature names with no reflection configuration of the
-application's own. In any application, mapped bodies or not, it also registers telescope's service providers, which a
-Quarkus native image finds only when registered, and the method references a `@Bridge` field's rows decode, so every
-`@Bridge` field runs its generated bridge there. A class of the application's own whose method references telescope
-reads at run time, such as one building a mapper with `Telescope.mapper(...)` outside a `@Bridge` field, is the
-application's to register: list it under `lambdaCapturingTypes` in a
-`META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a `types` array,
-`{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
-`@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which a
-reference in a static initializer does not have. A field whose provider a native image does not hold has no bean, so the
-startup block lists its pair as the `same-name mapping` there. Quarkus walks a registered type's nested records through
-its Jandex index, so DTOs in a module that carries no index need it indexed, for example with
-`quarkus.index-dependency`, as any registration does.
-
-With `quarkus-smallrye-openapi` in the application, `/q/openapi` documents each mapped endpoint with the type the client
-sees: the success response with the response's wire type, and the request body with the type it is read as, the
-`TelescopeRequest` first type argument included. A `List`, `Collection` or `Set` body is an array of it, a `Set` one of
-unique items, and `Optional`, `RestResponse`, `Uni`, `CompletionStage` and `CompletableFuture` document the wire type
-itself, and a body `required = false` names is documented as not required. The wire type's schema is added to the
-document's components, under the document's own name where it already describes the type, and otherwise under a name of
-its own where another class of the same simple name already has one. The build finds each operation by its resource
-method, so a method declared on an interface, on a sub-resource under each of its locators, or under `quarkus.rest.path`
-is documented too, whatever classes or profiles the application's own scan is narrowed to. A method that names a schema
-for its body itself, in `@APIResponse`, `@APIResponses`, `@APIResponseSchema`, `@RequestBody` or `@RequestBodySchema`,
-keeps it, and a method in a class the application's `mp.openapi.scan.*` settings leave out of its document stays out. To
-build the wire schemas the build scans the resource classes holding mapped methods a second time, which costs build time
-only, reading the configuration the default document reads: a schema setting only a named additional document makes is
-not applied to its wire schemas. An application without SmallRye OpenAPI is unaffected.
+In any application the build registers telescope's service providers, which a Quarkus native image finds only when
+registered, and the method references a `@Bridge` field's rows decode, so every `@Bridge` field runs its generated
+bridge there, and it registers the generated bridge holders of the application's classes, which
+`Telescope.mapperForward` finds by name. A class of the application's own whose method references telescope reads at run
+time, such as one building a mapper with `Telescope.mapper(...)` outside a `@Bridge` field, is the application's to
+register: list it under `lambdaCapturingTypes` in a `META-INF/native-image/<group>/<artifact>/serialization-config.json`
+that also holds a `types` array, `{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`.
+Quarkus 4 refuses `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring
+method, which a reference in a static initializer does not have. Quarkus walks the nested records of a type it registers
+through its Jandex index, so the DTOs a resource method names, when they live in a module that carries no index, need it
+indexed, for example with `quarkus.index-dependency`.
 
 ## An order resource
 
 The order resource of the [root README](../README.md), on Quarkus. Its entities, records and mapper fields are the same,
 and `Catalog` is a CDI bean of the application. Quarkus closes the session when the transaction ends and has no Open
-Session In View, so the resource holds the transaction and each response is mapped inside it.
+Session In View, so the resource holds the transaction and maps each response inside it, and the service flushes a
+change before the resource maps it, so the answer carries the new version.
 
 <!-- prettier-ignore -->
 ```java
@@ -245,7 +150,9 @@ public class OrderService {
   }
 
   public Optional<Order> change(String number, OrderChanges changes) {
-    return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+    final var changed = orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+    orders.flush();
+    return changed;
   }
 }
 
@@ -254,32 +161,31 @@ public class OrderService {
 @RequiredArgsConstructor
 public class OrderResource {
   private final OrderService service;
+  private final ForwardMapper<Order, OrderDto> dto; // OrderMappers.DTO, as a bean
 
   @GET
   @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order get(@PathParam("number") String number) {
-    return service.get(number).orElseThrow(NotFoundException::new);
+  public OrderDto get(@PathParam("number") String number) {
+    return dto.forward(service.get(number).orElseThrow(NotFoundException::new));
   }
 
   @GET
-  @TelescopeResponse(to = OrderDto.class)
-  public List<Order> list(@QueryParam("page") @DefaultValue("0") int page) { return service.list(page); }
+  public List<OrderDto> list(@QueryParam("page") @DefaultValue("0") int page) {
+    return service.list(page).stream().map(dto::forward).toList();
+  }
 
   @POST
-  @TelescopeResponse(to = OrderDto.class)
-  public RestResponse<Order> create(@Valid PlaceOrder order) {
+  public RestResponse<OrderDto> create(@Valid PlaceOrder order) {
     final var placed = service.create(order);
-    return RestResponse.ResponseBuilder.<Order>created(URI.create("/orders/" + placed.getNumber()))
-      .entity(placed)
+    return RestResponse.ResponseBuilder.<OrderDto>created(URI.create("/orders/" + placed.getNumber()))
+      .entity(dto.forward(placed))
       .build();
   }
 
   @PATCH
   @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order change(@PathParam("number") String number, @Valid OrderChanges changes) {
-    return service.change(number, changes).orElseThrow(NotFoundException::new);
+  public OrderDto change(@PathParam("number") String number, @Valid OrderChanges changes) {
+    return dto.forward(service.change(number, changes).orElseThrow(NotFoundException::new));
   }
 }
 ```
@@ -298,9 +204,7 @@ The module adds these public types:
   whose handles also name each bean.
 - `TelescopeConfig` is a `@ConfigMapping(prefix = "telescope")` interface that holds the `telescope.registry.fail-fast`
   setting.
-- `TelescopeResponse`, `TelescopeRequestBody` and `TelescopeRequest`, in `io.github.eschizoid.telescope.quarkus.rest`,
-  declare the mapped bodies, and `TelescopeEndpoints`, a bean in every application, lists the mapper each one converts
-  through.
+
 - `TelescopeModuleCustomizer`, in `io.github.eschizoid.telescope.quarkus.jackson`, names the mappers telescope-jackson's
   module carries.
 
@@ -333,7 +237,8 @@ To make `get` return `null`, add the line below to `application.properties`:
 telescope.registry.fail-fast=false
 ```
 
-The setting changes only what `get` does for a missing pair. Duplicate pairs fail either way, and `find` and `contains`
+The setting changes what `get` does for a missing pair, and when the registry is built: with `fail-fast` on, at startup,
+so two `Mapper` beans for one pair stop the application; with it off, at the registry's first use. `find` and `contains`
 behave the same either way.
 
 ## Two mappers for the same pair
@@ -392,9 +297,7 @@ public class OrderResource {
   declares a field of the same name, the bean is named `shop.OrderMappers.EDITS` and an injection point
   `@Named("OrderMappers.EDITS")` fails the build. Where that can happen, qualify by the full name.
 - A `Mapper<A, B>` field's bean joins the registry, so a `Mapper` bean of your own for the same pair fails startup, as
-  two `Mapper` beans for one pair do. A mapped body whose pair a field declares converts through the field's bean. Two
-  fields for one pair, which only two separate compilations can declare, fail startup naming both where a body maps the
-  pair.
+  two `Mapper` beans for one pair do.
 
 ### A mapper with no bean
 
@@ -541,19 +444,18 @@ another persistence unit gives another property, one Hibernate does not name, on
 and every other refusal of a write, a foreign key or a column that may not be null among them, is answered as it was
 before, 500 unless the application maps it.
 
-Both answers apply at every endpoint of the application, not only to the ones whose bodies the extension maps: a
-`persist` of a duplicate in a plain resource, which answered 500 before, answers 409 too, whether the database refuses
-it at a flush or at the commit. Both come from `TelescopeRefusalMapper`, which finds the refusal among the causes of
-what reaches the resource and throws on anything it cannot place, as Quarkus REST throws on an exception no mapper
-takes, so that exception is answered as it was before. Quarkus REST takes the exception mapper of the closest exception
-type whatever its priority, so the extension registers it for `RefusedValueException` and for the persistence API's
-`PersistenceException`, which Hibernate's refusal reaches a resource wrapped in at a flush and at a commit alike, each
-only where the application's index declares no concrete `ExceptionMapper`, and no `@ServerExceptionMapper` outside a
-resource class, for that exception or a class it extends. Declaring a mapper is how an application keeps an answer of
-its own: one of `PersistenceException` keeps the duplicate, one of `RuntimeException` both, and one of a subclass of
-`RefusedValueException` the application throws answers that subclass, though an edit carries it as the cause of the
-refusal it names; the extension finds it among the causes and hands it to that mapper. A refusal the application wraps
-in an exception of another kind is not looked for.
+Both answers apply at every endpoint of the application: a `persist` of a duplicate in a resource, which answers 500
+without the extension, answers 409, whether the database refuses it at a flush or at the commit. Both come from
+`TelescopeRefusalMapper`, which finds the refusal among the causes of what reaches the resource and throws on anything
+it cannot place, as Quarkus REST throws on an exception no mapper takes, so that exception is answered as it was before.
+Quarkus REST takes the exception mapper of the closest exception type whatever its priority, so the extension registers
+it for `RefusedValueException` and for the persistence API's `PersistenceException`, which Hibernate's refusal reaches a
+resource wrapped in at a flush and at a commit alike, each only where the application's index declares no concrete
+`ExceptionMapper`, and no `@ServerExceptionMapper` outside a resource class, for that exception or a class it extends.
+Declaring a mapper is how an application keeps an answer of its own: one of `PersistenceException` keeps the duplicate,
+one of `RuntimeException` both, and one of a subclass of `RefusedValueException` the application throws answers that
+subclass, though an edit carries it as the cause of the refusal it names; the extension finds it among the causes and
+hands it to that mapper. A refusal the application wraps in an exception of another kind is not looked for.
 
 ## Jackson
 
@@ -573,19 +475,18 @@ TelescopeModuleCustomizer wireShapes() {
 ```
 
 `TelescopeModule` beans of your own, qualified or not, replace the one the customizers build, and each of them is added.
-Mapped responses and request bodies are unaffected: they map between the types they name, and the module maps only the
-domain types it carries. In a native image, register each wire type for reflection with `@RegisterForReflection`: the
-build registers the types a resource method names, and the wire type is named only by its mapper.
+A mapper a resource method calls itself is unaffected: the module maps only the domain types it carries. In a native
+image, register each wire type for reflection with `@RegisterForReflection`: the build registers the types a resource
+method names, and the wire type is named only by its mapper.
 
 ## What the module does not include
 
 The module has no `telescope.default-write-strategy` setting.
 
 The tests in this module are unit tests of `TelescopeMapperRegistry`, which is plain Java with no CDI dependency, and a
-`@QuarkusComponentTest` class that runs `TelescopeProducer` in an ArC container. The mapped bodies are tested in
-[`tests`](tests/), where each test class boots a Quarkus REST application with `QuarkusExtensionTest`: one for the
-return shapes, one for the request bodies and their validation, one for the places a mapper comes from, one for the
-beans of the `@Bridge` fields, one for the Jackson module, and one for each refusal. The
-[order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its `@QuarkusTest` starts the app
-and calls its mapped endpoints, and the native-image workflow makes the same calls on the app built as a native
-executable.
+`@QuarkusComponentTest` class that runs `TelescopeProducer` in an ArC container. The rest is tested in
+[`tests`](tests/), where each test class boots a Quarkus REST application with `QuarkusExtensionTest`: one for the beans
+of the `@Bridge` fields, one for mapping an entity inside and outside a transaction, one for the Jackson module, and one
+for each refusal. The [order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its
+`@QuarkusTest` starts the app and calls its endpoints, and the native-image workflow makes the same calls on the app
+built as a native executable.

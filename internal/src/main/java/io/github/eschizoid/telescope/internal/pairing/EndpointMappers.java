@@ -1,23 +1,14 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
 import io.github.eschizoid.telescope.internal.Beans;
-import io.github.eschizoid.telescope.internal.BridgeHolderProbe;
-import io.github.eschizoid.telescope.internal.Reflective;
-import java.lang.reflect.Type;
 import java.util.List;
-import java.util.Set;
 
 /**
- * Which mapper a mapped REST endpoint converts its body through, decided the same way by every
- * container integration: the {@code Mapper} bean registered for the pair, else the bean of the
- * {@code @Bridge} field declaring it, else {@code Telescope.mapperForward}. A pair the fallback
- * would map by name alone is refused when no property of the target pairs with one of the source.
- * The container finds the beans; this class words every refusal, and what a client is told of an
- * edit refused as stale.
+ * The words both container integrations use: the refusal of a mapper field's bean whose service has
+ * no bean or two, and what a client is told of an edit refused as stale or a write refused as a
+ * duplicate.
  */
 public final class EndpointMappers {
-
-  private static final PairingRules<Type> RULES = new PairingRules<>(new ReflectionProps());
 
   private EndpointMappers() {}
 
@@ -162,79 +153,8 @@ public final class EndpointMappers {
     return binaryName.substring(Math.max(binaryName.lastIndexOf('.'), binaryName.lastIndexOf('$')) + 1);
   }
 
-  /**
-   * The refusal of a mapped body whose pair two {@code @Bridge} fields, {@code first} and {@code
-   * second}, each named by its class's binary name, declare, compiled apart so that neither
-   * compilation saw the other.
-   */
-  public static String fieldsDeclareOnePair(
-    final Class<?> source,
-    final Class<?> target,
-    final String first,
-    final String second
-  ) {
-    return (
-      "Two @Bridge fields declare " +
-      source.getSimpleName() +
-      " -> " +
-      target.getSimpleName() +
-      ", " +
-      first +
-      " and " +
-      second +
-      ", so the endpoint cannot tell which maps it. Keep one field for the pair, or declare a Mapper bean for it," +
-      " which the endpoint takes first."
-    );
-  }
-
-  /**
-   * The refusal of an endpoint whose mapper, {@code mapper}, calls {@code service} for {@code row}
-   * and is bound to none.
-   */
-  public static String endpointMapperUnbound(
-    final String mapper,
-    final String service,
-    final String row,
-    final String in
-  ) {
-    return (
-      mapper +
-      " needs a " +
-      service +
-      rowOf(row, in) +
-      ", and is not bound. Inject the @Bridge field's bean, or bind the mapper with with(...) before declaring" +
-      " it as a bean."
-    );
-  }
-
   private static String rowOf(final String row, final String in) {
     if (row == null) return "";
     return " for " + row + (in == null ? "" : " in " + in);
-  }
-
-  /**
-   * Checks that {@code Telescope.mapperForward}, on a pair with no {@code Mapper} bean and no
-   * {@code @Bridge} field's bean, fills some property of {@code target}. A generated bridge for the
-   * pair, held beside the source or registered by a provider, maps it as its rows say and is not
-   * checked; neither is a pair of two sealed interfaces, which the runtime mapper converts case by
-   * case. Every other pair the runtime mapper walks by property, a non-sealed interface source by
-   * its getters, so its two sides' properties are paired by name as the runtime mapper matches a
-   * pair no row configures, and a pair where no target property pairs with a source property is
-   * refused: the mapping would leave every property of each value at its default. A pair where some
-   * property pairs is taken, whatever the others hold.
-   *
-   * @param registeredBridge whether a provider registers a generated bridge for the pair
-   * @throws IllegalArgumentException when no property of {@code target} pairs with one of {@code
-   *     source}
-   */
-  public static void checkForwardPairs(final Class<?> source, final Class<?> target, final boolean registeredBridge) {
-    if (registeredBridge || BridgeHolderProbe.probeFor(source, target).isPresent()) return;
-    if (RULES.decidePair(source, target, "", true) instanceof PairDecision.DispatchCases) return;
-    final var sourceNames = List.of(Reflective.of(source).names(source));
-    final var targetNames = List.of(Reflective.of(target).names(target));
-    final var match = PairingRules.matchFields(sourceNames, targetNames, Set.of(), Set.of());
-    if (match.matched().isEmpty() && !match.unmatchedTargets().isEmpty()) throw new IllegalArgumentException(
-      PairingMessages.endpointNothingPairs(source, sourceNames, target, targetNames)
-    );
   }
 }

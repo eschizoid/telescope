@@ -1,12 +1,12 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.demo.api.OrderV2Dto;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.api.PlaceOrderV2;
 import io.github.eschizoid.telescope.demo.order.Order;
 import io.github.eschizoid.telescope.demo.order.OrderDesk;
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequestBody;
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -20,8 +20,9 @@ import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * The order API, version 2: the mobile app's request and response shapes over the same service. The
- * body is read as {@link PlaceOrderV2} and mapped to the {@link PlaceOrder} the desk takes before
- * {@link #place} runs, and every response is mapped from the entity to {@link OrderV2Dto}.
+ * body is read as {@link PlaceOrderV2} and mapped to the {@link PlaceOrder} the desk takes through
+ * the bean of {@code RequestMappers.V2}, and every response is mapped from the entity to {@link
+ * OrderV2Dto} through the bean of {@code OrderMappers.V2}.
  */
 @Path("/v2/orders")
 @Produces(MediaType.APPLICATION_JSON)
@@ -31,19 +32,23 @@ public class OrderV2Resource {
   @Inject
   OrderDesk desk;
 
+  @Inject
+  ForwardMapper<Order, OrderV2Dto> v2;
+
+  @Inject
+  Mapper<PlaceOrderV2, PlaceOrder> placeV2;
+
   @GET
   @Path("/{number}")
-  @TelescopeResponse(to = OrderV2Dto.class)
-  public Order get(@PathParam("number") final String number) {
-    return desk.get(number);
+  public OrderV2Dto get(@PathParam("number") final String number) {
+    return v2.forward(desk.get(number));
   }
 
   @POST
-  @TelescopeResponse(to = OrderV2Dto.class)
-  public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class) final PlaceOrder command) {
-    final var order = desk.place(command);
-    return RestResponse.ResponseBuilder.<Order>created(URI.create("/v2/orders/" + order.getNumber()))
-      .entity(order)
+  public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request) {
+    final var order = desk.place(placeV2.forward(request));
+    return RestResponse.ResponseBuilder.<OrderV2Dto>created(URI.create("/v2/orders/" + order.getNumber()))
+      .entity(v2.forward(order))
       .build();
   }
 }

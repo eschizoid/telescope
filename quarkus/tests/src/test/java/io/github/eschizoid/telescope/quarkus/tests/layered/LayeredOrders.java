@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests.layered;
 
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Order;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.OrderChanges;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.OrderDto;
@@ -14,8 +14,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * The REST layer: no transaction of its own, so each response is mapped after the service's
- * commits.
+ * The REST layer: no transaction of its own, so it maps each order after the service's transaction
+ * has committed.
  */
 @Path("/layered")
 @Produces(MediaType.APPLICATION_JSON)
@@ -25,17 +25,18 @@ public class LayeredOrders {
   @Inject
   OrderService service;
 
+  @Inject
+  ForwardMapper<Order, OrderDto> dto;
+
   @GET
   @Path("{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order order(@PathParam("number") final String number) {
-    return service.get(number);
+  public OrderDto order(@PathParam("number") final String number) {
+    return dto.forward(service.get(number));
   }
 
   @PATCH
   @Path("{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order change(@PathParam("number") final String number, final OrderChanges changes) {
-    return service.change(number, changes);
+  public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
+    return dto.forward(service.change(number, changes));
   }
 }

@@ -19,8 +19,9 @@ import io.smallrye.config.WithDefault;
  * <ul>
  *   <li>{@code telescope.registry.fail-fast} — when {@code true} (default), {@link
  *       TelescopeMapperRegistry#get(Class, Class) registry.get(srcCls, tgtCls)} throws on missing
- *       type pair; when {@code false}, returns {@code null}. Either way, {@link
- *       TelescopeMapperRegistry#find(Class, Class) registry.find(...)} returns {@link
+ *       type pair, and the registry is built at startup, so two mappers for one pair fail it; when
+ *       {@code false}, returns {@code null}, and the registry is built at its first use. Either
+ *       way, {@link TelescopeMapperRegistry#find(Class, Class) registry.find(...)} returns {@link
  *       java.util.Optional}.
  * </ul>
  */

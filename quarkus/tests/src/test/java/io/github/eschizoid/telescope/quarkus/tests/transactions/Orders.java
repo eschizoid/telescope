@@ -1,13 +1,12 @@
 package io.github.eschizoid.telescope.quarkus.tests.transactions;
 
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
+import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Uni;
-import io.smallrye.mutiny.infrastructure.Infrastructure;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import jakarta.transaction.SystemException;
-import jakarta.transaction.TransactionManager;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -16,14 +15,13 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
-import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
-import org.eclipse.microprofile.context.ThreadContext;
-import org.jboss.resteasy.reactive.RestResponse;
 
-/** Mapped resource methods, each in a transaction of its own, one per return shape. */
+/**
+ * Resource methods that map an order to its response themselves, through the beans of the two
+ * mapper fields, each one where the jpa module's README says to map, and each of those beside one
+ * that maps where it says not to.
+ */
 @Path("/orders")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
@@ -33,140 +31,67 @@ public class Orders {
   EntityManager entityManager;
 
   @Inject
-  TransactionManager transactions;
+  EditMapper<OrderChanges, Order> edits;
 
   @Inject
-  ThreadContext threadContext;
+  ForwardMapper<Order, OrderDto> dto;
 
-  @PATCH
-  @Path("{number}")
-  @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public Order change(@PathParam("number") final String number, final OrderChanges changes) {
-    return OrderMappers.EDITS.patchInto(find(number), changes);
-  }
-
-  @PATCH
-  @Path("{number}/rollback")
-  @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public Order rolledBack(@PathParam("number") final String number, final OrderChanges changes) throws SystemException {
-    final var order = OrderMappers.EDITS.patchInto(find(number), changes);
-    transactions.setRollbackOnly();
-    return order;
-  }
-
+  /** Maps inside the transaction, which loads the lazy customer and lines. */
   @GET
   @Path("{number}")
   @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public Order order(@PathParam("number") final String number) {
-    return find(number);
+  public OrderDto order(@PathParam("number") final String number) {
+    return dto.forward(find(number));
   }
 
+  /** Maps after the transaction that read the order has ended. */
   @GET
-  @Path("{number}/optional")
-  @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public Optional<Order> optional(@PathParam("number") final String number) {
-    return Optional.of(find(number));
+  @Path("{number}/after")
+  public OrderDto after(@PathParam("number") final String number) {
+    return dto.forward(QuarkusTransaction.requiringNew().call(() -> find(number)));
   }
 
-  @GET
-  @Path("{number}/response")
+  /**
+   * Writes the change, flushes it, then maps, so the answer carries the version the flush wrote.
+   */
+  @PATCH
+  @Path("{number}")
   @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public RestResponse<Order> response(@PathParam("number") final String number) {
-    return RestResponse.ResponseBuilder.ok(find(number)).header("X-Order", number).build();
+  public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
+    final var order = edits.patchInto(find(number), changes);
+    entityManager.flush();
+    return dto.forward(order);
   }
 
-  @GET
+  /** Writes the change and maps it before the transaction's own flush. */
+  @PATCH
+  @Path("{number}/unflushed")
   @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public List<Order> orders() {
-    return entityManager.createQuery("select o from Order o order by o.number", Order.class).getResultList();
+  public OrderDto changeUnflushed(@PathParam("number") final String number, final OrderChanges changes) {
+    return dto.forward(edits.patchInto(find(number), changes));
   }
 
+  /**
+   * Maps a value that arrives after the method returned in the stage it arrives in, where Mutiny's
+   * context propagation installs the method's transaction.
+   */
   @GET
   @Path("{number}/uni")
   @Blocking
   @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public Uni<Order> uni(@PathParam("number") final String number) {
-    return Uni.createFrom().item(find(number)).emitOn(Infrastructure.getDefaultWorkerPool());
+  @CompletesAfterReturn
+  public Uni<OrderDto> uni(@PathParam("number") final String number) {
+    return Uni.createFrom().completionStage(AfterReturn.later(find(number))).map(dto::forward);
   }
 
-  @GET
-  @Path("{number}/stage")
-  @Blocking
-  @Transactional
-  @TelescopeResponse(to = OrderDto.class)
-  public CompletionStage<Order> stage(@PathParam("number") final String number) {
-    return CompletableFuture.completedFuture(find(number));
-  }
-
+  /** Maps a value that arrives after the method returned on a thread that holds no transaction. */
   @GET
   @Path("{number}/later")
   @Blocking
   @Transactional
   @CompletesAfterReturn
-  @TelescopeResponse(to = OrderDto.class)
-  public CompletionStage<Order> later(@PathParam("number") final String number) {
-    return AfterReturn.later(fetched(number));
-  }
-
-  @PATCH
-  @Path("{number}/later")
-  @Blocking
-  @Transactional
-  @CompletesAfterReturn
-  @TelescopeResponse(to = OrderDto.class)
-  public CompletionStage<Order> changeLater(@PathParam("number") final String number, final OrderChanges changes) {
-    return AfterReturn.later(OrderMappers.EDITS.patchInto(fetched(number), changes));
-  }
-
-  @GET
-  @Path("{number}/later-lazy")
-  @Blocking
-  @Transactional
-  @CompletesAfterReturn
-  @TelescopeResponse(to = OrderDto.class)
-  public CompletionStage<Order> laterLazy(@PathParam("number") final String number) {
-    return AfterReturn.later(find(number));
-  }
-
-  @GET
-  @Path("{number}/later-uni")
-  @Blocking
-  @Transactional
-  @CompletesAfterReturn
-  @TelescopeResponse(to = OrderDto.class)
-  public Uni<Order> laterUni(@PathParam("number") final String number) {
-    return Uni.createFrom().completionStage(AfterReturn.later(find(number)));
-  }
-
-  @GET
-  @Path("{number}/later-captured")
-  @Blocking
-  @Transactional
-  @CompletesAfterReturn
-  @TelescopeResponse(to = OrderDto.class)
-  public CompletionStage<Order> laterCaptured(@PathParam("number") final String number) {
-    return threadContext.withContextCapture(AfterReturn.later(find(number)));
-  }
-
-  /**
-   * The order with its customer and lines loaded, so a response mapped after the transaction reads
-   * them.
-   */
-  private Order fetched(final String number) {
-    return entityManager
-      .createQuery(
-        "select o from Order o join fetch o.customer join fetch o.lines where o.number = :number",
-        Order.class
-      )
-      .setParameter("number", number)
-      .getSingleResult();
+  public CompletionStage<OrderDto> later(@PathParam("number") final String number) {
+    return AfterReturn.later(find(number)).thenApply(dto::forward);
   }
 
   private Order find(final String number) {

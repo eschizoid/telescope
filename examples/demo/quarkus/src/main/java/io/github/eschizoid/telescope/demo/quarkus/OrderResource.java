@@ -12,7 +12,6 @@ import io.github.eschizoid.telescope.demo.api.PartnerFeed;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.order.Order;
 import io.github.eschizoid.telescope.demo.order.OrderDesk;
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -34,9 +33,9 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The order API, version 1. Most methods return the entity the desk gave them, and {@link
- * TelescopeResponse} names the DTO the client receives: the starter maps the value where Quarkus
- * REST writes the body. The partner import converts otherwise, through the bean of {@code
+ * The order API, version 1. Each method maps the entity the desk answers through the bean of a
+ * mapper field: {@code OrderMappers.DTO}, {@code SUMMARY}, or the warehouse's {@code
+ * ShippingLabels.LABEL}. The partner import also converts what it reads, through the bean of {@code
  * RequestMappers.IMPORT}, before the desk places the order.
  *
  * <p>A refused import's trace replays the payload through a runtime {@code fromMap} mapper, which
@@ -58,57 +57,59 @@ public class OrderResource {
   @Inject
   ObjectMapper json;
 
+  @Inject
+  ForwardMapper<Order, OrderDto> dto;
+
+  @Inject
+  ForwardMapper<Order, OrderSummary> summary;
+
+  @Inject
+  ForwardMapper<Order, ShippingLabel> labels;
+
   /** The order list, one {@link OrderSummary} per order. */
   @GET
-  @TelescopeResponse(to = OrderSummary.class)
-  public List<Order> list() {
-    return desk.list();
+  public List<OrderSummary> list() {
+    return desk.list().stream().map(summary::forward).toList();
   }
 
   /** One order, as {@link OrderDto}. */
   @GET
   @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order get(@PathParam("number") final String number) {
-    return desk.get(number);
+  public OrderDto get(@PathParam("number") final String number) {
+    return dto.forward(desk.get(number));
   }
 
   @POST
-  @TelescopeResponse(to = OrderDto.class)
-  public RestResponse<Order> place(final PlaceOrder command) {
+  public RestResponse<OrderDto> place(final PlaceOrder command) {
     return created(desk.place(command));
   }
 
   /** Changes only the fields the body sends. */
   @PATCH
   @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order change(@PathParam("number") final String number, final OrderChanges changes) {
-    return desk.change(number, changes);
+  public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
+    return dto.forward(desk.change(number, changes));
   }
 
   @POST
   @Path("/{number}/pay")
   @Consumes(MediaType.WILDCARD)
-  @TelescopeResponse(to = OrderDto.class)
-  public Order pay(@PathParam("number") final String number) {
-    return desk.pay(number);
+  public OrderDto pay(@PathParam("number") final String number) {
+    return dto.forward(desk.pay(number));
   }
 
   @POST
   @Path("/{number}/ship")
   @Consumes(MediaType.WILDCARD)
-  @TelescopeResponse(to = OrderDto.class)
-  public Order ship(@PathParam("number") final String number) {
-    return desk.ship(number);
+  public OrderDto ship(@PathParam("number") final String number) {
+    return dto.forward(desk.ship(number));
   }
 
   @POST
   @Path("/{number}/cancel")
   @Consumes(MediaType.WILDCARD)
-  @TelescopeResponse(to = OrderDto.class)
-  public Order cancel(@PathParam("number") final String number) {
-    return desk.cancel(number);
+  public OrderDto cancel(@PathParam("number") final String number) {
+    return dto.forward(desk.cancel(number));
   }
 
   /**
@@ -118,8 +119,7 @@ public class OrderResource {
    */
   @POST
   @Path("/import")
-  @TelescopeResponse(to = OrderDto.class)
-  public RestResponse<Order> importOrder(final String body) {
+  public RestResponse<OrderDto> importOrder(final String body) {
     final Order order;
     try {
       order = desk.place(imports.forward(PartnerFeed.read(body)));
@@ -149,14 +149,13 @@ public class OrderResource {
    */
   @GET
   @Path("/{number}/label")
-  @TelescopeResponse(to = ShippingLabel.class)
-  public Order label(@PathParam("number") final String number) {
-    return desk.get(number);
+  public ShippingLabel label(@PathParam("number") final String number) {
+    return labels.forward(desk.get(number));
   }
 
-  private static RestResponse<Order> created(final Order order) {
-    return RestResponse.ResponseBuilder.<Order>created(URI.create("/orders/" + order.getNumber()))
-      .entity(order)
+  private RestResponse<OrderDto> created(final Order order) {
+    return RestResponse.ResponseBuilder.<OrderDto>created(URI.create("/orders/" + order.getNumber()))
+      .entity(dto.forward(order))
       .build();
   }
 }

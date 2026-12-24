@@ -3,11 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequestBody;
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
-import io.github.eschizoid.telescope.quarkus.tests.fixtures.OrderDto;
-import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrder;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.RequestMappers;
 import io.quarkus.builder.BuildContext;
@@ -15,15 +11,8 @@ import io.quarkus.builder.BuildStep;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
 import io.quarkus.deployment.builditem.GeneratedResourceBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ReflectiveClassBuildItem;
-import io.quarkus.deployment.builditem.nativeimage.ReflectiveHierarchyBuildItem;
 import io.quarkus.deployment.builditem.nativeimage.ServiceProviderBuildItem;
 import io.quarkus.test.QuarkusExtensionTest;
-import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
-import jakarta.ws.rs.Path;
-import jakarta.ws.rs.Produces;
-import jakarta.ws.rs.core.MediaType;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,10 +22,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * What the build registers for a native image: each type a body is read or written as, which no
- * resource signature names; the generated bridge holder of each pair, which the forward mapping
- * finds by name; every telescope service provider, which ServiceLoader finds only when registered;
- * and the classes whose method references the providers' rows decode. The registrations are read
+ * What the build registers for a native image, so every {@code @Bridge} field's bean runs its
+ * generated bridge there: every telescope service provider, which ServiceLoader finds only when
+ * registered, the classes whose method references the providers' rows decode, and the generated
+ * bridge holders, which {@code Telescope.mapperForward} finds by name. The registrations are read
  * off the build, so the test runs on the JVM.
  */
 class NativeRegistrationTest {
@@ -44,9 +33,8 @@ class NativeRegistrationTest {
   // The build runs in a class loader of its own, so what it registers reaches the test through
   // system properties, which both loaders share. The names stay outside the telescope prefix, which
   // the extension's configuration mapping validates.
-  private static final String HIERARCHIES = "registration-capture.hierarchies";
-  private static final String CLASSES = "registration-capture.classes";
   private static final String PROVIDERS = "registration-capture.providers";
+  private static final String CLASSES = "registration-capture.classes";
   private static final String LAMBDAS = "registration-capture.lambdas";
   private static final String LAMBDA_CAPTURING_TYPES =
     "META-INF/native-image/io.github.eschizoid/telescope-quarkus/serialization-config.json";
@@ -56,10 +44,7 @@ class NativeRegistrationTest {
   @RegisterExtension
   static final QuarkusExtensionTest APP = new QuarkusExtensionTest()
     .withApplicationRoot(jar ->
-      jar
-        .addClasses(Orders.class)
-        .addPackage(Order.class.getPackage())
-        .addAsResource("META-INF/services/" + BridgeProvider.class.getName())
+      jar.addPackage(Order.class.getPackage()).addAsResource("META-INF/services/" + BridgeProvider.class.getName())
     )
     .addBuildChainCustomizer(chain ->
       chain
@@ -67,9 +52,6 @@ class NativeRegistrationTest {
           new BuildStep() {
             @Override
             public void execute(final BuildContext context) {
-              final var hierarchies = new ArrayList<String>();
-              for (final var item : context.consumeMulti(ReflectiveHierarchyBuildItem.class))
-                hierarchies.add(item.getType().name().toString());
               final var classes = new ArrayList<String>();
               for (final var item : context.consumeMulti(ReflectiveClassBuildItem.class))
                 classes.addAll(item.getClassNames());
@@ -79,7 +61,6 @@ class NativeRegistrationTest {
               final var lambdas = new ArrayList<String>();
               for (final var item : context.consumeMulti(GeneratedResourceBuildItem.class))
                 if (item.getName().equals(LAMBDA_CAPTURING_TYPES)) lambdas.addAll(capturingTypes(item.getData()));
-              System.setProperty(HIERARCHIES, String.join(",", hierarchies));
               System.setProperty(CLASSES, String.join(",", classes));
               System.setProperty(PROVIDERS, String.join(",", providers));
               System.setProperty(LAMBDAS, String.join(",", lambdas));
@@ -87,30 +68,12 @@ class NativeRegistrationTest {
             }
           }
         )
-        .consumes(ReflectiveHierarchyBuildItem.class)
         .consumes(ReflectiveClassBuildItem.class)
         .consumes(ServiceProviderBuildItem.class)
         .consumes(GeneratedResourceBuildItem.class)
         .produces(FeatureBuildItem.class)
         .build()
     );
-
-  @Path("/orders")
-  @Produces(MediaType.APPLICATION_JSON)
-  public static class Orders {
-
-    @GET
-    @TelescopeResponse(to = OrderDto.class)
-    public List<Order> list() {
-      return List.of();
-    }
-
-    @POST
-    @Consumes(MediaType.APPLICATION_JSON)
-    public PlaceOrder place(@TelescopeRequestBody(from = PlaceOrderRequest.class) final PlaceOrder command) {
-      return command;
-    }
-  }
 
   // The lambdaCapturingTypes of the serialization metadata file, whose entries carry nothing but a
   // name; none where native-image would refuse the file, which it reads in this form only when it
@@ -129,13 +92,7 @@ class NativeRegistrationTest {
   }
 
   @Test
-  @DisplayName("each type a body is read or written as is registered for reflection")
-  void wireTypesAreRegistered() {
-    assertThat(registered(HIERARCHIES)).contains(OrderDto.class.getName(), PlaceOrderRequest.class.getName());
-  }
-
-  @Test
-  @DisplayName("the generated bridge holder of a mapped pair is registered, so the forward mapping finds it")
+  @DisplayName("a generated bridge holder is registered with its fields, so Telescope.mapperForward finds it by name")
   void bridgeHoldersAreRegistered() {
     assertThat(registered(CLASSES)).contains(PlaceOrderRequest.class.getName() + "ToPlaceOrderBridge");
   }

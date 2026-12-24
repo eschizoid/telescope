@@ -3657,38 +3657,6 @@ public final class PairingMessages {
     );
   }
 
-  /**
-   * A mapped REST endpoint whose pair falls back to the forward mapping by name, where no property
-   * of {@code target} is named like a property of {@code source}. Each side's properties are listed
-   * in declaration order, a record's called fields and a bean's properties.
-   */
-  public static String endpointNothingPairs(
-    final Class<?> source,
-    final List<String> sourceNames,
-    final Class<?> target,
-    final List<String> targetNames
-  ) {
-    return (
-      source.getSimpleName() +
-      " -> " +
-      target.getSimpleName() +
-      " pairs nothing: no " +
-      (target.isRecord() ? "field" : "property") +
-      " of " +
-      target.getSimpleName() +
-      " (" +
-      String.join(", ", targetNames) +
-      ") is named like a " +
-      (source.isRecord() ? "field" : "property") +
-      " of " +
-      source.getSimpleName() +
-      " (" +
-      (sourceNames.isEmpty() ? "none" : String.join(", ", sourceNames)) +
-      "), so the mapping would leave each at its default. Check the type the endpoint names, or map" +
-      " the pair with a Mapper bean or a @Bridge."
-    );
-  }
-
   /** A row's service function called on a copy bound to no service. */
   public static String serviceRowUnbound(final String row) {
     return row + " calls a service, and none is bound. Inject the mapper's bean, or bind one with with(...).";

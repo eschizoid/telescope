@@ -117,13 +117,12 @@ List<OrderSummary> list() {
 }
 ```
 
-On Quarkus, `@TelescopeResponse` beside `@GET` does the same where Quarkus REST writes the body:
+On Quarkus the resource method does the same:
 
 ```java
 @GET
-@TelescopeResponse(to = OrderSummary.class)
-public List<Order> list() {
-  return desk.list();
+public List<OrderSummary> list() {
+  return desk.list().stream().map(summary::forward).toList();
 }
 ```
 
@@ -173,12 +172,11 @@ ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
 }
 ```
 
-On Quarkus the annotation has the same name and the same `from`, and the resource method returns a `RestResponse`:
+On Quarkus the resource method does the same and returns a `RestResponse`:
 
 ```java
 @POST
-@TelescopeResponse(to = OrderV2Dto.class)
-public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class) final PlaceOrder command)
+public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request)
 ```
 
 **Support signs customers up and looks them up as cards.** A `Customer` is an entity, and the support tool works with a
@@ -406,6 +404,6 @@ fails naming `buyerEmail`.
 | `explain()`                                                            | `OrderDeskTest`, `OrderRun`                                             |
 | an injected `@Bridge` field bean, its line mapper cleaning each SKU    | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | a Spring handler mapping through a field's bean, both ways             | the Spring app's `OrderApiTest`                                         |
-| `@TelescopeResponse`, `@TelescopeRequestBody` on Quarkus REST          | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
+| a Quarkus resource mapping through a field's bean, both ways           | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
 | a runtime mapper over a lazy Hibernate proxy                           | the Spring app's `CustomerProxyTest`                                    |
 | the compile-time verifier                                              | `VerifierTest`                                                          |

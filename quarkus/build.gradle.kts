@@ -48,25 +48,27 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-options", "-parameters"))
 }
 
-// The Quarkus REST and Hibernate Validator jars carry no module name, so Gradle puts them on the
-// class path. The classes of the mapped REST bodies compile against them by reading the unnamed
-// module; a Quarkus application runs on the class path, where the module descriptor is not read.
-// Every warning fails the runtime's compilation, a deprecated Quarkus API among them, so none is
-// used. The one warning left out is `requires-automatic`: quarkus-core, which holds the startup
-// event, names no module of its own.
+// The Quarkus Jackson jar carries no module name, so Gradle puts it on the class path. The Jackson
+// customizer compiles against it by reading the unnamed module; a Quarkus application runs on the
+// class path, where the module descriptor is not read. Every warning fails the runtime's
+// compilation, a deprecated Quarkus API among them, so none is used. Two warnings are left out:
+// `requires-automatic`, for the Quarkus jars that name a module only in their manifest, and
+// `classfile`, since MicroProfile Config's annotations carry OSGi annotations whose classes are
+// not on the class path.
 tasks.compileJava {
     options.compilerArgs.addAll(
         listOf(
             "--add-reads",
             "io.github.eschizoid.telescope.quarkus=ALL-UNNAMED",
             "-Xlint:-requires-automatic",
+            "-Xlint:-classfile",
             "-Werror",
         )
     )
 }
 
 // The runtime jar's extension descriptor names the deployment artifact, which Quarkus resolves at
-// build time to run the build steps of the mapped REST bodies. Inside this build, the Quarkus
+// build time to run its build steps. Inside this build, the Quarkus
 // application plugin finds the deployment project instead through an extension named
 // quarkusExtension, read by these getter names. The Quarkus extension plugin that adds both cannot
 // be stored in the configuration cache, so this build declares them itself.
@@ -171,9 +173,9 @@ tasks.jacocoTestReport {
     // jacocoTestReport classpath input. Gradle's strict task validation refuses to assume the
     // order — declare it explicitly.
     mustRunAfter(jandex)
-    // The mapped REST bodies and the Jackson customizer run inside the Quarkus applications
-    // :telescope-quarkus-tests and :telescope-quarkus-jackson-tests boot, so those modules' test
-    // execution data counts toward this module's classes too.
+    // The answers to refusals, the field beans and the Jackson customizer run inside the Quarkus
+    // applications :telescope-quarkus-tests and :telescope-quarkus-jackson-tests boot, so those
+    // modules' test execution data counts toward this module's classes too.
     dependsOn(":telescope-quarkus-tests:test", ":telescope-quarkus-jackson-tests:test")
     executionData(file("tests/build/jacoco/test.exec"), file("jackson-tests/build/jacoco/test.exec"))
     reports {
@@ -201,13 +203,8 @@ dependencies {
     // on the compile class path too, where the processor reads which properties it generates.
     api(project(":jpa"))
     api("io.quarkus:quarkus-arc")
-    // Mapped REST bodies: present only in an application that uses Quarkus REST, and validated
-    // only in one that uses Hibernate Validator.
+    // The answers to telescope's refusals: registered only in an application that uses Quarkus REST.
     compileOnly("io.quarkus:quarkus-rest")
-    compileOnly("io.quarkus:quarkus-hibernate-validator")
-    // A mapped response is mapped inside the transaction of the method returning it, only in an
-    // application that uses transactions.
-    compileOnly("io.quarkus:quarkus-narayana-jta")
     // A stale edit is answered with 409 in an application holding the persistence API, which the
     // exception telescope-jpa refuses one with extends.
     compileOnly(libs.jakartaPersistenceApi)

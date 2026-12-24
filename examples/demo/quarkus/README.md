@@ -26,36 +26,30 @@ on every restart.
 
 ### 1. REST ↔ service
 
-A resource method returns the entity the desk gave it, and `@TelescopeResponse` beside `@GET` names the DTO the client
-receives. `telescope-quarkus` maps the value where Quarkus REST writes the body, so the method holds no conversion code
-and a Java caller still gets the `Order`:
+A resource method maps the entity the desk answers through the bean of a mapper field, which the extension registers by
+the field's own type, and declares the type the client receives:
 
 ```java
 @PATCH
 @Path("/{number}")
-@TelescopeResponse(to = OrderDto.class)
-public Order change(@PathParam("number") final String number, final OrderChanges changes) {
-  return desk.change(number, changes);
+public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
+  return dto.forward(desk.change(number, changes));
 }
 ```
 
 [`OrderV2Resource`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderV2Resource.java) serves the mobile
-app's shapes. The body is read as the `PlaceOrderV2` the app sends and mapped, through the same field the Spring app's
-`@TelescopeRequestBody` finds, to the `PlaceOrder` the desk takes before the method runs; the created order leaves as an
-`OrderV2Dto`:
+app's shapes. It reads the body as the `PlaceOrderV2` the app sends, maps it through the bean of `RequestMappers.V2` to
+the `PlaceOrder` the desk takes, and answers the created order as an `OrderV2Dto`:
 
 ```java
 @POST
-@TelescopeResponse(to = OrderV2Dto.class)
-public RestResponse<Order> place(@TelescopeRequestBody(from = PlaceOrderV2.class) final PlaceOrder command) {
-  final var order = desk.place(command);
-  return RestResponse.ResponseBuilder.<Order>created(URI.create("/v2/orders/" + order.getNumber()))
-    .entity(order)
+public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request) {
+  final var order = desk.place(placeV2.forward(request));
+  return RestResponse.ResponseBuilder.<OrderV2Dto>created(URI.create("/v2/orders/" + order.getNumber()))
+    .entity(v2.forward(order))
     .build();
 }
 ```
-
-A misconfigured method, such as one that returns a bare `Response`, stops the app at boot with the method named.
 
 The partner import converts through `RequestMappers.IMPORT`, whose line mapper cleans each SKU, as on Spring. The
 extension registers every `@Bridge` field as a CDI bean of its own type, and
@@ -94,12 +88,10 @@ the app built as a native executable, which Quarkus 4 builds with Mandrel's `nat
 call that needs the service providers: its mapping is a `@Bridge` field in the warehouse's own package,
 [`shop.warehouse`](src/main/java/shop/warehouse/ShippingLabels.java), which the image initializes at run time, as it
 does an application's classes, so the label names its recipient only when the image finds the generated bridge's
-provider; `OrderApiIT` also checks the line the label logs at startup, which names the field whose bean maps it. The
-extension registers what telescope's own code needs there: its service providers, the method references of `@Bridge`
-field rows, and the types the mapped bodies are read and written as. The app registers the rest itself:
-`application.properties` indexes the shared domain module, so the build can walk the DTOs down to the records they hold,
-and `OrderResource` registers `ImportedOrder` and `ImportedLine`, which the refused import's trace reads through a
-runtime `fromMap` mapper:
+provider. The extension registers what telescope's own code needs there: its service providers and the method references
+of `@Bridge` field rows. The app registers the rest itself: `application.properties` indexes the shared domain module,
+so the build can walk the DTOs down to the records they hold, and `OrderResource` registers `ImportedOrder` and
+`ImportedLine`, which the refused import's trace reads through a runtime `fromMap` mapper:
 
 ```bash
 ./gradlew :examples:demo:quarkus:test

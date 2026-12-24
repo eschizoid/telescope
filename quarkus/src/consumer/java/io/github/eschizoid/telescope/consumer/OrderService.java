@@ -33,6 +33,8 @@ public class OrderService {
   }
 
   public Optional<Order> change(final String number, final OrderChanges changes) {
-    return orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+    final var changed = orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+    orders.flush();
+    return changed;
   }
 }
