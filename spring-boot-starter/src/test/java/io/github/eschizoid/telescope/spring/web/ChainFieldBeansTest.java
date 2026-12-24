@@ -1,0 +1,124 @@
+package io.github.eschizoid.telescope.spring.web;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.eschizoid.telescope.codegen.BridgeProcessor;
+import io.github.eschizoid.telescope.codegen.ProcessorHarness;
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.util.List;
+import javax.annotation.processing.Processor;
+import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+
+/**
+ * A {@code map(...).to(...)} mapper asking a bean the application does not declare, or declares
+ * twice with none primary, fails startup naming the mapper, the word and the bean, in a mapper's
+ * words. The model is compiled with the processor into a loader of its own.
+ */
+class ChainFieldBeansTest {
+
+  private static final List<JavaFileObject> MODEL = List.of(
+    ProcessorHarness.source("cf.Line", "package cf; public record Line(String sku) {}"),
+    ProcessorHarness.source("cf.Priced", "package cf; public record Priced(String sku, int price) {}"),
+    ProcessorHarness.source(
+      "cf.Catalog",
+      "package cf; public class Catalog { public int price(final Line line) { return 40; } }"
+    ),
+    ProcessorHarness.source(
+      "cf.ShopMappers",
+      """
+      package cf;
+
+      import static io.github.eschizoid.telescope.Telescope.map;
+
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+
+      public interface ShopMappers {
+        ForwardMapper<Line, Priced> PRICED = map(Line.class).to(Priced.class).set(Priced::price).using(Catalog::price);
+      }
+      """
+    )
+  );
+
+  private static ClassLoader loader;
+
+  @BeforeAll
+  static void compile() throws IOException {
+    final var compilation = ProcessorHarness.compileFully(
+      List.<Processor>of(new BridgeProcessor()),
+      List.of(),
+      MODEL.toArray(JavaFileObject[]::new)
+    );
+    assertTrue(compilation.success(), () -> compilation.diagnostics().toString());
+    final var dir = Files.createTempDirectory("chain-field-beans");
+    for (final var e : compilation.classes().entrySet()) {
+      final var file = dir.resolve(e.getKey().replace('.', '/') + ".class");
+      Files.createDirectories(file.getParent());
+      Files.write(file, e.getValue());
+    }
+    for (final var e : compilation.resources().entrySet()) {
+      final var file = dir.resolve(e.getKey());
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, e.getValue());
+    }
+    loader = new URLClassLoader(new URL[] { dir.toUri().toURL() }, ChainFieldBeansTest.class.getClassLoader());
+  }
+
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private static WebApplicationContextRunner runner(final String... catalogs) throws ClassNotFoundException {
+    var runner = WebMvcTestSupport.runner().withClassLoader(loader);
+    final Class catalog = loader.loadClass("cf.Catalog");
+    for (final var name : catalogs)
+      runner = runner.withBean(name, catalog, () -> {
+        try {
+          return catalog.getConstructor().newInstance();
+        } catch (final ReflectiveOperationException e) {
+          throw new IllegalStateException(e);
+        }
+      });
+    return runner;
+  }
+
+  private static String rootMessage(final Throwable failure) {
+    var at = failure;
+    while (at.getCause() != null) at = at.getCause();
+    return at.getMessage();
+  }
+
+  @Test
+  @DisplayName("a bean the mapper asks for and the application lacks fails startup in a mapper's words")
+  void missingBeanFailsStartup() throws ClassNotFoundException {
+    runner().run(context -> {
+      final var failure = context.getStartupFailure();
+      assertNotNull(failure);
+      assertEquals(
+        "The mapper ShopMappers.PRICED needs a bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
+          " the application declares none. Declare a bean of cf.Catalog.",
+        rootMessage(failure)
+      );
+    });
+  }
+
+  @Test
+  @DisplayName("two beans the mapper could take, with none primary, fail startup naming both")
+  void ambiguousBeansFailStartup() throws ClassNotFoundException {
+    runner("catalog", "spare").run(context -> {
+      final var failure = context.getStartupFailure();
+      assertNotNull(failure);
+      assertEquals(
+        "The mapper ShopMappers.PRICED needs one bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
+          " the application declares 2, catalog and spare, with none primary. Mark one primary, or keep one bean" +
+          " of cf.Catalog.",
+        rootMessage(failure)
+      );
+    });
+  }
+}

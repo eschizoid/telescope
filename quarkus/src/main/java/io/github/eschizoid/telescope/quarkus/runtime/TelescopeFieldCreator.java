@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.runtime;
 
+import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
@@ -53,8 +54,11 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
         final var need = ServiceNeeds.needOf(field, service);
         final var row = need == null ? null : need.row();
         final var in = need == null ? null : need.in();
+        final var chain = field instanceof MapChain<?, ?>;
         if (found.isUnsatisfied()) throw new IllegalStateException(
-          EndpointMappers.serviceBeanMissing(name, service.getName(), row, in, true)
+          chain
+            ? EndpointMappers.chainServiceBeanMissing(name, service.getName(), row, in, true)
+            : EndpointMappers.serviceBeanMissing(name, service.getName(), row, in, true)
         );
         final var names = new ArrayList<String>();
         for (final var handle : found.handles()) {
@@ -62,7 +66,11 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
           names.add(bean.getName() != null ? bean.getName() : bean.getBeanClass().getName());
         }
         names.sort(null);
-        throw new IllegalStateException(EndpointMappers.serviceBeansAmbiguous(name, service.getName(), row, in, names));
+        throw new IllegalStateException(
+          chain
+            ? EndpointMappers.chainServiceBeansAmbiguous(name, service.getName(), row, in, names)
+            : EndpointMappers.serviceBeansAmbiguous(name, service.getName(), row, in, names)
+        );
       }
       values[i] = found.get();
     }

@@ -1194,8 +1194,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
               field,
               Diagnostic.Kind.WARNING,
               label +
-                ": a chain held by a field that is not static final gets no generated mapper, so it runs on the" +
-                " runtime path\n  Declare " +
+                ": a mapper held by a field that is not static final gets no generated code, so it works out each" +
+                " conversion as it runs, which is slower\n  Declare " +
                 field.getSimpleName() +
                 " static final",
               "it is held by a field that is not static final"
@@ -1217,10 +1217,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             field,
             Diagnostic.Kind.WARNING,
             label +
-              ": the processor cannot read this chain, since " +
+              ": the processor cannot read this mapper, since " +
               why +
-              ", so no mapper is generated for it" +
-              " and it runs on the runtime path",
+              ", so no code is generated for it" +
+              " and it works out each conversion as it runs, which is slower",
             "the processor cannot read it, since " + why
           );
           continue;
@@ -1230,9 +1230,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           field,
           Diagnostic.Kind.WARNING,
           label +
-            ": the processor reads a chain written as the field's initializer, and this one is assigned in a static" +
-            " block, so no mapper is generated for it and it runs on the runtime path\n  Write the chain as the" +
-            " initializer of " +
+            ": the processor reads a mapper written as the field's initializer, and this one is assigned in a static" +
+            " block, so no code is generated for it and it works out each conversion as it runs, which is slower" +
+            "\n  Write map(...).to(...) as the initializer of " +
             field.getSimpleName(),
           "it is assigned in a static block rather than written as the field's initializer"
         );
@@ -1397,9 +1397,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       carrier.getSimpleName() +
         "." +
         field.getSimpleName() +
-        ": the processor generates no mapper for this chain, since " +
+        ": no code is generated for this mapper, since " +
         nested.getQualifiedName() +
-        " is a nested class, so it runs on the runtime path\n  Declare " +
+        " is a nested class, so it works out each conversion as it runs, which is slower\n  Declare " +
         nested.getSimpleName() +
         " in a file of its own",
       nested.getQualifiedName() + " is a nested class"
@@ -1654,11 +1654,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         trees,
         field,
         call,
-        "@Bridge target " +
-          parsed.target().getSimpleName() +
-          " is an interface with no permits. A plain interface has no components to pair and no constructor to" +
-          " rebuild — name the implementation type instead, or seal the interface and give each permit its own" +
-          " @Bridge."
+        inChainWordsWhere(
+          parsed,
+          carrier,
+          field,
+          "@Bridge target " +
+            parsed.target().getSimpleName() +
+            " is an interface with no permits. A plain interface has no components to pair and no constructor to" +
+            " rebuild — name the implementation type instead, or seal the interface and give each permit its own" +
+            " @Bridge."
+        )
       );
       return;
     }
@@ -1675,11 +1680,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         trees,
         field,
         call,
-        "@Bridge " +
-          (abstractSide == parsed.source() ? "source " : "target ") +
-          abstractSide.getSimpleName() +
-          " is abstract, so the rebuild has no constructor to call. Name a concrete subtype, or seal it and" +
-          " give each permit its own @Bridge."
+        inChainWordsWhere(
+          parsed,
+          carrier,
+          field,
+          "@Bridge " +
+            (abstractSide == parsed.source() ? "source " : "target ") +
+            abstractSide.getSimpleName() +
+            " is abstract, so the rebuild has no constructor to call. Name a concrete subtype, or seal it and" +
+            " give each permit its own @Bridge."
+        )
       );
       return;
     }
@@ -2083,6 +2093,21 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       ". A pair has one generated bridge, which converts it wherever it is met; declare it once," +
       " and reach it from other mappers with via(...)"
     );
+  }
+
+  /**
+   * {@code message} in the words of a chain when {@code parsed} is one, led by the field holding
+   * it; otherwise as it is.
+   */
+  private static String inChainWordsWhere(
+    final FieldRows.Parsed parsed,
+    final TypeElement carrier,
+    final VariableElement field,
+    final String message
+  ) {
+    return parsed.chain() == null
+      ? message
+      : ChainWording.inChainWords(carrier.getSimpleName() + "." + field.getSimpleName(), message);
   }
 
   /** Reports {@code message} as an error on {@code at}, a tree in {@code field}'s source. */
@@ -2811,7 +2836,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       generateEnumChain(source, target, constants);
       return;
     }
-    if (source.getKind() == ElementKind.INTERFACE) {
+    // A chain's own pair may read an interface that is not sealed, through the getters its words
+    // name; any other interface source dispatches on its permits.
+    if (
+      source.getKind() == ElementKind.INTERFACE &&
+      (source.getModifiers().contains(Modifier.SEALED) ||
+        !chainOwned(
+          configsByPair.getOrDefault(
+            lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString()),
+            BridgeConfig.EMPTY
+          )
+        ))
+    ) {
       generateSealed(source, target, pending, seen);
       return;
     }
@@ -4377,7 +4413,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var builtBackward = readOnly
       ? "{ throw new UnsupportedOperationException(" +
         literal(
-          bridgeNameOf(source, target).simple() + " converts forward only: a map(...).to(...) chain has no backward"
+          bridgeNameOf(source, target).simple() + " converts forward only: a map(...).to(...) mapper has no backward"
         ) +
         "); }"
       : buildExpr(
@@ -4852,13 +4888,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       bridgeName,
       imports,
       chainOwned(cfg)
-        ? "Generated by telescope-codegen for the chain " +
+        ? "Generated by telescope-codegen for the mapper " +
           cfg.carrierFq().substring(cfg.carrierFq().lastIndexOf('.') + 1) +
           "." +
           cfg.declaringField() +
           "."
         : chainLane
-          ? "Generated by telescope-codegen for a pair a chain reaches, " +
+          ? "Generated by telescope-codegen for types a map(...).to(...) mapper reaches, " +
             source.getSimpleName() +
             " to " +
             target.getSimpleName() +
@@ -4995,7 +5031,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             "    throw new UnsupportedOperationException(" +
               literal(
                 chainOwned
-                  ? bridgeName + " converts forward only: a map(...).to(...) chain has no backward"
+                  ? bridgeName + " converts forward only: a map(...).to(...) mapper has no backward"
                   : PairingMessages.editHasNoBackward(bridgeName)
               ) +
               ");"
@@ -6142,7 +6178,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       bridge.qualified(),
       bridgeName,
       Set.of("io.github.eschizoid.telescope.Telescope", "io.github.eschizoid.telescope.conversion.BridgeFn"),
-      "Generated by telescope-codegen for the chain " + label + ".",
+      "Generated by telescope-codegen for the mapper " + label + ".",
       source,
       out -> {
         out.println("  public static " + targetFq + " forward(final " + sourceFq + " s) {");
@@ -6325,7 +6361,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (forwardOnly) {
       out.println(
         "      throw new UnsupportedOperationException(" +
-          literal(bridgeName + " converts forward only: a map(...).to(...) chain has no backward") +
+          literal(bridgeName + " converts forward only: a map(...).to(...) mapper has no backward") +
           ");"
       );
     } else out.println("      return " + bridgeName + ".backward(t);");

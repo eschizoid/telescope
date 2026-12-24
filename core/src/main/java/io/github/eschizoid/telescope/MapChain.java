@@ -20,6 +20,7 @@ import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Array;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
 import java.text.Format;
 import java.util.ArrayList;
@@ -542,9 +543,9 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
    */
   public static Object given(final ForwardMapper<?, ?> chain, final String target) {
     if (!(chain instanceof MapChain<?, ?> words)) throw new IllegalStateException(
-      "The mapper generated from a chain read the value of its word for " +
+      "The code generated for a map(...).to(...) mapper read the value it gives " +
         target +
-        " before the field holding the chain was set: a conversion ran while the class declaring it was" +
+        " before the field holding the mapper was set: a conversion ran while the class declaring it was" +
         " initialised"
     );
     for (final var word : words.words) {
@@ -558,7 +559,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
       };
       if (given != null) return given;
     }
-    throw new IllegalStateException("The chain holds no value for " + target + ": re-run the processor");
+    throw new IllegalStateException("The mapper holds no value for " + target + ": re-run the processor");
   }
 
   // ---------------------------------------------------------------- building
@@ -672,6 +673,13 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
       final var constants = constants(name);
       if (constants != null) return constants(field, name, constants);
     }
+    // The processor refuses these before it reads a word, in the same words.
+    if (target.isInterface() && !target.isSealed()) throw new IllegalStateException(
+      ChainWording.cannotMake(name, target.getSimpleName(), "an interface")
+    );
+    if (
+      !target.isInterface() && !target.isEnum() && Modifier.isAbstract(target.getModifiers())
+    ) throw new IllegalStateException(ChainWording.cannotMake(name, target.getSimpleName(), "abstract"));
     final var rows = new ArrayList<MapStep>(words.size());
     final var keyed = new ArrayList<PairWalk.KeyedRow<Type>>(words.size());
     final var filled = new ArrayList<String>(words.size());
@@ -863,7 +871,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
         c.targetTelescope(),
         fallback == null ? supply.using() : supply.using().orElse(fallback)
       );
-      default -> throw new IllegalStateException("a using word stands for a row calling a service");
+      default -> throw new IllegalStateException("a using word stands for a call on a service");
     };
   }
 

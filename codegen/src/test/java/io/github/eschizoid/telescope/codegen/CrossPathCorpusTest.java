@@ -26705,7 +26705,8 @@ class CrossPathCorpusTest {
     ),
     Map.entry(
       "SALE",
-      "$Mappers.SALE: $Mappers.FULL maps $Order to $Labelled already, and a class declares one mapper per pair"
+      "$Mappers.SALE: $Mappers.FULL maps $Order to $Labelled already, and a class declares one mapper from one type to" +
+        " another"
     ),
     Map.entry(
       "UNPAIRED",
@@ -26741,15 +26742,13 @@ class CrossPathCorpusTest {
     Map.entry("NOT_FROM", "$Mappers.NOT_FROM: from($Src::first, ...) names $Src::first, which is no property of $Src"),
     Map.entry(
       "TYPES",
-      "$Mappers.TYPES: Component 'day' pairs java.time.LocalDate with java.lang.String, and text converts to and" +
-        " from a date or time only in a format, which nothing here names."
+      "$Mappers.TYPES: day is a LocalDate in the source and a String in the target, and text holds a date or time" +
+        " only in a format you name"
     ),
     Map.entry(
       "SHAPES",
-      "$Mappers.SHAPES: component 'customer' has incompatible source/target shapes — " +
-        PACKAGE +
-        ".$Customer vs java.lang.String. Shapes must match: same scalar, both records/beans, or both same-kind" +
-        " container."
+      "$Mappers.SHAPES: customer is a $Customer in the source and a String in the target, and no rule turns one into" +
+        " the other"
     ),
     Map.entry("ENUMS", "$Mappers.SPEED: nothing says what $Delivery.EXPRESS becomes")
   );
@@ -27197,7 +27196,7 @@ class CrossPathCorpusTest {
     "$Mappers.MAYBE: $Maybe.status maps $Status to $StatusView by name, and nothing says what $Status.ARCHIVED and" +
       " $Status.DELETED become",
     "KEYS",
-    "$Mappers.KEYS: $Kept.notes is keyed by $Status and $KeptView.notes by $StatusView, and a chain carries the keys" +
+    "$Mappers.KEYS: $Kept.notes is keyed by $Status and $KeptView.notes by $StatusView, and a mapper carries the keys" +
       " of a map across unchanged"
   );
 

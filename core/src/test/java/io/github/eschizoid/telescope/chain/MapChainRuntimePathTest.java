@@ -69,17 +69,18 @@ class MapChainRuntimePathTest {
     final var messages = records.stream().map(LogRecord::getMessage).toList();
     assertEquals(
       List.of(
-        "The mapper field io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned.PICK_LIST (Order →" +
-          " PickList) runs on the runtime path: telescope-codegen compiled" +
-          " io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and generated no mapper for this" +
-          " chain, since io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested class. The" +
-          " compiler's message on the field says what to write."
+        "The mapper io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned.PICK_LIST (Order →" +
+          " PickList) has no generated code, so it works out each conversion as it runs, which is slower:" +
+          " telescope-codegen compiled io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and" +
+          " generated no code for this mapper, since" +
+          " io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested class. The compiler's" +
+          " message on the field says what to write."
       ),
       messages
     );
     assertEquals(
       "telescope-codegen compiled io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and generated no" +
-        " mapper for this chain, since io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested" +
+        " code for this mapper, since io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested" +
         " class",
       Warned.PICK_LIST.explain().declared().orElseThrow().why()
     );

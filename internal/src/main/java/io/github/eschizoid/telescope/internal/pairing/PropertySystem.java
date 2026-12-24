@@ -98,6 +98,15 @@ public interface PropertySystem<T> {
 
   boolean isInterfaceType(T t);
 
+  /**
+   * The name of the public method of the interface {@code t} that reads {@code property} as a
+   * getter, {@code getX()} or {@code isX()} taking nothing, or null; null for a type that is no
+   * interface.
+   */
+  default String interfaceGetter(final T t, final String property) {
+    return null;
+  }
+
   /** Whether {@code t} is a sealed interface, whose permitted subclasses are its only cases. */
   boolean isSealedInterfaceType(T t);
 
