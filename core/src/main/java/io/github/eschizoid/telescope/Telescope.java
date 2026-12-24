@@ -3265,9 +3265,8 @@ public sealed class Telescope<
    * }</pre>
    *
    * <p>The source / target classes are required because {@code Telescope<S, A>}'s type parameters
-   * are erased at runtime. They're stored on the produced {@link ForwardMapper} so downstream
-   * machinery (e.g. {@code TelescopeMapperRegistry} in the Quarkus / Spring Boot starter modules)
-   * can key the mapper by the {@code (source, target)} pair.
+   * are erased at runtime. They're stored on the produced {@link ForwardMapper}, which reports them
+   * through {@code sourceClass()} and {@code targetClass()}.
    *
    * <p><b>Read semantics inherited from {@link #read}.</b> On a path that always reaches one value
    * (fields and conversions only) the forward returns that value. On a path that may reach none

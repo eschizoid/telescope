@@ -935,10 +935,8 @@ public record UserEntity(String id, Instant expiresAt, Instant createdAt) {
 ```
 
 The ambiguity qualifiers solve doesn't arise at runtime: each row names its converter/mapper by reference, resolved by
-javac — safer than @Named string matching. One corner: the DI TelescopeMapperRegistry allows one `Mapper` bean per (src,
-tgt) pair, qualified or not. A second mapper for the same pair has to be wrapped in your own type or built where it's
-used. On Spring, a bean declared with `@Bean(defaultCandidate = false)` also stays out of the registry, and on Quarkus
-so does a `@DefaultBean` one while another `Mapper` bean exists.
+javac — safer than @Named string matching. Two `map(...).to(...)` mappers of one pair are two beans, each named after
+its field and injected by that name.
 
 **Generated path:** a `@Bridge` field names its helper methods the same way, as in the second example, and the generated
 bridge calls each one directly or through a small generated class; a `toOneWay` row is forward-only (same asymmetry as a
@@ -950,9 +948,8 @@ mapper value of the first example is a `via` row naming another `@Bridge` field 
 names by method reference is called from a small generated class, and `via` names what a `via` row may name);
 core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Accessor, Accessor, Converter, Converter)`
 (exact function per row) and `via(Accessor, Accessor, Mapper)` (an exact Mapper instance);
-spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeMapperRegistry.java, the constructor and
-the 'Construction' section of the class javadoc (duplicate (src,tgt) pairs throw with a message naming what keeps a
-second mapper out of the registry)</sub>
+spring-boot-starter/src/test/java/io/github/eschizoid/telescope/spring/web/FieldBeansTest.java, the test 'two fields of
+one pair are two beans, each injected by its name'</sub>
 
 ### Mapper composition
 
@@ -1569,37 +1566,25 @@ class Mappers {
     return Telescope.mapper(UserEntity.class, UserDto.class);
   }
 }
-// inject Mapper<UserEntity, UserDto> directly, or look up dynamically:
-Mapper<?, ?> m = telescopeMapperRegistry.get(UserEntity.class, UserDto.class);
+// inject Mapper<UserEntity, UserDto> directly
 
 // Quarkus/CDI (telescope-quarkus): same shape with @Produces —
 @Produces Mapper<UserEntity, UserDto> userMapper() { return Telescope.mapper(...); }
 ```
 
 Telescope mappers are values built in code, so the @Bean/@Produces method that MapStruct generates is instead the
-one-liner where you build the mapper anyway — zero extra ceremony versus componentModel. Both starters add a
-(sourceClass, targetClass)-indexed TelescopeMapperRegistry MapStruct has no analog for (duplicate pairs fail when the
-registry is built; telescope.registry.fail-fast decides whether a lookup for an unregistered pair throws or returns
-null). Caveat: there is no dedicated plain-Jakarta-EE/jsr330 module — the Quarkus module's auto-collection uses ArC's
-@All — but a Mapper is an ordinary object producible from a standard CDI @Produces method in any container.
+one-liner where you build the mapper anyway — zero extra ceremony versus componentModel. Caveat: there is no dedicated
+plain-Jakarta-EE/jsr330 module, but a Mapper is an ordinary object producible from a standard CDI @Produces method in
+any container.
 
 **Generated path:** both starters register every `@Bridge` field as a bean of the field's own type, named after it, so
-`UserMappers.DTO` injects as a `Mapper<UserEntity, UserDto>` and joins the registry with no bean method of the
-application's own; a `@Bean` method returning the field would be a second `Mapper` for the pair, which the registry
-refuses.
+`UserMappers.DTO` injects as a `Mapper<UserEntity, UserDto>` with no bean method of the application's own.
 
-<sub>Evidence: spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeAutoConfiguration.java,
-`telescopeMapperRegistry` (@AutoConfiguration builds TelescopeMapperRegistry from every Mapper bean; the class javadoc
-says "declare @Bean `Mapper<A, B>` and it shows up in the registry");
-spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeMapperRegistry.java and
-quarkus/src/main/java/io/github/eschizoid/telescope/quarkus/TelescopeMapperRegistry.java, the constructor (duplicate
-pairs throw) and `get` (fail-fast on a missing pair);
-quarkus/src/main/java/io/github/eschizoid/telescope/quarkus/TelescopeProducer.java (@ApplicationScoped producer, ArC
-@All `List<Mapper<?, ?>>` collector); README.md, the `telescope-spring-boot-starter` and `telescope-quarkus` rows of
-"Published artifacts"; spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeBridgeFields.java
-(a bean of each `@Bridge` field's own type);
-spring-boot-starter/src/test/java/io/github/eschizoid/telescope/spring/web/FieldBeansTest.java, the test 'a Mapper field
-calling no service joins the registry as its own value'</sub>
+<sub>Evidence: README.md, the `telescope-spring-boot-starter` and `telescope-quarkus` rows of "Published artifacts";
+spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeBridgeFields.java (a bean of each
+`@Bridge` field's own type);
+spring-boot-starter/src/test/java/io/github/eschizoid/telescope/spring/web/FieldBeansTest.java, the test 'a field
+calling no service is a bean of its own type holding the field's value'</sub>
 
 ### Enum mapping
 

@@ -22,7 +22,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-quarkus — Quarkus CDI extension + Mapper<A,B> bean registry for telescope"
+description = "telescope-quarkus — Quarkus CDI extension: a bean of every telescope mapper field"
 
 base {
     archivesName = "telescope-quarkus"
@@ -48,15 +48,13 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-options", "-parameters"))
 }
 
-// Every warning fails the runtime's compilation, a deprecated Quarkus API among them, so none is used. Two warnings are left out:
-// `requires-automatic`, for the Quarkus jars that name a module only in their manifest, and
-// `classfile`, since MicroProfile Config's annotations carry OSGi annotations whose classes are
-// not on the class path.
+// Every warning fails the runtime's compilation, a deprecated Quarkus API among them, so none is
+// used. The one warning left out is
+// `requires-automatic`, for the Quarkus jars that name a module only in their manifest.
 tasks.compileJava {
     options.compilerArgs.addAll(
         listOf(
             "-Xlint:-requires-automatic",
-            "-Xlint:-classfile",
             "-Werror",
         )
     )
@@ -207,7 +205,6 @@ dependencies {
     testImplementation(libs.junitJupiter)
     testRuntimeOnly(libs.junitPlatformLauncher)
     testImplementation("org.assertj:assertj-core:3.27.7")
-    testImplementation("io.quarkus:quarkus-junit-component")
 }
 
 publishing {
@@ -220,7 +217,7 @@ publishing {
             pom {
                 name.set("telescope-quarkus")
                 description.set(
-                    "Quarkus CDI extension + Mapper<A,B> bean registry for the telescope optics DSL."
+                    "Quarkus CDI extension for telescope: a bean of every mapper field, and the answers to its refusals."
                 )
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")

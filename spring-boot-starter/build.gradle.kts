@@ -5,7 +5,7 @@ plugins {
     jacoco
 }
 
-description = "telescope-spring-boot-starter — Spring Boot 4 autoconfig + Mapper<A,B> bean registry for telescope"
+description = "telescope-spring-boot-starter — Spring Boot 4 autoconfig: a bean of every telescope mapper field"
 
 base {
     archivesName = "telescope-spring-boot-starter"
@@ -93,7 +93,7 @@ publishing {
             pom {
                 name.set("telescope-spring-boot-starter")
                 description.set(
-                    "Spring Boot 4 autoconfig + Mapper<A,B> bean registry for the telescope optics DSL."
+                    "Spring Boot 4 autoconfig for telescope: a bean of every mapper field, and the answers to its refusals."
                 )
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")

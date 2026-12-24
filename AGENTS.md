@@ -91,10 +91,10 @@ jpa/                   telescope-jpa — container-copy policy and proxy resolve
 jackson/               telescope-jackson — streaming JsonBinder over jackson-core, and @FromJson
 codegen/               @Focus / @BeanFocus / @Bridge / @FromMap / @FromJson processors
 lombok/                telescope-lombok — navigators for @Data/@Value/@Builder
-quarkus/               telescope-quarkus — Quarkus 4 extension runtime: TelescopeMapperRegistry, field beans, refusal answers
+quarkus/               telescope-quarkus — Quarkus 4 extension runtime: field beans, refusal answers
 quarkus/deployment/    telescope-quarkus-deployment — the extension's build steps
 quarkus/tests/         QuarkusExtensionTest applications for the extension, without telescope-jackson (not published)
-spring-boot-starter/   telescope-spring-boot-starter — Spring Boot 4 auto-config + TelescopeMapperRegistry
+spring-boot-starter/   telescope-spring-boot-starter — Spring Boot 4 auto-config: field beans, refusal answers
 benchmarks/            JMH benchmarks (reflective vs codegen vs hand-written)
 examples/              the order-service demo (shared domain, Spring, Quarkus, native image) and the MapStruct comparison
 docs/adr/              architecture decision records
@@ -625,47 +625,31 @@ reruns the suite with the `imagecode` property set.
 
 ## Modules: `:quarkus` and `:spring-boot-starter` (integration starters)
 
-Mirror-image integration modules exposing a `TelescopeMapperRegistry` indexed by `(srcClass, tgtClass)` through each
-framework's native bean discovery. Both carry telescope-jpa as a `runtimeOnly` dependency, so an application with
-`jakarta.persistence` on the class path gets its providers with no setup, and one without it gets them inactive. Three
-symmetric classes per module:
+Mirror-image integration modules that register a bean of every mapper field through each framework's native bean
+discovery (the field beans below) and answer telescope's refusals at the REST layer. There is no registry: a mapper is a
+bean an application injects by its type, or by the field's name where two fields share a type (ADR-0030). Both carry
+telescope-jpa as a `runtimeOnly` dependency, so an application with `jakarta.persistence` on the class path gets its
+providers with no setup, and one without it gets them inactive.
 
-| Quarkus class             | Spring class                 | Role                                                                                                   |
-| ------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `TelescopeMapperRegistry` | `TelescopeMapperRegistry`    | `(srcClass, tgtClass) → Mapper<?, ?>` index. `get(...)` + `find(...) → Optional<Mapper<?, ?>>`.        |
-| `TelescopeProducer`       | `TelescopeAutoConfiguration` | Collects the `Mapper<?, ?>` beans the container resolves, builds the registry.                         |
-| `TelescopeConfig`         | `TelescopeProperties`        | `telescope.registry.fail-fast` (default `true`); Spring also binds `telescope.default-write-strategy`. |
-
-Duplicate `(srcClass, tgtClass)` pairs throw `IllegalStateException` at construction, and a qualifier doesn't avoid it,
-because neither side filters by qualifier. Keep one `Mapper` bean per pair. What does keep a bean out differs by
-container: Spring collects only default autowire candidates, so `@Bean(defaultCandidate = false)` works there; ArC
-disambiguates the whole `Mapper` set an `@Any Instance` holds, so a `@DefaultBean` mapper is dropped once any other
-`Mapper` exists, and an `@Alternative` mapper drops every non-alternative one.
-
-**Quarkus specifics.** `@ApplicationScoped` registry; `TelescopeProducer` reads the `Mapper` beans through the handles
-of an `@Any Instance<Mapper<?, ?>>`, which name each bean for the duplicate-pair refusal; `TelescopeConfig` is
-`@ConfigMapping(prefix = "telescope")`. Jar ships a pre-built `META-INF/jandex.idx` to skip Quarkus's startup bytecode
-scan. The starter is a Quarkus extension: `telescope-quarkus` is its runtime artifact and `telescope-quarkus-deployment`
-holds its `@BuildStep`s, which the runtime jar's `META-INF/quarkus-extension.properties` names. The registry needs no
-build step; the field beans and the answers to refusals do. Inside this build the Quarkus application plugin finds the
-deployment project through a `quarkusExtension` extension `quarkus/build.gradle.kts` declares itself, with the getters
-the plugin reads, because the Quarkus extension plugin cannot be stored in the configuration cache. The descriptor is
-written by a task of the same file into the jar only, and `META-INF/quarkus-extension.yaml` gets its `artifact` key,
-which dev mode's Dev UI reads, when resources are processed. The extension supports Quarkus 4 only, and both its modules
-compile their main sources with `-Werror`, so neither uses a deprecated Quarkus API: build-time results reach the
-runtime through `ServiceRegistrar` services and ArC `BeanCreator` classes, never through the recorder API. A method
-reference written in a static initializer, as a `@Bridge` field's rows are, has no declaring method Quarkus's
-`LambdaReflectionBuildItem` can name, so `TelescopeProcessor` writes the classes whose method references telescope
-decodes as the `lambdaCapturingTypes` of a generated `serialization-config.json`, which native-image registers whole.
+**Quarkus specifics.** The jar ships a pre-built `META-INF/jandex.idx` to skip Quarkus's startup bytecode scan. The
+starter is a Quarkus extension: `telescope-quarkus` is its runtime artifact and `telescope-quarkus-deployment` holds its
+`@BuildStep`s, which the runtime jar's `META-INF/quarkus-extension.properties` names. Inside this build the Quarkus
+application plugin finds the deployment project through a `quarkusExtension` extension `quarkus/build.gradle.kts`
+declares itself, with the getters the plugin reads, because the Quarkus extension plugin cannot be stored in the
+configuration cache. The descriptor is written by a task of the same file into the jar only, and
+`META-INF/quarkus-extension.yaml` gets its `artifact` key, which dev mode's Dev UI reads, when resources are processed.
+The extension supports Quarkus 4 only, and both its modules compile their main sources with `-Werror`, so neither uses a
+deprecated Quarkus API: build-time results reach the runtime through `ServiceRegistrar` services and ArC `BeanCreator`
+classes, never through the recorder API. A method reference written in a static initializer, as a `@Bridge` field's rows
+are, has no declaring method Quarkus's `LambdaReflectionBuildItem` can name, so `TelescopeProcessor` writes the classes
+whose method references telescope decodes as the `lambdaCapturingTypes` of a generated `serialization-config.json`,
+which native-image registers whole.
 
 **Spring specifics.** `TelescopeAutoConfiguration` is `@AutoConfiguration` registered via
-`META-INF/spring/...AutoConfiguration.imports`. Injects a raw `Map<String, Mapper>`, the beans by name, and narrows it
-internally — Spring's autowiring will not match `Mapper<?, ?>` against parametric beans, which is why this side differs
-from Quarkus's `@Any Instance<Mapper<?, ?>>`. Exposes the registry as `@Bean @ConditionalOnMissingBean`, guarded by
-`@ConditionalOnClass(Telescope.class)`. `TelescopeProperties` is `@ConfigurationProperties(prefix = "telescope")` with
-`failFast` on a nested `Registry` type, so the resolved key is the same `telescope.registry.fail-fast`.
-`telescope.default-write-strategy` is read through `WriteStrategyConverter`, a `@ConfigurationPropertiesBinding`
-converter that refuses `ADDERS` at startup with the reason.
+`META-INF/spring/...AutoConfiguration.imports`, guarded by `@ConditionalOnClass(Telescope.class)`. `TelescopeProperties`
+is `@ConfigurationProperties(prefix = "telescope")`; `telescope.default-write-strategy` is read through
+`WriteStrategyConverter`, a `@ConfigurationPropertiesBinding` converter that refuses `ADDERS` at startup with the
+reason.
 
 **Refusals, both starters.** Three refusals reaching the REST layer answer with an `application/problem+json` body whose
 `detail` is the refusal and whose typed properties carry what it names, at every endpoint of the application, mapped or
@@ -702,7 +686,7 @@ the field as its class writes it (`OrderMappers.EDITS`) where no other field of 
 its class's binary name (`shop.OrderMappers.EDITS`) where one does, so two classes of one simple name never fail
 startup. A field whose rows call a service, its own or through a mapper it converts through, holds the field's mapper
 bound to the container's one bean of each service and is built at startup; any other field's bean is the field's own
-value, built only when something uses it, a `Mapper` field's when the registry is. Spring registers the definitions in
+value, built only when something uses it, whatever its type. Spring registers the definitions in
 `TelescopeBridgeFields`, a static `BeanDefinitionRegistryPostProcessor` reading the bean class loader: each calls the
 static factory `field(String, ConfigurableListableBeanFactory)` or, with services,
 `bound(String, String, ConfigurableListableBeanFactory)`, handed the field's binary name as a string and never a class
@@ -715,8 +699,9 @@ bean's, which finds the provider through `BridgeRegistry.field` and the loader o
 builds it; the ones with services are built at startup, and the service beans are kept from removal. No bean of a
 service, and two with none primary, fail startup in `EndpointMappers`' words. A field's bean is an ordinary bean of its
 type: a bean of the same type the application declares stands beside it, so an unqualified injection point is the
-container's own ambiguity error and the field's name picks it, and a `Mapper` field bean joins the registry, whose
-refusal of two `Mapper` beans for one pair names both beans and says a field's is one already.
+container's own ambiguity error and the field's name picks it. Two fields of one pair are two such beans, which only
+separate compilations declare (one compilation refuses a second mapper of a pair); `FieldBeansTest` on Spring and
+`TwoMappersOfOnePairTest` on Quarkus inject each by its name.
 
 **No mapped bodies, both starters (ADR-0030).** A controller or resource method injects the bean of a mapper field and
 calls it, and declares the type it answers; neither starter routes, reads or writes a body, documents an API or takes a
@@ -726,27 +711,25 @@ only the two exception mappers. Where a handler maps an entity, inside its trans
 response shows the version, is the application's; `jpa/README.md` says why, and `MappingAnEntityTest`, in the Spring
 starter's `testWithHibernate` suite and in `:telescope-quarkus-tests`, shows each case.
 
-**Not here:** no `@EnableTelescope`. The registries wrap whichever `Mapper` shape the user brings — reflective or
-codegen-generated. The registries are covered by unit tests, the Spring registry also through
-`ApplicationContextRunner`, and the Quarkus producer by a `@QuarkusComponentTest` in an ArC container. The field beans
-are covered on Spring by a model compiled with the in-memory `ProcessorHarness` into a loader of its own and run under
-`ApplicationContextRunner`, and on Quarkus by `QuarkusExtensionTest` applications. The Spring refusals are covered by
-`MockMvc` over a `WebApplicationContextRunner`. The task `moduleSmokeRun` in `check` starts the web auto-configuration
-from a named application module (`src/moduleSmoke`) with the starter jar and every dependency on the module path,
-answering through a mapper a handler calls and a refusal. telescope-jackson has a `moduleSmokeRun` of its own, which
-reads JSON through a runtime binder and a generated one with no databind on the module path. The starter's run registers
-the configuration classes the jar's auto-configuration imports list, read through Spring Boot's `ImportCandidates`. It
-is what catches a `@Bean` method or a configuration class Spring cannot reach because the package is exported but not
-opened. Keep the configuration classes, their constructors, their nested `@Configuration` classes and their bean methods
-public. The Quarkus extension is covered by `QuarkusExtensionTest` applications in `:telescope-quarkus-tests`, a module
-that applies the Quarkus application plugin because the harness boots from the application model it writes: one for the
-field beans, one for mapping an entity inside and outside a transaction, and one per refusal. Hibernate ORM over H2 is
-on it too, so `ReferenceFieldBeanTest` can bind an edit mapper that makes a reference to the ORM extension's
-`EntityManager`; an application with no entity leaves it inactive. Their execution data counts toward the runtime and
-the deployment module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the endpoints, and `OrderApiIT` makes
-the same calls on the native executable in the native-image workflow, including the shipping label, whose `@Bridge`
-field sits in the demo's `shop.warehouse` package, outside the telescope packages an image initializes at build time, so
-its recipient is filled only when ServiceLoader finds the generated bridge's provider in the image.
+**Not here:** no `@EnableTelescope`, and no registry of mappers. The field beans are covered on Spring by a model
+compiled with the in-memory `ProcessorHarness` into a loader of its own and run under `ApplicationContextRunner`, and on
+Quarkus by `QuarkusExtensionTest` applications. The Spring refusals are covered by `MockMvc` over a
+`WebApplicationContextRunner`. The task `moduleSmokeRun` in `check` starts the web auto-configuration from a named
+application module (`src/moduleSmoke`) with the starter jar and every dependency on the module path, answering through a
+mapper a handler calls and a refusal. telescope-jackson has a `moduleSmokeRun` of its own, which reads JSON through a
+runtime binder and a generated one with no databind on the module path. The starter's run registers the configuration
+classes the jar's auto-configuration imports list, read through Spring Boot's `ImportCandidates`. It is what catches a
+`@Bean` method or a configuration class Spring cannot reach because the package is exported but not opened. Keep the
+configuration classes, their constructors, their nested `@Configuration` classes and their bean methods public. The
+Quarkus extension is covered by `QuarkusExtensionTest` applications in `:telescope-quarkus-tests`, a module that applies
+the Quarkus application plugin because the harness boots from the application model it writes: one for the field beans,
+one for two mappers of one pair, one for mapping an entity inside and outside a transaction, and one per refusal.
+Hibernate ORM over H2 is on it too, so `ReferenceFieldBeanTest` can bind an edit mapper that makes a reference to the
+ORM extension's `EntityManager`; an application with no entity leaves it inactive. Their execution data counts toward
+the runtime and the deployment module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the endpoints, and
+`OrderApiIT` makes the same calls on the native executable in the native-image workflow, including the shipping label,
+whose `@Bridge` field sits in the demo's `shop.warehouse` package, outside the telescope packages an image initializes
+at build time, so its recipient is filled only when ServiceLoader finds the generated bridge's provider in the image.
 
 ---
 
@@ -1101,14 +1084,12 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     (`EditMapper<OrderChanges, Order>`), named after the field, or by its class's binary name where two fields share the
     simple one; a field whose rows call a service is bound to the container's beans once at startup, with no bean or two
     beans for a service refused naming the row in `EndpointMappers`' words, and any other field's bean is the field's
-    own value. A handler injects the bean like a repository and never calls `with`. A `Mapper` field bean joins
-    `TelescopeMapperRegistry`, which stays keyed by pair, and a mapped body whose pair a field declares converts through
-    its bean. `with(services...)` returns a bound copy for code with no container and for tests, and a call on an
-    unbound mapper is refused naming the field, the row and the mapper the row is in, before anything is written. The
-    generated bridge takes the services as arguments and calls them directly, so a native image needs nothing beyond the
-    container's bean lookup. The amendment makes every field a bean and removes the `@TelescopeMapper` and
-    `@TelescopeTransformer` interface beans, the `inject` contracts and the `using` attribute of the mapped-body
-    annotations.
+    own value. A handler injects the bean like a repository and never calls `with`. `with(services...)` returns a bound
+    copy for code with no container and for tests, and a call on an unbound mapper is refused naming the field, the row
+    and the mapper the row is in, before anything is written. The generated bridge takes the services as arguments and
+    calls them directly, so a native image needs nothing beyond the container's bean lookup. The amendment makes every
+    field a bean and removes the `@TelescopeMapper` and `@TelescopeTransformer` interface beans, the `inject` contracts
+    and the `using` attribute of the mapped-body annotations.
 28. **0028 — A mapper declared as a chain.** (Accepted.) `map(Source.class).to(Target.class)` and the words
     `set(...) .from(...)`, `set(...).using(...)` and `each(...)` declare a forward mapper with no annotation: the
     processor finds the field by its type and initializer. Every target property is filled at every depth, sealed

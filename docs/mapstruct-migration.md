@@ -43,8 +43,8 @@ MapStruct and telescope run side by side indefinitely — they don't know about 
 
 1. Keep `mapstruct` + its processor on the build; add `telescope-core`.
 2. Pick one MapStruct mapper. Translate it (table below). Expose the telescope `Mapper<A, B>` wherever the old bean was
-   injected — in Spring / Quarkus, declare it as a `@Bean` / `@Produces` and the starter's `TelescopeMapperRegistry`
-   indexes it by `(sourceClass, targetClass)` automatically.
+   injected — in Spring / Quarkus, a `@Bridge` field is a bean of its own type, injected by its type or by the field's
+   name.
 3. Delete the MapStruct interface once its call sites are moved. Repeat.
 
 Nothing forces order: leave the long tail on MapStruct as long as you like.
@@ -67,7 +67,7 @@ Nothing forces order: leave the long tail on MapStruct as long as you like.
 | `CustomerDto toDto(Customer c, Address a)`                  | `Telescope.merge(CustomerDto.class, auto(Customer.class), from(Address::city, CustomerDto::getCity))`                                                                                                                    |
 | `unmappedTargetPolicy = ERROR`                              | free — strict `mapper(...)` refuses unmapped fields at construction (and at **compile time** with `telescope-codegen` on the processor path)                                                                             |
 | `unmappedTargetPolicy = WARN` (the default)                 | `Telescope.mapperForward(A.class, B.class)` — lenient one-way like MapStruct's default at runtime (silently, i.e. IGNORE; for a build-time warning instead, keep strict `mapper(...)` and set `-Atelescope.verify=warn`) |
-| `componentModel = "spring"/"cdi"`                           | plain `@Bean` / `@Produces Mapper<A, B>` + the starter's `TelescopeMapperRegistry`                                                                                                                                       |
+| `componentModel = "spring"/"cdi"`                           | a `@Bridge` field, which the starter makes a bean of its own type                                                                                                                                                        |
 | generated `…MapperImpl` you read to debug                   | `mapper.explain()` / `mapper.trace(input)` / flip a log level — [introspection](../README.md)                                                                                                                            |
 
 Every mapping row above is expanded — with evidence and limitations — in the [parity matrix](mapstruct-parity.md).

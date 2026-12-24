@@ -15,7 +15,6 @@ import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.spring.TelescopeBridgeFields;
-import io.github.eschizoid.telescope.spring.TelescopeMapperRegistry;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -57,10 +56,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
  * own type and named after it. A field whose rows call a service is bound to the context's bean of
  * each service, and a service with no bean, or two with none primary, fails startup naming the
  * field, the row and the service; any other field's bean is the field's own value, built only when
- * something injects it; a private field has none; a {@code Mapper} field's bean joins the registry;
- * a bean of the same type the application declares stands beside the field's; and a controller that
- * injects the field's bean converts through it bound. The model is compiled with the processor into
- * a loader of its own, so no other test's context sees its fields.
+ * something injects it, a {@code Mapper} field's too; a private field has none; two fields of one
+ * pair are two beans, each injected by its name; a bean of the same type the application declares
+ * stands beside the field's; and a controller that injects the field's bean converts through it
+ * bound. The model is compiled with the processor into a loader of its own, so no other test's
+ * context sees its fields.
  */
 class FieldBeansTest {
 
@@ -273,6 +273,53 @@ class FieldBeansTest {
       """
     ),
     ProcessorHarness.source("fx.MemoDto", "package fx; public record MemoDto(String text) {}"),
+    ProcessorHarness.source(
+      "rc.Sale",
+      "package rc; public record Sale(String number, String shopNote, String binNote) {}"
+    ),
+    ProcessorHarness.source("rc.Receipt", "package rc; public record Receipt(String number, String note) {}"),
+    ProcessorHarness.source(
+      "rc.shop.ShopMappers",
+      """
+      package rc.shop;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import rc.Receipt;
+      import rc.Sale;
+      public interface ShopMappers {
+        ForwardMapper<Sale, Receipt> RECEIPT = map(Sale.class).to(Receipt.class).set(Receipt::note).from(Sale::shopNote);
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "rc.Clerks",
+      """
+      package rc;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import org.springframework.beans.factory.annotation.Qualifier;
+      public class Clerks {
+        public final ForwardMapper<Sale, Receipt> shop;
+        public final ForwardMapper<Sale, Receipt> warehouse;
+        public Clerks(
+          @Qualifier("ShopMappers.RECEIPT") final ForwardMapper<Sale, Receipt> shop,
+          @Qualifier("WarehouseMappers.RECEIPT") final ForwardMapper<Sale, Receipt> warehouse
+        ) {
+          this.shop = shop;
+          this.warehouse = warehouse;
+        }
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "rc.Clerk",
+      """
+      package rc;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public class Clerk {
+        public Clerk(final ForwardMapper<Sale, Receipt> receipts) {}
+      }
+      """
+    ),
     ProcessorHarness.source("fx.Slip", "package fx; public record Slip(String text, String name) {}"),
     ProcessorHarness.source(
       "fx.Slips",
@@ -317,13 +364,43 @@ class FieldBeansTest {
     )
   );
 
+  /**
+   * The warehouse's receipt, a second mapper of the shop's pair, as the warehouse's own module
+   * declares it: one compilation refuses a second mapper of a pair, so it is compiled apart.
+   */
+  private static final List<JavaFileObject> WAREHOUSE = List.of(
+    ProcessorHarness.source(
+      "rc.Sale",
+      "package rc; public record Sale(String number, String shopNote, String binNote) {}"
+    ),
+    ProcessorHarness.source("rc.Receipt", "package rc; public record Receipt(String number, String note) {}"),
+    ProcessorHarness.source(
+      "rc.warehouse.WarehouseMappers",
+      """
+      package rc.warehouse;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import rc.Receipt;
+      import rc.Sale;
+      public interface WarehouseMappers {
+        ForwardMapper<Sale, Receipt> RECEIPT = map(Sale.class).to(Receipt.class).set(Receipt::note).from(Sale::binNote);
+      }
+      """
+    )
+  );
+
   private static Path modelDir;
+  private static Path warehouseDir;
   private static ClassLoader loader;
 
   @BeforeAll
   static void compile() throws IOException {
     modelDir = compiled(MODEL);
-    loader = loaderOf(modelDir);
+    warehouseDir = compiled(WAREHOUSE);
+    loader = new URLClassLoader(
+      new URL[] { modelDir.toUri().toURL(), warehouseDir.toUri().toURL() },
+      FieldBeansTest.class.getClassLoader()
+    );
   }
 
   /** A directory holding {@code sources} compiled with the processor. */
@@ -346,10 +423,6 @@ class FieldBeansTest {
       Files.writeString(file, e.getValue());
     }
     return dir;
-  }
-
-  private static ClassLoader loaderOf(final Path dir) throws IOException {
-    return new URLClassLoader(new URL[] { dir.toUri().toURL() }, FieldBeansTest.class.getClassLoader());
   }
 
   private static Class<?> type(final String name) {
@@ -405,7 +478,7 @@ class FieldBeansTest {
       assertEquals(30, type("Line").getMethod("getPrice").invoke(line));
       assertNotNull(context.getBean("Shop.LINE"));
       assertNotNull(context.getBean("Shop.VIEW", ForwardMapper.class));
-      final var tags = context.getBean(TelescopeMapperRegistry.class).get(type("Tag"), type("TagDto"));
+      final var tags = context.getBean("Shop.TAG", Mapper.class);
       assertEquals(
         "TagDto[name=untagged]",
         String.valueOf(
@@ -468,18 +541,8 @@ class FieldBeansTest {
       final var type = ResolvableType.forClassWithGenerics(ForwardMapper.class, type("Note"), type("NoteDto"));
       assertSame(field("Notes", "NOTE"), context.getBeanProvider(type).getObject());
       assertTrue(factory.containsSingleton("Notes.NOTE"));
-    });
-  }
-
-  @Test
-  @DisplayName("a Mapper field calling no service joins the registry as its own value")
-  void mapperFieldCallingNoServiceJoinsTheRegistry() {
-    runner("catalog:Catalog", "labels:Labels").run(context -> {
-      assertTrue(context.getStartupFailure() == null, () -> String.valueOf(context.getStartupFailure()));
-      assertSame(
-        field("Notes", "MEMO"),
-        context.getBean(TelescopeMapperRegistry.class).get(type("Memo"), type("MemoDto"))
-      );
+      assertTrue(factory.getBeanDefinition("Notes.MEMO").isLazyInit());
+      assertFalse(factory.containsSingleton("Notes.MEMO"));
     });
   }
 
@@ -562,7 +625,7 @@ class FieldBeansTest {
         "-d",
         classes.toString(),
         "-cp",
-        System.getProperty("java.class.path") + File.pathSeparator + modelDir,
+        System.getProperty("java.class.path") + File.pathSeparator + modelDir + File.pathSeparator + warehouseDir,
         "-proc:none"
       )
     );
@@ -595,35 +658,6 @@ class FieldBeansTest {
       final var line = edits.forward(type("LineChanges").getConstructors()[0].newInstance("abc"));
       assertEquals(30, type("Line").getMethod("getPrice").invoke(line));
     }
-  }
-
-  @Test
-  @DisplayName(
-    "a Mapper bean the application declares for a Mapper field's pair fails the registry, naming both beans and the" +
-      " field's"
-  )
-  void applicationMapperForAFieldsPairFailsTheRegistry() {
-    final var type = ResolvableType.forClassWithGenerics(Mapper.class, type("Memo"), type("MemoDto"));
-    runner("catalog:Catalog", "labels:Labels")
-      .withInitializer(context -> own(context, "ownMemo", type, field("Notes", "MEMO")))
-      .run(context -> {
-        final var failure = context.getStartupFailure();
-        assertNotNull(failure);
-        final var message = causes(failure);
-        assertTrue(message.contains("Duplicate Mapper for type pair fx.Memo -> fx.MemoDto, the beans "), message);
-        assertTrue(
-          message.contains("the beans ownMemo and Notes.MEMO.") ||
-            message.contains("the beans Notes.MEMO and ownMemo."),
-          message
-        );
-        assertTrue(
-          message.contains(
-            "A @Bridge field's mapper is a bean of its own, named after the field, so a bean of your own that returns" +
-              " the field is a second Mapper for the pair: remove it and inject the field's bean."
-          ),
-          message
-        );
-      });
   }
 
   @Test
@@ -671,6 +705,42 @@ class FieldBeansTest {
         () -> causes(failure)
       );
     });
+  }
+
+  @Test
+  @DisplayName(
+    "two fields of one pair are two beans, each injected by its name, and an unqualified injection point is" +
+      " the container's own ambiguity, naming both"
+  )
+  void twoFieldsOfOnePairAreTwoBeans() {
+    runner("catalog:Catalog", "labels:Labels")
+      .withUserConfiguration(type("rc.Clerks"))
+      .run(context -> {
+        assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
+        final var clerks = context.getBean(type("rc.Clerks"));
+        final var sale = type("rc.Sale").getConstructors()[0].newInstance("S-1", "gift wrap", "bin 7");
+        assertEquals("Receipt[number=S-1, note=gift wrap]", String.valueOf(forward(clerks, "shop", sale)));
+        assertEquals("Receipt[number=S-1, note=bin 7]", String.valueOf(forward(clerks, "warehouse", sale)));
+      });
+    runner("catalog:Catalog", "labels:Labels")
+      .withUserConfiguration(type("rc.Clerk"))
+      .run(context -> {
+        final var failure = context.getStartupFailure();
+        assertNotNull(failure);
+        NoUniqueBeanDefinitionException unique = null;
+        for (Throwable at = failure; at != null; at = at.getCause()) if (
+          at instanceof NoUniqueBeanDefinitionException found
+        ) unique = found;
+        assertNotNull(unique, () -> causes(failure));
+        assertEquals(Set.of("ShopMappers.RECEIPT", "WarehouseMappers.RECEIPT"), Set.copyOf(unique.getBeanNamesFound()));
+      });
+  }
+
+  /** What the mapper in {@code holder}'s field {@code name} gives for {@code source}. */
+  @SuppressWarnings("unchecked")
+  private static Object forward(final Object holder, final String name, final Object source)
+    throws ReflectiveOperationException {
+    return ((ForwardMapper<Object, Object>) holder.getClass().getField(name).get(holder)).forward(source);
   }
 
   /**

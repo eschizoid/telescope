@@ -1,10 +1,10 @@
 # telescope-quarkus
 
-`telescope-quarkus` is a Quarkus 4 extension for the [telescope](../README.md) mappers an application defines. It adds a
-registry, `TelescopeMapperRegistry`, that finds a `Mapper<A, B>` by its source class and target class, and it answers
-telescope's refusals on Quarkus REST; see [Mapping in a resource](#mapping-in-a-resource). Both are the Quarkus
-counterparts of the [Spring Boot starter](../spring-boot-starter/README.md)'s. Every `@Bridge` mapper field of the
-application is a CDI bean of the field's own type; see [Every mapper field is a bean](#every-mapper-field-is-a-bean).
+`telescope-quarkus` is a Quarkus 4 extension for the [telescope](../README.md) mappers an application defines. Every
+`@Bridge` mapper field of the application is a CDI bean of the field's own type; see
+[Every mapper field is a bean](#every-mapper-field-is-a-bean). It answers telescope's refusals on Quarkus REST; see
+[Mapping in a resource](#mapping-in-a-resource). Both are the Quarkus counterparts of the
+[Spring Boot starter](../spring-boot-starter/README.md)'s.
 
 The extension's build steps ship in `telescope-quarkus-deployment`, which Quarkus resolves on its own from the runtime
 jar's extension descriptor. An application adds only `telescope-quarkus`, and needs no annotation to switch it on and no
@@ -36,53 +36,6 @@ dependencies {
 The artifact brings in `telescope-core` and `io.quarkus:quarkus-arc`, and it imports the Quarkus 4.0.1 platform BOM to
 set the `quarkus-arc` version. Your application's own Quarkus BOM normally sets the Quarkus versions you get. The
 answers to telescope's refusals are registered where the application has `quarkus-rest`.
-
-## Example
-
-You register a mapper with a CDI producer method or producer field that supplies it. `Mapper` is a final class with no
-public constructor, so a class of your own can't be a `Mapper` bean. The example uses `@Singleton`, which gives one
-shared instance with no proxy object in front of it.
-
-```java
-@ApplicationScoped
-public class MapperProducers {
-
-  @Produces
-  @Singleton
-  Mapper<Order, OrderEntity> orderEntityMapper() {
-    return Telescope.mapper(Order.class, OrderEntity.class);
-  }
-
-  @Produces
-  @Singleton
-  Mapper<Order, OrderDto> orderDtoMapper() {
-    return Telescope.mapper(Order.class, OrderDto.class);
-  }
-}
-```
-
-When the target type is known where you write the code, inject the mapper directly, for example
-`@Inject Mapper<Order, OrderDto> orderDtoMapper`. The registry is for code that only learns the source class at run
-time. The converter below takes any source object and looks up the mapper for that object's class and the requested
-target class:
-
-```java
-@ApplicationScoped
-public class Converter {
-
-  @Inject
-  TelescopeMapperRegistry registry;
-
-  public <B> B convert(Object source, Class<B> targetClass) {
-    @SuppressWarnings("unchecked")
-    Mapper<Object, B> mapper = (Mapper<Object, B>) registry.get(source.getClass(), targetClass);
-    return mapper.forward(source);
-  }
-}
-```
-
-The lookup uses the exact class. A subclass of `Order`, or a proxy class that wraps one, does not find the
-`Mapper<Order, OrderDto>`.
 
 ## Mapping in a resource
 
@@ -191,70 +144,6 @@ public class OrderResource {
 The same requests answer as they do on Spring, a stale PATCH with 409, an unknown SKU or customer with 422 and a taken
 number with 409.
 
-## What the module contains
-
-The module adds these public types:
-
-- `TelescopeMapperRegistry` holds the `Mapper<?, ?>` beans in the application, keyed by its source class and target
-  class.
-- `TelescopeProducer` is an `@ApplicationScoped` bean with a producer method that builds the registry as an
-  `@ApplicationScoped` bean. The method receives the `Mapper` beans through an `@Any Instance<Mapper<?, ?>>` injection,
-  whose handles also name each bean.
-- `TelescopeConfig` is a `@ConfigMapping(prefix = "telescope")` interface that holds the `telescope.registry.fail-fast`
-  setting.
-
-The jar includes a pre-built `META-INF/jandex.idx`. Quarkus reads that index to find the producer, so the jar needs no
-`beans.xml` and Quarkus does not warn that the archive has no Jandex index.
-
-## Registry methods
-
-| Method                     | Result                                                                                         |
-| -------------------------- | ---------------------------------------------------------------------------------------------- |
-| `get(source, target)`      | The mapper for the pair. On a missing pair it throws or returns `null`, as set by `fail-fast`. |
-| `find(source, target)`     | An `Optional` holding the mapper, empty on a missing pair, whatever `fail-fast` says.          |
-| `contains(source, target)` | `true` when a mapper is registered for the pair.                                               |
-| `size()`                   | The number of registered mappers.                                                              |
-
-`get` and `find` throw `NullPointerException` when either class is `null`. The registry is built when the bean is first
-used, and its contents do not change after that.
-
-## Configuration
-
-The registry reads its setting from Quarkus configuration:
-
-| Property                       | Default | Effect                                                                                                              |
-| ------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `telescope.registry.fail-fast` | `true`  | When `true`, `get` throws `IllegalArgumentException` for a pair with no mapper. When `false`, `get` returns `null`. |
-
-To make `get` return `null`, add the line below to `application.properties`:
-
-```properties
-telescope.registry.fail-fast=false
-```
-
-The setting changes what `get` does for a missing pair, and when the registry is built: with `fail-fast` on, at startup,
-so two `Mapper` beans for one pair stop the application; with it off, at the registry's first use. `find` and `contains`
-behave the same either way.
-
-## Two mappers for the same pair
-
-Each source and target pair can have only one mapper. If two `Mapper` beans share a pair, building the registry throws
-`IllegalStateException` with a message that starts `Duplicate Mapper for type pair` and names both beans. Qualifiers
-don't help, because `@Any` collects `Mapper` beans whatever their qualifiers. A `Mapper` field's bean is one of them, so
-a producer of your own that returns the field is a second `Mapper` for the pair: remove it. Keep one `Mapper` bean per
-pair, and either declare the other with `@DefaultBean` and inject it by its qualifier, wrap it in your own type, or
-build it where it's used.
-
-ArC resolves the whole set of `Mapper` beans at once, across every pair. A `@DefaultBean` mapper is dropped whenever any
-other `Mapper` bean exists, so a `@DefaultBean` mapper that is alone on its pair is missing from the registry too.
-`@Alternative` doesn't help either: once an alternative is present, every `Mapper` bean that is not one is dropped.
-
-## Replacing the registry
-
-`TelescopeProducer` is not a default bean, so a second plain producer of `TelescopeMapperRegistry` makes the injection
-ambiguous and Quarkus fails at build time. To supply your own registry, annotate your producer method with
-`@Alternative` and `@Priority`, which makes CDI choose it over the one in this module.
-
 ## Every mapper field is a bean
 
 For every `@Bridge` field of a class in the application's index, the extension registers one synthetic `@Singleton` bean
@@ -280,8 +169,7 @@ public class OrderResource {
 - Put `telescope-codegen` on the annotation processor path: the processor writes the provider that records the field,
   and a field it never compiled has no bean.
 - A field whose rows call no service is a bean holding the field's own value, created when something first uses it, so a
-  field nothing injects costs nothing beyond its bean's metadata. A `Mapper` field's bean is created when the registry
-  is, since the registry takes every `Mapper` bean.
+  field nothing injects costs nothing beyond its bean's metadata, whatever the field's type.
 - The bean is `@Named` after the field as its class writes it, `OrderMappers.EDITS`, where no other field of the
   application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one does, as two classes
   named `OrderMappers` in two packages do. It also injects by its type alone. A bean of the same type the application
@@ -291,8 +179,9 @@ public class OrderResource {
 - A CDI bean has one name, so the short name lasts only while it is unique: once another class of the same simple name
   declares a field of the same name, the bean is named `shop.OrderMappers.EDITS` and an injection point
   `@Named("OrderMappers.EDITS")` fails the build. Where that can happen, qualify by the full name.
-- A `Mapper<A, B>` field's bean joins the registry, so a `Mapper` bean of your own for the same pair fails startup, as
-  two `Mapper` beans for one pair do.
+- Two `map(...).to(...)` fields of one pair, a receipt for the shop and one for the warehouse, are two beans, each
+  `@Named` after its field and injected by that name. An injection point of the pair with no name fails the build with
+  ArC's ambiguity error, naming both.
 
 ### A mapper with no bean
 
@@ -456,9 +345,8 @@ hands it to that mapper. A refusal the application wraps in an exception of anot
 
 The module has no `telescope.default-write-strategy` setting.
 
-The tests in this module are unit tests of `TelescopeMapperRegistry`, which is plain Java with no CDI dependency, and a
-`@QuarkusComponentTest` class that runs `TelescopeProducer` in an ArC container. The rest is tested in
-[`tests`](tests/), where each test class boots a Quarkus REST application with `QuarkusExtensionTest`: one for the beans
-of the `@Bridge` fields, one for mapping an entity inside and outside a transaction, and one for each refusal. The
+The extension is tested in [`tests`](tests/), where each test class boots a Quarkus REST application with
+`QuarkusExtensionTest`: one for the beans of the `@Bridge` fields, one for two mappers of one pair, one for mapping an
+entity inside and outside a transaction, and one for each refusal. The
 [order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its `@QuarkusTest` starts the app
 and calls its endpoints, and the native-image workflow makes the same calls on the app built as a native executable.

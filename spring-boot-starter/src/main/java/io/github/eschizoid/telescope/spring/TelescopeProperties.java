@@ -10,8 +10,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <pre>{@code
  * telescope:
  *   default-write-strategy: SETTERS
- *   registry:
- *     fail-fast: true
  * }</pre>
  *
  * <p>None of these properties are required — defaults match the behaviour you'd get from importing
@@ -33,41 +31,11 @@ public class TelescopeProperties {
    */
   private WriteStrategy defaultWriteStrategy;
 
-  /** Registry-specific configuration. See {@link Registry}. */
-  private final Registry registry = new Registry();
-
   public WriteStrategy getDefaultWriteStrategy() {
     return defaultWriteStrategy;
   }
 
   public void setDefaultWriteStrategy(final WriteStrategy defaultWriteStrategy) {
     this.defaultWriteStrategy = defaultWriteStrategy;
-  }
-
-  public Registry getRegistry() {
-    return registry;
-  }
-
-  /** Configuration knobs for {@link TelescopeMapperRegistry}. */
-  public static class Registry {
-
-    /** Default constructor invoked by Spring's {@code @ConfigurationProperties} binder. */
-    public Registry() {}
-
-    /**
-     * When true (default), the registry throws on {@code get(srcCls, tgtCls)} for a type pair with
-     * no registered {@code Mapper} bean. When false, returns {@code null} silently. Keep this
-     * {@code true} unless you're intentionally probing the registry for optional mappers. Two
-     * {@code Mapper} beans for one pair fail the registry's construction whatever this is set to.
-     */
-    private boolean failFast = true;
-
-    public boolean isFailFast() {
-      return failFast;
-    }
-
-    public void setFailFast(final boolean failFast) {
-      this.failFast = failFast;
-    }
   }
 }
