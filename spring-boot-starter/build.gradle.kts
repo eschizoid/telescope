@@ -68,10 +68,6 @@ dependencies {
     // The exception telescope-jpa refuses a stale edit with extends the persistence API's own, which
     // the advice answering it compiles against; it is active only where that API is present.
     compileOnly(libs.jakartaPersistenceApi)
-    // telescope-jackson is the application's choice: with it and Jackson 3 databind on the class
-    // path, the module is installed in Spring Boot's JsonMapper.
-    compileOnly(project(":jackson"))
-    compileOnly("tools.jackson.core:jackson-databind")
 
     testImplementation(platform(libs.junitBom))
     testImplementation(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
@@ -84,7 +80,6 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-validation")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testImplementation(testFixtures(project(":codegen")))
-    testImplementation(project(":jackson"))
     testAnnotationProcessor(project(":codegen"))
 }
 
@@ -142,7 +137,7 @@ signing {
 }
 
 // A named application module that starts the web auto-configuration from the starter's jar, with every jar on the module
-// path. The bare run has no telescope-jackson; the full run adds it, which installs the Jackson module.
+// path.
 val moduleSmoke by sourceSets.creating {
     compileClasspath += sourceSets.main.get().output
 }
@@ -157,40 +152,22 @@ dependencies {
     "moduleSmokeImplementation"("tools.jackson.core:jackson-databind")
 }
 
-val moduleSmokeFull by configurations.creating {
-    extendsFrom(configurations["moduleSmokeRuntimeClasspath"])
-}
-
-dependencies {
-    moduleSmokeFull(project(":jackson"))
-}
-
-fun JavaExec.moduleSmoke(mode: String, runtime: FileCollection) {
+val moduleSmokeRun by tasks.registering(JavaExec::class) {
+    description = "Answers through the starter's jar on the module path."
     group = "verification"
     javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
-    classpath = files(tasks.jar) + moduleSmoke.output + runtime
+    classpath = files(tasks.jar) + moduleSmoke.output + configurations["moduleSmokeRuntimeClasspath"]
     mainModule = "telescope.spring.smoke"
     mainClass = "io.github.eschizoid.telescope.spring.smoke.ModuleSmoke"
-    args(mode)
     // Spring's jars are automatic modules, which declare no dependencies, so nothing pulls the named modules they load
     // (commons-logging among them) into the graph; the run adds every module on the path.
     jvmArgs("--add-modules", "ALL-MODULE-PATH")
-    val marker = layout.buildDirectory.file("module-smoke/$mode.ok")
+    val marker = layout.buildDirectory.file("module-smoke/ok")
     outputs.file(marker)
     doLast { marker.get().asFile.writeText("ok") }
 }
 
-val moduleSmokeRun by tasks.registering(JavaExec::class) {
-    description = "Answers through the starter's jar on the module path, without telescope-jackson."
-    moduleSmoke("bare", configurations["moduleSmokeRuntimeClasspath"])
-}
-
-val moduleSmokeFullRun by tasks.registering(JavaExec::class) {
-    description = "Answers through the starter's jar on the module path, with telescope-jackson."
-    moduleSmoke("full", moduleSmokeFull)
-}
-
-tasks.named("check") { dependsOn(moduleSmokeRun, moduleSmokeFullRun) }
+tasks.named("check") { dependsOn(moduleSmokeRun) }
 
 // The answer to a stale edit is registered only where the persistence API is on the class path, and the main suite runs
 // without it, which is how it holds telescope-jpa's providers inactive. The suites that need the API run apart, on the

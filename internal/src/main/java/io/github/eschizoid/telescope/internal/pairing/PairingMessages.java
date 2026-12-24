@@ -2874,8 +2874,7 @@ public final class PairingMessages {
       ", which JsonBinder does not read; it reads @JsonProperty, @JsonAlias and @JsonIgnore only." +
       " Read " +
       target +
-      " with Jackson databind, through a TelescopeModule where a mapper converts it, or remove the" +
-      " annotation"
+      " with Jackson databind, or remove the annotation"
     );
   }
 
@@ -2892,8 +2891,7 @@ public final class PairingMessages {
       " carries @" +
       annotation +
       ", which JsonBinder does not read; it reads an enum constant by its exact name. Read the type" +
-      " holding it with Jackson databind, through a TelescopeModule where a mapper converts it, or" +
-      " remove the annotation"
+      " holding it with Jackson databind, or remove the annotation"
     );
   }
 

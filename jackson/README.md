@@ -6,13 +6,11 @@ JsonBinder<Order> orders = TelescopeJson.fromJson(Order.class);
 Order order = orders.read(body);
 ```
 
-`telescope-jackson` puts JSON at the edge of a telescope mapping, on Jackson 3. It has three parts:
+`telescope-jackson` puts JSON at the edge of a telescope mapping, on Jackson 3. It has two parts:
 
 - `TelescopeJson.fromJson` builds a `JsonBinder`, which reads JSON straight into a record or a bean over
   `jackson-core`'s streaming parser. There is no tree and no `Map` in between, and no databind.
 - `@FromJson` generates the same binder at compile time, with no reflection, for a native image or a hot path.
-- `TelescopeModule` is a Jackson databind module. For each `Mapper<Wire, Domain>` you give it, Jackson reads a `Domain`
-  by reading a `Wire` and calling `forward`, and writes one by calling `backward` and writing the `Wire`.
 
 ```kotlin
 dependencies {
@@ -20,8 +18,7 @@ dependencies {
 }
 ```
 
-The binder needs `jackson-core` alone, which the module brings. `TelescopeModule` needs `jackson-databind` 3, which an
-application that registers a Jackson module already has.
+The binder needs `jackson-core` alone, which the module brings.
 
 ## Reading JSON with `JsonBinder`
 
@@ -121,7 +118,7 @@ that the binder does not read, rather than read the type differently from databi
 `@JsonProperty("RED")` on the constant `RED`. A bare `@JsonProperty` on an enum constant is refused: databind reads that
 constant by the name `""`. A naming strategy set on a `JsonMapper` with `PropertyNamingStrategies` is not seen at all:
 the binder has no mapper. `@JsonFormat` is the one most often met; a type that needs it, or any other databind behavior,
-reads through databind, with a `TelescopeModule` where a mapper converts it.
+reads through databind.
 
 Where the binder still reads differently from databind on an annotated type:
 
@@ -215,67 +212,18 @@ The generated binder takes no rows; a type whose properties need a row reads thr
 binder for a Lombok-annotated bean is written in the final round, once Lombok has added its members, so javac warns that
 the file was created in the last round and a build with `-Werror` fails, as it does for `@BeanFocus` on a Lombok type.
 
-## Mappers as Jackson converters with `TelescopeModule`
+## Spring Boot and Quarkus
 
-```java
-JsonMapper json = JsonMapper.builder().addModule(TelescopeModule.of(ContactMappers.WIRE, TeamMappers.WIRE)).build();
-```
-
-The module carries the mappers it is given and no others. Each direction is Jackson's own `StdConvertingDeserializer` or
-`StdConvertingSerializer`, so the wire type is read and written with everything Jackson knows about it. A domain type
-maps at every depth, inside a list, a map or another wire type, and a value whose class extends a registered domain
-type, such as a persistence proxy, is written through that registration. Jackson never hands a JSON `null` to a
-deserializer, so a mapper never sees one. Each `TelescopeModule` registers on its own, so two of them on one builder are
-both installed.
-
-`TelescopeModule.of` refuses, with an `IllegalStateException` naming the mapper, each shape Jackson would get wrong
-without a word:
-
-- a lifted mapper (`liftList()` and its siblings), which would take over every `List` the JSON mapper meets;
-- a mapper between a type and itself, whose reading would never return;
-- a wire type that is, or extends, a registered domain type, which would chain two mappers;
-- two mappers with the same domain type;
-- an enum or primitive domain type, which Jackson reads through a lookup the module takes no part in;
-- a domain type carrying `@JsonDeserialize`, `@JsonSerialize`, `@JsonFormat`, `@JsonCreator` or `@JsonValue`, which
-  Jackson would settle against the module one way or the other without saying so.
-
-The same two checks hold across modules: when a `JsonMapper` is built with two `TelescopeModule`s, a domain type both
-carry, or a wire type one carries that is the other's domain type, is refused with an `IllegalStateException`.
-
-Not supported: a domain type as a `Map` key, and `@JsonUnwrapped` on a domain-typed property.
-`convertValue(value, Domain.class)` goes through the module too, so it expects the wire shape.
-
-## Spring Boot
-
-With `telescope-jackson` on the classpath, the Spring Boot starter installs a `TelescopeModule` in Spring Boot's
-`JsonMapper`. The module carries only the mappers a `TelescopeModuleCustomizer` bean adds; a `Mapper` bean is not a JSON
-converter on its own, because a mapper between an entity and a DTO would otherwise change how every such entity is
-written.
-
-```java
-@Bean
-TelescopeModuleCustomizer wireShapes() {
-  return (module) -> module.add(ContactMappers.WIRE);
-}
-```
-
-A `TelescopeModule` bean of your own replaces the starter's. A mapper a handler calls itself is unaffected: the module
-maps only the domain types it carries.
-
-## Quarkus
-
-Quarkus 4 builds its `JsonMapper` on Jackson 3, and the Quarkus extension installs a `TelescopeModule` in it the same
-way, carrying the mappers `TelescopeModuleCustomizer` beans add, highest `@Priority` first; the
-[Quarkus guide](../quarkus/README.md#jackson) has the details. `JsonBinder` runs in a Quarkus application as it does
-anywhere; the order-service demo reads its partner import through it on Quarkus. The module is built against Jackson
-3.3.0, and the build runs its whole suite on 3.1.8 too, the release the Quarkus 4.0.1 platform pins.
+Both starters leave Jackson alone: a controller or a resource method reads and writes its wire types, and calls a mapper
+to convert them. `JsonBinder` runs in a Spring or Quarkus application as it does anywhere; the order-service demo reads
+its partner import through it on both. The module is built against Jackson 3.3.0, and the build runs its whole suite on
+3.1.8 too, the release the Quarkus 4.0.1 platform pins.
 
 ## Native image
 
 The runtime binder builds records and beans through the same reflection the runtime `fromMap` uses, so in a native image
 the types it builds are registered as yours, and a row's method reference needs serialization configuration. See
 [docs/native-image.md](../docs/native-image.md). `jackson-core` itself needs no configuration. A binder reaches no
-Jackson object, so one kept in a static field is stored in the image heap safely; a `TelescopeModule` is a Jackson type,
-so create it at run time, as a bean is.
+Jackson object, so one kept in a static field is stored in the image heap safely.
 
 The design is recorded in [ADR-0016](../docs/adr/0016-jackson-integration.md).

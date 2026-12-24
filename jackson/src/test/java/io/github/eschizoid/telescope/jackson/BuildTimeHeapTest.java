@@ -49,8 +49,6 @@ class BuildTimeHeapTest {
     "io.github.eschizoid.telescope.jackson.Frame",
     "io.github.eschizoid.telescope.jackson.Refused",
     "io.github.eschizoid.telescope.jackson.JacksonAnnotations",
-    "io.github.eschizoid.telescope.jackson.TelescopeModule",
-    "io.github.eschizoid.telescope.jackson.TelescopeModule$Builder",
     "io.github.eschizoid.telescope.jackson.JsonReads",
     // A binder @FromJson generates keeps its JsonBinder in a static field of the
     // application's own

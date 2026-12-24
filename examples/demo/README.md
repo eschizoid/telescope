@@ -180,24 +180,19 @@ public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request)
 ```
 
 **Support signs customers up and looks them up as cards.** A `Customer` is an entity, and the support tool works with a
-`CustomerCard`: an id, a name and an email. On Spring, the card mapper is handed to
-[`telescope-jackson`](../../jackson/README.md)'s `TelescopeModule` through the starter's `TelescopeModuleCustomizer`, so
-Spring's JSON mapper reads and writes every `Customer` as a card, and the handlers take and return the entity:
+`CustomerCard`: an id, a name and an email. On Spring, the handlers take and return the card, and map it through two
+mappers, one each way:
 
 ```java
-@Bean
-TelescopeModuleCustomizer customerCards() {
-  return (module) -> module.add(CustomerCards.CARDS);
-}
-
 @GetMapping("/orders/{number}/customer")
-Customer customerOf(@PathVariable final String number) {
-  return orders.get(number).getCustomer();
+@Transactional(readOnly = true)
+CustomerCard customerOf(@PathVariable final String number) {
+  return CustomerCards.CARD.forward(orders.get(number).getCustomer());
 }
 ```
 
-The order holds its customer as a lazy Hibernate proxy, a subclass of `Customer`, and the module writes it through the
-same mapper, so the response is the card and not the proxy.
+The order holds its customer as a lazy Hibernate proxy, a subclass of `Customer`, and the card mapper reads it through
+its getters, so the response is the card and not the proxy.
 
 **A partner sends orders as JSON, every value written as text.** The import handler takes the body as text, and
 [`PartnerFeed`](domain/src/main/java/io/github/eschizoid/telescope/demo/api/PartnerFeed.java) reads it into
@@ -389,21 +384,21 @@ fails naming `buyerEmail`.
 
 ## Where each feature is tested
 
-| Feature                                                                | Test                                                                    |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `to`, `path`, a navigator path, `compute`, `when`, `drop`              | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `toOrElse`, `toFormatted`, `toFormattedNumber`, built-in conversions   | `OrderDeskTest`, both apps' `OrderApiTest`                              |
-| `via` with methods and with a class, sealed cases                      | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `merge`, with a lazy customer proxy among the sources                  | `OrderDeskTest`, both apps' `OrderApiTest`                              |
-| `patchInto` through the entity's adders                                | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| the order lifecycle and its 409s                                       | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `@FromMap`, `trace()` in the import's 400                              | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `telescope-jackson`'s `JsonBinder` reading the partner's JSON          | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `telescope-jackson`'s `TelescopeModule` reading and writing `Customer` | the Spring app's `OrderApiTest`                                         |
-| `telescope-jpa` leaving the dashboard's unloaded tags unloaded         | the Spring app's `DashboardTest` and `DashboardWithoutTelescopeJpaTest` |
-| `explain()`                                                            | `OrderDeskTest`, `OrderRun`                                             |
-| an injected `@Bridge` field bean, its line mapper cleaning each SKU    | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| a Spring handler mapping through a field's bean, both ways             | the Spring app's `OrderApiTest`                                         |
-| a Quarkus resource mapping through a field's bean, both ways           | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
-| a runtime mapper over a lazy Hibernate proxy                           | the Spring app's `CustomerProxyTest`                                    |
-| the compile-time verifier                                              | `VerifierTest`                                                          |
+| Feature                                                              | Test                                                                    |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `to`, `path`, a navigator path, `compute`, `when`, `drop`            | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `toOrElse`, `toFormatted`, `toFormattedNumber`, built-in conversions | `OrderDeskTest`, both apps' `OrderApiTest`                              |
+| `via` with methods and with a class, sealed cases                    | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `merge`, with a lazy customer proxy among the sources                | `OrderDeskTest`, both apps' `OrderApiTest`                              |
+| `patchInto` through the entity's adders                              | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| the order lifecycle and its 409s                                     | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `@FromMap`, `trace()` in the import's 400                            | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `telescope-jackson`'s `JsonBinder` reading the partner's JSON        | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| a card mapper reading a lazy `Customer` proxy                        | the Spring app's `OrderApiTest` and `CustomerProxyTest`                 |
+| `telescope-jpa` leaving the dashboard's unloaded tags unloaded       | the Spring app's `DashboardTest` and `DashboardWithoutTelescopeJpaTest` |
+| `explain()`                                                          | `OrderDeskTest`, `OrderRun`                                             |
+| an injected `@Bridge` field bean, its line mapper cleaning each SKU  | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| a Spring handler mapping through a field's bean, both ways           | the Spring app's `OrderApiTest`                                         |
+| a Quarkus resource mapping through a field's bean, both ways         | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
+| a runtime mapper over a lazy Hibernate proxy                         | the Spring app's `CustomerProxyTest`                                    |
+| the compile-time verifier                                            | `VerifierTest`                                                          |

@@ -48,8 +48,7 @@ for _ in $(seq 1 180); do
   sleep 2
 done
 
-echo "Dev mode did not serve the mapped endpoint (last status: $status). A telescope class not found at startup" \
-  "means a telescope project is reached before :quarkus in the dependency list, or telescope-jackson is not taken" \
-  "through the with-jackson variant."
+echo "Dev mode did not serve the endpoint (last status: $status). A telescope class not found at startup" \
+  "means a telescope project is reached before :quarkus in the dependency list."
 tail -n 80 "$log"
 exit 1

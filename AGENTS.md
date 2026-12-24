@@ -88,13 +88,12 @@ Two layers, hard line between them:
 core/                  public DSL (telescope-core)
 internal/              lattice + HKT emulation + reflection helpers (qualified-exported to :core, and narrowly to :jpa, :jackson, :codegen and both starters)
 jpa/                   telescope-jpa — container-copy policy and proxy resolver for JPA entities, through core's SPIs
-jackson/               telescope-jackson — streaming JsonBinder over jackson-core, and TelescopeModule (mappers as Jackson 3 converters)
+jackson/               telescope-jackson — streaming JsonBinder over jackson-core, and @FromJson
 codegen/               @Focus / @BeanFocus / @Bridge / @FromMap / @FromJson processors
 lombok/                telescope-lombok — navigators for @Data/@Value/@Builder
 quarkus/               telescope-quarkus — Quarkus 4 extension runtime: TelescopeMapperRegistry, field beans, refusal answers
 quarkus/deployment/    telescope-quarkus-deployment — the extension's build steps
 quarkus/tests/         QuarkusExtensionTest applications for the extension, without telescope-jackson (not published)
-quarkus/jackson-tests/ QuarkusExtensionTest applications that hold telescope-jackson beside the extension (not published)
 spring-boot-starter/   telescope-spring-boot-starter — Spring Boot 4 auto-config + TelescopeMapperRegistry
 benchmarks/            JMH benchmarks (reflective vs codegen vs hand-written)
 examples/              the order-service demo (shared domain, Spring, Quarkus, native image) and the MapStruct comparison
@@ -605,9 +604,9 @@ count what a mapping costs with no policy registered.
 
 ## Module: `:jackson` (telescope-jackson)
 
-JSON at the REST edge, on Jackson 3 (`tools.jackson`). `requires transitive tools.jackson.core`; databind is
-`requires static transitive`, so an application that only binds JSON leaves it off the module path. Three parts, one
-exported package:
+JSON at the REST edge, on Jackson 3 (`tools.jackson`). `requires transitive tools.jackson.core` and nothing of databind;
+a controller or resource reads and writes its wire types with the framework's own Jackson and calls a mapper (ADR-0030).
+One exported package:
 
 | Class                         | Role                                                                                                                                                                                                                      |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -615,7 +614,6 @@ exported package:
 | `Plan`, `Frame`, `Read`       | the build: each declared type classified by `MapValueTypes.classify` (any non-JDK record or bean is `NESTED`, read by its own `Frame`), one key table per object level, failures from `PairingMessages.json*`             |
 | `JsonReads`                   | every reading of one value from a token, public as a codegen-support seam: the runtime frames and the generated binders call the same methods, which convert through `MapValueConversions`                                |
 | `Refused`                     | a refusal carrying its path outwards without a stack trace, rendered once as the `IllegalArgumentException` a caller sees                                                                                                 |
-| `TelescopeModule`             | a `JacksonModule` over Jackson's `StdConvertingDeserializer` / `StdConvertingSerializer`, carrying only the mappers it is given, with a per-instance registration id and the fail-fast checks of ADR-0016                 |
 
 The binder converts every value a token carries through `MapValueConversions`, the rules `fromMap` and `@FromMap`
 follow, so the three refuse an out-of-range integer, a char that is not one character or a malformed locale tag alike
@@ -659,14 +657,6 @@ runtime through `ServiceRegistrar` services and ArC `BeanCreator` classes, never
 reference written in a static initializer, as a `@Bridge` field's rows are, has no declaring method Quarkus's
 `LambdaReflectionBuildItem` can name, so `TelescopeProcessor` writes the classes whose method references telescope
 decodes as the `lambdaCapturingTypes` of a generated `serialization-config.json`, which native-image registers whole.
-
-**Quarkus only: Jackson.** With telescope-jackson and the Quarkus Jackson extension in the application, the deployment
-registers `TelescopeJsonMapperCustomizer`, a `JsonMapperBuilderCustomizer` in the unexported `quarkus.jackson.runtime`
-package that adds a `TelescopeModule` carrying the mappers the `TelescopeModuleCustomizer` beans add (ArC's `@All`,
-highest `@Priority` first), or each `TelescopeModule` bean the application declares, of any qualifier. The class has no
-bean-defining annotation, so discovery never loads it in an application without Jackson. Its tests live in
-`:telescope-quarkus-jackson-tests`, apart from `:telescope-quarkus-tests`, whose applications hold no telescope-jackson
-and so run the build without the customizer.
 
 **Spring specifics.** `TelescopeAutoConfiguration` is `@AutoConfiguration` registered via
 `META-INF/spring/...AutoConfiguration.imports`. Injects a raw `Map<String, Mapper>`, the beans by name, and narrows it
@@ -741,22 +731,22 @@ codegen-generated. The registries are covered by unit tests, the Spring registry
 `ApplicationContextRunner`, and the Quarkus producer by a `@QuarkusComponentTest` in an ArC container. The field beans
 are covered on Spring by a model compiled with the in-memory `ProcessorHarness` into a loader of its own and run under
 `ApplicationContextRunner`, and on Quarkus by `QuarkusExtensionTest` applications. The Spring refusals are covered by
-`MockMvc` over a `WebApplicationContextRunner`, and the Jackson module by a `@SpringBootTest` under `spring/web/it`. Two
-tasks in `check` start the web auto-configuration from a named application module (`src/moduleSmoke`) with the starter
-jar and every dependency on the module path, answering through a mapper a handler calls and a refusal: `moduleSmokeRun`
-without telescope-jackson, and `moduleSmokeFullRun` with it, which installs the module. Both register the configuration
-classes the jar's auto-configuration imports list, read through Spring Boot's `ImportCandidates`. They are what catch a
-`@Bean` method or a configuration class Spring cannot reach because the package is exported but not opened. Keep the
-configuration classes, their constructors, their nested `@Configuration` classes and their bean methods public. The
-Quarkus extension is covered by `QuarkusExtensionTest` applications in `:telescope-quarkus-tests`, a module that applies
-the Quarkus application plugin because the harness boots from the application model it writes: one for the field beans,
-one for mapping an entity inside and outside a transaction, and one per refusal. Hibernate ORM over H2 is on it too, so
-`ReferenceFieldBeanTest` can bind an edit mapper that makes a reference to the ORM extension's `EntityManager`; an
-application with no entity leaves it inactive. Their execution data counts toward the runtime and the deployment
-module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the endpoints, and `OrderApiIT` makes the same calls
-on the native executable in the native-image workflow, including the shipping label, whose `@Bridge` field sits in the
-demo's `shop.warehouse` package, outside the telescope packages an image initializes at build time, so its recipient is
-filled only when ServiceLoader finds the generated bridge's provider in the image.
+`MockMvc` over a `WebApplicationContextRunner`. The task `moduleSmokeRun` in `check` starts the web auto-configuration
+from a named application module (`src/moduleSmoke`) with the starter jar and every dependency on the module path,
+answering through a mapper a handler calls and a refusal. telescope-jackson has a `moduleSmokeRun` of its own, which
+reads JSON through a runtime binder and a generated one with no databind on the module path. The starter's run registers
+the configuration classes the jar's auto-configuration imports list, read through Spring Boot's `ImportCandidates`. It
+is what catches a `@Bean` method or a configuration class Spring cannot reach because the package is exported but not
+opened. Keep the configuration classes, their constructors, their nested `@Configuration` classes and their bean methods
+public. The Quarkus extension is covered by `QuarkusExtensionTest` applications in `:telescope-quarkus-tests`, a module
+that applies the Quarkus application plugin because the harness boots from the application model it writes: one for the
+field beans, one for mapping an entity inside and outside a transaction, and one per refusal. Hibernate ORM over H2 is
+on it too, so `ReferenceFieldBeanTest` can bind an edit mapper that makes a reference to the ORM extension's
+`EntityManager`; an application with no entity leaves it inactive. Their execution data counts toward the runtime and
+the deployment module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the endpoints, and `OrderApiIT` makes
+the same calls on the native executable in the native-image workflow, including the shipping label, whose `@Bridge`
+field sits in the demo's `shop.warehouse` package, outside the telescope packages an image initializes at build time, so
+its recipient is filled only when ServiceLoader finds the generated bridge's provider in the image.
 
 ---
 
@@ -1020,11 +1010,12 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     Wall A (`SerializedLambda`) = app-level `serialization-config`. Core ships its own `native-image.properties`; no
     separate `telescope-graalvm` Feature module is needed. The `:examples:demo:native` `OrderRun` binary is the CI
     regression gate.
-16. **0016 — `telescope-jackson`.** (Accepted; parts 1 and 2 and `@FromJson` shipped, the generated module not built.) A
-    Jackson 3.x module: mappers registered as Jackson converters through a `TelescopeModule`, which carries only the
-    mappers it is given and which the Spring Boot starter installs; a streaming `JsonBinder` over `jackson-core`; and
-    `@FromJson`, whose processor in telescope-codegen writes a reflection-free binder that reads through the runtime
-    binder's own `JsonReads`. Amended: the Quarkus extension installs the module on Quarkus 4, which ships Jackson 3.
+16. **0016 — `telescope-jackson`.** (Accepted; the binder and `@FromJson` shipped; the module removed 2026-12-24 by
+    ADR-0030.) A Jackson 3.x module: mappers registered as Jackson converters through a `TelescopeModule`, which carries
+    only the mappers it is given and which the Spring Boot starter installs; a streaming `JsonBinder` over
+    `jackson-core`; and `@FromJson`, whose processor in telescope-codegen writes a reflection-free binder that reads
+    through the runtime binder's own `JsonReads`. Amended: the Quarkus extension installs the module on Quarkus 4, which
+    ships Jackson 3.
 17. **0017 — `telescope-jpa`.** (Accepted, amended 2026-11-12, 2026-11-19, 2026-11-26, 2026-12-04 and 2026-12-18;
     decisions 1, 3 and 4 shipped.) Persistence-aware container copies through a `ContainerCopy` SPI (an unloaded lazy
     collection is shared, not loaded), proxy unwrapping moved out of core into a `ProxyResolver`, and starters that
@@ -1178,12 +1169,10 @@ Each of these is a property of the platform or of this codebase that reads the o
 - **Inside this build a Quarkus application must reach every telescope project through the extension first.** In dev and
   test mode Quarkus loads a reloadable dependency in a child of the class loader that holds the extension, so the
   extension's classes cannot see it, and its Gradle plugin marks a local project reloadable unless the first path from
-  the application to it runs through an extension. So the demo and both Quarkus test modules declare `:quarkus` before
-  any other dependency that reaches a telescope project, and the demo and `:telescope-quarkus-jackson-tests` take it
-  through its unpublished `telescope-quarkus-with-jackson` variant, which carries telescope-jackson beneath it, since
-  the extension only compiles against telescope-jackson. Published jars are never reloadable, so an application on the
-  published artifacts needs neither. The demo's build script refuses any other order, and the CI build job starts the
-  demo's `quarkusDev` through `.github/scripts/quarkus-dev-mode.sh` and calls an endpoint that maps through a field
+  the application to it runs through an extension. So the demo and the Quarkus test module declare `:quarkus` before any
+  other dependency that reaches a telescope project. Published jars are never reloadable, so an application on the
+  published artifacts needs no such order. The demo's build script refuses any other order, and the CI build job starts
+  the demo's `quarkusDev` through `.github/scripts/quarkus-dev-mode.sh` and calls an endpoint that maps through a field
   bean.
 - **Spotless for Java runs google-java-format first and prettier last.** Running only one of them leaves violations the
   other would have caught.
