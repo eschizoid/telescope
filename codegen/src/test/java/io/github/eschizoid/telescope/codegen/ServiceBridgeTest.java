@@ -150,7 +150,9 @@ class ServiceBridgeTest {
   @DisplayName("the verifier refuses a with(...) on a @Bridge field handed a value no service of it accepts")
   void verifierRefusesAnUnneededService() {
     assertEquals(
-      List.of("Shop.LINE.with(...) was handed a Clock, which no row it converts through calls; it calls Catalog."),
+      List.of(
+        "Shop.LINE.with(...) was handed a Clock, which nothing in it calls\n    Hand it what it calls: a Catalog"
+      ),
       errors(binding("LINE", "new Catalog(1), new Clock()"))
     );
   }

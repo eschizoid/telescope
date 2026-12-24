@@ -177,11 +177,11 @@ class ServiceRowTest {
   @DisplayName("with refuses a null, an unneeded value, two values for one service and a missing one, by name")
   void withRefusesByName() {
     assertEquals(
-      "Shop.LINE.with(...) was handed null as its service 1; hand it the Catalog its rows call.",
+      "Shop.LINE.with(...) was handed null in place 1\n  Hand it what it calls: a Catalog",
       assertThrows(IllegalArgumentException.class, () -> Shop.LINE.with((Object) null)).getMessage()
     );
     assertEquals(
-      "Shop.LINE.with(...) was handed a Clock, which no row it converts through calls; it calls Catalog.",
+      "Shop.LINE.with(...) was handed a Clock, which nothing in it calls\n  Hand it what it calls: a Catalog",
       assertThrows(IllegalArgumentException.class, () -> Shop.LINE.with(new Catalog(1), new Clock())).getMessage()
     );
     assertEquals(

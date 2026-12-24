@@ -59,6 +59,9 @@ final class ServiceRows {
       if (served != null) own.add(need(served));
       if (row instanceof Via<?, ?> via) nested.add(via.named());
       if (row instanceof Each<?, ?> each) nested.add(each.mapper());
+      if (row instanceof ComputeFromSource<?, ?, ?> c && c.function() instanceof ChainWord.Whole whole) {
+        nested.add(whole.mapper());
+      }
     }
     return ServiceNeeds.joined(own, nested);
   }
@@ -99,6 +102,11 @@ final class ServiceRows {
       if (!(step instanceof Mapping<?, ?> row)) continue;
       if (servedOf(row) != null) return true;
       if (
+        row instanceof ComputeFromSource<?, ?, ?> c &&
+        c.function() instanceof ChainWord.Whole whole &&
+        !ServiceNeeds.joined(List.of(), List.of(whole.mapper())).isEmpty()
+      ) return true;
+      if (
         row instanceof Each<?, ?> each && !ServiceNeeds.joined(List.of(), List.of(each.mapper())).isEmpty()
       ) return true;
       if (row instanceof Via<?, ?> via && !ServiceNeeds.joined(List.of(), List.of(via.named())).isEmpty()) return true;
@@ -119,6 +127,13 @@ final class ServiceRows {
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Mapping<?, ?> bindRow(final Mapping<?, ?> row, final Map<Class<?>, Object> services) {
     return switch (row) {
+      case ComputeFromSource c when c.function() instanceof ChainWord.Whole whole -> new ComputeFromSource(
+        c.targetTelescope(),
+        new ChainWord.Whole(
+          (Mapper<Object, Object>) ServiceNeeds.bindFrom(whole.mapper(), ServiceNeeds.of(whole.mapper()), services),
+          whole.orElse()
+        )
+      );
       case ComputeFromSource c when c.function() instanceof Served s -> new ComputeFromSource(
         c.targetTelescope(),
         (Mapping.FromSource) bound(s, services)

@@ -891,17 +891,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         declared.getTypeArguments().get(0) instanceof DeclaredType from &&
         declared.getTypeArguments().get(1) instanceof DeclaredType to
       ) {
-        declaredPairs.putIfAbsent(
+        final var known = declaredPairs.computeIfAbsent(
           new TypePair(
             ((TypeElement) from.asElement()).getQualifiedName().toString(),
             ((TypeElement) to.asElement()).getQualifiedName().toString(),
             ANY_CHAIN
           ),
-          new ChainRules.Declared(
-            element.getEnclosingElement().getSimpleName() + "." + element.getSimpleName(),
-            element.getSimpleName().toString()
-          )
+          __ -> new ArrayList<>()
         );
+        final var mapperField = new ChainRules.Declared(
+          element.getEnclosingElement().getSimpleName() + "." + element.getSimpleName(),
+          element.getSimpleName().toString()
+        );
+        if (!known.contains(mapperField)) known.add(mapperField);
+        declaredFields.put(mapperField, (VariableElement) element);
       }
     }
 
@@ -1488,15 +1491,56 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The mapper fields of this compilation, chains and {@code @Bridge} fields, by the pair each
-   * declares.
+   * declares, every field of a pair in the order met.
    */
-  private final Map<TypePair, ChainRules.Declared> declaredPairs = new HashMap<>();
+  private final Map<TypePair, List<ChainRules.Declared>> declaredPairs = new HashMap<>();
+
+  /** The field each mapper of {@link #declaredPairs} is. */
+  private final Map<ChainRules.Declared, VariableElement> declaredFields = new HashMap<>();
 
   /**
-   * The mapper of the pair of {@code from} and {@code to} this compilation declares, a field or a
+   * The mappers of {@code others} code in {@code carrier} can name: a private field of its own
+   * outermost class, a field with no access modifier or a protected one of its package, or a public
+   * field of a class it can reach. A mapper it cannot name is no mapper it maps beside.
+   */
+  private List<ChainRules.Declared> reachableFrom(final TypeElement carrier, final List<ChainRules.Declared> others) {
+    if (others == null) return null;
+    final var reachable = new ArrayList<ChainRules.Declared>(others.size());
+    for (final var other : others) {
+      final var field = declaredFields.get(other);
+      if (field == null || reaches(carrier, field)) reachable.add(other);
+    }
+    return reachable;
+  }
+
+  /** Whether code in {@code carrier} can name {@code field}. */
+  private boolean reaches(final TypeElement carrier, final Element field) {
+    final var elements = processingEnv.getElementUtils();
+    final var samePackage = elements.getPackageOf(carrier).equals(elements.getPackageOf(field));
+    final var modifiers = field.getModifiers();
+    if (modifiers.contains(Modifier.PRIVATE)) return outermost(carrier).equals(outermost(field));
+    final var owner = field.getEnclosingElement();
+    final var ownerReached =
+      !(owner instanceof TypeElement type) || type.getNestingKind() == NestingKind.TOP_LEVEL
+        ? owner.getModifiers().contains(Modifier.PUBLIC) || samePackage
+        : reaches(carrier, owner);
+    if (!ownerReached) return false;
+    final var publicMember = modifiers.contains(Modifier.PUBLIC) || (owner.getKind() == ElementKind.INTERFACE);
+    return publicMember || samePackage;
+  }
+
+  /** The top-level class enclosing {@code element}. */
+  private static Element outermost(final Element element) {
+    var at = element;
+    while (!(at.getEnclosingElement() instanceof PackageElement)) at = at.getEnclosingElement();
+    return at;
+  }
+
+  /**
+   * The mappers of the pair of {@code from} and {@code to} this compilation declares, fields or a
    * class's {@code @Bridge}, or null.
    */
-  private ChainRules.Declared otherMapperOf(final Types types, final TypeMirror from, final TypeMirror to) {
+  private List<ChainRules.Declared> otherMapperOf(final Types types, final TypeMirror from, final TypeMirror to) {
     if (
       !(types.asElement(from) instanceof TypeElement source) || !(types.asElement(to) instanceof TypeElement target)
     ) {
@@ -1679,14 +1723,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (parsed.chain() != null && parsed.constants() == null) {
       final var label = carrier.getSimpleName() + "." + field.getSimpleName();
       final var types = processingEnv.getTypeUtils();
-      final var checked = new ChainRules<>(new MirrorProps(types, processingEnv.getElementUtils())).check(
-        label,
-        parsed.source().asType(),
-        parsed.target().asType(),
-        parsed.chain(),
-        (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property),
-        (from, to) -> otherMapperOf(types, from, to)
-      );
+      final var fields = new HashSet<String>();
+      for (final var member : ElementFilter.fieldsIn(carrier.getEnclosedElements())) {
+        fields.add(member.getSimpleName().toString());
+      }
+      final var checked = new ChainRules<>(new MirrorProps(types, processingEnv.getElementUtils()))
+        .namesTaken(fields::contains)
+        .check(
+          label,
+          parsed.source().asType(),
+          parsed.target().asType(),
+          parsed.chain(),
+          (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property),
+          (from, to) -> reachableFrom(carrier, otherMapperOf(types, from, to))
+        );
       if (checked.unnamed().size() > 1) {
         for (final var unnamed : checked.unnamed()) error(field, unnamed);
         return;
@@ -2911,11 +2961,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       generateEnumChain(source, target, constants);
       return;
     }
-    // A chain's own pair may read an interface that is not sealed, through the getters its words
-    // name; any other interface source dispatches on its permits.
+    // A chain's own pair reads an interface into one class through the getters its words name,
+    // a sealed one included; a sealed interface into a sealed interface, and any other interface
+    // source, dispatches on its permits.
     if (
       source.getKind() == ElementKind.INTERFACE &&
-      (source.getModifiers().contains(Modifier.SEALED) ||
+      ((sealedInterface(source) && sealedInterface(target)) ||
         !chainOwned(
           configsByPair.getOrDefault(
             lanePair(source.getQualifiedName().toString(), target.getQualifiedName().toString()),
@@ -12096,6 +12147,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return rules.decidePair(source, target, name) instanceof PairDecision.Incompatible<TypeMirror> refused
       ? refused.message()
       : null;
+  }
+
+  /** Whether {@code type} is a sealed interface. */
+  private static boolean sealedInterface(final TypeElement type) {
+    return type.getKind() == ElementKind.INTERFACE && type.getModifiers().contains(Modifier.SEALED);
   }
 
   private static boolean sealedInterface(final DeclaredType type) {

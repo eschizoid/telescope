@@ -3922,24 +3922,25 @@ public final class PairingMessages {
 
   /** {@code with(...)} handed null as its {@code position}th service, counted from one. */
   public static String serviceWithNull(final String mapper, final int position, final List<String> services) {
-    return (
-      mapper +
-      ".with(...) was handed null as its service " +
-      position +
-      (services.isEmpty()
-        ? "; its rows call no service."
-        : "; hand it the " + String.join(", ", services) + " its rows call.")
-    );
+    return mapper + ".with(...) was handed null in place " + position + whatItCalls(services);
+  }
+
+  /** What a refusal of {@code with(...)} says to do, for a mapper calling {@code services}. */
+  private static String whatItCalls(final List<String> services) {
+    if (services.isEmpty()) return "\n  Nothing in it calls a bean: take out the with(...)";
+    final var articled = new ArrayList<String>(services.size());
+    for (final var service : services) articled.add(ApplyWording.article(service));
+    return "\n  Hand it what it calls: " + listed(articled);
   }
 
   /** {@code with(...)} handed a value of {@code given}, which no service of the mapper accepts. */
   public static String serviceWithUnneeded(final String mapper, final String given, final List<String> services) {
     return (
       mapper +
-      ".with(...) was handed a " +
-      given +
-      ", which no row it converts through calls" +
-      (services.isEmpty() ? "; it calls no service." : "; it calls " + String.join(", ", services) + ".")
+      ".with(...) was handed " +
+      ApplyWording.article(given) +
+      ", which nothing in it calls" +
+      whatItCalls(services)
     );
   }
 

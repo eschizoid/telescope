@@ -1,0 +1,340 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import javax.tools.Diagnostic;
+import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Every line of {@code docs/mapping.md}'s "how do I…" table, compiled with the processor and
+ * without it, each run on both paths and held to one answer; and a renamed property of a type no
+ * built-in conversion reaches, refused in the same words by both.
+ */
+class MappingHowToTest {
+
+  private static final String HEAD = """
+    package howto;
+
+    import static io.github.eschizoid.telescope.Telescope.map;
+
+    import io.github.eschizoid.telescope.conversion.Mapper;
+    import java.time.LocalDate;
+    import java.util.*;
+
+    """;
+
+  private static JavaFileObject source(final String name, final String text) {
+    return ProcessorHarness.source("howto." + name, HEAD + text);
+  }
+
+  private static JavaFileObject[] model() {
+    return new JavaFileObject[] {
+      source(
+        "CustomerRow",
+        "public record CustomerRow(String firstName, String lastName, String mobile, String home, List<String> tags," +
+          " String countryCode, String city, Integer visits) {}\n"
+      ),
+      source("Country", "public enum Country { DE, ES }\n"),
+      source("PersonName", "public record PersonName(String first, String last) {}\n"),
+      source("Address", "public record Address(String city, Country country) {}\n"),
+      source("Contact", "public record Contact(String phone) {}\n"),
+      source(
+        "Customer",
+        "public record Customer(PersonName name, String greeting, Contact contact, List<String> tags, Address" +
+          " address, long visits) {}\n"
+      ),
+      source("ExportRow", "public record ExportRow(String fullName, String city) {}\n"),
+      source(
+        "Texts",
+        """
+        public final class Texts {
+          private Texts() {}
+          public static String greeting(CustomerRow row) { return "Dear " + row.firstName() + " " + row.lastName(); }
+          public static String mobileOrHome(CustomerRow row) { return row.mobile() != null ? row.mobile() : row.home(); }
+          public static List<String> sorted(List<String> tags) { return tags.stream().sorted().toList(); }
+          public static String full(PersonName name) { return name.first() + " " + name.last(); }
+          public static String run() {
+            final var row = new CustomerRow("Ada", "Lovelace", null, "555", List.of("poetry", "math"), "DE", "Berlin", 3);
+            final var customer = Mappers.CUSTOMER.map(row);
+            return customer + " " + Mappers.EXPORT.map(customer);
+          }
+        }
+        """
+      ),
+      source(
+        "Mappers",
+        """
+        public interface Mappers {
+          Mapper<CustomerRow, PersonName> NAME = map(CustomerRow.class).to(PersonName.class)
+            .set(PersonName::first).from(CustomerRow::firstName)
+            .set(PersonName::last).from(CustomerRow::lastName);
+
+          Mapper<CustomerRow, Address> ADDRESS = map(CustomerRow.class).to(Address.class)
+            .set(Address::country).from(CustomerRow::countryCode);
+
+          Mapper<CustomerRow, Contact> CONTACT = map(CustomerRow.class).to(Contact.class)
+            .set(Contact::phone).from(Texts::mobileOrHome);
+
+          Mapper<CustomerRow, Customer> CUSTOMER = map(CustomerRow.class).to(Customer.class)
+            .set(Customer::name).from(NAME)
+            .set(Customer::greeting).from(Texts::greeting)
+            .set(Customer::contact).from(CONTACT)
+            .set(Customer::tags).from(CustomerRow::tags, Texts::sorted)
+            .set(Customer::address).from(ADDRESS);
+
+          Mapper<Customer, ExportRow> EXPORT = map(Customer.class).to(ExportRow.class)
+            .set(ExportRow::fullName).from(Customer::name, Texts::full)
+            .set(ExportRow::city).from(Customer::address, Address::city);
+        }
+        """
+      ),
+    };
+  }
+
+  private static ApplyColumns columns;
+
+  @BeforeAll
+  static void compile() {
+    columns = new ApplyColumns(model());
+  }
+
+  @Test
+  @DisplayName("every line of the guide's table runs, with the same answer on both paths")
+  void table() {
+    for (final var pair : List.of(
+      "Mappers_NAME",
+      "Mappers_ADDRESS",
+      "Mappers_CONTACT",
+      "Mappers_CUSTOMER",
+      "Mappers_EXPORT"
+    )) {
+      assertTrue(
+        columns.processed.generated().containsKey("howto." + pair),
+        () -> pair + " in " + columns.processed.generated().keySet()
+      );
+    }
+    final var expected =
+      "Customer[name=PersonName[first=Ada, last=Lovelace], greeting=Dear Ada Lovelace, contact=Contact[phone=555]," +
+      " tags=[math, poetry], address=Address[city=Berlin, country=DE], visits=3]" +
+      " ExportRow[fullName=Ada Lovelace, city=Berlin]";
+    assertEquals(expected, ApplyColumns.run(columns.runtime, "howto.Texts", "run"));
+    assertEquals(expected, ApplyColumns.run(columns.generated, "howto.Texts", "run"));
+    // from(NAME) calls the code generated for NAME directly, as from(step, MAPPER) does.
+    assertTrue(columns.processed.generated().get("howto.Mappers_CUSTOMER").contains("Mappers_NAME.forward("), () ->
+      columns.processed.generated().get("howto.Mappers_CUSTOMER")
+    );
+  }
+
+  private static JavaFileObject[] badges() {
+    return new JavaFileObject[] {
+      source("Member", "public record Member(String name) {}\n"),
+      source("Badge", "public record Badge(String title) {}\n"),
+      source("Card", "public record Card(Badge badge) {}\n"),
+      source("Titles", "public final class Titles { public String of(Member m) { return \"Dr \" + m.name(); } }\n"),
+      source(
+        "Cards",
+        """
+        public interface Cards {
+          Mapper<Member, Badge> BADGE = map(Member.class).to(Badge.class)
+            .set(Badge::title).using(Titles::of);
+
+          Mapper<Member, Card> CARD = map(Member.class).to(Card.class)
+            .set(Card::badge).from(BADGE);
+
+          static String run() {
+            final var member = new Member("Ada");
+            String unbound;
+            try {
+              CARD.map(member);
+              unbound = "ran";
+            } catch (RuntimeException e) {
+              unbound = "refused";
+            }
+            return unbound + " " + CARD.with(new Titles()).map(member);
+          }
+        }
+        """
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("from(MAPPER) brings the beans the mapper asks, on both paths")
+  void wholeSourceServices() {
+    final var services = new ApplyColumns(badges());
+    assertTrue(services.processed.generated().containsKey("howto.Cards_CARD"));
+    assertEquals("refused Card[badge=Badge[title=Dr Ada]]", ApplyColumns.run(services.runtime, "howto.Cards", "run"));
+    assertEquals("refused Card[badge=Badge[title=Dr Ada]]", ApplyColumns.run(services.generated, "howto.Cards", "run"));
+  }
+
+  private static JavaFileObject[] birthday() {
+    return new JavaFileObject[] {
+      source("Row", "public record Row(String born) {}\n"),
+      source("Person", "public record Person(LocalDate birthDate) {}\n"),
+      source(
+        "Birthdays",
+        """
+        public interface Birthdays {
+          Mapper<Row, Person> PERSON = map(Row.class).to(Person.class)
+            .set(Person::birthDate).from(Row::born);
+
+          static String refusal() {
+            try {
+              PERSON.explain();
+              return "none";
+            } catch (RuntimeException e) {
+              return e.getMessage();
+            }
+          }
+        }
+        """
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName("a renamed property no built-in conversion reaches is refused, with the step to add, on both paths")
+  void unconverted() {
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), birthday());
+    assertFalse(processed.success());
+    final var errors = processed
+      .diagnostics()
+      .stream()
+      .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
+      .map(d -> d.getMessage(null).replace("\n    ", "\n  "))
+      .toList();
+    final var birthDate =
+      "Birthdays.PERSON: set(Person::birthDate).from(Row::born) gives a String, which the birthDate property, a" +
+      " LocalDate, takes by no conversion a property of its name would\n" +
+      "  Add a step parsing it: set(Person::birthDate).from(Row::born, LocalDate::parse)";
+    assertEquals(List.of(birthDate), errors);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), birthday());
+    assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
+    assertEquals(birthDate, ApplyColumns.run(ApplyColumns.loader(plain), "howto.Birthdays", "refusal"));
+  }
+
+  private static JavaFileObject[] events(final String words) {
+    return new JavaFileObject[] {
+      source("Event", "public sealed interface Event permits Placed, Shipped { String id(); int count(); }\n"),
+      source("Placed", "public record Placed(String id, int count) implements Event {}\n"),
+      source("Shipped", "public record Shipped(String id) implements Event { public int count() { return 0; } }\n"),
+      source("Message", "public record Message(String id, int count) {}\n"),
+      source(
+        "Messages",
+        """
+        public interface Messages {
+          Mapper<Event, Message> MESSAGE = map(Event.class).to(Message.class)%s;
+
+          static String run() {
+            try {
+              return MESSAGE.map(new Placed("p1", 2)) + " " + MESSAGE.map(new Shipped("s1"));
+            } catch (RuntimeException e) {
+              return e.getMessage();
+            }
+          }
+        }
+        """.formatted(words)
+      ),
+    };
+  }
+
+  @Test
+  @DisplayName(
+    "a sealed source into one record names the words to write, then reads through the interface, on both paths"
+  )
+  void sealedSourceIntoOneRecord() {
+    final var refusal = """
+      Messages.MESSAGE: a mapper does not match the properties of an interface by name yet, so nothing fills \
+      Message.id and Message.count from Event
+        Write each of them:
+          set(Message::id).from(Event::id)
+          set(Message::count).from(Event::count)""";
+    final var bare = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), events(""));
+    assertFalse(bare.success());
+    assertTrue(bare.errorMessages().contains(refusal.replace("\n", "\n  ")), bare.errorMessages());
+    final var bareRuntime = ProcessorHarness.compileFully(List.of(), List.of(), events(""));
+    assertEquals(refusal, ApplyColumns.run(ApplyColumns.loader(bareRuntime), "howto.Messages", "run"));
+
+    final var words = ".set(Message::id).from(Event::id).set(Message::count).from(Event::count)";
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), events(words));
+    assertTrue(processed.success(), processed.errorMessages());
+    assertTrue(processed.generated().containsKey("howto.Messages_MESSAGE"));
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), events(words));
+    final var expected = "Message[id=p1, count=2] Message[id=s1, count=0]";
+    assertEquals(expected, ApplyColumns.run(ApplyColumns.loader(processed), "howto.Messages", "run"));
+    assertEquals(expected, ApplyColumns.run(ApplyColumns.loader(plain), "howto.Messages", "run"));
+  }
+
+  private static JavaFileObject[] receipts(final String shop) {
+    return new JavaFileObject[] {
+      source("Item", "public record Item(String sku, int quantity) {}\n"),
+      source("Line", "public record Line(String sku, int quantity) {}\n"),
+      source("Order", "public record Order(List<Item> items) {}\n"),
+      source("Receipt", "public record Receipt(List<Line> items) {}\n"),
+      source(
+        "Warehouse",
+        "public interface Warehouse {\n  Mapper<Item, Line> LINE = map(Item.class).to(Line.class)" +
+          ".set(Line::sku).from(Item::sku, String::strip);\n}\n"
+      ),
+      source(
+        "Returns",
+        "public interface Returns {\n  Mapper<Item, Line> LINE = map(Item.class).to(Line.class)" +
+          ".set(Line::quantity).to(0);\n}\n"
+      ),
+      source("Shop", "public interface Shop {\n" + shop + "\n}\n"),
+    };
+  }
+
+  @Test
+  @DisplayName(
+    "items another mapper maps too offer every named mapper, and a mapper by name the build takes as written"
+  )
+  void everyMapperOfThePair() {
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      receipts("  Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class);")
+    );
+    assertEquals(
+      List.of(
+        """
+        Shop.RECEIPT: Order.items maps Item to Line by name, and Warehouse.LINE and Returns.LINE map them too, which \
+        this mapper does not name
+          Write each(Receipt::items, Warehouse.LINE) to convert it through Warehouse.LINE
+          or each(Receipt::items, Returns.LINE) to convert it through Returns.LINE
+          To map it by name here, declare Mapper<Item, Line> LINE = map(Item.class).to(Line.class)
+          and name it in each(Receipt::items, LINE)"""
+      ),
+      refused
+        .diagnostics()
+        .stream()
+        .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
+        .map(d -> d.getMessage(null).replace("\n    ", "\n  "))
+        .toList()
+    );
+    // The two lines the refusal offers last, typed as shown.
+    final var shop = """
+      Mapper<Item, Line> LINE = map(Item.class).to(Line.class);
+
+      Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+        .each(Receipt::items, LINE);
+
+      static String run() {
+        return RECEIPT.map(new Order(List.of(new Item(" a1 ", 2)))).toString();
+      }""";
+    final var taken = new ApplyColumns(receipts(shop));
+    assertTrue(
+      taken.processed.generated().containsKey("howto.Shop_RECEIPT"),
+      () -> "" + taken.processed.generated().keySet()
+    );
+    final var expected = "Receipt[items=[Line[sku= a1 , quantity=2]]]";
+    assertEquals(expected, ApplyColumns.run(taken.runtime, "howto.Shop", "run"));
+    assertEquals(expected, ApplyColumns.run(taken.generated, "howto.Shop", "run"));
+  }
+}

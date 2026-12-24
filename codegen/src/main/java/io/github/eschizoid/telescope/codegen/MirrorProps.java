@@ -173,7 +173,7 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
   public String interfaceGetter(final TypeMirror t, final String property) {
     if (!(t instanceof DeclaredType dt) || !dt.asElement().getKind().isInterface() || property.isEmpty()) return null;
     final var capitalised = Character.toUpperCase(property.charAt(0)) + property.substring(1);
-    for (final var name : List.of("get" + capitalised, "is" + capitalised)) {
+    for (final var name : List.of("get" + capitalised, "is" + capitalised, property)) {
       for (final var method : ElementFilter.methodsIn(elements.getAllMembers((TypeElement) dt.asElement()))) {
         if (
           method.getSimpleName().contentEquals(name) &&

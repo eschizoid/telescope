@@ -501,7 +501,9 @@ class MapChainProcessorTest {
     assertEquals(
       List.of(
         "M.PLAIN: Src.single maps Inner to InnerDto by name, and M.INNER maps them too, which this mapper does not" +
-          " name\n  Write set(T::single).from(Src::single, INNER) to convert it through M.INNER"
+          " name\n  Write set(T::single).from(Src::single, INNER) to convert it through M.INNER" +
+          "\n  To map it by name here, declare Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)" +
+          "\n  and name it in set(T::single).from(Src::single, INNER_DTO)"
       ),
       errors(compiled)
         .stream()
@@ -514,7 +516,9 @@ class MapChainProcessorTest {
     assertEquals(
       List.of(
         "M.PLAIN: Src.many maps Inner to InnerDto by name, and M.INNER maps them too, which this mapper does not" +
-          " name\n  Write each(T::many, INNER) to convert it through M.INNER"
+          " name\n  Write each(T::many, INNER) to convert it through M.INNER" +
+          "\n  To map it by name here, declare Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)" +
+          "\n  and name it in each(T::many, INNER_DTO)"
       ),
       errors(collection)
         .stream()
@@ -576,10 +580,14 @@ class MapChainProcessorTest {
       List.of(
         "M.PAIR: Pair.inner maps Inner to InnerDto by name, and LibMappers.INNER maps them too, which this mapper" +
           " does not name\n  Write set(PairDto::inner).from(Pair::inner, LibMappers.INNER) to convert it through" +
-          " LibMappers.INNER",
+          " LibMappers.INNER" +
+          "\n  To map it by name here, declare Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)" +
+          "\n  and name it in set(PairDto::inner).from(Pair::inner, INNER_DTO)",
         "M.PAIR: Pair.other maps Other to OtherDto by name, and LibMappers.OTHER maps them too, which this mapper" +
           " does not name\n  Write set(PairDto::other).from(Pair::other, LibMappers.OTHER) to convert it through" +
-          " LibMappers.OTHER"
+          " LibMappers.OTHER" +
+          "\n  To map it by name here, declare Mapper<Other, OtherDto> OTHER_DTO = map(Other.class).to(OtherDto.class)" +
+          "\n  and name it in set(PairDto::other).from(Pair::other, OTHER_DTO)"
       ),
       errors(compiled)
         .stream()
@@ -1045,7 +1053,9 @@ class MapChainProcessorTest {
       List.of(
         "OrderMappers.VIEW: Order.status maps Status to StatusView by name, and OrderMappers.STATUS maps them too," +
           " which this mapper does not name\n  Write set(OrderView::status).from(Order::status, STATUS) to convert it" +
-          " through OrderMappers.STATUS"
+          " through OrderMappers.STATUS" +
+          "\n  To map it by name here, declare Mapper<Status, StatusView> STATUS_VIEW = map(Status.class).to(StatusView.class)" +
+          "\n  and name it in set(OrderView::status).from(Order::status, STATUS_VIEW)"
       ),
       errors(compiled)
         .stream()

@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The rules of a mapper declared as a chain, {@code map(Source.class).to(Target.class)}, decided
@@ -71,10 +72,24 @@ public final class ChainRules<T> {
 
   private final PropertySystem<T> props;
   private final PairingRules<T> rules;
+  private final Predicate<String> taken;
 
   public ChainRules(final PropertySystem<T> props) {
+    this(props, name -> false);
+  }
+
+  private ChainRules(final PropertySystem<T> props, final Predicate<String> taken) {
     this.props = props;
     this.rules = new PairingRules<>(props);
+    this.taken = taken;
+  }
+
+  /**
+   * These rules, where {@code taken} answers whether the class holding the chain already has a
+   * field of a name, so a mapper a refusal proposes to declare there takes another.
+   */
+  public ChainRules<T> namesTaken(final Predicate<String> taken) {
+    return new ChainRules<>(props, taken);
   }
 
   /**
@@ -177,9 +192,10 @@ public final class ChainRules<T> {
 
   /**
    * As {@link #check(String, Object, Object, List, BiPredicate)}, where {@code declaredBy} answers,
-   * for a pair below the chain's own, the other mapper of that pair the world can see, or null. A
-   * chain maps each pair below it by name, never through a mapper it does not name, so such a pair
-   * is refused, showing the word that names the other mapper.
+   * for a pair below the chain's own, the other mappers of that pair the world can see, or an empty
+   * list or null where there are none. A chain maps each pair below it by name, never through a
+   * mapper it does not name, so such a pair is refused, showing the word that names the other
+   * mapper.
    */
   public Checked<T> check(
     final String field,
@@ -187,7 +203,7 @@ public final class ChainRules<T> {
     final T target,
     final List<PairWalk.KeyedRow<T>> rows,
     final BiPredicate<T, String> unwritable,
-    final BiFunction<T, T, Declared> declaredBy
+    final BiFunction<T, T, List<Declared>> declaredBy
   ) {
     final var filled = new LinkedHashMap<String, Set<String>>();
     final var byName = new HashMap<String, Set<String>>();
@@ -214,7 +230,7 @@ public final class ChainRules<T> {
             props.sameType(props.rawType(s), rootSource) && props.sameType(props.rawType(t), rootTarget)
           ) return false;
           final var other = declaredBy.apply(s, t);
-          if (other == null) return false;
+          if (other == null || other.isEmpty()) return false;
           if (!refusedPairs.add(key(s, t))) return true;
           otherRefusals.add(otherMapperRefusal(field, around.getFirst(), s, t, other, claimedBy(rows, target)));
           return true;
@@ -355,7 +371,7 @@ public final class ChainRules<T> {
     final Map<String, Set<String>> byName,
     final String rootKey,
     final Set<String> claimedAtTop,
-    final BiFunction<T, T, Declared> declaredBy
+    final BiFunction<T, T, List<Declared>> declaredBy
   ) {
     final var sealed = new HashSet<String>();
     for (final var pair : walk.dispatched()) sealed.add(key(pair.source(), pair.target()));
@@ -384,7 +400,7 @@ public final class ChainRules<T> {
     final PairWalk.Pair<T> pair,
     final Property<T> read,
     final Property<T> written,
-    final BiFunction<T, T, Declared> declaredBy
+    final BiFunction<T, T, List<Declared>> declaredBy
   ) {
     final var paired = rules.pairedTypes(
       read.member(),
@@ -441,7 +457,7 @@ public final class ChainRules<T> {
     final T from,
     final T to,
     final Held held,
-    final BiFunction<T, T, Declared> declaredBy
+    final BiFunction<T, T, List<Declared>> declaredBy
   ) {
     final var sourceOwner = props.simpleName(props.rawType(pair.source()));
     final var targetOwner = props.simpleName(props.rawType(pair.target()));
@@ -466,22 +482,8 @@ public final class ChainRules<T> {
         case OPTIONAL, MAP_VALUES -> null;
       };
     final var other = declaredBy == null ? null : declaredBy.apply(props.rawType(from), props.rawType(to));
-    if (other != null && word.apply("") != null) {
-      // A mapper of another class is named with its class, as the chain's class reaches it.
-      final var named =
-        other.field() == null || other.label().startsWith(field.substring(0, field.indexOf('.') + 1))
-          ? other.field()
-          : other.label();
-      return ChainWording.otherMapper(
-        field,
-        sourceOwner,
-        targetOwner,
-        property,
-        fromName,
-        toName,
-        other.label(),
-        other.field() == null ? null : word.apply(named)
-      );
+    if (other != null && !other.isEmpty() && word.apply("") != null) {
+      return otherMappers(field, sourceOwner, targetOwner, property, fromName, toName, other, word);
     }
     final var missing = rules.enumCorrespondence(from, to).missingOnTarget();
     if (missing.isEmpty()) return null;
@@ -514,7 +516,7 @@ public final class ChainRules<T> {
     final PairWalk.Pair<T> parent,
     final T s,
     final T t,
-    final Declared other,
+    final List<Declared> other,
     final Set<String> claimed
   ) {
     final var targetOwner = props.rawType(parent.target());
@@ -533,47 +535,396 @@ public final class ChainRules<T> {
         continue;
       }
       final var targetAccessor = ChainWording.accessor(read.name(), props.isRecordType(targetOwner), false);
-      // A mapper of another class is named with its class, as the chain's class reaches it.
-      final var named =
-        other.field() == null || other.label().startsWith(field.substring(0, field.indexOf('.') + 1))
-          ? other.field()
-          : other.label();
       final var sourceAccessor = ChainWording.accessor(read.name(), props.isRecordType(sourceOwner), false);
-      return ChainWording.otherMapper(
+      final Function<String, String> word = mapper ->
+        many
+          ? "each(" + props.simpleName(targetOwner) + "::" + targetAccessor + ", " + mapper + ")"
+          : "set(" +
+            props.simpleName(targetOwner) +
+            "::" +
+            targetAccessor +
+            ").from(" +
+            props.simpleName(sourceOwner) +
+            "::" +
+            sourceAccessor +
+            ", " +
+            mapper +
+            ")";
+      return otherMappers(
         field,
         props.simpleName(sourceOwner),
         props.simpleName(targetOwner),
         read.name(),
         props.simpleName(s),
         props.simpleName(t),
-        other.label(),
-        other.field() == null
-          ? null
-          : many
-            ? "each(" + props.simpleName(targetOwner) + "::" + targetAccessor + ", " + named + ")"
-            : "set(" +
-              props.simpleName(targetOwner) +
-              "::" +
-              targetAccessor +
-              ").from(" +
-              props.simpleName(sourceOwner) +
-              "::" +
-              sourceAccessor +
-              ", " +
-              named +
-              ")"
+        other,
+        word
       );
     }
-    return ChainWording.otherMapper(
+    return otherMappers(
       field,
       props.simpleName(sourceOwner),
       props.simpleName(targetOwner),
       "?",
       props.simpleName(s),
       props.simpleName(t),
-      other.label(),
+      other,
       null
     );
+  }
+
+  /**
+   * The refusal of the property {@code property} of {@code sourceOwner}, mapping {@code from} to
+   * {@code to} by name, a pair the mappers {@code others} map too, with {@code word} writing the
+   * word that names a mapper, or null where none can be named: the word naming each mapper a field
+   * holds, and a mapper of the pair declared beside this one that maps it by name.
+   */
+  private String otherMappers(
+    final String field,
+    final String sourceOwner,
+    final String targetOwner,
+    final String property,
+    final String from,
+    final String to,
+    final List<Declared> others,
+    final Function<String, String> word
+  ) {
+    // A mapper of another class is named with its class, as the chain's class reaches it.
+    final var ownClass = field.substring(0, field.indexOf('.') + 1);
+    final var labels = new ArrayList<String>();
+    final var words = new ArrayList<String>();
+    final var taken = new HashSet<String>();
+    for (final var other : others) {
+      labels.add(other.label());
+      if (other.field() == null || word == null) continue;
+      final var named = other.label().startsWith(ownClass) ? other.field() : other.label();
+      if (other.label().startsWith(ownClass)) taken.add(other.field());
+      words.add(word.apply(named));
+    }
+    String byName = null;
+    if (word != null && !words.isEmpty()) {
+      final var plain = ChainWording.mapperFieldFor(to);
+      var name = plain;
+      for (var i = 2; taken.contains(name) || this.taken.test(name); i++) name = plain + "_BY_NAME" + (i == 2 ? "" : i);
+      byName =
+        "Mapper<" +
+        from +
+        ", " +
+        to +
+        "> " +
+        name +
+        " = map(" +
+        from +
+        ".class).to(" +
+        to +
+        ".class)\n  and name it in " +
+        word.apply(name);
+    }
+    return ChainWording.otherMapper(field, sourceOwner, targetOwner, property, from, to, labels, words, byName);
+  }
+
+  /** What a {@code from}'s value does on its way into the target property. */
+  public sealed interface FromValue permits Fits, Converts, Refused {}
+
+  /** The value fits the property as it is. */
+  public record Fits() implements FromValue {}
+
+  /** The value converts as a property of the same name would, by a built-in conversion. */
+  public record Converts() implements FromValue {}
+
+  /**
+   * The value converts by no rule a property of the same name takes; the refusal says what to
+   * write.
+   */
+  public record Refused(String refusal) implements FromValue {}
+
+  /**
+   * What the value a {@code from} gives, of type {@code gives}, does on its way into target
+   * property {@code property}, of type {@code holds}, as a property of the same name would. Both
+   * are full types, type arguments included. The value fits where Java assigns it, boxed or not,
+   * and a generic class used raw fits no parameterized property, since nothing says what it holds.
+   * It converts where the conversion a property of the same name takes reaches every part of it:
+   * text against a number, an enum or a boolean, a widening number, two enums by constant name, a
+   * collection against another, element by element. Anything else is refused, saying what to write,
+   * and so is a value whose type the last step's reference does not fix ({@code gives} null),
+   * unless the property takes any object. {@code word} is the word as written, as {@code
+   * set(Address::country).from(CustomerRow::countryCode)}, {@code steps} how many steps it has, and
+   * {@code source} the class the chain maps.
+   */
+  public FromValue fromValue(
+    final String field,
+    final String word,
+    final T source,
+    final int steps,
+    final T gives,
+    final T holds,
+    final String property
+  ) {
+    final var held = props.boxed(holds);
+    if (gives == null) {
+      if (anyObject(held)) return new Fits();
+      return new Refused(
+        ChainWording.fromUnknown(field, word, property, shown(held), unknown(word, source, steps, held, property))
+      );
+    }
+    final var given = props.boxed(gives);
+    if (props.isAssignable(given, held) && !rawIntoParameterized(given, held)) return new Fits();
+    if (plain(gives) && plain(holds) && convertsByName(gives, holds, property)) return new Converts();
+    return new Refused(
+      ChainWording.fromUnconverted(
+        field,
+        word,
+        shown(given),
+        property,
+        shown(held),
+        proposal(word, source, steps, given, held, property)
+      )
+    );
+  }
+
+  /** Whether {@code type} is {@code Object}, which takes any value. */
+  private boolean anyObject(final T type) {
+    return props.typeName(props.rawType(type)).equals("java.lang.Object");
+  }
+
+  /** Whether {@code given} is a generic class used raw and {@code held} names type arguments. */
+  private boolean rawIntoParameterized(final T given, final T held) {
+    return (
+      props.typeArguments(given).isEmpty() &&
+      !props.typeParameters(props.rawType(given)).isEmpty() &&
+      !props.typeArguments(held).isEmpty()
+    );
+  }
+
+  /**
+   * Whether {@code type} is made of classes alone, with no type variable and no wildcard in it, so
+   * the generated code can name it and the runtime path holds it as it is.
+   */
+  private boolean plain(final T type) {
+    if (props.isTypeVariable(type) || props.isWildcard(type)) return false;
+    if (props.isArrayType(type)) return (
+      props.typeArguments(props.componentType(type)).isEmpty() && plain(props.componentType(type))
+    );
+    for (final var argument : props.typeArguments(type)) if (!plain(argument)) return false;
+    return true;
+  }
+
+  /**
+   * Whether a property of {@code gives} converts into a property of the same name, {@code
+   * property}, of {@code holds}, by the conversions decided for the pair, every element included. A
+   * pair of records or beans, or of sealed interfaces, is converted by a mapper, which a {@code
+   * from} names. A value into an {@code Optional} or out of one is not converted: where the steps
+   * of a {@code from} give null, the word gives null, which is no empty {@code Optional}, and an
+   * empty one has no value to write into a primitive.
+   */
+  private boolean convertsByName(final T gives, final T holds, final String property) {
+    return switch (rules.decidePair(gives, holds, property, true)) {
+      case PairDecision.Identity<T> __ -> true;
+      case PairDecision.PrimitiveWrapper<T> __ -> true;
+      case PairDecision.BuiltIn<T> __ -> true;
+      case PairDecision.EnumByName<T> __ -> true;
+      case PairDecision.CollectionCopy<T> __ -> true;
+      case PairDecision.MapCopy<T> __ -> true;
+      case PairDecision.OptionalToNullable<T> __ -> false;
+      case PairDecision.NullableToOptional<T> __ -> false;
+      case PairDecision.LiftContainer<T> d -> (d.src().keyType() == null ||
+        (d.tgt().keyType() != null && props.sameType(d.src().keyType(), d.tgt().keyType()))) &&
+      convertsByName(d.src().elementType(), d.tgt().elementType(), property + "[*]");
+      case PairDecision.RecursePair<T> __ -> false;
+      case PairDecision.DispatchCases<T> __ -> false;
+      case PairDecision.Incompatible<T> __ -> false;
+    };
+  }
+
+  /** The longest {@code from} a chain writes, in steps. */
+  private static final int MOST_STEPS = 5;
+
+  /**
+   * The {@code from} a refusal proposes for a value of {@code given} into property {@code
+   * property}, a {@code held}: the step the JDK has for the pair, which converts exactly or fails;
+   * for numbers no such step converts exactly, a method the developer writes, since a narrowing
+   * step can lose the value; a mapper of the pair where the property is a class a mapper builds;
+   * else a method the developer writes. A proposal that cannot be written, past the longest {@code
+   * from} or a mapper after more than one step, gives way to a method taking the whole source.
+   */
+  private String proposal(
+    final String word,
+    final T source,
+    final int steps,
+    final T given,
+    final T held,
+    final String property
+  ) {
+    final var open = word.substring(0, word.length() - 1);
+    final var givenName = shown(given);
+    final var heldName = shown(held);
+    final var exact = exactStep(props.typeName(props.rawType(given)), props.typeName(props.rawType(held)));
+    if (exact != null && steps < MOST_STEPS) {
+      final var verb = exact.endsWith("::toString")
+        ? "writing it as text"
+        : props.typeName(props.rawType(given)).equals("java.lang.String")
+          ? "parsing it"
+          : "narrowing it, which fails on a value that does not fit";
+      return "Add a step " + verb + ": " + open + ", " + exact + ")";
+    }
+    if (exact != null) return wholeSource(word, source, held, property);
+    final var method = "Conversions::to" + methodPart(held);
+    if (
+      NUMBERS.contains(props.typeName(props.rawType(given))) && NUMBERS.contains(props.typeName(props.rawType(held)))
+    ) {
+      final var lost =
+        capitalised(ApplyWording.article(heldName)) +
+        " holds only some of the values of " +
+        ApplyWording.article(givenName) +
+        ", and the JDK has no step that narrows it exactly, so a value can be lost: write the method that narrows" +
+        " it as you need";
+      return steps < MOST_STEPS
+        ? lost + ", and add it as a step: " + open + ", " + method + ")"
+        : lost + ".\n  " + wholeSource(word, source, held, property);
+    }
+    if (buildable(held)) {
+      return steps == 1
+        ? "Convert it through a mapper of " + givenName + " to " + heldName + ": " + open + ", MAPPER)"
+        : "Declare a mapper of " +
+          props.simpleName(source) +
+          " to " +
+          heldName +
+          " that makes it, and name it: " +
+          word.substring(0, word.indexOf(").from(") + ").from(".length()) +
+          "MAPPER)";
+    }
+    return steps < MOST_STEPS
+      ? "Write a static method that takes " +
+        ApplyWording.article(shown(given)) +
+        " and gives " +
+        ApplyWording.article(shown(held)) +
+        ", and add it as a step: " +
+        open +
+        ", " +
+        method +
+        ")"
+      : wholeSource(word, source, held, property);
+  }
+
+  /**
+   * What a refusal of a step whose type is not known proposes: where the step is a mapper's {@code
+   * map}, the mapper itself, which a chain names in {@code from(MAPPER)} or after one step in
+   * {@code from(step, MAPPER)}, and which checks what it makes; else a method taking the source.
+   */
+  private String unknown(final String word, final T source, final int steps, final T held, final String property) {
+    final var mapped = "Mapper::map)";
+    if (word.endsWith("(" + mapped) && steps == 1) return (
+      "Name the mapper itself in place of its map: " + word.substring(0, word.length() - mapped.length()) + "MAPPER)"
+    );
+    if (word.endsWith(", " + mapped) && steps == 2) return (
+      "Name the mapper itself in place of its map: " + word.substring(0, word.length() - mapped.length()) + "MAPPER)"
+    );
+    return wholeSource(word, source, held, property);
+  }
+
+  /**
+   * The word filling property {@code property} from a static method taking the whole source, which
+   * reads what it needs and gives a {@code held}.
+   */
+  private String wholeSource(final String word, final T source, final T held, final String property) {
+    final var target = word.substring(0, word.indexOf(").from(") + ").from(".length());
+    return (
+      "Write a static method that takes " +
+      ApplyWording.article(props.simpleName(source)) +
+      " and gives the " +
+      shown(held) +
+      ", and fill the property with it: " +
+      target +
+      "Conversions::" +
+      property +
+      ")"
+    );
+  }
+
+  /**
+   * How a proposed method's name names {@code type}: its class's simple name, {@code StringArray}
+   * for an array of strings.
+   */
+  private String methodPart(final T type) {
+    return props.isArrayType(type)
+      ? methodPart(props.componentType(type)) + "Array"
+      : capitalised(props.simpleName(props.rawType(type)));
+  }
+
+  /** {@code text} with its first letter upper case. */
+  private static String capitalised(final String text) {
+    return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+  }
+
+  /** The number classes, whose narrowing a step can lose a value in. */
+  private static final Set<String> NUMBERS = Set.of(
+    "java.lang.Byte",
+    "java.lang.Short",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Float",
+    "java.lang.Double",
+    "java.math.BigDecimal",
+    "java.math.BigInteger"
+  );
+
+  /**
+   * The classes of {@code java.time} whose static {@code parse} reads the text {@code toString}
+   * writes.
+   */
+  private static final Set<String> PARSED = Set.of(
+    "java.time.Duration",
+    "java.time.Instant",
+    "java.time.LocalDate",
+    "java.time.LocalDateTime",
+    "java.time.LocalTime",
+    "java.time.MonthDay",
+    "java.time.OffsetDateTime",
+    "java.time.OffsetTime",
+    "java.time.Period",
+    "java.time.Year",
+    "java.time.YearMonth",
+    "java.time.ZonedDateTime"
+  );
+
+  /**
+   * The method of the JDK that converts a {@code given} into a {@code held} exactly, failing where
+   * it cannot, as a step, or null.
+   */
+  private static String exactStep(final String given, final String held) {
+    final var heldSimple = held.substring(held.lastIndexOf('.') + 1);
+    final var givenSimple = given.substring(given.lastIndexOf('.') + 1);
+    if (given.equals("java.lang.String")) {
+      if (held.equals("java.util.UUID")) return "UUID::fromString";
+      if (held.equals("java.net.URI")) return "URI::create";
+      if (PARSED.contains(held)) return heldSimple + "::parse";
+      return null;
+    }
+    if (held.equals("java.lang.String")) return givenSimple + "::toString";
+    if (given.equals("java.lang.Long") && held.equals("java.lang.Integer")) return "Math::toIntExact";
+    if (
+      given.equals("java.math.BigDecimal") && held.equals("java.math.BigInteger")
+    ) return "BigDecimal::toBigIntegerExact";
+    if (given.equals("java.math.BigDecimal") || given.equals("java.math.BigInteger")) {
+      return switch (held) {
+        case "java.lang.Long" -> givenSimple + "::longValueExact";
+        case "java.lang.Integer" -> givenSimple + "::intValueExact";
+        case "java.lang.Short" -> givenSimple + "::shortValueExact";
+        case "java.lang.Byte" -> givenSimple + "::byteValueExact";
+        default -> null;
+      };
+    }
+    return null;
+  }
+
+  /**
+   * Whether a mapper builds {@code type}: a record or a class of properties, outside the JDK, whose
+   * own classes a mapper does not build.
+   */
+  private boolean buildable(final T type) {
+    if (props.isArrayType(type) || props.isEnumType(type) || props.isInterfaceType(type)) return false;
+    if (props.packageName(props.rawType(type)).startsWith("java")) return false;
+    return props.isRecordType(type) || !props.properties(type).isEmpty();
   }
 
   /**
@@ -644,6 +995,7 @@ public final class ChainRules<T> {
 
   /** {@code type} as a message shows it, by simple names, as {@code List<CartItem>}. */
   private String shown(final T type) {
+    if (props.isArrayType(type)) return shown(props.componentType(type)) + "[]";
     final var arguments = props.typeArguments(type);
     if (arguments.isEmpty()) return props.simpleName(props.rawType(type));
     final var shown = new ArrayList<String>(arguments.size());
