@@ -9,6 +9,7 @@ import io.github.eschizoid.telescope.mapping.ComputeFromSource;
 import io.github.eschizoid.telescope.mapping.Conditional;
 import io.github.eschizoid.telescope.mapping.Constant;
 import io.github.eschizoid.telescope.mapping.Drop;
+import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.ForwardOnlyTransformTo;
 import io.github.eschizoid.telescope.mapping.FromTelescopeTo;
 import io.github.eschizoid.telescope.mapping.Keep;
@@ -270,6 +271,7 @@ final class TelescopeFixups {
         case TypedTransformTo<?, ?, ?, ?> __ -> throw structuralInFixups(__);
         case ForwardOnlyTransformTo<?, ?, ?, ?> __ -> throw structuralInFixups(__);
         case Via<?, ?> __ -> throw structuralInFixups(__);
+        case Each<?, ?> __ -> throw structuralInFixups(__);
         case ViaMethods<?, ?> __ -> throw structuralInFixups(__);
         case ViaClass<?, ?> __ -> throw structuralInFixups(__);
         case Drop<?, ?, ?> __ -> throw structuralInFixups(__);
@@ -337,6 +339,7 @@ final class TelescopeFixups {
         case TypedTransformTo<?, ?, ?, ?> __ -> throw structuralInFixups(__);
         case ForwardOnlyTransformTo<?, ?, ?, ?> __ -> throw structuralInFixups(__);
         case Via<?, ?> __ -> throw structuralInFixups(__);
+        case Each<?, ?> __ -> throw structuralInFixups(__);
         case ViaMethods<?, ?> __ -> throw structuralInFixups(__);
         case ViaClass<?, ?> __ -> throw structuralInFixups(__);
         case Drop<?, ?, ?> __ -> throw structuralInFixups(__);
@@ -389,6 +392,7 @@ final class TelescopeFixups {
         case TypedTransformTo<?, ?, ?, ?> __ -> throw structuralInFixups(__);
         case ForwardOnlyTransformTo<?, ?, ?, ?> __ -> throw structuralInFixups(__);
         case Via<?, ?> __ -> throw structuralInFixups(__);
+        case Each<?, ?> __ -> throw structuralInFixups(__);
         case ViaMethods<?, ?> __ -> throw structuralInFixups(__);
         case ViaClass<?, ?> __ -> throw structuralInFixups(__);
         case Drop<?, ?, ?> __ -> throw structuralInFixups(__);

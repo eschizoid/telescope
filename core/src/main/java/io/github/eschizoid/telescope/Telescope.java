@@ -2209,6 +2209,20 @@ public sealed class Telescope<
   }
 
   /**
+   * Starts a mapper declared as a chain, reading {@code source}: {@code
+   * map(Order.class).to(Receipt.class)} maps an {@code Order} into a {@code Receipt}, filling each
+   * property of one name from the source's, and {@code set} and {@code each} say where the others
+   * come from. See {@link MapChain}.
+   *
+   * @param source the class the mapper reads
+   * @param <A> what it reads
+   * @return the source, waiting for {@code to}
+   */
+  public static <A> MapChain.From<A> map(final Class<A> source) {
+    return new MapChain.From<>(source, initialisingCaller());
+  }
+
+  /**
    * A mapper whose direction is the edit's: {@code source} is what an edit sends, such as the body
    * of a PATCH, a create request or the changes a service works out, and {@code target} is what it
    * writes into, usually an entity. The rows are written in the direction the edit flows, so a

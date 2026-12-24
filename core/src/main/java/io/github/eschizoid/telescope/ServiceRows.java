@@ -9,6 +9,7 @@ import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Compute;
 import io.github.eschizoid.telescope.mapping.ComputeFromSource;
 import io.github.eschizoid.telescope.mapping.Conditional;
+import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.ForwardOnlyTransformTo;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
@@ -58,6 +59,7 @@ final class ServiceRows {
       final var served = row instanceof Conditional<?, ?> c ? servedOf(c.inner()) : servedOf(row);
       if (served != null) own.add(need(served));
       if (row instanceof Via<?, ?> via) nested.add(via.edits() ? via.editMapper() : via.nested());
+      if (row instanceof Each<?, ?> each) nested.add(each.mapper());
     }
     return ServiceNeeds.joined(own, nested);
   }
@@ -97,6 +99,9 @@ final class ServiceRows {
     for (final var step : steps) {
       if (!(step instanceof Mapping<?, ?> row)) continue;
       if (servedOf(row) != null) return true;
+      if (
+        row instanceof Each<?, ?> each && !ServiceNeeds.joined(List.of(), List.of(each.mapper())).isEmpty()
+      ) return true;
       if (
         row instanceof Via<?, ?> via &&
         !ServiceNeeds.joined(List.of(), List.of(via.edits() ? via.editMapper() : via.nested())).isEmpty()
@@ -158,6 +163,12 @@ final class ServiceRows {
         via.tgt(),
         (EditMapper<?, ?>) ServiceNeeds.bindFrom(via.editMapper(), ServiceNeeds.of(via.editMapper()), services)
       );
+      case Each each -> new Each(
+        each.source(),
+        each.sourceProperty(),
+        each.tgt(),
+        (ForwardMapper<?, ?>) ServiceNeeds.bindFrom(each.mapper(), ServiceNeeds.of(each.mapper()), services)
+      );
       case Via via -> new Via(
         via.src(),
         via.tgt(),
@@ -181,7 +192,9 @@ final class ServiceRows {
     for (final var field : owner.getDeclaredFields()) {
       if (!Modifier.isStatic(field.getModifiers())) continue;
       final var kind = field.getType();
-      if (kind != Mapper.class && kind != ForwardMapper.class && kind != EditMapper.class) continue;
+      if (kind != Mapper.class && kind != ForwardMapper.class && kind != MapChain.class && kind != EditMapper.class) {
+        continue;
+      }
       try {
         field.trySetAccessible();
         if (field.get(null) == mapper) return owner.getSimpleName() + "." + field.getName();

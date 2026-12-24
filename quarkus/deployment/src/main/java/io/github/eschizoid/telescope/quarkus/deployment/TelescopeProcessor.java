@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.deployment;
 
+import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
@@ -84,6 +85,7 @@ class TelescopeProcessor {
   private static final Set<DotName> MAPPER_TYPES = Set.of(
     MAPPER,
     DotName.createSimple(ForwardMapper.class),
+    DotName.createSimple(MapChain.class),
     DotName.createSimple(EditMapper.class)
   );
   // Named rather than loaded, because the class links against Hibernate Validator, which an

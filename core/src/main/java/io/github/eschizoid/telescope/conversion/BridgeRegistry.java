@@ -197,7 +197,21 @@ public final class BridgeRegistry {
     final Class<?> source,
     final Class<?> target
   ) {
+    return declaredBy(declaring, source, target, false);
+  }
+
+  /**
+   * As {@link #declaredBy(Class, Class, Class)}, among the bridges generated from chains where
+   * {@code chain}, and among the others where not: the two never stand in for each other.
+   */
+  public static Optional<BridgeProvider> declaredBy(
+    final Class<?> declaring,
+    final Class<?> source,
+    final Class<?> target,
+    final boolean chain
+  ) {
     for (final var provider : DECLARED.get(declaring)) {
+      if (provider.chain() != chain) continue;
       if (provider.sourceType() == source && provider.targetType() == target) return Optional.of(provider);
     }
     return Optional.empty();
@@ -361,6 +375,8 @@ public final class BridgeRegistry {
   ) {
     BridgeProvider match = null;
     for (final var provider : providers) {
+      // A chain's bridge is its chain's alone, never the bridge of its pair.
+      if (provider.chain()) continue;
       if (provider.sourceType() != source || provider.targetType() != target) continue;
       if (match != null) throw new IllegalStateException(
         "Ambiguous @Bridge providers for (" +

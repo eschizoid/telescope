@@ -1,0 +1,741 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Function;
+import javax.tools.Diagnostic;
+import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+/**
+ * The processor on a field initialised by a {@code map(...).to(...)} chain, with no annotation:
+ * what it generates, and each mistake it refuses at compile time in the words the runtime path
+ * uses.
+ */
+class MapChainProcessorTest {
+
+  static final List<JavaFileObject> SHOP = List.of(
+    ProcessorHarness.source("shop.Customer", "package shop; public record Customer(String name, String email) {}"),
+    ProcessorHarness.source("shop.CartItem", "package shop; public record CartItem(String sku, int quantity) {}"),
+    ProcessorHarness.source("shop.Delivery", "package shop; public enum Delivery { STANDARD, EXPRESS }"),
+    ProcessorHarness.source("shop.Payment", "package shop; public sealed interface Payment permits Card, PayPal {}"),
+    ProcessorHarness.source(
+      "shop.Card",
+      "package shop; public record Card(String last4, String token) implements Payment {}"
+    ),
+    ProcessorHarness.source("shop.PayPal", "package shop; public record PayPal(String email) implements Payment {}"),
+    ProcessorHarness.source(
+      "shop.PaymentShown",
+      "package shop; public sealed interface PaymentShown permits CardShown, PayPalShown {}"
+    ),
+    ProcessorHarness.source(
+      "shop.CardShown",
+      "package shop; public record CardShown(String last4) implements PaymentShown {}"
+    ),
+    ProcessorHarness.source(
+      "shop.PayPalShown",
+      "package shop; public record PayPalShown(String email) implements PaymentShown {}"
+    ),
+    ProcessorHarness.source(
+      "shop.Checkout",
+      """
+      package shop;
+      import java.util.List;
+      public record Checkout(String number, Customer customer, List<CartItem> items, Payment payment, Delivery delivery) {}
+      """
+    ),
+    ProcessorHarness.source(
+      "shop.Item",
+      """
+      package shop;
+      import java.math.BigDecimal;
+      public class Item {
+        private String sku;
+        private int quantity;
+        private BigDecimal price;
+        public String getSku() { return sku; }
+        public void setSku(final String sku) { this.sku = sku; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(final int quantity) { this.quantity = quantity; }
+        public BigDecimal getPrice() { return price; }
+        public void setPrice(final BigDecimal price) { this.price = price; }
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "shop.Order",
+      """
+      package shop;
+      import java.math.BigDecimal;
+      import java.time.Instant;
+      import java.util.List;
+      public class Order {
+        private String number;
+        private Customer customer;
+        private List<Item> items;
+        private Payment payment;
+        private Delivery delivery;
+        private BigDecimal margin;
+        private Instant placedAt;
+        public String getNumber() { return number; }
+        public void setNumber(final String number) { this.number = number; }
+        public Customer getCustomer() { return customer; }
+        public void setCustomer(final Customer customer) { this.customer = customer; }
+        public List<Item> getItems() { return items; }
+        public void setItems(final List<Item> items) { this.items = items; }
+        public Payment getPayment() { return payment; }
+        public void setPayment(final Payment payment) { this.payment = payment; }
+        public Delivery getDelivery() { return delivery; }
+        public void setDelivery(final Delivery delivery) { this.delivery = delivery; }
+        public BigDecimal getMargin() { return margin; }
+        public void setMargin(final BigDecimal margin) { this.margin = margin; }
+        public Instant getPlacedAt() { return placedAt; }
+        public void setPlacedAt(final Instant placedAt) { this.placedAt = placedAt; }
+        public BigDecimal total() { return BigDecimal.TEN; }
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "shop.Receipt",
+      """
+      package shop;
+      import java.math.BigDecimal;
+      public record Receipt(String number, String customerName, BigDecimal total, PaymentShown payment) {}
+      """
+    ),
+    ProcessorHarness.source("shop.PickLine", "package shop; public record PickLine(String sku, int quantity) {}"),
+    ProcessorHarness.source(
+      "shop.PickList",
+      """
+      package shop;
+      import java.util.List;
+      public record PickList(String number, String delivery, List<PickLine> items) {}
+      """
+    ),
+    ProcessorHarness.source(
+      "shop.Catalog",
+      """
+      package shop;
+      import java.math.BigDecimal;
+      public class Catalog {
+        public BigDecimal price(final CartItem item) { return BigDecimal.ONE; }
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "shop.Pricing",
+      """
+      package shop;
+      import java.math.BigDecimal;
+      public class Pricing {
+        public BigDecimal margin(final Checkout checkout) { return BigDecimal.ONE; }
+      }
+      """
+    )
+  );
+
+  static final String MAPPERS = """
+    package shop;
+
+    import static io.github.eschizoid.telescope.Telescope.map;
+
+    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import java.time.Clock;
+
+    public interface OrderMappers {
+
+      ForwardMapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
+          .set(Item::getPrice).using(Catalog::price);
+
+      ForwardMapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
+          .each(Order::getItems, ITEM)
+          .set(Order::getMargin).using(Pricing::margin)
+          .set(Order::getPlacedAt).using(Clock::instant);
+
+      ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+          .set(Receipt::customerName).from(Order::getCustomer, Customer::name)
+          .set(Receipt::total).from(Order::total);
+
+      ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+    }
+    """;
+
+  static ProcessorHarness.Compilation compile(final String mappers, final JavaFileObject... extra) {
+    final var sources = new ArrayList<>(SHOP);
+    sources.add(ProcessorHarness.source("shop.OrderMappers", mappers));
+    sources.addAll(List.of(extra));
+    return ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      sources.toArray(JavaFileObject[]::new)
+    );
+  }
+
+  private static List<String> errors(final ProcessorHarness.Compilation compilation) {
+    final var errors = new ArrayList<String>();
+    for (final var diagnostic : compilation.diagnostics()) {
+      if (diagnostic.getKind() == Diagnostic.Kind.ERROR) errors.add(diagnostic.getMessage(Locale.ROOT));
+    }
+    return errors;
+  }
+
+  @Test
+  @DisplayName("the shop's chains compile into a bridge each, with no annotation")
+  void shopCompiles() {
+    final var compiled = compile(MAPPERS);
+    assertTrue(compiled.success(), () -> compiled.errorMessages());
+    for (final var bridge : List.of(
+      "shop.CartItemToItemChain",
+      "shop.CheckoutToOrderChain",
+      "shop.OrderToReceiptChain",
+      "shop.OrderToPickListChain"
+    )) {
+      assertTrue(compiled.generated().containsKey(bridge), () -> bridge + " in " + compiled.generated().keySet());
+    }
+  }
+
+  @Test
+  @DisplayName("the generated mapper of a chain reads each property once and calls what the chain names")
+  void generatedSourceReadsLikeCode() {
+    final var compiled = compile(MAPPERS);
+    assertTrue(compiled.success(), compiled::errorMessages);
+    final var receipt = compiled.generated().get("shop.OrderToReceiptChain");
+    final var forward = receipt.substring(
+      receipt.indexOf("public static shop.Receipt forward"),
+      receipt.indexOf("\n  }\n", receipt.indexOf("public static shop.Receipt forward")) + 4
+    );
+    assertEquals(
+      List.of(
+        "public static shop.Receipt forward(final shop.Order s) {",
+        "if (s == null) return null;",
+        "final java.lang.String __fs_number = s.getNumber();",
+        "final shop.Customer __fs_customer = s.getCustomer();",
+        "final java.lang.String __fs_customer__name = __fs_customer == null ? null : __fs_customer.name();",
+        "final shop.Payment __fs_payment = s.getPayment();",
+        "final java.math.BigDecimal __cv_total = s.total();",
+        "final shop.PaymentShown __cv_payment = PaymentToPaymentShownChain.forward(__fs_payment);",
+        "return new shop.Receipt(__fs_number, __fs_customer__name, __cv_total, __cv_payment);",
+        "}"
+      ),
+      forward
+        .lines()
+        .map(String::strip)
+        .filter(line -> !line.isEmpty())
+        .toList()
+    );
+    assertTrue(receipt.contains("Generated by telescope-codegen for the chain OrderMappers.RECEIPT."), receipt);
+    assertFalse(receipt.contains(" patch("), receipt);
+    assertFalse(receipt.contains("public static shop.Order backward"), receipt);
+    assertTrue(receipt.contains("converts forward only"), receipt);
+  }
+
+  @Test
+  @DisplayName("a set with neither from nor using is no mapper, so the field does not compile")
+  void setAloneDoesNotCompile() {
+    final var compiled = compile(
+      """
+      package shop;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public interface OrderMappers {
+        ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class).set(Receipt::total);
+      }
+      """
+    );
+    assertFalse(compiled.success());
+    assertTrue(compiled.hasError("incompatible types"), compiled::errorMessages);
+  }
+
+  @Test
+  @DisplayName("a field declared as a mapper whose chain the processor cannot read is warned on, naming why")
+  void unreadableChainIsWarnedOn() {
+    final var compiled = compile(
+      """
+      package shop;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public interface OrderMappers {
+        ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class).beforeForward(o -> {});
+      }
+      """
+    );
+    final var warnings = new ArrayList<String>();
+    for (final var diagnostic : compiled.diagnostics()) {
+      if (diagnostic.getKind() == Diagnostic.Kind.WARNING) warnings.add(diagnostic.getMessage(Locale.ROOT));
+    }
+    assertTrue(
+      warnings.contains(
+        "OrderMappers.PICK_LIST: the processor cannot read this chain, since beforeForward(...) is not a word of a" +
+          " chain, which takes set, from, using and each, so no mapper is generated for it and it runs on the" +
+          " runtime path"
+      ),
+      () -> String.join("\n", warnings)
+    );
+    assertFalse(compiled.generated().containsKey("shop.OrderToPickListChain"));
+  }
+
+  @Test
+  @DisplayName("a lambda given to from is refused, showing the method references its body amounts to")
+  void lambdaShowsTheSteps() {
+    final var compiled = compile(
+      """
+      package shop;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      public interface OrderMappers {
+        ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+            .set(Receipt::customerName).from(o -> o.getCustomer().name())
+            .set(Receipt::total).from(Order::total);
+      }
+      """
+    );
+    assertEquals(
+      List.of(
+        "OrderMappers.RECEIPT: from for Receipt::customerName is given a lambda, which the generated mapper cannot" +
+          " call and a native image cannot read\n  Write each step as a method reference:" +
+          " set(Receipt::customerName).from(Order::getCustomer, Customer::name)"
+      ),
+      errors(compiled)
+        .stream()
+        .map(e -> e.replace("\n    ", "\n  "))
+        .toList()
+    );
+  }
+
+  /** A source with one value and a list of a pair another chain maps. */
+  private static final List<JavaFileObject> NESTED = List.of(
+    ProcessorHarness.source(
+      "shop.Src",
+      "package shop; public record Src(String name, Inner single, java.util.List<Inner> many) {}"
+    ),
+    ProcessorHarness.source(
+      "shop.Inner",
+      "package shop; public record Inner(String a) { public String shout() { return a.toUpperCase(); } }"
+    ),
+    ProcessorHarness.source("shop.InnerDto", "package shop; public record InnerDto(String a) {}"),
+    ProcessorHarness.source(
+      "shop.T",
+      "package shop; public record T(String name, InnerDto single, java.util.List<InnerDto> many) {}"
+    )
+  );
+
+  private static ProcessorHarness.Compilation compileNested(final String body) {
+    final var sources = new ArrayList<>(NESTED);
+    sources.add(
+      ProcessorHarness.source(
+        "shop.M",
+        """
+          package shop;
+          import static io.github.eschizoid.telescope.Telescope.map;
+          import io.github.eschizoid.telescope.conversion.ForwardMapper;
+          public interface M {
+            ForwardMapper<Inner, InnerDto> INNER = map(Inner.class).to(InnerDto.class).set(InnerDto::a).from(Inner::shout);
+          """ +
+          body +
+          "}\n"
+      )
+    );
+    return ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      sources.toArray(JavaFileObject[]::new)
+    );
+  }
+
+  @Test
+  @DisplayName("a chain reaching by name a pair another chain maps is refused, showing the word that names it")
+  void otherMapperIsRefused() {
+    final var compiled = compileNested("  ForwardMapper<Src, T> PLAIN = map(Src.class).to(T.class);\n");
+    assertEquals(
+      List.of(
+        "M.PLAIN: Src.single maps Inner to InnerDto by name, and M.INNER maps that pair too, which this chain does not" +
+          " name\n  Write set(T::single).from(Src::single, INNER) to convert it through M.INNER"
+      ),
+      errors(compiled)
+        .stream()
+        .map(e -> e.replace("\n    ", "\n  "))
+        .toList()
+    );
+    final var collection = compileNested(
+      "  ForwardMapper<Src, T> PLAIN = map(Src.class).to(T.class).set(T::single).from(Src::single, INNER);\n"
+    );
+    assertEquals(
+      List.of(
+        "M.PLAIN: Src.many maps Inner to InnerDto by name, and M.INNER maps that pair too, which this chain does not" +
+          " name\n  Write each(T::many, INNER) to convert it through M.INNER"
+      ),
+      errors(collection)
+        .stream()
+        .map(e -> e.replace("\n    ", "\n  "))
+        .toList()
+    );
+    final var named = compileNested(
+      "  ForwardMapper<Src, T> PLAIN = map(Src.class).to(T.class).set(T::single).from(Src::single, INNER)" +
+        ".each(T::many, INNER);\n"
+    );
+    assertTrue(named.success(), named::errorMessages);
+  }
+
+  @Test
+  @DisplayName(
+    "every pair another mapper maps is refused in one compile, the mapper named with its class where it lives elsewhere"
+  )
+  void everyUnnamedPairIsRefused() {
+    final var sources = new ArrayList<>(NESTED);
+    sources.add(ProcessorHarness.source("shop.Other", "package shop; public record Other(String b) {}"));
+    sources.add(ProcessorHarness.source("shop.OtherDto", "package shop; public record OtherDto(String b) {}"));
+    sources.add(ProcessorHarness.source("shop.Pair", "package shop; public record Pair(Inner inner, Other other) {}"));
+    sources.add(
+      ProcessorHarness.source("shop.PairDto", "package shop; public record PairDto(InnerDto inner, OtherDto other) {}")
+    );
+    sources.add(
+      ProcessorHarness.source(
+        "shop.LibMappers",
+        """
+        package shop;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        public interface LibMappers {
+          ForwardMapper<Inner, InnerDto> INNER = map(Inner.class).to(InnerDto.class);
+          ForwardMapper<Other, OtherDto> OTHER = map(Other.class).to(OtherDto.class);
+        }
+        """
+      )
+    );
+    sources.add(
+      ProcessorHarness.source(
+        "shop.M",
+        """
+        package shop;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        public interface M {
+          ForwardMapper<Pair, PairDto> PAIR = map(Pair.class).to(PairDto.class);
+        }
+        """
+      )
+    );
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      sources.toArray(JavaFileObject[]::new)
+    );
+    assertEquals(
+      List.of(
+        "M.PAIR: Pair.inner maps Inner to InnerDto by name, and LibMappers.INNER maps that pair too, which this chain" +
+          " does not name\n  Write set(PairDto::inner).from(Pair::inner, LibMappers.INNER) to convert it through" +
+          " LibMappers.INNER",
+        "M.PAIR: Pair.other maps Other to OtherDto by name, and LibMappers.OTHER maps that pair too, which this chain" +
+          " does not name\n  Write set(PairDto::other).from(Pair::other, LibMappers.OTHER) to convert it through" +
+          " LibMappers.OTHER"
+      ),
+      errors(compiled)
+        .stream()
+        .map(e -> e.replace("\n    ", "\n  "))
+        .toList()
+    );
+  }
+
+  @Test
+  @DisplayName("a chain over a recursive type converts its own pair below it through itself, and is not refused")
+  void recursivePairIsTheChainsOwn() {
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      ProcessorHarness.source(
+        "shop.Node",
+        "package shop; public record Node(String name, java.util.List<Node> kids, Node parent) {}"
+      ),
+      ProcessorHarness.source(
+        "shop.NodeDto",
+        "package shop; public record NodeDto(String name, java.util.List<NodeDto> kids, NodeDto parent) {}"
+      ),
+      ProcessorHarness.source(
+        "shop.M",
+        """
+        package shop;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        public interface M {
+          ForwardMapper<Node, NodeDto> NODE = map(Node.class).to(NodeDto.class);
+        }
+        """
+      )
+    );
+    assertTrue(compiled.success(), compiled::errorMessages);
+    assertTrue(compiled.generated().containsKey("shop.NodeToNodeDtoChain"));
+  }
+
+  @Test
+  @DisplayName(
+    "a chain's sealed pairing leaves a @Bridge field reaching the same sealed pair as it is without the chain"
+  )
+  void sealedPairingStaysWithTheChain() {
+    final var model = List.of(
+      ProcessorHarness.source("shop.Pay", "package shop; public sealed interface Pay permits Card, Cash {}"),
+      ProcessorHarness.source("shop.Card", "package shop; public record Card(String number) implements Pay {}"),
+      ProcessorHarness.source("shop.Cash", "package shop; public record Cash(String currency) implements Pay {}"),
+      ProcessorHarness.source(
+        "shop.Shown",
+        "package shop; public sealed interface Shown permits CardShown, CashShown {}"
+      ),
+      ProcessorHarness.source(
+        "shop.CardShown",
+        "package shop; public record CardShown(String number) implements Shown {}"
+      ),
+      ProcessorHarness.source(
+        "shop.CashShown",
+        "package shop; public record CashShown(String currency) implements Shown {}"
+      ),
+      ProcessorHarness.source("shop.Order", "package shop; public record Order(String id, Pay pay) {}"),
+      ProcessorHarness.source("shop.Receipt", "package shop; public record Receipt(String id, Shown pay) {}"),
+      ProcessorHarness.source("shop.Wallet", "package shop; public record Wallet(Pay pay) {}"),
+      ProcessorHarness.source("shop.WalletView", "package shop; public record WalletView(Shown pay) {}")
+    );
+    final Function<String, List<String>> refusals = chain -> {
+      final var sources = new ArrayList<>(model);
+      sources.add(
+        ProcessorHarness.source(
+          "shop.M",
+          """
+            package shop;
+            import static io.github.eschizoid.telescope.Telescope.map;
+            import io.github.eschizoid.telescope.Telescope;
+            import io.github.eschizoid.telescope.annotations.Bridge;
+            import io.github.eschizoid.telescope.conversion.ForwardMapper;
+            public interface M {
+              @Bridge ForwardMapper<Wallet, WalletView> W = Telescope.mapperForward(Wallet.class, WalletView.class);
+            """ +
+            chain +
+            "}\n"
+        )
+      );
+      return errors(
+        ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources.toArray(JavaFileObject[]::new))
+      );
+    };
+    final var without = refusals.apply("");
+    assertFalse(without.isEmpty());
+    assertEquals(without, refusals.apply("  ForwardMapper<Order, Receipt> R = map(Order.class).to(Receipt.class);\n"));
+  }
+
+  @Test
+  @DisplayName("a class's own map method starts no chain, whatever its field")
+  void ownMapIsLeftAlone() {
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      ProcessorHarness.source("shop.A", "package shop; public record A(String name) {}"),
+      ProcessorHarness.source("shop.B", "package shop; public record B(String name) {}"),
+      ProcessorHarness.source(
+        "shop.Own",
+        """
+        package shop;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.Telescope;
+        public class Own {
+          public static final class From<X> {
+            @SuppressWarnings({ "unchecked", "rawtypes" })
+            public <Y> ForwardMapper<X, Y> to(Class<Y> y) { return Telescope.mapperForward((Class<X>) (Class) A.class, y); }
+          }
+          static <X> From<X> map(Class<X> x) { return new From<>(); }
+          public final ForwardMapper<A, B> inst = map(A.class).to(B.class);
+          public static ForwardMapper<A, B> nonFinal = map(A.class).to(B.class);
+        }
+        """
+      )
+    );
+    assertTrue(compiled.success(), compiled::errorMessages);
+    assertTrue(
+      compiled
+        .diagnostics()
+        .stream()
+        .noneMatch(d -> d.getKind() == Diagnostic.Kind.WARNING),
+      compiled::errorMessages
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "a chain in parentheses, cast, or held as a MapChain is read; one in a static block or an instance field is warned on"
+  )
+  void chainFormsAreReadOrWarned() {
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      ProcessorHarness.source("shop.A", "package shop; public record A(String name) {}"),
+      ProcessorHarness.source("shop.B1", "package shop; public record B1(String name) {}"),
+      ProcessorHarness.source("shop.B2", "package shop; public record B2(String name) {}"),
+      ProcessorHarness.source("shop.B3", "package shop; public record B3(String name) {}"),
+      ProcessorHarness.source("shop.B4", "package shop; public record B4(String name) {}"),
+      ProcessorHarness.source("shop.B5", "package shop; public record B5(String name) {}"),
+      ProcessorHarness.source(
+        "shop.Forms",
+        """
+        package shop;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.MapChain;
+        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        public class Forms {
+          public static final ForwardMapper<A, B1> PAREN = (map(A.class).to(B1.class));
+          public static final ForwardMapper<A, B2> CAST = (ForwardMapper<A, B2>) map(A.class).to(B2.class);
+          public static final MapChain<A, B3> TYPED = map(A.class).to(B3.class);
+          public static final ForwardMapper<A, B4> STATIC;
+          static { STATIC = map(A.class).to(B4.class); }
+          public final ForwardMapper<A, B5> inst = map(A.class).to(B5.class);
+        }
+        """
+      )
+    );
+    assertTrue(compiled.success(), compiled::errorMessages);
+    for (final var bridge : List.of("shop.AToB1Chain", "shop.AToB2Chain", "shop.AToB3Chain")) {
+      assertTrue(compiled.generated().containsKey(bridge), () -> bridge + " in " + compiled.generated().keySet());
+    }
+    assertFalse(compiled.generated().containsKey("shop.AToB4Chain"));
+    assertFalse(compiled.generated().containsKey("shop.AToB5Chain"));
+    final var warnings = new ArrayList<String>();
+    for (final var diagnostic : compiled.diagnostics()) {
+      if (diagnostic.getKind() == Diagnostic.Kind.WARNING) warnings.add(
+        diagnostic.getMessage(Locale.ROOT).replace("\n    ", "\n  ")
+      );
+    }
+    assertTrue(
+      warnings.contains(
+        "Forms.STATIC: the processor reads a chain written as the field's initializer, and this one is assigned in a" +
+          " static block, so no mapper is generated for it and it runs on the runtime path\n  Write the chain as the" +
+          " initializer of STATIC"
+      ),
+      () -> String.join("\n", warnings)
+    );
+    assertTrue(
+      warnings.contains(
+        "Forms.inst: a chain held by a field that is not static final gets no generated mapper, so it runs on the" +
+          " runtime path\n  Declare inst static final"
+      ),
+      () -> String.join("\n", warnings)
+    );
+  }
+
+  /**
+   * The sources {@code @Bridge} fields and classes generate, and the errors, of a compilation of
+   * {@code sources}: every generated source but a chain's.
+   */
+  private static Map<String, Object> oldStyle(final List<JavaFileObject> sources) {
+    final var compiled = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      sources.toArray(JavaFileObject[]::new)
+    );
+    final var generated = new TreeMap<String, String>();
+    for (final var entry : compiled.generated().entrySet()) {
+      if (!entry.getKey().endsWith("Chain") && !entry.getKey().endsWith("ChainProvider")) {
+        generated.put(entry.getKey(), entry.getValue());
+      }
+    }
+    return Map.of("generated", generated, "errors", errors(compiled));
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = { "two-way", "nested", "sealed" })
+  @DisplayName(
+    "a @Bridge field generates the same sources, with the same refusals, whether or not a chain is in the build"
+  )
+  void bridgeOutputIsUnchangedByAChain(final String model) {
+    final var sources = new ArrayList<JavaFileObject>();
+    final String chain;
+    switch (model) {
+      case "two-way" -> {
+        sources.add(ProcessorHarness.source("t.A", "package t; public record A(String name) {}"));
+        sources.add(ProcessorHarness.source("t.B", "package t; public record B(String name) {}"));
+        sources.add(ProcessorHarness.source("t.O", "package t; public record O(A a, java.util.List<A> all) {}"));
+        sources.add(ProcessorHarness.source("t.P", "package t; public record P(B a, java.util.List<B> all) {}"));
+        sources.add(
+          ProcessorHarness.source(
+            "t.Old",
+            "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
+              " import io.github.eschizoid.telescope.conversion.Mapper; import static io.github.eschizoid.telescope.Telescope.mapper;" +
+              " public interface Old { @Bridge Mapper<O, P> TWO_WAY = mapper(O.class, P.class); }"
+          )
+        );
+        chain =
+          "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
+          " import io.github.eschizoid.telescope.conversion.ForwardMapper;" +
+          " public interface Chains { ForwardMapper<A, B> ITEM = map(A.class).to(B.class);" +
+          " ForwardMapper<O, P> WHOLE = map(O.class).to(P.class).set(P::a).from(O::a, ITEM).each(P::all, ITEM); }";
+      }
+      case "nested" -> {
+        sources.add(ProcessorHarness.source("t.Inner", "package t; public record Inner(String a) {}"));
+        sources.add(ProcessorHarness.source("t.InnerDto", "package t; public record InnerDto(String a) {}"));
+        sources.add(ProcessorHarness.source("t.Src", "package t; public record Src(String name, Inner single) {}"));
+        sources.add(ProcessorHarness.source("t.T", "package t; public record T(String name, InnerDto single) {}"));
+        sources.add(
+          ProcessorHarness.source(
+            "t.Old",
+            "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
+              " import io.github.eschizoid.telescope.conversion.ForwardMapper; import io.github.eschizoid.telescope.Telescope;" +
+              " public interface Old { @Bridge ForwardMapper<Inner, InnerDto> INNER =" +
+              " Telescope.mapperForward(Inner.class, InnerDto.class);" +
+              " @Bridge ForwardMapper<Src, T> PLAIN = Telescope.mapperForward(Src.class, T.class); }"
+          )
+        );
+        chain =
+          "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
+          " import io.github.eschizoid.telescope.conversion.ForwardMapper;" +
+          " public interface Chains { ForwardMapper<Src, T> VIEW = map(Src.class).to(T.class); }";
+      }
+      default -> {
+        sources.add(ProcessorHarness.source("t.Pay", "package t; public sealed interface Pay permits Card, Cash {}"));
+        sources.add(
+          ProcessorHarness.source("t.Card", "package t; public record Card(String number) implements Pay {}")
+        );
+        sources.add(
+          ProcessorHarness.source("t.Cash", "package t; public record Cash(String currency) implements Pay {}")
+        );
+        sources.add(
+          ProcessorHarness.source("t.Shown", "package t; public sealed interface Shown permits CardShown, CashShown {}")
+        );
+        sources.add(
+          ProcessorHarness.source(
+            "t.CardShown",
+            "package t; public record CardShown(String number) implements Shown {}"
+          )
+        );
+        sources.add(
+          ProcessorHarness.source(
+            "t.CashShown",
+            "package t; public record CashShown(String currency) implements Shown {}"
+          )
+        );
+        sources.add(ProcessorHarness.source("t.Wallet", "package t; public record Wallet(Pay pay) {}"));
+        sources.add(ProcessorHarness.source("t.WalletView", "package t; public record WalletView(Shown pay) {}"));
+        sources.add(
+          ProcessorHarness.source(
+            "t.Old",
+            "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
+              " import io.github.eschizoid.telescope.conversion.ForwardMapper; import io.github.eschizoid.telescope.Telescope;" +
+              " public interface Old { @Bridge ForwardMapper<Wallet, WalletView> W =" +
+              " Telescope.mapperForward(Wallet.class, WalletView.class); }"
+          )
+        );
+        chain =
+          "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
+          " import io.github.eschizoid.telescope.conversion.ForwardMapper;" +
+          " public interface Chains { ForwardMapper<Wallet, WalletView> VIEW = map(Wallet.class).to(WalletView.class); }";
+      }
+    }
+    final var without = oldStyle(sources);
+    final var with = new ArrayList<>(sources);
+    with.add(ProcessorHarness.source("t.Chains", chain));
+    assertEquals(without, oldStyle(with));
+  }
+}

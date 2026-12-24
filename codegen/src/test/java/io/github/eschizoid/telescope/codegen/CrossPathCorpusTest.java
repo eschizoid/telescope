@@ -30,6 +30,7 @@ import java.io.Serializable;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.net.MalformedURLException;
 import java.net.URI;
@@ -40,6 +41,9 @@ import java.net.URLStreamHandler;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.time.temporal.TemporalAccessor;
 import java.util.AbstractSet;
 import java.util.ArrayDeque;
@@ -70,6 +74,8 @@ import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.PriorityBlockingQueue;
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -25995,5 +26001,658 @@ class CrossPathCorpusTest {
       }
       assertTrue(failures.isEmpty(), () -> String.join("\n", failures));
     }
+  }
+
+  // ---------------------------------------------------------------- map(...).to(...) chains
+
+  /**
+   * The model of a shop for the chains below, each class led by {@code prefix}: a record and a bean
+   * on each side, a list, an enum the receipt shows as text, and a sealed payment whose cases pair
+   * by their properties.
+   */
+  private static List<JavaFileObject> chainShop(final String p, final String mappers) {
+    final var head = "package " + PACKAGE + ";\n";
+    final var sources = new ArrayList<JavaFileObject>();
+    final BiConsumer<String, String> add = (name, code) -> sources.add(source(p + name, head + code.replace("$", p)));
+    add.accept("Customer", "public record $Customer(String name, String email) {}");
+    add.accept("CartItem", "public record $CartItem(String sku, int quantity) {}");
+    add.accept("Delivery", "public enum $Delivery { STANDARD, EXPRESS }");
+    add.accept("Payment", "public sealed interface $Payment permits $Card, $PayPal {}");
+    add.accept("Card", "public record $Card(String last4, String token) implements $Payment {}");
+    add.accept("PayPal", "public record $PayPal(String email) implements $Payment {}");
+    add.accept("Shown", "public sealed interface $Shown permits $CardShown, $PayPalShown {}");
+    add.accept("CardShown", "public record $CardShown(String last4) implements $Shown {}");
+    add.accept("PayPalShown", "public record $PayPalShown(String email) implements $Shown {}");
+    add.accept("Masked", "public record $Masked(String last4) implements $Twice {}");
+    add.accept("Plain", "public record $Plain(String last4) implements $Twice {}");
+    add.accept("Twice", "public sealed interface $Twice permits $Masked, $Plain {}");
+    add.accept("Iban", "public record $Iban(String iban) implements $Elsewhere {}");
+    add.accept("Elsewhere", "public sealed interface $Elsewhere permits $Iban {}");
+    add.accept(
+      "Checkout",
+      "public record $Checkout(String number, $Customer customer, java.util.List<$CartItem> items, $Payment payment," +
+        " $Delivery delivery) {}"
+    );
+    add.accept(
+      "Item",
+      """
+      public class $Item {
+        private String sku;
+        private int quantity;
+        private java.math.BigDecimal price;
+        public String getSku() { return sku; }
+        public void setSku(final String sku) { this.sku = sku; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(final int quantity) { this.quantity = quantity; }
+        public java.math.BigDecimal getPrice() { return price; }
+        public void setPrice(final java.math.BigDecimal price) { this.price = price; }
+      }
+      """
+    );
+    add.accept(
+      "Order",
+      """
+      public class $Order {
+        private String number;
+        private $Customer customer;
+        private java.util.List<$Item> items;
+        private $Payment payment;
+        private $Delivery delivery;
+        private java.math.BigDecimal margin;
+        private java.time.Instant placedAt;
+        public String getNumber() { return number; }
+        public void setNumber(final String number) { this.number = number; }
+        public $Customer getCustomer() { return customer; }
+        public void setCustomer(final $Customer customer) { this.customer = customer; }
+        public java.util.List<$Item> getItems() { return items; }
+        public void setItems(final java.util.List<$Item> items) { this.items = items; }
+        public $Payment getPayment() { return payment; }
+        public void setPayment(final $Payment payment) { this.payment = payment; }
+        public $Delivery getDelivery() { return delivery; }
+        public void setDelivery(final $Delivery delivery) { this.delivery = delivery; }
+        public java.math.BigDecimal getMargin() { return margin; }
+        public void setMargin(final java.math.BigDecimal margin) { this.margin = margin; }
+        public java.time.Instant getPlacedAt() { return placedAt; }
+        public void setPlacedAt(final java.time.Instant placedAt) { this.placedAt = placedAt; }
+        public java.math.BigDecimal total() { return java.math.BigDecimal.TEN; }
+      }
+      """
+    );
+    add.accept(
+      "Receipt",
+      "public record $Receipt(String number, String customerName, java.math.BigDecimal total, $Shown payment) {}"
+    );
+    add.accept("PickLine", "public record $PickLine(String sku, int quantity) {}");
+    add.accept(
+      "PickList",
+      "public record $PickList(String number, String delivery, java.util.List<$PickLine> items) {}"
+    );
+    add.accept("Gift", "public record $Gift(String number, String giftNote) {}");
+    add.accept("Box", "public record $Box(String sku, String bin) {}");
+    add.accept("Boxed", "public record $Boxed(String number, java.util.List<$Box> items) {}");
+    add.accept("Ambiguous", "public record $Ambiguous(String number, $Twice payment) {}");
+    add.accept("Unpaired", "public record $Unpaired(String number, $Elsewhere payment) {}");
+    add.accept("Labelled", "public record $Labelled(String number, String label) {}");
+    add.accept(
+      "Catalog",
+      "public class $Catalog { public java.math.BigDecimal price(final $CartItem item) {" +
+        " return java.math.BigDecimal.valueOf(item.sku().length()); } }"
+    );
+    add.accept(
+      "Pricing",
+      "public class $Pricing { public java.math.BigDecimal margin(final $Checkout checkout) {" +
+        " return java.math.BigDecimal.valueOf(checkout.items().size()); } }"
+    );
+    add.accept("Inner", "public record $Inner(String a) { public String shout() { return a.toUpperCase(); } }");
+    add.accept("InnerDto", "public record $InnerDto(String a) {}");
+    add.accept("Src", "public record $Src(String name, $Inner single, java.util.List<$Inner> many) {}");
+    add.accept("T", "public record $T(String name, $InnerDto single, java.util.List<$InnerDto> many) {}");
+    add.accept("L1", "public record $L1($L2 next, String v) {}");
+    add.accept("L2", "public record $L2($L3 next, String v) {}");
+    add.accept("L3", "public record $L3($L4 next, String v) {}");
+    add.accept("L4", "public record $L4($L5 next, String v) {}");
+    add.accept("L5", "public record $L5(String v) {}");
+    add.accept("Hop", "public record $Hop($L1 head) {}");
+    add.accept("Hops", "public record $Hops(String three, String four, String five) {}");
+    // Sources a chain reads and never builds: no constructor it can call, an abstract class.
+    add.accept(
+      "Named",
+      "public class $Named { String n; $Named(String n) { this.n = n; } public String getName() { return n; } }"
+    );
+    add.accept(
+      "Named2",
+      "public class $Named2 { String n; $Named2(String name) { this.n = name; } public String getName() { return n; } }"
+    );
+    add.accept("NamedDto", "public record $NamedDto(String name) {}");
+    add.accept("Named2Dto", "public record $Named2Dto(String name) {}");
+    add.accept(
+      "Owned",
+      "public class $Owned { String n; $Owned(String n) { this.n = n; } public String getName() { return n; } }"
+    );
+    add.accept("OwnedDto", "public record $OwnedDto(String name) {}");
+    add.accept("Holder", "public record $Holder($Owned a, java.util.List<$Owned> all) {}");
+    add.accept("HolderDto", "public record $HolderDto($OwnedDto a, java.util.List<$OwnedDto> all) {}");
+    add.accept("Abstract", "public abstract class $Abstract { public abstract String getName(); }");
+    add.accept("Concrete", "public class $Concrete extends $Abstract { public String getName() { return \"c\"; } }");
+    add.accept("AbstractDto", "public record $AbstractDto(String name) {}");
+    add.accept(
+      "Graph",
+      "public class $Graph { String name; java.util.List<$Graph> kids = new java.util.ArrayList<>(); $Graph parent;" +
+        " java.util.Map<String, $Graph> byName = new java.util.LinkedHashMap<>(); $Graph(String n) { name = n; }" +
+        " public String getName() { return name; } public java.util.List<$Graph> getKids() { return kids; }" +
+        " public $Graph getParent() { return parent; } public java.util.Map<String, $Graph> getByName() { return byName; }" +
+        " public String shout() { return name.toUpperCase(); } }"
+    );
+    add.accept(
+      "GraphDto",
+      "public record $GraphDto(String name, String label, java.util.List<$GraphDto> kids, $GraphDto parent," +
+        " java.util.Map<String, $GraphDto> byName) {}"
+    );
+    add.accept(
+      "Node",
+      "public record $Node(String name, java.util.List<$Node> kids, $Node parent) {" +
+        " public String shout() { return name.toUpperCase(); } }"
+    );
+    add.accept(
+      "NodeDto",
+      "public record $NodeDto(String name, String label, java.util.List<$NodeDto> kids, $NodeDto parent) {}"
+    );
+    add.accept(
+      "Team",
+      "public class $Team { private String name; private $Member lead;" +
+        " public String getName() { return name; } public void setName(String n) { name = n; }" +
+        " public $Member getLead() { return lead; } public void setLead($Member m) { lead = m; } }"
+    );
+    add.accept(
+      "Member",
+      "public class $Member { private String name; private $Team team;" +
+        " public String getName() { return name; } public void setName(String n) { name = n; }" +
+        " public $Team getTeam() { return team; } public void setTeam($Team t) { team = t; } }"
+    );
+    add.accept(
+      "TeamDto",
+      "public class $TeamDto { private String name; private String label; private $MemberDto lead;" +
+        " public String getName() { return name; } public void setName(String n) { name = n; }" +
+        " public String getLabel() { return label; } public void setLabel(String l) { label = l; }" +
+        " public $MemberDto getLead() { return lead; } public void setLead($MemberDto m) { lead = m; } }"
+    );
+    add.accept(
+      "MemberDto",
+      "public class $MemberDto { private String name; private $TeamDto team;" +
+        " public String getName() { return name; } public void setName(String n) { name = n; }" +
+        " public $TeamDto getTeam() { return team; } public void setTeam($TeamDto t) { team = t; } }"
+    );
+    add.accept(
+      "Mappers",
+      "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+        "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+        "public interface $Mappers {\n" +
+        mappers +
+        "}\n"
+    );
+    return sources;
+  }
+
+  /** The shop's four chains, as the owner writes them. */
+  private static final String CHAIN_SHOP_MAPPERS = """
+    ForwardMapper<$CartItem, $Item> ITEM = map($CartItem.class).to($Item.class)
+      .set($Item::getPrice).using($Catalog::price);
+    ForwardMapper<$Checkout, $Order> ORDER = map($Checkout.class).to($Order.class)
+      .each($Order::getItems, ITEM)
+      .set($Order::getMargin).using($Pricing::margin)
+      .set($Order::getPlacedAt).using(java.time.Clock::instant);
+    ForwardMapper<$Order, $Receipt> RECEIPT = map($Order.class).to($Receipt.class)
+      .set($Receipt::customerName).from($Order::getCustomer, $Customer::name)
+      .set($Receipt::total).from($Order::total);
+    ForwardMapper<$Order, $PickList> PICK_LIST = map($Order.class).to($PickList.class);
+    ForwardMapper<$Inner, $InnerDto> INNER = map($Inner.class).to($InnerDto.class).set($InnerDto::a).from($Inner::shout);
+    ForwardMapper<$Src, $T> THROUGH = map($Src.class).to($T.class)
+      .set($T::single).from($Src::single, INNER)
+      .each($T::many, INNER);
+    ForwardMapper<$Hop, $Hops> HOPS = map($Hop.class).to($Hops.class)
+      .set($Hops::three).from($Hop::head, $L1::next, $L2::v)
+      .set($Hops::four).from($Hop::head, $L1::next, $L2::next, $L3::v)
+      .set($Hops::five).from($Hop::head, $L1::next, $L2::next, $L3::next, $L4::v);
+    ForwardMapper<$Node, $NodeDto> NODE = map($Node.class).to($NodeDto.class).set($NodeDto::label).from($Node::shout);
+    ForwardMapper<$Team, $TeamDto> TEAM = map($Team.class).to($TeamDto.class).set($TeamDto::getLabel).from($Team::getName);
+    ForwardMapper<$Named, $NamedDto> NAMED = map($Named.class).to($NamedDto.class);
+    ForwardMapper<$Named2, $Named2Dto> NAMED2 = map($Named2.class).to($Named2Dto.class);
+    ForwardMapper<$Holder, $HolderDto> HOLDER = map($Holder.class).to($HolderDto.class);
+    ForwardMapper<$Abstract, $AbstractDto> ABSTRACT = map($Abstract.class).to($AbstractDto.class);
+    ForwardMapper<$Graph, $GraphDto> RNODE = map($Graph.class).to($GraphDto.class).set($GraphDto::label).from($Graph::shout);
+    """;
+
+  @Test
+  @DisplayName("a map(...).to(...) chain converts the same way on both paths")
+  @SuppressWarnings("unchecked")
+  void aChainConvertsTheSameWayOnBothPaths() throws ReflectiveOperationException {
+    // The generated column runs the bridges of a compilation with the processor; the runtime column
+    // runs the same chains compiled with no processor, so no generated class is there to find.
+    final var p = "McShop";
+    final var processed = bridged(chainShop(p, CHAIN_SHOP_MAPPERS).toArray(JavaFileObject[]::new));
+    assertTrue(processed.success(), () -> "the shop should compile: " + processed.errorMessages());
+    final var plain = ProcessorHarness.compileFully(
+      List.of(),
+      List.of(),
+      chainShop(p + "R", CHAIN_SHOP_MAPPERS).toArray(JavaFileObject[]::new)
+    );
+    assertTrue(plain.success(), plain::errorMessages);
+    assertTrue(plain.generated().isEmpty(), () -> "no processor ran, yet " + plain.generated().keySet());
+    final var generatedCells = chainCells(p, processed.define(MethodHandles.lookup()));
+    final var runtimeCells = chainCells(p + "R", plain.define(MethodHandles.lookup()));
+    final var failures = new ArrayList<String>();
+    for (var i = 0; i < generatedCells.size(); i++) {
+      final var cell = generatedCells.get(i);
+      final var twin = runtimeCells.get(i);
+      final Attempt generated = () -> {
+        for (final var method : cell.bridge().getMethods()) {
+          if (!method.getName().equals("forward") || !Modifier.isStatic(method.getModifiers())) continue;
+          final var parameters = method.getParameterTypes();
+          if (parameters.length != 1 + cell.services().length || !parameters[0].isInstance(cell.input())) continue;
+          final var arguments = new Object[parameters.length];
+          arguments[0] = cell.input();
+          for (var k = 1; k < parameters.length; k++) {
+            for (final var service : cell.services()) if (parameters[k].isInstance(service)) arguments[k] = service;
+          }
+          return method.invoke(null, arguments);
+        }
+        throw new NoSuchMethodException(cell.bridge().getName() + ".forward");
+      };
+      final Attempt runtime = () -> {
+        final var chain = (ForwardMapper<Object, Object>) twin.chain();
+        return (twin.services().length == 0 ? chain : chain.with(twin.services())).forward(twin.input());
+      };
+      final var owed = cell.owed();
+      final var fromGenerated = shapeOf(generated);
+      final var fromRuntime = shapeOf(runtime).replace(p + "R", p);
+      if (!fromGenerated.equals(owed)) failures.add(cell.field() + " generated gave " + fromGenerated);
+      if (!fromRuntime.equals(owed)) failures.add(cell.field() + " runtime gave " + fromRuntime);
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  @Test
+  @DisplayName("a two-way @Bridge field reaching a pair a chain declares converts back on both paths, as with no chain")
+  void anOldBridgeBesideAChainConvertsBack() throws ReflectiveOperationException {
+    final var head = "package " + PACKAGE + ";\n";
+    final var processed = bridged(
+      source("McOldA", head + "public record McOldA(String name) {}"),
+      source("McOldB", head + "public record McOldB(String name) {}"),
+      source("McOldO", head + "public record McOldO(McOldA a, java.util.List<McOldA> all) {}"),
+      source("McOldP", head + "public record McOldP(McOldB a, java.util.List<McOldB> all) {}"),
+      source("McOldOCarrier", head + fieldBridge("McOldO", "McOldP")),
+      source(
+        "McOldChains",
+        head +
+          "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+          "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+          "public interface McOldChains { ForwardMapper<McOldA, McOldB> ITEM = map(McOldA.class).to(McOldB.class); }\n"
+      )
+    );
+    assertTrue(processed.success(), processed::errorMessages);
+    final var classes = processed.define(MethodHandles.lookup());
+    final Class<Object> o = cast(classes.get(PACKAGE + ".McOldO"));
+    final Class<Object> target = cast(classes.get(PACKAGE + ".McOldP"));
+    final var b = classes.get(PACKAGE + ".McOldB");
+    final var bridge = classes.get(PACKAGE + ".McOldOToMcOldPBridge");
+    final Attempt input = () ->
+      target
+        .getConstructors()[0].newInstance(
+          b.getConstructor(String.class).newInstance("ada"),
+          List.of(b.getConstructor(String.class).newInstance("bob"))
+        );
+    final var owed = "#0(a=#1(name=\"ada\"), all=[#2(name=\"bob\")])";
+    assertEquals(owed, shapeOf(() -> bridge.getMethod("backward", target).invoke(null, input.get())));
+    assertEquals(owed, shapeOf(() -> Telescope.mapper(o, target).backward(input.get())));
+  }
+
+  /**
+   * One conversion of a chain: its field's value, its generated bridge, the input, the services,
+   * and the shape owed.
+   */
+  private record ChainCell(String field, Object chain, Class<?> bridge, Object input, Object[] services, String owed) {}
+
+  /** The chain shop's cells over the classes {@code classes} holds, each led by {@code p}. */
+  @SuppressWarnings("unchecked")
+  private static List<ChainCell> chainCells(final String p, final Map<String, Class<?>> classes)
+    throws ReflectiveOperationException {
+    final Function<String, Class<?>> type = name -> classes.get(PACKAGE + "." + p + name);
+    final var owner = p.endsWith("R") ? p.substring(0, p.length() - 1) : p;
+    final var mappers = type.apply("Mappers");
+    final var customer = type.apply("Customer").getConstructor(String.class, String.class);
+    final var card = type.apply("Card").getConstructor(String.class, String.class);
+    final var payPal = type.apply("PayPal").getConstructor(String.class);
+    final var cartItem = type.apply("CartItem").getConstructor(String.class, int.class);
+    final var delivery = type.apply("Delivery");
+    final var express = delivery.getEnumConstants()[1];
+    final var catalog = type.apply("Catalog").getConstructor().newInstance();
+    final var pricing = type.apply("Pricing").getConstructor().newInstance();
+    final var clock = Clock.fixed(Instant.parse("2026-12-23T10:00:00Z"), ZoneOffset.UTC);
+    final var order = type.apply("Order");
+    final var item = type.apply("Item");
+    final BiFunction<Object, Object, Object> anOrder = (who, paid) -> {
+      try {
+        final var made = order.getConstructor().newInstance();
+        order.getMethod("setNumber", String.class).invoke(made, "A-1");
+        order.getMethod("setCustomer", type.apply("Customer")).invoke(made, who);
+        final var line = item.getConstructor().newInstance();
+        item.getMethod("setSku", String.class).invoke(line, "sku-1");
+        item.getMethod("setQuantity", int.class).invoke(line, 2);
+        order.getMethod("setItems", List.class).invoke(made, List.of(line));
+        order.getMethod("setPayment", type.apply("Payment")).invoke(made, paid);
+        order.getMethod("setDelivery", delivery).invoke(made, express);
+        return made;
+      } catch (final ReflectiveOperationException e) {
+        throw new IllegalStateException(e);
+      }
+    };
+    final var checkout = type
+      .apply("Checkout")
+      .getConstructors()[0].newInstance(
+        "A-1",
+        customer.newInstance("Ada", "a@x"),
+        List.of(cartItem.newInstance("sku-12", 2)),
+        payPal.newInstance("a@x"),
+        express
+      );
+    final var inner = type.apply("Inner").getConstructor(String.class);
+    final var src = type
+      .apply("Src")
+      .getConstructors()[0].newInstance("n", inner.newInstance("x"), List.of(inner.newInstance("y")));
+    final var l5 = type.apply("L5").getConstructors()[0].newInstance("five");
+    final var l4 = type.apply("L4").getConstructors()[0].newInstance(l5, "four");
+    final var l3 = type.apply("L3").getConstructors()[0].newInstance(l4, "three");
+    final var l2 = type.apply("L2").getConstructors()[0].newInstance(l3, "two");
+    final var l1 = type.apply("L1").getConstructors()[0].newInstance(l2, "one");
+    final var hop = type.apply("Hop").getConstructors()[0];
+    final var cut = type.apply("L2").getConstructors()[0].newInstance(null, "two");
+    final Function<String, Object> field = name -> {
+      try {
+        return mappers.getField(name).get(null);
+      } catch (final ReflectiveOperationException e) {
+        throw new IllegalStateException(e);
+      }
+    };
+    final Function<String, Class<?>> bridge = name -> classes.get(PACKAGE + "." + p + name);
+    final var node = type.apply("Node").getConstructors()[0];
+    final var tree = node.newInstance(
+      "r",
+      List.of(node.newInstance("c", List.of(node.newInstance("g", List.of(), null)), null)),
+      node.newInstance("p", List.of(), null)
+    );
+    // A team whose lead's team is the team itself: the graph holds itself.
+    final var team = type.apply("Team").getConstructor().newInstance();
+    final var member = type.apply("Member").getConstructor().newInstance();
+    type.apply("Team").getMethod("setName", String.class).invoke(team, "core");
+    type.apply("Team").getMethod("setLead", type.apply("Member")).invoke(team, member);
+    type.apply("Member").getMethod("setName", String.class).invoke(member, "ada");
+    type.apply("Member").getMethod("setTeam", type.apply("Team")).invoke(member, team);
+    final Function<String, Object> made = spec -> {
+      try {
+        final var at = spec.indexOf(':');
+        final var made2 = type.apply(spec.substring(0, at)).getDeclaredConstructor(String.class);
+        made2.setAccessible(true);
+        return made2.newInstance(spec.substring(at + 1));
+      } catch (final ReflectiveOperationException e) {
+        throw new IllegalStateException(e);
+      }
+    };
+    final var graph = type.apply("Graph");
+    final var kidsOf = graph.getDeclaredField("kids");
+    final var parentOf = graph.getDeclaredField("parent");
+    final var byNameOf = graph.getDeclaredField("byName");
+    final var root = made.apply("Graph:root");
+    final var kid = made.apply("Graph:kid");
+    final var leaf = made.apply("Graph:leaf");
+    ((List<Object>) kidsOf.get(root)).add(kid);
+    ((List<Object>) kidsOf.get(kid)).add(leaf);
+    ((Map<String, Object>) byNameOf.get(kid)).put("l", leaf);
+    final var self = made.apply("Graph:self");
+    parentOf.set(self, self);
+    final var up = made.apply("Graph:p");
+    final var down = made.apply("Graph:c");
+    parentOf.set(down, up);
+    ((List<Object>) kidsOf.get(up)).add(down);
+    return List.of(
+      new ChainCell(
+        "NAMED",
+        field.apply("NAMED"),
+        bridge.apply("NamedTo" + p + "NamedDtoChain"),
+        made.apply("Named:n"),
+        new Object[0],
+        "#0(name=\"n\")"
+      ),
+      new ChainCell(
+        "NAMED2",
+        field.apply("NAMED2"),
+        bridge.apply("Named2To" + p + "Named2DtoChain"),
+        made.apply("Named2:n"),
+        new Object[0],
+        "#0(name=\"n\")"
+      ),
+      new ChainCell(
+        "HOLDER",
+        field.apply("HOLDER"),
+        bridge.apply("HolderTo" + p + "HolderDtoChain"),
+        type.apply("Holder").getConstructors()[0].newInstance(made.apply("Owned:o"), List.of(made.apply("Owned:q"))),
+        new Object[0],
+        "#0(a=#1(name=\"o\"), all=[#2(name=\"q\")])"
+      ),
+      new ChainCell(
+        "ABSTRACT",
+        field.apply("ABSTRACT"),
+        bridge.apply("AbstractTo" + p + "AbstractDtoChain"),
+        type.apply("Concrete").getConstructor().newInstance(),
+        new Object[0],
+        "#0(name=\"c\")"
+      ),
+      new ChainCell(
+        "RNODE",
+        field.apply("RNODE"),
+        bridge.apply("GraphTo" + p + "GraphDtoChain"),
+        root,
+        new Object[0],
+        "#0(name=\"root\", label=\"ROOT\", kids=[#1(name=\"kid\", label=\"KID\", kids=[#2(name=\"leaf\"," +
+          " label=\"LEAF\", kids=[], parent=null, byName={})], parent=null, byName={l=#3(name=\"leaf\"," +
+          " label=\"LEAF\", kids=[], parent=null, byName={})})], parent=null, byName={})"
+      ),
+      new ChainCell(
+        "RNODE",
+        field.apply("RNODE"),
+        bridge.apply("GraphTo" + p + "GraphDtoChain"),
+        self,
+        new Object[0],
+        "#0(name=\"self\", label=\"SELF\", kids=[], parent=null, byName={})"
+      ),
+      new ChainCell(
+        "RNODE",
+        field.apply("RNODE"),
+        bridge.apply("GraphTo" + p + "GraphDtoChain"),
+        up,
+        new Object[0],
+        "#0(name=\"p\", label=\"P\", kids=[#1(name=\"c\", label=\"C\", kids=[], parent=null, byName={})]," +
+          " parent=null, byName={})"
+      ),
+      new ChainCell(
+        "NODE",
+        field.apply("NODE"),
+        bridge.apply("NodeTo" + p + "NodeDtoChain"),
+        tree,
+        new Object[0],
+        "#0(name=\"r\", label=\"R\", kids=[#1(name=\"c\", label=\"C\", kids=[#2(name=\"g\", label=\"G\", kids=[]," +
+          " parent=null)], parent=null)], parent=#3(name=\"p\", label=\"P\", kids=[], parent=null))"
+      ),
+      new ChainCell(
+        "TEAM",
+        field.apply("TEAM"),
+        bridge.apply("TeamTo" + p + "TeamDtoChain"),
+        team,
+        new Object[0],
+        "#0(label=\"core\", lead=#1(name=\"ada\", team=null), name=\"core\")"
+      ),
+      new ChainCell(
+        "RECEIPT",
+        field.apply("RECEIPT"),
+        bridge.apply("OrderTo" + p + "ReceiptChain"),
+        anOrder.apply(customer.newInstance("Ada", "a@x"), card.newInstance("4242", "tok")),
+        new Object[0],
+        "#0(number=\"A-1\", customerName=\"Ada\", total=10, payment=#1(last4=\"4242\"))"
+      ),
+      new ChainCell(
+        "RECEIPT",
+        field.apply("RECEIPT"),
+        bridge.apply("OrderTo" + p + "ReceiptChain"),
+        anOrder.apply(null, payPal.newInstance("a@x")),
+        new Object[0],
+        "#0(number=\"A-1\", customerName=null, total=10, payment=#1(email=\"a@x\"))"
+      ),
+      new ChainCell(
+        "PICK_LIST",
+        field.apply("PICK_LIST"),
+        bridge.apply("OrderTo" + p + "PickListChain"),
+        anOrder.apply(null, null),
+        new Object[0],
+        "#0(number=\"A-1\", delivery=\"EXPRESS\", items=[#1(sku=\"sku-1\", quantity=2)])"
+      ),
+      new ChainCell(
+        "ORDER",
+        field.apply("ORDER"),
+        bridge.apply("CheckoutTo" + p + "OrderChain"),
+        checkout,
+        new Object[] { catalog, pricing, clock },
+        "#0(customer=#1(name=\"Ada\", email=\"a@x\"), delivery=" +
+          owner +
+          "Delivery.EXPRESS, items=[#2(price=6, quantity=2," +
+          " sku=\"sku-12\")], margin=1, number=\"A-1\", payment=#3(email=\"a@x\"), placedAt=2026-12-23T10:00:00Z)"
+      ),
+      new ChainCell(
+        "THROUGH",
+        field.apply("THROUGH"),
+        bridge.apply("SrcTo" + p + "TChain"),
+        src,
+        new Object[0],
+        "#0(name=\"n\", single=#1(a=\"X\"), many=[#2(a=\"Y\")])"
+      ),
+      new ChainCell(
+        "HOPS",
+        field.apply("HOPS"),
+        bridge.apply("HopTo" + p + "HopsChain"),
+        hop.newInstance(l1),
+        new Object[0],
+        "#0(three=\"two\", four=\"three\", five=\"four\")"
+      ),
+      new ChainCell(
+        "HOPS",
+        field.apply("HOPS"),
+        bridge.apply("HopTo" + p + "HopsChain"),
+        hop.newInstance(type.apply("L1").getConstructors()[0].newInstance(cut, "one")),
+        new Object[0],
+        "#0(three=\"two\", four=null, five=null)"
+      )
+    );
+  }
+
+  /** The first line each chain mistake below is refused with, its classes led by {@code $}. */
+  private static final Map<String, String> CHAIN_REFUSALS = Map.of(
+    "GIFT",
+    "$Mappers.GIFT: nothing fills $Gift.giftNote from $Order",
+    "BOXED",
+    "$Mappers.BOXED: nothing fills $Box.bin from $Item",
+    "AMBIGUOUS",
+    "$Mappers.AMBIGUOUS: $Card of $Payment could become $Masked or $Plain of $Twice, since $Card has every property of" +
+      " each",
+    "SALE",
+    "$Mappers.SALE: $Mappers.FULL maps $Order to $Labelled already, and a class declares one mapper per pair",
+    "UNPAIRED",
+    "$Mappers.UNPAIRED: no case of $Elsewhere can take $Card of $Payment, since each has a property $Card lacks",
+    "TWICE",
+    "$Mappers.TWICE: $Labelled.label is filled twice",
+    "EACH",
+    "$Mappers.EACH: each converts $Checkout.items, List<$CartItem>, through a mapper that takes $Item",
+    "LAMBDA",
+    "$Mappers.LAMBDA: from for $Labelled::label is given a lambda, which the generated mapper cannot call and a native" +
+      " image cannot read"
+  );
+
+  @Test
+  @DisplayName("a map(...).to(...) chain is refused in the same words at compile time and on first use")
+  @SuppressWarnings("unchecked")
+  void aChainIsRefusedInTheSameWordsOnBothPaths() throws ReflectiveOperationException {
+    final var mistakes = new LinkedHashMap<String, String>();
+    mistakes.put("GIFT", "ForwardMapper<$Order, $Gift> GIFT = map($Order.class).to($Gift.class);\n");
+    mistakes.put("BOXED", "ForwardMapper<$Order, $Boxed> BOXED = map($Order.class).to($Boxed.class);\n");
+    mistakes.put(
+      "AMBIGUOUS",
+      "ForwardMapper<$Order, $Ambiguous> AMBIGUOUS = map($Order.class).to($Ambiguous.class);\n"
+    );
+    mistakes.put("UNPAIRED", "ForwardMapper<$Order, $Unpaired> UNPAIRED = map($Order.class).to($Unpaired.class);\n");
+    mistakes.put(
+      "TWICE",
+      "ForwardMapper<$Order, $Labelled> TWICE = map($Order.class).to($Labelled.class)\n" +
+        "  .set($Labelled::label).from($Order::getNumber).set($Labelled::label).from($Order::getNumber);\n"
+    );
+    mistakes.put(
+      "EACH",
+      "ForwardMapper<$Item, $Item> OTHER = map($Item.class).to($Item.class);\n" +
+        "ForwardMapper<$Checkout, $Order> EACH = map($Checkout.class).to($Order.class)\n" +
+        "  .each($Order::getItems, OTHER)\n" +
+        "  .set($Order::getMargin).using($Pricing::margin).set($Order::getPlacedAt).using(java.time.Clock::instant);\n"
+    );
+    mistakes.put(
+      "SALE",
+      "ForwardMapper<$Order, $Labelled> FULL = map($Order.class).to($Labelled.class).set($Labelled::label)" +
+        ".from($Order::getNumber);\n" +
+        "ForwardMapper<$Order, $Labelled> SALE = map($Order.class).to($Labelled.class).set($Labelled::label)" +
+        ".from($Order::getNumber);\n"
+    );
+    mistakes.put(
+      "LAMBDA",
+      "ForwardMapper<$Order, $Labelled> LAMBDA = map($Order.class).to($Labelled.class)\n" +
+        "  .set($Labelled::label).from(o -> o.getCustomer().name());\n"
+    );
+    final var failures = new ArrayList<String>();
+    var cell = 0;
+    for (final var mistake : mistakes.entrySet()) {
+      final var p = "McNo" + cell++;
+      final var processed = ProcessorHarness.compileFully(
+        List.of(new BridgeProcessor()),
+        List.of(),
+        chainShop(p, mistake.getValue()).toArray(JavaFileObject[]::new)
+      );
+      final var compiled = processed.errors().isEmpty()
+        ? "compiled"
+        : processed.errors().getFirst().getMessage(Locale.ROOT);
+      final var plain = ProcessorHarness.compileFully(
+        List.of(),
+        List.of(),
+        chainShop(p + "R", mistake.getValue()).toArray(JavaFileObject[]::new)
+      );
+      assertTrue(plain.success(), plain::errorMessages);
+      final var classes = plain.define(MethodHandles.lookup());
+      final var mapper = (ForwardMapper<Object, Object>) classes
+        .get(PACKAGE + "." + p + "RMappers")
+        .getField(mistake.getKey())
+        .get(null);
+      String runtime;
+      try {
+        mapper.explain();
+        runtime = "built";
+      } catch (final IllegalStateException refused) {
+        runtime = refused.getMessage();
+      }
+      // javac indents each line of a diagnostic after the first further than the message does.
+      final var atCompile = compiled.lines().map(String::strip).toList();
+      final var atFirstUse = runtime.replace(p + "R", p).lines().map(String::strip).toList();
+      final var same = mistake.getKey().equals("LAMBDA")
+        ? atCompile.getFirst().equals(atFirstUse.getFirst())
+        : atCompile.equals(atFirstUse);
+      if (!same) failures.add(mistake.getKey() + ":\n    compile time: " + compiled + "\n    first use:    " + runtime);
+      // Two refusals agree while measuring nothing, so each owes the refusal it is about.
+      final var owedLine = CHAIN_REFUSALS.get(mistake.getKey()).replace("$", p);
+      if (!atCompile.getFirst().equals(owedLine)) {
+        failures.add(mistake.getKey() + ": refused with " + atCompile.getFirst() + ", owed " + owedLine);
+      }
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
 }
