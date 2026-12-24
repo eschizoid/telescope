@@ -757,6 +757,13 @@ at build time, so its recipient is filled only when ServiceLoader finds the gene
 
 ## Testing infrastructure
 
+```bash
+./gradlew build   # every module, the starters and the examples
+./gradlew check   # what CI runs: every test suite, the formatting gate, and the suites rerun on the native-image code path
+```
+
+Telescope's classes target Java 21, and CI builds every module on JDK 25.
+
 ### `:core` tests (`core/src/test/java/io/github/eschizoid/telescope/`)
 
 Plain JUnit 5, no special harness: the DSL surface, the indexed traversal, the effectful update variants, the `iso`

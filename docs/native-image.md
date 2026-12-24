@@ -1,5 +1,8 @@
 # telescope on GraalVM native-image
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 Telescope's runtime hot path is reflection-free by design: field reads and record/bean rebuilds ride a per-class cache
 of `LambdaMetafactory`-built `Function` / `Supplier` / `BiConsumer` instances (see `internal/Records.java`,
 `internal/Beans.java`), and `.field(Record::accessor)` recovers the field name from a `Serializable` method reference

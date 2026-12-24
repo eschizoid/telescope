@@ -17,10 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The README's REST layer: each handler hands the request to the service and maps the entity it
- * answers through the bean of {@code OrderMappers.DTO}, 404 where it has none. The controller holds
- * the transaction, so each response is mapped inside it and reads a lazy property with Open Session
- * In View off.
+ * The entity guide's REST layer: each handler hands the request to the service and maps the entity
+ * it answers through the bean of {@code OrderMappers.DTO}, 404 where it has none. The controller
+ * holds the transaction, so each response is mapped inside it and reads a lazy property with Open
+ * Session In View off.
  */
 @RestController
 @RequestMapping("/orders")

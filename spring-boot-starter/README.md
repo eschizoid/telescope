@@ -1,5 +1,9 @@
 # telescope-spring-boot-starter
 
+> Most examples on this page show the older form of a mapper, `mapperForward(...)` and `@Bridge` fields. New mappers are
+> written as `map(...).to(...)`, which [mappers](../docs/mapping.md) explains, and are beans with no annotation, as
+> [every mapper field is a bean](#every-mapper-field-is-a-bean) shows.
+
 The Spring Boot starter for [telescope](../README.md) registers every `@Bridge` mapper field as a bean of the field's
 own type, which you inject like any other. In a Spring MVC application, it answers telescope's refusals of what a
 request sent with 422 and 409.
@@ -60,6 +64,25 @@ The starter brings in `telescope-core` and `spring-boot-autoconfigure` as `api` 
 yourself.
 
 ## Every mapper field is a bean
+
+A mapper written as `map(...).to(...)` needs no annotation. As soon as `telescope-codegen` compiles it, the starter
+registers it as a bean of its own type, and a class takes it by constructor injection:
+
+```java
+interface OrderMappers {
+  Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+}
+
+@Service
+@RequiredArgsConstructor
+class Checkouts {
+
+  private final Mapper<Order, PickList> toPickList; // OrderMappers.PICK_LIST
+}
+```
+
+[Mappers](../docs/mapping.md#beans-and-testing-without-a-container) shows one that asks a bean of yours. The rest of
+this section is the older form, a `@Bridge` field.
 
 For every `@Bridge` field, the starter registers one singleton bean of the field's declared type, so a class takes a
 mapper the way it takes its repository, by constructor injection:
@@ -134,9 +157,9 @@ which names the class, and an event no mapper turns into a message is refused by
 
 ### A mapper with no bean
 
-A field without `@Bridge`, or one in a module whose build lost `telescope-codegen`, has no bean, so an injection point
-asking for its type fails startup. When no bean at all has the injection point's type, the starter's failure analysis
-says why, in place of Spring Boot's generic missing bean report:
+A mapper `telescope-codegen` did not compile has no bean, and neither has an older-form field without `@Bridge`, so an
+injection point asking for its type fails startup. When no bean at all has the injection point's type, the starter's
+failure analysis says why, in place of Spring Boot's generic missing bean report:
 
 ```text
 Parameter 1 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.EditMapper<shop.OrderChanges, shop.Order>' that could not be found.

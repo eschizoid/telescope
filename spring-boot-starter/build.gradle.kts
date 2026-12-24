@@ -224,10 +224,10 @@ tasks.jacocoTestReport {
     executionData(testWithHibernate.get())
 }
 
-// A consumer that depends on the starter alone: the README's entities, edit mappers and PATCH controller, compiled with
-// the processor against the class path the starter's published dependencies give a consumer. Compiling them is the
+// A consumer that depends on the starter alone: the entity guide's entities, edit mappers and PATCH controller, compiled
+// with the processor against the class path the starter's published dependencies give a consumer. Compiling them is the
 // check that the generated identifiers, the version and the back-reference need no row there, which takes telescope-jpa
-// at compile time, and that the controller compiles as the README writes it, with Lombok's constructor.
+// at compile time, and that the controller compiles as the entity guide writes it, with Lombok's constructor.
 val consumer by sourceSets.creating
 
 dependencies {
@@ -246,9 +246,9 @@ dependencies {
 
 tasks.named("check") { dependsOn(tasks.named("compileConsumerJava")) }
 
-// The README's order resource served by a real server over Hibernate and H2, from the consumer's own classes: each
-// verb's response, and what a request writes read back in a transaction of its own. The same behaviour is held against
-// the README's resource written by hand, in package byhand, which uses Lombok as the README does.
+// The entity guide's order resource served by a real server over Hibernate and H2, from the consumer's own classes:
+// each verb's response, and what a request writes read back in a transaction of its own. The same behaviour is held
+// against the entity guide's resource written by hand, in package byhand, which uses Lombok as the entity guide does.
 val consumerTest by sourceSets.creating {
     compileClasspath += consumer.output
     runtimeClasspath += consumer.output
@@ -270,13 +270,13 @@ dependencies {
 }
 
 val testConsumer by tasks.registering(Test::class) {
-    description = "Runs the README's order resource on a real server over Hibernate and H2."
+    description = "Runs the entity guide's order resource on a real server over Hibernate and H2."
     group = "verification"
     testClassesDirs = consumerTest.output.classesDirs
     classpath = consumerTest.runtimeClasspath
-    // ReadmeExchangeTest reads the root README, so an edit to it alone has to rerun the tests rather
-    // than take their outcome from the build cache.
-    inputs.file(rootProject.file("README.md")).withPathSensitivity(PathSensitivity.NONE)
+    // EntityGuideExchangeTest reads the entity guide, so an edit to it alone has to rerun the tests
+    // rather than take their outcome from the build cache.
+    inputs.file(rootProject.file("docs/changing-an-entity.md")).withPathSensitivity(PathSensitivity.NONE)
 }
 
 tasks.named("check") { dependsOn(testConsumer) }
@@ -284,4 +284,66 @@ tasks.named("check") { dependsOn(testConsumer) }
 tasks.jacocoTestReport {
     dependsOn(testConsumer)
     executionData(testConsumer.get())
+}
+
+// The README's shop: chains with no annotation, compiled with the processor and Lombok against the starter alone, and a
+// service that takes each chain's field as a bean of its generic type. The shop has source sets of its own because the
+// starter binds every field whose rows call a service at startup, so an application holding the consumer's classes
+// beside the shop's would need the shop's beans too.
+val shop by sourceSets.creating
+
+dependencies {
+    "shopImplementation"(project(path))
+    "shopCompileOnly"(libs.lombok)
+    "shopCompileOnly"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
+    "shopCompileOnly"("org.springframework:spring-context")
+    "shopCompileOnly"("org.springframework:spring-tx")
+    "shopAnnotationProcessor"(libs.lombok)
+    "shopAnnotationProcessor"(project(":codegen"))
+    // The migration guide's MapStruct mappers, compiled by MapStruct's processor in the same build as the chains.
+    "shopImplementation"("org.mapstruct:mapstruct:1.6.3")
+    "shopAnnotationProcessor"("org.mapstruct:mapstruct-processor:1.6.3")
+}
+
+// The shop run as a Spring Boot application, and the README, the mapping guide and the migration guide held to it: each
+// Java block is the shop's code, and each error they show is the one the processor or a mapper gives for the change
+// they describe.
+val shopTest by sourceSets.creating {
+    compileClasspath += shop.output
+    runtimeClasspath += shop.output
+}
+
+dependencies {
+    "shopTestImplementation"(project(path))
+    "shopTestImplementation"(platform(libs.junitBom))
+    "shopTestImplementation"(platform("org.springframework.boot:spring-boot-dependencies:$springBootVersion"))
+    "shopTestImplementation"(libs.junitJupiter)
+    "shopTestRuntimeOnly"(libs.junitPlatformLauncher)
+    "shopTestImplementation"("org.springframework.boot:spring-boot-starter-test")
+    "shopTestImplementation"("org.springframework.boot:spring-boot-starter-jdbc")
+    // reads the JSON the README sends to an updater
+    "shopTestImplementation"("tools.jackson.core:jackson-databind")
+    "shopTestImplementation"(testFixtures(project(":codegen")))
+    "shopTestImplementation"(project(":codegen"))
+    "shopTestImplementation"("org.mapstruct:mapstruct:1.6.3")
+    "shopTestRuntimeOnly"(libs.h2)
+}
+
+val testShop by tasks.registering(Test::class) {
+    description = "Runs the README's shop as a Spring Boot application and holds the README and its guides to it."
+    group = "verification"
+    testClassesDirs = shopTest.output.classesDirs
+    classpath = shopTest.runtimeClasspath
+    // The tests read the root README, the mapping guide and the migration guide, so an edit to one of them alone has to
+    // rerun them rather than take their outcome from the build cache.
+    inputs.file(rootProject.file("README.md")).withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(rootProject.file("docs/mapping.md")).withPathSensitivity(PathSensitivity.NONE)
+    inputs.file(rootProject.file("docs/mapstruct-migration.md")).withPathSensitivity(PathSensitivity.NONE)
+}
+
+tasks.named("check") { dependsOn(testShop) }
+
+tasks.jacocoTestReport {
+    dependsOn(testShop)
+    executionData(testShop.get())
 }

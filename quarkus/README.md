@@ -1,5 +1,9 @@
 # telescope-quarkus
 
+> Most examples on this page show the older form of a mapper, `mapperForward(...)` and `@Bridge` fields. New mappers are
+> written as `map(...).to(...)`, which [mappers](../docs/mapping.md) explains, and are beans with no annotation, as
+> [every mapper field is a bean](#every-mapper-field-is-a-bean) shows.
+
 `telescope-quarkus` is a Quarkus 4 extension for the [telescope](../README.md) mappers an application defines. Every
 `@Bridge` mapper field of the application is a CDI bean of the field's own type; see
 [Every mapper field is a bean](#every-mapper-field-is-a-bean). It answers telescope's refusals on Quarkus REST; see
@@ -71,10 +75,10 @@ indexed, for example with `quarkus.index-dependency`.
 
 ## An order resource
 
-The order resource of the [root README](../README.md), on Quarkus. Its entities, records and mapper fields are the same,
-and `Catalog` is a CDI bean of the application. Quarkus closes the session when the transaction ends and has no Open
-Session In View, so the resource holds the transaction and maps each response inside it, and the service flushes a
-change before the resource maps it, so the answer carries the new version.
+The order resource of [changing an entity](../docs/changing-an-entity.md), on Quarkus. Its entities, records and mapper
+fields are the same, and `Catalog` is a CDI bean of the application. Quarkus closes the session when the transaction
+ends and has no Open Session In View, so the resource holds the transaction and maps each response inside it, and the
+service flushes a change before the resource maps it, so the answer carries the new version.
 
 <!-- prettier-ignore -->
 ```java
@@ -145,6 +149,28 @@ The same requests answer as they do on Spring, a stale PATCH with 409, an unknow
 number with 409.
 
 ## Every mapper field is a bean
+
+A mapper written as `map(...).to(...)` needs no annotation. As soon as `telescope-codegen` compiles it, the extension
+registers it as a bean of its own type, and a resource takes it by injection:
+
+```java
+interface OrderMappers {
+  Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+}
+
+@ApplicationScoped
+class Checkouts {
+
+  private final Mapper<Order, PickList> toPickList; // OrderMappers.PICK_LIST
+
+  Checkouts(Mapper<Order, PickList> toPickList) {
+    this.toPickList = toPickList;
+  }
+}
+```
+
+[Mappers](../docs/mapping.md#beans-and-testing-without-a-container) shows one that asks a bean of yours. The rest of
+this section is the older form, a `@Bridge` field.
 
 For every `@Bridge` field of a class in the application's index, the extension registers one synthetic `@Singleton` bean
 of the field's declared type. A resource takes it by injection:
@@ -221,9 +247,10 @@ Two mappers from one source class to a message fail the publisher when it is bui
 
 ### A mapper with no bean
 
-A field without `@Bridge`, or one in a module whose build lost `telescope-codegen`, has no bean, so an injection point
-asking for its type fails the build. ArC would report `Unsatisfied dependency` with no word of `@Bridge`; when no bean
-has a type assignable to the point's mapper type, the extension fails the build first, with a report that says why:
+A mapper `telescope-codegen` did not compile has no bean, and neither has an older-form field without `@Bridge`, so an
+injection point asking for its type fails the build. ArC would report `Unsatisfied dependency` with no word of
+`@Bridge`; when no bean has a type assignable to the point's mapper type, the extension fails the build first, with a
+report that says why:
 
 ```text
 No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.

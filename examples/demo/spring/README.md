@@ -1,5 +1,8 @@
 # The order service on Spring Boot
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../../../docs/mapping.md) explains.
+
 The shop's order API with its orders in a database. Here the mapping meets JPA: the `Order` entity's lines are a
 collection Hibernate manages and deletes orphans from, each line points back at its order, and the customer is a lazy
 association that stays a proxy until something reads it. A PATCH has to update that managed entity in place, and a

@@ -26,20 +26,21 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The HTTP exchanges the README shows, held to one run of the README's resource. Each request of
- * every exchange is sent as written, in the order the page shows them, to a fresh database holding
- * Ada Lovelace's order SO-1001, and the response must carry the status, every header and every
- * field the README shows for it, with the value shown. A body the README shows whole is the whole
- * body; one it shortens with {@code …} leaves out fields, and holds none the response does not.
+ * The HTTP exchanges the entity guide, {@code docs/changing-an-entity.md}, shows, held to one run
+ * of the guide's resource. Each request of every exchange is sent as written, in the order the page
+ * shows them, to a fresh database holding Ada Lovelace's order SO-1001, and the response must carry
+ * the status, every header and every field the guide shows for it, with the value shown. A body the
+ * guide shows whole is the whole body; one it shortens with {@code …} leaves out fields, and holds
+ * none the response does not.
  */
 @SpringBootTest(
   classes = HeroApplication.class,
   webEnvironment = WebEnvironment.RANDOM_PORT,
   properties = {
-    "spring.datasource.url=jdbc:h2:mem:readme-exchange;DB_CLOSE_DELAY=-1", "spring.jpa.open-in-view=false",
+    "spring.datasource.url=jdbc:h2:mem:entity-guide-exchange;DB_CLOSE_DELAY=-1", "spring.jpa.open-in-view=false",
   }
 )
-class ReadmeExchangeTest {
+class EntityGuideExchangeTest {
 
   private static final Pattern REQUEST = Pattern.compile("(GET|POST|PATCH|PUT|DELETE) (\\S+)");
   private static final Pattern RESPONSE = Pattern.compile("HTTP/1\\.1 (\\d{3}) (.+)");
@@ -54,18 +55,18 @@ class ReadmeExchangeTest {
   @Autowired
   private EntityManagerFactory factory;
 
-  private static String readme() throws IOException {
-    return Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
+  private static String guide() throws IOException {
+    return Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("docs/changing-an-entity.md"));
   }
 
   /**
    * The bodies of every fence that opens with {@code opening}, in the order the page shows them.
    */
-  private static List<String> fences(final String readme, final String opening) {
+  private static List<String> fences(final String guide, final String opening) {
     final var all = new ArrayList<String>();
-    for (var at = readme.indexOf(opening); at >= 0; at = readme.indexOf(opening, at + 1)) {
-      final var start = readme.indexOf('\n', at) + 1;
-      all.add(readme.substring(start, readme.indexOf("\n```", start)));
+    for (var at = guide.indexOf(opening); at >= 0; at = guide.indexOf(opening, at + 1)) {
+      final var start = guide.indexOf('\n', at) + 1;
+      all.add(guide.substring(start, guide.indexOf("\n```", start)));
     }
     return all;
   }
@@ -116,13 +117,13 @@ class ReadmeExchangeTest {
 
   @Test
   @DisplayName(
-    "each request of the README's exchanges, sent in page order to the README's resource, answers the status," +
-      " headers and fields the README shows"
+    "each request of the guide's exchanges, sent in page order to the guide's resource, answers the status," +
+      " headers and fields the guide shows"
   )
   void theExchangeIsARun() throws Exception {
     HeroApplication.seed(transactions, SharedEntityManagerCreator.createSharedEntityManager(factory));
     final var client = HttpClient.newHttpClient();
-    final var steps = fences(readme(), "```http\n")
+    final var steps = fences(guide(), "```http\n")
       .stream()
       .flatMap(f -> steps(f).stream())
       .toList();

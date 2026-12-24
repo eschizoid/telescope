@@ -5,8 +5,8 @@ import java.math.BigDecimal;
 import java.util.Map;
 
 /**
- * Prices a line by its SKU: the service the README's line rows call, a bean in an application. It
- * holds two products and refuses a line naming any other SKU.
+ * Prices a line by its SKU: the service the entity guide's line rows call, a bean in an
+ * application. It holds two products and refuses a line naming any other SKU.
  */
 public class Catalog {
 

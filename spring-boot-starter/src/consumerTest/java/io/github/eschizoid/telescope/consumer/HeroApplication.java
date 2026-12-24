@@ -10,8 +10,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The README's resource as an application: its controller, service and repository over Hibernate
- * and H2, with the {@code Catalog} bean its line rows call.
+ * The entity guide's resource as an application: its controller, service and repository over
+ * Hibernate and H2, with the {@code Catalog} bean its line rows call.
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration

@@ -6,7 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import java.math.BigDecimal;
 
-/** The README's order line, priced from the catalog and pointing back at its order. */
+/** The entity guide's order line, priced from the catalog and pointing back at its order. */
 @Entity
 public class OrderLine {
 

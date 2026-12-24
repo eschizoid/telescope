@@ -1,5 +1,8 @@
 # telescope ↔ MapStruct — migration coverage matrix
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 An evidence-grounded audit of MapStruct's feature surface against telescope — a coverage audit, not a parity claim: a
 majority of rows are ⚠️ partial, each with its real limitation stated. Every row cites the telescope source and tests it
 rests on. A citation names the file and then the class, method, or test display name it means, rather than a line

@@ -1,7 +1,27 @@
-# How do I map…
+# Mappers
 
-Each line is a word of `map(Source.class).to(Target.class)`. `MappingHowToTest` compiles and runs every one of them,
-with the annotation processor and without it.
+A mapper turns one object into another: an order into the receipt a customer sees, a checkout into the order you store.
+Fields with the same name match on their own. You write only what's different, and the build stops when a field of the
+result has nothing to fill it. [← back to README](../README.md)
+
+Every example on this page is the shop from the README: a `Checkout` comes in, an `Order` is stored, the customer gets a
+`Receipt`, and the warehouse gets a `PickList`. One more appears here: when the order leaves, the warehouse records a
+`Shipment` and the customer gets a `ShippingEmail`.
+
+On this page:
+
+- **In a hurry:** [how do I…](#how-do-i), with one line for each.
+- **Writing one:** [a first mapper](#a-first-mapper), [what maps itself](#what-maps-itself), [the words](#the-words).
+- **Values:** [nulls](#nulls), [conditions](#conditions), [dates and numbers](#dates-and-numbers).
+- **More than one mapper:** [one mapper using another](#one-mapper-using-another),
+  [beans, and testing without a container](#beans-and-testing-without-a-container),
+  [a list of objects](#a-list-of-objects), [types that contain themselves](#types-that-contain-themselves).
+- **When something is wrong:** [errors](#errors), each with its text and what to write,
+  [what is generated](#what-is-generated) and [what mappers cannot do yet](#what-mappers-cannot-do-yet).
+
+## How do I…
+
+These fill a customer from one flat row of an import, `record CustomerRow(String firstName, String lastName, …)`:
 
 | How do I…                                  | Write                                                                              |
 | ------------------------------------------ | ---------------------------------------------------------------------------------- |
@@ -12,15 +32,17 @@ with the annotation processor and without it.
 | make a nested object of a flat row         | `.set(Customer::name).from(NAME)`, `NAME` a mapper of the row                      |
 | read a value inside an object that is null | `.set(ExportRow::city).from(Customer::address, Address::city)`, steps              |
 
-A `from` is one lambda of one expression, or method references. A lambda takes the whole source, and Java checks what it
-gives against the property, type arguments included, so a lambda giving a `List<Integer>` into a `List<String>` does not
-compile; leave its parameter's type out, since a typed parameter takes an overload Java checks nothing on, and the
-mapper refuses it. Method references are steps, each taking what the one before gave, and a null between them gives null
-without calling the rest: that is the way to read inside an object that may be null, which a lambda does not do for you.
-Anything longer than one expression goes in a static method the `from` names; a lambda with a block body, or a lambda
-among other steps, stops the build with the line to write. A step that fails keeps its exception and message, and the
-stack trace names the mapper and the property it was filling:
-`Suppressed: MappedAt: in Clinic.EVENT, set(CalendarEvent::start)`.
+**When a field needs a bit of logic, write it in place as a lambda, or as an ordinary Java method you name.** A `from`
+takes one or the other:
+
+- **One lambda, of one expression.** It gets the whole source, and Java checks what it gives against the field, inside a
+  list too. Leave the type of its parameter out. What it calls on a null is yours to guard.
+- **Method references, as steps.** Each takes what the one before gave, and a null on the way gives null without calling
+  the rest. That is how you read inside an object that may be missing.
+
+Anything longer than one expression goes in a static method, `from(Texts::greeting)`. A lambda with a block body, or one
+among other steps, stops the build with the line to write. When a step fails while it runs, the exception stays as it is
+and its stack trace says where: `Suppressed: MappedAt: in Clinic.EVENT, set(CalendarEvent::start)`.
 
 A renamed property converts as a property of the same name would, element by element: text fills an enum, a number or a
 boolean, an `int` fills a `long`, and a `List<Integer>` fills a `Set<String>`. What converts by no such rule, a date
@@ -30,3 +52,440 @@ the type it gives, as `List::copyOf` does not, is refused too, since nothing can
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.
+
+## A first mapper
+
+<!-- prettier-ignore -->
+```java
+interface OrderMappers {
+  Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+      .set(Receipt::customerName).from(Order::getCustomer, Customer::getName).orElse("walk-in")
+      .set(Receipt::total).from(Order::total);
+}
+```
+
+`map` is a static import from `io.github.eschizoid.telescope.Telescope`, and `Mapper` lives in
+`io.github.eschizoid.telescope.conversion`. A mapper is a constant: declare it in an interface, as here, or as a
+`static final` field of any class. You run it with `map`:
+
+```java
+Receipt receipt = OrderMappers.RECEIPT.map(order);
+```
+
+`map(Order.class).to(Receipt.class)` is a mapper already. On its own it fills every field of the receipt from the field
+of the order with the same name. Each `set` after it fills one field the names cannot: the customer's name from inside
+the customer, and the total from a method of the order. The order's margin is not on the receipt, so nothing reads it,
+and that is fine. A receipt field that nothing fills is not fine: the build stops and names it.
+
+## What maps itself
+
+Anything with the same name maps without a word from you, at every depth:
+
+| What you have                                              | How it maps                                                                                     |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| records                                                    | component by component                                                                          |
+| beans with getters and setters                             | property by property, built with the no-argument constructor and the setters                    |
+| classes with a builder or an all-args constructor          | through `builder()` when the class has one, or else the constructor whose parameter names match |
+| classes Lombok writes with `@Data`, `@Value` or `@Builder` | the same, with Lombok anywhere on the annotation processor path                                 |
+| `List`, `Set`, `Map` values and `Optional`                 | element by element; a list fills a set and a set fills a list; a map's keys stay as they are    |
+| a `String` and a number, an enum or a `boolean`            | each into the other; text that is no number fails when it runs, naming the field and the text   |
+| a smaller number and a larger one                          | an `int` fills a `long`; a `long` never fills an `int` on its own                               |
+| two enums                                                  | constant by constant, by name                                                                   |
+| two sealed interfaces                                      | case by case: each case becomes the case of the other side whose fields it has                  |
+
+The pick list needs no words at all. Its items are the order's items, and each `Picked` takes the item's `sku` and
+`quantity`:
+
+```java
+Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+
+record PickList(String number, List<Picked> items) {}
+
+record Picked(String sku, int quantity) {}
+```
+
+The receipt's payment works the same way. A `Card` becomes a `CardView` and a `PayPal` account a `PayPalView`, because
+each case of `PaymentView` has the fields of one case of `Payment`. Dates and text do not map themselves, because a date
+has many ways to be written; [dates and numbers](#dates-and-numbers) shows how you pick one.
+
+A mapper only reads its source and never builds one, so the source can be an abstract class, or a class with no
+constructor you could call.
+
+## The words
+
+Most of the words a mapper says are in the email a customer gets when the order leaves:
+
+<!-- prettier-ignore -->
+```java
+interface ShippingMappers {
+  DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+  Mapper<Shipment, ShippingEmail> EMAIL = map(Shipment.class).to(ShippingEmail.class)
+      .set(ShippingEmail::number).from(Shipment::order, Order::getNumber)
+      .set(ShippingEmail::receipt).from(Shipment::order, OrderMappers.RECEIPT)
+      .set(ShippingEmail::shippedOn).from(Shipment::shippedOn, DAY::format)
+      .set(ShippingEmail::postage).from(Shipment::postage, Money::show)
+      .set(ShippingEmail::tracking).from(Shipment::tracking).orElse("not tracked")
+      .set(ShippingEmail::note).from(Shipment::note, Notes::unlessBlank).orElse("-")
+      .set(ShippingEmail::sender).to("orders@shop.example");
+}
+```
+
+<!-- prettier-ignore -->
+```java
+record Shipment(Order order, LocalDate shippedOn, String carrier, String tracking, int parcels,
+                BigDecimal postage, String note) {}
+
+record ShippingEmail(String number, Receipt receipt, String shippedOn, String carrier, String tracking,
+                     String parcels, String postage, String note, String sender) {}
+```
+
+The carrier maps itself, and so do the parcels, an `int` written as text. Each word does one thing:
+
+| Word                            | What it does                                                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `map(A.class).to(B.class)`      | a mapper from `A` to `B`, filling every field of `B` from the field of `A` with the same name |
+| `set(B::x).from(A::y)`          | fills `x` from a field of `A`, or from a method of `A`                                        |
+| `set(B::x).from(A::y, ...)`     | up to five steps, each a method taking what the step before gives                             |
+| `set(B::x).from(A::y, MAPPER)`  | fills `x` with what another mapper makes of `y`                                               |
+| `set(B::x).using(Bean::method)` | fills `x` from a method of one of your beans, taking the `A` or nothing                       |
+| `set(B::x).to(value)`           | fills `x` with the same value every time                                                      |
+| `.orElse(value)`                | after a `from` or `using`: fills `x` with `value` wherever that word gave null                |
+| `each(B::xs, MAPPER)`           | fills the collection `xs` from the collection of `A` with the same name, through `MAPPER`     |
+| `set(B.X).from(A.Y, A.Z)`       | between two enums: `Y` and `Z` become `X`                                                     |
+
+`from` with one step reads a field, as `Shipment::tracking`, or calls a method, as `Order::total` on the receipt. With
+more steps, the first reads the source and each step after it takes what the one before gave: a field of it
+(`Order::getNumber`), a static method taking it (`Money::show`), or a method of a constant (`DAY::format`). Every step
+is a method reference. In place of the second step you can name another mapper: `OrderMappers.RECEIPT` turns the
+shipment's order into the email's receipt.
+
+`to` fills a field with one value: every email comes from `orders@shop.example`. The value is made once, where you
+declare the mapper, and so is a value you give `orElse`. A value that is not a literal, an enum constant or a constant,
+such as `new BigDecimal("0.50")`, is read by the generated code from the mapper's field, so that field cannot be
+`private`; a field of an interface never is.
+
+`using` and `each` appear in the README's checkout, under [one mapper using another](#one-mapper-using-another) and
+[beans](#beans-and-testing-without-a-container). `set(...).from(...)` between enums is the README's `STATUS`:
+
+<!-- prettier-ignore -->
+```java
+Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+    .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
+```
+
+`NEW` and `PAID` keep their names. An enum mapper takes as many `set(...).from(...)` as it needs, and a constant that
+one of them names still takes the source constant of its own name: were there a `Status.CLOSED`, it would stay `CLOSED`.
+Every status has to go somewhere, so a status with no constant of its name and no `set` stops the build.
+
+## Nulls
+
+A mapper never calls a method on null. Where a step gives null, the steps after it are skipped and the word gives null.
+An order with no customer gives a receipt whose customer name is null, and `Customer::getName` is never called.
+
+`orElse` fills what would be null. On `RECEIPT`, an order with no customer gives a receipt for `walk-in`. On `EMAIL`, a
+shipment with no tracking number says `not tracked`. `orElse` comes last on a `from` or `using`, once, and its value has
+the type of the field `set` names. It fills the field wherever the word gave null, whichever step gave it. Give it a
+method reference to a method that takes nothing, and the method is called only when the value is missing.
+
+Two more rules:
+
+- A null source gives a null result: `RECEIPT.map(null)` is null.
+- A null written into a primitive gives its default. A `null` `Integer` fills an `int` with `0`, and a null `Boolean`
+  fills a `boolean` with `false`.
+
+`orElse(null)` and `to(null)` stop the build, because a field nothing fills is null already.
+
+## Conditions
+
+A condition is a method that gives null where it does not hold, followed by `orElse`. A warehouse note of only spaces
+should read `-` on the email:
+
+```java
+final class Notes {
+
+  static String unlessBlank(final String note) {
+    return note.isBlank() ? null : note;
+  }
+}
+```
+
+`.from(Shipment::note, Notes::unlessBlank).orElse("-")` copies a written note, and writes `-` where the note is blank or
+missing. `unlessBlank` is never called with null, so it does not check for it.
+
+## Dates and numbers
+
+Text has many ways to write a date or an amount, so you name the one you want: a method of a constant you declare, or a
+static method of your own. `DAY` is a `DateTimeFormatter` held in the mapper's interface, and
+`from(Shipment::shippedOn, DAY::format)` writes 24 December 2026 as `24/12/2026`. The postage goes through a method of
+the shop's own:
+
+```java
+final class Money {
+
+  static String show(final BigDecimal amount) {
+    return NumberFormat.getCurrencyInstance(Locale.UK).format(amount);
+  }
+}
+```
+
+A constant is a `static final` field. Every field of an interface is one. The generated code calls `DAY.format(...)` on
+that same field, so the method must belong to it: a method of anything else stops the build.
+
+A `DecimalFormat` or a `SimpleDateFormat` held in a constant stops the build. Each `java.text.Format` keeps state while
+it formats, so two requests formatting at once can garble each other's text:
+
+```text
+ShippingMappers.EMAIL: from for ShippingEmail::postage calls format, a method of a NumberFormat, which keeps state while it formats and is not safe across threads
+    Use a formatter that is, as java.time.format.DateTimeFormatter, or a static method that makes a NumberFormat for each call
+```
+
+`Money.show` is that static method: it makes a new `NumberFormat` on every call. A `DateTimeFormatter` is safe to share,
+which is why `DAY` can be a constant.
+
+## One mapper using another
+
+A mapper uses another mapper only where you name it. The README's order names the mapper of its items:
+
+<!-- prettier-ignore -->
+```java
+Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
+    .set(Item::getPrice).using(Catalog::price);
+
+Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
+    .each(Order::getItems, ITEM)
+    .set(Order::getMargin).using(Pricing::margin);
+```
+
+`each(...)` names the mapper for a list or a set. For a single value, name it as the last step:
+`.set(ShippingEmail::receipt).from(Shipment::order, OrderMappers.RECEIPT)`. Where no mapper is named, the values map by
+their names. That is how the receipt's address and items map without a word.
+
+When another `map(...).to(...)` mapper of the same two types is declared in the code the processor compiles with yours,
+the module being built, and yours does not name it, the build stops and shows the line to write:
+
+```text
+OrderMappers.ORDER: Checkout.items maps CartItem to Item by name, and OrderMappers.ITEM maps them too, which this mapper does not name
+    Write each(Order::getItems, ITEM) to convert it through OrderMappers.ITEM
+```
+
+A mapper in another module or a jar is not looked for, and neither is an older-form `@Bridge` field: there the values
+map by their names. Without the processor nothing is looked for at all.
+
+## Beans, and testing without a container
+
+`using` asks one of your beans. `Catalog` prices an item and `Pricing` works out the margin; both are plain classes:
+
+```java
+@Component
+class Catalog {
+
+  BigDecimal price(final CartItem item) {
+    return PRICES.get(item.sku());
+  }
+}
+```
+
+The method takes what the mapper maps, a `CartItem` here, or nothing at all. On Spring Boot and on Quarkus each mapper
+is a bean of its own type, and the starter hands it the beans it asks for once, at startup. You inject it by its type:
+
+```java
+private final Mapper<Checkout, Order> toOrder; // OrderMappers.ORDER
+```
+
+When the application has no bean of a class a mapper asks for, it does not start:
+
+```text
+The mapper OrderMappers.ORDER needs a bean of Pricing, for set(Order::getMargin).using(Pricing::margin), and the application declares none. Declare a bean of com.example.shop.Pricing.
+```
+
+Without a container, as in a unit test, `with` hands a mapper its beans and gives back a new `Mapper` that has them:
+
+```java
+// in a test, without Spring
+Item item = OrderMappers.ITEM.with(new Catalog()).map(new CartItem("BAG-04", 3));
+
+Order order = OrderMappers.ORDER.with(new Catalog(), new Pricing()).map(checkout);
+```
+
+The mapper in the field never changes, so a test cannot leak its beans into another. Call it without its beans and it
+refuses before it reads anything:
+
+```text
+OrderMappers.ITEM needs a bound Catalog for set(Item::getPrice).using(Catalog::price), and none is bound. Inject the Mapper<CartItem, Item> bean, or bind one with OrderMappers.ITEM.with(catalog).
+```
+
+## A list of objects
+
+A mapper maps one object, and it is a `Function`, so a stream takes it as it is:
+
+```java
+List<Receipt> receipts = orders.stream().map(OrderMappers.RECEIPT).toList();
+```
+
+## Types that contain themselves
+
+A shelf of the shop holds the shelves under it. One mapper maps the whole tree, at every depth:
+
+```java
+record Category(String name, List<Category> children) {}
+
+record CategoryView(String name, List<CategoryView> children) {}
+
+Mapper<Category, CategoryView> MENU = map(Category.class).to(CategoryView.class);
+```
+
+An object that leads back to one the mapper is still converting, such as a shelf listed among its own children, is not
+followed again: it becomes null at that point, so a loop in your data cannot make the mapper run forever.
+
+## What is generated
+
+While your code compiles, `telescope-codegen` writes a plain Java class for each mapper, with the calls you would have
+written by hand. It is named after your interface and field, as `OrderMappers_RECEIPT`, so a stack trace names the
+mapper, and sits in the package of the interface or class that declares the mapper. Gradle writes it under
+`build/generated/sources/annotationProcessor`, Maven under `target/generated-sources/annotations`. You never call it:
+the constant runs it.
+
+Without the processor the mappers still run, at 1.1 to 1.8 times MapStruct's time, and nothing is checked until one is
+first used. The same mistakes are refused then, in the same words. Each mapper logs a warning once:
+
+```text
+The mapper com.example.shop.OrderMappers.RECEIPT (Order → Receipt) has no generated code, so it works out each conversion as it runs, which is slower: telescope-codegen did not compile com.example.shop.OrderMappers. Put telescope-codegen on the annotation processor path of the module that compiles it. Where it is there already, a processor ahead of it claimed every annotation and started no further round, so javac never called it: put telescope-codegen before the other processors on the path.
+```
+
+Spring and Quarkus register no bean for such a mapper. A mapper declared in a nested class is checked, but nothing is
+generated for it, and the build says so:
+
+```text
+Inner.PICKS: no code is generated for this mapper, since com.example.shop.Nested.Inner is a nested class, so it works out each conversion as it runs, which is slower
+    Declare Inner in a file of its own
+```
+
+## Errors
+
+Each error names the mapper and says what is wrong, and most have a second line that says what to write. The processor
+reports most of them as compile errors on the mapper; without it, the mapper throws the same text the first time it
+runs.
+
+**A field nothing fills.** Someone adds `giftNote` to the receipt:
+
+```text
+OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
+    Add giftNote to Order, or set(Receipt::giftNote).from(...)
+```
+
+**Two types that do not map themselves.** The email's `shippedOn` is text and the shipment's is a `LocalDate`, and the
+`set` for it is missing:
+
+```text
+ShippingMappers.EMAIL: shippedOn is a LocalDate in the source and a String in the target, and text holds a date or time only in a format you name
+    Write it with a step in from, as DAY::format on a DateTimeFormatter constant DAY, or give both sides one type
+```
+
+**A number that could lose its value.** Were the shipment to count parcels in a `long` and the email in an `int`:
+
+```text
+ShippingMappers.EMAIL: parcels is a long in the source and an int in the target, which cannot hold every value of it
+    Convert it with a step in from that says what happens when it does not fit, as Math::toIntExact for a long into an int, or give both sides one type
+```
+
+Here that is `.set(ShippingEmail::parcels).from(Shipment::parcels, Math::toIntExact)`, which throws when the number does
+not fit.
+
+**Text that is no number**, when it runs, for a quantity sent as `"three"` into an `int`:
+
+```text
+'quantity' got "three", not an int
+```
+
+**An enum constant with nowhere to go.** Someone adds `REFUNDED` to `Status`:
+
+```text
+OrderMappers.STATUS: nothing says what Status.REFUNDED becomes
+    Add REFUNDED to StatusView, or set(StatusView....).from(Status.REFUNDED)
+```
+
+`orElse` does not hide this one, or the two below: each needs a decision only you can make.
+
+**A sealed case that fits two cases.** Give `Card` an `email` and it has every field of both views:
+
+```text
+OrderMappers.RECEIPT: Card of Payment could become CardView or PayPalView of PaymentView, since Card has every property of each
+    Give PayPalView a property Card lacks, so Card becomes CardView
+```
+
+**A sealed case that fits none.** Give `PayPalView` a `payerId` that `PayPal` does not have:
+
+```text
+OrderMappers.RECEIPT: no case of PaymentView can take PayPal of Payment, since each has a property PayPal lacks
+    Give one case of PaymentView only properties PayPal has
+```
+
+**A field filled twice:**
+
+```text
+OrderMappers.RECEIPT: Receipt.total is filled twice
+    Keep one set(Receipt::total) or each(Receipt::total, ...)
+```
+
+**A lambda with a body.** A lambda is one expression; `from(order -> { return order.getCustomer().getName(); })` stops
+the build:
+
+```text
+OrderMappers.RECEIPT: set(Receipt::customerName).from(...) is given a lambda with a block body, and a step of from is one expression
+    Move it to a method and name it: from(Owner::method)
+```
+
+`set`, `using` and `orElse` take method references only.
+
+**A method that is no field.** `set(Receipt::toString)`:
+
+```text
+OrderMappers.RECEIPT: set(Receipt::toString) names Receipt::toString, which is no property of Receipt
+    Name a record component of Receipt, or a getX() or isX() method
+```
+
+**A private method.** A step calling a `private static` method of the interface, which the generated class cannot call:
+
+```text
+ShippingMappers.EMAIL: the word for ShippingEmail::note calls ShippingMappers.unlessBlank, which the generated mapper in package 'com.example.shop' cannot reach
+    Make it public, or move it into that package
+```
+
+**`orElse(null)` and `to(null)`:**
+
+```text
+ShippingMappers.EMAIL: orElse(null) for ShippingEmail::tracking fills nothing, since the property is null already when nothing else fills it
+    Leave orElse out, or give it a value
+```
+
+```text
+ShippingMappers.EMAIL: to(null) for ShippingEmail::sender gives the property no value
+    Write the value it always holds, as set(ShippingEmail::sender).to(...), or fill it with from(...)
+```
+
+The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `java.text.Format`](#dates-and-numbers),
+[a missing bean or an unbound mapper](#beans-and-testing-without-a-container), and
+[a nested class or no processor](#what-is-generated).
+
+## What mappers cannot do yet
+
+- **Match an interface's properties by name.** A Spring Data projection, or any interface with getters such as
+  `interface Picking { String getSku(); int getQuantity(); }`, maps nothing by name yet. Name each getter with a `set`,
+  and the mapper works; the build says which lines to write:
+
+  ```text
+  Parcels.PICKED: a mapper does not match the properties of an interface by name yet, so nothing fills Picked.sku and Picked.quantity from Picking
+      Write each of them:
+        set(Picked::sku).from(Picking::getSku)
+        set(Picked::quantity).from(Picking::getQuantity)
+  ```
+
+- **Map in both directions.** A mapper goes one way. For a second direction, declare a second mapper; one test line,
+  `assertEquals(card, CARD.map(CUSTOMER.map(card)))`, says that the two agree.
+- **Leave a field empty on purpose.** Every field of the result is filled, and `to(null)` stops the build. Remove the
+  field from the result, or fill it.
+- **Write into an object you already hold**, such as an order loaded from the database. That is what
+  `apply(...).to(...)` does: [changing an object](changing-an-object.md).
+- **Several sources, `@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not
+  sealed.** The [migration guide](mapstruct-migration.md) says what to write for each.

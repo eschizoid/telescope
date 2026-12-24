@@ -1,5 +1,8 @@
 # Telescope vs MapStruct — Head-to-Head Performance Analysis
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 Goal: measure telescope's codegen path against MapStruct's compile-time-generated output, identify any real overhead,
 and propose remediations where the gap is structural.
 

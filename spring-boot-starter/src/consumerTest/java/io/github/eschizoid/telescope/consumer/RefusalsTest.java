@@ -20,10 +20,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * What the README's resource answers a request it refuses, on a real server over Hibernate and H2:
- * a customer id that names no customer and a SKU the catalog does not hold answer 422 naming the
- * field the request sent, and an order number already taken answers 409 naming the number; none of
- * them writes anything.
+ * What the entity guide's resource answers a request it refuses, on a real server over Hibernate
+ * and H2: a customer id that names no customer and a SKU the catalog does not hold answer 422
+ * naming the field the request sent, and an order number already taken answers 409 naming the
+ * number; none of them writes anything.
  */
 @SpringBootTest(
   classes = HeroApplication.class,

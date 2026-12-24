@@ -1,5 +1,8 @@
 # Introspection — see what a mapper does (`explain()` / `trace()`)
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 Every mapper and navigator can describe its own structure statically, or narrate one conversion with values filled in.
 [← back to README](../README.md)
 

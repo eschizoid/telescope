@@ -1,5 +1,8 @@
 # Compile-time codegen
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 The `@Focus` / `@BeanFocus` / `@Bridge` processors: what they generate, how to install them, processor ordering with
 Lombok, and the JPMS story. [← back to README](../README.md)
 

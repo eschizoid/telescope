@@ -28,10 +28,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * The README's Quarkus resource, its service and its Panache repository, as the Quarkus consumer
- * compiles them, over Hibernate ORM and H2: each verb answers through {@code DTO} with the lazy
- * customer and lines, which the resource's transaction keeps readable, and what a POST or a PATCH
- * writes is read back in a transaction of its own.
+ * The entity guide's Quarkus resource, its service and its Panache repository, as the Quarkus
+ * consumer compiles them, over Hibernate ORM and H2: each verb answers through {@code DTO} with the
+ * lazy customer and lines, which the resource's transaction keeps readable, and what a POST or a
+ * PATCH writes is read back in a transaction of its own.
  */
 class HeroResourceTest {
 

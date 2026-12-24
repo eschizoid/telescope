@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
 /**
- * The README's resource written by hand, as an application: the same entities, repository and
+ * The entity guide's resource written by hand, as an application: the same entities, repository and
  * {@code Catalog} bean as the one telescope maps, with every telescope auto-configuration left out,
  * so nothing but the hand-written code converts a request or a response.
  */

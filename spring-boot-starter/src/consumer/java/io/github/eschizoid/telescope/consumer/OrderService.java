@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The README's service layer: it owns the transaction and the hop between the request types and the
- * entity, through the two edit mapper fields the starter injects as beans.
+ * The entity guide's service layer: it owns the transaction and the hop between the request types
+ * and the entity, through the two edit mapper fields the starter injects as beans.
  */
 @Service
 @Transactional

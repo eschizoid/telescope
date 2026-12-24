@@ -1,5 +1,8 @@
 # telescope and MapStruct side by side
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../../docs/mapping.md) explains.
+
 The `mapstruct-vs-telescope` module writes the same `Order` to `OrderDto` mapping with MapStruct 1.6.3 and with
 telescope, so you can run both and compare them. Run the tests with this command:
 
@@ -181,8 +184,8 @@ io.github.eschizoid.telescope.mapper.Order.OrderDto.level = FINER
 
 ## When MapStruct is the right pick
 
-MapStruct is the better fit in some cases, and the root README's
-[comparison](../../README.md#when-mapstruct-is-the-right-pick) lists them:
+MapStruct is the better fit in some cases, and the [comparison](../../docs/mapstruct-comparison.md#which-to-pick) lists
+them:
 
 - You need mapping bodies written in an embedded expression language, such as `@Mapping(expression = "java(...)")`, or
   qualifier dispatch. Telescope takes plain Java mappers passed to `Mapping.via(...)` instead.

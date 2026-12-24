@@ -1,5 +1,8 @@
 # telescope-codegen
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../docs/mapping.md) explains.
+
 `telescope-codegen` holds the annotation processors that generate code at compile time for the [core DSL](../README.md).
 Each annotated type gets a typed navigator, a converter, or a binder, and `javac` checks every step in it. A generated
 navigator gives the same results as the reflective `Telescope.of(Class)` path through the same fields. A generated
@@ -399,6 +402,5 @@ javac also warns that the file was created in the last round, which fails a buil
 ## Performance
 
 Measured figures for the generated converter against MapStruct, per tier and call shape (`BRIDGE_FN`, `BRIDGE.read` and
-`BRIDGE.set`), are in the root README's [Measured performance](../README.md#measured-performance) section. The static
-`forward` rows are in [benchmarks/README.md](../benchmarks/README.md#mapstruct-comparison). The method and the per-fork
-numbers are in [docs/perf-mapstruct-comparison.md](../docs/perf-mapstruct-comparison.md).
+`BRIDGE.set`), are in [docs/perf-mapstruct-comparison.md](../docs/perf-mapstruct-comparison.md) with the method and the
+per-fork numbers. The static `forward` rows are in [benchmarks/README.md](../benchmarks/README.md#mapstruct-comparison).

@@ -1,5 +1,8 @@
 # Runtime collection mapping measurements
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 This benchmark isolates a reused `Telescope.mapper(...)` runtime mapper. Mapper construction is excluded: each JMH state
 creates one mapper in `@Setup`, then measures `forward` and `backward`. The fixture maps a container of `Value(int)` to
 `ValueDto(int)` with runtime structural mapping.

@@ -17,8 +17,9 @@ import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * What goes wrong in the README's hand-written PATCH when a line its comments mark is left out, run
- * against the README's entities over Hibernate and H2: each comment states one of these outcomes.
+ * What goes wrong in the entity guide's hand-written PATCH when a line its comments mark is left
+ * out, run against the entity guide's entities over Hibernate and H2: each comment states one of
+ * these outcomes.
  */
 @SpringBootTest(
   classes = HeroApplication.class,

@@ -1,5 +1,8 @@
 # telescope-jpa
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../docs/mapping.md) explains.
+
 `telescope-jpa` is the entity end of [telescope](../README.md). It makes a mapper safe to run over JPA entities: mapping
 an entity never loads a lazy collection the mapping only copies, and never throws `LazyInitializationException` for one,
 inside a session or after it has closed. It also lets core read a lazy Hibernate proxy as the entity class it stands
