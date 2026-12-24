@@ -202,8 +202,7 @@ processor keeps working at the runtime path's speed, and on Spring and Quarkus t
 which path runs:
 
 - `explain()` on a `@Bridge` field's mapper starts `Runs: generated` or `Runs: runtime`, with the reason when it is the
-  runtime path, and each starter's startup block prints `generated` or `runtime` for the mapper each mapped endpoint
-  converts through.
+  runtime path.
 - A `@Bridge` field on the runtime path logs one `WARNING` per class and pair, under the
   `io.github.eschizoid.telescope.Telescope` logger, naming the field, the pair, why and the fix. Two fields of one pair
   in one class are named in one warning. There are four reasons. The processor did not compile the class:

@@ -60,10 +60,11 @@ curl -s -X PATCH localhost:8080/orders/SO-1001 -H 'Content-Type: application/jso
    otherwise it writes the fields that are not null into the `Order` the persistence context manages, and Hibernate
    increments the version. The lines go through `addLine` into the `@OneToMany` list the entity already holds, so the
    list keeps its identity, Hibernate deletes the old line rows and the new line gets its foreign key.
-5. **Back out.** `@TelescopePatchMapping(to = OrderDto.class)` on
+5. **Back out.**
    [`OrderController`](spring/src/main/java/io/github/eschizoid/telescope/demo/spring/OrderController.java) maps the
-   entity the handler returns through the bridge generated from `OrderMappers.DTO`. The response has the new lines, a
-   total computed from them, the discount code and tags the order kept, and no cost price:
+   entity the service answers through the bean of `OrderMappers.DTO`, which runs the bridge generated from the field.
+   The response has the new lines, a total computed from them, the discount code and tags the order kept, and no cost
+   price:
 
 ```text
 {"number":"SO-1001","version":1,"delivery":"EXPRESS","lines":[{"sku":"BAG-04","name":"Tote bag","quantity":3,"unitPrice":15.00}],
@@ -104,16 +105,15 @@ public static final ForwardMapper<BankTransfer, BankTransferDto> BANK = mapperFo
 `to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)`.
 
 **Code that holds an order converts it through the field.** A test or a service writes
-`OrderMappers.DTO.forward(order)`; a handler that returns the order names the DTO in its mapped-response annotation
-instead.
+`OrderMappers.DTO.forward(order)`; a handler injects the field's bean and calls it the same way.
 
-**The list endpoint returns summaries, and the handler returns entities.** On Spring, `@TelescopeGetMapping` names the
-response type and the starter maps the value where Spring MVC writes the body, so the handler does not convert it:
+**The list endpoint answers summaries of the entities the service returns.** On Spring, the handler maps each one
+through the bean of `OrderMappers.SUMMARY`:
 
 ```java
-@TelescopeGetMapping(value = "/orders", to = OrderSummary.class)
-List<Order> list() {
-  return orders.list();
+@GetMapping("/orders")
+List<OrderSummary> list() {
+  return orders.list().stream().map(summary::forward).toList();
 }
 ```
 
@@ -163,11 +163,14 @@ public static final Mapper<PlaceOrderV2, PlaceOrder> V2 = mapper(
 );
 ```
 
-On Spring the handler takes the service's type, and `@TelescopeRequestBody` names the type on the wire:
+On Spring the handler takes the type on the wire and maps it before the service places the order:
 
 ```java
-@TelescopePostMapping(value = "/v2/orders", to = OrderV2Dto.class)
-ResponseEntity<Order> placeV2(@TelescopeRequestBody(from = PlaceOrderV2.class) final PlaceOrder command)
+@PostMapping("/v2/orders")
+ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
+  final var order = orders.place(placeV2.forward(request));
+  return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.forward(order));
+}
 ```
 
 On Quarkus the annotation has the same name and the same `from`, and the resource method returns a `RestResponse`:
@@ -402,7 +405,7 @@ fails naming `buyerEmail`.
 | `telescope-jpa` leaving the dashboard's unloaded tags unloaded         | the Spring app's `DashboardTest` and `DashboardWithoutTelescopeJpaTest` |
 | `explain()`                                                            | `OrderDeskTest`, `OrderRun`                                             |
 | an injected `@Bridge` field bean, its line mapper cleaning each SKU    | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
-| `@TelescopeGetMapping`, `@TelescopeRequestBody`                        | the Spring app's `OrderApiTest`                                         |
+| a Spring handler mapping through a field's bean, both ways             | the Spring app's `OrderApiTest`                                         |
 | `@TelescopeResponse`, `@TelescopeRequestBody` on Quarkus REST          | the Quarkus app's `OrderApiTest`, and `OrderApiIT` on a native build    |
 | a runtime mapper over a lazy Hibernate proxy                           | the Spring app's `CustomerProxyTest`                                    |
 | the compile-time verifier                                              | `VerifierTest`                                                          |

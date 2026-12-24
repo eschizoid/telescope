@@ -1,6 +1,12 @@
 # ADR-0020: Mapped Spring MVC responses through composed mapping annotations
 
-**Status:** Accepted · **Date:** 2026-10-11 (amended 2026-11-20, 2026-12-04)
+**Status:** Superseded by ADR-0030 · **Date:** 2026-10-11 (amended 2026-11-20, 2026-12-04; superseded 2026-12-24)
+
+> **Superseded (2026-12-24).** The composed annotations, `@TelescopeResponse` and everything that served them are
+> removed (ADR-0030). A handler calls the bean of a mapper field and declares the type it answers. Mapping where Spring
+> MVC writes the body took wrapping its return-value handlers, an advice placed inside the transaction proxy and a
+> rewrite of springdoc's documents, each a copy of what Spring MVC or the application already does, and left the
+> signature naming a type the client never received. This record describes the feature as it was.
 
 > **Amendment (2026-12-04, inside the transaction).** A handler whose transaction a proxy applies, `@Transactional` on
 > the method or its class, has its value mapped inside that transaction: an advice placed in the controller's proxy

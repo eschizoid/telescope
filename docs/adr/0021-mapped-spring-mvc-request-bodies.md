@@ -1,6 +1,12 @@
 # ADR-0021: Mapped Spring MVC request bodies
 
-**Status:** Accepted · **Date:** 2026-10-12 (amended 2026-12-04)
+**Status:** Superseded by ADR-0030 · **Date:** 2026-10-12 (amended 2026-12-04; superseded 2026-12-24)
+
+> **Superseded (2026-12-24).** `@TelescopeRequestBody` and `TelescopeRequest` are removed (ADR-0030). A handler takes
+> the type the client sends with Spring's `@RequestBody` and maps it through the bean of a mapper field before it calls
+> the service. Reading the body as another type than the parameter's took a parameter view, an argument resolver placed
+> ahead of Spring's and a rewrite of springdoc's documents, each a copy of what Spring MVC already does. This record
+> describes the feature as it was.
 
 > **Amendment (2026-12-04, no projections).** The `@TelescopeMapper` projection beans and the `using` attribute are
 > removed (ADR-0027's amendment). The lookup takes the `Mapper` bean the registry holds for the pair, else the bean of

@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.consumer;
 
-import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
-import io.github.eschizoid.telescope.spring.web.TelescopePatchMapping;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.SpringBootConfiguration;
@@ -9,6 +8,8 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The README's service behind a controller that holds no transaction: the service's transaction has
- * committed by the time a handler returns, so each response is mapped after it.
+ * committed by the time a handler maps what it answers, so each response is mapped after it.
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration
@@ -35,15 +36,16 @@ class ServiceTransactionApplication {
   static class OrderController {
 
     private final OrderService service;
+    private final ForwardMapper<Order, OrderDto> dto;
 
-    @TelescopeGetMapping(value = "/{number}", to = OrderDto.class)
-    ResponseEntity<Order> get(@PathVariable final String number) {
-      return ResponseEntity.of(service.get(number));
+    @GetMapping("/{number}")
+    ResponseEntity<OrderDto> get(@PathVariable final String number) {
+      return ResponseEntity.of(service.get(number).map(dto::forward));
     }
 
-    @TelescopePatchMapping(value = "/{number}", to = OrderDto.class)
-    ResponseEntity<Order> change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
-      return ResponseEntity.of(service.change(number, changes));
+    @PatchMapping("/{number}")
+    ResponseEntity<OrderDto> change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
+      return ResponseEntity.of(service.change(number, changes).map(dto::forward));
     }
   }
 }

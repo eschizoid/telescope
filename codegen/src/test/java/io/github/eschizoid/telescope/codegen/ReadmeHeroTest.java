@@ -276,7 +276,7 @@ class ReadmeHeroTest {
     List.of("Telescope needs neither", SPRING + "OrderMappers.java"),
     List.of("and one call in the service", SPRING + "OrderService.java"),
     List.of("is built from the request", SPRING + "OrderMappers.java"),
-    List.of("the annotation names the type the client receives", SPRING + "OrderController.java"),
+    List.of("The handler maps the entity the service answers", SPRING + "OrderController.java"),
     List.of("Its one row reads", SPRING + "OrderMappers.java")
   );
 
@@ -356,11 +356,7 @@ class ReadmeHeroTest {
         () -> "README shows no line of OrderMappers: " + line
       );
     }
-    for (final var verb : List.of(
-      "@TelescopeGetMapping(value",
-      "@TelescopeGetMapping(to",
-      "@TelescopePostMapping(to"
-    )) {
+    for (final var verb : List.of("@GetMapping(\"/{number}\")", "@GetMapping\n", "@PostMapping\n")) {
       assertTrue(
         fenceAfter(readme, "The controller hands each request").contains(verb),
         () -> "README's controller has no " + verb

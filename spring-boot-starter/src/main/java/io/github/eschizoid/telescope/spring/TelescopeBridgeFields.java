@@ -1,10 +1,13 @@
 package io.github.eschizoid.telescope.spring;
 
 import io.github.eschizoid.telescope.MapChain;
+import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.util.List;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanClassLoaderAware;
@@ -42,10 +45,17 @@ import org.springframework.core.ResolvableType;
  * string, never a class literal, so Spring AOT writes code for it whatever the access of the class
  * that declares the field; this registrar itself is left out of the AOT-processed context, whose
  * definitions already hold the beans.
+ *
+ * <p>It logs the beans it registers at {@code INFO} under this class's name, one line each with the
+ * pair, a merge field's sources as {@code merged sources}, and the services the bean is bound to,
+ * and nothing where the application has no field. An AOT-processed context, which leaves this
+ * registrar out, logs nothing.
  */
 public final class TelescopeBridgeFields
   implements BeanDefinitionRegistryPostProcessor, BeanClassLoaderAware, BeanRegistrationAotProcessor
 {
+
+  private static final Logger LOGGER = System.getLogger(TelescopeBridgeFields.class.getName());
 
   private ClassLoader loader = TelescopeBridgeFields.class.getClassLoader();
 
@@ -59,9 +69,15 @@ public final class TelescopeBridgeFields
 
   @Override
   public void postProcessBeanDefinitionRegistry(final BeanDefinitionRegistry registry) throws BeansException {
+    final var lines = new StringBuilder();
     for (final var named : BridgeRegistry.beanNames(BridgeRegistry.fields(loader)).entrySet()) {
       final var provider = named.getKey();
       final var name = named.getValue();
+      final var from =
+        provider.sourceType() == Sources.class ? "merged sources" : provider.sourceType().getSimpleName();
+      lines.append("\n  ").append(name).append(" (").append(from);
+      lines.append(" → ").append(provider.targetType().getSimpleName()).append(')');
+      for (final var service : provider.services()) lines.append(", bound to ").append(service.getSimpleName());
       final var definition = new RootBeanDefinition(TelescopeBridgeFields.class);
       definition.setTargetType(
         ResolvableType.forClassWithGenerics(provider.fieldType(), provider.sourceType(), provider.targetType())
@@ -80,6 +96,7 @@ public final class TelescopeBridgeFields
       final var full = BridgeRegistry.fullBeanName(provider);
       if (!full.equals(name)) registry.registerAlias(name, full);
     }
+    if (!lines.isEmpty()) LOGGER.log(Level.INFO, () -> "Mapper beans:" + lines);
   }
 
   @Override

@@ -6,14 +6,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import io.github.eschizoid.telescope.codegen.BridgeProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
-import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -29,6 +26,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import javax.annotation.processing.Processor;
 import javax.tools.JavaFileObject;
 import javax.tools.ToolProvider;
@@ -48,7 +49,6 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.aot.ApplicationContextAotGenerator;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.ResolvableType;
-import org.springframework.http.MediaType;
 import org.springframework.javapoet.ClassName;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -58,9 +58,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
  * each service, and a service with no bean, or two with none primary, fails startup naming the
  * field, the row and the service; any other field's bean is the field's own value, built only when
  * something injects it; a private field has none; a {@code Mapper} field's bean joins the registry;
- * a bean of the same type the application declares stands beside the field's; and a mapped endpoint
- * converts through the field's bean. The model is compiled with the processor into a loader of its
- * own, so no other test's context sees its fields.
+ * a bean of the same type the application declares stands beside the field's; and a controller that
+ * injects the field's bean converts through it bound. The model is compiled with the processor into
+ * a loader of its own, so no other test's context sees its fields.
  */
 class FieldBeansTest {
 
@@ -152,21 +152,24 @@ class FieldBeansTest {
       package fx;
 
       import io.github.eschizoid.telescope.conversion.EditMapper;
-      import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
+      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import org.springframework.web.bind.annotation.GetMapping;
       import org.springframework.web.bind.annotation.PathVariable;
       import org.springframework.web.bind.annotation.RestController;
 
       @RestController
       public class LineApi {
         private final EditMapper<LineChanges, Line> lines;
+        private final ForwardMapper<Line, LineView> view;
 
-        public LineApi(final EditMapper<LineChanges, Line> lines) {
+        public LineApi(final EditMapper<LineChanges, Line> lines, final ForwardMapper<Line, LineView> view) {
           this.lines = lines;
+          this.view = view;
         }
 
-        @TelescopeGetMapping(value = "/lines/{sku}", to = LineView.class)
-        public Line line(@PathVariable("sku") final String sku) {
-          return lines.forward(new LineChanges(sku));
+        @GetMapping("/lines/{sku}")
+        public LineView line(@PathVariable("sku") final String sku) {
+          return view.forward(lines.forward(new LineChanges(sku)));
         }
       }
       """
@@ -270,6 +273,23 @@ class FieldBeansTest {
       """
     ),
     ProcessorHarness.source("fx.MemoDto", "package fx; public record MemoDto(String text) {}"),
+    ProcessorHarness.source("fx.Slip", "package fx; public record Slip(String text, String name) {}"),
+    ProcessorHarness.source(
+      "fx.Slips",
+      """
+      package fx;
+      import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
+      import io.github.eschizoid.telescope.Sources;
+      import io.github.eschizoid.telescope.Telescope;
+      import io.github.eschizoid.telescope.annotations.Bridge;
+      import io.github.eschizoid.telescope.conversion.Mapper;
+      public final class Slips {
+        private Slips() {}
+        @Bridge
+        public static final Mapper<Sources, Slip> SLIP = Telescope.merge(Slip.class, auto(Note.class), auto(Tag.class));
+      }
+      """
+    ),
     ProcessorHarness.source("fx.Tip", "package fx; public record Tip(String text) {}"),
     ProcessorHarness.source("fx.TipDto", "package fx; public record TipDto(String text) {}"),
     ProcessorHarness.source(
@@ -294,85 +314,20 @@ class FieldBeansTest {
         public static TipDto tip(final Tip tip) { return TIP.forward(tip); }
       }
       """
-    ),
-    ProcessorHarness.source(
-      "fx.LineIntake",
-      """
-      package fx;
-      import io.github.eschizoid.telescope.spring.web.TelescopeRequestBody;
-      import org.springframework.web.bind.annotation.PostMapping;
-      import org.springframework.web.bind.annotation.RestController;
-      @RestController
-      public class LineIntake {
-        @PostMapping("/lines")
-        public int add(@TelescopeRequestBody(from = LineChanges.class) final Line line) {
-          return line.getPrice();
-        }
-      }
-      """
     )
   );
-
-  /**
-   * Two fields for one pair, as two compilations that never saw each other would record them: each
-   * provider is written by hand, and an endpoint maps the pair.
-   */
-  private static final List<JavaFileObject> TWO_FIELDS = List.of(
-    ProcessorHarness.source("fq.Coin", "package fq; public record Coin(String id) {}"),
-    ProcessorHarness.source("fq.CoinDto", "package fq; public record CoinDto(String id) {}"),
-    ProcessorHarness.source("fq.FirstCoins", "package fq; public final class FirstCoins {}"),
-    ProcessorHarness.source("fq.SecondCoins", "package fq; public final class SecondCoins {}"),
-    ProcessorHarness.source("fq.FirstCoinsProvider", provider("FirstCoins")),
-    ProcessorHarness.source("fq.SecondCoinsProvider", provider("SecondCoins")),
-    ProcessorHarness.source(
-      "fq.CoinApi",
-      """
-      package fq;
-      import io.github.eschizoid.telescope.spring.web.TelescopeGetMapping;
-      import org.springframework.web.bind.annotation.RestController;
-      @RestController
-      public class CoinApi {
-        @TelescopeGetMapping(value = "/coin", to = CoinDto.class)
-        public Coin coin() {
-          return new Coin("c");
-        }
-      }
-      """
-    )
-  );
-
-  private static String provider(final String declaring) {
-    return """
-    package fq;
-    import io.github.eschizoid.telescope.conversion.BridgeProvider;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
-    public final class DECLARINGProvider implements BridgeProvider {
-      public Class<?> sourceType() { return Coin.class; }
-      public Class<?> targetType() { return CoinDto.class; }
-      public Class<?> declaringType() { return DECLARING.class; }
-      public String fieldName() { return "COIN"; }
-      public Class<?> fieldType() { return ForwardMapper.class; }
-      public Object bridge() { return "no bridge"; }
-    }
-    """.replace("DECLARING", declaring);
-  }
 
   private static Path modelDir;
   private static ClassLoader loader;
-  private static ClassLoader twoFields;
 
   @BeforeAll
   static void compile() throws IOException {
-    modelDir = compiled(MODEL, "");
+    modelDir = compiled(MODEL);
     loader = loaderOf(modelDir);
-    twoFields = loaderOf(compiled(TWO_FIELDS, "fq.FirstCoinsProvider\nfq.SecondCoinsProvider\n"));
   }
 
-  /**
-   * A directory holding {@code sources} compiled with the processor, whose provider list is the one
-   * the processor wrote, else {@code providers}.
-   */
-  private static Path compiled(final List<JavaFileObject> sources, final String providers) throws IOException {
+  /** A directory holding {@code sources} compiled with the processor. */
+  private static Path compiled(final List<JavaFileObject> sources) throws IOException {
     final var compilation = ProcessorHarness.compileFully(
       List.<Processor>of(new BridgeProcessor()),
       List.of(),
@@ -389,11 +344,6 @@ class FieldBeansTest {
       final var file = dir.resolve(e.getKey());
       Files.createDirectories(file.getParent());
       Files.writeString(file, e.getValue());
-    }
-    if (!providers.isEmpty()) {
-      final var file = dir.resolve("META-INF/services/" + BridgeProvider.class.getName());
-      Files.createDirectories(file.getParent());
-      Files.writeString(file, providers);
     }
     return dir;
   }
@@ -463,6 +413,45 @@ class FieldBeansTest {
         )
       );
     });
+  }
+
+  @Test
+  @DisplayName(
+    "startup logs one line per field's bean, by its bean name, with its pair, a merge field's as merged sources, and" +
+      " the services it is bound to"
+  )
+  void eachBeanIsLogged() {
+    final var logged = new ArrayList<String>();
+    final var handler = new Handler() {
+      @Override
+      public void publish(final LogRecord entry) {
+        if (entry.getLevel() == Level.INFO) logged.add(entry.getMessage());
+      }
+
+      @Override
+      public void flush() {}
+
+      @Override
+      public void close() {}
+    };
+    final var logger = Logger.getLogger(TelescopeBridgeFields.class.getName());
+    logger.addHandler(handler);
+    try {
+      runner("catalog:Catalog", "labels:Labels").run(context ->
+        assertTrue(context.getStartupFailure() == null, () -> String.valueOf(context.getStartupFailure()))
+      );
+    } finally {
+      logger.removeHandler(handler);
+    }
+    assertEquals(1, logged.size(), logged::toString);
+    final var lines = logged.getFirst().lines().toList();
+    assertEquals("Mapper beans:", lines.getFirst());
+    assertTrue(lines.contains("  Shop.LINE (LineChanges → Line), bound to Catalog"), lines::toString);
+    assertTrue(lines.contains("  Notes.NOTE (Note → NoteDto)"), lines::toString);
+    assertTrue(lines.contains("  Slips.SLIP (merged sources → Slip)"), lines::toString);
+    assertTrue(lines.contains("  pa.Mappers.DTO (Item → ItemDto)"), lines::toString);
+    assertTrue(lines.contains("  pb.Mappers.DTO (Item → ItemDto)"), lines::toString);
+    assertFalse(logged.getFirst().contains("Notes.TIP"), lines::toString);
   }
 
   @Test
@@ -547,25 +536,6 @@ class FieldBeansTest {
       // The binary name is an alias of a bean named by its class's simple name.
       assertSame(context.getBean("Notes.NOTE"), context.getBean("fx.Notes.NOTE"));
     });
-  }
-
-  @Test
-  @DisplayName("two fields compiled apart for one pair fail startup where an endpoint maps the pair, naming both")
-  void twoFieldsForOnePairAreRefused() {
-    WebMvcTestSupport.runner()
-      .withClassLoader(twoFields)
-      .withUserConfiguration(load(twoFields, "fq.CoinApi"))
-      .run(context -> {
-        final var failure = context.getStartupFailure();
-        assertNotNull(failure);
-        assertTrue(
-          causes(failure).contains(
-            "CoinApi#coin: Two @Bridge fields declare Coin -> CoinDto, fq.FirstCoins.COIN and fq.SecondCoins.COIN, so" +
-              " the endpoint cannot tell which maps it."
-          ),
-          () -> causes(failure)
-        );
-      });
   }
 
   @Test
@@ -657,8 +627,8 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("a mapped endpoint converts through the bound bean of the field declaring its pair")
-  void endpointUsesTheBoundBean() {
+  @DisplayName("a controller injecting the beans of two fields calling services converts through both, bound")
+  void controllerUsesTheBoundBeans() {
     runner("catalog:Catalog", "labels:Labels")
       .withUserConfiguration(type("LineApi"))
       .run(context ->
@@ -669,21 +639,6 @@ class FieldBeansTest {
           .andExpect(jsonPath("$.price").value(40))
           .andExpect(jsonPath("$.label").value("L-abcd"))
       );
-  }
-
-  @Test
-  @DisplayName("a request body whose pair an edit mapper field with services declares converts through its bean")
-  void requestBodyThroughAnEditMapperField() {
-    runner("catalog:Catalog", "labels:Labels")
-      .withUserConfiguration(type("LineIntake"))
-      .run(context -> {
-        assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
-        MockMvcBuilders.webAppContextSetup(context.getSourceApplicationContext())
-          .build()
-          .perform(post("/lines").contentType(MediaType.APPLICATION_JSON).content("{\"sku\":\"abcd\"}"))
-          .andExpect(status().isOk())
-          .andExpect(content().string("40"));
-      });
   }
 
   @Test
@@ -732,14 +687,6 @@ class FieldBeansTest {
     definition.setTargetType(type);
     definition.setInstanceSupplier(() -> value);
     ((BeanDefinitionRegistry) context).registerBeanDefinition(name, definition);
-  }
-
-  private static Class<?> load(final ClassLoader from, final String name) {
-    try {
-      return from.loadClass(name);
-    } catch (final ClassNotFoundException e) {
-      throw new IllegalStateException(e);
-    }
   }
 
   private static String causes(final Throwable failure) {

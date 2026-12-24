@@ -2,7 +2,6 @@ package io.github.eschizoid.telescope.consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.spring.web.TelescopeEndpoints;
 import jakarta.persistence.EntityManagerFactory;
 import java.io.IOException;
 import java.net.URI;
@@ -27,12 +26,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The HTTP exchanges the README shows, and the startup block, held to one run of the README's
- * resource. Each request of every exchange is sent as written, in the order the page shows them, to
- * a fresh database holding Ada Lovelace's order SO-1001, and the response must carry the status,
- * every header and every field the README shows for it, with the value shown. A body the README
- * shows whole is the whole body; one it shortens with {@code …} leaves out fields, and holds none
- * the response does not.
+ * The HTTP exchanges the README shows, held to one run of the README's resource. Each request of
+ * every exchange is sent as written, in the order the page shows them, to a fresh database holding
+ * Ada Lovelace's order SO-1001, and the response must carry the status, every header and every
+ * field the README shows for it, with the value shown. A body the README shows whole is the whole
+ * body; one it shortens with {@code …} leaves out fields, and holds none the response does not.
  */
 @SpringBootTest(
   classes = HeroApplication.class,
@@ -56,18 +54,8 @@ class ReadmeExchangeTest {
   @Autowired
   private EntityManagerFactory factory;
 
-  @Autowired
-  private TelescopeEndpoints endpoints;
-
   private static String readme() throws IOException {
     return Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve("README.md"));
-  }
-
-  /** The body of the first fence that opens with {@code opening}, its language line included. */
-  private static String fence(final String readme, final String opening) {
-    final var all = fences(readme, opening);
-    assertThat(all).as("README has no fence opening with: %s", opening).isNotEmpty();
-    return all.getFirst();
   }
 
   /**
@@ -181,11 +169,5 @@ class ReadmeExchangeTest {
     } else {
       assertThat(actual).as(context).isEqualTo(expected);
     }
-  }
-
-  @Test
-  @DisplayName("the README shows the block the starter logs at startup for the README's resource")
-  void theStartupBlockIsTheLoggedOne() throws IOException {
-    assertThat(fence(readme(), "```text\nMapped bodies")).isEqualTo(endpoints.toString());
   }
 }

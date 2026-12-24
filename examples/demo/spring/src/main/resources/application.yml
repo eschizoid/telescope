@@ -4,8 +4,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
-    # Mapped responses convert the entity after the handler returns, while Spring MVC writes the
-    # body, so the lazy customer, lines and tags are read with the session the request opened.
+    # A handler maps the entity the service answers after the service's transaction has ended, so
+    # the lazy customer, lines and tags are read with the session the request opened.
     open-in-view: true
   data:
     web:

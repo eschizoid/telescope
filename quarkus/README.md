@@ -148,12 +148,12 @@ completes, one from `CompletableFuture.supplyAsync` for example, is already done
 timing, so such a response can read its lazy fields in tests and fail under load. Load what the response reads in the
 method, with a `join fetch` for example, or return a `Uni`.
 
-The mapper for each pair is found the way the Spring starter finds it: the `Mapper` bean the registry holds for it, else
-the bean of the `@Bridge` field declaring the pair, else `Telescope.mapperForward`, which takes a generated `@Bridge` or
-the same-name forward mapping. A same-name forward mapping where no property of the target is named like a property of
-the source is refused, since every body would carry only defaults; a pair where some property pairs maps, and leaves the
-others at their defaults. `@TelescopeResponse` names its type with `to`, and `@TelescopeRequestBody` its wire type with
-`from`; the build refuses one that leaves it out.
+The mapper for each pair is found in this order: the `Mapper` bean the registry holds for it, else the bean of the
+`@Bridge` field declaring the pair, else `Telescope.mapperForward`, which takes a generated `@Bridge` or the same-name
+forward mapping. A same-name forward mapping where no property of the target is named like a property of the source is
+refused, since every body would carry only defaults; a pair where some property pairs maps, and leaves the others at
+their defaults. `@TelescopeResponse` names its type with `to`, and `@TelescopeRequestBody` its wire type with `from`;
+the build refuses one that leaves it out.
 
 Nothing at the resource method names the mapper, so when the application starts the extension logs one block at `INFO`
 under `io.github.eschizoid.telescope.quarkus.rest.TelescopeEndpoints`, one line per mapped body, and only where the
@@ -167,17 +167,16 @@ Mapped bodies and the mapper each converts through:
   PATCH /orders/{number} OrderResource#change → OrderMappers.DTO (Order → OrderDto, generated)
 ```
 
-For the same application the lines match the
-[Spring starter's](../spring-boot-starter/README.md#which-mapper-each-body-uses), which lists what each mapper name
-means, except where the two routers treat a path differently: Quarkus REST ignores a trailing slash, so the line has
-none, where Spring MVC writes the path as declared. The path is the one Quarkus REST serves the method under, through
-every sub-resource locator above it, without the root path, `quarkus.rest.path` or an `@ApplicationPath`. The handler is
-the resource class routing the method, also for a method an interface or a base class declares, and a request body names
-its parameter, as `OrderResource#place(command)`. A `Mapper` bean of the application's own is named by its `@Named`
-value, else by its producer, as `bean OrderConfig#orderDto`. Inject `TelescopeEndpoints`, in
-`io.github.eschizoid.telescope.quarkus.rest`, to ask the same from a test: `all()` lists each body as an
-`EndpointMapper` record, sorted by path, then HTTP method, then handler, and `toString()` is the block. The bean is in
-every application, and lists nothing in one without Quarkus REST.
+After the arrow comes the mapper: a `@Bridge` field's bean by its name, `bean` and the name of a `Mapper` bean of the
+application's own, a generated bridge class, or `same-name mapping`; in brackets come the pair and `generated` or
+`runtime`. Quarkus REST ignores a trailing slash, so the line has none. The path is the one Quarkus REST serves the
+method under, through every sub-resource locator above it, without the root path, `quarkus.rest.path` or an
+`@ApplicationPath`. The handler is the resource class routing the method, also for a method an interface or a base class
+declares, and a request body names its parameter, as `OrderResource#place(command)`. A `Mapper` bean of the
+application's own is named by its `@Named` value, else by its producer, as `bean OrderConfig#orderDto`. Inject
+`TelescopeEndpoints`, in `io.github.eschizoid.telescope.quarkus.rest`, to ask the same from a test: `all()` lists each
+body as an `EndpointMapper` record, sorted by path, then HTTP method, then handler, and `toString()` is the block. The
+bean is in every application, and lists nothing in one without Quarkus REST.
 
 The build reads the annotations from the Jandex index and refuses a misconfigured method with the method named, for
 example a bare `Response`, which names no entity type (return `RestResponse<S>`), or a `Multi`, whose elements are
