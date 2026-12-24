@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.bridgexpkg.vm.VmAddress;
 import io.github.eschizoid.telescope.bridgexpkg.vm.VmAddressDto;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
  */
 class ViaClassNullGuardTest {
 
-  private static Mapper<VmSource, VmTarget> runtime() {
+  private static TwoWayMapper<VmSource, VmTarget> runtime() {
     final var sub = Telescope.mapper(VmAddress.class, VmAddressDto.class);
     return Telescope.mapper(VmSource.class, VmTarget.class, Mapping.via(VmSource::address, VmTarget::address, sub));
   }

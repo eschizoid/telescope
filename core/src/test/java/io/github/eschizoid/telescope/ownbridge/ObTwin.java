@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * A source declaring two targets, one of them {@link ObTwinDto}, whose simple name a class in
@@ -13,7 +13,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 @Bridge(ObTwinView.class)
 public record ObTwin(String name) {
   @Bridge
-  public static final Mapper<ObTwin, ObTwinDto> DTO = mapper(
+  public static final TwoWayMapper<ObTwin, ObTwinDto> DTO = mapper(
     ObTwin.class,
     ObTwinDto.class,
     to(ObTwin::name, ObTwinDto::name, ObUpperFn.class)

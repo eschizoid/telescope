@@ -29,11 +29,11 @@ class MissingMapperBeanSeveralFieldsTest {
     )
     .assertException(
       refusedWith(
-        "No bean of type Mapper<Coin, CoinDto> for parameter 'coins' of" +
+        "No bean of type TwoWayMapper<Coin, CoinDto> for parameter 'coins' of" +
           " io.github.eschizoid.telescope.quarkus.tests.askscoins.WantsCoinMapper constructor: the @Bridge fields" +
           " FirstCoins.COIN (ForwardMapper<Coin, CoinDto>) and SecondCoins.COIN (ForwardMapper<Coin, CoinDto>)" +
-          " convert Coin → CoinDto, and none is a Mapper<Coin, CoinDto>. Inject the type of one of them with" +
-          " @Named and its bean name, as @Named(\"FirstCoins.COIN\"), or declare one of them as a Mapper<Coin," +
+          " convert Coin → CoinDto, and none is a TwoWayMapper<Coin, CoinDto>. Inject the type of one of them with" +
+          " @Named and its bean name, as @Named(\"FirstCoins.COIN\"), or declare one of them as a TwoWayMapper<Coin," +
           " CoinDto>."
       )
     );

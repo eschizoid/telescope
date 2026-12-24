@@ -45,7 +45,7 @@ class DefaultStrategyReachTest {
       "package dr;\npublic class " +
       prefix +
       "Carrier {\n  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-      "  public static final io.github.eschizoid.telescope.conversion.Mapper<" +
+      "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<" +
       prefix +
       "Src, " +
       prefix +

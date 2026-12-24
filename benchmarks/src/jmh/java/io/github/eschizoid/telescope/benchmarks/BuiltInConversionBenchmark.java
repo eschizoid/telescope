@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.util.LinkedHashSet;
@@ -38,7 +38,7 @@ public class BuiltInConversionBenchmark {
 
   private BicOrder order;
   private BicPlain plain;
-  private Mapper<BicOrder, BicOrderDto> runtime;
+  private TwoWayMapper<BicOrder, BicOrderDto> runtime;
 
   @Setup
   public void setup() {

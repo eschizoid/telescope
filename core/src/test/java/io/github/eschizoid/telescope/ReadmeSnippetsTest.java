@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -106,7 +106,7 @@ class ReadmeSnippetsTest {
     @Test
     @DisplayName("renames apply recursively; the same row list runs backward")
     void mapperForwardAndBackward() {
-      final Mapper<Company, CompanyDto> dtoMapper = Telescope.mapper(
+      final TwoWayMapper<Company, CompanyDto> dtoMapper = Telescope.mapper(
         Company.class,
         CompanyDto.class,
         to(User::name, UserDto::fullName),

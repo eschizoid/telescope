@@ -5,7 +5,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
 
 /**
@@ -15,7 +15,7 @@ import io.github.eschizoid.telescope.mapping.WriteStrategy;
 public final class CityMappers {
 
   @Bridge
-  public static final Mapper<CityHolder, CityRow> ROW = Telescope.mapper(
+  public static final TwoWayMapper<CityHolder, CityRow> ROW = Telescope.mapper(
     CityHolder.class,
     CityRow.class,
     writeBeans(WriteStrategy.SETTERS),

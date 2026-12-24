@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.StaticCalls;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.Via;
@@ -183,7 +183,7 @@ final class ViaClasses {
     final Class<?> from,
     final Class<?> to
   ) {
-    final var mapper = Mapper.create(
+    final var mapper = TwoWayMapper.create(
       StaticCalls.function(forward),
       StaticCalls.function(backward),
       (Class<Object>) from,

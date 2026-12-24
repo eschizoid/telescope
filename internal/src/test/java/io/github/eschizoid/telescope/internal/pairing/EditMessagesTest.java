@@ -28,7 +28,7 @@ class EditMessagesTest {
   void viaEditsOutsideEdits() {
     assertEquals(
       "Telescope.mapperForward(Src, Tgt, ...) cannot convert 'lines' through an EditMapper: an edit mapper has no" +
-        " backward and runs only inside another edit mapper. Name a Mapper or a ForwardMapper in the via row, or" +
+        " backward and runs only inside another edit mapper. Name a TwoWayMapper or a ForwardMapper in the via row, or" +
         " build this mapper with Telescope.edits.",
       PairingMessages.viaEditsOutsideEdits("Telescope.mapperForward", "Src", "Tgt", "lines")
     );
@@ -39,7 +39,7 @@ class EditMessagesTest {
   void editHasNoBackward() {
     assertEquals(
       "SrcToTgtBridge is the bridge of an edit mapper, which converts in the direction the edit flows and has no" +
-        " backward. Declare a Mapper or a ForwardMapper for the other direction.",
+        " backward. Declare a TwoWayMapper or a ForwardMapper for the other direction.",
       PairingMessages.editHasNoBackward("SrcToTgtBridge")
     );
   }

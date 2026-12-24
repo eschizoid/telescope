@@ -52,7 +52,7 @@ class OwnBridgeAgreementTest {
     import io.github.eschizoid.telescope.annotations.*;
     import io.github.eschizoid.telescope.conversion.BridgeFn;
     import io.github.eschizoid.telescope.conversion.ForwardMapper;
-    import io.github.eschizoid.telescope.conversion.Mapper;
+    import io.github.eschizoid.telescope.conversion.TwoWayMapper;
     import io.github.eschizoid.telescope.mapping.NullHint;
     import io.github.eschizoid.telescope.mapping.WriteHint;
     import java.util.function.Supplier;
@@ -127,7 +127,7 @@ class OwnBridgeAgreementTest {
    * {@code @@InnerDto} that {@code Telescope.mapper} builds from {@code rows}.
    */
   private static String inner(final String components, final String... rows) {
-    return bridgedInner("Mapper", "mapper", components, rows);
+    return bridgedInner("TwoWayMapper", "mapper", components, rows);
   }
 
   /** As {@link #inner}, through {@code Telescope.mapperForward}, which is lenient. */
@@ -216,7 +216,7 @@ class OwnBridgeAgreementTest {
             "record @@Inner(String name, @@Part part) {}\n" +
             "final class @@Carrier {\n" +
             "  @Bridge\n" +
-            "  static final Mapper<@@Inner, @@InnerDto> MAPPER = Telescope.mapper(@@Inner.class, @@InnerDto.class," +
+            "  static final TwoWayMapper<@@Inner, @@InnerDto> MAPPER = Telescope.mapper(@@Inner.class, @@InnerDto.class," +
             " to(@@Inner::part, @@InnerDto::part, @@PartFn.class));\n" +
             "}\n" +
             holder(CALL)

@@ -71,7 +71,7 @@ class PathShorthandBridgeTest {
         HEADER +
           imports +
           "public final class Mappers {\n" +
-          "  @Bridge public static final Mapper<" +
+          "  @Bridge public static final TwoWayMapper<" +
           pair.replace(".class", "") +
           "> MAPPER = Telescope.mapper(" +
           pair +
@@ -283,7 +283,7 @@ class PathShorthandBridgeTest {
         HEADER +
           "public final class Mappers {\n" +
           members +
-          "  @Bridge public static final Mapper<" +
+          "  @Bridge public static final TwoWayMapper<" +
           pair.replace(".class", "") +
           "> MAPPER = Telescope.mapper(" +
           pair +

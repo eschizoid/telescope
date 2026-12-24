@@ -13,7 +13,7 @@ import java.util.Objects;
  * import static io.github.eschizoid.telescope.mapping.NullHint.NullStrategy.DEFAULT;
  * import static io.github.eschizoid.telescope.mapping.NullHint.nullSourceValues;
  *
- * final Mapper<UserEntity, UserDto> userMapper = Telescope.mapper(
+ * final TwoWayMapper<UserEntity, UserDto> userMapper = Telescope.mapper(
  *     UserEntity.class, UserDto.class,
  *     nullSourceValues(DEFAULT),                        // null auto-matched field → type default
  *     to(UserEntity::id, UserDto::userId));

@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.toFormatted;
 import static io.github.eschizoid.telescope.mapping.Mapping.toFormattedNumber;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -64,7 +64,7 @@ public class FormattedRowBenchmark {
   private FmtOrder order;
   private FmtOrderDto text;
   private FmtPlain plain;
-  private Mapper<FmtOrder, FmtOrderDto> runtime;
+  private TwoWayMapper<FmtOrder, FmtOrderDto> runtime;
 
   @Setup
   public void setup() {

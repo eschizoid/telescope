@@ -67,10 +67,10 @@ class ConstantLiteralEmissionTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.constant;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         public record KSrc(String name) {
           @Bridge
-          public static final Mapper<KSrc, KDst> MAPPER = Telescope.mapper(KSrc.class, KDst.class, constant(KDst::v, %s));
+          public static final TwoWayMapper<KSrc, KDst> MAPPER = Telescope.mapper(KSrc.class, KDst.class, constant(KDst::v, %s));
         }
         """.formatted(value)
       ),

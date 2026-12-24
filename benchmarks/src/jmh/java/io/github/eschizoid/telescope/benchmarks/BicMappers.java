@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.benchmarks;
 import static io.github.eschizoid.telescope.Telescope.mapper;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * The generated mappers {@link BuiltInConversionBenchmark} declares on fields: one converting every
@@ -14,8 +14,8 @@ public final class BicMappers {
   private BicMappers() {}
 
   @Bridge
-  public static final Mapper<BicOrder, BicOrderDto> DTO = mapper(BicOrder.class, BicOrderDto.class);
+  public static final TwoWayMapper<BicOrder, BicOrderDto> DTO = mapper(BicOrder.class, BicOrderDto.class);
 
   @Bridge
-  public static final Mapper<BicPlain, BicPlainDto> PLAIN = mapper(BicPlain.class, BicPlainDto.class);
+  public static final TwoWayMapper<BicPlain, BicPlainDto> PLAIN = mapper(BicPlain.class, BicPlainDto.class);
 }

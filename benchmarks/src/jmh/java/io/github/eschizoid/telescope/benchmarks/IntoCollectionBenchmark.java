@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,11 +16,11 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * {@code Mapper.into} writing a list property into a target that already holds a modifiable list,
- * across the list's size. The same class runs on both sides of an A/B: where {@code into} refills
- * the list the target holds, {@code intoRuntime} and {@code intoGenerated} copy the source's list
- * and then clear and refill the held one; where it replaces the list through the setter, they copy
- * and set.
+ * {@code TwoWayMapper.into} writing a list property into a target that already holds a modifiable
+ * list, across the list's size. The same class runs on both sides of an A/B: where {@code into}
+ * refills the list the target holds, {@code intoRuntime} and {@code intoGenerated} copy the
+ * source's list and then clear and refill the held one; where it replaces the list through the
+ * setter, they copy and set.
  *
  * <p>{@code handWrittenReplace} sets a copy of the source's list, which is what a replacing {@code
  * into} costs at the floor, and {@code handWrittenRefill} clears the held list and adds the
@@ -39,7 +39,7 @@ public class IntoCollectionBenchmark {
   @Param({ "1", "16", "256" })
   public int size;
 
-  private Mapper<IntoListSrc, IntoListTgt> runtime;
+  private TwoWayMapper<IntoListSrc, IntoListTgt> runtime;
   private IntoListSrc source;
   private IntoListTgt target;
 

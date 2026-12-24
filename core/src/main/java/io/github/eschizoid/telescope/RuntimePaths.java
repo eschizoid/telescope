@@ -5,7 +5,7 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -29,9 +29,9 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>A mapper built in a method, a lambda or a test is never a field and never a bean, so it is the
  * runtime mapper on purpose and nothing is said of it. Neither is a field filled through a helper
- * method, {@code static final Mapper<A, B> M = make();}, since the factory's caller is then the
- * helper, not the static initialiser. A static initialiser that calls a factory in a field's own
- * initializer builds that field's mapper. When the field carries {@code @Bridge}, it asked for
+ * method, {@code static final TwoWayMapper<A, B> M = make();}, since the factory's caller is then
+ * the helper, not the static initialiser. A static initialiser that calls a factory in a field's
+ * own initializer builds that field's mapper. When the field carries {@code @Bridge}, it asked for
  * generated code, so the factory warns once per class and pair, saying why it did not get it: the
  * processor did not compile the class, it did and {@code ServiceLoader} finds no provider for the
  * bridge, the bridge on the class path was generated from other rows, or the class was compiled
@@ -55,7 +55,7 @@ final class RuntimePaths {
 
   /** The types a mapper factory returns, which a starter registers a field of as a bean. */
   private static final Set<Class<?>> MAPPER_TYPES = Set.of(
-    Mapper.class,
+    TwoWayMapper.class,
     ForwardMapper.class,
     MapChain.class,
     EditMapper.class,

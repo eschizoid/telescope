@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Audit;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Customer;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Declared;
@@ -33,7 +33,7 @@ class DeclaredMergeTest {
   private static final Audit AUDIT = new Audit("sys");
 
   /** The runtime merge of the declaring class's rows, built where no field declares it. */
-  private static Mapper<Sources, Profile> runtime() {
+  private static TwoWayMapper<Sources, Profile> runtime() {
     return Telescope.merge(Profile.class, auto(Customer.class), from(Audit::by, Profile::by));
   }
 

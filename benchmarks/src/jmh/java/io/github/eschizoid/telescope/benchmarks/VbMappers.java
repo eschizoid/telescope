@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * The generated mappers {@link ViaRowBenchmark} declares on fields: one with a via row of two
@@ -15,14 +15,14 @@ public final class VbMappers {
   private VbMappers() {}
 
   @Bridge
-  public static final Mapper<VbFieldSrc, VbTgt> ITEMS = mapper(
+  public static final TwoWayMapper<VbFieldSrc, VbTgt> ITEMS = mapper(
     VbFieldSrc.class,
     VbTgt.class,
     via(VbFieldSrc::items, VbTgt::items, VbItemMap::forward, VbItemMap::backward)
   );
 
   @Bridge
-  public static final Mapper<VbClassSrc, VbTgt> NAMED = mapper(
+  public static final TwoWayMapper<VbClassSrc, VbTgt> NAMED = mapper(
     VbClassSrc.class,
     VbTgt.class,
     via(VbClassSrc::items, VbTgt::items, VbItemMap.class)

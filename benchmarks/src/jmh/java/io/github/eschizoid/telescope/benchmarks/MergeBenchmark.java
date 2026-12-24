@@ -5,7 +5,7 @@ import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 
 import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -45,8 +45,8 @@ public class MergeBenchmark {
   public record Profile(String id, String email, String name, String createdBy, long createdAt, String region) {}
 
   private Sources sources;
-  private Mapper<Sources, Profile> explicitMerge;
-  private Mapper<Sources, Profile> autoMerge;
+  private TwoWayMapper<Sources, Profile> explicitMerge;
+  private TwoWayMapper<Sources, Profile> autoMerge;
   private Customer customer;
   private Audit audit;
 

@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -50,7 +50,7 @@ import org.openjdk.jmh.infra.Blackhole;
  * skips the probe entirely — pure codegen-direct dispatch — and is the ceiling the {@code
  * field_holder} row can approach but not exceed.
  *
- * <p>Each {@link Telescope} / {@link Mapper} is built once in {@link #setup} and reused.
+ * <p>Each {@link Telescope} / {@link TwoWayMapper} is built once in {@link #setup} and reused.
  *
  * <p>Run with:
  *
@@ -87,8 +87,8 @@ public class HolderDispatchBenchmark {
   private BenchHolderSrc holderSrc;
   private BenchPlainSrc plainSrc;
 
-  private Mapper<BenchHolderSrc, BenchHolderTgt> mapHolder;
-  private Mapper<BenchPlainSrc, BenchPlainTgt> mapLmf;
+  private TwoWayMapper<BenchHolderSrc, BenchHolderTgt> mapHolder;
+  private TwoWayMapper<BenchPlainSrc, BenchPlainTgt> mapLmf;
 
   // Pre-built target instances for the backward-direction benchmarks — we do NOT want to time
   // forward() inside the backward() row.
@@ -164,9 +164,9 @@ public class HolderDispatchBenchmark {
   // ---- Deep-mapping forward (backward Iso branch on the source read) --------------------------
 
   /**
-   * Forward conversion via {@code Mapper.forward(a)} against an unannotated source/target pair — no
-   * holder, so the LMF-backed {@link io.github.eschizoid.telescope.internal.Records#read} runs the
-   * per-component reads inside {@link
+   * Forward conversion via {@code TwoWayMapper.forward(a)} against an unannotated source/target
+   * pair — no holder, so the LMF-backed {@link io.github.eschizoid.telescope.internal.Records#read}
+   * runs the per-component reads inside {@link
    * io.github.eschizoid.telescope.internal.Reflective#structuralIso}'s backward branch.
    */
   @Benchmark
@@ -187,7 +187,7 @@ public class HolderDispatchBenchmark {
   // ---- Deep-mapping backward -----------------------------------------------------------------
 
   /**
-   * Backward conversion via {@code Mapper.backward(b)} against an unannotated pair — same LMF
+   * Backward conversion via {@code TwoWayMapper.backward(b)} against an unannotated pair — same LMF
    * fallback as {@link #mapForward_lmf}, exercised on the opposite Iso direction.
    */
   @Benchmark

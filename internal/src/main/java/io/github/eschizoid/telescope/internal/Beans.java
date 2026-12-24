@@ -633,8 +633,8 @@ public final class Beans {
    * guard, so a null value is skipped rather than unboxed and the target property keeps its current
    * value.
    *
-   * <p>Used by {@code Mapper.into(target, source)} — the {@code @MappingTarget} equivalent — for
-   * in-place mutation of an existing target. Unlike {@link #settersWriter(Class)} it does NOT
+   * <p>Used by {@code TwoWayMapper.into(target, source)} — the {@code @MappingTarget} equivalent —
+   * for in-place mutation of an existing target. Unlike {@link #settersWriter(Class)} it does NOT
    * require a no-arg constructor: the caller supplies the already-constructed target, so only the
    * setters need to be public.
    *
@@ -729,8 +729,9 @@ public final class Beans {
         base = (BiConsumer<Object, Object>) callSite.getTarget().invoke();
       }
       // Same primitive-null guard as SettersWriter: null into a primitive setter must leave the
-      // target property unchanged, not NPE at the unbox — Mapper.into must not crash on the input
-      // Mapper.forward silently defaults (same-mapper symmetry).
+      // target property unchanged, not NPE at the unbox — TwoWayMapper.into must not crash on the
+      // input
+      // TwoWayMapper.forward silently defaults (same-mapper symmetry).
       return adapted(base, choice);
     } catch (final Throwable t) {
       throw new RuntimeException("Failed to set '" + name + "' on " + cls.getName(), t);
@@ -2614,7 +2615,7 @@ public final class Beans {
       // silently skip rather than throw. The names array passed to
       // {@code construct(...)} is derived from the target's getter set, not from a user-
       // authored builder name list, so an asymmetric writer contract here would diverge from
-      // {@code Mapper.forward} (via SettersWriter) on POJOs that happen to expose a static
+      // {@code TwoWayMapper.forward} (via SettersWriter) on POJOs that happen to expose a static
       // {@code builder()} factory. A BiConsumer no-op matches the dispatch path in
       // {@code construct(...)}.
       if (setter == null) return (BiConsumer<Object, Object>) (builder, value) -> {};

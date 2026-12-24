@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
@@ -445,7 +445,7 @@ class SetterTypeCrossPathTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static Mapper<Object, Object> mapper(final Class<?> from, final Class<?> to) {
+  private static TwoWayMapper<Object, Object> mapper(final Class<?> from, final Class<?> to) {
     return Telescope.mapper((Class<Object>) from, (Class<Object>) to);
   }
 
@@ -706,7 +706,7 @@ class SetterTypeCrossPathTest {
             ";\nfinal class %1$sCarrier {\n" +
             "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
             "  public static final io.github.eschizoid.telescope.conversion." +
-            (forwardOnly ? "ForwardMapper" : "Mapper") +
+            (forwardOnly ? "ForwardMapper" : "TwoWayMapper") +
             "<%1$sSrc, %1$sBean> MAPPER = io.github.eschizoid.telescope.Telescope." +
             (forwardOnly ? "mapperForward" : "mapper") +
             "(%1$sSrc.class, %1$sBean.class, io.github.eschizoid.telescope.mapping.Mapping." +

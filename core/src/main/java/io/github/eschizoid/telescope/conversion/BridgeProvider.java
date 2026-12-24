@@ -103,9 +103,9 @@ public interface BridgeProvider {
   }
 
   /**
-   * For a bridge a field declared, the field's raw type, {@code Mapper}, {@code ForwardMapper} or
-   * {@code EditMapper}, whose type arguments are {@link #sourceType()} and {@link #targetType()};
-   * null where {@link #fieldName()} is.
+   * For a bridge a field declared, the field's raw type, {@code TwoWayMapper}, {@code
+   * ForwardMapper} or {@code EditMapper}, whose type arguments are {@link #sourceType()} and {@link
+   * #targetType()}; null where {@link #fieldName()} is.
    */
   default Class<?> fieldType() {
     return null;
@@ -140,8 +140,8 @@ public interface BridgeProvider {
   }
 
   /**
-   * For a bridge a field declared, the target's properties, which {@code Mapper.into} writes. Empty
-   * for a bridge a class declared.
+   * For a bridge a field declared, the target's properties, which {@code TwoWayMapper.into} writes.
+   * Empty for a bridge a class declared.
    */
   default List<String> targetProperties() {
     return List.of();
@@ -149,9 +149,9 @@ public interface BridgeProvider {
 
   /**
    * For a bridge a field declared, whether the bridge updates a target in place itself, which the
-   * field's mapper's {@code Mapper.into} then calls: true where the target is a bean with a setter
-   * for every property the bridge writes. False for a bridge a class declared, and where {@code
-   * into} writes through the setters it looks up at run time instead.
+   * field's mapper's {@code TwoWayMapper.into} then calls: true where the target is a bean with a
+   * setter for every property the bridge writes. False for a bridge a class declared, and where
+   * {@code into} writes through the setters it looks up at run time instead.
    */
   default boolean writesInto() {
     return false;
@@ -160,12 +160,12 @@ public interface BridgeProvider {
   /**
    * Codegen-support seam: the mapper a {@code Telescope.mapper} call for this bridge's pair
    * returns, given {@code built}, the mapper over this bridge, and {@code grant}, which {@link
-   * BridgeRegistry#specialise(BridgeProvider, Mapper)} hands only to a registered provider. For a
-   * bridge a field declared, an instance of the class generated for the field, whose {@code
+   * BridgeRegistry#specialise(BridgeProvider, TwoWayMapper)} hands only to a registered provider.
+   * For a bridge a field declared, an instance of the class generated for the field, whose {@code
    * forward}, {@code backward} and {@code patch}, and {@code into} where {@link #writesInto} says
    * so, call the bridge directly; {@code built} itself otherwise.
    */
-  default Mapper<?, ?> mapper(final Mapper<?, ?> built, final BridgeGrant grant) {
+  default TwoWayMapper<?, ?> mapper(final TwoWayMapper<?, ?> built, final BridgeGrant grant) {
     return built;
   }
 

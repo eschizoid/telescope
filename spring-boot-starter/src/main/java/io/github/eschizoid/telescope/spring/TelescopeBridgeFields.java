@@ -24,10 +24,10 @@ import org.springframework.core.ResolvableType;
 /**
  * Registers, for every {@code @Bridge} field, one singleton bean of the field's declared type,
  * {@code EditMapper<OrderChanges, Order>}, {@code ForwardMapper<Order, OrderDto>} or {@code
- * Mapper<Order, OrderDto>}. Where the field's rows call a service, their own or through a mapper
- * they convert through, the bean holds the field's mapper bound to the one bean of each service,
- * and is built with the other singletons at startup; any other field's bean is the field's own
- * value, built only when something injects it. The fields are the ones the {@code @Bridge}
+ * TwoWayMapper<Order, OrderDto>}. Where the field's rows call a service, their own or through a
+ * mapper they convert through, the bean holds the field's mapper bound to the one bean of each
+ * service, and is built with the other singletons at startup; any other field's bean is the field's
+ * own value, built only when something injects it. The fields are the ones the {@code @Bridge}
  * processor recorded in its generated providers, which {@code ServiceLoader} finds; the field's
  * value is read from its provider, so nothing is scanned or read reflectively. A private field has
  * no bean, since no provider can read it.

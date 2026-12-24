@@ -68,7 +68,7 @@ generated path scores at least as high as the runtime on every row.
 // No rows = pure deep auto-recursion: same-name components identity-map (a
 // same-typed List/Set/Map is copied), nested records/POJOs recurse,
 // List/Set/Map/Optional lift automatically
-Mapper<UserEntity, UserDto> mapper = Telescope.mapper(UserEntity.class, UserDto.class);
+TwoWayMapper<UserEntity, UserDto> mapper = Telescope.mapper(UserEntity.class, UserDto.class);
 
 UserDto dto = mapper.forward(entity);
 
@@ -86,7 +86,7 @@ at any depth and cycles terminate.
 
 ```java
 @Bridge
-static final Mapper<UserEntity, UserDto> DTO = Telescope.mapper(UserEntity.class, UserDto.class);
+static final TwoWayMapper<UserEntity, UserDto> DTO = Telescope.mapper(UserEntity.class, UserDto.class);
 ```
 
 Each nested pair of records or beans gets a bridge of its own, containers lift, and a nested pair that has a `@Bridge`
@@ -116,7 +116,7 @@ converted the same way by both paths'</sub>
 ```java
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
-Mapper<Customer, CustomerDto> mapper = Telescope.mapper(
+TwoWayMapper<Customer, CustomerDto> mapper = Telescope.mapper(
   Customer.class,
   CustomerDto.class,
   to(Customer::email, CustomerDto::contactEmail)
@@ -173,7 +173,7 @@ import static io.github.eschizoid.telescope.Telescope.path;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 // Nested source -> flat target: source side is a real Telescope path, each hop typed
-Mapper<Order, OrderDto> mapper = Telescope.mapper(
+TwoWayMapper<Order, OrderDto> mapper = Telescope.mapper(
     Order.class, OrderDto.class,
     to(path(Order::customer, Customer::address, Address::city), OrderDto::city));
 
@@ -242,7 +242,7 @@ target built from several sources
 import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
 import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 
-Mapper<Sources, Profile> mapper = Telescope.merge(
+TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
   Profile.class,
   auto(Customer.class), // backfill same-name fields from Customer
   from(Audit::createdBy, Profile::createdBy), // source slot inferred from the accessor's class
@@ -309,7 +309,7 @@ record OrderDto(long id, BigDecimal total, Status status, Set<String> tags) {}
 
 // No row on either path: same-named properties convert, and the mapper converts back.
 final var mapper = Telescope.mapper(Order.class, OrderDto.class);   // runtime
-@Bridge static final Mapper<Order, OrderDto> DTO = mapper(Order.class, OrderDto.class); // generated
+@Bridge static final TwoWayMapper<Order, OrderDto> DTO = mapper(Order.class, OrderDto.class); // generated
 
 // A widening converts forward only, so a two-way mapper refuses it and mapperForward takes it:
 Telescope.mapperForward(Count.class, CountDto.class); // int -> long, Integer -> BigDecimal, ...
@@ -379,7 +379,7 @@ Telescope.mapperForward(Order.class, OrderView.class,
 // Codegen (@Bridge field) form, the same rows:
 public record Order(LocalDate shipDate, BigDecimal total) {
   @Bridge
-  static final Mapper<Order, OrderDto> DTO = Telescope.mapper(Order.class, OrderDto.class,
+  static final TwoWayMapper<Order, OrderDto> DTO = Telescope.mapper(Order.class, OrderDto.class,
     toFormatted(Order::shipDate, OrderDto::shipDate, "dd.MM.yyyy"),
     toFormattedNumber(Order::total, OrderDto::total, "$#,##0.00", Locale.US));
 }
@@ -484,8 +484,8 @@ path, as in the `audit().createdAt()` row: a computed value at a nested pair goe
 (javadoc names the expression=java(Instant.now()) gap), `compute(Accessor, FromSource)` (a value read from the whole
 source), `compute(Telescope, Supplier)` (nested target), both `toOrElseGet` overloads (defaultExpression, plus the
 predicate-gated form), and `toOneWay` (per-field function);
-core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `afterForward(BiFunction)` (source-aware hook,
-typed @AfterMapping analog); core/src/test/java/io/github/eschizoid/telescope/MappingConstantComputeTest.java, the
+core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `afterForward(BiFunction)` (source-aware
+hook, typed @AfterMapping analog); core/src/test/java/io/github/eschizoid/telescope/MappingConstantComputeTest.java, the
 nested class 'Mapping.compute(Tgt::field, Supplier) — lazy, fresh per call' (fresh-per-call and forward-only semantics
 pinned); codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java (a `compute` row on a `@Bridge`
 field takes a method reference or a `static final` field holding the supplier, and `accessor` refuses a target written
@@ -514,7 +514,7 @@ Telescope.mapper(Order.class, OrderDto.class,
 // Codegen (@Bridge field) form — the same rows, with literal values:
 public record User(String id, String region) {
   @Bridge
-  static final Mapper<User, UserEntity> ENTITY = Telescope.mapper(
+  static final TwoWayMapper<User, UserEntity> ENTITY = Telescope.mapper(
     User.class,
     UserEntity.class,
     constant(UserEntity::source, "API"),
@@ -591,18 +591,18 @@ reuses the element mapping method automatically
 
 ```java
 // auto: element pair resolved and lifted through the container, at any depth
-final Mapper<TeamEntity, TeamDto> teamMapper = Telescope.mapper(
+final TwoWayMapper<TeamEntity, TeamDto> teamMapper = Telescope.mapper(
   TeamEntity.class,
   TeamDto.class,
   to(UserEntity::name, UserDto::fullName)
 ); // rename fires on every List element
 
 // or reuse a pre-built element mapper explicitly:
-final Mapper<TeamEntity, TeamDto> teamMapper2 = Telescope.mapper(
+final TwoWayMapper<TeamEntity, TeamDto> teamMapper2 = Telescope.mapper(
   TeamEntity.class,
   TeamDto.class,
   via(TeamEntity::members, TeamDto::members, userMapper)
-); // Mapper<UserEntity, UserDto> auto-lifts through List
+); // TwoWayMapper<UserEntity, UserDto> auto-lifts through List
 ```
 
 Element mapping is reused automatically (same-name recursion) or explicitly (via(...) with a pre-built element Mapper),
@@ -617,7 +617,7 @@ concrete class (ArrayList/LinkedList/Deque/...) is honored through the allocatio
 **Generated path:** each element pair gets a bridge of its own and the bridge loops over the container, through
 `List<Optional<X>>` and `Map<K, List<X>>` alike; a list and a set reshape into each other, and the container class is
 the one the shared `ContainerAllocation` decides. A `via` row naming the element pair's `@Bridge` field, or a class with
-static `forward` and `backward` methods, converts each element. A `via` row naming a runtime `Mapper` value, as
+static `forward` and `backward` methods, converts each element. A `via` row naming a runtime `TwoWayMapper` value, as
 `userMapper` above, is refused ("names another @Bridge mapper field"), and the element rename in the first example goes
 on the element pair's own `@Bridge` field, since a row keyed to a nested pair is refused.
 
@@ -625,17 +625,18 @@ on the element pair's own `@Bridge` field, since a row keyed to a nested pair is
 (List/Set/Map-values/Optional lift the element Iso, containers nest to any depth), the LiftContainer branch of
 `computeAutoIso` (recurses on the element type), and `liftViaIfNeeded` (element-level Mapper auto-lifted through the
 accessor's container); core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java,
-`via(Accessor, Accessor, Mapper)` and its javadoc ('List pair, auto-lifts');
+`via(Accessor, Accessor, TwoWayMapper)` and its javadoc ('List pair, auto-lifts');
 core/src/test/java/io/github/eschizoid/telescope/DeepMappingTest.java, the tests '5-level nesting with two renames —
 every field threads through correctly' (element rename fires inside List of List of List),
 `List<Optional<Record>> auto-lifts both layers; empty Optional round-trips`,
 `Map<K, List<Record>> auto-lifts values + list element`, and the `PreBuiltViaMapper` nested class (via(...) lifts
-`Mapper<UserEntity,UserDto>` through a List accessor pair and round-trips, and through a pair declared as the general
-Collection); codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `emitReshapeDirection` (a
-list against a set); codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java, `via` (what a `via` row
-on a `@Bridge` field may name); codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java,
-the tests 'a via row naming a class on a List, Set, Optional or Map property converts each element the same way on both
-paths' and 'a container is built the same way on both paths, or refused by both in the same words';
+`TwoWayMapper<UserEntity,UserDto>` through a List accessor pair and round-trips, and through a pair declared as the
+general Collection); codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java,
+`emitReshapeDirection` (a list against a set);
+codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java, `via` (what a `via` row on a `@Bridge` field
+may name); codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a via row
+naming a class on a List, Set, Optional or Map property converts each element the same way on both paths' and 'a
+container is built the same way on both paths, or refused by both in the same words';
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/NestedContainerParityTest.java</sub>
 
 ### Map mapping
@@ -647,7 +648,7 @@ m); @MapMapping(keyDateFormat/valueDateFormat/keyQualifiedBy/valueQualifiedBy)
 
 ```java
 // Map VALUES map automatically when the value types are a mappable pair; keys pass through verbatim
-final Mapper<CompanyEntity, CompanyDto> m = Telescope.mapper(CompanyEntity.class, CompanyDto.class);
+final TwoWayMapper<CompanyEntity, CompanyDto> m = Telescope.mapper(CompanyEntity.class, CompanyDto.class);
 // Map<String, AddressEntity> -> Map<String, AddressDto>, keys preserved
 
 // explicit value mapper for one Map field:
@@ -699,7 +700,7 @@ SETTER_PREFERRED / ADDER_PREFERRED / TARGET_IMMUTABLE; @MappingTarget updates an
 ```java
 // fresh-allocation path: target collection's DECLARED concrete class is honored
 // (ArrayList/LinkedList/Vector/CopyOnWriteArrayList/TreeSet/ConcurrentHashMap/... + user subclasses)
-final Mapper<Order, OrderEntity> mapper = Telescope.mapper(
+final TwoWayMapper<Order, OrderEntity> mapper = Telescope.mapper(
     Order.class, OrderEntity.class,
     writeBean(CashRegisterEntity.class, BUILDER)); // per-class override; lines go through addLine(LineEntity)
 
@@ -717,18 +718,19 @@ for `lines`; the most specific type, then the name, settles between several, and
 name), mutable beans handed across unconverted excepted, which wires the back-reference of a bidirectional association
 and needs no setter; where no adder sets it, each element's back-reference is set to the owner where something declares
 it, the property a `backReference(Line::getOrder)` row names, else `@OneToMany(mappedBy)` with telescope-jpa; (4)
-`Mapper.into(target, source)` is the @MappingTarget analog and merges where it can: a `Collection` or `Map` the target's
-getter returns that can be changed is cleared and refilled, so it keeps its identity (orphan removal on a managed
-collection keeps working), through the adder where there is one, each adder running once per element, and an element
-taken out goes through the owner's remover or has its back-reference cleared; a null one, or one that cannot be changed
-(an unmodifiable JDK container, `Arrays.asList`, a library's immutable collection), is replaced through the setter, as
-TARGET_IMMUTABLE does; and only a container property with no setter that holds none or an unchangeable one is refused by
-name. The collection copy and write go through the `ContainerCopy.Policy` SPI, which [telescope-jpa](../jpa/README.md)
-replaces to share a lazy collection the provider has not loaded rather than copy it and to merge a collection of
-entities by `@Id`. The remaining differences: ACCESSOR_ONLY on a collection with neither a setter nor an adder has no
-form, so such a class gains an adder, and TARGET_IMMUTABLE as an opt-out of the merge for a modifiable container has no
-form. into() also needs a public setter for every property other than a container that the mapper writes, refusing by
-name a property that has none (see [In-place update methods](#in-place-update-methods)), and rejects record targets.
+`TwoWayMapper.into(target, source)` is the @MappingTarget analog and merges where it can: a `Collection` or `Map` the
+target's getter returns that can be changed is cleared and refilled, so it keeps its identity (orphan removal on a
+managed collection keeps working), through the adder where there is one, each adder running once per element, and an
+element taken out goes through the owner's remover or has its back-reference cleared; a null one, or one that cannot be
+changed (an unmodifiable JDK container, `Arrays.asList`, a library's immutable collection), is replaced through the
+setter, as TARGET_IMMUTABLE does; and only a container property with no setter that holds none or an unchangeable one is
+refused by name. The collection copy and write go through the `ContainerCopy.Policy` SPI, which
+[telescope-jpa](../jpa/README.md) replaces to share a lazy collection the provider has not loaded rather than copy it
+and to merge a collection of entities by `@Id`. The remaining differences: ACCESSOR_ONLY on a collection with neither a
+setter nor an adder has no form, so such a class gains an adder, and TARGET_IMMUTABLE as an opt-out of the merge for a
+modifiable container has no form. into() also needs a public setter for every property other than a container that the
+mapper writes, refusing by name a property that has none (see [In-place update methods](#in-place-update-methods)), and
+rejects record targets.
 
 **Generated path:** full, for the same reasons. Fresh allocation follows the same `ContainerAllocation`, and a strict
 bridge over a bean target gets an `into` of its own, which refills each container through the same `ContainerCopy`
@@ -741,7 +743,7 @@ refused ("a nested pair the generated bridge has no hint for yet"), and a `write
 the pair is refused, since the generated bridge builds that pair through a bridge of its own. Either goes on the nested
 pair's own `@Bridge` field, with its own hint.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `into(Object, Object)` and
+<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `into(Object, Object)` and
 `writeSlots` (containers refilled or replaced through `ContainerCopy`, every held container read and one nothing can
 write refused before the first write, containers written before every other property);
 core/src/main/java/io/github/eschizoid/telescope/conversion/ContainerCopy.java, `Policy`, `Refill`, `refuseUnwritable`,
@@ -779,7 +781,7 @@ terminal collect; Stream-typed sources/targets in mapper signatures
 
 ```java
 // no Stream-shaped mapper factory — map at the call site with the element Mapper:
-final Mapper<Car, CarDto> carMapper = Telescope.mapper(Car.class, CarDto.class);
+final TwoWayMapper<Car, CarDto> carMapper = Telescope.mapper(Car.class, CarDto.class);
 
 final List<CarDto> dtos = cars.map(carMapper::forward).toList(); // Stream<Car> -> List<CarDto>
 ```
@@ -815,7 +817,7 @@ around the generated mapping
 **telescope:**
 
 ```java
-Mapper<Entity, Dto> mapper = Telescope.mapper(Entity.class, Dto.class, to(Entity::id, Dto::id))
+TwoWayMapper<Entity, Dto> mapper = Telescope.mapper(Entity.class, Dto.class, to(Entity::id, Dto::id))
   .beforeForward((e) -> e.normalised()) // pre-hook on source
   .afterForward((src, dto) -> dto.withDisplayName(src.firstName() + " " + src.lastName())) // source-aware post-hook
   .beforeBackward((dto) -> dto.trimmedIds())
@@ -834,24 +836,24 @@ message:
 
 ```java
 @Bridge
-static final Mapper<Entity, Dto> DTO = Telescope.mapper(Entity.class, Dto.class, to(Entity::id, Dto::id));
+static final TwoWayMapper<Entity, Dto> DTO = Telescope.mapper(Entity.class, Dto.class, to(Entity::id, Dto::id));
 
-static final Mapper<Entity, Dto> STAMPED = DTO.afterForward(Stamps::stamp);
+static final TwoWayMapper<Entity, Dto> STAMPED = DTO.afterForward(Stamps::stamp);
 ```
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `beforeForward`, both
+<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `beforeForward`, both
 `afterForward` overloads (the BiFunction one's javadoc cites MapStruct's `@AfterMapping` with `@MappingTarget`),
 `beforeBackward`, and both `afterBackward` overloads (Function and BiFunction);
 core/src/test/java/io/github/eschizoid/telescope/MapperPostHooksTest.java, every nested class (all four hooks, chaining
 order, direction-laziness, asTelescope() propagation);
-core/src/test/java/io/github/eschizoid/telescope/MigrationRegressionTest.java, the tests 'Mapper.forward(non-null) still
-threads through hooks', 'Mapper.forward — preForward returning null propagates as null (no NPE in iso.to)', and 'hook
-chain (afterForward) composes with lenient construction — stamped fields land on the leniently-built target';
-core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, the protected `Mapper(Mapper, BridgeGrant)`
-constructor (a field's mapper holds the bridge's two directions as its `Iso`, which a hook keeps);
-codegen/src/test/java/io/github/eschizoid/telescope/codegen/BridgeFieldTest.java, the tests 'a field's mapper is the
-class generated for it, each direction one call into the bridge' (`afterForward` on the field's mapper) and 'a field
-that is not static final, or not a mapper call, is refused by name'</sub>
+core/src/test/java/io/github/eschizoid/telescope/MigrationRegressionTest.java, the tests 'TwoWayMapper.forward(non-null)
+still threads through hooks', 'TwoWayMapper.forward — preForward returning null propagates as null (no NPE in iso.to)',
+and 'hook chain (afterForward) composes with lenient construction — stamped fields land on the leniently-built target';
+core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, the protected
+`TwoWayMapper(TwoWayMapper, BridgeGrant)` constructor (a field's mapper holds the bridge's two directions as its `Iso`,
+which a hook keeps); codegen/src/test/java/io/github/eschizoid/telescope/codegen/BridgeFieldTest.java, the tests 'a
+field's mapper is the class generated for it, each direction one call into the bridge' (`afterForward` on the field's
+mapper) and 'a field that is not static final, or not a mapper call, is refused by name'</sub>
 
 ### Context parameters
 
@@ -862,7 +864,7 @@ without being mapped itself (e.g. Locale, cycle-tracking)
 
 ```java
 // No @Context analog — capture the context in row functions at mapper-build time:
-static Mapper<Order, OrderDto> orderMapper(final Locale locale) {
+static TwoWayMapper<Order, OrderDto> orderMapper(final Locale locale) {
   return Telescope.mapper(
     Order.class,
     OrderDto.class,
@@ -895,7 +897,7 @@ closing over a ScopedValue/holder manually. No sugar exists for that.
 inline lambda capturing `locale` above is refused on the row. Per-request context reaches a generated mapper through a
 hook on the field's mapper, or through a static helper the row names that reads a `ScopedValue`.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `forward(final A a)` and
+<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `forward(final A a)` and
 `backward(final B b)` (neither takes a context argument); core/src/main/java/io/github/eschizoid/telescope/DeepMap.java,
 the `FORWARD_SEEN` / `BACKWARD_SEEN` fields (built-in ThreadLocal IdentityHashMap value-level cycle guard);
 core/src/test/java/io/github/eschizoid/telescope/CycleHandlingTest.java, every test (Optional/List self-reference and
@@ -942,12 +944,12 @@ its field and injected by that name.
 bridge calls each one directly or through a small generated class; a `toOneWay` row is forward-only (same asymmetry as a
 single MapStruct qualified method), and `to(src, tgt, Helper::format, Helper::parse)` names both directions. The per-row
 mapper value of the first example is a `via` row naming another `@Bridge` field or a class with static `forward` and
-`backward` methods; a runtime `Mapper` value is refused on the row.
+`backward` methods; a runtime `TwoWayMapper` value is refused on the row.
 
 <sub>Evidence: codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java (a converter a `@Bridge` field
 names by method reference is called from a small generated class, and `via` names what a `via` row may name);
 core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `to(Accessor, Accessor, Converter, Converter)`
-(exact function per row) and `via(Accessor, Accessor, Mapper)` (an exact Mapper instance);
+(exact function per row) and `via(Accessor, Accessor, TwoWayMapper)` (an exact Mapper instance);
 spring-boot-starter/src/test/java/io/github/eschizoid/telescope/spring/web/FieldBeansTest.java, the test 'two fields of
 one pair are two beans, each injected by its name'</sub>
 
@@ -960,9 +962,9 @@ type conversions to other mappers or static helper methods
 
 ```java
 // Runtime: delegate a nested field to a pre-built Mapper; container shapes auto-lift:
-Mapper<Address, AddressDto> addressMapper = Telescope.mapper(Address.class, AddressDto.class);
+TwoWayMapper<Address, AddressDto> addressMapper = Telescope.mapper(Address.class, AddressDto.class);
 
-Mapper<UserEntity, UserDto> userMapper = Telescope.mapper(
+TwoWayMapper<UserEntity, UserDto> userMapper = Telescope.mapper(
   UserEntity.class,
   UserDto.class,
   via(UserEntity::address, UserDto::address, addressMapper), // scalar pair
@@ -973,7 +975,7 @@ Mapper<UserEntity, UserDto> userMapper = Telescope.mapper(
 // Codegen: point a property at the nested pair's own @Bridge field, or at a class written by hand:
 public record Order(String id, Address address, List<Line> lines) {
   @Bridge
-  static final Mapper<Order, OrderEntity> ENTITY = Telescope.mapper(
+  static final TwoWayMapper<Order, OrderEntity> ENTITY = Telescope.mapper(
     Order.class,
     OrderEntity.class,
     via(Order::address, OrderEntity::address, Address.ENTITY),
@@ -992,11 +994,11 @@ telescope's form is more verbose when many fields share one nested pair but unam
 whose generated bridge converts the property, or a class with static `forward` and `backward` methods; a converting `to`
 row names any other static helper method. The common case needs no row here either: a nested pair the outer bridge meets
 converts through that pair's own `@Bridge` field when it has one, which is MapStruct's selection by type, and through a
-bridge derived for it otherwise. A `via` row naming a runtime `Mapper` value is refused on the row.
+bridge derived for it otherwise. A `via` row naming a runtime `TwoWayMapper` value is refused on the row.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `via(Accessor, Accessor, Mapper)`
-(its javadoc documents the element-level auto-lift through List/Set/Optional/Map);
-core/src/main/java/io/github/eschizoid/telescope/mapping/Via.java (row record);
+<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java,
+`via(Accessor, Accessor, TwoWayMapper)` (its javadoc documents the element-level auto-lift through
+List/Set/Optional/Map); core/src/main/java/io/github/eschizoid/telescope/mapping/Via.java (row record);
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java (a `via` row on a `@Bridge` field names
 another `@Bridge` field, a class written by hand, or that class's static `forward` and `backward`);
 core/src/test/java/io/github/eschizoid/telescope/DeepMappingTest.java, the test 'via(...) takes precedence over
@@ -1020,7 +1022,7 @@ mutate an existing bean instead of constructing a fresh one
 **telescope:**
 
 ```java
-final Mapper<OrderDto, OrderEntity> mapper = Telescope.mapper(OrderDto.class, OrderEntity.class, to(OrderDto::sku, OrderEntity::getSku));
+final TwoWayMapper<OrderDto, OrderEntity> mapper = Telescope.mapper(OrderDto.class, OrderEntity.class, to(OrderDto::sku, OrderEntity::getSku));
 final OrderEntity managed = repository.findById(id).orElseThrow();
 mapper.into(managed, dto);        // writes dto's mapped fields onto `managed` via setters, same reference back
 repository.save(managed);
@@ -1033,7 +1035,7 @@ edits.patchInto(managed, changes); // only the fields the client sent, collectio
 // Codegen (@Bridge field) form — the same rows; into is generated with the bridge:
 public final class OrderMappers {
   @Bridge
-  public static final Mapper<OrderDto, OrderEntity> ORDER = Telescope.mapper(OrderDto.class, OrderEntity.class, to(OrderDto::sku, OrderEntity::getSku));
+  public static final TwoWayMapper<OrderDto, OrderEntity> ORDER = Telescope.mapper(OrderDto.class, OrderEntity.class, to(OrderDto::sku, OrderEntity::getSku));
 }
 OrderMappers.ORDER.into(managed, dto); // one call to OrderDtoToOrderEntityBridge.into: plain setter calls, no reflection
 ```
@@ -1067,19 +1069,19 @@ The bridge of a `@Bridge` field initialised by `Telescope.edits` gets a static `
 and which write what the runtime edit mapper writes, refusing a sent property with no setter in the same words; a
 subclass, and a bridge with a row writing a path into the target, go to the runtime edit mapper.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `into(Object, Object)` (javadoc
-says 'Closes MapStruct's @MappingTarget for the bean path'; two-phase staged writes, returns the same reference, and a
-record target is rejected with UnsupportedOperationException) and `patch(Object, Object)` (sparse overlay);
-core/src/test/java/io/github/eschizoid/telescope/MapperIntoTest.java, the class javadoc ('Pins Mapper.into(target,
-source) — the @MappingTarget equivalent'), the tests 'into(managed, dto) mutates target via setters; reference identity
-preserved' and 'Subsequent into(...) calls re-mutate the same instance', 'a paired property without a setter refuses the
-mapper rather than being dropped by forward and into', and 'a builder-built target refuses on into by the property's
-name, and has written nothing'; codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java,
-`intoStatements` and `emitInto` (the generated `into`); codegen/src/test/java/io/github/eschizoid/telescope/codegen/
-CrossPathCorpusTest.java, the tests 'into updates every property the mapper writes through a setter, and refuses by name
-one it has no setter for, on both paths', 'between two sealed interfaces, into writes the target's own case and refuses
-another, on both paths' and 'a @Bridge field's mapper writes into the target through the generated bridge's own
-into'</sub>
+<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `into(Object, Object)`
+(javadoc says 'Closes MapStruct's @MappingTarget for the bean path'; two-phase staged writes, returns the same
+reference, and a record target is rejected with UnsupportedOperationException) and `patch(Object, Object)` (sparse
+overlay); core/src/test/java/io/github/eschizoid/telescope/MapperIntoTest.java, the class javadoc ('Pins
+TwoWayMapper.into(target, source) — the @MappingTarget equivalent'), the tests 'into(managed, dto) mutates target via
+setters; reference identity preserved' and 'Subsequent into(...) calls re-mutate the same instance', 'a paired property
+without a setter refuses the mapper rather than being dropped by forward and into', and 'a builder-built target refuses
+on into by the property's name, and has written nothing';
+codegen/src/main/java/io/github/eschizoid/telescope/codegen/BridgeProcessor.java, `intoStatements` and `emitInto` (the
+generated `into`); codegen/src/test/java/io/github/eschizoid/telescope/codegen/ CrossPathCorpusTest.java, the tests
+'into updates every property the mapper writes through a setter, and refuses by name one it has no setter for, on both
+paths', 'between two sealed interfaces, into writes the target's own case and refuses another, on both paths' and 'a
+@Bridge field's mapper writes into the target through the generated bridge's own into'</sub>
 
 ### Object factories
 
@@ -1116,7 +1118,7 @@ is refused.
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, `writeBean` / `writeBeans` (accept
 only the three-value `WriteStrategy` enum, BUILDER/SETTERS/CONSTRUCTOR — no Supplier/factory function overload);
 core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `mapper` (no factory hook) and `as(there, back)` (the
-hand-written escape hatch); core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java,
+hand-written escape hatch); core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java,
 `into(Object, Object)` (covers the load-existing-instance use case); no ObjectFactory counterpart exists anywhere in the
 main source sets; codegen/src/test/java/io/github/eschizoid/telescope/codegen/WriteHintRowTest.java, the tests 'a write
 hint on a @Bridge field rebuilds the side it names as the runtime path does' and 'a writeBean keyed to a class other
@@ -1134,7 +1136,7 @@ writes into the target through the generated bridge's own into'</sub>
 ```java
 // Auto-detected: any target with a static builder() whose builder has build() —
 // probed automatically, Lombok @Builder just works:
-final Mapper<UserDto, UserPojo> m = Telescope.mapper(UserDto.class, UserPojo.class,
+final TwoWayMapper<UserDto, UserPojo> m = Telescope.mapper(UserDto.class, UserPojo.class,
     to(UserDto::email, UserPojo::getEmail));
 // The builder wins by default over a constructor or setters; pin SETTERS to write through them instead:
 Telescope.mapper(UserDto.class, UserPojo.class,
@@ -1182,7 +1184,7 @@ immutable classes (parameter-name matching, @Default constructor selection)
 record UserEntity(String name, String email, AddressEntity address) {}
 record UserDto(String fullName, String email, AddressDto address) {}
 // records are rebuilt via the canonical constructor, nested records recursed automatically:
-final Mapper<UserEntity, UserDto> m = Telescope.mapper(
+final TwoWayMapper<UserEntity, UserDto> m = Telescope.mapper(
     UserEntity.class, UserDto.class,
     to(UserEntity::name, UserDto::fullName));   // same-name fields auto-mapped
 // immutable all-args-only POJO target; the hint binds by parameter name when -parameters or -g
@@ -1211,11 +1213,11 @@ the registered limits of the generated path.
 
 <sub>Evidence: internal/src/main/java/io/github/eschizoid/telescope/internal/Records.java, `RecordInfo` and its
 `buildCtorFn` (cached canonical-constructor invoker per record class, components in canonical order, MethodHandle
-asSpreader); core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, the `patch` javadoc ('Records:
-rebuilds via the canonical constructor'); internal/src/main/java/io/github/eschizoid/telescope/internal/Beans.java,
-`ConstructorWriter` (name-matched when the names are known, positional fallback) and `computeAutoWriter` (the
-constructor is autoWriter's second rung, after a builder and before setters, guarded by known parameter names and a
-name-alignment check, with a loud error otherwise);
+asSpreader); core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, the `patch` javadoc
+('Records: rebuilds via the canonical constructor');
+internal/src/main/java/io/github/eschizoid/telescope/internal/Beans.java, `ConstructorWriter` (name-matched when the
+names are known, positional fallback) and `computeAutoWriter` (the constructor is autoWriter's second rung, after a
+builder and before setters, guarded by known parameter names and a name-alignment check, with a loud error otherwise);
 core/src/main/java/io/github/eschizoid/telescope/mapping/WriteHint.java, the `WriteStrategy` enum (CONSTRUCTOR strategy
 docs); core/src/test/java/io/github/eschizoid/telescope/DeepMappingTest.java, the record↔record fixtures at the top of
 the class, the test 'backward(forward(entity)) equals entity for a 5-level mapping' (nested record mapper), and the
@@ -1238,7 +1240,7 @@ docs/adr/0019-runtime-and-generated-path-agreement.md</sub>
 
 ```java
 // ERROR analog — Telescope.mapper is strict by default: unmatched fields on EITHER side throw at construction
-final Mapper<Order, PartnerShippingLabel> m = Telescope.mapper(
+final TwoWayMapper<Order, PartnerShippingLabel> m = Telescope.mapper(
   Order.class,
   PartnerShippingLabel.class,
   to(Order::orderNumber, PartnerShippingLabel::getTrackingReference),
@@ -1292,7 +1294,7 @@ import static io.github.eschizoid.telescope.mapping.NullHint.nullSourceValues;
 
 // SET_TO_DEFAULT analog — per-mapper hint: a null auto-matched or same-typed to(src, tgt) field becomes
 // "" / 0 / List.of() / Optional.empty(); a row carrying its own functions receives the null unchanged
-final Mapper<UserEntity, UserDto> m = Telescope.mapper(
+final TwoWayMapper<UserEntity, UserDto> m = Telescope.mapper(
   UserEntity.class,
   UserDto.class,
   nullSourceValues(DEFAULT),
@@ -1325,7 +1327,7 @@ the MapStruct attributes); internal/src/main/java/io/github/eschizoid/telescope/
 javadoc and `defaultFor` (per-type default table, explicitly 'covers the surface MapStruct's RETURN_DEFAULT populates');
 core/src/main/java/io/github/eschizoid/telescope/DeepMap.java, `autoIso` and `wrapDefaultOnNull` (DEFAULT wraps every
 auto-recursed per-component Iso via coalesceForward);
-core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `forward` (forward(null) returns null =
+core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `forward` (forward(null) returns null =
 RETURN_NULL) and `patch` ('overlay the non-null fields of partial ... leaving the rest of base untouched');
 core/src/main/java/io/github/eschizoid/telescope/mapping/Mapping.java, the `toOrElse` / `toOrElseGet` overloads
 (per-field defaults); core/src/test/java/io/github/eschizoid/telescope/NullStrategyTest.java, every nested class
@@ -1480,7 +1482,7 @@ private static final MapStep[] AUDIT_COLUMNS = {
   to(Entity::updatedAt, Dto::updatedAt),
 };
 
-final Mapper<Entity, Dto> mapper = Telescope.mapper(
+final TwoWayMapper<Entity, Dto> mapper = Telescope.mapper(
   Entity.class,
   Dto.class,
   Stream.concat(Arrays.stream(AUDIT_COLUMNS), Stream.of(to(Entity::email, Dto::emailAddress))).toArray(MapStep[]::new) // shared + own rows
@@ -1505,9 +1507,9 @@ a Mapping factory call". Each field repeats the shared rows in place.
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/Telescope.java, `mapper` (rows as varargs);
 core/src/test/java/io/github/eschizoid/telescope/ReadSourceFieldPairingTest.java, the test 'a row keyed to the pair only
 a renamed field's namesake leads to is refused as never visited';
-core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `forward` and `backward` (both directions from
-the same Iso); README.md, the "Mapping" example (`dtoMapper.backward(dto); // the same row list, run in reverse`) and
-the 'Bidirectional mapping' row of "Capability comparison";
+core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `forward` and `backward` (both directions
+from the same Iso); README.md, the "Mapping" example (`dtoMapper.backward(dto); // the same row list, run in reverse`)
+and the 'Bidirectional mapping' row of "Capability comparison";
 codegen/src/main/java/io/github/eschizoid/telescope/codegen/FieldRows.java, `Rows.read` (a row that is not a factory
 call written in place refused) and `read` (a field's initializer is a `Telescope.mapper` or `mapperForward` call);
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/BridgeFieldTest.java, the test 'a row the generated bridge
@@ -1521,7 +1523,7 @@ decorator class wraps the generated mapper, overriding selected methods and dele
 **telescope:**
 
 ```java
-final Mapper<Entity, Dto> mapper = Telescope.mapper(Entity.class, Dto.class)
+final TwoWayMapper<Entity, Dto> mapper = Telescope.mapper(Entity.class, Dto.class)
   .beforeForward((e) -> e.normalised()) // @BeforeMapping equivalent
   .afterForward(
     (src, dto) -> dto.withDisplayName(src.firstName() + " " + src.lastName()) // @AfterMapping(@MappingTarget) — source-aware
@@ -1542,10 +1544,10 @@ it removes the constructor-injection ceremony MapStruct decorators need.
 [Before/after hooks](#beforeafter-hooks), and a function composed over `Mappers.DTO::forward` decorate the generated
 bridge in the same way.
 
-<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/Mapper.java, `beforeForward` (javadoc cites
-@BeforeMapping), `afterForward(Function)` (javadoc cites @AfterMapping), `afterForward(BiFunction)` (source-aware;
+<sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `beforeForward` (javadoc
+cites @BeforeMapping), `afterForward(Function)` (javadoc cites @AfterMapping), `afterForward(BiFunction)` (source-aware;
 javadoc cites @AfterMapping with @MappingTarget), `beforeBackward`, and `afterBackward`; `asTelescope` (carries the hook
-chain) and `toForwardMapper` (carries hooks); `Mapper.create(Function, Function, Class, Class, Map)` for wholesale
+chain) and `toForwardMapper` (carries hooks); `TwoWayMapper.create(Function, Function, Class, Class, Map)` for wholesale
 wrapping (its six-argument sibling is marked module-internal);
 codegen/src/test/java/io/github/eschizoid/telescope/codegen/BridgeFieldTest.java, the test 'a field's mapper is the
 class generated for it, each direction one call into the bridge' (a hook on the field's mapper)</sub>
@@ -1562,14 +1564,14 @@ the generated mapper impl so it is discovered as an injectable bean.
 @Configuration
 class Mappers {
   @Bean
-  Mapper<UserEntity, UserDto> userMapper() {
+  TwoWayMapper<UserEntity, UserDto> userMapper() {
     return Telescope.mapper(UserEntity.class, UserDto.class);
   }
 }
-// inject Mapper<UserEntity, UserDto> directly
+// inject TwoWayMapper<UserEntity, UserDto> directly
 
 // Quarkus/CDI (telescope-quarkus): same shape with @Produces —
-@Produces Mapper<UserEntity, UserDto> userMapper() { return Telescope.mapper(...); }
+@Produces TwoWayMapper<UserEntity, UserDto> userMapper() { return Telescope.mapper(...); }
 ```
 
 Telescope mappers are values built in code, so the @Bean/@Produces method that MapStruct generates is instead the
@@ -1578,7 +1580,7 @@ plain-Jakarta-EE/jsr330 module, but a Mapper is an ordinary object producible fr
 any container.
 
 **Generated path:** both starters register every `@Bridge` field as a bean of the field's own type, named after it, so
-`UserMappers.DTO` injects as a `Mapper<UserEntity, UserDto>` with no bean method of the application's own.
+`UserMappers.DTO` injects as a `TwoWayMapper<UserEntity, UserDto>` with no bean method of the application's own.
 
 <sub>Evidence: README.md, the `telescope-spring-boot-starter` and `telescope-quarkus` rows of "Published artifacts";
 spring-boot-starter/src/main/java/io/github/eschizoid/telescope/spring/TelescopeBridgeFields.java (a bean of each

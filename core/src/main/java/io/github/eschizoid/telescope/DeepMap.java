@@ -6,9 +6,9 @@ import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Match;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.BridgeHolderProbe;
 import io.github.eschizoid.telescope.internal.FixedCheck;
@@ -422,10 +422,10 @@ public final class DeepMap {
    * The mapper over the generated bridge {@code declaration} found. Its {@code explain()} also says
    * which path its {@code into} writes on: the bridge's own {@code into} where the provider says
    * the bridge has one and the target is of the class the bridge writes, and the setters {@code
-   * Mapper.into} looks up at run time otherwise.
+   * TwoWayMapper.into} looks up at run time otherwise.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  static <A, B> Mapper<A, B> declaredMapper(
+  static <A, B> TwoWayMapper<A, B> declaredMapper(
     final Declaration declaration,
     final Class<A> source,
     final Class<B> target,
@@ -435,13 +435,13 @@ public final class DeepMap {
     final var fn = (BridgeFn<A, B>) Telescope.bridgeFnOf(bridge);
     final var built = declaredMapper(declaration, fn, Telescope.bridgePatch((Telescope) bridge), source, target);
     if (fn.serviceNeeds().isEmpty()) return built;
-    final var type = ServiceRows.typeOf("Mapper", source, target);
-    return Mapper.withServiceNeeds(
+    final var type = ServiceRows.typeOf("TwoWayMapper", source, target);
+    return TwoWayMapper.withServiceNeeds(
       built,
       generatedNeeds(declaration, fn, type, binding -> {
         final var bound = fn.bind(binding.needs().values());
-        return Mapper.withServiceNeeds(
-          declaredMapper(declaration, bound, Mapper.bridgePatcher(bound), source, target),
+        return TwoWayMapper.withServiceNeeds(
+          declaredMapper(declaration, bound, TwoWayMapper.bridgePatcher(bound), source, target),
           binding.needs()
         );
       })
@@ -506,7 +506,7 @@ public final class DeepMap {
   }
 
   @SuppressWarnings("unchecked")
-  private static <A, B> Mapper<A, B> declaredMapper(
+  private static <A, B> TwoWayMapper<A, B> declaredMapper(
     final Declaration declaration,
     final BridgeFn<A, B> fn,
     final BiFunction<A, B, A> patcher,
@@ -525,8 +525,15 @@ public final class DeepMap {
     trail.add(new OpticNode.Declared(node.declaredBy(), node.runs(), node.why() + into));
     trail.addAll(fn.collectionWrites());
     serviceNodes(trail, fn, declaration);
-    final var built = Mapper.ofGenerated(fn, source, target, patcher, declaration.provider().targetProperties(), trail);
-    return (Mapper<A, B>) BridgeRegistry.specialise(declaration.provider(), built);
+    final var built = TwoWayMapper.ofGenerated(
+      fn,
+      source,
+      target,
+      patcher,
+      declaration.provider().targetProperties(),
+      trail
+    );
+    return (TwoWayMapper<A, B>) BridgeRegistry.specialise(declaration.provider(), built);
   }
 
   /** As {@link #declaredMapper}, for a mapper converting forward only. */
@@ -714,8 +721,8 @@ public final class DeepMap {
   ) {
     final var trail = new ArrayList<>(ServiceRows.withNodes(noted(r.trail, note), steps));
     for (final var reference : r.cache.references) trail.add(reference.node(r.cache.services != null));
-    final var engine = Mapper.checkingVersions(
-      Mapper.ofEdits(
+    final var engine = TwoWayMapper.checkingVersions(
+      TwoWayMapper.ofEdits(
         makesReferences(r.cache) ? referencing(r.iso) : r.iso,
         source,
         target,
@@ -723,7 +730,7 @@ public final class DeepMap {
         trail,
         r.beanRefl,
         r.cases,
-        r.editWrites == null || r.cases != null ? new Mapper.EditWrites(Map.of(), List.of()) : r.editWrites
+        r.editWrites == null || r.cases != null ? new TwoWayMapper.EditWrites(Map.of(), List.of()) : r.editWrites
       ),
       r.cache.versions.getOrDefault(new TypePair(source, target), List.of())
     );
@@ -746,7 +753,7 @@ public final class DeepMap {
     return Iso.of(source -> ContainerCopy.referencing(() -> iso.to(source)), iso::from);
   }
 
-  static <A, B> Mapper<A, B> resolveMapper(final Class<A> source, final Class<B> target, final MapStep[] steps) {
+  static <A, B> TwoWayMapper<A, B> resolveMapper(final Class<A> source, final Class<B> target, final MapStep[] steps) {
     return resolveMapper(source, target, steps, null);
   }
 
@@ -754,7 +761,7 @@ public final class DeepMap {
    * As {@link #resolveMapper(Class, Class, MapStep[])}, with {@code note}, when there is one, last
    * in the trail {@code explain()} reports.
    */
-  static <A, B> Mapper<A, B> resolveMapper(
+  static <A, B> TwoWayMapper<A, B> resolveMapper(
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
@@ -769,7 +776,7 @@ public final class DeepMap {
    * call a service holds what they call, refuses every call until it is bound, and names itself by
    * the field of {@code caller} holding it.
    */
-  static <A, B> Mapper<A, B> resolveMapper(
+  static <A, B> TwoWayMapper<A, B> resolveMapper(
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
@@ -780,23 +787,24 @@ public final class DeepMap {
     // Round-trip safety depends on every field having a same-name counterpart or an explicit row.
     final var r = resolution(source, target, steps, false, false);
     final var trail = ServiceRows.withNodes(noted(r.trail, note), steps);
-    // Pass the leaf Iso straight through (Mapper.ofIso) rather than re-wrapping it in a second
+    // Pass the leaf Iso straight through (TwoWayMapper.ofIso) rather than re-wrapping it in a
+    // second
     // Iso.of via the Function-typed create — one fewer virtual Iso.to hop per forward/backward. The
     // trail rides along so explain() can surface the field decisions this resolution just made.
     final var mapper =
       r.cases != null
-        ? Mapper.ofCases(r.iso, source, target, r.cases, trail)
-        : Mapper.ofIso(r.iso, source, target, r.patchTable, trail, r.beanRefl);
+        ? TwoWayMapper.ofCases(r.iso, source, target, r.cases, trail)
+        : TwoWayMapper.ofIso(r.iso, source, target, r.patchTable, trail, r.beanRefl);
     if (!ServiceRows.any(steps)) return mapper;
-    final var type = ServiceRows.typeOf("Mapper", source, target);
-    return Mapper.withServiceNeeds(
+    final var type = ServiceRows.typeOf("TwoWayMapper", source, target);
+    return TwoWayMapper.withServiceNeeds(
       mapper,
       ServiceNeeds.unbound(
         () -> ServiceRows.needs(steps),
         held -> ServiceRows.nameOf(caller, held, type),
         type,
         binding ->
-          Mapper.withServiceNeeds(
+          TwoWayMapper.withServiceNeeds(
             resolveMapper(source, target, ServiceRows.bind(steps, binding.services()), note, null),
             binding.needs()
           )
@@ -826,7 +834,7 @@ public final class DeepMap {
    * Forward-only resolution that also carries the introspection trail, so {@code
    * Telescope.mapperForward}'s row path produces a {@link ForwardMapper} whose {@code explain()}
    * surfaces its field decisions — including the lenient {@code MISSING_SOURCE} skips and {@code
-   * UnusedSource} rows a strict {@code Mapper} would reject.
+   * UnusedSource} rows a strict {@code TwoWayMapper} would reject.
    */
   static <A, B> ForwardMapper<A, B> resolveForwardMapper(
     final Class<A> source,
@@ -1057,7 +1065,7 @@ public final class DeepMap {
     // what patch and into reach; any other pair is walked by property.
     final var rootCases =
       PAIRING.decidePair(source, target, "", forwardOnly) instanceof PairDecision.DispatchCases
-        ? new ArrayList<Mapper.CaseEntry>()
+        ? new ArrayList<TwoWayMapper.CaseEntry>()
         : null;
     if (rootCases != null) populateSealed(
       source,
@@ -1172,7 +1180,7 @@ public final class DeepMap {
    * one, which {@code into} and {@code patchInto} hand the container policy.
    */
   @SuppressWarnings("unchecked")
-  private static Map<String, Mapper.PatchEntry> patchTableOf(
+  private static Map<String, TwoWayMapper.PatchEntry> patchTableOf(
     final Map<String, FieldStep> steps,
     final TypePair pair,
     final Map<TypePair, Iso<?, ?>> cache
@@ -1189,7 +1197,7 @@ public final class DeepMap {
         return index < 0 ? Integer.MAX_VALUE - 1 : index;
       })
     );
-    final var patchTable = new LinkedHashMap<String, Mapper.PatchEntry>();
+    final var patchTable = new LinkedHashMap<String, TwoWayMapper.PatchEntry>();
     final var unedited =
       cache instanceof PairCache walked ? walked.unedited.getOrDefault(pair, Set.of()) : Set.<String>of();
     for (final var entry : entries) {
@@ -1198,7 +1206,7 @@ public final class DeepMap {
       final var paired = step.elements == null || !(cache instanceof PairCache walked) ? null : walked;
       patchTable.put(
         entry.getKey(),
-        new Mapper.PatchEntry(
+        new TwoWayMapper.PatchEntry(
           step.sourceName,
           v -> ((Iso<Object, Object>) step.iso).from(v),
           step.overlay,
@@ -1297,10 +1305,10 @@ public final class DeepMap {
   /**
    * Reject any {@code writeBean(...)} hint whose target class was never encountered <em>on either
    * side</em> of a resolved type pair. Source-side classes are constructed during {@code
-   * Mapper.backward} / {@code Iso.from}, so a hint on a bean source root (e.g. {@code map(Bean,
-   * Record, writeBean(Bean, ...))}) is genuinely used — it governs the backward direction. Silently
-   * swallowed hints (typo in the class literal, refactored class) still surface here at resolve
-   * time rather than slipping into production.
+   * TwoWayMapper.backward} / {@code Iso.from}, so a hint on a bean source root (e.g. {@code
+   * map(Bean, Record, writeBean(Bean, ...))}) is genuinely used — it governs the backward
+   * direction. Silently swallowed hints (typo in the class literal, refactored class) still surface
+   * here at resolve time rather than slipping into production.
    */
   private static void validateAllHintsConsumed(
     final Map<Class<?>, Beans.BeanWriter<?>> hintMap,
@@ -2602,7 +2610,7 @@ public final class DeepMap {
       }
       if (editPair) {
         final var sourceNames = List.of(srcRefl.names(source));
-        final var versions = new ArrayList<Mapper.VersionCheck>();
+        final var versions = new ArrayList<TwoWayMapper.VersionCheck>();
         final var versionRow = EditTargets.versionRowRefusal(target, tgtRefl, claimedTgt, telescopeWritesTgt);
         if (versionRow != null) throw new IllegalArgumentException(versionRow);
         final var targetNames = List.of(tgtRefl.names(target));
@@ -2621,7 +2629,7 @@ public final class DeepMap {
           if (checked) {
             final var refusal = EditTargets.versionRefusal(source, srcRefl, target, tgtRefl, name);
             if (refusal != null) throw new IllegalArgumentException(refusal);
-            versions.add(new Mapper.VersionCheck(name, value -> srcRefl.read(value, name)));
+            versions.add(new TwoWayMapper.VersionCheck(name, value -> srcRefl.read(value, name)));
           }
           unedited.putIfAbsent(name, checked ? OpticNode.Reason.VERSION_CHECKED : OpticNode.Reason.GENERATED);
           if (sourceNames.contains(name)) claimedSrc.add(name);
@@ -3089,7 +3097,7 @@ public final class DeepMap {
       final var name = step.sourceName;
       sentBy.put(entry.getKey(), partial -> srcRefl.read(partial, name));
     }
-    final var paths = new ArrayList<Mapper.PathEdit>();
+    final var paths = new ArrayList<TwoWayMapper.PathEdit>();
     final var pathOnly = new HashSet<String>();
     for (final var raw : fixups) {
       final Predicate<Object> gate = raw instanceof Conditional<?, ?> c ? (Predicate<Object>) c.predicate() : null;
@@ -3139,7 +3147,7 @@ public final class DeepMap {
       final String sourceName = source.getSimpleName();
       final String targetName = target.getSimpleName();
       paths.add(
-        new Mapper.PathEdit(
+        new TwoWayMapper.PathEdit(
           read,
           gate,
           plan != null ? produced -> PathWrites.read(plan, produced) : produced -> path.find(produced).orElse(null),
@@ -3157,7 +3165,7 @@ public final class DeepMap {
     final var unedited = new HashSet<>(cache.unedited.getOrDefault(key, Set.of()));
     unedited.addAll(pathOnly);
     cache.unedited.put(key, Set.copyOf(unedited));
-    cache.editWrites = new Mapper.EditWrites(sentBy, paths);
+    cache.editWrites = new TwoWayMapper.EditWrites(sentBy, paths);
   }
 
   /** A null-safe reader of {@code path} started at {@code root}: null where any step is null. */
@@ -3194,7 +3202,7 @@ public final class DeepMap {
     final SealedCases sealedCases,
     final boolean lenient,
     final boolean forwardOnly,
-    final List<Mapper.CaseEntry> casesOut,
+    final List<TwoWayMapper.CaseEntry> casesOut,
     final List<OpticNode> trailOut
   ) {
     final var key = new TypePair(source, target);
@@ -3304,7 +3312,7 @@ public final class DeepMap {
    * {@code patch} and {@code into}, and the conversion its values take.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static Map.Entry<Mapper.CaseEntry, Iso<Object, Object>> ownCase(
+  private static Map.Entry<TwoWayMapper.CaseEntry, Iso<Object, Object>> ownCase(
     final TypePair pair,
     final Map<TypePair, List<Mapping<?, ?>>> overrides,
     final Reflective beanRefl,
@@ -3321,10 +3329,10 @@ public final class DeepMap {
     final Class target = pair.target;
     final var decision = PAIRING.decidePair(source, target, source.getSimpleName(), forwardOnly);
     final var bridge = decision instanceof PairDecision.RecursePair ? ownBridges.bridgeFor(pair, inProgress) : null;
-    final Mapper<?, ?> mapper;
+    final TwoWayMapper<?, ?> mapper;
     final Iso<Object, Object> iso;
     if (decision instanceof PairDecision.DispatchCases) {
-      final var cases = new ArrayList<Mapper.CaseEntry>();
+      final var cases = new ArrayList<TwoWayMapper.CaseEntry>();
       populateSealed(
         source,
         target,
@@ -3342,10 +3350,10 @@ public final class DeepMap {
         null
       );
       iso = eraseIso(lazyCacheIso(cache, pair, !cyclicPairs.contains(pair), ownBridges));
-      mapper = Mapper.ofCases((Iso) cache.get(pair), source, target, cases, List.of());
+      mapper = TwoWayMapper.ofCases((Iso) cache.get(pair), source, target, cases, List.of());
     } else if (bridge != null) {
       iso = eraseIso(isoOf(pair, bridge, ownBridges));
-      mapper = Mapper.ofPatcher(
+      mapper = TwoWayMapper.ofPatcher(
         (Iso) iso,
         source,
         target,
@@ -3371,8 +3379,15 @@ public final class DeepMap {
         null
       );
       iso = eraseIso(lazyCacheIso(cache, pair, !cyclicPairs.contains(pair), ownBridges));
-      mapper = Mapper.checkingVersions(
-        Mapper.ofIso((Iso) cache.get(pair), source, target, patchTableOf(steps, pair, cache), List.of(), beanRefl),
+      mapper = TwoWayMapper.checkingVersions(
+        TwoWayMapper.ofIso(
+          (Iso) cache.get(pair),
+          source,
+          target,
+          patchTableOf(steps, pair, cache),
+          List.of(),
+          beanRefl
+        ),
         cache instanceof PairCache walked ? walked.versions.getOrDefault(pair, List.of()) : List.of()
       );
     } else {
@@ -3397,10 +3412,10 @@ public final class DeepMap {
       // An enum constant is its own rebuild, and has no fields a partial could overlay.
       final BiFunction<Object, Object, Object> rebuild = (base, partial) -> base;
       mapper = source.isEnum()
-        ? Mapper.ofPatcher((Iso) iso, source, target, rebuild, List.of())
-        : Mapper.ofIso((Iso) iso, source, target, Map.of(), List.of(), beanRefl);
+        ? TwoWayMapper.ofPatcher((Iso) iso, source, target, rebuild, List.of())
+        : TwoWayMapper.ofIso((Iso) iso, source, target, Map.of(), List.of(), beanRefl);
     }
-    return Map.entry(new Mapper.CaseEntry(source, target, mapper), iso);
+    return Map.entry(new TwoWayMapper.CaseEntry(source, target, mapper), iso);
   }
 
   // ---------- Per-component auto resolution ----------
@@ -3924,12 +3939,12 @@ public final class DeepMap {
    * internal {@link Iso} type out of {@link Mapping}'s public surface.
    *
    * <p>For {@link Via} rows, the user-supplied mapper may be at <em>element-level</em> ({@code
-   * Mapper<UserEntity, UserDto>} fed to a {@code List<UserEntity> ↔ List<UserDto>} accessor pair)
-   * or at <em>accessor-level</em> ({@code Mapper<List<UserEntity>, List<UserDto>>} fed to the same
-   * pair). The shape mismatch is detected by comparing the accessor's container shape against the
-   * mapper's source/target classes; when the mapper's classes match the container element type, the
-   * Iso is lifted through the matching container ({@code List} / {@code Set} / {@code Optional} /
-   * {@code Map} values). Otherwise the element Iso is used as-is.
+   * TwoWayMapper<UserEntity, UserDto>} fed to a {@code List<UserEntity> ↔ List<UserDto>} accessor
+   * pair) or at <em>accessor-level</em> ({@code TwoWayMapper<List<UserEntity>, List<UserDto>>} fed
+   * to the same pair). The shape mismatch is detected by comparing the accessor's container shape
+   * against the mapper's source/target classes; when the mapper's classes match the container
+   * element type, the Iso is lifted through the matching container ({@code List} / {@code Set} /
+   * {@code Optional} / {@code Map} values). Otherwise the element Iso is used as-is.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Iso<?, ?> fieldIsoOf(
@@ -4026,10 +4041,12 @@ public final class DeepMap {
     final LambdaIntrospection.Conversion methods,
     final Class<?> backwardTakes
   ) {
-    // Inline: build the element-level Iso from the nested Mapper's public forward/backward, and
-    // pull the source/target classes from the same Mapper. Reading the public components inline
+    // Inline: build the element-level Iso from the nested TwoWayMapper's public forward/backward,
+    // and
+    // pull the source/target classes from the same TwoWayMapper. Reading the public components
+    // inline
     // keeps Iso / Class accessors off Via's public surface.
-    final var raw = (Mapper<Object, Object>) row.nested();
+    final var raw = (TwoWayMapper<Object, Object>) row.nested();
     return liftNested(
       Iso.of(raw::forward, raw::backward),
       raw.sourceClass(),
@@ -5173,8 +5190,8 @@ public final class DeepMap {
    * of each collection whose elements a direction points back at the owner once it has built one.
    */
   private record PairTies(
-    Map<String, Mapper.Tie> forward,
-    Map<String, Mapper.Tie> backward,
+    Map<String, TwoWayMapper.Tie> forward,
+    Map<String, TwoWayMapper.Tie> backward,
     Map<String, BiConsumer<Object, Object>> forwardAdders,
     Map<String, BiConsumer<Object, Object>> backwardAdders,
     Beans.BeanWriter<?> forwardWriter,
@@ -5263,7 +5280,7 @@ public final class DeepMap {
       private final Reflective ownerRefl;
       private final Reflective otherRefl;
       private final boolean ownerIsTarget;
-      private final Map<String, Mapper.Tie> ties = new LinkedHashMap<>();
+      private final Map<String, TwoWayMapper.Tie> ties = new LinkedHashMap<>();
       private final List<String> warnings = new ArrayList<>();
       private final Map<String, BiConsumer<Object, Object>> adders = new LinkedHashMap<>();
       private final List<ContainerCopy.Links> pointBack = new ArrayList<>();
@@ -5321,7 +5338,7 @@ public final class DeepMap {
           final var back = decided.property();
           final var backRead = back == null ? null : Beans.capturedReader(element, back);
           final var backWrite = back == null ? null : Beans.capturedWriter(element, back);
-          ties.put(name, new Mapper.Tie(throughMembers, backRead, backWrite));
+          ties.put(name, new TwoWayMapper.Tie(throughMembers, backRead, backWrite));
           written.add(new Written(name, element, members, converted, backRead, backWrite));
           if (trailOut != null) {
             final var node = new OpticNode.CollectionWrite(
@@ -5550,7 +5567,7 @@ public final class DeepMap {
    * What converts the elements of a collection a step converts element by element: a pair the
    * resolution walks, or the mapper of a {@code via} row. The pair is null for a via row.
    */
-  private record ElementPair(TypePair pair, Mapper<?, ?> via) {}
+  private record ElementPair(TypePair pair, TwoWayMapper<?, ?> via) {}
 
   /**
    * The element pair of two collection types, each a {@code Collection} of one class, where the two
@@ -5565,7 +5582,7 @@ public final class DeepMap {
 
   /** The element pair of a via row whose mapper converts the two collections' elements. */
   private static ElementPair viaElements(final Via<?, ?> via, final Type srcType, final Type tgtType) {
-    final var nested = (Mapper<?, ?>) via.nested();
+    final var nested = (TwoWayMapper<?, ?>) via.nested();
     return collectionElement(srcType) == nested.sourceClass() && collectionElement(tgtType) == nested.targetClass()
       ? new ElementPair(null, nested)
       : null;
@@ -5591,7 +5608,7 @@ public final class DeepMap {
 
     private final transient Reflective beanRefl;
     private final transient Map<TypePair, Map<String, FieldStep>> walked = new ConcurrentHashMap<>();
-    private final transient Map<TypePair, Mapper<Object, Object>> mappers = new ConcurrentHashMap<>();
+    private final transient Map<TypePair, TwoWayMapper<Object, Object>> mappers = new ConcurrentHashMap<>();
     private final transient Map<TypePair, PairTies> ties = new ConcurrentHashMap<>();
     final transient BackReferenceRows backReferences;
     // Whether the resolution builds an edit mapper, which is strict at its own pair and converts
@@ -5602,9 +5619,9 @@ public final class DeepMap {
     // The target properties of an edit mapper's own pair that no operation writes into a target it
     // is handed, and what its sparse writes need, both decided when that pair is walked.
     final transient Map<TypePair, Set<String>> unedited = new ConcurrentHashMap<>();
-    transient Mapper.EditWrites editWrites;
+    transient TwoWayMapper.EditWrites editWrites;
     // The versions an edit writing into a held target of each walked pair compares first.
-    final transient Map<TypePair, List<Mapper.VersionCheck>> versions = new ConcurrentHashMap<>();
+    final transient Map<TypePair, List<TwoWayMapper.VersionCheck>> versions = new ConcurrentHashMap<>();
 
     // The class whose static initialiser builds the edit mapper, the pair it converts, the field
     // each pair converts through, the mapper each field holds once a value of its pair converts,
@@ -5746,13 +5763,13 @@ public final class DeepMap {
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
-    private Mapper<Object, Object> mapperOf(final ElementPair elements) {
-      if (elements.via() != null) return (Mapper<Object, Object>) elements.via();
+    private TwoWayMapper<Object, Object> mapperOf(final ElementPair elements) {
+      if (elements.via() != null) return (TwoWayMapper<Object, Object>) elements.via();
       final var steps = walked.get(elements.pair());
       if (steps == null) return null;
       return mappers.computeIfAbsent(elements.pair(), pair ->
-        Mapper.checkingVersions(
-          Mapper.ofIso(
+        TwoWayMapper.checkingVersions(
+          TwoWayMapper.ofIso(
             (Iso) get(pair),
             (Class) pair.source(),
             (Class) pair.target(),
@@ -5870,11 +5887,11 @@ public final class DeepMap {
    */
   private record Resolution<A, B>(
     Iso<A, B> iso,
-    Map<String, Mapper.PatchEntry> patchTable,
-    List<Mapper.CaseEntry> cases,
+    Map<String, TwoWayMapper.PatchEntry> patchTable,
+    List<TwoWayMapper.CaseEntry> cases,
     List<OpticNode> trail,
     Reflective beanRefl,
-    Mapper.EditWrites editWrites,
+    TwoWayMapper.EditWrites editWrites,
     PairCache cache
   ) {}
 

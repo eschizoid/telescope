@@ -9,7 +9,7 @@ import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 
-/** Mapper fields whose rows call services, which the extension registers as bound beans. */
+/** TwoWayMapper fields whose rows call services, which the extension registers as bound beans. */
 public final class ShopMappers {
 
   private ShopMappers() {}

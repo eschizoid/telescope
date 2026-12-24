@@ -35,7 +35,7 @@ class ViaClassInstanceMethodTest {
         "package demo;\n" +
           "public record ISrc(java.util.ArrayList<String> child) {\n" +
           "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-          "  public static final io.github.eschizoid.telescope.conversion.Mapper<ISrc, IDst> MAPPER =" +
+          "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<ISrc, IDst> MAPPER =" +
           " io.github.eschizoid.telescope.Telescope.mapper(ISrc.class, IDst.class," +
           " io.github.eschizoid.telescope.mapping.Mapping.via(ISrc::child, IDst::child, IMap.class));\n" +
           "}\n"

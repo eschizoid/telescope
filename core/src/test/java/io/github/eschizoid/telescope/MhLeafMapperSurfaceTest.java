@@ -17,7 +17,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Interaction tests between the MethodHandle-combinator leaf {@code Iso} (chosen at build time for
- * record/bean pairs via {@code MhIso.supports}) and the rest of the {@code Mapper} public surface.
+ * record/bean pairs via {@code MhIso.supports}) and the rest of the {@code TwoWayMapper} public
+ * surface.
  *
  * <p>The first review round validated the leaf in isolation ({@code MhIsoTest}). This suite pins
  * the surfaces that do <em>more</em> than {@code forward}/{@code backward} — patch, into,
@@ -192,9 +193,11 @@ class MhLeafMapperSurfaceTest {
 
     // compute(...) returns null into the primitive `quantity` slot: the array leaf's SettersWriter
     // skips the setter (JLS default 0); the MH leaf's setterFromSource guards the same way. This
-    // exercises that parity through the *full Mapper.forward*, not the raw MhIso leaf.
+    // exercises that parity through the *full TwoWayMapper.forward*, not the raw MhIso leaf.
     @Test
-    @DisplayName("compute yielding null into an int bean slot leaves the JLS default (0), via" + " Mapper.forward")
+    @DisplayName(
+      "compute yielding null into an int bean slot leaves the JLS default (0), via" + " TwoWayMapper.forward"
+    )
     void nullComputeIntoPrimitiveBeanSlot() {
       final var mapper = Telescope.mapper(
         OrderDto.class,

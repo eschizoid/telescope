@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -71,7 +71,7 @@ class ConversionOrderTest {
    */
   public static final class OrderMapper {
 
-    public static Mapper<OrderSource, OrderBean> build() {
+    public static TwoWayMapper<OrderSource, OrderBean> build() {
       return Telescope.mapper(
         OrderSource.class,
         OrderBean.class,
@@ -90,7 +90,9 @@ class ConversionOrderTest {
     // Each class is loaded by name, so this test names neither the bean's getters nor its setters,
     // and the first class to name them is OrderNames.
     Class.forName(ConversionOrderTest.class.getName() + "$OrderNames");
-    final var mapper = (Mapper<Object, Object>) Class.forName(ConversionOrderTest.class.getName() + "$OrderMapper")
+    final var mapper = (TwoWayMapper<Object, Object>) Class.forName(
+      ConversionOrderTest.class.getName() + "$OrderMapper"
+    )
       .getMethod("build")
       .invoke(null);
     LOG.setLength(0);

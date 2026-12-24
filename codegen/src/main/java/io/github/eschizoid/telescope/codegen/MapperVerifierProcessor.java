@@ -132,7 +132,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
 
   // The mappers whose with(...) binds the services their rows call.
   private static final Set<String> MAPPER_TYPES = Set.of(
-    "io.github.eschizoid.telescope.conversion.Mapper",
+    "io.github.eschizoid.telescope.conversion.TwoWayMapper",
     "io.github.eschizoid.telescope.conversion.ForwardMapper",
     "io.github.eschizoid.telescope.MapChain",
     "io.github.eschizoid.telescope.conversion.EditMapper"

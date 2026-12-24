@@ -47,11 +47,11 @@ import java.util.function.Predicate;
  * converted once, and once per occurrence for a pair the mapper reaches several times, such as the
  * elements of a list or the levels of a recursive structure. Predicates should be pure and
  * side-effect-free. Predicates that need to fire on every forward call should land their effect in
- * a {@code Mapper.afterForward} hook instead, where the contract is explicit.
+ * a {@code TwoWayMapper.afterForward} hook instead, where the contract is explicit.
  *
  * <p>The same {@code Conditional} instance is reused across every {@code mapper.forward(...)} call
- * (the cached Mapper holds it indefinitely). Under Spring / Quarkus a mapper field's bean is a
- * singleton, so the predicate runs concurrently across request threads. Closures that mutate
+ * (the cached TwoWayMapper holds it indefinitely). Under Spring / Quarkus a mapper field's bean is
+ * a singleton, so the predicate runs concurrently across request threads. Closures that mutate
  * external state (counters, log buffers, ThreadLocal stack unwinding) must be thread-safe.
  *
  * <p><b>Same target field — last write wins.</b> Multiple Conditional rows whose inner telescopes

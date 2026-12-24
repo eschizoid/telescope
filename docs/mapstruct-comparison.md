@@ -63,7 +63,7 @@ public record InvoiceDto(Long invoiceId, String customer, String currency, long 
 
 public record Invoice(Long id, String customer, String currency, long totalCents) {
   @Bridge
-  static final Mapper<Invoice, InvoiceDto> DTO = mapper(Invoice.class, InvoiceDto.class,
+  static final TwoWayMapper<Invoice, InvoiceDto> DTO = mapper(Invoice.class, InvoiceDto.class,
       to(Invoice::id, InvoiceDto::invoiceId),
       to(Invoice::currency, InvoiceDto::currency, CurrencyFn.class)); // CurrencyFn is a BridgeFn<String, String>
 }
@@ -81,10 +81,14 @@ of an interface is `static final` without saying so:
 ```java
 interface Mappers {
   @Bridge
-  Mapper<Invoice, InvoiceDto> INVOICE = mapper(Invoice.class, InvoiceDto.class, to(Invoice::id, InvoiceDto::invoiceId));
+  TwoWayMapper<Invoice, InvoiceDto> INVOICE = mapper(
+    Invoice.class,
+    InvoiceDto.class,
+    to(Invoice::id, InvoiceDto::invoiceId)
+  );
 
   @Bridge
-  Mapper<Customer, CustomerDto> CUSTOMER = mapper(Customer.class, CustomerDto.class);
+  TwoWayMapper<Customer, CustomerDto> CUSTOMER = mapper(Customer.class, CustomerDto.class);
 }
 ```
 
@@ -154,8 +158,8 @@ reports the same message as a compile error. It checks each `Telescope.mapper(..
 
 Some entry points are lenient on purpose. `mapperForward(...)` and `@Bridge(lenient = true)` leave an unmatched target
 field at its default value, which is `null`, zero, or `false`. `Telescope.fromMap(...)` fills a component with no value
-from a default for its type. `Mapper.into(...)` is not lenient: it writes onto an existing bean through its setters, and
-refuses by name a property the mapper writes that the bean has no setter for.
+from a default for its type. `TwoWayMapper.into(...)` is not lenient: it writes onto an existing bean through its
+setters, and refuses by name a property the mapper writes that the bean has no setter for.
 
 Same-typed JDK collections are copied rather than shared, so changing the target's list never changes the source's.
 [docs/type-conversion.md](type-conversion.md) has the details.

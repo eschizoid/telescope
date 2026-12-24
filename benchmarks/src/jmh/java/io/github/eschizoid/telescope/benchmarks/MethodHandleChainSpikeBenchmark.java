@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -44,7 +44,7 @@ public class MethodHandleChainSpikeBenchmark {
   public record Dst(int a, long b, String c, double d, boolean e) {}
 
   private Src src;
-  private Mapper<Src, Dst> currentMapper;
+  private TwoWayMapper<Src, Dst> currentMapper;
   private MethodHandle mhChain; // (Src) -> Dst, fully composed, invokeExact through final field
   private Function<Src, Dst> mhFn; // the same handle behind one SAM hop — production-representative
 

@@ -17,10 +17,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Pins the new container-lifts on {@link ForwardMapper} ({@code liftList}, {@code liftSet}, {@code
- * liftOptional}, {@code liftMapValues}) plus the {@code Mapper.toForwardMapper()} and {@code
+ * liftOptional}, {@code liftMapValues}) plus the {@code TwoWayMapper.toForwardMapper()} and {@code
  * Telescope.asForwardMapper(...)} cross-tier conversions. Forward-only mirror of {@code
- * Mapper.liftList/Set/Optional/MapValues} plus the {@code @Bridge → ForwardMapper} bean-wiring
- * ergonomic.
+ * TwoWayMapper.liftList/Set/Optional/MapValues} plus the {@code @Bridge → ForwardMapper}
+ * bean-wiring ergonomic.
  */
 class ForwardMapperLiftsAndConversionsTest {
 
@@ -107,7 +107,7 @@ class ForwardMapperLiftsAndConversionsTest {
   }
 
   @Nested
-  @DisplayName("Cross-tier conversions: Mapper.toForwardMapper + Telescope.asForwardMapper")
+  @DisplayName("Cross-tier conversions: TwoWayMapper.toForwardMapper + Telescope.asForwardMapper")
   class CrossTierConversions {
 
     record A(String id) {}
@@ -115,7 +115,7 @@ class ForwardMapperLiftsAndConversionsTest {
     record B(String id) {}
 
     @Test
-    @DisplayName("Mapper.toForwardMapper() projects a bidirectional Mapper to a forward-only ForwardMapper")
+    @DisplayName("TwoWayMapper.toForwardMapper() projects a bidirectional TwoWayMapper to a forward-only ForwardMapper")
     void mapperToForwardMapper() {
       final var bidi = Telescope.mapper(A.class, B.class);
       final var fm = bidi.toForwardMapper();
@@ -127,10 +127,11 @@ class ForwardMapperLiftsAndConversionsTest {
 
     @Test
     @DisplayName(
-      "Mapper.toForwardMapper() carries over afterForward hooks (the projection routes through this::forward)"
+      "TwoWayMapper.toForwardMapper() carries over afterForward hooks (the projection routes through this::forward)"
     )
     void mapperToForwardMapperCarriesHooks() {
-      // Pin the javadoc contract: the projection delegates to Mapper.forward(A), which runs the
+      // Pin the javadoc contract: the projection delegates to TwoWayMapper.forward(A), which runs
+      // the
       // configured hook chain. A future refactor that bypassed the chain (e.g. via iso::to) would
       // silently drop the hooks — this test catches that.
       final var bidi = Telescope.mapper(A.class, B.class).afterForward(b -> new B(b.id() + "-STAMPED"));

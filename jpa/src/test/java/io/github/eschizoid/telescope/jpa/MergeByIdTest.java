@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.jpa.fixtures.Basket;
 import io.github.eschizoid.telescope.jpa.fixtures.BasketEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.BasketForm;
@@ -373,7 +373,7 @@ class MergeByIdTest {
   }
 
   /** A runtime mapper whose nested pair leaves {@link Item#getMemo} unpaired. */
-  private static final Mapper<CrateEdit, Crate> CRATE = Telescope.mapper(CrateEdit.class, Crate.class);
+  private static final TwoWayMapper<CrateEdit, Crate> CRATE = Telescope.mapper(CrateEdit.class, Crate.class);
 
   public record CrateEdit(List<ItemEdit> items) {}
 

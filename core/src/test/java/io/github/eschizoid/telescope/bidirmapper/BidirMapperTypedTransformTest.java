@@ -8,9 +8,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A bidirectional Mapper with an explicit typed-transform row must apply the conversion before the
- * target setter, instead of passing the source-typed value through to a mismatched setter (which
- * CCEs).
+ * A bidirectional TwoWayMapper with an explicit typed-transform row must apply the conversion
+ * before the target setter, instead of passing the source-typed value through to a mismatched
+ * setter (which CCEs).
  */
 class BidirMapperTypedTransformTest {
 

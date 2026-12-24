@@ -16,7 +16,7 @@ import io.github.eschizoid.telescope.conversion.BridgeGrant;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.declaredbridge.DeclaredFixtures.Forward;
 import io.github.eschizoid.telescope.declaredbridge.DeclaredFixtures.ForwardDto;
 import io.github.eschizoid.telescope.declaredbridge.DeclaredFixtures.ForwardMappers;
@@ -238,7 +238,7 @@ class DeclaredBridgeTest {
       }
 
       @Override
-      public Mapper<?, ?> mapper(final Mapper<?, ?> built, final BridgeGrant grant) {
+      public TwoWayMapper<?, ?> mapper(final TwoWayMapper<?, ?> built, final BridgeGrant grant) {
         captured.set(grant);
         return built;
       }

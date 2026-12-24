@@ -44,7 +44,7 @@ import java.util.Set;
  *
  * <p>Forward direction reads each row's source via {@link #byClass(Class)} at runtime. Backward is
  * unsupported on every multi-source mapper — the throw on the produced {@link
- * io.github.eschizoid.telescope.conversion.Mapper#backward} names the factory in its message.
+ * io.github.eschizoid.telescope.conversion.TwoWayMapper#backward} names the factory in its message.
  */
 public final class Sources {
 

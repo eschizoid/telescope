@@ -36,7 +36,7 @@ import java.util.function.Supplier;
  *
  * <p>There is no {@code backward} and no reverse view: a {@code compute}, a {@code constant} and a
  * {@code keep} have no inverse, and what a client sees of an entity is a mapper of its own. An edit
- * mapper is neither a {@link Mapper} nor a {@link ForwardMapper}.
+ * mapper is neither a {@link TwoWayMapper} nor a {@link ForwardMapper}.
  *
  * @param <P> what an edit sends
  * @param <E> what it writes into
@@ -45,7 +45,7 @@ public class EditMapper<P, E> {
 
   // The mapper that converts forward and writes in place: the runtime path's, or the one over the
   // generated bridge.
-  private final Mapper<P, E> engine;
+  private final TwoWayMapper<P, E> engine;
   // The generated bridge this mapper runs, or null on the runtime path.
   private final BridgeFn<P, E> generated;
   // Over a generated bridge with no in-place writes of its own, the mapper the runtime path builds
@@ -58,7 +58,7 @@ public class EditMapper<P, E> {
   private final ServiceNeeds services;
 
   private EditMapper(
-    final Mapper<P, E> engine,
+    final TwoWayMapper<P, E> engine,
     final BridgeFn<P, E> generated,
     final Supplier<EditMapper<P, E>> runtime,
     final List<OpticNode> explainTrail
@@ -75,7 +75,7 @@ public class EditMapper<P, E> {
    * the class the {@code @Bridge} processor generates for a field. That class overrides {@link
    * #forward}, {@link #into}, {@link #patchInto} and {@link #patch} with one static call each into
    * the field's bridge; every other method is this class's own, and final. {@code grant} is as for
-   * the matching {@link Mapper} constructor.
+   * the matching {@link TwoWayMapper} constructor.
    *
    * @throws IllegalArgumentException if {@code grant} is not the one core hands out, or {@code
    *     built} is not an edit mapper over a generated bridge
@@ -169,9 +169,9 @@ public class EditMapper<P, E> {
 
   /**
    * <b>Module-internal seam — NOT public API.</b> The edit mapper the runtime path builds over
-   * {@code engine}, the mapper {@link Mapper#ofEdits} built from its rows.
+   * {@code engine}, the mapper {@link TwoWayMapper#ofEdits} built from its rows.
    */
-  public static <P, E> EditMapper<P, E> ofRuntime(final Mapper<P, E> engine, final List<OpticNode> explainTrail) {
+  public static <P, E> EditMapper<P, E> ofRuntime(final TwoWayMapper<P, E> engine, final List<OpticNode> explainTrail) {
     return new EditMapper<>(engine, null, null, explainTrail);
   }
 
@@ -189,7 +189,7 @@ public class EditMapper<P, E> {
     final List<OpticNode> explainTrail
   ) {
     return new EditMapper<>(
-      Mapper.ofGeneratedForwardOnly(bridge, sourceClass, targetClass, explainTrail),
+      TwoWayMapper.ofGeneratedForwardOnly(bridge, sourceClass, targetClass, explainTrail),
       bridge,
       runtime,
       explainTrail
@@ -199,8 +199,8 @@ public class EditMapper<P, E> {
   /**
    * Whether the generated bridge writes {@code target} itself in {@code operation}: it has that
    * write, and {@code target} is of exactly the class it binds each setter on. A subclass, whose
-   * own setters can take a value instead, is written by the runtime path, as {@code Mapper.into}
-   * writes one.
+   * own setters can take a value instead, is written by the runtime path, as {@code
+   * TwoWayMapper.into} writes one.
    */
   private boolean writesItself(final E target, final int operation) {
     return (
@@ -222,7 +222,7 @@ public class EditMapper<P, E> {
    * <b>Module-internal seam — NOT public API.</b> The mapper a {@code via} row naming {@code
    * mapper} converts through, which only another edit mapper accepts.
    */
-  public static Mapper<?, ?> engineOf(final EditMapper<?, ?> mapper) {
+  public static TwoWayMapper<?, ?> engineOf(final EditMapper<?, ?> mapper) {
     return mapper.engine;
   }
 
@@ -240,7 +240,7 @@ public class EditMapper<P, E> {
   /**
    * Writes into {@code target}, in place, every property the mapper accounts for, a null included,
    * which is a PUT; a kept property, and one no edit writes, keeps the value {@code target} holds.
-   * Properties are written as {@link Mapper#into} writes them: through setters, a collection
+   * Properties are written as {@link TwoWayMapper#into} writes them: through setters, a collection
    * refilled in the container the target holds or through the owner's adder, so a managed
    * collection keeps its identity. A target path is written into the objects {@code target} holds
    * along it, building an object only where it holds null.

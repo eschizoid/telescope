@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.MhIso;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping.Converter;
@@ -587,7 +587,7 @@ final class MhIsoDifferentialParityTest {
     final String shape,
     final Class<A> src,
     final Class<B> tgt,
-    final Supplier<Mapper<A, B>> build,
+    final Supplier<TwoWayMapper<A, B>> build,
     final A sample
   ) {
     // MH leaf
@@ -1265,9 +1265,9 @@ final class MhIsoDifferentialParityTest {
     }
   }
 
-  // ---- via nested Mapper on a container of records ----
+  // ---- via nested TwoWayMapper on a container of records ----
   private void fuzzViaNestedMapper() {
-    final Mapper<InnerRec, InnerRec2> elem = Telescope.mapper(InnerRec.class, InnerRec2.class);
+    final TwoWayMapper<InnerRec, InnerRec2> elem = Telescope.mapper(InnerRec.class, InnerRec2.class);
     final MapStep viaRow = via(ContRec::list, ContRec2::list, elem);
     final List<ContRec> samples = List.of(
       new ContRec(List.of(new InnerRec("a", 1)), Set.of(), Map.of(), Optional.empty()),

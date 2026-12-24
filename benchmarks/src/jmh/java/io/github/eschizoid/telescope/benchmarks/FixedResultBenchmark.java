@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -29,8 +29,8 @@ import org.openjdk.jmh.annotations.State;
 public class FixedResultBenchmark {
 
   private BenchFixedSrc<String> source;
-  private Mapper<BenchFixedSrc, BenchFixedTgt> transformed;
-  private Mapper<BenchFixedSrc, BenchFixedTgt> plain;
+  private TwoWayMapper<BenchFixedSrc, BenchFixedTgt> transformed;
+  private TwoWayMapper<BenchFixedSrc, BenchFixedTgt> plain;
 
   @Setup
   public void setup() {

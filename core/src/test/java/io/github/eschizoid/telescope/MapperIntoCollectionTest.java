@@ -21,10 +21,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins how {@code Mapper.into} writes a container property: it refills the container the target
- * holds, writes a new one through the setter where the target holds none, and refuses one that
- * cannot be changed; and how the adders strategy fills a collection through its adder, on {@code
- * forward} and on {@code into}.
+ * Pins how {@code TwoWayMapper.into} writes a container property: it refills the container the
+ * target holds, writes a new one through the setter where the target holds none, and refuses one
+ * that cannot be changed; and how the adders strategy fills a collection through its adder, on
+ * {@code forward} and on {@code into}.
  */
 class MapperIntoCollectionTest {
 

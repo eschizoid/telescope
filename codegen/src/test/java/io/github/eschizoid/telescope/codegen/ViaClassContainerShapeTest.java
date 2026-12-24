@@ -50,7 +50,7 @@ class ViaClassContainerShapeTest {
         "Carrier {\n" +
         "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
         "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
-        "  static final io.github.eschizoid.telescope.conversion.Mapper<" +
+        "  static final io.github.eschizoid.telescope.conversion.TwoWayMapper<" +
         prefix +
         "Src, " +
         prefix +

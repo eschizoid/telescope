@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -77,21 +77,21 @@ public class MapStructComparisonBenchmark {
 
   private McFlatBean flatBean;
   private McFlatRec flatRec;
-  private Mapper<McFlatBean, McFlatRec> flatRuntimeMapper;
+  private TwoWayMapper<McFlatBean, McFlatRec> flatRuntimeMapper;
   private McFieldFlatBean fieldFlatBean;
 
   // ---------- Nested tier: outer + one nested record ----------
 
   private McNestedBean nestedBean;
   private McNestedRec nestedRec;
-  private Mapper<McNestedBean, McNestedRec> nestedRuntimeMapper;
+  private TwoWayMapper<McNestedBean, McNestedRec> nestedRuntimeMapper;
   private McFieldNestedBean fieldNestedBean;
 
   // ---------- Deep tier: 3-level nesting + 2 list hops ----------
 
   private McCompanyBean deepBean;
   private McCompanyRec deepRec;
-  private Mapper<McCompanyBean, McCompanyRec> deepRuntimeMapper;
+  private TwoWayMapper<McCompanyBean, McCompanyRec> deepRuntimeMapper;
 
   /** Past the top of a power-of-two band, where a table built from an element count resizes. */
   private static final int CONTAINER_SIZE = 100;
@@ -100,8 +100,8 @@ public class MapStructComparisonBenchmark {
   private McSetRec setRec;
   private McMapBean mapBean;
   private McMapRec mapRec;
-  private Mapper<McSetBean, McSetRec> setRuntimeMapper;
-  private Mapper<McMapBean, McMapRec> mapRuntimeMapper;
+  private TwoWayMapper<McSetBean, McSetRec> setRuntimeMapper;
+  private TwoWayMapper<McMapBean, McMapRec> mapRuntimeMapper;
 
   @Setup
   public void setup() {

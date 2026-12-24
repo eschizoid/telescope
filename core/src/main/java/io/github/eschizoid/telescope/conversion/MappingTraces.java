@@ -10,9 +10,9 @@ import java.util.Map;
 
 /**
  * Builds the value-column {@code trace} for a mapper: apply the mapping, then for each resolved row
- * show the source field's value flowing to the target field's value. Shared by {@link Mapper} and
- * {@link ForwardMapper}. A mapping trace is flat (one row per field correspondence, no fan-out) —
- * the tree shape is a navigation concern.
+ * show the source field's value flowing to the target field's value. Shared by {@link TwoWayMapper}
+ * and {@link ForwardMapper}. A mapping trace is flat (one row per field correspondence, no fan-out)
+ * — the tree shape is a navigation concern.
  */
 public final class MappingTraces {
 

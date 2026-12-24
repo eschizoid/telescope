@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.jpa.fixtures.Bottle;
 import io.github.eschizoid.telescope.jpa.fixtures.Crate;
 import io.github.eschizoid.telescope.jpa.fixtures.CrateForm;
@@ -47,11 +47,11 @@ class BackReferenceTest {
   private static Shop shop;
 
   /** The runtime mappers, built here, where no {@code @Bridge} field declares the pairs. */
-  private static final Mapper<CrateForm, Crate> CRATE = Telescope.mapper(CrateForm.class, Crate.class);
+  private static final TwoWayMapper<CrateForm, Crate> CRATE = Telescope.mapper(CrateForm.class, Crate.class);
 
-  private static final Mapper<RackForm, Rack> RACK = Telescope.mapper(RackForm.class, Rack.class);
+  private static final TwoWayMapper<RackForm, Rack> RACK = Telescope.mapper(RackForm.class, Rack.class);
 
-  private static final Mapper<PalletForm, Pallet> PALLET = Telescope.mapper(PalletForm.class, Pallet.class);
+  private static final TwoWayMapper<PalletForm, Pallet> PALLET = Telescope.mapper(PalletForm.class, Pallet.class);
 
   private static final EditMapper<PalletPatch, Pallet> PALLET_PATCH = Telescope.edits(PalletPatch.class, Pallet.class);
 
@@ -74,7 +74,10 @@ class BackReferenceTest {
   }
 
   /** Each path's mapper of a pair, by the path's name. */
-  private static <A, B> Map<String, Mapper<A, B>> paths(final Mapper<A, B> generated, final Mapper<A, B> runtime) {
+  private static <A, B> Map<String, TwoWayMapper<A, B>> paths(
+    final TwoWayMapper<A, B> generated,
+    final TwoWayMapper<A, B> runtime
+  ) {
     return Map.of("generated", generated, "runtime", runtime);
   }
 
@@ -292,7 +295,7 @@ class BackReferenceTest {
   void aUnidirectionalListSetsNoBackReference() {
     // Runtime only: a generated bridge refuses to leave the line's replacedFrom unpaired, since
     // nothing declares it a pointer at the owner.
-    final Mapper<UOrderForm, UOrder> mapper = Telescope.mapper(UOrderForm.class, UOrder.class);
+    final TwoWayMapper<UOrderForm, UOrder> mapper = Telescope.mapper(UOrderForm.class, UOrder.class);
     final Long id = shop.inSession(session -> {
       final var order = new UOrder();
       order.setName("o");

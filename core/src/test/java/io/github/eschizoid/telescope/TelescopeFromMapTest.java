@@ -215,7 +215,7 @@ class TelescopeFromMapTest {
     }
 
     @Test
-    @DisplayName("forward(null) returns null — matches Mapper.forward / ForwardMapper.forward contracts")
+    @DisplayName("forward(null) returns null — matches TwoWayMapper.forward / ForwardMapper.forward contracts")
     void nullSourceMapReturnsNull() {
       final var mapper = Telescope.fromMap(
         CaseListRequest.class,

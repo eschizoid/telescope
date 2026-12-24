@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.mapping.Mapping.constant;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * {@link SuperRowSource}'s shape, bridged to {@link SuperRowAbstractSub} with a constant on the
@@ -13,7 +13,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  */
 public record SuperRowBridged(int n) {
   @Bridge
-  public static final Mapper<SuperRowBridged, SuperRowAbstractSub> SUB = mapper(
+  public static final TwoWayMapper<SuperRowBridged, SuperRowAbstractSub> SUB = mapper(
     SuperRowBridged.class,
     SuperRowAbstractSub.class,
     constant(SuperRowAbstractSub::getName, "fixed")

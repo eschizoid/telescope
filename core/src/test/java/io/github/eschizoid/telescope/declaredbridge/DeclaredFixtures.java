@@ -9,7 +9,7 @@ import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeGrant;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -62,7 +62,7 @@ public final class DeclaredFixtures {
 
     private MovedMappers() {}
 
-    public static final Mapper<Moved, MovedDto> MOVED = Telescope.mapper(
+    public static final TwoWayMapper<Moved, MovedDto> MOVED = Telescope.mapper(
       Moved.class,
       MovedDto.class,
       to(Moved::name, MovedDto::label),
@@ -133,7 +133,7 @@ public final class DeclaredFixtures {
 
     private LazyMappers() {}
 
-    public static final Mapper<Lazy, LazyDto> LAZY = Telescope.mapper(
+    public static final TwoWayMapper<Lazy, LazyDto> LAZY = Telescope.mapper(
       Lazy.class,
       LazyDto.class,
       via(Lazy::v, LazyDto::v, (String s) -> s, (String s) -> s)
@@ -254,21 +254,21 @@ public final class DeclaredFixtures {
 
     private PointMappers() {}
 
-    public static final Mapper<Point, PointDto> POINT = Telescope.mapper(
+    public static final TwoWayMapper<Point, PointDto> POINT = Telescope.mapper(
       Point.class,
       PointDto.class,
       to(Point::name, PointDto::label)
     );
 
     /** The same mapper built by a method of the declaring class, which no field initialises. */
-    public static Mapper<Point, PointDto> later() {
+    public static TwoWayMapper<Point, PointDto> later() {
       return Telescope.mapper(Point.class, PointDto.class, to(Point::name, PointDto::label));
     }
 
     /** The factory's own shape, which a method reference to it takes. */
     @FunctionalInterface
     interface Factory {
-      Mapper<Point, PointDto> make(Class<Point> source, Class<PointDto> target, MapStep... rows);
+      TwoWayMapper<Point, PointDto> make(Class<Point> source, Class<PointDto> target, MapStep... rows);
     }
 
     private static final Factory FACTORY = Telescope::mapper;
@@ -276,19 +276,19 @@ public final class DeclaredFixtures {
     /**
      * The same rows, built from the static initialiser through a method reference to the factory.
      */
-    public static final Mapper<Point, PointDto> THROUGH_REFERENCE = FACTORY.make(
+    public static final TwoWayMapper<Point, PointDto> THROUGH_REFERENCE = FACTORY.make(
       Point.class,
       PointDto.class,
       to(Point::name, PointDto::label)
     );
 
     /** The same rows, built by reflection in the static initialiser itself. */
-    public static final Mapper<Point, PointDto> THROUGH_REFLECTION;
+    public static final TwoWayMapper<Point, PointDto> THROUGH_REFLECTION;
 
     static {
       try {
         @SuppressWarnings("unchecked")
-        final var reflected = (Mapper<Point, PointDto>) Telescope.class.getMethod(
+        final var reflected = (TwoWayMapper<Point, PointDto>) Telescope.class.getMethod(
           "mapper",
           Class.class,
           Class.class,
@@ -302,9 +302,9 @@ public final class DeclaredFixtures {
   }
 
   /** What the processor writes for a field's mapper: each direction one call into the bridge. */
-  public static final class PointFieldMapper extends Mapper<Point, PointDto> {
+  public static final class PointFieldMapper extends TwoWayMapper<Point, PointDto> {
 
-    public PointFieldMapper(final Mapper<Point, PointDto> built, final BridgeGrant grant) {
+    public PointFieldMapper(final TwoWayMapper<Point, PointDto> built, final BridgeGrant grant) {
       super(built, grant);
     }
 
@@ -342,7 +342,7 @@ public final class DeclaredFixtures {
 
     private OtherMappers() {}
 
-    public static Mapper<Point, PointDto> point() {
+    public static TwoWayMapper<Point, PointDto> point() {
       return Telescope.mapper(Point.class, PointDto.class, to(Point::name, PointDto::label));
     }
   }
@@ -352,7 +352,7 @@ public final class DeclaredFixtures {
 
     private StaleMappers() {}
 
-    public static final Mapper<Stale, StaleDto> STALE = Telescope.mapper(
+    public static final TwoWayMapper<Stale, StaleDto> STALE = Telescope.mapper(
       Stale.class,
       StaleDto.class,
       to(Stale::name, StaleDto::label)
@@ -409,9 +409,9 @@ public final class DeclaredFixtures {
 
     @Override
     @SuppressWarnings("unchecked")
-    public Mapper<?, ?> mapper(final Mapper<?, ?> built, final BridgeGrant grant) {
+    public TwoWayMapper<?, ?> mapper(final TwoWayMapper<?, ?> built, final BridgeGrant grant) {
       HANDED.set(grant);
-      return new PointFieldMapper((Mapper<Point, PointDto>) built, grant);
+      return new PointFieldMapper((TwoWayMapper<Point, PointDto>) built, grant);
     }
   }
 

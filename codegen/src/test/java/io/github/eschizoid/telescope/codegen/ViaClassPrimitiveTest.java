@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.codegen.ProcessorHarness.Compilation;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
@@ -56,7 +56,7 @@ class ViaClassPrimitiveTest {
         ";\npublic final class %1$sCarrier {\n" +
         "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
         "  public static final io.github.eschizoid.telescope.conversion." +
-        (lenient ? "ForwardMapper" : "Mapper") +
+        (lenient ? "ForwardMapper" : "TwoWayMapper") +
         "<%1$sSrc, %1$sDst> MAPPER = io.github.eschizoid.telescope.Telescope." +
         (lenient ? "mapperForward" : "mapper") +
         "(%1$sSrc.class, %1$sDst.class," +
@@ -98,10 +98,10 @@ class ViaClassPrimitiveTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.via;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         public record PSrc(String id, %s qty) {
           @Bridge
-          public static final Mapper<PSrc, PDst> MAPPER = Telescope.mapper(PSrc.class, PDst.class,
+          public static final TwoWayMapper<PSrc, PDst> MAPPER = Telescope.mapper(PSrc.class, PDst.class,
             via(PSrc::qty, PDst::qty, QtyBridge.class));
         }
         """.formatted(srcQty)
@@ -691,7 +691,7 @@ class ViaClassPrimitiveTest {
           (
             "public final class %1$sCarrier {\n" +
             "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-            "  public static final io.github.eschizoid.telescope.conversion.Mapper<%1$sSrc, %1$sDst> MAPPER =" +
+            "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sDst> MAPPER =" +
             " io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sDst.class," +
             " io.github.eschizoid.telescope.mapping.Mapping." +
             row.call +
@@ -738,7 +738,7 @@ class ViaClassPrimitiveTest {
           .getMethod(forward ? "forward" : "backward", from)
           .invoke(null, held);
       } else {
-        final var mapper = (Mapper<Object, Object>) classes
+        final var mapper = (TwoWayMapper<Object, Object>) classes
           .get(PACKAGE + "." + prefix + "Carrier")
           .getField("MAPPER")
           .get(null);

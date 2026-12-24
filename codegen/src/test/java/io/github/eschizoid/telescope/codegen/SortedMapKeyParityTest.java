@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -308,7 +308,7 @@ class SortedMapKeyParityTest {
   /**
    * The cause of the refusal {@code mapper} gives {@code source}, or null when it does not refuse.
    */
-  private static Throwable castOf(final Mapper<Object, Object> mapper, final Object source) {
+  private static Throwable castOf(final TwoWayMapper<Object, Object> mapper, final Object source) {
     try {
       mapper.forward(source);
       return null;

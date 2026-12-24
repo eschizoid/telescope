@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -67,7 +67,7 @@ class FormattedRowTest {
 
   private static final Order ORDER = new Order(LocalDate.of(2026, 12, 31), new BigDecimal("1234.5"), 3, 2.25);
 
-  private static Mapper<Order, OrderDto> orderMapper() {
+  private static TwoWayMapper<Order, OrderDto> orderMapper() {
     return Telescope.mapper(
       Order.class,
       OrderDto.class,
@@ -187,7 +187,7 @@ class FormattedRowTest {
   @DisplayName("each number class")
   class NumberClasses {
 
-    private Mapper<Counts, CountsDto> mapper() {
+    private TwoWayMapper<Counts, CountsDto> mapper() {
       return Telescope.mapper(
         Counts.class,
         CountsDto.class,

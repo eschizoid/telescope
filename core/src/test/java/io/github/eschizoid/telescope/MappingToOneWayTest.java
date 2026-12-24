@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
  * Pins {@code Mapping.toOneWay(src, tgt, fn)} — the forward-only row that produces a {@code
  * ForwardOnlyTransformTo} sealed permit. {@code Telescope.mapper(...)} REJECTS the row at the
  * factory boundary (compile-time-typed forward-only contract: the partial-Iso shape would silently
- * corrupt {@code Mapper.backward} / {@code Mapper.patch}). Callers must use {@code
+ * corrupt {@code TwoWayMapper.backward} / {@code TwoWayMapper.patch}). Callers must use {@code
  * Telescope.mapperForward(...)} to consume {@code toOneWay(...)} rows.
  */
 class MappingToOneWayTest {

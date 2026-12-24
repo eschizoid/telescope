@@ -13,7 +13,7 @@ import io.github.eschizoid.telescope.codegen.BridgeProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.spring.TelescopeBridgeFields;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -56,11 +56,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
  * own type and named after it. A field whose rows call a service is bound to the context's bean of
  * each service, and a service with no bean, or two with none primary, fails startup naming the
  * field, the row and the service; any other field's bean is the field's own value, built only when
- * something injects it, a {@code Mapper} field's too; a private field has none; two fields of one
- * pair are two beans, each injected by its name; a bean of the same type the application declares
- * stands beside the field's; and a controller that injects the field's bean converts through it
- * bound. The model is compiled with the processor into a loader of its own, so no other test's
- * context sees its fields.
+ * something injects it, a {@code TwoWayMapper} field's too; a private field has none; two fields of
+ * one pair are two beans, each injected by its name; a bean of the same type the application
+ * declares stands beside the field's; and a controller that injects the field's bean converts
+ * through it bound. The model is compiled with the processor into a loader of its own, so no other
+ * test's context sees its fields.
  */
 class FieldBeansTest {
 
@@ -77,7 +77,7 @@ class FieldBeansTest {
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.EditMapper;
     import io.github.eschizoid.telescope.conversion.ForwardMapper;
-    import io.github.eschizoid.telescope.conversion.Mapper;
+    import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
     public final class Shop {
       private Shop() {}
@@ -97,7 +97,7 @@ class FieldBeansTest {
       );
 
       @Bridge
-      public static final Mapper<Tag, TagDto> TAG = mapper(
+      public static final TwoWayMapper<Tag, TagDto> TAG = mapper(
         Tag.class,
         TagDto.class,
         toOrElseGet(Tag::name, TagDto::name, service(Labels::fallback))
@@ -329,11 +329,11 @@ class FieldBeansTest {
       import io.github.eschizoid.telescope.Sources;
       import io.github.eschizoid.telescope.Telescope;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       public final class Slips {
         private Slips() {}
         @Bridge
-        public static final Mapper<Sources, Slip> SLIP = Telescope.merge(Slip.class, auto(Note.class), auto(Tag.class));
+        public static final TwoWayMapper<Sources, Slip> SLIP = Telescope.merge(Slip.class, auto(Note.class), auto(Tag.class));
       }
       """
     ),
@@ -348,14 +348,14 @@ class FieldBeansTest {
       import static io.github.eschizoid.telescope.mapping.Mapping.constant;
       import io.github.eschizoid.telescope.annotations.Bridge;
       import io.github.eschizoid.telescope.conversion.ForwardMapper;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       public final class Notes {
         private Notes() {}
         @Bridge
         public static final ForwardMapper<Note, NoteDto> NOTE = mapperForward(
           Note.class, NoteDto.class, constant(NoteDto::label, "service(none)"));
         @Bridge
-        public static final Mapper<Memo, MemoDto> MEMO = mapper(Memo.class, MemoDto.class);
+        public static final TwoWayMapper<Memo, MemoDto> MEMO = mapper(Memo.class, MemoDto.class);
         @Bridge
         private static final ForwardMapper<Tip, TipDto> TIP = mapperForward(Tip.class, TipDto.class);
         public static TipDto tip(final Tip tip) { return TIP.forward(tip); }
@@ -478,11 +478,11 @@ class FieldBeansTest {
       assertEquals(30, type("Line").getMethod("getPrice").invoke(line));
       assertNotNull(context.getBean("Shop.LINE"));
       assertNotNull(context.getBean("Shop.VIEW", ForwardMapper.class));
-      final var tags = context.getBean("Shop.TAG", Mapper.class);
+      final var tags = context.getBean("Shop.TAG", TwoWayMapper.class);
       assertEquals(
         "TagDto[name=untagged]",
         String.valueOf(
-          ((Mapper<Object, Object>) tags).forward(type("Tag").getConstructors()[0].newInstance((Object) null))
+          ((TwoWayMapper<Object, Object>) tags).forward(type("Tag").getConstructors()[0].newInstance((Object) null))
         )
       );
     });

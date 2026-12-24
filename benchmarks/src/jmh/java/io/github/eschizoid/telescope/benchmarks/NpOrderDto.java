@@ -5,7 +5,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * The flat target {@link NestedPathBenchmark} reads {@link NpOrder}'s nested leaves into, and the
@@ -18,7 +18,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  */
 public record NpOrderDto(String city, int zip, int qty) {
   @Bridge
-  public static final Mapper<NpOrderDto, NpOrder> ORDER = mapper(
+  public static final TwoWayMapper<NpOrderDto, NpOrder> ORDER = mapper(
     NpOrderDto.class,
     NpOrder.class,
     to(

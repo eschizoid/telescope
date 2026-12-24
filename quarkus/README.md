@@ -229,12 +229,12 @@ has a type assignable to the point's mapper type, the extension fails the build 
 No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
 ```
 
-A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `Mapper`,
+A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
 `ForwardMapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one
 with `@Named` and its bean name when two share a type:
 
 ```text
-No bean of type Mapper<Order, OrderDto> for parameter 'dtos' of shop.OrderResource constructor: the @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type ForwardMapper<Order, OrderDto>. Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a Mapper<Order, OrderDto>.
+No bean of type TwoWayMapper<Order, OrderDto> for parameter 'dtos' of shop.OrderResource constructor: the @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type ForwardMapper<Order, OrderDto>. Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
 ```
 
 A point some bean's type is assignable to, wildcards included, is left to ArC, whatever its qualifiers.

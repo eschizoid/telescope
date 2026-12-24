@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
@@ -30,7 +30,7 @@ class RowArgumentReadTest {
 
   /** The runtime mapper for two generic classes, typed by the arguments its rows read them with. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static <A, B> Mapper<A, B> typedMapper(final Class source, final Class target, final MapStep... rows) {
+  private static <A, B> TwoWayMapper<A, B> typedMapper(final Class source, final Class target, final MapStep... rows) {
     return Telescope.mapper(source, target, rows);
   }
 
@@ -50,7 +50,7 @@ class RowArgumentReadTest {
     return (Box<String>) (Box<?>) new Box<>(value);
   }
 
-  private static Mapper<Box<String>, Out<String>> strings() {
+  private static TwoWayMapper<Box<String>, Out<String>> strings() {
     return typedMapper(
       Box.class,
       Out.class,
@@ -89,7 +89,7 @@ class RowArgumentReadTest {
   @DisplayName("a row reading a bounded variable as a narrower class checks the side it narrows")
   @SuppressWarnings("unchecked")
   void aBoundedVariableIsCheckedAgainstTheNarrowerClass() {
-    final Mapper<Numbered<Integer>, Plain> mapper = typedMapper(
+    final TwoWayMapper<Numbered<Integer>, Plain> mapper = typedMapper(
       Numbered.class,
       Plain.class,
       Mapping.<Numbered<Integer>, Plain, Integer, Integer>to(Numbered::value, Plain::value, n -> n + 1, n -> n - 1)
@@ -149,7 +149,7 @@ class RowArgumentReadTest {
   @DisplayName("a row reading an inherited getter through a subclass that fixes its variable checks the value by name")
   @SuppressWarnings({ "unchecked", "rawtypes" })
   void aSubclassFixingTheVariableIsCheckedByName() {
-    final Mapper<StringBean, Words> mapper = typedMapper(
+    final TwoWayMapper<StringBean, Words> mapper = typedMapper(
       StringBean.class,
       Words.class,
       Mapping.<StringBean, Words, String, String>to(StringBean::getValue, Words::value, s -> s + "!", s -> s + "?")
@@ -174,7 +174,7 @@ class RowArgumentReadTest {
   @Test
   @DisplayName("a row reading a property as the class it is declared hands every value on, as it did")
   void aRowReadingTheDeclaredClassChecksNothing() {
-    final Mapper<Box<Object>, Out<Object>> mapper = typedMapper(
+    final TwoWayMapper<Box<Object>, Out<Object>> mapper = typedMapper(
       Box.class,
       Out.class,
       Mapping.<Box<Object>, Out<Object>, Object, Object>to(Box::value, Out::value, v -> "<" + v + ">", v -> v)

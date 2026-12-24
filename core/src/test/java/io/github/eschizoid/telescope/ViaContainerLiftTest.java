@@ -6,7 +6,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.via;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.List;
 import java.util.Map;
@@ -159,13 +159,13 @@ class ViaContainerLiftTest {
   }
 
   /** A mapper whose source class is the primitive {@code int}, labelling a number. */
-  private static Mapper<Integer, Label> fromInt() {
-    return Mapper.create(Label::new, Label::n, int.class, Label.class, Map.of());
+  private static TwoWayMapper<Integer, Label> fromInt() {
+    return TwoWayMapper.create(Label::new, Label::n, int.class, Label.class, Map.of());
   }
 
   /** A mapper whose target class is the primitive {@code int}, reading a label's number. */
-  private static Mapper<Label, Integer> toInt() {
-    return Mapper.create(Label::n, Label::new, Label.class, int.class, Map.of());
+  private static TwoWayMapper<Label, Integer> toInt() {
+    return TwoWayMapper.create(Label::n, Label::new, Label.class, int.class, Map.of());
   }
 
   @Test

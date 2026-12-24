@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.mapping.Mapping.toOrElse;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -15,7 +15,7 @@ public record CountingRec(String region) {
   public static final AtomicInteger REGION_READS = new AtomicInteger();
 
   @Bridge
-  public static final Mapper<CountingRec, CountingRecTarget> TARGET = mapper(
+  public static final TwoWayMapper<CountingRec, CountingRecTarget> TARGET = mapper(
     CountingRec.class,
     CountingRecTarget.class,
     toOrElse(CountingRec::region, CountingRecTarget::region, "EMEA")

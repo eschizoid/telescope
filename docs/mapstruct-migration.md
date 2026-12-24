@@ -25,7 +25,7 @@ public interface CustomerMapper {
 // telescope — one value, both directions
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
-Mapper<Customer, CustomerDto> MAPPER = Telescope.mapper(
+TwoWayMapper<Customer, CustomerDto> MAPPER = Telescope.mapper(
   Customer.class,
   CustomerDto.class,
   to(Customer::email, CustomerDto::getContactEmail)
@@ -42,9 +42,9 @@ below.
 MapStruct and telescope run side by side indefinitely — they don't know about each other:
 
 1. Keep `mapstruct` + its processor on the build; add `telescope-core`.
-2. Pick one MapStruct mapper. Translate it (table below). Expose the telescope `Mapper<A, B>` wherever the old bean was
-   injected — in Spring / Quarkus, a `@Bridge` field is a bean of its own type, injected by its type or by the field's
-   name.
+2. Pick one MapStruct mapper. Translate it (table below). Expose the telescope `TwoWayMapper<A, B>` wherever the old
+   bean was injected — in Spring / Quarkus, a `@Bridge` field is a bean of its own type, injected by its type or by the
+   field's name.
 3. Delete the MapStruct interface once its call sites are moved. Repeat.
 
 Nothing forces order: leave the long tail on MapStruct as long as you like.

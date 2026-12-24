@@ -2024,7 +2024,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Records the pair of {@code field}, read from its declared {@code Mapper<A, B>} or {@code
+   * Records the pair of {@code field}, read from its declared {@code TwoWayMapper<A, B>} or {@code
    * ForwardMapper<A, B>} type, as one whose rows no processor read. The records are written once,
    * per class, in the final round ({@link #writeUnreadRows}).
    */
@@ -2718,7 +2718,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var qualifiedProvider = pkg.isEmpty() ? providerName : pkg + "." + providerName;
     final var t = target.getQualifiedName().toString();
     final var bag = "io.github.eschizoid.telescope.Sources";
-    final var mapper = "io.github.eschizoid.telescope.conversion.Mapper";
+    final var mapper = "io.github.eschizoid.telescope.conversion.TwoWayMapper";
     try {
       final var file = processingEnv.getFiler().createSourceFile(qualifiedProvider, carrier);
       try (final var out = new PrintWriter(file.openWriter())) {
@@ -4511,7 +4511,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // Patch emits a sparse overlay: for each source field, read from `partial` (the user's
     // partially-populated target) when the target's component is non-null, else fall back to the
     // corresponding read on `base`. Primitive target components are always treated as
-    // patch-present (matching runtime Mapper#patch semantics: a boxed primitive is never null).
+    // patch-present (matching runtime TwoWayMapper#patch semantics: a boxed primitive is never
+    // null).
     //
     // P5-DBL: each reference-type source slot references its partial.field() value twice
     // (null-check + convert call). Calling partial.<getter>() that many times is safe for record
@@ -4552,7 +4553,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       );
       // A non-null partial slot is written WHOLE: every plan routes through applyBackward, so a
       // nested component converts via the sub-bridge's backward rather than a recursive
-      // sub-patch. Mapper#patch documents whole-value writes for nested components, and a
+      // sub-patch. TwoWayMapper#patch documents whole-value writes for nested components, and a
       // sub-patch would both deep-merge and — because its base == null guard returns base —
       // silently drop the partial's value whenever the base slot is null.
       final var partialRead = applyBackward(
@@ -5115,7 +5116,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           out.println();
         } else emitDirection(out, backwardSuppression, pathAccess, "backward", targetFq, sourceFq, "t", backwardBody);
         // Sparse-overlay patch: read non-null fields of `partial` (a partially-populated target)
-        // and apply them onto `base`. Mirrors the runtime Mapper#patch(base, partial) semantics.
+        // and apply them onto `base`. Mirrors the runtime TwoWayMapper#patch(base, partial)
+        // semantics.
         // Reference target components null-gate to base; primitive components autobox to non-null
         // and are always overlaid; nested components are written whole through the sub-bridge's
         // backward when the partial slot is non-null.
@@ -5124,7 +5126,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           out.println(
             "  public static " + sourceFq + " patch(final " + sourceFq + " base, final " + targetFq + " partial) {"
           );
-          // Patch returns a new object whenever base exists, matching the runtime Mapper#patch: a
+          // Patch returns a new object whenever base exists, matching the runtime
+          // TwoWayMapper#patch: a
           // null partial reads as one whose every slot is null, so the body rebuilds base.
           out.println("    if (base == null) return null;");
           emitMethodBody(out, patchBody);
@@ -11425,7 +11428,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             ? FieldRows.EDIT_MAPPER_FQN
             : cfg.lenient()
               ? "io.github.eschizoid.telescope.conversion.ForwardMapper"
-              : "io.github.eschizoid.telescope.conversion.Mapper";
+              : "io.github.eschizoid.telescope.conversion.TwoWayMapper";
       pendingWrites.add(
         new PendingWrite(
           qualifiedProvider,
@@ -11780,7 +11783,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var base = cfg.lenient()
       ? "io.github.eschizoid.telescope.conversion.ForwardMapper"
-      : "io.github.eschizoid.telescope.conversion.Mapper";
+      : "io.github.eschizoid.telescope.conversion.TwoWayMapper";
     out.println("  @Override");
     out.println("  @SuppressWarnings({ \"unchecked\", \"rawtypes\" })");
     out.println(
@@ -12615,7 +12618,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The bridge's {@code into(target, source)}, whose body is {@code statements}: a null target or
-   * source is refused by name, as {@code Mapper.into} refuses it, before anything converts.
+   * source is refused by name, as {@code TwoWayMapper.into} refuses it, before anything converts.
    */
   private static void emitInto(
     final PrintWriter out,
@@ -13600,11 +13603,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The statements of the bridge's {@code into(target, source)}, which update {@code target} in
-   * place as {@code Mapper.into} does, or null where generated code cannot: a property in {@code
-   * names} other than a container has no setter that the runtime writer chooses from the property's
-   * type and that takes a value of that type without a cast. A record has no setter at all, so it
-   * never has an {@code into}. A variable-arity setter is passed the one value, which javac spreads
-   * into an array as the runtime writer does.
+   * place as {@code TwoWayMapper.into} does, or null where generated code cannot: a property in
+   * {@code names} other than a container has no setter that the runtime writer chooses from the
+   * property's type and that takes a value of that type without a cast. A record has no setter at
+   * all, so it never has an {@code into}. A variable-arity setter is passed the one value, which
+   * javac spreads into an array as the runtime writer does.
    *
    * <p>Each property in {@code names}, the ones the bridge writes, takes the value {@code
    * forward(source)} gives it, read back through its getter. Every value is read before the first

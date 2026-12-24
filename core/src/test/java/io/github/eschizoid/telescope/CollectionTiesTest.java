@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.ArrayList;
 import java.util.List;
@@ -89,7 +89,7 @@ class CollectionTiesTest {
   @DisplayName("The back-reference a backReference row names")
   class Named {
 
-    private static final Mapper<Form, Basket> NAMED = Telescope.mapper(
+    private static final TwoWayMapper<Form, Basket> NAMED = Telescope.mapper(
       Form.class,
       Basket.class,
       backReference(Entry::getBasket)

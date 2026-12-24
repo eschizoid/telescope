@@ -81,7 +81,7 @@ import java.lang.annotation.Target;
  *
  * public record User(Long id, String email, Address address) {
  *   @Bridge
- *   static final Mapper<User, UserDto> DTO = mapper(User.class, UserDto.class,
+ *   static final TwoWayMapper<User, UserDto> DTO = mapper(User.class, UserDto.class,
  *       to(User::id, UserDto::userId),
  *       to(User::email, UserDto::contact, Emails::normalise, Emails::normalise),
  *       via(User::address, UserDto::address, Address.DTO));

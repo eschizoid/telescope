@@ -22,7 +22,7 @@ import io.github.eschizoid.telescope.Telescope;
  * <pre>{@code
  * import static io.github.eschizoid.telescope.mapping.Mapping.*;
  *
- * final Mapper<OrderRecord, OrderPojo> conv = Telescope.mapper(
+ * final TwoWayMapper<OrderRecord, OrderPojo> conv = Telescope.mapper(
  *     OrderRecord.class, OrderPojo.class,
  *     writeBean(OrderPojo.class, CONSTRUCTOR),
  *     to(OrderRecord::sku, OrderPojo::getSku));
@@ -31,10 +31,10 @@ import io.github.eschizoid.telescope.Telescope;
  * <p><b>Direction of application.</b> The hint is keyed on the class. During recursion, the hint's
  * writer is used whenever {@code targetClass} appears <em>as the bean side</em> of a constructed
  * value — which is the target side during {@code Iso.to} and the source side during {@code
- * Iso.from} ({@code Mapper.backward}, {@code Mapper.patch}). If you map {@code Foo → Foo} or {@code
- * Foo} appears on both sides of a deep mapping, the single hint governs both directions — which is
- * almost always the right behavior, since the bean's construction strategy is a property of the
- * class, not of the direction.
+ * Iso.from} ({@code TwoWayMapper.backward}, {@code TwoWayMapper.patch}). If you map {@code Foo →
+ * Foo} or {@code Foo} appears on both sides of a deep mapping, the single hint governs both
+ * directions — which is almost always the right behavior, since the bean's construction strategy is
+ * a property of the class, not of the direction.
  *
  * <p><b>Validation.</b> Hints are validated eagerly when the mapper is built:
  *

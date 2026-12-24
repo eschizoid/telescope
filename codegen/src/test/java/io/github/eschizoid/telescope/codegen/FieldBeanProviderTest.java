@@ -39,13 +39,13 @@ class FieldBeanProviderTest {
 
         import io.github.eschizoid.telescope.annotations.Bridge;
         import io.github.eschizoid.telescope.conversion.ForwardMapper;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
         public final class Mappers {
           private Mappers() {}
 
           @Bridge
-          static final Mapper<A, B> NAMED = mapper(A.class, B.class);
+          static final TwoWayMapper<A, B> NAMED = mapper(A.class, B.class);
 
           @Bridge
           private static final ForwardMapper<C, D> HIDDEN = mapperForward(C.class, D.class);
@@ -61,7 +61,7 @@ class FieldBeanProviderTest {
     final var hidden = compilation.generated().get("fb.CToDBridgeProvider");
     assertTrue(compilation.success(), () -> compilation.diagnostics() + "\n" + named + "\n" + hidden);
     assertTrue(named.contains("return \"NAMED\";"), named);
-    assertTrue(named.contains("return io.github.eschizoid.telescope.conversion.Mapper.class;"), named);
+    assertTrue(named.contains("return io.github.eschizoid.telescope.conversion.TwoWayMapper.class;"), named);
     assertTrue(named.contains("return Mappers.NAMED;"), named);
     assertFalse(named.contains("services()"), named);
     assertFalse(hidden.contains("fieldName()"), hidden);
@@ -88,13 +88,13 @@ class FieldBeanProviderTest {
         import io.github.eschizoid.telescope.Sources;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
         public final class Mappers {
           private Mappers() {}
 
           @Bridge
-          static final Mapper<Sources, Profile> PROFILE = Telescope.merge(
+          static final TwoWayMapper<Sources, Profile> PROFILE = Telescope.merge(
             Profile.class,
             auto(Customer.class),
             from(Audit::by, Profile::by)
@@ -106,7 +106,7 @@ class FieldBeanProviderTest {
     final var provider = compilation.generated().get("fm.SourcesToProfileBridgeProvider");
     assertTrue(compilation.success(), () -> compilation.diagnostics() + "\n" + provider);
     assertTrue(provider.contains("return \"PROFILE\";"), provider);
-    assertTrue(provider.contains("return io.github.eschizoid.telescope.conversion.Mapper.class;"), provider);
+    assertTrue(provider.contains("return io.github.eschizoid.telescope.conversion.TwoWayMapper.class;"), provider);
     assertTrue(provider.contains("return fm.Mappers.PROFILE;"), provider);
   }
 
@@ -127,14 +127,14 @@ class FieldBeanProviderTest {
         import static io.github.eschizoid.telescope.Telescope.mapper;
 
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
         public final class Mappers {
           private Mappers() {}
 
           DEPRECATION
           @Bridge
-          static final Mapper<A, B> OLD = mapper(A.class, B.class);
+          static final TwoWayMapper<A, B> OLD = mapper(A.class, B.class);
         }
         """.replace("DEPRECATION", deprecation)
       )

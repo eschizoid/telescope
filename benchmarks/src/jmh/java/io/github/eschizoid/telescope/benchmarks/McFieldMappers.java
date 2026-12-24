@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * Generated mappers declared on their fields, for {@link MapStructComparisonBenchmark}: the same
@@ -14,13 +14,13 @@ public final class McFieldMappers {
   private McFieldMappers() {}
 
   @Bridge
-  public static final Mapper<McFieldFlatBean, McFlatRec> FLAT = Telescope.mapper(
+  public static final TwoWayMapper<McFieldFlatBean, McFlatRec> FLAT = Telescope.mapper(
     McFieldFlatBean.class,
     McFlatRec.class
   );
 
   @Bridge
-  public static final Mapper<McFieldNestedBean, McNestedRec> NESTED = Telescope.mapper(
+  public static final TwoWayMapper<McFieldNestedBean, McNestedRec> NESTED = Telescope.mapper(
     McFieldNestedBean.class,
     McNestedRec.class
   );

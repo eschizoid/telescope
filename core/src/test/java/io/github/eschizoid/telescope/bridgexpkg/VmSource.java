@@ -6,7 +6,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.via;
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.bridgexpkg.vm.VmAddress;
 import io.github.eschizoid.telescope.bridgexpkg.vmapper.VmAddressBridge;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
  * A {@code @Bridge} field whose via row names a property type AND a hand-written class in packages
@@ -16,7 +16,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  */
 public record VmSource(String id, VmAddress address) {
   @Bridge
-  public static final Mapper<VmSource, VmTarget> TARGET = mapper(
+  public static final TwoWayMapper<VmSource, VmTarget> TARGET = mapper(
     VmSource.class,
     VmTarget.class,
     via(VmSource::address, VmTarget::address, VmAddressBridge.class)

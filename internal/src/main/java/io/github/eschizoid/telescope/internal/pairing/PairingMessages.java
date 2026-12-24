@@ -997,7 +997,7 @@ public final class PairingMessages {
       ", ...) cannot convert '" +
       property +
       "' through an EditMapper: an edit mapper has no backward and runs only inside another edit mapper." +
-      " Name a Mapper or a ForwardMapper in the via row, or build this mapper with Telescope.edits."
+      " Name a TwoWayMapper or a ForwardMapper in the via row, or build this mapper with Telescope.edits."
     );
   }
 
@@ -1008,7 +1008,7 @@ public final class PairingMessages {
     return (
       bridge +
       " is the bridge of an edit mapper, which converts in the direction the edit flows and has no backward." +
-      " Declare a Mapper or a ForwardMapper for the other direction."
+      " Declare a TwoWayMapper or a ForwardMapper for the other direction."
     );
   }
 
@@ -1349,7 +1349,7 @@ public final class PairingMessages {
   public static String mergeForwardOnly() {
     return (
       "Telescope.merge produces a forward-only mapper — the multi-source case has no general " +
-      "inverse. Use Mapper.forward(...) only; backward/patch are unsupported."
+      "inverse. Use TwoWayMapper.forward(...) only; backward/patch are unsupported."
     );
   }
 

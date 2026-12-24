@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -74,7 +74,7 @@ public class ContainerAllocationBenchmark {
   @Param({ "LIST", "COPY_ON_WRITE", "MAP", "SET", "SORTED_SET", "SORTED_TO_PLAIN" })
   public String kind;
 
-  private Mapper<Object, Object> mapper;
+  private TwoWayMapper<Object, Object> mapper;
   private Object source;
   private Object target;
 
@@ -85,21 +85,21 @@ public class ContainerAllocationBenchmark {
     for (int i = 0; i < size; i++) values.add(new Value(i));
     switch (kind) {
       case "LIST" -> {
-        mapper = (Mapper) Telescope.mapper(Lists.class, ListsDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(Lists.class, ListsDto.class);
         source = new Lists(values);
       }
       case "COPY_ON_WRITE" -> {
-        mapper = (Mapper) Telescope.mapper(Copies.class, CopiesDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(Copies.class, CopiesDto.class);
         source = new Copies(new CopyOnWriteArrayList<>(values));
       }
       case "MAP" -> {
         final var map = new LinkedHashMap<Integer, Value>();
         for (final var value : values) map.put(value.n(), value);
-        mapper = (Mapper) Telescope.mapper(Maps.class, MapsDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(Maps.class, MapsDto.class);
         source = new Maps(map);
       }
       case "SET" -> {
-        mapper = (Mapper) Telescope.mapper(Sets.class, SetsDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(Sets.class, SetsDto.class);
         source = new Sets(new LinkedHashSet<>(values));
       }
       // The one kind whose elements change type into a naturally ordered container, so each
@@ -111,13 +111,13 @@ public class ContainerAllocationBenchmark {
       case "SORTED_TO_PLAIN" -> {
         final var ranked = new TreeSet<Ranked>();
         for (int i = 0; i < size; i++) ranked.add(new Ranked(i));
-        mapper = (Mapper) Telescope.mapper(SortedToPlain.class, SortedToPlainDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(SortedToPlain.class, SortedToPlainDto.class);
         source = new SortedToPlain(ranked);
       }
       case "SORTED_SET" -> {
         final var ranked = new TreeSet<Ranked>();
         for (int i = 0; i < size; i++) ranked.add(new Ranked(i));
-        mapper = (Mapper) Telescope.mapper(Sorteds.class, SortedsDto.class);
+        mapper = (TwoWayMapper) Telescope.mapper(Sorteds.class, SortedsDto.class);
         source = new Sorteds(ranked);
       }
       default -> throw new IllegalArgumentException(kind);

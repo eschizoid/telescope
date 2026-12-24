@@ -805,8 +805,8 @@ class MapChainProcessorTest {
           ProcessorHarness.source(
             "t.Old",
             "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
-              " import io.github.eschizoid.telescope.conversion.Mapper; import static io.github.eschizoid.telescope.Telescope.mapper;" +
-              " public interface Old { @Bridge Mapper<O, P> TWO_WAY = mapper(O.class, P.class); }"
+              " import io.github.eschizoid.telescope.conversion.TwoWayMapper; import static io.github.eschizoid.telescope.Telescope.mapper;" +
+              " public interface Old { @Bridge TwoWayMapper<O, P> TWO_WAY = mapper(O.class, P.class); }"
           )
         );
         chain =

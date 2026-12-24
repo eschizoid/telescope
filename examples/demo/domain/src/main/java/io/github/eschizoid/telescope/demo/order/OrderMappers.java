@@ -21,7 +21,7 @@ import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
@@ -203,7 +203,7 @@ public final class OrderMappers {
    * Fields of the seller and the totals map by name; the rest are named.
    */
   @Bridge
-  public static final Mapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
+  public static final TwoWayMapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
     InvoiceDto.class,
     from(Order::getNumber, InvoiceDto::number),
     from(Order::getPlacedOn, InvoiceDto::issuedOn),

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.ArrayList;
@@ -28,7 +28,10 @@ import org.junit.jupiter.api.Test;
 class CollectionPathsTest {
 
   /** Each path's mapper of one pair, by the path's name. */
-  private static <A, B> Map<String, Mapper<A, B>> paths(final Mapper<A, B> generated, final Mapper<A, B> runtime) {
+  private static <A, B> Map<String, TwoWayMapper<A, B>> paths(
+    final TwoWayMapper<A, B> generated,
+    final TwoWayMapper<A, B> runtime
+  ) {
     return Map.of("generated", generated, "runtime", runtime);
   }
 
@@ -241,7 +244,7 @@ class CollectionPathsTest {
     }
   }
 
-  private static List<String> collections(final Mapper<?, ?> mapper) {
+  private static List<String> collections(final TwoWayMapper<?, ?> mapper) {
     return mapper.explain().collections().stream().map(OpticNode.CollectionWrite::toString).sorted().toList();
   }
 

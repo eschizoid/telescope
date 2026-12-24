@@ -148,18 +148,18 @@ Action:
 Mark the static final field holding the EditMapper<OrderChanges, Order> with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
 ```
 
-A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `Mapper`,
+A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
 `ForwardMapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one
 with `@Qualifier` and its bean name when two share a type:
 
 ```text
-Parameter 0 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.Mapper<shop.Order, shop.OrderDto>' that could not be found.
+Parameter 0 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.TwoWayMapper<shop.Order, shop.OrderDto>' that could not be found.
 
 The @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type ForwardMapper<Order, OrderDto>.
 
 Action:
 
-Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a Mapper<Order, OrderDto>.
+Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
 ```
 
 Two beans of the type, or a bean whose qualifier does not match, are reported by Spring Boot as before.

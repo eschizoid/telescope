@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -27,7 +27,7 @@ public class PatchBenchmark {
   private PatchUser base;
   private PatchUserDto allNull;
   private PatchUserDto oneField;
-  private Mapper<PatchUser, PatchUserDto> mapper;
+  private TwoWayMapper<PatchUser, PatchUserDto> mapper;
 
   @Setup
   public void setup() {

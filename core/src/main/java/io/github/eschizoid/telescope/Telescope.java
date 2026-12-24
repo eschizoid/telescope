@@ -4,8 +4,8 @@ import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.effects.Either;
 import io.github.eschizoid.telescope.effects.Validated;
 import io.github.eschizoid.telescope.internal.Beans;
@@ -128,7 +128,8 @@ public sealed class Telescope<
   public interface MapAccessor<A, V> extends Accessor<A, Map<?, V>> {}
 
   // Package-private — read by the conversion-builder classes in this same package (e.g.
-  // BeanTo's iso-unwrap check, Mapper's asTelescope) AND by the holder-extraction helpers below
+  // BeanTo's iso-unwrap check, TwoWayMapper's asTelescope) AND by the holder-extraction helpers
+  // below
   // (singleHolderLens, holderReadersFor) which unwrap codegen-emitted Telescope constants to
   // their underlying Lens. The cast site lives here in :core because Telescope is a :core type;
   // :internal sees the constants only as raw Object — no callback, no global state, no
@@ -176,7 +177,7 @@ public sealed class Telescope<
   // package.
   final Class<?> rootClass;
 
-  // Package-private so that the conversion classes (Mapper, …) — extracted to
+  // Package-private so that the conversion classes (TwoWayMapper, …) — extracted to
   // sibling files to keep Telescope.java navigable — can construct Telescope instances without
   // needing us to expose internals through the JPMS export.
   // The one shared identity chain: a Telescope whose chain IS this reference carries no pending
@@ -1783,15 +1784,16 @@ public sealed class Telescope<
    * construction). Override rows are typed by their accessors and apply <em>wherever</em> recursion
    * lands on the matching {@code (sourceClass, targetClass)} pair — a single {@code
    * to(UserEntity::name, UserDto::fullName)} at the top of a multi-level mapping affects every
-   * User↔UserDto encounter in the tree. The {@code Mapper<A, B>} converts both ways, overlays a
-   * sparse target with {@link Mapper#patch}, nests in another mapping via {@link
-   * io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor, Mapper)}, and threads
-   * through a longer path as a {@code Telescope<A, B>} via {@link Mapper#asTelescope()}.
+   * User↔UserDto encounter in the tree. The {@code TwoWayMapper<A, B>} converts both ways, overlays
+   * a sparse target with {@link TwoWayMapper#patch}, nests in another mapping via {@link
+   * io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor, TwoWayMapper)}, and
+   * threads through a longer path as a {@code Telescope<A, B>} via {@link
+   * TwoWayMapper#asTelescope()}.
    *
    * <pre>{@code
    * import static io.github.eschizoid.telescope.mapping.Mapping.to;
    *
-   * final Mapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
+   * final TwoWayMapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
    *     CompanyEntity.class, CompanyDto.class,
    *     to(CompanyEntity::founded, CompanyDto::since),   // top-level rename
    *     to(UserEntity::name,       UserDto::fullName));  // applies wherever User↔UserDto recurses
@@ -1870,8 +1872,8 @@ public sealed class Telescope<
    *       io.github.eschizoid.telescope.mapping.Mapping.Converter,
    *       io.github.eschizoid.telescope.mapping.Mapping.Converter) to(src, tgt, fwd, bwd)} — typed
    *       transform
-   *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor, Mapper)
-   *       via(src, tgt, mapper)} — nested mapper
+   *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#via(Accessor, Accessor,
+   *       TwoWayMapper) via(src, tgt, mapper)} — nested mapper
    *   <li>{@link io.github.eschizoid.telescope.mapping.Mapping#writeBean(Class,
    *       io.github.eschizoid.telescope.mapping.WriteStrategy) writeBean(target, strategy)} —
    *       per-target write-strategy override (e.g. force {@code CONSTRUCTOR} for an immutable
@@ -1889,7 +1891,7 @@ public sealed class Telescope<
    */
   // No @SafeVarargs needed: MapStep is reifiable (no type parameter), so this varargs method does
   // not produce heap-pollution warnings for callers.
-  public static <A, B> Mapper<A, B> mapper(final Class<A> source, final Class<B> target, final MapStep... rows) {
+  public static <A, B> TwoWayMapper<A, B> mapper(final Class<A> source, final Class<B> target, final MapStep... rows) {
     final var steps = Rows.spread(rows);
     rejectForwardOnlyRows(source, target, steps, "Telescope.mapper");
     // A @Bridge field of the calling class declares this mapper when the processor generated a
@@ -1902,7 +1904,8 @@ public sealed class Telescope<
   }
 
   // Detect forward-only rows (`Mapping.toOneWay(...)`) and steer the caller to mapperForward(...)
-  // so the partial-Iso shape doesn't silently corrupt downstream Mapper.backward / Mapper.patch
+  // so the partial-Iso shape doesn't silently corrupt downstream TwoWayMapper.backward /
+  // TwoWayMapper.patch
   // semantics. The check is O(steps.length); rows are typically <20 per mapper. Skips for
   // mapperForward callers which legitimately accept forward-only rows.
   private static void rejectForwardOnlyRows(
@@ -1937,7 +1940,7 @@ public sealed class Telescope<
             ", ...) cannot accept a Mapping.toOneWay(...) row for field '" +
             r.targetField() +
             "' — Mapping.toOneWay(...) is forward-only and would silently corrupt" +
-            " Mapper.backward / Mapper.patch. Use Telescope.mapperForward(" +
+            " TwoWayMapper.backward / TwoWayMapper.patch. Use Telescope.mapperForward(" +
             source.getSimpleName() +
             ", " +
             target.getSimpleName() +
@@ -2226,7 +2229,7 @@ public sealed class Telescope<
    * target component by name.
    *
    * <pre>{@code
-   * Mapper<Sources, Profile> mapper = Telescope.merge(Profile.class,
+   * TwoWayMapper<Sources, Profile> mapper = Telescope.merge(Profile.class,
    *     from(Customer::id,        Profile::id),
    *     from(Customer::email,     Profile::email),
    *     from(Audit::createdBy,    Profile::createdBy),
@@ -2235,7 +2238,7 @@ public sealed class Telescope<
    * Profile p = mapper.forward(Sources.of(customer, audit));
    *
    * // Same factory, more sources — no new overload, no per-arity ceremony:
-   * Mapper<Sources, Invoice> bigger = Telescope.merge(Invoice.class,
+   * TwoWayMapper<Sources, Invoice> bigger = Telescope.merge(Invoice.class,
    *     from(Customer::id,         Invoice::customerId),
    *     from(Audit::createdBy,     Invoice::createdBy),
    *     from(LineItem::totalCents, Invoice::totalCents),
@@ -2260,15 +2263,15 @@ public sealed class Telescope<
    * processor refuses a row this factory refuses, in the same words, when the field is compiled.
    *
    * <p><b>Backward is unsupported.</b> The multi-source case has no general inverse (which source
-   * gets which fields back?); {@link Mapper#backward(Object)} and {@link Mapper#patch(Object,
-   * Object)} both throw on the returned mapper. For bidirectional same-source mapping, use {@link
-   * #mapper(Class, Class, MapStep...)} on each source individually.
+   * gets which fields back?); {@link TwoWayMapper#backward(Object)} and {@link
+   * TwoWayMapper#patch(Object, Object)} both throw on the returned mapper. For bidirectional
+   * same-source mapping, use {@link #mapper(Class, Class, MapStep...)} on each source individually.
    *
    * @param <T> the target type
    * @param target the target class
    * @param steps the per-component correspondences
-   * @return a {@code Mapper} whose {@code forward} reads from {@link Sources} and assembles the
-   *     target; whose {@code backward} throws {@link UnsupportedOperationException}
+   * @return a {@code TwoWayMapper} whose {@code forward} reads from {@link Sources} and assembles
+   *     the target; whose {@code backward} throws {@link UnsupportedOperationException}
    * @see MergeStep#from(Accessor, Accessor)
    * @see MergeStep#auto(Class)
    * @see Sources#of(Object[])
@@ -2276,7 +2279,7 @@ public sealed class Telescope<
    */
   @SafeVarargs
   @SuppressWarnings({ "varargs", "unchecked" })
-  public static <T> Mapper<Sources, T> merge(final Class<T> target, final MergeStep<T>... steps) {
+  public static <T> TwoWayMapper<Sources, T> merge(final Class<T> target, final MergeStep<T>... steps) {
     // A @Bridge field of the calling class declares this mapper when the processor generated a
     // bridge from its rows; the caller is read here, in the factory the field's initializer calls.
     final var caller = initialisingCaller();
@@ -2285,9 +2288,9 @@ public sealed class Telescope<
       return Merge.build(target, steps, RuntimePaths.onRuntimePath(caller, Sources.class, target, declaration.node()));
     }
     final var fn = (BridgeFn<Sources, T>) bridgeFnOf(declaration.provider().bridge());
-    return (Mapper<Sources, T>) BridgeRegistry.specialise(
+    return (TwoWayMapper<Sources, T>) BridgeRegistry.specialise(
       declaration.provider(),
-      Mapper.ofGeneratedForwardOnly(fn, Sources.class, target, List.of(declaration.node()))
+      TwoWayMapper.ofGeneratedForwardOnly(fn, Sources.class, target, List.of(declaration.node()))
     );
   }
 
@@ -2788,7 +2791,7 @@ public sealed class Telescope<
    * in sequence and never merges it with another.
    *
    * <p>To convert one record or bean into another property by property, build a mapper with {@link
-   * #mapper(Class, Class, MapStep...)} and step through it with {@link Mapper#asTelescope()}.
+   * #mapper(Class, Class, MapStep...)} and step through it with {@link TwoWayMapper#asTelescope()}.
    *
    * @param there converts the current value to the new type
    * @param back converts a value of the new type back
@@ -2865,10 +2868,10 @@ public sealed class Telescope<
    * #read}, {@link #find}, {@link #toList}, {@link #count}, {@link #exists}, the {@link #update}
    * family's pre-hook leaf, or downstream {@link #then} composition) is passed through {@code hook}
    * before reaching the caller / next stage. The path-level equivalent of {@link
-   * io.github.eschizoid.telescope.conversion.Mapper#afterForward(java.util.function.Function)
-   * Mapper.afterForward}, but applied at the path level — composes through {@code .then(...)},
-   * {@link Edit#over Edit.over}, {@link #updateAsync}, and codegen-generated navigators. MapStruct
-   * cannot reach this; its annotations bind to mapper methods, not paths.
+   * io.github.eschizoid.telescope.conversion.TwoWayMapper#afterForward(java.util.function.Function)
+   * TwoWayMapper.afterForward}, but applied at the path level — composes through {@code
+   * .then(...)}, {@link Edit#over Edit.over}, {@link #updateAsync}, and codegen-generated
+   * navigators. MapStruct cannot reach this; its annotations bind to mapper methods, not paths.
    *
    * <p>Writes pass through unchanged — only the read side gets the hook. For symmetric write
    * transformation, see {@link #before(Function)}.
@@ -2891,8 +2894,8 @@ public sealed class Telescope<
    * #set}, {@link #update}, {@link #updateAsync}, {@link Edit#over Edit.over}'s write-leaf, or
    * downstream {@link #then} composition) is passed through {@code hook} before reaching the
    * underlying writer. The path-level equivalent of {@link
-   * io.github.eschizoid.telescope.conversion.Mapper#beforeBackward(java.util.function.Function)
-   * Mapper.beforeBackward}, applied at the path level.
+   * io.github.eschizoid.telescope.conversion.TwoWayMapper#beforeBackward(java.util.function.Function)
+   * TwoWayMapper.beforeBackward}, applied at the path level.
    *
    * <p>Reads pass through unchanged — only the write side gets the hook. For symmetric read
    * transformation, see {@link #after(Function)}.
@@ -2911,7 +2914,8 @@ public sealed class Telescope<
   /**
    * Continue this path with another that starts where this one ends. Lets you build a path in
    * pieces and stitch them together, and is how a reusable path, or a mapper's conversion through
-   * {@link io.github.eschizoid.telescope.conversion.Mapper#asTelescope()}, joins a longer path.
+   * {@link io.github.eschizoid.telescope.conversion.TwoWayMapper#asTelescope()}, joins a longer
+   * path.
    *
    * <pre>{@code
    * final var userEmail = Telescope.of(User.class).field(User::email);   // reusable tail
@@ -2975,9 +2979,9 @@ public sealed class Telescope<
    * ({@code of(…).each(…).field(…)}) the report is the ordered hop trail. A bare {@code
    * Telescope.of(…)} — or any path whose steps record no node, a conversion through {@link
    * #as(Function, Function)} or a mapper's {@link
-   * io.github.eschizoid.telescope.conversion.Mapper#asTelescope()} included — yields the {@link
-   * OpticReport#isEmpty() empty} report; a mapper reports its rows through its own {@link
-   * io.github.eschizoid.telescope.conversion.Mapper#explain()}. Never throws.
+   * io.github.eschizoid.telescope.conversion.TwoWayMapper#asTelescope()} included — yields the
+   * {@link OpticReport#isEmpty() empty} report; a mapper reports its rows through its own {@link
+   * io.github.eschizoid.telescope.conversion.TwoWayMapper#explain()}. Never throws.
    *
    * <p>The trail is captured at build time from the same steps that compose the optic, so the
    * report cannot drift from what the telescope actually does.
@@ -4230,7 +4234,7 @@ public sealed class Telescope<
   static <A, B> BiFunction<A, B, A> bridgePatch(final Telescope<A, B> bridge) {
     if (bridge instanceof BridgeTelescope<?, ?> generated) {
       final var fn = (BridgeFn<A, B>) generated.fn;
-      return Mapper.bridgePatcher(fn);
+      return TwoWayMapper.bridgePatcher(fn);
     }
     return (base, partial) -> {
       throw new UnsupportedOperationException(
