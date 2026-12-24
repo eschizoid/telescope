@@ -154,9 +154,10 @@ public final class ChainWording {
   }
 
   /**
-   * A property of {@code source} that maps {@code from} to {@code to} by name, a pair {@code other}
-   * maps too, which the chain does not name; {@code word} is the word that names it, or null where
-   * no field holds it.
+   * A property of {@code source} that maps {@code from} to {@code to} by name, a pair the mappers
+   * {@code others} map too, which the chain does not name; {@code words} are the words naming each
+   * mapper a field holds, and {@code byName} the declaration of a mapper of the pair that maps it
+   * by name, and the word naming it, or null where no word can name one.
    */
   public static String otherMapper(
     final String field,
@@ -165,26 +166,39 @@ public final class ChainWording {
     final String property,
     final String from,
     final String to,
-    final String other,
-    final String word
+    final List<String> others,
+    final List<String> words,
+    final String byName
   ) {
-    return (
-      field +
-      ": " +
-      source +
-      "." +
-      property +
-      " maps " +
-      from +
-      " to " +
-      to +
-      " by name, and " +
-      other +
-      " maps them too, which this mapper does not name" +
-      (word == null
-        ? "\n  Name a mapper of " + from + " to " + to + " in this mapper"
-        : "\n  Write " + word + " to convert it through " + other)
-    );
+    final var out = new StringBuilder(field)
+      .append(": ")
+      .append(source)
+      .append('.')
+      .append(property)
+      .append(" maps ")
+      .append(from)
+      .append(" to ")
+      .append(to)
+      .append(" by name, and ")
+      .append(listed(others))
+      .append(others.size() == 1 ? " maps" : " map")
+      .append(" them too, which this mapper does not name");
+    if (words.isEmpty()) return out
+      .append("\n  Name a mapper of ")
+      .append(from)
+      .append(" to ")
+      .append(to)
+      .append(" in this mapper")
+      .toString();
+    for (var i = 0; i < words.size(); i++) {
+      out
+        .append(i == 0 ? "\n  Write " : "\n  or ")
+        .append(words.get(i))
+        .append(" to convert it through ")
+        .append(others.get(i));
+    }
+    if (byName != null) out.append("\n  To map it by name here, declare ").append(byName);
+    return out.toString();
   }
 
   /**
@@ -970,5 +984,84 @@ public final class ChainWording {
   public static String accessor(final String property, final boolean record, final boolean primitiveBoolean) {
     if (record) return property;
     return (primitiveBoolean ? "is" : "get") + Character.toUpperCase(property.charAt(0)) + property.substring(1);
+  }
+
+  /**
+   * A word of the chain {@code field} handed null for the mapper it names: a mapper field holds
+   * null until its class has set it, so one declared after {@code field}, {@code field} itself, or
+   * one of a class whose initialisation started {@code field}'s class is null when the word is
+   * written.
+   */
+  public static String mapperDeclaredLater(final String field, final String word) {
+    final var owner = field.substring(0, field.lastIndexOf('.'));
+    return (
+      field +
+      ": " +
+      word +
+      " is handed null for its mapper, which a mapper field holds until its class has set it: one declared" +
+      " after " +
+      field +
+      ", " +
+      field +
+      " itself, or one of a class whose initialisation started " +
+      owner +
+      "'s\n  Declare the mapper it names above " +
+      field +
+      ", or in a class that does not use " +
+      owner
+    );
+  }
+
+  /**
+   * A {@code from} whose last step's reference does not fix the type it gives, a type variable of
+   * the method or of a class used raw, into property {@code property}, a {@code holds}: neither
+   * path can check what the property is handed.
+   */
+  public static String fromUnknown(
+    final String field,
+    final String word,
+    final String property,
+    final String holds,
+    final String proposal
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " ends in a step whose method reference does not say the type it gives, so the mapper cannot check that" +
+      " the " +
+      property +
+      " property, " +
+      ApplyWording.article(holds) +
+      ", takes it\n  " +
+      proposal
+    );
+  }
+
+  /**
+   * A {@code from} whose value, of {@code gives}, converts into the target property, of {@code
+   * holds}, by no rule a property of the same name takes; {@code proposal} says what to write.
+   */
+  public static String fromUnconverted(
+    final String field,
+    final String word,
+    final String gives,
+    final String property,
+    final String holds,
+    final String proposal
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      " gives " +
+      ApplyWording.article(gives) +
+      ", which the " +
+      property +
+      " property, " +
+      ApplyWording.article(holds) +
+      ", takes by no conversion a property of its name would\n  " +
+      proposal
+    );
   }
 }

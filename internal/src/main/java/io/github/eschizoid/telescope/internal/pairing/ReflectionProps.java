@@ -94,7 +94,7 @@ public final class ReflectionProps implements PropertySystem<Type> {
   public String interfaceGetter(final Type t, final String property) {
     if (!(t instanceof Class<?> c) || !c.isInterface() || property.isEmpty()) return null;
     final var capitalised = Character.toUpperCase(property.charAt(0)) + property.substring(1);
-    for (final var name : List.of("get" + capitalised, "is" + capitalised)) {
+    for (final var name : List.of("get" + capitalised, "is" + capitalised, property)) {
       try {
         final var method = c.getMethod(name);
         if (method.getReturnType() != void.class) return name;
@@ -316,6 +316,20 @@ public final class ReflectionProps implements PropertySystem<Type> {
    */
   public Type resolvedMemberOf(final Type type, final Class<?> declaring, final Class<?> owner) {
     return resolve(type, declaring, argumentsAs(owner, declaring));
+  }
+
+  /**
+   * {@code type}, read off a member {@code declaring} declares, as a member of {@code receiver}, a
+   * full type: each type variable of {@code declaring} replaced by the argument {@code receiver}
+   * gives it through its supertypes. A variable {@code receiver} does not fix stays as it is.
+   */
+  public Type memberOfReceiver(final Type type, final Class<?> declaring, final Type receiver) {
+    return resolve(type, declaring, argumentsAs(receiver, declaring));
+  }
+
+  /** The parameterized type {@code raw<arguments>}, equal to the one reflection gives. */
+  public static Type parameterized(final Class<?> raw, final List<Type> arguments) {
+    return new ResolvedType(raw, raw.getDeclaringClass(), List.copyOf(arguments));
   }
 
   @Override

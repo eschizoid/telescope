@@ -3413,6 +3413,39 @@ public final class DeepMap {
 
   // ---------- Per-component auto resolution ----------
 
+  /**
+   * The conversion of a value of {@code gives} into a property {@code property} of {@code holds},
+   * forward, as a property of the same name of a {@code map(...).to(...)} mapper converts it: the
+   * same per-component resolution, given no row. The pair is one the shared chain rules found to
+   * convert, so no part of it is a pair of records, beans or sealed interfaces.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  static Function<Object, Object> valueConverter(final Type gives, final Type holds, final String property) {
+    final var cyclicPairs = new HashSet<TypePair>();
+    final var iso = autoIso(
+      gives,
+      holds,
+      property,
+      Map.of(),
+      Reflective.BEANS,
+      new PairCache(Reflective.BEANS, BackReferenceRows.NONE, false),
+      NullHint.NullStrategy.PROPAGATE,
+      cyclicPairs,
+      new ArrayDeque<>(),
+      new OwnBridges(
+        Map.of(),
+        List.of(),
+        Set.of(),
+        "a map(...).to(...) mapper converts the types below its own by their names, through no mapper it does not name",
+        cyclicPairs
+      ),
+      new SealedCases(List.of()),
+      true
+    );
+    final Iso<Object, Object> erased = (Iso) iso;
+    return erased::get;
+  }
+
   private static Iso<?, ?> autoIso(
     final Type srcType,
     final Type tgtType,
@@ -4409,7 +4442,7 @@ public final class DeepMap {
    * which only a forward-only mapper's unused backward table can hold, since every other such pair
    * is refused.
    */
-  private static Iso<Object, Object> enumByNameIso(final Class<?> src, final Class<?> tgt) {
+  static Iso<Object, Object> enumByNameIso(final Class<?> src, final Class<?> tgt) {
     final var forward = constantsByName(src, tgt);
     final var backward = constantsByName(tgt, src);
     return Iso.of(

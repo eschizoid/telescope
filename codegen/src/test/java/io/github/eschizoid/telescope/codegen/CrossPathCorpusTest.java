@@ -23863,13 +23863,11 @@ class CrossPathCorpusTest {
     @DisplayName("with refuses a null, an unneeded value, two values for one service and a missing one alike")
     void withRefusesAlike() throws Exception {
       bothOwe(
-        "refused: Shop.LINE.with(...) was handed null as its service 1; hand it the Catalog, Stamps, Codes, Skus its" +
-          " rows call.",
+        "refused: Shop.LINE.with(...) was handed null in place 1\n  Hand it what it calls: a Catalog, a Stamps, a Codes and a Skus",
         (l, s) -> edit(field(l, "LINE")).with((Object) null)
       );
       bothOwe(
-        "refused: Shop.LINE.with(...) was handed a Labels, which no row it converts through calls; it calls" +
-          " Catalog, Stamps, Codes, Skus.",
+        "refused: Shop.LINE.with(...) was handed a Labels, which nothing in it calls\n  Hand it what it calls: a Catalog, a Stamps, a Codes and a Skus",
         (l, s) -> edit(field(l, "LINE")).with(s.get("catalog"), s.get("labels"))
       );
       bothOwe("refused: Shop.LINE.with(...) was handed two values for its Catalog, a Catalog and a Catalog.", (l, s) ->
@@ -23890,12 +23888,11 @@ class CrossPathCorpusTest {
     @DisplayName("a bound copy keeps its field's name in what with refuses, on both paths")
     void boundCopyKeepsItsName() throws Exception {
       bothOwe(
-        "refused: Shop.TAG.with(...) was handed a Catalog, which no row it converts through calls; it calls Skus.",
+        "refused: Shop.TAG.with(...) was handed a Catalog, which nothing in it calls\n  Hand it what it calls: a Skus",
         (l, s) -> ((TwoWayMapper<?, ?>) field(l, "TAG")).with(s.get("skus")).with(s.get("catalog"))
       );
       bothOwe(
-        "refused: Shop.LINE.with(...) was handed a Labels, which no row it converts through calls; it calls" +
-          " Catalog, Stamps, Codes, Skus.",
+        "refused: Shop.LINE.with(...) was handed a Labels, which nothing in it calls\n  Hand it what it calls: a Catalog, a Stamps, a Codes and a Skus",
         (l, s) -> line(l, s).with(s.get("labels"))
       );
     }

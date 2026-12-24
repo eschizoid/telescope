@@ -100,8 +100,8 @@ public interface PropertySystem<T> {
 
   /**
    * The name of the public method of the interface {@code t} that reads {@code property} as a
-   * getter, {@code getX()} or {@code isX()} taking nothing, or null; null for a type that is no
-   * interface.
+   * getter, {@code getX()}, {@code isX()} or {@code x()} taking nothing, or null; null for a type
+   * that is no interface.
    */
   default String interfaceGetter(final T t, final String property) {
     return null;

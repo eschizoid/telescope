@@ -53,6 +53,7 @@ import javax.lang.model.type.ExecutableType;
 import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
+import javax.lang.model.type.TypeVariable;
 import javax.lang.model.type.WildcardType;
 import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
@@ -1875,8 +1876,24 @@ final class FieldRows {
       if (args.size() == 2 && !(args.get(1) instanceof MemberReferenceTree)) {
         return chainThrough(word, tgtArg, args.get(0), args.get(1), orElse);
       }
+      if (args.size() == 1 && !(args.getFirst() instanceof MemberReferenceTree)) {
+        return chainWhole(word, tgtArg, args.getFirst(), orElse);
+      }
       final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
       if (helper instanceof Refused refused) return refused;
+      final var conversion = fromConversion(tgtArg, args);
+      if (conversion instanceof Refused refused) return refused;
+      if (conversion != null) {
+        // The value converts as a property of the same name would: the steps are called, and the
+        // last one's value converted, in a method of the generated mapper.
+        final var steps = new ArrayList<String>(args.size());
+        for (final var arg : args) steps.add(methodName(arg));
+        final var refused = stepsCalled(word, tgtArg, args, (String) helper, (String) conversion);
+        if (refused != null) return refused;
+        recordChainWord("From", String.join(".", steps) + ">" + tgtMethod + (orElse == null ? "" : "?"));
+        chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, tgtMethod));
+        return null;
+      }
       final var steps = new ArrayList<String>(args.size());
       for (final var arg : args) steps.add(methodName(arg));
       final var named = String.join(".", steps) + ">" + tgtMethod + (orElse == null ? "" : "?");
@@ -1885,7 +1902,7 @@ final class FieldRows {
         if (hops instanceof Refused refused && refused.message() == null) return refused;
         final Refused refused;
         if (hops instanceof List<?> path) refused = sourcePath(word, args.getFirst(), path, tgtArg);
-        else refused = stepsCalled(word, tgtArg, args, (String) helper);
+        else refused = stepsCalled(word, tgtArg, args, (String) helper, null);
         if (refused != null) return refused;
         recordChainWord("From", named);
         chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, tgtMethod));
@@ -1913,7 +1930,8 @@ final class FieldRows {
       final MethodInvocationTree word,
       final ExpressionTree tgtArg,
       final List<? extends ExpressionTree> args,
-      final String helper
+      final String helper,
+      final String conversion
     ) {
       final var tgt = accessor(tgtArg, target);
       if (tgt instanceof Refused refused) return refused;
@@ -1927,7 +1945,7 @@ final class FieldRows {
         if (step instanceof Refused refused) return refused;
         final var call = (String) step;
         if (i == args.size() - 1) {
-          body.append("    return ").append(call).append(";\n");
+          body.append("    return ").append(conversion == null ? call : conversion.formatted(call)).append(";\n");
           break;
         }
         final var local = "__s" + (i + 1);
@@ -1945,7 +1963,8 @@ final class FieldRows {
         value = local;
       }
       chainMethods.add(
-        "  private static " +
+        (conversion == null ? "" : "  @SuppressWarnings(\"unchecked\")\n") +
+          "  private static " +
           typeText(t.type()) +
           " " +
           method +
@@ -1970,6 +1989,237 @@ final class FieldRows {
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");
       return null;
+    }
+
+    /**
+     * How the value the last of {@code args} gives converts into the target property {@code tgtArg}
+     * names, as a property of the same name would: null where it fits as it is, or a step is no
+     * method reference; the expression converting it, with {@code %s} where the value goes, through
+     * a converter the generated class holds; or the refusal, in the runtime path's words.
+     */
+    private Object fromConversion(final ExpressionTree tgtArg, final List<? extends ExpressionTree> args) {
+      final var tgt = accessor(tgtArg, target);
+      if (!(tgt instanceof Accessor t)) return null;
+      final var names = new ArrayList<String>(args.size());
+      TypeMirror receiver = env.getTypeUtils().erasure(source.asType());
+      for (final var arg : args) {
+        if (
+          !(arg instanceof MemberReferenceTree reference) ||
+          !(trees.getElement(TreePath.getPath(unit, arg)) instanceof ExecutableElement method)
+        ) {
+          return null;
+        }
+        names.add(referenceName(arg));
+        receiver = referenceGives(reference, method, receiver);
+      }
+      final var written = "set(" + simple(target) + "::" + t.method() + ").from(" + String.join(", ", names) + ")";
+      final var decided = new ChainRules<>(new MirrorProps(env.getTypeUtils(), env.getElementUtils())).fromValue(
+        fieldName,
+        written,
+        source.asType(),
+        args.size(),
+        receiver,
+        shown(t),
+        t.property()
+      );
+      return switch (decided) {
+        case ChainRules.Fits __ -> null;
+        case ChainRules.Refused refused -> new Refused(args.getLast(), refused.refusal());
+        case ChainRules.Converts __ -> {
+          final var converter = "__cv_" + t.property();
+          chainMethods.add(
+            "  private static final java.util.function.Function<Object, Object> " +
+              converter +
+              " = io.github.eschizoid.telescope.ChainValues.converter(" +
+              typeExpression(receiver) +
+              ", " +
+              typeExpression(shown(t)) +
+              ", \"" +
+              t.property() +
+              "\");\n"
+          );
+          yield "(" + typeText(t.type()) + ") " + converter + ".apply(%s)";
+        }
+      };
+    }
+
+    /**
+     * The full type the method reference {@code reference} to {@code method} gives, applied to a
+     * value of {@code receiver}, as the runtime path reads it: the class a constructor builds, null
+     * where that class is generic; an unbound method's return as a member of {@code receiver}, its
+     * declared return where {@code receiver} is a generic class used raw; any other method's
+     * declared return. Null where that names a type variable, or {@code receiver} is not known.
+     */
+    private TypeMirror referenceGives(
+      final MemberReferenceTree reference,
+      final ExecutableElement method,
+      final TypeMirror receiver
+    ) {
+      if (method.getKind() == ElementKind.CONSTRUCTOR) {
+        final var built = (TypeElement) method.getEnclosingElement();
+        return built.getTypeParameters().isEmpty() ? built.asType() : null;
+      }
+      final var unbound =
+        !method.getModifiers().contains(Modifier.STATIC) &&
+        trees.getElement(TreePath.getPath(unit, reference.getQualifierExpression())) instanceof TypeElement;
+      final TypeMirror gives;
+      final var boxed =
+        receiver instanceof PrimitiveType primitive ? env.getTypeUtils().boxedClass(primitive).asType() : receiver;
+      if (!unbound) gives = method.getReturnType();
+      else if (!(boxed instanceof DeclaredType applied)) return null;
+      else if (
+        applied.getTypeArguments().isEmpty() && !((TypeElement) applied.asElement()).getTypeParameters().isEmpty()
+      ) gives = method.getReturnType();
+      else gives = ((ExecutableType) env.getTypeUtils().asMemberOf(applied, method)).getReturnType();
+      return namesTypeVariable(gives) ? null : gives;
+    }
+
+    /** Whether {@code type} names a type variable, in itself or in any part of it. */
+    private static boolean namesTypeVariable(final TypeMirror type) {
+      return switch (type) {
+        case TypeVariable __ -> true;
+        case ArrayType array -> namesTypeVariable(array.getComponentType());
+        case WildcardType wildcard -> (wildcard.getExtendsBound() != null &&
+          namesTypeVariable(wildcard.getExtendsBound())) ||
+        (wildcard.getSuperBound() != null && namesTypeVariable(wildcard.getSuperBound()));
+        case DeclaredType declared -> declared.getTypeArguments().stream().anyMatch(Rows::namesTypeVariable);
+        default -> false;
+      };
+    }
+
+    /**
+     * The expression naming the full type {@code type} at run time: a class literal, or {@code
+     * ChainValues.type} over the class and its arguments. The type holds no variable and no
+     * wildcard, as the chain rules found.
+     */
+    private String typeExpression(final TypeMirror type) {
+      final var types = env.getTypeUtils();
+      if (!(type instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
+        return types.erasure(type) + ".class";
+      }
+      final var arguments = new ArrayList<String>();
+      for (final var argument : declared.getTypeArguments()) arguments.add(typeExpression(argument));
+      return (
+        "io.github.eschizoid.telescope.ChainValues.type(" +
+        types.erasure(type) +
+        ".class, " +
+        String.join(", ", arguments) +
+        ")"
+      );
+    }
+
+    /**
+     * How a message names the method reference {@code arg}, as the runtime path names it: an
+     * unbound instance method by the class it is applied to, any other by the class declaring it, a
+     * constructor as {@code Owner::new}.
+     */
+    private String referenceName(final ExpressionTree arg) {
+      if (!(arg instanceof MemberReferenceTree reference)) return arg.toString();
+      final var element = trees.getElement(TreePath.getPath(unit, arg));
+      if (!(element instanceof ExecutableElement method)) return reference.getName().toString();
+      final var declaring = (TypeElement) method.getEnclosingElement();
+      if (method.getKind() == ElementKind.CONSTRUCTOR) return declaring.getSimpleName() + "::new";
+      final var qualifier = trees.getTypeMirror(TreePath.getPath(unit, reference.getQualifierExpression()));
+      final var unbound =
+        !method.getModifiers().contains(Modifier.STATIC) &&
+        trees.getElement(TreePath.getPath(unit, reference.getQualifierExpression())) instanceof TypeElement;
+      final var owner =
+        unbound && qualifier instanceof DeclaredType applied ? (TypeElement) applied.asElement() : declaring;
+      return owner.getSimpleName() + "::" + method.getSimpleName();
+    }
+
+    /**
+     * A chain's {@code from(MAPPER)}: the target property is what the generated mapper of the field
+     * {@code mapperArg} names makes of the whole source, called directly, its services handed on.
+     */
+    private Refused chainWhole(
+      final MethodInvocationTree word,
+      final ExpressionTree tgtArg,
+      final ExpressionTree mapperArg,
+      final MethodInvocationTree orElse
+    ) {
+      final var helper = orElse == null ? null : orElseHelper(orElse, tgtArg);
+      if (helper instanceof Refused refused) return refused;
+      final var tgt = accessor(tgtArg, target);
+      if (tgt instanceof Refused refused) return refused;
+      final var t = (Accessor) tgt;
+      final var mapper = elementAt(unit, mapperArg);
+      if (
+        !(mapperArg instanceof IdentifierTree || mapperArg instanceof MemberSelectTree) ||
+        !(mapper instanceof VariableElement mapperField) ||
+        mapperField.getKind() != ElementKind.FIELD ||
+        !mapperField.getModifiers().contains(Modifier.STATIC) ||
+        !(mapperField.asType() instanceof DeclaredType mapperType) ||
+        mapperType.getTypeArguments().size() != 2 ||
+        !(mapperType.getTypeArguments().get(0) instanceof DeclaredType mapperSource) ||
+        !(mapperType.getTypeArguments().get(1) instanceof DeclaredType mapperTarget)
+      ) {
+        return new Refused(
+          mapperArg,
+          fieldName +
+            ": from(MAPPER) names a static final field holding a mapper of the source, as from(NAME), so the" +
+            " generated mapper calls that field's own"
+        );
+      }
+      final var later = declaredLater(word, mapperField, "set(" + simple(target) + "::" + t.method() + ").from(...)");
+      if (later != null) return later;
+      final var mark = orElse == null ? "" : "?";
+      final var label = mapperField.getEnclosingElement().getSimpleName() + "." + mapperField.getSimpleName();
+      if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
+        rowKinds.add("From");
+        rowAccessors.add(">" + t.method() + mark);
+        chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, t.method()));
+        return null;
+      }
+      final var owner = (TypeElement) mapperField.getEnclosingElement();
+      final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
+      final var via =
+        (ownerPkg.isEmpty() ? "" : ownerPkg + ".") +
+        (trees.getTree(mapperField) instanceof VariableTree named && chainOf(named.getInitializer()) != null
+          ? chainSimpleName(mapperField)
+          : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
+      if (env.getElementUtils().getTypeElement(via) == null) {
+        if (trees.getTree(mapperField) == null) {
+          return new Refused(
+            mapperArg,
+            fieldName +
+              ": from names " +
+              label +
+              ", whose generated mapper " +
+              via +
+              " is not on the class path\n  Run the annotation processor where that field is compiled"
+          );
+        }
+        awaits.add(via);
+      }
+      final var called = via + ".forward(" + SOURCE + ")";
+      final var filled = defaultedOr(called, (String) helper);
+      final var valueText = t.primitive()
+        ? "java.util.Objects.requireNonNullElse(" + filled + ", " + primitiveDefault(shown(t).getKind()) + ")"
+        : filled;
+      if (!writes(word, t.property()) || computes.containsKey(t.property())) {
+        return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
+      }
+      computedFrom.put(t.property(), valueText);
+      lastFilled = t.property();
+      rowKinds.add("From");
+      rowAccessors.add(">" + t.method() + mark);
+      chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, t.method()));
+      return null;
+    }
+
+    /**
+     * The refusal of {@code word}, naming {@code mapperField}, where that field is the chain's own
+     * field or one its class declares after it, which holds null while the chain's field is
+     * initialised, in the runtime path's words; else null.
+     */
+    private Refused declaredLater(final Tree at, final VariableElement mapperField, final String word) {
+      if (chainField == null || !mapperField.getEnclosingElement().equals(chainField.getEnclosingElement())) {
+        return null;
+      }
+      final var members = mapperField.getEnclosingElement().getEnclosedElements();
+      if (members.indexOf(mapperField) < members.indexOf(chainField)) return null;
+      return new Refused(at, ChainWording.mapperDeclaredLater(fieldName, word));
     }
 
     /** {@code called}, passed through {@code helper} where it is not null. */
@@ -2375,6 +2625,12 @@ final class FieldRows {
             " from(Src::single, INNER), so the generated mapper converts the value through that field's own"
         );
       }
+      final var later = declaredLater(
+        word,
+        mapperField,
+        "set(" + simple(target) + "::" + t.method() + ").from(" + simple(source) + "::" + s.method() + ", ...)"
+      );
+      if (later != null) return later;
       // A source property another word converts through another mapper is converted again here.
       final var again =
         written.containsKey(s.property()) && !Objects.equals(conversions.get(s.property()), mapperField);
@@ -2397,9 +2653,12 @@ final class FieldRows {
           : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
       final var types = env.getTypeUtils();
       // A pair of enums is converted through the class the field names, whose switch says what
-      // each constant becomes; converted as a pair below the chain, it would map by name.
+      // each constant becomes; converted as a pair below the chain, it would map by name. So is an
+      // interface source, read through the methods the field's words name, which a pair below the
+      // chain has no words for.
       final var ownPair =
         mapperSource.asElement().getKind() != ElementKind.ENUM &&
+        mapperSource.asElement().getKind() != ElementKind.INTERFACE &&
         env.getElementUtils().getTypeElement(via) == null &&
         trees.getTree(mapperField) instanceof VariableTree declared &&
         chainOf(declared.getInitializer()) != null &&
@@ -2562,6 +2821,8 @@ final class FieldRows {
             " the generated mapper converts each element through that field's own"
         );
       }
+      final var later = declaredLater(word, mapperField, "each(" + simple(target) + "::" + t.method() + ", ...)");
+      if (later != null) return later;
       final var misfit = new ChainRules<>(props).eachRefusal(
         fieldName,
         source.asType(),
@@ -2597,9 +2858,11 @@ final class FieldRows {
       // A chain of this compilation declaring the pair of the two collections' elements is that
       // pair's own bridge, which the elements convert through as a nested pair, by its name. That
       // needs no member of the bridge, so it holds when both bridges are written in one round, the
-      // final one included, as for two chains over classes Lombok fills in.
+      // final one included, as for two chains over classes Lombok fills in. Elements of an enum or
+      // an interface convert through the field's class instead, which says what each becomes.
       final var ownPair =
         mapperSource.asElement().getKind() != ElementKind.ENUM &&
+        mapperSource.asElement().getKind() != ElementKind.INTERFACE &&
         env.getElementUtils().getTypeElement(via) == null &&
         trees.getTree(mapperField) instanceof VariableTree declared &&
         chainOf(declared.getInitializer()) != null &&

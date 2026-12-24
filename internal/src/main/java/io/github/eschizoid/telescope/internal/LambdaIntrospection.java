@@ -8,6 +8,7 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.InaccessibleObjectException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.util.ArrayDeque;
 import java.util.Arrays;
@@ -275,6 +276,67 @@ public final class LambdaIntrospection {
         ? takenName.substring(Math.max(takenName.lastIndexOf('.'), takenName.lastIndexOf('$')) + 1)
         : implClass.substring(Math.max(implClass.lastIndexOf('/'), implClass.lastIndexOf('$')) + 1);
     return new Result(MethodType.methodType(gives).wrap().returnType(), shown + "::" + (constructor ? "new" : method));
+  }
+
+  /**
+   * What a method reference gives: {@code gives}, the method's declared return as a full type, or
+   * the class a constructor builds, null where that class is generic, since the call site's
+   * inference fixes its arguments; {@code declaring}, the class declaring the method; {@code
+   * unbound}, whether the reference is applied to the value it is handed, so a type variable of
+   * {@code declaring} is fixed by that value's type; and {@code name}, as a message names it: an
+   * unbound method by the class it is applied to, any other by the class declaring it, a
+   * constructor as {@code Owner::new}.
+   */
+  public record Gives(Type gives, Class<?> declaring, boolean unbound, String name) {}
+
+  /**
+   * What the method reference {@code function} gives, as {@link Gives} says, or null.
+   *
+   * @throws IllegalStateException if a class cannot be loaded
+   */
+  public static Gives givesOf(final Serializable function) {
+    if (!function.getClass().isHidden()) return null;
+    final SerializedLambda serialized;
+    try {
+      serialized = serializedOf(function);
+    } catch (final ReflectiveOperationException e) {
+      return null;
+    }
+    final var method = serialized.getImplMethodName();
+    if (method.startsWith("lambda$")) return null;
+    final var loader = function.getClass().getClassLoader();
+    final var implClass = serialized.getImplClass();
+    final var kind = serialized.getImplMethodKind();
+    final Class<?> owner;
+    final MethodType type;
+    try {
+      owner = Class.forName(implClass.replace('/', '.'), false, loader);
+      type = MethodType.fromMethodDescriptorString(serialized.getImplMethodSignature(), loader);
+    } catch (final ClassNotFoundException | TypeNotPresentException e) {
+      throw new IllegalStateException(
+        "Cannot load a class the method reference " +
+          implClass.replace('/', '.') +
+          "::" +
+          method +
+          " names. Inside a native image, register it for reflection.",
+        e
+      );
+    }
+    final var constructor = kind == MethodHandleInfo.REF_newInvokeSpecial;
+    final var declared = constructor ? constructorOf(owner, type) : methodOf(owner, method, type);
+    if (declared == null) return null;
+    final Type gives = constructor
+      ? (owner.getTypeParameters().length == 0 ? owner : null)
+      : ((Method) declared).getGenericReturnType();
+    final var unbound =
+      (kind == MethodHandleInfo.REF_invokeVirtual || kind == MethodHandleInfo.REF_invokeInterface) &&
+      serialized.getCapturedArgCount() == 0;
+    final var takenName = receiverNameOf(serialized.getInstantiatedMethodType());
+    final var shown =
+      unbound && takenName != null
+        ? takenName.substring(Math.max(takenName.lastIndexOf('.'), takenName.lastIndexOf('$')) + 1)
+        : implClass.substring(Math.max(implClass.lastIndexOf('/'), implClass.lastIndexOf('$')) + 1);
+    return new Gives(gives, declared.getDeclaringClass(), unbound, shown + "::" + (constructor ? "new" : method));
   }
 
   /** The constructor of {@code owner} taking what {@code type} takes, or null. */

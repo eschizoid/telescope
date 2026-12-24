@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -158,7 +159,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @param read the property or method, as a method reference
      * @return the chain, which takes an {@code orElse} next
      */
-    public Sourced<A, B, X> from(final Read<A, ? extends X> read) {
+    public Sourced<A, B, X> from(final Read<A, ?> read) {
       return chain.sourced(new ChainWord.FromSource(target, List.of(Objects.requireNonNull(read, "read")), null));
     }
 
@@ -172,7 +173,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @param <M> what {@code first} gives
      * @return the chain, which takes an {@code orElse} next
      */
-    public <M> Sourced<A, B, X> from(final Accessor<A, M> first, final Accessor<? super M, ? extends X> second) {
+    public <M> Sourced<A, B, X> from(final Accessor<A, M> first, final Accessor<? super M, ?> second) {
       return path(first, second);
     }
 
@@ -183,7 +184,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     public <M, N> Sourced<A, B, X> from(
       final Accessor<A, M> first,
       final Accessor<? super M, N> second,
-      final Accessor<? super N, ? extends X> third
+      final Accessor<? super N, ?> third
     ) {
       return path(first, second, third);
     }
@@ -196,7 +197,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       final Accessor<A, M> first,
       final Accessor<? super M, N> second,
       final Accessor<? super N, O> third,
-      final Accessor<? super O, ? extends X> fourth
+      final Accessor<? super O, ?> fourth
     ) {
       return path(first, second, third, fourth);
     }
@@ -210,9 +211,22 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       final Accessor<? super M, N> second,
       final Accessor<? super N, O> third,
       final Accessor<? super O, P> fourth,
-      final Accessor<? super P, ? extends X> fifth
+      final Accessor<? super P, ?> fifth
     ) {
       return path(first, second, third, fourth, fifth);
+    }
+
+    /**
+     * Fills the property with what {@code mapper} makes of the whole source, as {@code from(NAME)},
+     * where {@code NAME} maps the source to the property's type: a nested target made from several
+     * properties of the source. The mapper's services come along, as they do for an {@code each}.
+     * Null where {@code mapper} gives null.
+     *
+     * @param mapper the mapper making the property's value of the source
+     * @return the chain, which takes an {@code orElse} next
+     */
+    public Sourced<A, B, X> from(final Mapper<? super A, ? extends X> mapper) {
+      return chain.sourced(new ChainWord.Through(target, null, mapper, null));
     }
 
     /**
@@ -226,14 +240,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @return the chain, which takes an {@code orElse} next
      */
     public <M> Sourced<A, B, X> from(final Accessor<A, M> step, final Mapper<? super M, ? extends X> mapper) {
-      return chain.sourced(
-        new ChainWord.Through(
-          target,
-          Objects.requireNonNull(step, "step"),
-          Objects.requireNonNull(mapper, "mapper"),
-          null
-        )
-      );
+      return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
     }
 
     private Sourced<A, B, X> path(final Accessor<?, ?>... steps) {
@@ -452,9 +459,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final Accessor<B, ? extends Collection<E>> target,
     final Mapper<?, ? extends E> mapper
   ) {
-    return and(
-      new ChainWord.EachOf(Objects.requireNonNull(target, "target"), Objects.requireNonNull(mapper, "mapper"))
-    );
+    return and(new ChainWord.EachOf(Objects.requireNonNull(target, "target"), mapper));
   }
 
   /**
@@ -470,9 +475,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   // implicitly typed lambda there, which the overloads lint reports; a chain refuses a lambda.
   @SuppressWarnings("overloads")
   public <E> MapChain<A, B> each(final Telescope.MapAccessor<B, E> target, final Mapper<?, ? extends E> mapper) {
-    return and(
-      new ChainWord.EachOf(Objects.requireNonNull(target, "target"), Objects.requireNonNull(mapper, "mapper"))
-    );
+    return and(new ChainWord.EachOf(Objects.requireNonNull(target, "target"), mapper));
   }
 
   /**
@@ -546,8 +549,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         known = built;
         if (known == null) {
           final var field = RuntimePaths.chainField(caller, this, source, target);
+          final var name = field != null ? caller.getSimpleName() + "." + field : unheldName();
+          refuseMapperDeclaredLater(name);
           known = generated(field);
-          if (known == null) known = build(field, field != null ? caller.getSimpleName() + "." + field : unheldName());
+          if (known == null) known = build(field, name);
           built = known;
         }
       }
@@ -615,7 +620,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         }
         case ChainWord.Using __ -> "";
         case ChainWord.EachOf __ -> property(word.target(), target);
-        case ChainWord.Through through -> LambdaIntrospection.methodNameOf(through.step());
+        case ChainWord.Through through -> through.step() == null
+          ? ""
+          : LambdaIntrospection.methodNameOf(through.step());
         case ChainWord.Fixed __ -> "";
         case ChainWord.Constants constants -> {
           final var sources = new ArrayList<String>(constants.sources().size());
@@ -633,6 +640,35 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       named.add(read + ">" + written + (defaulted(word) ? "?" : ""));
     }
     return named;
+  }
+
+  /**
+   * Refuses a word handed null for the mapper it names, on both paths: a mapper field holds null
+   * until its class has set it, so one declared after the field this chain initialises, that field
+   * itself, or one of a class whose initialisation started this one is null when the word is
+   * written.
+   */
+  private void refuseMapperDeclaredLater(final String name) {
+    for (final var word : words) {
+      final String written = switch (word) {
+        case ChainWord.Through through when through.mapper() == null -> "set(" +
+        target.getSimpleName() +
+        "::" +
+        LambdaIntrospection.methodNameOf(through.target()) +
+        ").from(" +
+        (through.step() == null
+          ? ""
+          : source.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(through.step()) + ", ") +
+        "...)";
+        case ChainWord.EachOf each when each.mapper() == null -> "each(" +
+        target.getSimpleName() +
+        "::" +
+        LambdaIntrospection.methodNameOf(each.target()) +
+        ", ...)";
+        default -> null;
+      };
+      if (written != null) throw new IllegalStateException(ChainWording.mapperDeclaredLater(name, written));
+    }
   }
 
   /** Why the generated mapper was passed over, where the declaration found a reason, or null. */
@@ -665,7 +701,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       final var tgt = LambdaIntrospection.methodNameOf(word.target());
       switch (word) {
         case ChainWord.FromSource from -> {
-          rows.add(fromSource(from));
+          rows.add(fromSource(name, from, written));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Using using -> {
@@ -674,6 +710,19 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         }
         case ChainWord.Fixed fixed -> {
           rows.add(Mapping.constant((Accessor) fixed.target(), fixed.value()));
+          keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
+        }
+        case ChainWord.Through through when through.step() == null -> {
+          // The whole source is the mapper's: a row computing the property of all of it.
+          rows.add(
+            Mapping.compute(
+              (Accessor) through.target(),
+              new ChainWord.Whole(
+                (Mapper<Object, Object>) through.mapper(),
+                through.orElse() == null ? null : through.orElse().fallback()
+              )
+            )
+          );
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Through through -> {
@@ -810,13 +859,58 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * what the last gives fits the target property.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static Mapping<?, ?> fromSource(final ChainWord.FromSource from) {
+  private Mapping<?, ?> fromSource(final String name, final ChainWord.FromSource from, final String written) {
     final var steps = from.steps();
     final Accessor tgt = from.target();
-    if (steps.size() == 1 && from.orElse() == null) {
+    final var convert = converted(name, from, written);
+    if (steps.size() == 1 && from.orElse() == null && convert == null) {
       return Mapping.compute(tgt, (Mapping.FromSource) steps.getFirst());
     }
-    return Mapping.compute(tgt, new ChainWord.Steps(steps, from.orElse() == null ? null : from.orElse().fallback()));
+    return Mapping.compute(
+      tgt,
+      new ChainWord.Steps(steps, from.orElse() == null ? null : from.orElse().fallback(), convert)
+    );
+  }
+
+  /**
+   * The conversion the value of {@code from} takes into target property {@code written}, by the
+   * built-in conversions a property of the same name takes, or null where it fits as it is or what
+   * its last step gives is not known; refused where no rule converts it.
+   */
+  private Function<Object, Object> converted(final String name, final ChainWord.FromSource from, final String written) {
+    final var holds = propertyType(target, written);
+    if (holds == null) return null;
+    final var names = new ArrayList<String>(from.steps().size());
+    Type receiver = source;
+    for (final var step : from.steps()) {
+      final var each = LambdaIntrospection.givesOf(step);
+      if (each == null) return null;
+      names.add(each.name());
+      var gives = each.gives();
+      if (gives != null && each.unbound()) gives =
+        receiver == null ? null : PROPS.memberOfReceiver(gives, each.declaring(), receiver);
+      receiver = gives == null || PROPS.mentionsTypeVariable(gives) ? null : gives;
+    }
+    final var word =
+      "set(" +
+      target.getSimpleName() +
+      "::" +
+      LambdaIntrospection.methodNameOf(from.target()) +
+      ").from(" +
+      String.join(", ", names) +
+      ")";
+    final var decided = RULES.fromValue(name, word, source, from.steps().size(), receiver, holds, written);
+    return switch (decided) {
+      case ChainRules.Fits __ -> null;
+      case ChainRules.Converts __ -> ChainValues.converter(receiver, holds, written);
+      case ChainRules.Refused refused -> throw new IllegalStateException(refused.refusal());
+    };
+  }
+
+  /** The type of property {@code name} of {@code owner}, or null where it has none of that name. */
+  private static Type propertyType(final Class<?> owner, final String name) {
+    for (final var property : PROPS.properties(owner)) if (property.name().equals(name)) return property.member();
+    return null;
   }
 
   /**
@@ -864,7 +958,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
     final List<Accessor<?, ?>> steps = switch (word) {
       case ChainWord.FromSource from -> from.steps();
-      case ChainWord.Through through -> List.of(through.step());
+      case ChainWord.Through through -> through.step() == null ? List.of() : List.of(through.step());
       default -> List.of();
     };
     for (final var step : steps) {
@@ -894,7 +988,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.FromSource from -> from.steps();
       case ChainWord.Using using -> List.of(using.method());
       case ChainWord.EachOf __ -> List.of();
-      case ChainWord.Through through -> List.of(through.step());
+      case ChainWord.Through through -> through.step() == null ? List.of() : List.of(through.step());
       case ChainWord.Fixed __ -> List.of();
       case ChainWord.Constants __ -> List.of();
       case ChainWord.EachEdit __ -> List.of();
@@ -940,7 +1034,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         ChainWording.notAProperty(name, "set(" + accessor + ")", accessor, target.getSimpleName())
       );
     }
-    if (word instanceof ChainWord.Through through && !LambdaIntrospection.isLambda(through.step())) {
+    if (
+      word instanceof ChainWord.Through through &&
+      through.step() != null &&
+      !LambdaIntrospection.isLambda(through.step())
+    ) {
       if (isProperty(source, property(through.step(), source))) return;
       final var accessor = source.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(through.step());
       throw new IllegalStateException(

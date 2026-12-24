@@ -92,13 +92,37 @@ sealed interface ChainWord {
   }
 
   /**
-   * The function a {@code from} of several steps, or of one with an {@code orElse}, fills its
-   * property with: each step applied to what the one before gave, none to null, and {@code orElse}
-   * where the last gave null.
+   * The function a {@code from(MAPPER)} stands for: what {@code mapper} makes of the whole source,
+   * or what {@code orElse} gives where that is null.
    */
-  record Steps(List<Accessor<?, ?>> steps, Supplier<?> orElse) implements Mapping.FromSource<Object, Object> {
+  record Whole(Mapper<Object, Object> mapper, Supplier<?> orElse) implements Mapping.FromSource<Object, Object> {
     @Serial
     private static final long serialVersionUID = 1L;
+
+    @Override
+    public Object apply(final Object source) {
+      final var made = source == null ? null : mapper.map(source);
+      return made != null || orElse == null ? made : orElse.get();
+    }
+  }
+
+  /**
+   * The function a {@code from} of several steps, or of one with an {@code orElse}, fills its
+   * property with: each step applied to what the one before gave, none to null, the value converted
+   * by {@code convert} where it has one, and {@code orElse} where the last gave null.
+   */
+  record Steps(
+    List<Accessor<?, ?>> steps,
+    Supplier<?> orElse,
+    Function<Object, Object> convert
+  ) implements Mapping.FromSource<Object, Object> {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    /** The steps with no conversion of the value they give. */
+    Steps(final List<Accessor<?, ?>> steps, final Supplier<?> orElse) {
+      this(steps, orElse, null);
+    }
 
     @Override
     @SuppressWarnings("unchecked")
@@ -108,7 +132,8 @@ sealed interface ChainWord {
         if (at == null) break;
         at = ((Function<Object, Object>) step).apply(at);
       }
-      return at != null || orElse == null ? at : orElse.get();
+      if (at != null) return convert == null ? at : convert.apply(at);
+      return orElse == null ? null : orElse.get();
     }
   }
 }
