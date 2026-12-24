@@ -17,7 +17,9 @@ interface OrderMappers {
     .set(Order::getMargin)
     .using(Pricing::margin)
     .set(Order::getPlacedAt)
-    .using(Clock::instant);
+    .using(Clock::instant)
+    .set(Order::getStatus)
+    .from(Checkout::status);
 
   ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
     .to(Receipt.class)
@@ -27,4 +29,14 @@ interface OrderMappers {
     .from(Order::total);
 
   ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+
+  ForwardMapper<Status, StatusView> STATUS = map(Status.class)
+    .to(StatusView.class)
+    .set(StatusView.CLOSED)
+    .from(Status.ARCHIVED, Status.DELETED);
+
+  ForwardMapper<Order, OrderView> VIEW = map(Order.class)
+    .to(OrderView.class)
+    .set(OrderView::status)
+    .from(Order::getStatus, STATUS);
 }

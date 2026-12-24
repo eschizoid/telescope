@@ -1,12 +1,15 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
+import java.util.function.Function;
 
 /**
  * The rules of a mapper declared as a chain, {@code map(Source.class).to(Target.class)}, decided
@@ -22,6 +25,11 @@ import java.util.function.BiPredicate;
  * <p>Two sealed interfaces convert case by case with no mapper declared for the cases: a case of
  * the source becomes the one case of the target whose properties are all among its own, and a case
  * for which no case of the target, or more than one, qualifies is refused.
+ *
+ * <p>Between two enums, a chain sends each source constant to the target constant a word names for
+ * it, else to the one of its own name; a source constant going nowhere, or named twice, is refused.
+ * Inside a chain of other classes, two different enums convert by name, refused where a source
+ * constant has no counterpart, with the mapper to declare and the word naming it.
  *
  * <p>The pairs are those {@link PairWalk} visits, so a pair whose types can never fit leaves the
  * walk open, and the mapper's construction refuses it by the property's name.
@@ -51,12 +59,57 @@ public final class ChainRules<T> {
    */
   public record Declared(String label, String field) {}
 
+  /**
+   * A chain's {@code set(Target.X).from(Source.A, Source.B)}, by the constants' names: the target
+   * constant, and the source constants it stands for, in the order written.
+   */
+  public record ConstantWord(String target, List<String> sources) {
+    public ConstantWord {
+      sources = List.copyOf(sources);
+    }
+  }
+
   private final PropertySystem<T> props;
   private final PairingRules<T> rules;
 
   public ChainRules(final PropertySystem<T> props) {
     this.props = props;
     this.rules = new PairingRules<>(props);
+  }
+
+  /**
+   * The refusal of a chain mapping the enum {@code source} into the enum {@code target} through
+   * {@code words}, or null: a source constant named twice, or source constants that neither a word
+   * nor a target constant of the same name sends anywhere, all of them listed. A target constant
+   * nothing produces is fine.
+   */
+  public String constantsRefusal(final String field, final T source, final T target, final List<ConstantWord> words) {
+    final var named = new HashSet<String>();
+    for (final var word : words) {
+      for (final var constant : word.sources()) {
+        if (!named.add(constant)) return ChainWording.constantTwice(field, props.simpleName(source), constant);
+      }
+    }
+    final var targetConstants = new HashSet<>(props.enumConstants(target));
+    final var missing = new ArrayList<String>();
+    for (final var constant : props.enumConstants(source)) {
+      if (!named.contains(constant) && !targetConstants.contains(constant)) missing.add(constant);
+    }
+    if (missing.isEmpty()) return null;
+    return ChainWording.constantsUnsaid(field, props.simpleName(source), props.simpleName(target), missing);
+  }
+
+  /**
+   * What each constant of the enum {@code source} becomes through {@code words}, in declaration
+   * order: the target constant a word names for it, else the target constant of its own name. Read
+   * only once {@link #constantsRefusal} found nothing to refuse.
+   */
+  public Map<String, String> constantTable(final T source, final List<ConstantWord> words) {
+    final var said = new HashMap<String, String>();
+    for (final var word : words) for (final var constant : word.sources()) said.put(constant, word.target());
+    final var table = new LinkedHashMap<String, String>();
+    for (final var constant : props.enumConstants(source)) table.put(constant, said.getOrDefault(constant, constant));
+    return table;
   }
 
   /**
@@ -137,6 +190,7 @@ public final class ChainRules<T> {
     final BiFunction<T, T, Declared> declaredBy
   ) {
     final var filled = new LinkedHashMap<String, Set<String>>();
+    final var byName = new HashMap<String, Set<String>>();
     final var otherRefusals = new ArrayList<String>();
     final var refusedPairs = new HashSet<String>();
     final var rootSource = props.rawType(source);
@@ -182,6 +236,9 @@ public final class ChainRules<T> {
         @Override
         public void fills(final T s, final T t, final String sourceProperty, final String targetProperty) {
           filled.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
+          if (sourceProperty.equals(targetProperty)) {
+            byName.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
+          }
         }
       }
     );
@@ -189,8 +246,10 @@ public final class ChainRules<T> {
       return new Checked<>(otherRefusals.getFirst(), List.copyOf(cases), List.copyOf(otherRefusals));
     }
     if (caseRefusal[0] != null) return new Checked<>(caseRefusal[0], List.copyOf(cases));
-    if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     final var rootKey = key(props.rawType(source), props.rawType(target));
+    final var enumRefusal = enumRefusal(field, walk, byName, rootKey, claimedBy(rows, target), declaredBy);
+    if (enumRefusal != null) return new Checked<>(enumRefusal, List.copyOf(cases));
+    if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     final var claimedAtTop = new HashSet<String>();
     for (final var row : rows) {
       if (row.kind() == PairWalk.RowKind.KEEP) claimedAtTop.add(propertyName(row.targetAccessor(), target));
@@ -223,6 +282,184 @@ public final class ChainRules<T> {
       }
     }
     return new Checked<>(null, List.copyOf(cases));
+  }
+
+  /**
+   * Where a property holds an enum: itself, in a collection, in an Optional, or as a map's values.
+   */
+  private enum Held {
+    ONE,
+    MANY,
+    OPTIONAL,
+    MAP_VALUES,
+  }
+
+  /**
+   * The refusal of an enum a property of one name holds on both sides of a pair {@code walk}
+   * visited and converts by name, or null. {@code byName} holds, by pair, the target properties
+   * filled from the source property of their name, and {@code claimedAtTop} the target properties
+   * the chain's words fill at its own pair.
+   *
+   * <p>Two different enums convert by name only where every constant of the source has a target
+   * constant of its name; where one has none, the refusal shows the mapper to declare and the word
+   * naming it. A pair another mapper of the world declares is converted through it only where the
+   * chain names it, so such a pair held where a word can name a mapper is refused, showing the
+   * word. A map's keys are carried across unchanged, so two maps keyed by different enums are
+   * refused.
+   */
+  private String enumRefusal(
+    final String field,
+    final PairWalk.Walk<T> walk,
+    final Map<String, Set<String>> byName,
+    final String rootKey,
+    final Set<String> claimedAtTop,
+    final BiFunction<T, T, Declared> declaredBy
+  ) {
+    final var sealed = new HashSet<String>();
+    for (final var pair : walk.dispatched()) sealed.add(key(pair.source(), pair.target()));
+    for (final var pair : walk.visited()) {
+      final var key = key(pair.source(), pair.target());
+      if (sealed.contains(key)) continue;
+      final var names = byName.getOrDefault(key, Set.of());
+      for (final var written : props.properties(pair.target())) {
+        final var name = written.name();
+        if (!names.contains(name) || (key.equals(rootKey) && claimedAtTop.contains(name))) continue;
+        final var read = propertyOf(pair.source(), name);
+        if (read == null) continue;
+        final var refusal = enumHeld(field, pair, read, written, declaredBy);
+        if (refusal != null) return refusal;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The refusal of the enums the source property {@code read} and the target property {@code
+   * written} of {@code pair} hold, or null.
+   */
+  private String enumHeld(
+    final String field,
+    final PairWalk.Pair<T> pair,
+    final Property<T> read,
+    final Property<T> written,
+    final BiFunction<T, T, Declared> declaredBy
+  ) {
+    final var paired = rules.pairedTypes(
+      read.member(),
+      written.member(),
+      read.declared(),
+      written.declared(),
+      pair.source(),
+      pair.target()
+    );
+    if (differentEnums(paired.source(), paired.target())) {
+      return enumHeld(field, pair, read.name(), paired.source(), paired.target(), Held.ONE, declaredBy);
+    }
+    final var fromView = rules.containerViewOf(paired.source());
+    final var toView = rules.containerViewOf(paired.target());
+    if (fromView == null || toView == null) return null;
+    if (
+      fromView.kind() == ContainerView.Kind.MAP_VALUES &&
+      toView.kind() == ContainerView.Kind.MAP_VALUES &&
+      !props.sameType(props.rawType(fromView.keyType()), props.rawType(toView.keyType())) &&
+      (props.isEnumType(fromView.keyType()) || props.isEnumType(toView.keyType()))
+    ) {
+      return ChainWording.keysDiffer(
+        field,
+        props.simpleName(props.rawType(pair.source())),
+        props.simpleName(props.rawType(pair.target())),
+        read.name(),
+        shown(fromView.keyType()),
+        shown(toView.keyType())
+      );
+    }
+    if (
+      fromView.elementType() == null ||
+      toView.elementType() == null ||
+      !differentEnums(fromView.elementType(), toView.elementType())
+    ) {
+      return null;
+    }
+    final var held = switch (toView.kind()) {
+      case OPTIONAL -> Held.OPTIONAL;
+      case MAP_VALUES -> Held.MAP_VALUES;
+      default -> Held.MANY;
+    };
+    return enumHeld(field, pair, read.name(), fromView.elementType(), toView.elementType(), held, declaredBy);
+  }
+
+  /**
+   * The refusal of the enum {@code from} the property {@code property} of {@code pair} holds where
+   * {@code held}, converted to the enum {@code to}, or null.
+   */
+  private String enumHeld(
+    final String field,
+    final PairWalk.Pair<T> pair,
+    final String property,
+    final T from,
+    final T to,
+    final Held held,
+    final BiFunction<T, T, Declared> declaredBy
+  ) {
+    final var sourceOwner = props.simpleName(props.rawType(pair.source()));
+    final var targetOwner = props.simpleName(props.rawType(pair.target()));
+    final var fromName = props.simpleName(props.rawType(from));
+    final var toName = props.simpleName(props.rawType(to));
+    final var targetAccessor = ChainWording.accessor(property, props.isRecordType(pair.target()), false);
+    final var sourceAccessor = ChainWording.accessor(property, props.isRecordType(pair.source()), false);
+    final Function<String, String> word = mapper ->
+      switch (held) {
+        case ONE -> "set(" +
+        targetOwner +
+        "::" +
+        targetAccessor +
+        ").from(" +
+        sourceOwner +
+        "::" +
+        sourceAccessor +
+        ", " +
+        mapper +
+        ")";
+        case MANY -> "each(" + targetOwner + "::" + targetAccessor + ", " + mapper + ")";
+        case OPTIONAL, MAP_VALUES -> null;
+      };
+    final var other = declaredBy == null ? null : declaredBy.apply(props.rawType(from), props.rawType(to));
+    if (other != null && word.apply("") != null) {
+      // A mapper of another class is named with its class, as the chain's class reaches it.
+      final var named =
+        other.field() == null || other.label().startsWith(field.substring(0, field.indexOf('.') + 1))
+          ? other.field()
+          : other.label();
+      return ChainWording.otherMapper(
+        field,
+        sourceOwner,
+        targetOwner,
+        property,
+        fromName,
+        toName,
+        other.label(),
+        other.field() == null ? null : word.apply(named)
+      );
+    }
+    final var missing = rules.enumCorrespondence(from, to).missingOnTarget();
+    if (missing.isEmpty()) return null;
+    final var mapperField = ChainWording.mapperFieldFor(fromName);
+    return ChainWording.enumUnsaid(
+      field,
+      sourceOwner,
+      property,
+      fromName,
+      toName,
+      missing,
+      mapperField,
+      word.apply(mapperField),
+      held == Held.OPTIONAL ? "an Optional" : "the values of a map"
+    );
+  }
+
+  /** Whether {@code from} and {@code to} are two different enums. */
+  private boolean differentEnums(final T from, final T to) {
+    return (props.isEnumType(from) && props.isEnumType(to) && !props.sameType(props.rawType(from), props.rawType(to)));
   }
 
   /**

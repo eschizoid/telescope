@@ -8,9 +8,13 @@ import io.github.eschizoid.telescope.chain.Shop.Checkout;
 import io.github.eschizoid.telescope.chain.Shop.Customer;
 import io.github.eschizoid.telescope.chain.Shop.Item;
 import io.github.eschizoid.telescope.chain.Shop.Order;
+import io.github.eschizoid.telescope.chain.Shop.Parcel;
+import io.github.eschizoid.telescope.chain.Shop.ParcelShown;
 import io.github.eschizoid.telescope.chain.Shop.PickList;
 import io.github.eschizoid.telescope.chain.Shop.Pricing;
 import io.github.eschizoid.telescope.chain.Shop.Receipt;
+import io.github.eschizoid.telescope.chain.Shop.Stage;
+import io.github.eschizoid.telescope.chain.Shop.StageShown;
 import io.github.eschizoid.telescope.chain.Shop.WrongReceipt;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import java.time.Clock;
@@ -42,4 +46,15 @@ interface ShopMappers {
   ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
 
   ForwardMapper<Order, WrongReceipt> WRONG = map(Order.class).to(WrongReceipt.class);
+
+  ForwardMapper<Stage, StageShown> STAGE = map(Stage.class)
+    .to(StageShown.class)
+    .set(StageShown.CLOSED)
+    .from(Stage.LOST);
+
+  ForwardMapper<Parcel, ParcelShown> PARCEL = map(Parcel.class)
+    .to(ParcelShown.class)
+    .set(ParcelShown::stage)
+    .from(Parcel::stage, STAGE)
+    .each(ParcelShown::history, STAGE);
 }

@@ -26655,4 +26655,407 @@ class CrossPathCorpusTest {
     }
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
+
+  // ---------------------------------------------------------------- enum constants in a chain
+
+  /**
+   * The model of a shop whose order carries enums, each class led by {@code prefix}: a status whose
+   * view closes two of its constants, a delivery whose view has one more, a level and a grade whose
+   * constants have bodies, sizes nested in a class, and the pairs each refusal below is about.
+   */
+  private static List<JavaFileObject> enumShop(final String p, final String mappers) {
+    final var head = "package " + PACKAGE + ";\n";
+    final var sources = new ArrayList<JavaFileObject>();
+    final BiConsumer<String, String> add = (name, code) -> sources.add(source(p + name, head + code.replace("$", p)));
+    add.accept("Status", "public enum $Status { NEW, PAID, ARCHIVED, DELETED }");
+    add.accept("StatusView", "public enum $StatusView { NEW, PAID, CLOSED }");
+    add.accept("Delivery", "public enum $Delivery { STANDARD, EXPRESS }");
+    add.accept("DeliveryView", "public enum $DeliveryView { STANDARD, EXPRESS, PICKUP }");
+    add.accept(
+      "Level",
+      "public enum $Level { LOW { public String shout() { return \"low\"; } }," +
+        " HIGH { public String shout() { return \"high\"; } }; public abstract String shout(); }"
+    );
+    add.accept(
+      "Grade",
+      "public enum $Grade { LOW { public int rank() { return 1; } }, TOP { public int rank() { return 2; } };" +
+        " public abstract int rank(); }"
+    );
+    add.accept("Sizes", "public final class $Sizes { public enum Size { S, M, L } }");
+    add.accept("Fits", "public final class $Fits { public enum Size { S, M, L, XL } public enum Cut { SMALL, M, L } }");
+    add.accept(
+      "Order",
+      "public record $Order(String number, $Status status, java.util.List<$Status> history," +
+        " java.util.Set<$Status> seen, java.util.Optional<$Delivery> delivery," +
+        " java.util.Map<String, $Delivery> byCode, java.util.Map<$Status, String> notes, $Level level," +
+        " $Sizes.Size size) {}"
+    );
+    add.accept(
+      "OrderView",
+      "public record $OrderView(String number, $StatusView status, java.util.List<$StatusView> history," +
+        " java.util.Set<$StatusView> seen, java.util.Optional<$DeliveryView> delivery," +
+        " java.util.Map<String, $DeliveryView> byCode, java.util.Map<$Status, String> notes, $Grade level," +
+        " $Fits.Size size) {}"
+    );
+    add.accept("Parcel", "public record $Parcel(String id, $Sizes.Size size) {}");
+    add.accept("ParcelView", "public record $ParcelView(String id, $Fits.Cut size) {}");
+    add.accept("Line", "public record $Line(String sku, $Status status) {}");
+    add.accept("LineView", "public record $LineView(String sku, $StatusView status) {}");
+    add.accept("Batch", "public record $Batch(java.util.List<$Status> history) {}");
+    add.accept("BatchView", "public record $BatchView(java.util.List<$StatusView> history) {}");
+    add.accept("Maybe", "public record $Maybe(java.util.Optional<$Status> status) {}");
+    add.accept("MaybeView", "public record $MaybeView(java.util.Optional<$StatusView> status) {}");
+    add.accept("Kept", "public record $Kept(java.util.Map<$Status, String> notes) {}");
+    add.accept("KeptView", "public record $KeptView(java.util.Map<$StatusView, String> notes) {}");
+    add.accept("Plain", "public record $Plain(String number) { public static final $Plain ONE = new $Plain(\"1\"); }");
+    add.accept(
+      "Labelled",
+      "public record $Labelled(String number) { public static final $Labelled NONE = new $Labelled(\"\"); }"
+    );
+    add.accept(
+      "Mappers",
+      "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+        "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+        "public interface $Mappers {\n" +
+        mappers +
+        "}\n"
+    );
+    return sources;
+  }
+
+  /**
+   * Every class {@code compilation} produced, by binary name, each loaded by one {@link
+   * ServicesLoader} of the compilation's own. A lookup cannot define an enum whose constants have
+   * bodies: it links each class it defines, and the enum and the classes of its constants' bodies
+   * each need the other to link, which a loader finding classes by name resolves.
+   */
+  private static Map<String, Class<?>> loadedApart(final ProcessorHarness.Compilation compilation)
+    throws ClassNotFoundException {
+    final var loader = new ServicesLoader(compilation);
+    final var loaded = new LinkedHashMap<String, Class<?>>();
+    for (final var name : compilation.classes().keySet()) loaded.put(name, loader.loadClass(name));
+    return loaded;
+  }
+
+  /** The enum shop's chains, as the owner writes them. */
+  private static final String ENUM_SHOP_MAPPERS = """
+    ForwardMapper<$Status, $StatusView> STATUS = map($Status.class).to($StatusView.class)
+      .set($StatusView.CLOSED).from($Status.ARCHIVED, $Status.DELETED);
+    ForwardMapper<$Level, $Grade> LEVEL = map($Level.class).to($Grade.class).set($Grade.TOP).from($Level.HIGH);
+    ForwardMapper<$Status, $Status> TIDY = map($Status.class).to($Status.class).set($Status.ARCHIVED).from($Status.DELETED);
+    ForwardMapper<$Delivery, $DeliveryView> DELIVERY = map($Delivery.class).to($DeliveryView.class);
+    ForwardMapper<$Sizes.Size, $Fits.Cut> CUT = map($Sizes.Size.class).to($Fits.Cut.class)
+      .set($Fits.Cut.SMALL).from($Sizes.Size.S);
+    ForwardMapper<$Order, $OrderView> VIEW = map($Order.class).to($OrderView.class)
+      .set($OrderView::status).from($Order::status, STATUS)
+      .each($OrderView::history, STATUS)
+      .each($OrderView::seen, STATUS)
+      .set($OrderView::level).from($Order::level, LEVEL);
+    ForwardMapper<$Parcel, $ParcelView> PARCEL = map($Parcel.class).to($ParcelView.class)
+      .set($ParcelView::size).from($Parcel::size, CUT);
+    """;
+
+  @Test
+  @DisplayName("a chain's constants convert the same way on both paths, by one switch where generated")
+  @SuppressWarnings("unchecked")
+  void enumConstantsConvertTheSameWayOnBothPaths() throws ReflectiveOperationException {
+    // The generated column runs the classes of a compilation with the processor; the runtime column
+    // runs the same chains compiled with no processor. A chain mapping a nested class, and one
+    // naming such a chain, runs on the runtime path in both, its field's own mapper.
+    final var p = "McEn";
+    final var processed = bridged(enumShop(p, ENUM_SHOP_MAPPERS).toArray(JavaFileObject[]::new));
+    assertTrue(processed.success(), () -> "the shop should compile: " + processed.errorMessages());
+    assertFalse(processed.generated().containsKey(PACKAGE + ".SizeToCutChain"));
+    assertFalse(processed.generated().containsKey(PACKAGE + "." + p + "ParcelTo" + p + "ParcelViewChain"));
+    final var plain = ProcessorHarness.compileFully(
+      List.of(),
+      List.of(),
+      enumShop(p + "R", ENUM_SHOP_MAPPERS).toArray(JavaFileObject[]::new)
+    );
+    assertTrue(plain.success(), plain::errorMessages);
+    assertTrue(plain.generated().isEmpty(), () -> "no processor ran, yet " + plain.generated().keySet());
+    final var generatedCells = chainEnumCells(p, loadedApart(processed));
+    final var runtimeCells = chainEnumCells(p + "R", loadedApart(plain));
+    final var failures = new ArrayList<String>();
+    for (var i = 0; i < generatedCells.size(); i++) {
+      final var cell = generatedCells.get(i);
+      final var twin = runtimeCells.get(i);
+      final Attempt generated = () ->
+        cell.bridge() == null
+          ? ((ForwardMapper<Object, Object>) cell.chain()).forward(cell.input())
+          : cell.bridge().getMethod("forward", cell.from()).invoke(null, cell.input());
+      final Attempt runtime = () -> ((ForwardMapper<Object, Object>) twin.chain()).forward(twin.input());
+      final var fromGenerated = shapeOf(generated);
+      final var fromRuntime = shapeOf(runtime).replace(p + "R", p);
+      if (!fromGenerated.equals(cell.owed())) failures.add(cell.field() + " generated gave " + fromGenerated);
+      if (!fromRuntime.equals(cell.owed())) failures.add(cell.field() + " runtime gave " + fromRuntime);
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  /**
+   * One conversion of an enum shop's chain: its field's value, its generated class or null where
+   * none is, the class it converts from, the input, and the shape owed.
+   */
+  private record ChainEnumCell(String field, Object chain, Class<?> bridge, Class<?> from, Object input, String owed) {}
+
+  /** The enum shop's cells over the classes {@code classes} holds, each led by {@code p}. */
+  private static List<ChainEnumCell> chainEnumCells(final String p, final Map<String, Class<?>> classes)
+    throws ReflectiveOperationException {
+    final Function<String, Class<?>> type = name -> classes.get(PACKAGE + "." + p + name);
+    final var owner = p.endsWith("R") ? p.substring(0, p.length() - 1) : p;
+    final var mappers = type.apply("Mappers");
+    final Function<String, Object> field = name -> {
+      try {
+        return mappers.getField(name).get(null);
+      } catch (final ReflectiveOperationException e) {
+        throw new IllegalStateException(e);
+      }
+    };
+    final var status = type.apply("Status").getEnumConstants();
+    final var delivery = type.apply("Delivery").getEnumConstants();
+    final var level = type.apply("Level").getEnumConstants();
+    final var size = classes.get(PACKAGE + "." + p + "Sizes$Size").getEnumConstants();
+    final var order = type.apply("Order").getConstructors()[0];
+    final var cells = new ArrayList<ChainEnumCell>();
+    final var shown = List.of("NEW", "PAID", "CLOSED", "CLOSED");
+    for (var i = 0; i < status.length; i++) {
+      cells.add(
+        new ChainEnumCell(
+          "STATUS",
+          field.apply("STATUS"),
+          type.apply("StatusTo" + p + "StatusViewChain"),
+          type.apply("Status"),
+          status[i],
+          owner + "StatusView." + shown.get(i)
+        )
+      );
+    }
+    cells.add(
+      new ChainEnumCell(
+        "STATUS",
+        field.apply("STATUS"),
+        type.apply("StatusTo" + p + "StatusViewChain"),
+        type.apply("Status"),
+        null,
+        "null"
+      )
+    );
+    cells.add(
+      new ChainEnumCell(
+        "LEVEL",
+        field.apply("LEVEL"),
+        type.apply("LevelTo" + p + "GradeChain"),
+        type.apply("Level"),
+        level[1],
+        owner + "Grade.TOP"
+      )
+    );
+    cells.add(
+      new ChainEnumCell(
+        "LEVEL",
+        field.apply("LEVEL"),
+        type.apply("LevelTo" + p + "GradeChain"),
+        type.apply("Level"),
+        level[0],
+        owner + "Grade.LOW"
+      )
+    );
+    final var tidied = List.of("NEW", "PAID", "ARCHIVED", "ARCHIVED");
+    for (var i = 0; i < status.length; i++) {
+      cells.add(
+        new ChainEnumCell(
+          "TIDY",
+          field.apply("TIDY"),
+          type.apply("StatusTo" + p + "StatusChain"),
+          type.apply("Status"),
+          status[i],
+          owner + "Status." + tidied.get(i)
+        )
+      );
+    }
+    cells.add(
+      new ChainEnumCell(
+        "DELIVERY",
+        field.apply("DELIVERY"),
+        type.apply("DeliveryTo" + p + "DeliveryViewChain"),
+        type.apply("Delivery"),
+        delivery[1],
+        owner + "DeliveryView.EXPRESS"
+      )
+    );
+    cells.add(new ChainEnumCell("CUT", field.apply("CUT"), null, size[0].getClass(), size[0], "Cut.SMALL"));
+    cells.add(new ChainEnumCell("CUT", field.apply("CUT"), null, size[2].getClass(), size[2], "Cut.L"));
+    cells.add(
+      new ChainEnumCell(
+        "PARCEL",
+        field.apply("PARCEL"),
+        null,
+        type.apply("Parcel"),
+        type.apply("Parcel").getConstructors()[0].newInstance("P-1", size[0]),
+        "#0(id=\"P-1\", size=Cut.SMALL)"
+      )
+    );
+    final var notes = new LinkedHashMap<Object, String>();
+    notes.put(status[2], "old");
+    cells.add(
+      new ChainEnumCell(
+        "VIEW",
+        field.apply("VIEW"),
+        type.apply("OrderTo" + p + "OrderViewChain"),
+        type.apply("Order"),
+        order.newInstance(
+          "A-1",
+          status[2],
+          List.of(status[3], status[0]),
+          Set.of(status[1]),
+          Optional.of(delivery[1]),
+          Map.of("x", delivery[0]),
+          notes,
+          level[1],
+          size[1]
+        ),
+        "#0(number=\"A-1\", status=" +
+          owner +
+          "StatusView.CLOSED, history=[" +
+          owner +
+          "StatusView.CLOSED, " +
+          owner +
+          "StatusView.NEW], seen=[" +
+          owner +
+          "StatusView.PAID], delivery=of " +
+          owner +
+          "DeliveryView.EXPRESS, byCode={x=" +
+          owner +
+          "DeliveryView.STANDARD}, notes={ARCHIVED=\"old\"}, level=" +
+          owner +
+          "Grade.TOP, size=Size.M)"
+      )
+    );
+    cells.add(
+      new ChainEnumCell(
+        "VIEW",
+        field.apply("VIEW"),
+        type.apply("OrderTo" + p + "OrderViewChain"),
+        type.apply("Order"),
+        order.newInstance("B-2", null, null, null, Optional.empty(), null, null, null, null),
+        "#0(number=\"B-2\", status=null, history=null, seen=null, delivery=empty, byCode=null, notes=null," +
+          " level=null, size=null)"
+      )
+    );
+    return cells;
+  }
+
+  /**
+   * The first line each mistake in a chain's enums is refused with, its classes led by {@code $}.
+   */
+  private static final Map<String, String> CHAIN_ENUM_REFUSALS = Map.of(
+    "MISSING",
+    "$Mappers.MISSING: nothing says what $Status.ARCHIVED and $Status.DELETED become",
+    "TWICE",
+    "$Mappers.TWICE: $Status.ARCHIVED is named twice",
+    "OFF_ENUM",
+    "$Mappers.OFF_ENUM: set(...) takes a constant only where the target is an enum, and $Labelled is not one",
+    "FROM_TEXT",
+    "$Mappers.FROM_TEXT: from(...) takes constants of an enum, and String is not one",
+    "PROPERTY",
+    "$Mappers.PROPERTY: $StatusView is an enum, so set($StatusView::name) has no property to fill",
+    "INSIDE",
+    "$Mappers.INSIDE: $Line.status maps $Status to $StatusView by name, and nothing says what $Status.ARCHIVED and" +
+      " $Status.DELETED become",
+    "MANY",
+    "$Mappers.MANY: $Batch.history maps $Status to $StatusView by name, and nothing says what $Status.ARCHIVED and" +
+      " $Status.DELETED become",
+    "MAYBE",
+    "$Mappers.MAYBE: $Maybe.status maps $Status to $StatusView by name, and nothing says what $Status.ARCHIVED and" +
+      " $Status.DELETED become",
+    "KEYS",
+    "$Mappers.KEYS: $Kept.notes is keyed by $Status and $KeptView.notes by $StatusView, and a chain carries the keys" +
+      " of a map across unchanged"
+  );
+
+  @Test
+  @DisplayName("a mistake in a chain's enums is refused in the same words at compile time and on first use")
+  @SuppressWarnings("unchecked")
+  void enumMistakesAreRefusedInTheSameWordsOnBothPaths() throws ReflectiveOperationException {
+    final var mistakes = new LinkedHashMap<String, String>();
+    mistakes.put(
+      "MISSING",
+      "ForwardMapper<$Status, $StatusView> MISSING = map($Status.class).to($StatusView.class);\n"
+    );
+    mistakes.put(
+      "TWICE",
+      "ForwardMapper<$Status, $StatusView> TWICE = map($Status.class).to($StatusView.class)\n" +
+        "  .set($StatusView.CLOSED).from($Status.ARCHIVED, $Status.DELETED).set($StatusView.PAID).from($Status.ARCHIVED);\n"
+    );
+    mistakes.put(
+      "OFF_ENUM",
+      "ForwardMapper<$Plain, $Labelled> OFF_ENUM = map($Plain.class).to($Labelled.class)" +
+        ".set($Labelled.NONE).from($Plain.ONE);\n"
+    );
+    mistakes.put(
+      "FROM_TEXT",
+      "ForwardMapper<String, $StatusView> FROM_TEXT = map(String.class).to($StatusView.class)" +
+        ".set($StatusView.CLOSED).from(\"closed\");\n"
+    );
+    mistakes.put(
+      "PROPERTY",
+      "ForwardMapper<$Status, $StatusView> PROPERTY = map($Status.class).to($StatusView.class)" +
+        ".set($StatusView::name).from($Status::name);\n"
+    );
+    mistakes.put("INSIDE", "ForwardMapper<$Line, $LineView> INSIDE = map($Line.class).to($LineView.class);\n");
+    mistakes.put("MANY", "ForwardMapper<$Batch, $BatchView> MANY = map($Batch.class).to($BatchView.class);\n");
+    mistakes.put("MAYBE", "ForwardMapper<$Maybe, $MaybeView> MAYBE = map($Maybe.class).to($MaybeView.class);\n");
+    mistakes.put("KEYS", "ForwardMapper<$Kept, $KeptView> KEYS = map($Kept.class).to($KeptView.class);\n");
+    final var failures = new ArrayList<String>();
+    var cell = 0;
+    for (final var mistake : mistakes.entrySet()) {
+      final var p = "McEnNo" + cell++;
+      final var processed = ProcessorHarness.compileFully(
+        List.of(new BridgeProcessor()),
+        List.of(),
+        enumShop(p, mistake.getValue()).toArray(JavaFileObject[]::new)
+      );
+      final var compiled = processed.errors().isEmpty()
+        ? "compiled"
+        : processed.errors().getFirst().getMessage(Locale.ROOT);
+      final var plain = ProcessorHarness.compileFully(
+        List.of(),
+        List.of(),
+        enumShop(p + "R", mistake.getValue()).toArray(JavaFileObject[]::new)
+      );
+      assertTrue(plain.success(), plain::errorMessages);
+      final var classes = loadedApart(plain);
+      final var mapper = (ForwardMapper<Object, Object>) classes
+        .get(PACKAGE + "." + p + "RMappers")
+        .getField(mistake.getKey())
+        .get(null);
+      String runtime;
+      try {
+        mapper.explain();
+        runtime = "built";
+      } catch (final IllegalStateException refused) {
+        runtime = refused.getMessage();
+      }
+      // javac indents each line of a diagnostic after the first further than the message does.
+      final var atCompile = compiled.lines().map(String::strip).toList();
+      // The name a refusal offers for a mapper to declare is the enum's own in capitals, prefix
+      // included.
+      final var atFirstUse = runtime
+        .replace(p + "R", p)
+        .replace("_RSTATUS", "_STATUS")
+        .lines()
+        .map(String::strip)
+        .toList();
+      if (!atCompile.equals(atFirstUse)) {
+        failures.add(mistake.getKey() + ":\n    compile time: " + compiled + "\n    first use:    " + runtime);
+      }
+      // Two refusals agree while measuring nothing, so each owes the refusal it is about.
+      final var owedLine = CHAIN_ENUM_REFUSALS.get(mistake.getKey()).replace("$", p);
+      if (!atCompile.getFirst().equals(owedLine)) {
+        failures.add(mistake.getKey() + ": refused with " + atCompile.getFirst() + ", owed " + owedLine);
+      }
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
 }

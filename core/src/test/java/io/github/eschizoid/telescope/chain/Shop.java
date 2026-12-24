@@ -149,6 +149,33 @@ final class Shop {
 
   record WrongReceipt(String number, String customer) {}
 
+  /** Where a parcel stands, as the warehouse keeps it; a lost parcel's constant has a body. */
+  enum Stage {
+    PACKED,
+    SHIPPED,
+    LOST {
+      @Override
+      boolean settled() {
+        return true;
+      }
+    };
+
+    boolean settled() {
+      return false;
+    }
+  }
+
+  /** Where a parcel stands, as its customer sees it. */
+  enum StageShown {
+    PACKED,
+    SHIPPED,
+    CLOSED,
+  }
+
+  record Parcel(String id, Stage stage, List<Stage> history) {}
+
+  record ParcelShown(String id, StageShown stage, List<StageShown> history) {}
+
   /** Prices a line of a cart. */
   public static final class Catalog {
 

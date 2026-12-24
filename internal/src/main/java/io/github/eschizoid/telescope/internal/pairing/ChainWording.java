@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -283,6 +284,287 @@ public final class ChainWording {
       "\n  Write each step as a method reference: " +
       example
     );
+  }
+
+  /**
+   * Constants of the enum {@code source}, {@code missing}, that neither a constant of the enum
+   * {@code target} of the same name nor a {@code set(...).from(...)} sends anywhere.
+   */
+  public static String constantsUnsaid(
+    final String field,
+    final String source,
+    final String target,
+    final List<String> missing
+  ) {
+    return (
+      field +
+      ": nothing says what " +
+      qualified(source, missing) +
+      (missing.size() == 1 ? " becomes" : " become") +
+      "\n  Add " +
+      listed(missing) +
+      " to " +
+      target +
+      ", or " +
+      constantWord(source, target, missing)
+    );
+  }
+
+  /** A constant of the enum {@code source} that the {@code from}s of a chain name twice. */
+  public static String constantTwice(final String field, final String source, final String constant) {
+    return (
+      field +
+      ": " +
+      source +
+      "." +
+      constant +
+      " is named twice" +
+      "\n  Name " +
+      source +
+      "." +
+      constant +
+      " once, in the from(...) of the constant it becomes"
+    );
+  }
+
+  /** A {@code set(constant)} on a chain building {@code target}, which is no enum. */
+  public static String constantOffEnum(final String field, final String target) {
+    return (
+      field +
+      ": set(...) takes a constant only where the target is an enum, and " +
+      target +
+      " is not one" +
+      "\n  Fill a property of " +
+      target +
+      " with set(" +
+      target +
+      "::...).from(...)"
+    );
+  }
+
+  /**
+   * A {@code set(constant).from(...)} on a chain reading {@code source}, which is no enum, into the
+   * enum {@code target}.
+   */
+  public static String constantFromNonEnum(final String field, final String source, final String target) {
+    return (
+      field +
+      ": from(...) takes constants of an enum, and " +
+      source +
+      " is not one" +
+      "\n  Map an enum to " +
+      target +
+      ", as map(SomeEnum.class).to(" +
+      target +
+      ".class)"
+    );
+  }
+
+  /**
+   * {@code written}, a {@code set(Target::x)} or {@code each(Target::x, ...)}, on a chain whose
+   * target, {@code target}, is an enum with no property to fill.
+   */
+  public static String propertyOnEnum(
+    final String field,
+    final String source,
+    final String target,
+    final String written
+  ) {
+    return (
+      field +
+      ": " +
+      target +
+      " is an enum, so " +
+      written +
+      " has no property to fill" +
+      "\n  Say what a constant becomes with set(" +
+      target +
+      ".CONSTANT).from(" +
+      source +
+      ".CONSTANT)"
+    );
+  }
+
+  /**
+   * {@code written}, the argument of a chain's {@code word} as written, which names no constant of
+   * the enum {@code owner} itself, as a variable or a method call does; {@code example} is one of
+   * its constants.
+   */
+  public static String notAConstant(
+    final String field,
+    final String word,
+    final String written,
+    final String owner,
+    final String example
+  ) {
+    return (
+      field +
+      ": " +
+      word +
+      "(" +
+      written +
+      ") names no constant of " +
+      owner +
+      " as written, so the generated switch cannot name it" +
+      "\n  Write the constant itself, as " +
+      word +
+      "(" +
+      owner +
+      "." +
+      example +
+      ")"
+    );
+  }
+
+  /**
+   * A constant of the enum {@code source}, {@code constant}, that the mapper generated from the
+   * chain {@code field} names does not know: the enum gained it after the mapper was generated.
+   */
+  public static String constantAfterGeneration(final String field, final String source, final String constant) {
+    final var compiled = field.substring(0, field.lastIndexOf('.'));
+    return (
+      field +
+      ": " +
+      source +
+      "." +
+      constant +
+      " came after this mapper was generated, so nothing says what it becomes" +
+      "\n  Compile " +
+      compiled +
+      " again, so the build says what " +
+      constant +
+      " becomes"
+    );
+  }
+
+  /**
+   * The enum {@code from} a property {@code property} of {@code source} holds, converted by name to
+   * the enum {@code to}, where a constant, {@code missing}, has no counterpart. {@code word} is the
+   * word naming a mapper for it, as {@code set(OrderView::status).from(Order::getStatus, STATUS)},
+   * or null where a chain names no mapper there; {@code where} then says what holds the enums, as
+   * {@code an Optional}. {@code mapperField} is the name offered for the mapper to declare.
+   */
+  public static String enumUnsaid(
+    final String field,
+    final String source,
+    final String property,
+    final String from,
+    final String to,
+    final List<String> missing,
+    final String mapperField,
+    final String word,
+    final String where
+  ) {
+    final var head =
+      field +
+      ": " +
+      source +
+      "." +
+      property +
+      " maps " +
+      from +
+      " to " +
+      to +
+      " by name, and nothing says what " +
+      qualified(from, missing) +
+      (missing.size() == 1 ? " becomes" : " become");
+    if (word == null) return (
+      head +
+      "\n  Add " +
+      listed(missing) +
+      " to " +
+      to +
+      ": a chain names no mapper for the enums in " +
+      where +
+      ", which convert by name"
+    );
+    return (
+      head +
+      "\n  Declare ForwardMapper<" +
+      from +
+      ", " +
+      to +
+      "> " +
+      mapperField +
+      " = map(" +
+      from +
+      ".class).to(" +
+      to +
+      ".class)." +
+      constantWord(from, to, missing) +
+      ", and write " +
+      word
+    );
+  }
+
+  /**
+   * The map property {@code property} of {@code source} keyed by {@code from}, filling one of
+   * {@code target} keyed by {@code to}: a chain carries a map's keys across unchanged.
+   */
+  public static String keysDiffer(
+    final String field,
+    final String source,
+    final String target,
+    final String property,
+    final String from,
+    final String to
+  ) {
+    return (
+      field +
+      ": " +
+      source +
+      "." +
+      property +
+      " is keyed by " +
+      from +
+      " and " +
+      target +
+      "." +
+      property +
+      " by " +
+      to +
+      ", and a chain carries the keys of a map across unchanged" +
+      "\n  Key both maps by one type"
+    );
+  }
+
+  /**
+   * The name a refusal offers for a mapper of the enum {@code simpleName}: its words in capitals,
+   * joined by underscores, as {@code ORDER_STATUS} for {@code OrderStatus}.
+   */
+  public static String mapperFieldFor(final String simpleName) {
+    final var named = new StringBuilder();
+    for (var i = 0; i < simpleName.length(); i++) {
+      final var c = simpleName.charAt(i);
+      if (i > 0 && Character.isUpperCase(c) && !Character.isUpperCase(simpleName.charAt(i - 1))) named.append('_');
+      named.append(Character.toUpperCase(c));
+    }
+    return named.toString();
+  }
+
+  /**
+   * {@code set(Target....).from(Source.A, Source.B)}, the word sending {@code missing} somewhere.
+   */
+  private static String constantWord(final String source, final String target, final List<String> missing) {
+    final var named = new StringBuilder();
+    for (final var constant : missing) {
+      if (!named.isEmpty()) named.append(", ");
+      named.append(source).append('.').append(constant);
+    }
+    return "set(" + target + "....).from(" + named + ")";
+  }
+
+  /** {@code constants} each led by {@code owner}, as {@code Status.A, Status.B and Status.C}. */
+  private static String qualified(final String owner, final List<String> constants) {
+    final var led = new ArrayList<String>(constants.size());
+    for (final var constant : constants) led.add(owner + "." + constant);
+    return listed(led);
+  }
+
+  /** {@code names} as a sentence lists them, as {@code A, B and C}. */
+  private static String listed(final List<String> names) {
+    if (names.size() == 1) return names.getFirst();
+    return String.join(", ", names.subList(0, names.size() - 1)) + " and " + names.getLast();
   }
 
   /** {@code message}, a refusal made where the chain was built, led by the field holding it. */

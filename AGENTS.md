@@ -226,7 +226,11 @@ common core rather than the full surface — `iso`, `bridge`, `asList`/`asSet`/`
   their own (`TypePair.chain`) and generated as `<S>To<T>Chain` classes with no `backward` and no `patch`, whose
   providers answer `BridgeProvider.chain()`: `BridgeRegistry` finds them only for the chain they were generated from,
   never as the bridge of their pair, and no `@Bridge` output changes with a chain in the build. A field declared as
-  `MapChain<A, B>` is a mapper field like the other three types.
+  `MapChain<A, B>` is a mapper field like the other three types. Between two enums, `set(T constant)` returns a
+  `MapChain.ConstantSetting` whose `from(S first, S... more)` sends those source constants to it; every other constant
+  maps by name, and `ChainRules.constantsRefusal` refuses a source constant going nowhere or named twice. The processor
+  writes such a chain's class directly (`generateEnumChain`), one `switch` whose `default` refuses a constant the enum
+  gained later, and a chain naming it converts through that class as a `via`, never by name.
 - **Indexed chain:** `withIndex()` → `WithIndex<S, A>` for indexed traversal terminals.
 
 ### `:internal` — substrate (`io.github.eschizoid.telescope.internal`)
@@ -1179,7 +1183,9 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     `set(...) .from(...)`, `set(...).using(...)` and `each(...)` declare a forward mapper with no annotation: the
     processor finds the field by its type and initializer. Every target property is filled at every depth, sealed
     interfaces pair case by case by property names, and each rule is one decision in `ChainRules`. Rejected: commas
-    inside `set`, a lambda, `via` and `then`, `service(...)` inside `set`, and an annotation on the field.
+    inside `set`, a lambda, `via` and `then`, `service(...)` inside `set`, and an annotation on the field. Amended for
+    enum constants: `set(TARGET).from(SOURCE, ...)` between two enums, every source constant going somewhere, generated
+    as one `switch`; MapStruct's `ANY_REMAINING` is rejected.
 
 When making a load-bearing design choice that future-you might want to re-litigate, add a numbered ADR rather than
 burying the rationale in a code comment.
