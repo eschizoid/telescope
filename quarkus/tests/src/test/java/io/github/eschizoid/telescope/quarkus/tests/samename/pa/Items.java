@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests.samename.pa;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /** What a test needs of this package's {@code Mappers}, which shares its simple name. */
 public final class Items {
@@ -17,7 +17,7 @@ public final class Items {
   private Items() {}
 
   /** {@code Mappers.DTO}. */
-  public static ForwardMapper<Item, ItemDto> dto() {
+  public static Mapper<Item, ItemDto> dto() {
     return Mappers.DTO;
   }
 }

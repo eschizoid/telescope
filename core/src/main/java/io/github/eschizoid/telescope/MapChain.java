@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * A mapper declared as a chain of words, started by {@link Telescope#map(Class)}:
  *
  * <pre>{@code
- * ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+ * Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
  *     .set(Receipt::customerName).from(Order::getCustomer, Customer::getName).orElse("walk-in")
  *     .set(Receipt::note).from(Order::getNote, String::trim).orElse(Notes::blank)
  *     .set(Receipt::shop).to("Main street")
@@ -61,7 +61,7 @@ import java.util.function.Supplier;
  * ...)} sends each source constant it lists to that target constant instead:
  *
  * <pre>{@code
- * ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+ * Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
  *     .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
  * }</pre>
  *
@@ -85,7 +85,7 @@ import java.util.function.Supplier;
  * @param <A> the source
  * @param <B> the target
  */
-public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.Sourced {
+public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced {
 
   /**
    * What {@code from} reads from the source in one step: a property of it, as {@code
@@ -225,7 +225,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
      * @param <M> the source property's type
      * @return the chain, which takes an {@code orElse} next
      */
-    public <M> Sourced<A, B, X> from(final Accessor<A, M> step, final ForwardMapper<? super M, ? extends X> mapper) {
+    public <M> Sourced<A, B, X> from(final Accessor<A, M> step, final Mapper<? super M, ? extends X> mapper) {
       return chain.sourced(
         new ChainWord.Through(
           target,
@@ -384,7 +384,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
   private final Class<B> target;
   private final Class<?> caller;
   private final List<ChainWord> words;
-  private volatile ForwardMapper<A, B> built;
+  private volatile Mapper<A, B> built;
 
   private MapChain(
     final Class<A> source,
@@ -450,7 +450,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
    */
   public <E> MapChain<A, B> each(
     final Accessor<B, ? extends Collection<E>> target,
-    final ForwardMapper<?, ? extends E> mapper
+    final Mapper<?, ? extends E> mapper
   ) {
     return and(
       new ChainWord.EachOf(Objects.requireNonNull(target, "target"), Objects.requireNonNull(mapper, "mapper"))
@@ -469,7 +469,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
   // Overloads differing only in the functional interface one position takes are ambiguous for an
   // implicitly typed lambda there, which the overloads lint reports; a chain refuses a lambda.
   @SuppressWarnings("overloads")
-  public <E> MapChain<A, B> each(final Telescope.MapAccessor<B, E> target, final ForwardMapper<?, ? extends E> mapper) {
+  public <E> MapChain<A, B> each(final Telescope.MapAccessor<B, E> target, final Mapper<?, ? extends E> mapper) {
     return and(
       new ChainWord.EachOf(Objects.requireNonNull(target, "target"), Objects.requireNonNull(mapper, "mapper"))
     );
@@ -496,8 +496,8 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
   }
 
   @Override
-  public B forward(final A value) {
-    return built().forward(value);
+  public B map(final A value) {
+    return built().map(value);
   }
 
   /**
@@ -514,7 +514,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
    * @throws IllegalStateException where {@code chain} is null, as when a conversion runs while the
    *     class declaring the field is initialised, or holds no such word
    */
-  public static Object given(final ForwardMapper<?, ?> chain, final String target) {
+  public static Object given(final Mapper<?, ?> chain, final String target) {
     if (!(chain instanceof MapChain<?, ?> words)) throw new IllegalStateException(
       "The code generated for a map(...).to(...) mapper read the value it gives " +
         target +
@@ -539,7 +539,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
 
   // ---------------------------------------------------------------- building
 
-  private ForwardMapper<A, B> built() {
+  private Mapper<A, B> built() {
     var known = built;
     if (known == null) {
       synchronized (this) {
@@ -561,7 +561,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
    * where none was generated from these words. The processor checked the words, so nothing here
    * reads them beyond their kinds, and on the JVM the accessors they name.
    */
-  private ForwardMapper<A, B> generated(final String field) {
+  private Mapper<A, B> generated(final String field) {
     final var kinds = new ArrayList<String>(words.size());
     for (final var word : words) kinds.add(kind(word));
     final var declaration = DeepMap.chainDeclaration(caller, field, source, target, kinds, this::accessors);
@@ -639,7 +639,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
   private OpticNode.Declared generatedMiss;
 
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private ForwardMapper<A, B> build(final String field, final String name) {
+  private Mapper<A, B> build(final String field, final String name) {
     if (target.isEnum() || words.stream().anyMatch(ChainWord.Constants.class::isInstance)) {
       final var constants = constants(name);
       if (constants != null) return constants(field, name, constants);
@@ -774,11 +774,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
    * name, and null stays null. Every source constant is checked to go somewhere before it is built.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private ForwardMapper<A, B> constants(
-    final String field,
-    final String name,
-    final List<ChainRules.ConstantWord> constants
-  ) {
+  private Mapper<A, B> constants(final String field, final String name, final List<ChainRules.ConstantWord> constants) {
     final var refusal = RULES.constantsRefusal(name, source, target, constants);
     if (refusal != null) throw new IllegalStateException(refusal);
     final var table = RULES.constantTable(source, constants);
@@ -788,7 +784,7 @@ public sealed class MapChain<A, B> extends ForwardMapper<A, B> permits MapChain.
       becomes[i] = (B) Enum.valueOf((Class) target, table.get(((Enum<?>) sourceConstants[i]).name()));
     }
     final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
-    return ForwardMapper.create(
+    return Mapper.create(
       value -> becomes[((Enum<?>) value).ordinal()],
       source,
       target,

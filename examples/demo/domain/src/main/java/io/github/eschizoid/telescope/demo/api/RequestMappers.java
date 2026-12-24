@@ -7,7 +7,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
 import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
@@ -40,17 +40,14 @@ public final class RequestMappers {
    * pair.
    */
   @Bridge
-  public static final ForwardMapper<ImportedOrder, PlaceOrder> IMPORT = mapperForward(
-    ImportedOrder.class,
-    PlaceOrder.class
-  );
+  public static final Mapper<ImportedOrder, PlaceOrder> IMPORT = mapperForward(ImportedOrder.class, PlaceOrder.class);
 
   /**
    * One line of a partner's order. Partners type SKUs by hand, with stray spaces and in lower case,
    * so each is cleaned the way the service writes one; the quantity converts to an {@code int}.
    */
   @Bridge
-  public static final ForwardMapper<ImportedLine, NewLine> IMPORT_LINE = mapperForward(
+  public static final Mapper<ImportedLine, NewLine> IMPORT_LINE = mapperForward(
     ImportedLine.class,
     NewLine.class,
     toOneWay(ImportedLine::sku, NewLine::sku, Skus::clean)

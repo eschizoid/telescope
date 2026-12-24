@@ -67,6 +67,6 @@ class KeptFieldRefusalTest {
       to(Src::n, Tgt::label),
       compute(Tgt::z, () -> "made")
     );
-    assertEquals(new Tgt("7", "made"), mapper.forward(new Src("7", "own")));
+    assertEquals(new Tgt("7", "made"), mapper.map(new Src("7", "own")));
   }
 }

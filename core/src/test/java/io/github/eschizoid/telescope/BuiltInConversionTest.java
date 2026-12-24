@@ -200,7 +200,7 @@ class BuiltInConversionTest {
       final var mapper = Telescope.mapperForward(Narrow.class, Wide.class);
       assertEquals(
         new Wide(3L, 4.0, BigDecimal.valueOf(5L), 'a', new BigDecimal("12345678901234567890")),
-        mapper.forward(new Narrow(3, 4, 5L, 'a', new BigInteger("12345678901234567890")))
+        mapper.map(new Narrow(3, 4, 5L, 'a', new BigInteger("12345678901234567890")))
       );
     }
 
@@ -208,7 +208,7 @@ class BuiltInConversionTest {
     @DisplayName("a null wrapper widens to a primitive's default")
     void aNullWidensToTheDefault() {
       final var mapper = Telescope.mapperForward(Narrow.class, Wide.class);
-      assertEquals(0.0, mapper.forward(new Narrow(0, null, 0L, 'a', null)).boxed());
+      assertEquals(0.0, mapper.map(new Narrow(0, null, 0L, 'a', null)).boxed());
     }
 
     record Count(int n) {}

@@ -5,7 +5,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.service;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
  * The generated mappers {@link ServiceRowBenchmark} declares on fields: a row calling a static
@@ -16,19 +16,19 @@ public final class SrvMappers {
   private SrvMappers() {}
 
   @Bridge
-  public static final ForwardMapper<SrvPerson, SrvCard> STATIC = mapperForward(
+  public static final Mapper<SrvPerson, SrvCard> STATIC = mapperForward(
     SrvPerson.class,
     SrvCard.class,
     compute(SrvCard::full, SrvNames::full)
   );
 
   @Bridge
-  public static final ForwardMapper<SrvPerson, SrvServedCard> SERVED = mapperForward(
+  public static final Mapper<SrvPerson, SrvServedCard> SERVED = mapperForward(
     SrvPerson.class,
     SrvServedCard.class,
     compute(SrvServedCard::full, service(SrvNamer::full))
   );
 
   @Bridge
-  public static final ForwardMapper<SrvPerson, SrvPlain> PLAIN = mapperForward(SrvPerson.class, SrvPlain.class);
+  public static final Mapper<SrvPerson, SrvPlain> PLAIN = mapperForward(SrvPerson.class, SrvPlain.class);
 }

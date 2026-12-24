@@ -56,7 +56,7 @@ class ViaClassPrimitiveTest {
         ";\npublic final class %1$sCarrier {\n" +
         "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
         "  public static final io.github.eschizoid.telescope.conversion." +
-        (lenient ? "ForwardMapper" : "TwoWayMapper") +
+        (lenient ? "Mapper" : "TwoWayMapper") +
         "<%1$sSrc, %1$sDst> MAPPER = io.github.eschizoid.telescope.Telescope." +
         (lenient ? "mapperForward" : "mapper") +
         "(%1$sSrc.class, %1$sDst.class," +

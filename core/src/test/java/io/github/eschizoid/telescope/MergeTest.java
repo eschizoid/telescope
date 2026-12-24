@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,7 @@ class MergeTest {
       final var c = new Customer("c-1", "a@b.com");
       final var a = new Audit("system", "2026-01-01");
 
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+      final Mapper<Sources, Profile> mapper = Telescope.merge(
         Profile.class,
         from(Customer::id, Profile::id),
         from(Customer::email, Profile::email),
@@ -57,7 +57,7 @@ class MergeTest {
         from(Audit::createdAt, Profile::createdAt)
       );
 
-      assertEquals(new Profile("c-1", "a@b.com", "system", "2026-01-01"), mapper.forward(Sources.of(c, a)));
+      assertEquals(new Profile("c-1", "a@b.com", "system", "2026-01-01"), mapper.map(Sources.of(c, a)));
     }
 
     @Test
@@ -66,7 +66,7 @@ class MergeTest {
       final var c = new Customer("c-2", "x@y.com");
       final var a = new Audit("admin", "2026-02-02");
 
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+      final Mapper<Sources, Profile> mapper = Telescope.merge(
         Profile.class,
         from(Audit::createdAt, Profile::createdAt),
         from(Customer::email, Profile::email),
@@ -74,7 +74,7 @@ class MergeTest {
         from(Customer::id, Profile::id)
       );
 
-      assertEquals(new Profile("c-2", "x@y.com", "admin", "2026-02-02"), mapper.forward(Sources.of(c, a)));
+      assertEquals(new Profile("c-2", "x@y.com", "admin", "2026-02-02"), mapper.map(Sources.of(c, a)));
     }
   }
 
@@ -94,14 +94,14 @@ class MergeTest {
       final var a = new Audit("u3", "2026-03-03");
       final var p = new Promo("LAUNCH");
 
-      final TwoWayMapper<Sources, Receipt> mapper = Telescope.merge(
+      final Mapper<Sources, Receipt> mapper = Telescope.merge(
         Receipt.class,
         from(Customer::id, Receipt::id),
         from(Audit::createdBy, Receipt::createdBy),
         from(Promo::code, Receipt::label)
       );
 
-      assertEquals(new Receipt("c-3", "u3", "LAUNCH"), mapper.forward(Sources.of(c, a, p)));
+      assertEquals(new Receipt("c-3", "u3", "LAUNCH"), mapper.map(Sources.of(c, a, p)));
     }
   }
 
@@ -118,7 +118,7 @@ class MergeTest {
       final var tax = new Tax(0.07);
       final var promo = new Promo("SUMMER25");
 
-      final TwoWayMapper<Sources, Invoice> mapper = Telescope.merge(
+      final Mapper<Sources, Invoice> mapper = Telescope.merge(
         Invoice.class,
         from(Customer::id, Invoice::id),
         from(Audit::createdBy, Invoice::createdBy),
@@ -127,7 +127,7 @@ class MergeTest {
         from(Promo::code, Invoice::promoCode)
       );
 
-      assertEquals(new Invoice("c-5", "u5", 2500L, 0.07, "SUMMER25"), mapper.forward(Sources.of(c, a, li, tax, promo)));
+      assertEquals(new Invoice("c-5", "u5", 2500L, 0.07, "SUMMER25"), mapper.map(Sources.of(c, a, li, tax, promo)));
     }
   }
 
@@ -141,7 +141,7 @@ class MergeTest {
       final var c = new Customer("c-9", "z@z.com");
       final var a = new Audit("u9", "2026-09-09");
 
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+      final Mapper<Sources, Profile> mapper = Telescope.merge(
         Profile.class,
         from(Customer::id, Profile::id),
         from(Customer::email, Profile::email),
@@ -149,7 +149,7 @@ class MergeTest {
         from(Audit::createdAt, Profile::createdAt)
       );
 
-      assertEquals(mapper.forward(Sources.of(c, a)), mapper.forward(Sources.builder().with(c).with(a).build()));
+      assertEquals(mapper.map(Sources.of(c, a)), mapper.map(Sources.builder().with(c).with(a).build()));
     }
   }
 
@@ -163,14 +163,14 @@ class MergeTest {
       final var c = new Customer("c-7", "n@m.com");
       final var a = new Audit("auditor7", "2026-07-07");
 
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+      final Mapper<Sources, Profile> mapper = Telescope.merge(
         Profile.class,
         auto(Customer.class),
         from(Audit::createdBy, Profile::createdBy),
         from(Audit::createdAt, Profile::createdAt)
       );
 
-      assertEquals(new Profile("c-7", "n@m.com", "auditor7", "2026-07-07"), mapper.forward(Sources.of(c, a)));
+      assertEquals(new Profile("c-7", "n@m.com", "auditor7", "2026-07-07"), mapper.map(Sources.of(c, a)));
     }
 
     @Test
@@ -179,7 +179,7 @@ class MergeTest {
       final var c = new Customer("c-8", "o@p.com");
       final var a = new Audit("auditor8", "2026-08-08");
 
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+      final Mapper<Sources, Profile> mapper = Telescope.merge(
         Profile.class,
         from(Customer::id, Profile::id), // claim id explicitly
         auto(Customer.class), // backfills email only
@@ -187,7 +187,7 @@ class MergeTest {
         from(Audit::createdAt, Profile::createdAt)
       );
 
-      assertEquals(new Profile("c-8", "o@p.com", "auditor8", "2026-08-08"), mapper.forward(Sources.of(c, a)));
+      assertEquals(new Profile("c-8", "o@p.com", "auditor8", "2026-08-08"), mapper.map(Sources.of(c, a)));
     }
 
     // R2 — auto-backfill is loud, not silent, on type mismatch.
@@ -212,28 +212,13 @@ class MergeTest {
   }
 
   @Nested
-  @DisplayName("backward direction — unsupported")
-  class BackwardUnsupported {
-
-    @Test
-    @DisplayName("backward throws UnsupportedOperationException with a self-diagnosing message")
-    void backwardThrows() {
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(Profile.class, from(Customer::id, Profile::id));
-      final var ex = assertThrows(UnsupportedOperationException.class, () ->
-        mapper.backward(new Profile("x", "y", "z", "w"))
-      );
-      assertTrue(ex.getMessage().toLowerCase().contains("merge"));
-    }
-  }
-
-  @Nested
   @DisplayName("type metadata")
   class TypeMetadata {
 
     @Test
     @DisplayName("sourceClass is Sources; targetClass is the target record")
     void exposesClasses() {
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(Profile.class, from(Customer::id, Profile::id));
+      final Mapper<Sources, Profile> mapper = Telescope.merge(Profile.class, from(Customer::id, Profile::id));
       assertEquals(Sources.class, mapper.sourceClass());
       assertEquals(Profile.class, mapper.targetClass());
     }
@@ -249,13 +234,13 @@ class MergeTest {
       final var c = new Customer("c-3", "p@q.com");
       final var a = new Audit("auditor", "2026-03-03");
 
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+      final Mapper<Sources, Profile> mapper = Telescope.merge(
         Profile.class,
         from(Customer::id, Profile::id),
         from(Audit::createdBy, Profile::createdBy)
       );
 
-      assertEquals(new Profile("c-3", null, "auditor", null), mapper.forward(Sources.of(c, a)));
+      assertEquals(new Profile("c-3", null, "auditor", null), mapper.map(Sources.of(c, a)));
     }
   }
 
@@ -308,32 +293,9 @@ class MergeTest {
     }
 
     @Test
-    @DisplayName("into on a merge mapper throws like backward does — no NPE on the sentinel")
-    void intoThrowsLikeBackward() {
-      // A BEAN target passes into()'s record-immutability check and reaches the patch-table
-      // sentinel — pre-guard this NPE'd on the null table instead of throwing the honest UOE.
-      final var mapper = Telescope.merge(SettersProfile.class, from(Customer::id, SettersProfile::getId));
-      final var target = new SettersProfile();
-      final var ex = assertThrows(UnsupportedOperationException.class, () ->
-        mapper.into(target, Sources.of(new Customer("c", "e")))
-      );
-      assertTrue(ex.getMessage().contains("forward-only"), ex.getMessage());
-    }
-
-    @Test
-    @DisplayName("patch on a merge mapper throws like backward does — no silent no-op")
-    void patchThrowsLikeBackward() {
-      final var mapper = Telescope.merge(Profile.class, from(Customer::id, Profile::id));
-      final var ex = assertThrows(UnsupportedOperationException.class, () ->
-        mapper.patch(Sources.of(new Customer("c", "e")), new Profile("x", "y", "z", "w"))
-      );
-      assertTrue(ex.getMessage().contains("forward-only"), ex.getMessage());
-    }
-
-    @Test
     @DisplayName("forward called with a Sources bag missing one of the row source classes throws naming the class")
     void missingSourceClassThrows() {
-      final TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+      final Mapper<Sources, Profile> mapper = Telescope.merge(
         Profile.class,
         from(Customer::id, Profile::id),
         from(Audit::createdBy, Profile::createdBy)
@@ -342,7 +304,7 @@ class MergeTest {
       // Bag has only Customer — Audit row will fail at forward time with a precise diagnostic
       // that names BOTH the missing class and what's actually present in the bag (R4).
       final var bag = Sources.of(new Customer("c-1", "x@y.com"));
-      final var ex = assertThrows(IllegalStateException.class, () -> mapper.forward(bag));
+      final var ex = assertThrows(IllegalStateException.class, () -> mapper.map(bag));
       assertTrue(ex.getMessage().contains("Audit"));
       assertTrue(ex.getMessage().contains("createdBy"));
       assertTrue(
@@ -409,13 +371,13 @@ class MergeTest {
     @Test
     @DisplayName("forward assembles a mutable POJO target through its setters")
     void beanTargetForwardAssembles() {
-      final TwoWayMapper<Sources, SettersProfile> mapper = Telescope.merge(
+      final Mapper<Sources, SettersProfile> mapper = Telescope.merge(
         SettersProfile.class,
         from(Customer::id, SettersProfile::getId),
         from(Audit::createdBy, SettersProfile::getRegion)
       );
 
-      final var result = mapper.forward(Sources.of(new Customer("c-9", "z@z.com"), new Audit("auditor", "2026-07-21")));
+      final var result = mapper.map(Sources.of(new Customer("c-9", "z@z.com"), new Audit("auditor", "2026-07-21")));
       assertEquals("c-9", result.getId());
       assertEquals("auditor", result.getRegion());
     }
@@ -423,12 +385,12 @@ class MergeTest {
     @Test
     @DisplayName("a bean target left partially unmapped leaves the untouched property null")
     void beanTargetUnmappedPropertyNull() {
-      final TwoWayMapper<Sources, SettersProfile> mapper = Telescope.merge(
+      final Mapper<Sources, SettersProfile> mapper = Telescope.merge(
         SettersProfile.class,
         from(Customer::id, SettersProfile::getId)
       );
 
-      final var result = mapper.forward(Sources.of(new Customer("c-9", "z@z.com")));
+      final var result = mapper.map(Sources.of(new Customer("c-9", "z@z.com")));
       assertEquals("c-9", result.getId());
       assertEquals(null, result.getRegion());
     }

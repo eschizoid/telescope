@@ -1041,7 +1041,7 @@ class MapperVerifierProcessorTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.constant;
         import static io.github.eschizoid.telescope.mapping.Mapping.to;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         record Num(Integer n) {}
         record NumDto(String label, Long n) {}
@@ -1053,7 +1053,7 @@ class MapperVerifierProcessorTest {
           static final TwoWayMapper<Num, NumDto> FLAT =
             Telescope.mapper(Num.class, NumDto.class, to(Num::n, NumDto::label, Holder::show, Holder::read),
               constant(NumDto::n, 5L));
-          static final ForwardMapper<Outer, OuterDto> NESTED =
+          static final Mapper<Outer, OuterDto> NESTED =
             Telescope.mapperForward(Outer.class, OuterDto.class, to(Num::n, NumDto::label, Holder::show, Holder::read));
         }
         """
@@ -1215,11 +1215,11 @@ class MapperVerifierProcessorTest {
         """
         package demo;
         import io.github.eschizoid.telescope.Telescope;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         record Src(String a) {}
         record Tgt(String a, String b) {}
         class Holder {
-          static final ForwardMapper<Src, Tgt> M = Telescope.mapperForward(Src.class, Tgt.class);
+          static final Mapper<Src, Tgt> M = Telescope.mapperForward(Src.class, Tgt.class);
         }
         """
       );
@@ -1632,12 +1632,12 @@ class MapperVerifierProcessorTest {
       """
       package demo;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import io.github.eschizoid.telescope.mapping.Mapping;
       record Src(Integer count) {}
       record Tgt(String label) {}
       class Holder {
-        static final ForwardMapper<Src, Tgt> M = Telescope.mapperForward(
+        static final Mapper<Src, Tgt> M = Telescope.mapperForward(
           Src.class, Tgt.class, Mapping.toOneWay(Src::count, Tgt::label, i -> String.valueOf(i)));
       }
       """

@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NullDefaults;
@@ -58,7 +58,7 @@ final class FromMap {
   private record Slot(String key, Function<Object, Object> converter, boolean required, boolean written) {}
 
   @SuppressWarnings("unchecked")
-  static <T> ForwardMapper<Map<String, Object>, T> build(final Class<T> target, final MapExtractStep... rows) {
+  static <T> Mapper<Map<String, Object>, T> build(final Class<T> target, final MapExtractStep... rows) {
     Objects.requireNonNull(target, "target");
     Objects.requireNonNull(rows, "rows");
     final var byField = new LinkedHashMap<String, MapExtractStep>();
@@ -189,7 +189,7 @@ final class FromMap {
         )
       );
     }
-    return ForwardMapper.create(forward, (Class<Map<String, Object>>) (Class<?>) Map.class, target, trail);
+    return Mapper.create(forward, (Class<Map<String, Object>>) (Class<?>) Map.class, target, trail);
   }
 
   /**

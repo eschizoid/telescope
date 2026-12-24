@@ -2025,8 +2025,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Records the pair of {@code field}, read from its declared {@code TwoWayMapper<A, B>} or {@code
-   * ForwardMapper<A, B>} type, as one whose rows no processor read. The records are written once,
-   * per class, in the final round ({@link #writeUnreadRows}).
+   * Mapper<A, B>} type, as one whose rows no processor read. The records are written once, per
+   * class, in the final round ({@link #writeUnreadRows}).
    */
   private void recordUnreadRows(final TypeElement carrier, final VariableElement field) {
     if (!(field.asType() instanceof DeclaredType declared) || declared.getTypeArguments().size() != 2) return;
@@ -2701,10 +2701,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Writes the provider registering a merge's bridge for its field's class, whose mapper calls the
-   * bridge's {@code forward} on the bag and keeps the runtime merge's {@code backward} and {@code
-   * patch}, which refuse. The provider of a field other than a private one names the field, as
-   * every field provider does, so a starter registers the field as a bean.
+   * Writes the provider registering a merge's bridge for its field's class, whose mapper's {@code
+   * map} calls the bridge's {@code forward} on the bag. The provider of a field other than a
+   * private one names the field, as every field provider does, so a starter registers the field as
+   * a bean.
    */
   private void emitMergeProvider(
     final VariableElement field,
@@ -2718,7 +2718,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var qualifiedProvider = pkg.isEmpty() ? providerName : pkg + "." + providerName;
     final var t = target.getQualifiedName().toString();
     final var bag = "io.github.eschizoid.telescope.Sources";
-    final var mapper = "io.github.eschizoid.telescope.conversion.TwoWayMapper";
+    final var mapper = "io.github.eschizoid.telescope.conversion.Mapper";
     try {
       final var file = processingEnv.getFiler().createSourceFile(qualifiedProvider, carrier);
       try (final var out = new PrintWriter(file.openWriter())) {
@@ -2782,12 +2782,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         out.println("  @Override");
         out.println("  @SuppressWarnings(\"unchecked\")");
         out.println(
-          "  public " + mapper + "<?, ?> mapper(final " + mapper + "<?, ?> built, final " + GRANT + " grant) {"
+          "  public " + mapper + "<?, ?> forwardMapper(final " + mapper + "<?, ?> built, final " + GRANT + " grant) {"
         );
         out.println("    return new FieldMapper((" + mapper + "<" + bag + ", " + t + ">) built, grant);");
         out.println("  }");
         out.println();
-        out.println("  /** The mapper the @Bridge field holds: forward is one call into " + bridgeName + ". */");
+        out.println("  /** The mapper the @Bridge field holds: map is one call into " + bridgeName + ". */");
         out.println("  static final class FieldMapper extends " + mapper + "<" + bag + ", " + t + "> {");
         out.println();
         out.println("    FieldMapper(final " + mapper + "<" + bag + ", " + t + "> built, final " + GRANT + " grant) {");
@@ -2795,7 +2795,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         out.println("    }");
         out.println();
         out.println("    @Override");
-        out.println("    public " + t + " forward(final " + bag + " sources) {");
+        out.println("    public " + t + " map(final " + bag + " sources) {");
         out.println("      return " + bridgeName + ".forward(sources);");
         out.println("    }");
         out.println("  }");
@@ -11427,7 +11427,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           : cfg.edits()
             ? FieldRows.EDIT_MAPPER_FQN
             : cfg.lenient()
-              ? "io.github.eschizoid.telescope.conversion.ForwardMapper"
+              ? "io.github.eschizoid.telescope.conversion.Mapper"
               : "io.github.eschizoid.telescope.conversion.TwoWayMapper";
       pendingWrites.add(
         new PendingWrite(
@@ -11782,7 +11782,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var base = cfg.lenient()
-      ? "io.github.eschizoid.telescope.conversion.ForwardMapper"
+      ? "io.github.eschizoid.telescope.conversion.Mapper"
       : "io.github.eschizoid.telescope.conversion.TwoWayMapper";
     out.println("  @Override");
     out.println("  @SuppressWarnings({ \"unchecked\", \"rawtypes\" })");
@@ -11809,7 +11809,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     out.println("    }");
     out.println();
     out.println("    @Override");
-    out.println("    public " + t + " forward(final " + s + " source) {");
+    out.println("    public " + t + (cfg.lenient() ? " map" : " forward") + "(final " + s + " source) {");
     out.println("      return " + fn + ".forward(source);");
     out.println("    }");
     if (!cfg.lenient()) {

@@ -56,7 +56,7 @@ class MappingToOneWayTest {
       );
 
       final var entity = new Entity(Instant.parse("2026-01-01T00:00:00Z"), "x");
-      assertEquals(new Dto("2026-01-01T00:00:00Z", "x"), projector.forward(entity));
+      assertEquals(new Dto("2026-01-01T00:00:00Z", "x"), projector.map(entity));
     }
   }
 }

@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Drives {@link FromMapProcessor} through the shared {@link ProcessorHarness}. Asserts on the shape
  * of the generated reflection-free {@code <X>FromMap} converter: a {@code fromMap(Map)} static
- * method that rebuilds the target directly and a {@code FROM_MAP} ForwardMapper constant.
+ * method that rebuilds the target directly and a {@code FROM_MAP} Mapper constant.
  */
 class FromMapProcessorTest {
 
@@ -29,7 +29,7 @@ class FromMapProcessorTest {
   class RecordTarget {
 
     @Test
-    @DisplayName("generates <X>FromMap with a fromMap(Map) method and a FROM_MAP ForwardMapper constant")
+    @DisplayName("generates <X>FromMap with a fromMap(Map) method and a FROM_MAP Mapper constant")
     void generatesConverterClass() {
       final var compilation = compile(
         source(
@@ -56,7 +56,7 @@ class FromMapProcessorTest {
       );
       assertTrue(
         generated.contains(
-          "public static final io.github.eschizoid.telescope.conversion.ForwardMapper<java.util.Map<java.lang.String," +
+          "public static final io.github.eschizoid.telescope.conversion.Mapper<java.util.Map<java.lang.String," +
             " java.lang.Object>, demo.User> FROM_MAP"
         ),
         generated

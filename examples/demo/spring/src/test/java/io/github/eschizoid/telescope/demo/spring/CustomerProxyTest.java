@@ -62,7 +62,7 @@ class CustomerProxyTest {
         final var customer = orders.findByNumber("SO-1002").orElseThrow().getCustomer();
         assertThat(Hibernate.isInitialized(customer)).isFalse();
         statistics.clear();
-        final var read = CustomerCards.CARD.forward(customer);
+        final var read = CustomerCards.CARD.map(customer);
         assertThat(statistics.getEntityFetchCount()).as("one load of the customer's row").isEqualTo(1L);
         return read;
       });

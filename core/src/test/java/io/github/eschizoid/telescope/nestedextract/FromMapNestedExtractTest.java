@@ -14,8 +14,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A nested {@code Telescope.fromMap(...)} composes as the converter of an {@code extract(...)} row
- * via the {@code extract(key, accessor, ForwardMapper)} overload — so a nested {@code Map<String,
- * Object>} fills a nested POJO declaratively, without dropping into a manual static method + cast.
+ * via the {@code extract(key, accessor, Mapper)} overload — so a nested {@code Map<String, Object>}
+ * fills a nested POJO declaratively, without dropping into a manual static method + cast.
  */
 class FromMapNestedExtractTest {
 
@@ -40,7 +40,7 @@ class FromMapNestedExtractTest {
     input.put("caseId", "c-1");
     input.put("pageDetails", Map.of("pageSize", 50, "exclusiveStartKey", "k-9"));
 
-    final var result = mapper.forward(input);
+    final var result = mapper.map(input);
 
     assertEquals("c-1", result.caseId());
     assertEquals(50, result.pageDetails().pageSize());
@@ -60,7 +60,7 @@ class FromMapNestedExtractTest {
       )
     );
 
-    final var result = mapper.forward(Map.of("caseId", "c-2"));
+    final var result = mapper.map(Map.of("caseId", "c-2"));
 
     assertEquals("c-2", result.caseId());
     assertNull(result.pageDetails(), "absent nested map key → null nested component");
@@ -80,7 +80,7 @@ class FromMapNestedExtractTest {
 
     final var source = new HashMap<String, Object>();
     source.put("pageDetails", "not-a-map"); // wrong shape for a nested fromMap row
-    final var ex = assertThrows(IllegalArgumentException.class, () -> mapper.forward(source));
+    final var ex = assertThrows(IllegalArgumentException.class, () -> mapper.map(source));
     assertTrue(ex.getMessage().contains("pageDetails"), "error must name the offending key");
   }
 }

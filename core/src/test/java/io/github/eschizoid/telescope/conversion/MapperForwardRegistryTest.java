@@ -18,7 +18,7 @@ class MapperForwardRegistryTest {
   @DisplayName("zero-row mapperForward routes through the registry-discovered bridge, applying the rename")
   void routesThroughRegisteredCarrierBridge() {
     final var mapper = Telescope.mapperForward(RegistryFixtures.BridgeSrc.class, RegistryFixtures.BridgeTgt.class);
-    final var out = mapper.forward(new RegistryFixtures.BridgeSrc("hello"));
+    final var out = mapper.map(new RegistryFixtures.BridgeSrc("hello"));
     // alpha -> beta rename only happens through the bridge; lenient same-name would leave beta
     // null.
     assertEquals("hello", out.beta());

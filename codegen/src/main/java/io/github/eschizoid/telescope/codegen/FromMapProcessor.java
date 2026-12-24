@@ -35,8 +35,8 @@ import javax.tools.StandardLocation;
  * {@code static X fromMap(Map<String, Object>)} that rebuilds the target (record canonical
  * constructor, or a bean's builder, all-args constructor or no-arg-ctor + setters, in the order the
  * runtime writer tries them) with the map values coerced inline, plus a {@code FROM_MAP} {@code
- * ForwardMapper} constant. No {@code SerializedLambda}, no reflection — the generated code is
- * GraalVM native-image clean.
+ * Mapper} constant. No {@code SerializedLambda}, no reflection — the generated code is GraalVM
+ * native-image clean.
  */
 @SupportedAnnotationTypes("io.github.eschizoid.telescope.annotations.FromMap")
 public final class FromMapProcessor extends AbstractTelescopeProcessor {
@@ -45,7 +45,7 @@ public final class FromMapProcessor extends AbstractTelescopeProcessor {
 
   private static final String MAP_TYPE = "java.util.Map<java.lang.String, java.lang.Object>";
 
-  private static final String FORWARD_MAPPER = "io.github.eschizoid.telescope.conversion.ForwardMapper";
+  private static final String FORWARD_MAPPER = "io.github.eschizoid.telescope.conversion.Mapper";
 
   private static final String FROM_MAP_PROVIDER = "io.github.eschizoid.telescope.conversion.FromMapProvider";
 

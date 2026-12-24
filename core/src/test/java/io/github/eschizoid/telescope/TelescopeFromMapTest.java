@@ -72,7 +72,7 @@ class TelescopeFromMapTest {
       source.put("caseId", "case-99");
       source.put("priority", "3");
 
-      final var result = mapper.forward(source);
+      final var result = mapper.map(source);
 
       // Pins three contracts at once: (1) the map key flows from the extract row, NOT the
       // field name; (2) the converter transforms the raw Object value to the typed component
@@ -96,7 +96,7 @@ class TelescopeFromMapTest {
 
       final var source = Map.<String, Object>of("type", "URGENT", "id", "case-7", "prio", 99);
 
-      final var result = mapper.forward(source);
+      final var result = mapper.map(source);
 
       assertEquals("URGENT", result.getBookingType());
       assertEquals("case-7", result.getCaseId());
@@ -127,7 +127,7 @@ class TelescopeFromMapTest {
 
       final var sourceMissingPriority = Map.<String, Object>of("bookingType", "X", "caseId", "y");
 
-      final var result = mapper.forward(sourceMissingPriority);
+      final var result = mapper.map(sourceMissingPriority);
 
       assertEquals(new CaseListRequest("X", "y", 0), result);
       assertEquals(0, calls.get(), "the converter is not called for a key the map does not carry");
@@ -149,7 +149,7 @@ class TelescopeFromMapTest {
 
       final var source = Map.<String, Object>of("bookingType", "FAST_TRACK");
 
-      final var result = mapper.forward(source);
+      final var result = mapper.map(source);
 
       assertEquals("FAST_TRACK", result.bookingType());
       assertNull(result.caseId(), "an unmatched reference component is null, as it is in generated code");
@@ -177,7 +177,7 @@ class TelescopeFromMapTest {
       sourceWithExtras.put("traceId", "abc-123");
       sourceWithExtras.put("requestTimestamp", System.currentTimeMillis());
 
-      final var result = mapper.forward(sourceWithExtras);
+      final var result = mapper.map(sourceWithExtras);
 
       assertEquals(new CaseListRequest("STANDARD", "case-5", 2), result);
     }
@@ -215,19 +215,19 @@ class TelescopeFromMapTest {
     }
 
     @Test
-    @DisplayName("forward(null) returns null — matches TwoWayMapper.forward / ForwardMapper.forward contracts")
+    @DisplayName("forward(null) returns null — matches TwoWayMapper.forward / Mapper.forward contracts")
     void nullSourceMapReturnsNull() {
       final var mapper = Telescope.fromMap(
         CaseListRequest.class,
         extract("bookingType", CaseListRequest::bookingType, Object::toString)
       );
 
-      assertNull(mapper.forward(null));
+      assertNull(mapper.map(null));
     }
   }
 
   @Nested
-  @DisplayName("ForwardMapper integration — sourceClass / targetClass / forward type")
+  @DisplayName("Mapper integration — sourceClass / targetClass / forward type")
   class ForwardMapperWiring {
 
     @Test
@@ -255,8 +255,8 @@ class TelescopeFromMapTest {
         extract("priority", CaseListRequest::priority, v -> Integer.parseInt(v.toString()))
       );
 
-      final var first = mapper.forward(Map.of("bookingType", "A", "caseId", "1", "priority", "1"));
-      final var second = mapper.forward(Map.of("bookingType", "B", "caseId", "2", "priority", "2"));
+      final var first = mapper.map(Map.of("bookingType", "A", "caseId", "1", "priority", "1"));
+      final var second = mapper.map(Map.of("bookingType", "B", "caseId", "2", "priority", "2"));
 
       assertNotNull(first);
       assertNotNull(second);
@@ -300,7 +300,7 @@ class TelescopeFromMapTest {
     // setter invoker skips a null into a primitive, so a bean's char keeps its default whatever
     // this table returns — which is why there is no bean half to this assertion.
     final var record = Telescope.fromMap(HasChar.class, extract("name", HasChar::name, Object::toString));
-    assertEquals('\u0000', record.forward(Map.of("name", "Ada")).grade());
+    assertEquals('\u0000', record.map(Map.of("name", "Ada")).grade());
   }
 
   @Test
@@ -314,7 +314,7 @@ class TelescopeFromMapTest {
       extract("grade", BeanHasChar::getGrade, v -> v.toString().charAt(0))
     );
 
-    final var filled = mapper.forward(Map.of());
+    final var filled = mapper.map(Map.of());
     assertNull(filled.getName());
     assertEquals('\u0000', filled.getGrade());
   }
@@ -333,8 +333,8 @@ class TelescopeFromMapTest {
       extract("priority", Named::priority, v -> Integer.parseInt(v.toString()))
     );
 
-    assertEquals(new Named(null, 0), mapper.forward(Map.of()));
-    assertEquals(new Named("AIR", 3), mapper.forward(Map.of("bookingType", "AIR", "priority", "3")));
+    assertEquals(new Named(null, 0), mapper.map(Map.of()));
+    assertEquals(new Named("AIR", 3), mapper.map(Map.of("bookingType", "AIR", "priority", "3")));
   }
 
   @Test
@@ -345,7 +345,7 @@ class TelescopeFromMapTest {
     final var withNull = new HashMap<String, Object>();
     withNull.put("bookingType", null);
 
-    assertNull(mapper.forward(withNull).bookingType());
+    assertNull(mapper.map(withNull).bookingType());
   }
 
   public record Concrete(ArrayList<String> tags, String name) {}
@@ -363,8 +363,8 @@ class TelescopeFromMapTest {
       extract("tags", Concrete::tags, v -> new ArrayList<>(List.of(v.toString()))),
       extract("name", Concrete::name, Object::toString)
     );
-    assertNull(named.forward(Map.of("name", "a")).tags());
-    assertEquals(List.of("x"), named.forward(Map.of("name", "a", "tags", "x")).tags());
+    assertNull(named.map(Map.of("name", "a")).tags());
+    assertEquals(List.of("x"), named.map(Map.of("name", "a", "tags", "x")).tags());
   }
 
   @Test
@@ -391,10 +391,10 @@ class TelescopeFromMapTest {
       extract("codes", Holder::codes, v -> v.toString().split(","))
     );
 
-    final var filled = mapper.forward(Map.of("name", "a", "plain", "Austin", "codes", "x,y"));
+    final var filled = mapper.map(Map.of("name", "a", "plain", "Austin", "codes", "x,y"));
     assertEquals(new Plain("Austin"), filled.plain());
     assertArrayEquals(new String[] { "x", "y" }, filled.codes());
-    final var empty = mapper.forward(Map.of());
+    final var empty = mapper.map(Map.of());
     assertNull(empty.plain(), "an absent key leaves a reference at null");
     assertNull(empty.codes());
   }

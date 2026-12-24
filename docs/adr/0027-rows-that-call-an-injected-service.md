@@ -393,3 +393,8 @@ handler stays one call.
   know at compile time which container the application runs, which it decides today only for `@TelescopeMapper` beans,
   and it would repeat what the provider already records. The starters register the bean from the provider instead, the
   same way on both containers.
+
+## Note, 2026-12-24
+
+`services()` on a one-way mapper, an edit mapper and an updater is now `needs()`, the list of the classes `with` takes.
+The one-way mapper is `Mapper` and the two-way one `TwoWayMapper`; see the note of that date in ADR-0028.

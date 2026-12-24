@@ -75,7 +75,7 @@ class FromMapBinderDetectionTest {
     final var value = holder.getMethod("value");
     assertEquals(new Bound("Austin"), value.invoke(generated));
 
-    final var runtime = Telescope.fromMap(holder).forward(Map.of());
+    final var runtime = Telescope.fromMap(holder).map(Map.of());
     assertNull(value.invoke(runtime), "accepted, and left at its default for an absent key");
   }
 

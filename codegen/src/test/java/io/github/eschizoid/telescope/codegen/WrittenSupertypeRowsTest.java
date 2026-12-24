@@ -68,7 +68,7 @@ class WrittenSupertypeRowsTest {
           record GsPathSquadDto(String leadName) {}
           public final class GsPathMappers {
             @Bridge
-            static final ForwardMapper<GsPathSquad, GsPathSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsPathSquad, GsPathSquadDto> M = Telescope.mapperForward(
               GsPathSquad.class, GsPathSquadDto.class,
               to(path(GsPathSquad::lead, GsPathBase::getName), GsPathSquadDto::leadName));
             static GsPathSquad sample() {
@@ -105,7 +105,7 @@ class WrittenSupertypeRowsTest {
           record GsConvOrderDto(String name) {}
           public final class GsConvMappers {
             @Bridge
-            static final ForwardMapper<GsConvOrder, GsConvOrderDto> M = Telescope.mapperForward(
+            static final Mapper<GsConvOrder, GsConvOrderDto> M = Telescope.mapperForward(
               GsConvOrder.class, GsConvOrderDto.class,
               toOneWay(GsConvOrder::name, GsConvOrderDto::name, GsConvCase::upper));
             static GsConvOrder sample() { return new GsConvOrder("ada"); }
@@ -148,7 +148,7 @@ class WrittenSupertypeRowsTest {
           record GsMemberOrderDto(String name) {}
           public final class GsMemberMappers extends GsMemberHolder {
             @Bridge
-            static final ForwardMapper<GsMemberOrder, GsMemberOrderDto> M = Telescope.mapperForward(
+            static final Mapper<GsMemberOrder, GsMemberOrderDto> M = Telescope.mapperForward(
               GsMemberOrder.class, GsMemberOrderDto.class,
               toOneWay(GsMemberOrder::name, GsMemberOrderDto::name, GsMemberTexts::upper));
             static GsMemberOrder sample() { return new GsMemberOrder("ada"); }
@@ -176,7 +176,7 @@ class WrittenSupertypeRowsTest {
           record GsLitLeadDto(String name) {}
           public final class GsLitMappers {
             @Bridge
-            static final ForwardMapper<GsLitLead, GsLitLeadDto> M = Telescope.mapperForward(
+            static final Mapper<GsLitLead, GsLitLeadDto> M = Telescope.mapperForward(
               GsLitLead.class, GsLitLeadDto.class);
             static GsLitLead sample() {
               final GsLitLead lead = new GsLitLead();
@@ -206,7 +206,7 @@ class WrittenSupertypeRowsTest {
           record GsNestSquadDto(GsNestLeadDto lead) {}
           public final class GsNestMappers {
             @Bridge
-            static final ForwardMapper<GsNestSquad, GsNestSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsNestSquad, GsNestSquadDto> M = Telescope.mapperForward(
               GsNestSquad.class, GsNestSquadDto.class);
             static GsNestSquad sample() {
               final GsNestLead lead = new GsNestLead();
@@ -242,7 +242,7 @@ class WrittenSupertypeRowsTest {
           record GsElemSquadDto(List<GsElemLeadDto> leads) {}
           public final class GsElemMappers {
             @Bridge
-            static final ForwardMapper<GsElemSquad, GsElemSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsElemSquad, GsElemSquadDto> M = Telescope.mapperForward(
               GsElemSquad.class, GsElemSquadDto.class);
             static GsElemSquad sample() {
               final GsElemLead lead = new GsElemLead();
@@ -277,7 +277,7 @@ class WrittenSupertypeRowsTest {
           record GsOutSquadDto(GsOutLeadOut lead) {}
           public final class GsOutMappers {
             @Bridge
-            static final ForwardMapper<GsOutSquad, GsOutSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsOutSquad, GsOutSquadDto> M = Telescope.mapperForward(
               GsOutSquad.class, GsOutSquadDto.class);
             static GsOutSquad sample() { return new GsOutSquad(new GsOutLead("Ada")); }
           }
@@ -308,7 +308,7 @@ class WrittenSupertypeRowsTest {
           record GsNbLeadDto(String name) {}
           public final class GsNbLeadMappers {
             @Bridge
-            static final ForwardMapper<GsNbLead, GsNbLeadDto> M = Telescope.mapperForward(
+            static final Mapper<GsNbLead, GsNbLeadDto> M = Telescope.mapperForward(
               GsNbLead.class, GsNbLeadDto.class,
               toOneWay(GsNbLead::getName, GsNbLeadDto::name, String::toUpperCase));
           }
@@ -322,7 +322,7 @@ class WrittenSupertypeRowsTest {
           record GsNbTeamDto(GsNbLeadDto lead) {}
           public final class GsNbTeamMappers {
             @Bridge
-            static final ForwardMapper<GsNbTeam, GsNbTeamDto> M = Telescope.mapperForward(
+            static final Mapper<GsNbTeam, GsNbTeamDto> M = Telescope.mapperForward(
               GsNbTeam.class, GsNbTeamDto.class);
             static GsNbTeam sample() {
               final GsNbLead lead = new GsNbLead();
@@ -351,7 +351,7 @@ class WrittenSupertypeRowsTest {
           record GsTypoOrderDto(String name) {}
           final class GsTypoMappers extends GsTypoHolderTypo {
             @Bridge
-            static final ForwardMapper<GsTypoOrder, GsTypoOrderDto> M = Telescope.mapperForward(
+            static final Mapper<GsTypoOrder, GsTypoOrderDto> M = Telescope.mapperForward(
               GsTypoOrder.class, GsTypoOrderDto.class,
               toOneWay(GsTypoOrder::name, GsTypoOrderDto::name, String::toUpperCase));
           }
@@ -374,7 +374,7 @@ class WrittenSupertypeRowsTest {
           record GsMissSquadDto(String leadName) {}
           final class GsMissMappers {
             @Bridge
-            static final ForwardMapper<GsMissSquad, GsMissSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsMissSquad, GsMissSquadDto> M = Telescope.mapperForward(
               GsMissSquad.class, GsMissSquadDto.class,
               to(path(GsMissSquad::lead, GsMissBase::getName), GsMissSquadDto::leadName));
           }
@@ -398,7 +398,7 @@ class WrittenSupertypeRowsTest {
           record GsCpLeadDto(String name) {}
           public final class GsCpMappers {
             @Bridge
-            static final ForwardMapper<gscp.Lead, GsCpLeadDto> M = Telescope.mapperForward(
+            static final Mapper<gscp.Lead, GsCpLeadDto> M = Telescope.mapperForward(
               gscp.Lead.class, GsCpLeadDto.class);
           }
           """
@@ -418,7 +418,7 @@ class WrittenSupertypeRowsTest {
           record GsCpNestSquadDto(GsCpNestLeadDto lead) {}
           public final class GsCpNestMappers {
             @Bridge
-            static final ForwardMapper<GsCpNestSquad, GsCpNestSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsCpNestSquad, GsCpNestSquadDto> M = Telescope.mapperForward(
               GsCpNestSquad.class, GsCpNestSquadDto.class);
           }
           """
@@ -447,7 +447,7 @@ class WrittenSupertypeRowsTest {
           record GsLastLeadDto(String name) {}
           public final class GsLastMappers {
             @Bridge
-            static final ForwardMapper<GsLastLead, GsLastLeadDto> M = Telescope.mapperForward(
+            static final Mapper<GsLastLead, GsLastLeadDto> M = Telescope.mapperForward(
               GsLastLead.class, GsLastLeadDto.class);
           }
           """
@@ -539,7 +539,7 @@ class WrittenSupertypeRowsTest {
           }
           public final class GsRndPlainMappers {
             @Bridge
-            static final ForwardMapper<GsRndPlain, GsRndPlainDto> PLAIN = Telescope.mapperForward(
+            static final Mapper<GsRndPlain, GsRndPlainDto> PLAIN = Telescope.mapperForward(
               GsRndPlain.class, GsRndPlainDto.class);
           }
           """
@@ -553,7 +553,7 @@ class WrittenSupertypeRowsTest {
           record GsRndSquadDto(String leadName) {}
           public final class GsRndMappers {
             @Bridge
-            static final ForwardMapper<GsRndSquad, GsRndSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsRndSquad, GsRndSquadDto> M = Telescope.mapperForward(
               GsRndSquad.class, GsRndSquadDto.class,
               to(path(GsRndSquad::lead, GsRndBase::getName), GsRndSquadDto::leadName));
             static GsRndSquad sample() {
@@ -600,10 +600,10 @@ class WrittenSupertypeRowsTest {
           record GsSibSquadDto(String leadName) {}
           public final class GsSibMappers {
             @Bridge
-            static final ForwardMapper<GsSibPlain, GsSibPlainDto> PLAIN = Telescope.mapperForward(
+            static final Mapper<GsSibPlain, GsSibPlainDto> PLAIN = Telescope.mapperForward(
               GsSibPlain.class, GsSibPlainDto.class);
             @Bridge
-            static final ForwardMapper<GsSibSquad, GsSibSquadDto> M = Telescope.mapperForward(
+            static final Mapper<GsSibSquad, GsSibSquadDto> M = Telescope.mapperForward(
               GsSibSquad.class, GsSibSquadDto.class,
               to(path(GsSibSquad::lead, GsSibBase::getName), GsSibSquadDto::leadName));
             static GsSibSquad sample() {

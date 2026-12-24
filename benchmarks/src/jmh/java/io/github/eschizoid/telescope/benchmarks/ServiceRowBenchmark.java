@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.service;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -42,9 +42,9 @@ public class ServiceRowBenchmark {
 
   private SrvPerson person;
   private SrvNamer namer;
-  private ForwardMapper<SrvPerson, SrvServedCard> servedGenerated;
-  private ForwardMapper<SrvPerson, SrvCard> staticRuntime;
-  private ForwardMapper<SrvPerson, SrvServedCard> servedRuntime;
+  private Mapper<SrvPerson, SrvServedCard> servedGenerated;
+  private Mapper<SrvPerson, SrvCard> staticRuntime;
+  private Mapper<SrvPerson, SrvServedCard> servedRuntime;
 
   @Setup
   public void setup() {
@@ -57,7 +57,7 @@ public class ServiceRowBenchmark {
       SrvServedCard.class,
       compute(SrvServedCard::full, service(SrvNamer::full))
     ).with(namer);
-    for (final var mapper : new ForwardMapper<?, ?>[] { SrvMappers.STATIC, servedGenerated }) {
+    for (final var mapper : new Mapper<?, ?>[] { SrvMappers.STATIC, servedGenerated }) {
       if (
         mapper.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME) !=
         OpticNode.Runs.GENERATED
@@ -74,7 +74,7 @@ public class ServiceRowBenchmark {
 
   @Benchmark
   public SrvPlain plain_generated() {
-    return SrvMappers.PLAIN.forward(person);
+    return SrvMappers.PLAIN.map(person);
   }
 
   @Benchmark
@@ -84,21 +84,21 @@ public class ServiceRowBenchmark {
 
   @Benchmark
   public SrvCard static_generated() {
-    return SrvMappers.STATIC.forward(person);
+    return SrvMappers.STATIC.map(person);
   }
 
   @Benchmark
   public SrvServedCard served_generated() {
-    return servedGenerated.forward(person);
+    return servedGenerated.map(person);
   }
 
   @Benchmark
   public SrvCard static_runtime() {
-    return staticRuntime.forward(person);
+    return staticRuntime.map(person);
   }
 
   @Benchmark
   public SrvServedCard served_runtime() {
-    return servedRuntime.forward(person);
+    return servedRuntime.map(person);
   }
 }

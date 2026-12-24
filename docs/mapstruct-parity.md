@@ -73,7 +73,7 @@ TwoWayMapper<UserEntity, UserDto> mapper = Telescope.mapper(UserEntity.class, Us
 UserDto dto = mapper.forward(entity);
 
 // MapStruct-style lenient one-way (unmatched target fields take JLS defaults):
-ForwardMapper<UserEntity, UserDto> projector = Telescope.mapperForward(UserEntity.class, UserDto.class);
+Mapper<UserEntity, UserDto> projector = Telescope.mapperForward(UserEntity.class, UserDto.class);
 ```
 
 Matching is exact name + type (ADR-0002 explicitly rejects fuzzy heuristics — same posture as MapStruct). One semantic
@@ -242,14 +242,14 @@ target built from several sources
 import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
 import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 
-TwoWayMapper<Sources, Profile> mapper = Telescope.merge(
+Mapper<Sources, Profile> mapper = Telescope.merge(
   Profile.class,
   auto(Customer.class), // backfill same-name fields from Customer
   from(Audit::createdBy, Profile::createdBy), // source slot inferred from the accessor's class
   from(Audit::createdAt, Profile::createdAt)
 );
 
-Profile p = mapper.forward(Sources.of(customer, audit)); // any arity, no per-arity overloads
+Profile p = mapper.map(Sources.of(customer, audit)); // any arity, no per-arity overloads
 ```
 
 The use case is covered by Telescope.merge + a Sources bag, including per-source auto() same-name backfill and arbitrary
@@ -423,7 +423,7 @@ calls directly; a null date gives null without calling it:
 ```java
 DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+Mapper<Order, Receipt> RECEIPT = map(Order.class)
   .to(Receipt.class)
   .set(Receipt::placedAt)
   .from(Order::getPlacedAt, DAY::format);
@@ -541,7 +541,7 @@ that pair's own `@Bridge` field.
 **In a chain:** a default is `orElse`, last on a `from` or `using` line, and a fixed value is `to`:
 
 ```java
-ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+Mapper<Order, Receipt> RECEIPT = map(Order.class)
   .to(Receipt.class)
   .set(Receipt::customerName)
   .from(Order::getCustomer, Customer::getName)
@@ -927,7 +927,7 @@ Telescope.mapper(Customer.class, CustomerDto.class,
 // Codegen: @Named analog — several conversion methods on one helper class, picked per row:
 public record UserEntity(String id, Instant expiresAt, Instant createdAt) {
   @Bridge
-  static final ForwardMapper<UserEntity, UserDto> DTO = Telescope.mapperForward(
+  static final Mapper<UserEntity, UserDto> DTO = Telescope.mapperForward(
     UserEntity.class,
     UserDto.class,
     toOneWay(UserEntity::expiresAt, UserDto::expiresAt, DateHelpers::expiry),
@@ -1248,7 +1248,7 @@ final TwoWayMapper<Order, PartnerShippingLabel> m = Telescope.mapper(
 ); // declare a field intentionally NOT mapped (@Mapping ignore analog)
 
 // IGNORE analog — lenient forward-only factory: unmatched targets get JLS defaults, unmatched sources are skipped
-final ForwardMapper<Order, OrderDto> f = Telescope.mapperForward(Order.class, OrderDto.class);
+final Mapper<Order, OrderDto> f = Telescope.mapperForward(Order.class, OrderDto.class);
 
 // Compile-time policy knob (javac): -Atelescope.verify=error|warn|off   (default: error)
 // Per-site exemption: @UncheckedMapping("reason") on the enclosing field/method/class
@@ -1435,7 +1435,7 @@ static `builder()`, whether it is the property's type or a component of a record
 
 ```java
 // static String promo(Order o) { return o.getPromoCode() == null || o.getPromoCode().isBlank() ? null : o.getPromoCode(); }
-ForwardMapper<Order, OrderDto> DTO = map(Order.class)
+Mapper<Order, OrderDto> DTO = map(Order.class)
   .to(OrderDto.class)
   .set(OrderDto::promoCode)
   .from(Promos::promo)
@@ -1605,10 +1605,10 @@ Telescope.mapper(UserEntity.class, UserDto.class);   // runtime
 to(UserEntity::status, UserDto::state)
 
 // Renamed constants — a chain, the counterpart of @ValueMapping, typed and compiled into one switch:
-ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
     .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
 
-ForwardMapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class)
+Mapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class)
     .set(OrderView::status).from(Order::getStatus, STATUS);
 ```
 

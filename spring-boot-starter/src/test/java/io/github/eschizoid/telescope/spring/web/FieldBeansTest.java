@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.eschizoid.telescope.codegen.BridgeProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.spring.TelescopeBridgeFields;
 import java.io.ByteArrayOutputStream;
@@ -76,7 +76,7 @@ class FieldBeansTest {
 
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.EditMapper;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
     public final class Shop {
@@ -90,7 +90,7 @@ class FieldBeansTest {
       );
 
       @Bridge
-      public static final ForwardMapper<Line, LineView> VIEW = mapperForward(
+      public static final Mapper<Line, LineView> VIEW = mapperForward(
         Line.class,
         LineView.class,
         compute(LineView::label, service(Labels::label))
@@ -152,7 +152,7 @@ class FieldBeansTest {
       package fx;
 
       import io.github.eschizoid.telescope.conversion.EditMapper;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.web.bind.annotation.GetMapping;
       import org.springframework.web.bind.annotation.PathVariable;
       import org.springframework.web.bind.annotation.RestController;
@@ -160,16 +160,16 @@ class FieldBeansTest {
       @RestController
       public class LineApi {
         private final EditMapper<LineChanges, Line> lines;
-        private final ForwardMapper<Line, LineView> view;
+        private final Mapper<Line, LineView> view;
 
-        public LineApi(final EditMapper<LineChanges, Line> lines, final ForwardMapper<Line, LineView> view) {
+        public LineApi(final EditMapper<LineChanges, Line> lines, final Mapper<Line, LineView> view) {
           this.lines = lines;
           this.view = view;
         }
 
         @GetMapping("/lines/{sku}")
         public LineView line(@PathVariable("sku") final String sku) {
-          return view.forward(lines.forward(new LineChanges(sku)));
+          return view.map(lines.forward(new LineChanges(sku)));
         }
       }
       """
@@ -222,11 +222,11 @@ class FieldBeansTest {
       package pd;
       import static io.github.eschizoid.telescope.Telescope.mapperForward;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       final class Ms {
         private Ms() {}
         @Bridge
-        static final ForwardMapper<D, DDto> PLAIN = mapperForward(D.class, DDto.class);
+        static final Mapper<D, DDto> PLAIN = mapperForward(D.class, DDto.class);
       }
       """
     ),
@@ -238,11 +238,11 @@ class FieldBeansTest {
       package pa;
       import static io.github.eschizoid.telescope.Telescope.mapperForward;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Mappers {
         private Mappers() {}
         @Bridge
-        public static final ForwardMapper<Item, ItemDto> DTO = mapperForward(Item.class, ItemDto.class);
+        public static final Mapper<Item, ItemDto> DTO = mapperForward(Item.class, ItemDto.class);
       }
       """
     ),
@@ -254,11 +254,11 @@ class FieldBeansTest {
       package pb;
       import static io.github.eschizoid.telescope.Telescope.mapperForward;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Mappers {
         private Mappers() {}
         @Bridge
-        public static final ForwardMapper<Item, ItemDto> DTO = mapperForward(Item.class, ItemDto.class);
+        public static final Mapper<Item, ItemDto> DTO = mapperForward(Item.class, ItemDto.class);
       }
       """
     ),
@@ -266,9 +266,9 @@ class FieldBeansTest {
       "fx.NoteUser",
       """
       package fx;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public class NoteUser {
-        public NoteUser(final ForwardMapper<Note, NoteDto> notes) {}
+        public NoteUser(final Mapper<Note, NoteDto> notes) {}
       }
       """
     ),
@@ -283,11 +283,11 @@ class FieldBeansTest {
       """
       package rc.shop;
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import rc.Receipt;
       import rc.Sale;
       public interface ShopMappers {
-        ForwardMapper<Sale, Receipt> RECEIPT = map(Sale.class).to(Receipt.class).set(Receipt::note).from(Sale::shopNote);
+        Mapper<Sale, Receipt> RECEIPT = map(Sale.class).to(Receipt.class).set(Receipt::note).from(Sale::shopNote);
       }
       """
     ),
@@ -295,14 +295,14 @@ class FieldBeansTest {
       "rc.Clerks",
       """
       package rc;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.beans.factory.annotation.Qualifier;
       public class Clerks {
-        public final ForwardMapper<Sale, Receipt> shop;
-        public final ForwardMapper<Sale, Receipt> warehouse;
+        public final Mapper<Sale, Receipt> shop;
+        public final Mapper<Sale, Receipt> warehouse;
         public Clerks(
-          @Qualifier("ShopMappers.RECEIPT") final ForwardMapper<Sale, Receipt> shop,
-          @Qualifier("WarehouseMappers.RECEIPT") final ForwardMapper<Sale, Receipt> warehouse
+          @Qualifier("ShopMappers.RECEIPT") final Mapper<Sale, Receipt> shop,
+          @Qualifier("WarehouseMappers.RECEIPT") final Mapper<Sale, Receipt> warehouse
         ) {
           this.shop = shop;
           this.warehouse = warehouse;
@@ -314,9 +314,9 @@ class FieldBeansTest {
       "rc.Clerk",
       """
       package rc;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public class Clerk {
-        public Clerk(final ForwardMapper<Sale, Receipt> receipts) {}
+        public Clerk(final Mapper<Sale, Receipt> receipts) {}
       }
       """
     ),
@@ -330,10 +330,11 @@ class FieldBeansTest {
       import io.github.eschizoid.telescope.Telescope;
       import io.github.eschizoid.telescope.annotations.Bridge;
       import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Slips {
         private Slips() {}
         @Bridge
-        public static final TwoWayMapper<Sources, Slip> SLIP = Telescope.merge(Slip.class, auto(Note.class), auto(Tag.class));
+        public static final Mapper<Sources, Slip> SLIP = Telescope.merge(Slip.class, auto(Note.class), auto(Tag.class));
       }
       """
     ),
@@ -347,18 +348,18 @@ class FieldBeansTest {
       import static io.github.eschizoid.telescope.Telescope.mapperForward;
       import static io.github.eschizoid.telescope.mapping.Mapping.constant;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import io.github.eschizoid.telescope.conversion.TwoWayMapper;
       public final class Notes {
         private Notes() {}
         @Bridge
-        public static final ForwardMapper<Note, NoteDto> NOTE = mapperForward(
+        public static final Mapper<Note, NoteDto> NOTE = mapperForward(
           Note.class, NoteDto.class, constant(NoteDto::label, "service(none)"));
         @Bridge
         public static final TwoWayMapper<Memo, MemoDto> MEMO = mapper(Memo.class, MemoDto.class);
         @Bridge
-        private static final ForwardMapper<Tip, TipDto> TIP = mapperForward(Tip.class, TipDto.class);
-        public static TipDto tip(final Tip tip) { return TIP.forward(tip); }
+        private static final Mapper<Tip, TipDto> TIP = mapperForward(Tip.class, TipDto.class);
+        public static TipDto tip(final Tip tip) { return TIP.map(tip); }
       }
       """
     )
@@ -379,11 +380,11 @@ class FieldBeansTest {
       """
       package rc.warehouse;
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import rc.Receipt;
       import rc.Sale;
       public interface WarehouseMappers {
-        ForwardMapper<Sale, Receipt> RECEIPT = map(Sale.class).to(Receipt.class).set(Receipt::note).from(Sale::binNote);
+        Mapper<Sale, Receipt> RECEIPT = map(Sale.class).to(Receipt.class).set(Receipt::note).from(Sale::binNote);
       }
       """
     )
@@ -477,7 +478,7 @@ class FieldBeansTest {
       final var line = edits.forward(type("LineChanges").getConstructors()[0].newInstance("abc"));
       assertEquals(30, type("Line").getMethod("getPrice").invoke(line));
       assertNotNull(context.getBean("Shop.LINE"));
-      assertNotNull(context.getBean("Shop.VIEW", ForwardMapper.class));
+      assertNotNull(context.getBean("Shop.VIEW", Mapper.class));
       final var tags = context.getBean("Shop.TAG", TwoWayMapper.class);
       assertEquals(
         "TagDto[name=untagged]",
@@ -538,7 +539,7 @@ class FieldBeansTest {
       assertTrue(factory.getBeanDefinition("Notes.NOTE").isLazyInit());
       assertFalse(factory.containsSingleton("Notes.NOTE"));
       assertFalse(factory.getBeanDefinition("Shop.LINE").isLazyInit());
-      final var type = ResolvableType.forClassWithGenerics(ForwardMapper.class, type("Note"), type("NoteDto"));
+      final var type = ResolvableType.forClassWithGenerics(Mapper.class, type("Note"), type("NoteDto"));
       assertSame(field("Notes", "NOTE"), context.getBeanProvider(type).getObject());
       assertTrue(factory.containsSingleton("Notes.NOTE"));
       assertTrue(factory.getBeanDefinition("Notes.MEMO").isLazyInit());
@@ -546,18 +547,18 @@ class FieldBeansTest {
     });
   }
 
-  /** Every {@code ForwardMapper} bean, taken the way the starter guide's publisher takes them. */
+  /** Every {@code Mapper} bean, taken the way the starter guide's publisher takes them. */
   public static final class AllForward {
 
-    final List<ForwardMapper<?, ?>> all;
+    final List<Mapper<?, ?>> all;
 
-    public AllForward(final List<ForwardMapper<?, ?>> all) {
+    public AllForward(final List<Mapper<?, ?>> all) {
       this.all = all;
     }
   }
 
   @Test
-  @DisplayName("a List<ForwardMapper<?, ?>> injection point receives the field beans of that type")
+  @DisplayName("a List<Mapper<?, ?>> injection point receives the field beans of that type")
   void fieldBeansJoinAListOfTheirType() {
     runner("catalog:Catalog", "labels:Labels")
       .withBean(AllForward.class)
@@ -575,7 +576,7 @@ class FieldBeansTest {
     runner("catalog:Catalog", "labels:Labels").run(context -> {
       assertTrue(context.getStartupFailure() == null, () -> String.valueOf(context.getStartupFailure()));
       assertFalse(context.containsBean("Notes.TIP"));
-      final var type = ResolvableType.forClassWithGenerics(ForwardMapper.class, type("Tip"), type("TipDto"));
+      final var type = ResolvableType.forClassWithGenerics(Mapper.class, type("Tip"), type("TipDto"));
       assertEquals(0, context.getBeanNamesForType(type).length);
     });
   }
@@ -586,7 +587,7 @@ class FieldBeansTest {
       " fails naming both, and the field's name picks the field's"
   )
   void applicationBeanOfTheSameTypeStandsBeside() {
-    final var type = ResolvableType.forClassWithGenerics(ForwardMapper.class, type("Note"), type("NoteDto"));
+    final var type = ResolvableType.forClassWithGenerics(Mapper.class, type("Note"), type("NoteDto"));
     runner("catalog:Catalog", "labels:Labels")
       .withInitializer(context -> own(context, "ownNote", type, field("Notes", "NOTE")))
       .run(context -> {
@@ -763,7 +764,7 @@ class FieldBeansTest {
   @SuppressWarnings("unchecked")
   private static Object forward(final Object holder, final String name, final Object source)
     throws ReflectiveOperationException {
-    return ((ForwardMapper<Object, Object>) holder.getClass().getField(name).get(holder)).forward(source);
+    return ((Mapper<Object, Object>) holder.getClass().getField(name).get(holder)).map(source);
   }
 
   /**

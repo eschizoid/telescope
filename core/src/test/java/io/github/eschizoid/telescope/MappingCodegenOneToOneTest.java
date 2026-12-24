@@ -53,7 +53,7 @@ class MappingCodegenOneToOneTest {
         to(Slim::value, Telescope.of(Person.class).field(Person::address).field(Address::city))
       );
 
-      final var out = mapper.forward(new Slim("Brooklyn"));
+      final var out = mapper.map(new Slim("Brooklyn"));
       assertNotNull(out.address(), "intermediate Address allocated by the engine");
       assertEquals("Brooklyn", out.address().city());
     }
@@ -67,7 +67,7 @@ class MappingCodegenOneToOneTest {
         to(Slim::value, PersonTelescope.of().address().city())
       );
 
-      final var out = mapper.forward(new Slim("Brooklyn"));
+      final var out = mapper.map(new Slim("Brooklyn"));
       assertNotNull(out.address(), "intermediate Address allocated by the engine via codegen navigator");
       assertEquals("Brooklyn", out.address().city());
     }
@@ -219,7 +219,7 @@ class MappingCodegenOneToOneTest {
         constant(PersonTelescope.of().address().zip(), "11201")
       );
 
-      final var out = mapper.forward(new FlatSrc("ignored", "Brooklyn"));
+      final var out = mapper.map(new FlatSrc("ignored", "Brooklyn"));
       assertEquals("computed-name", out.name()); // compute via codegen navigator
       assertEquals(0, out.age()); // primitive default, no source counterpart
       assertNotNull(out.address(), "intermediate Address allocated");

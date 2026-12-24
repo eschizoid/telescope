@@ -47,7 +47,7 @@ class ReferenceFieldBeanTest {
   @Test
   @DisplayName("the injected edit mapper is bound to the EntityManager and moves an item with one UPDATE")
   void theInjectedMapperMakesTheReference() {
-    assertThat(items.services()).containsExactly(EntityManager.class);
+    assertThat(items.needs()).containsExactly(EntityManager.class);
     assertThat(items.explain().toString()).contains("Item.shelf: reference to Shelf by id, EntityManager bound");
     final var ids = QuarkusTransaction.requiringNew().call(() -> {
       final var top = new Shelf("top");

@@ -33,7 +33,7 @@ the field's own type, and declares the type the client receives:
 @PATCH
 @Path("/{number}")
 public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
-  return dto.forward(desk.change(number, changes));
+  return dto.map(desk.change(number, changes));
 }
 ```
 
@@ -46,7 +46,7 @@ the `PlaceOrder` the desk takes, and answers the created order as an `OrderV2Dto
 public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request) {
   final var order = desk.place(placeV2.forward(request));
   return RestResponse.ResponseBuilder.<OrderV2Dto>created(URI.create("/v2/orders/" + order.getNumber()))
-    .entity(v2.forward(order))
+    .entity(v2.map(order))
     .build();
 }
 ```
@@ -54,7 +54,7 @@ public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request) {
 The partner import converts through `RequestMappers.IMPORT`, whose line mapper cleans each SKU, as on Spring. The
 extension registers every `@Bridge` field as a CDI bean of its own type, and
 [`OrderResource`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderResource.java) injects
-`ForwardMapper<ImportedOrder, PlaceOrder>` with `@Inject`.
+`Mapper<ImportedOrder, PlaceOrder>` with `@Inject`.
 
 The partner's JSON text is read by telescope-jackson's `JsonBinder`, as on Spring.
 

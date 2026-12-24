@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.spring.web.it.transactions;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.concurrent.CompletableFuture;
@@ -27,13 +27,13 @@ public class OrderController {
   private final EntityManager entities;
   private final TransactionTemplate transactions;
   private final EditMapper<OrderChanges, Order> edits;
-  private final ForwardMapper<Order, OrderDto> dto;
+  private final Mapper<Order, OrderDto> dto;
 
   public OrderController(
     final EntityManagerFactory factory,
     final TransactionTemplate transactions,
     final EditMapper<OrderChanges, Order> edits,
-    final ForwardMapper<Order, OrderDto> dto
+    final Mapper<Order, OrderDto> dto
   ) {
     this.entities = SharedEntityManagerCreator.createSharedEntityManager(factory);
     this.transactions = transactions;
@@ -45,13 +45,13 @@ public class OrderController {
   @Transactional(readOnly = true)
   @GetMapping("/{number}")
   public OrderDto get(@PathVariable final String number) {
-    return dto.forward(find(number));
+    return dto.map(find(number));
   }
 
   /** Maps after the transaction that read the order has ended. */
   @GetMapping("/{number}/after")
   public OrderDto getAfter(@PathVariable final String number) {
-    return dto.forward(transactions.execute(status -> find(number)));
+    return dto.map(transactions.execute(status -> find(number)));
   }
 
   /**
@@ -62,26 +62,26 @@ public class OrderController {
   public OrderDto change(@PathVariable final String number, @RequestBody final OrderChanges changes) {
     final var order = edits.patchInto(find(number), changes);
     entities.flush();
-    return dto.forward(order);
+    return dto.map(order);
   }
 
   /** Writes the change and maps it before the transaction's own flush. */
   @Transactional
   @PatchMapping("/{number}/unflushed")
   public OrderDto changeUnflushed(@PathVariable final String number, @RequestBody final OrderChanges changes) {
-    return dto.forward(edits.patchInto(find(number), changes));
+    return dto.map(edits.patchInto(find(number), changes));
   }
 
   /** Maps in the stage that reads the order, inside its transaction. */
   @GetMapping("/{number}/async")
   public CompletableFuture<OrderDto> getAsync(@PathVariable final String number) {
-    return CompletableFuture.supplyAsync(() -> transactions.execute(status -> dto.forward(find(number))));
+    return CompletableFuture.supplyAsync(() -> transactions.execute(status -> dto.map(find(number))));
   }
 
   /** Maps in a later stage, after the transaction that read the order has ended. */
   @GetMapping("/{number}/async/after")
   public CompletableFuture<OrderDto> getAsyncAfter(@PathVariable final String number) {
-    return CompletableFuture.supplyAsync(() -> transactions.execute(status -> find(number))).thenApply(dto::forward);
+    return CompletableFuture.supplyAsync(() -> transactions.execute(status -> find(number))).thenApply(dto::map);
   }
 
   private Order find(final String number) {

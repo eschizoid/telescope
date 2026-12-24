@@ -112,7 +112,7 @@ class InheritedAccessorRowTest {
       RowNamedSub.class,
       toOneWay(RowRenamed::label, RowNamedSub::getName, (final String s) -> s + "!")
     );
-    final var forward = mapper.forward(new RowRenamed("ann", "k1", "t"));
+    final var forward = mapper.map(new RowRenamed("ann", "k1", "t"));
     assertSame(RowNamedSub.class, forward.getClass());
     assertEquals("ann!", forward.getName());
   }
@@ -142,7 +142,7 @@ class InheritedAccessorRowTest {
       RowRenamed.class,
       toOneWay(RowNamedSub::getName, RowRenamed::label, (final String s) -> s + "!")
     );
-    assertEquals("ann!", mapper.forward(sub("ann", "k1", "t")).label());
+    assertEquals("ann!", mapper.map(sub("ann", "k1", "t")).label());
   }
 
   @Test
@@ -172,7 +172,7 @@ class InheritedAccessorRowTest {
       to(RowNamedSub::getName, Telescope.of(RowRenamed.class).field(RowRenamed::label)),
       to(RowNamedSub::getCode, Telescope.of(RowRenamed.class).field(RowRenamed::key))
     );
-    assertEquals(new RowRenamed("ann", "k1", "t"), mapper.forward(sub("ann", "k1", "t")));
+    assertEquals(new RowRenamed("ann", "k1", "t"), mapper.map(sub("ann", "k1", "t")));
   }
 
   @Test
@@ -184,7 +184,7 @@ class InheritedAccessorRowTest {
       to(Telescope.of(RowRenamed.class).field(RowRenamed::label), RowNamedSub::getName),
       to(Telescope.of(RowRenamed.class).field(RowRenamed::key), RowNamedSub::getCode)
     );
-    final var forward = mapper.forward(new RowRenamed("ann", "k1", "t"));
+    final var forward = mapper.map(new RowRenamed("ann", "k1", "t"));
     assertEquals("ann", forward.getName());
     assertEquals("k1", forward.getCode());
     assertEquals("t", forward.getTag());
@@ -208,7 +208,7 @@ class InheritedAccessorRowTest {
     );
     assertEquals(
       new RowFlat("ann", "k1", "u"),
-      mapper.forward(Sources.of(sub("ann", "k1", "t"), new RowRenamed("x", "y", "u")))
+      mapper.map(Sources.of(sub("ann", "k1", "t"), new RowRenamed("x", "y", "u")))
     );
   }
 }

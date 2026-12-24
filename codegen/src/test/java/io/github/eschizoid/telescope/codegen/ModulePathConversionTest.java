@@ -67,7 +67,7 @@ class ModulePathConversionTest {
             Outer.class,
             extract("name", Outer::name, Object::toString),
             extract("city", Outer::inner, v -> new Inner(v.toString()))
-          ).forward(Map.of("name", "ed", "city", "Kyiv"))
+          ).map(Map.of("name", "ed", "city", "Kyiv"))
         );
         attempt(out, "record to builder bean mapper forward", () -> {
           final var card = Telescope.mapper(Outer.class, Card.class).forward(outer);
@@ -86,7 +86,7 @@ class ModulePathConversionTest {
             .update(new Wrapper(new Hidden("x"), "w"), String::toUpperCase)
         );
         attempt(out, "merge", () ->
-          Telescope.merge(Outer.class, from(Person::getName, Outer::name), from(Holder::inner, Outer::inner)).forward(
+          Telescope.merge(Outer.class, from(Person::getName, Outer::name), from(Holder::inner, Outer::inner)).map(
             Sources.of(person("fa"), new Holder(new Inner("Rome")))
           )
         );

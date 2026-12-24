@@ -8,7 +8,7 @@ import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.benchmarks.MergeBenchmark.Audit;
 import io.github.eschizoid.telescope.benchmarks.MergeBenchmark.Customer;
 import io.github.eschizoid.telescope.benchmarks.MergeBenchmark.Profile;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /** The {@code @Bridge} merge {@link MergeBenchmark} runs through its generated bridge. */
 public final class MergeBridges {
@@ -16,7 +16,7 @@ public final class MergeBridges {
   private MergeBridges() {}
 
   @Bridge
-  public static final TwoWayMapper<Sources, Profile> PROFILE = Telescope.merge(
+  public static final Mapper<Sources, Profile> PROFILE = Telescope.merge(
     Profile.class,
     auto(Customer.class),
     auto(Audit.class)

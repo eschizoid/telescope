@@ -4,9 +4,8 @@ import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 
 /**
  * One entry in an optic's introspection trail — the world-agnostic description of a single thing a
- * {@code Telescope}, {@code TwoWayMapper}, or {@code ForwardMapper} does, surfaced by {@code
- * explain()} (structure only) and {@code trace(input)} (structure plus the value that flowed
- * through it).
+ * {@code Telescope}, {@code TwoWayMapper}, or {@code Mapper} does, surfaced by {@code explain()}
+ * (structure only) and {@code trace(input)} (structure plus the value that flowed through it).
  *
  * <p>The family splits at the top into the two shapes an optic can take, so the navigation/mapping
  * distinction is a type invariant rather than a comment:

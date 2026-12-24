@@ -460,14 +460,14 @@ final class MhComposedBuildParityTest {
         Src.class,
         CtorBean.class,
         to(Src::str, CtorBean::getI, s -> (Integer) null, i -> "")
-      ).forward(src)
+      ).map(src)
     );
     diffForward("Src→BuiltBean (null into int)", () ->
       Telescope.mapperForward(
         Src.class,
         BuiltBean.class,
         to(Src::str, BuiltBean::getI, s -> (Integer) null, i -> "")
-      ).forward(src)
+      ).map(src)
     );
     assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
   }
@@ -479,10 +479,10 @@ final class MhComposedBuildParityTest {
     src.setI(3);
     src.setStr("ab");
     diffForward("ThrowingSrc→ComputedBuilt", () ->
-      Telescope.mapperForward(ThrowingSrc.class, ComputedBuilt.class).forward(src)
+      Telescope.mapperForward(ThrowingSrc.class, ComputedBuilt.class).map(src)
     );
     System.clearProperty(MhIso.DISABLE_PROPERTY);
-    assertEquals("AB", Telescope.mapperForward(ThrowingSrc.class, ComputedBuilt.class).forward(src).getUpper());
+    assertEquals("AB", Telescope.mapperForward(ThrowingSrc.class, ComputedBuilt.class).map(src).getUpper());
     assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
   }
 

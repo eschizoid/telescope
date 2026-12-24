@@ -39,10 +39,10 @@ class ChainFieldBeansTest {
 
       import static io.github.eschizoid.telescope.Telescope.map;
 
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
 
       public interface ShopMappers {
-        ForwardMapper<Line, Priced> PRICED = map(Line.class).to(Priced.class).set(Priced::price).using(Catalog::price);
+        Mapper<Line, Priced> PRICED = map(Line.class).to(Priced.class).set(Priced::price).using(Catalog::price);
       }
       """
     )

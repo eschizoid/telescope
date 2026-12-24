@@ -86,7 +86,7 @@ class TelescopeMappingTest {
         to(Src::label, Telescope.of(Tgt.class).field(Tgt::recipient).field(Recipient::greetingName))
       );
 
-      final var out = mapper.forward(new Src("VAL", new Recipient("ignored1", "ignored2")));
+      final var out = mapper.map(new Src("VAL", new Recipient("ignored1", "ignored2")));
       assertEquals("VAL", out.label());
       assertEquals("VAL", out.recipient().fullName());
       assertEquals("VAL", out.recipient().greetingName());

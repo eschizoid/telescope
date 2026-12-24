@@ -102,7 +102,7 @@ class ReadSourceFieldPairingTest {
   @DisplayName("a forward-only mapper leaves the target field a rename leaves unwritten")
   void aForwardOnlyMapperLeavesTheTargetUnwritten() {
     final var mapper = Telescope.mapperForward(Src.class, Tgt.class, to(Src::n, Tgt::label));
-    assertEquals(new Tgt("v", null), mapper.forward(new Src("v")));
+    assertEquals(new Tgt("v", null), mapper.map(new Src("v")));
   }
 
   @Test
@@ -126,7 +126,7 @@ class ReadSourceFieldPairingTest {
       OuterDto.class,
       to(Num::n, NumDto::label, ReadSourceFieldPairingTest::show, ReadSourceFieldPairingTest::read)
     );
-    assertEquals(new OuterDto("i", new NumDto("#7", null)), mapper.forward(new Outer("i", new Num(7))));
+    assertEquals(new OuterDto("i", new NumDto("#7", null)), mapper.map(new Outer("i", new Num(7))));
   }
 
   @Test
@@ -151,7 +151,7 @@ class ReadSourceFieldPairingTest {
     assertEquals(PairingMessages.sameNameSourceRead("Kept", "KeptDto", "field", "field", "n"), refused.getMessage());
     assertEquals(
       new KeptOuterDto("o", new KeptDto("i", null)),
-      Telescope.mapperForward(KeptOuter.class, KeptOuterDto.class, drop(Kept::n, KeptDto.class)).forward(
+      Telescope.mapperForward(KeptOuter.class, KeptOuterDto.class, drop(Kept::n, KeptDto.class)).map(
         new KeptOuter("o", new Kept("i", "v"))
       )
     );
@@ -165,7 +165,7 @@ class ReadSourceFieldPairingTest {
       Tgt.class,
       to(Telescope.of(Src.class).field(Src::n), Tgt::label)
     );
-    assertEquals(new Tgt("v", null), mapper.forward(new Src("v")));
+    assertEquals(new Tgt("v", null), mapper.map(new Src("v")));
   }
 
   @Test
@@ -207,7 +207,7 @@ class ReadSourceFieldPairingTest {
       WrapDto.class,
       to(Telescope.of(Wrap.class).field(Wrap::n).field(Inner::v), WrapDto::label)
     );
-    assertEquals(new WrapDto("x", new Inner("x")), mapper.forward(new Wrap(new Inner("x"))));
+    assertEquals(new WrapDto("x", new Inner("x")), mapper.map(new Wrap(new Inner("x"))));
   }
 
   @Test
@@ -222,7 +222,7 @@ class ReadSourceFieldPairingTest {
     assertTrue(refused.getMessage().contains("target field 'n' is not paired"), refused.getMessage());
     assertEquals(
       new Kept("i", null),
-      Telescope.mapperForward(Kept.class, Kept.class, drop(Kept::n)).forward(new Kept("i", "v"))
+      Telescope.mapperForward(Kept.class, Kept.class, drop(Kept::n)).map(new Kept("i", "v"))
     );
   }
 

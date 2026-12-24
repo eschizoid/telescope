@@ -56,7 +56,7 @@ class FromMapRequiredParityTest {
       required("id", RequiredRow::id, Object::toString),
       extract("note", RequiredRow::note, Object::toString)
     );
-    assertAgreement(RequiredRowFromMap::fromMap, runtime::forward, Function.identity(), "component");
+    assertAgreement(RequiredRowFromMap::fromMap, runtime::map, Function.identity(), "component");
   }
 
   @Test
@@ -70,7 +70,7 @@ class FromMapRequiredParityTest {
     );
     assertAgreement(
       RequiredBeanFromMap::fromMap,
-      runtime::forward,
+      runtime::map,
       b -> List.of(Objects.toString(b.getId()), b.getCount(), Objects.toString(b.getNote())),
       "property"
     );
@@ -80,7 +80,7 @@ class FromMapRequiredParityTest {
   @DisplayName("a record with no rows: its own @FromMap(required = ...) is refused the same way on both paths")
   void recordWithNoRowsHonoursItsDeclaredRequiredKeys() {
     final var runtime = Telescope.fromMap(RequiredRow.class);
-    assertAgreement(RequiredRowFromMap::fromMap, runtime::forward, Function.identity(), "component");
+    assertAgreement(RequiredRowFromMap::fromMap, runtime::map, Function.identity(), "component");
     assertEquals(
       List.of(
         new Extracted("id", "id", "String", WhenAbsent.REFUSES),
@@ -97,7 +97,7 @@ class FromMapRequiredParityTest {
     final var runtime = Telescope.fromMap(RequiredRow.class, extract("note", RequiredRow::note, v -> "row:" + v));
     assertAgreement(
       RequiredRowFromMap::fromMap,
-      runtime::forward,
+      runtime::map,
       r -> List.of(Objects.toString(r.id()), r.count()),
       "component"
     );
@@ -107,7 +107,7 @@ class FromMapRequiredParityTest {
   @DisplayName("a row reading a required component's own key keeps the requirement the annotation declares")
   void aRowReadingTheSameKeyKeepsTheDeclaredRequirement() {
     final var runtime = Telescope.fromMap(RequiredRow.class, extract("id", RequiredRow::id, Object::toString));
-    final var refusal = assertThrows(IllegalArgumentException.class, () -> runtime.forward(Map.of("count", 3)));
+    final var refusal = assertThrows(IllegalArgumentException.class, () -> runtime.map(Map.of("count", 3)));
     assertEquals(
       "Telescope.fromMap: the map carries no value for required key \"id\" (component 'id') of RequiredRow",
       refusal.getMessage()
@@ -122,7 +122,7 @@ class FromMapRequiredParityTest {
       extract("identifier", RequiredRow::id, Object::toString),
       extract("total", RequiredRow::count, FromMapRequiredParityTest::asInt)
     );
-    assertEquals(new RequiredRow(null, 0, null), runtime.forward(Map.of()));
+    assertEquals(new RequiredRow(null, 0, null), runtime.map(Map.of()));
   }
 
   @Test
@@ -130,7 +130,7 @@ class FromMapRequiredParityTest {
   void beanWithNoRowsHonoursItsDeclaredRequiredKeys() {
     assertAgreement(
       RequiredBeanFromMap::fromMap,
-      Telescope.fromMap(RequiredBean.class)::forward,
+      Telescope.fromMap(RequiredBean.class)::map,
       b -> List.of(Objects.toString(b.getId()), b.getCount(), Objects.toString(b.getNote())),
       "property"
     );

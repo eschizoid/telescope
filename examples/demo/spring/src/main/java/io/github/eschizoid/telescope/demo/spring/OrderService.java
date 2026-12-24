@@ -41,9 +41,7 @@ public class OrderService {
   public Page<OrderRow> dashboard(final OrderStatus status, final Pageable pageable, final boolean withTags) {
     final var page = repository.findByStatus(status, pageable);
     if (withTags && page.hasContent()) repository.loadTags(page.getContent());
-    return page.map(order ->
-      withTags ? OrderMappers.ROW.forward(order) : OrderMappers.ROW.forward(order).withoutTags()
-    );
+    return page.map(order -> withTags ? OrderMappers.ROW.map(order) : OrderMappers.ROW.map(order).withoutTags());
   }
 
   @Transactional(readOnly = true)

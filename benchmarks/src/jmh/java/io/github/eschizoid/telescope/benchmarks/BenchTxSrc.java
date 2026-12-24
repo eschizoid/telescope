@@ -4,13 +4,13 @@ import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /** A bean whose one value a forward-only conversion typed as that value fills on the target. */
 public class BenchTxSrc {
 
   @Bridge
-  public static final ForwardMapper<BenchTxSrc, BenchTxTgt> TGT = mapperForward(
+  public static final Mapper<BenchTxSrc, BenchTxTgt> TGT = mapperForward(
     BenchTxSrc.class,
     BenchTxTgt.class,
     toOneWay(BenchTxSrc::getValue, BenchTxTgt::getValue, BenchTxFn.INSTANCE::forward)

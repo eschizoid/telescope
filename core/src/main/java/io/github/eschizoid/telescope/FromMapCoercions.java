@@ -227,7 +227,7 @@ final class FromMapCoercions {
   private static Function<Object, Object> nested(final Class<?> type) {
     final var binder = providerFor(type).binder();
     final var name = type.getSimpleName();
-    return raw -> MapValueConversions.nested(raw, null, name, binder::forward);
+    return raw -> MapValueConversions.nested(raw, null, name, binder::map);
   }
 
   /** A {@code List} of converted elements, from any collection. */

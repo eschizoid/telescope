@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Marks a record or JavaBeans-style POJO for reflection-free {@code Map<String, Object>} ingestion.
  * The {@code telescope-codegen} processor emits a sibling {@code <X>FromMap} class with a {@code
  * public static X fromMap(Map<String, Object>)} method and a {@code public static final
- * ForwardMapper<Map<String, Object>, X> FROM_MAP} constant — a direct canonical-constructor (or
+ * Mapper<Map<String, Object>, X> FROM_MAP} constant — a direct canonical-constructor (or
  * builder/setter) rebuild with the map values coerced inline.
  *
  * <p>This is the generated-code sibling of the runtime {@link
@@ -57,7 +57,7 @@ import java.lang.annotation.Target;
  * // Generated alongside:
  * //   public final class UserFromMap {
  * //     public static User fromMap(Map<String, Object> map) { ... }
- * //     public static final ForwardMapper<Map<String, Object>, User> FROM_MAP = ...;
+ * //     public static final Mapper<Map<String, Object>, User> FROM_MAP = ...;
  * //   }
  *
  * User u = UserFromMap.fromMap(graphqlInput);   // no reflection

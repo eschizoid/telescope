@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.tests.transactions;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Uni;
@@ -34,21 +34,21 @@ public class Orders {
   EditMapper<OrderChanges, Order> edits;
 
   @Inject
-  ForwardMapper<Order, OrderDto> dto;
+  Mapper<Order, OrderDto> dto;
 
   /** Maps inside the transaction, which loads the lazy customer and lines. */
   @GET
   @Path("{number}")
   @Transactional
   public OrderDto order(@PathParam("number") final String number) {
-    return dto.forward(find(number));
+    return dto.map(find(number));
   }
 
   /** Maps after the transaction that read the order has ended. */
   @GET
   @Path("{number}/after")
   public OrderDto after(@PathParam("number") final String number) {
-    return dto.forward(QuarkusTransaction.requiringNew().call(() -> find(number)));
+    return dto.map(QuarkusTransaction.requiringNew().call(() -> find(number)));
   }
 
   /**
@@ -60,7 +60,7 @@ public class Orders {
   public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
     final var order = edits.patchInto(find(number), changes);
     entityManager.flush();
-    return dto.forward(order);
+    return dto.map(order);
   }
 
   /** Writes the change and maps it before the transaction's own flush. */
@@ -68,7 +68,7 @@ public class Orders {
   @Path("{number}/unflushed")
   @Transactional
   public OrderDto changeUnflushed(@PathParam("number") final String number, final OrderChanges changes) {
-    return dto.forward(edits.patchInto(find(number), changes));
+    return dto.map(edits.patchInto(find(number), changes));
   }
 
   /**
@@ -81,7 +81,7 @@ public class Orders {
   @Transactional
   @CompletesAfterReturn
   public Uni<OrderDto> uni(@PathParam("number") final String number) {
-    return Uni.createFrom().completionStage(AfterReturn.later(find(number))).map(dto::forward);
+    return Uni.createFrom().completionStage(AfterReturn.later(find(number))).map(dto::map);
   }
 
   /** Maps a value that arrives after the method returned on a thread that holds no transaction. */
@@ -91,7 +91,7 @@ public class Orders {
   @Transactional
   @CompletesAfterReturn
   public CompletionStage<OrderDto> later(@PathParam("number") final String number) {
-    return AfterReturn.later(find(number)).thenApply(dto::forward);
+    return AfterReturn.later(find(number)).thenApply(dto::map);
   }
 
   private Order find(final String number) {

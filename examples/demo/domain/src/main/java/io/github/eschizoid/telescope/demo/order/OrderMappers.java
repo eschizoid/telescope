@@ -20,8 +20,7 @@ import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
@@ -64,7 +63,7 @@ public final class OrderMappers {
    * case.
    */
   @Bridge
-  public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(
+  public static final Mapper<Order, OrderDto> DTO = mapperForward(
     Order.class,
     OrderDto.class,
     to(path(Order::getCustomer, Customer::getName), OrderDto::customerName),
@@ -75,7 +74,7 @@ public final class OrderMappers {
 
   /** A line as the public API shows it, without what the shop paid for the item. */
   @Bridge
-  public static final ForwardMapper<OrderLine, OrderLineDto> LINE = mapperForward(
+  public static final Mapper<OrderLine, OrderLineDto> LINE = mapperForward(
     OrderLine.class,
     OrderLineDto.class,
     drop(OrderLine::getCostPrice)
@@ -83,11 +82,11 @@ public final class OrderMappers {
 
   /** A card payment without the provider's token. */
   @Bridge
-  public static final ForwardMapper<Card, CardDto> CARD = mapperForward(Card.class, CardDto.class, drop(Card::token));
+  public static final Mapper<Card, CardDto> CARD = mapperForward(Card.class, CardDto.class, drop(Card::token));
 
   /** A bank transfer shown by the last four characters of the account. */
   @Bridge
-  public static final ForwardMapper<BankTransfer, BankTransferDto> BANK = mapperForward(
+  public static final Mapper<BankTransfer, BankTransferDto> BANK = mapperForward(
     BankTransfer.class,
     BankTransferDto.class,
     toOneWay(BankTransfer::iban, BankTransferDto::accountEnding, Masks::lastFour)
@@ -95,7 +94,7 @@ public final class OrderMappers {
 
   /** One row of the order list. */
   @Bridge
-  public static final ForwardMapper<Order, OrderSummary> SUMMARY = mapperForward(
+  public static final Mapper<Order, OrderSummary> SUMMARY = mapperForward(
     Order.class,
     OrderSummary.class,
     to(path(Order::getCustomer, Customer::getName), OrderSummary::customerName),
@@ -109,7 +108,7 @@ public final class OrderMappers {
    * load each order's tags.
    */
   @Bridge
-  public static final ForwardMapper<Order, OrderRow> ROW = mapperForward(
+  public static final Mapper<Order, OrderRow> ROW = mapperForward(
     Order.class,
     OrderRow.class,
     to(path(Order::getCustomer, Customer::getName), OrderRow::customerName)
@@ -120,7 +119,7 @@ public final class OrderMappers {
    * name and the tags from a list to a set without one.
    */
   @Bridge
-  public static final ForwardMapper<Order, OrderV2Dto> V2 = mapperForward(
+  public static final Mapper<Order, OrderV2Dto> V2 = mapperForward(
     Order.class,
     OrderV2Dto.class,
     to(path(Order::getCustomer, Customer::getName), OrderV2Dto::buyer),
@@ -132,7 +131,7 @@ public final class OrderMappers {
 
   /** A line as version 2 shows it. The quantity widens from {@code int} to {@code long} by name. */
   @Bridge
-  public static final ForwardMapper<OrderLine, OrderLineV2Dto> V2_LINE = mapperForward(
+  public static final Mapper<OrderLine, OrderLineV2Dto> V2_LINE = mapperForward(
     OrderLine.class,
     OrderLineV2Dto.class,
     to(OrderLine::getSku, OrderLineV2Dto::product),
@@ -203,7 +202,7 @@ public final class OrderMappers {
    * Fields of the seller and the totals map by name; the rest are named.
    */
   @Bridge
-  public static final TwoWayMapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
+  public static final Mapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
     InvoiceDto.class,
     from(Order::getNumber, InvoiceDto::number),
     from(Order::getPlacedOn, InvoiceDto::issuedOn),

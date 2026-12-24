@@ -113,7 +113,7 @@ class FromMapRefusalsTest {
     @Test
     @DisplayName("primitives take their zero, references null, including enums and a type with a generated binder")
     void scalarsTakeTheirTypeDefault() {
-      final var filled = Telescope.fromMap(Scalars.class).forward(Map.of());
+      final var filled = Telescope.fromMap(Scalars.class).map(Map.of());
 
       assertEquals(
         new Scalars(
@@ -147,7 +147,7 @@ class FromMapRefusalsTest {
     @Test
     @DisplayName("every JDK type the generated binder rebuilds from its String form is left null")
     void stringBuiltTypesAreLeftNull() {
-      final var filled = Telescope.fromMap(StringBuilt.class).forward(Map.of());
+      final var filled = Telescope.fromMap(StringBuilt.class).map(Map.of());
 
       assertEquals(
         new StringBuilt(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null),
@@ -158,7 +158,7 @@ class FromMapRefusalsTest {
     @Test
     @DisplayName("List, Set, Optional and Map come back empty, with every type argument checked, the Map key included")
     void containersComeBackEmpty() {
-      final var filled = Telescope.fromMap(Containers.class).forward(Map.of());
+      final var filled = Telescope.fromMap(Containers.class).map(Map.of());
 
       assertEquals(new Containers(List.of(), Set.of(), Optional.empty(), Map.of(), Map.of()), filled);
     }
@@ -166,7 +166,7 @@ class FromMapRefusalsTest {
     @Test
     @DisplayName("a bean property of an accepted type is filled the same way a record component is")
     void beanPropertiesAreAccepted() {
-      final var filled = Telescope.fromMap(AcceptedBean.class).forward(Map.of());
+      final var filled = Telescope.fromMap(AcceptedBean.class).map(Map.of());
 
       assertEquals(0, filled.getCount());
       assertNull(filled.getName());
@@ -400,14 +400,14 @@ class FromMapRefusalsTest {
       extract("value", ArrayRec::value, v -> v.toString().split(","))
     );
 
-    assertArrayEquals(new String[] { "a", "b" }, mapper.forward(Map.of("value", "a,b")).value());
-    assertNull(mapper.forward(Map.of()).value());
+    assertArrayEquals(new String[] { "a", "b" }, mapper.map(Map.of("value", "a,b")).value());
+    assertNull(mapper.map(Map.of()).value());
 
     final var bean = Telescope.fromMap(
       ArrayBean.class,
       extract("value", ArrayBean::getValue, v -> v.toString().split(","))
     );
-    assertArrayEquals(new String[] { "x" }, bean.forward(Map.of("value", "x")).getValue());
+    assertArrayEquals(new String[] { "x" }, bean.map(Map.of("value", "x")).getValue());
   }
 
   public static class GenericBean<T> {
@@ -432,15 +432,15 @@ class FromMapRefusalsTest {
     final Class<GenericBean<String>> target = (Class<GenericBean<String>>) (Class<?>) GenericBean.class;
     final var mapper = Telescope.fromMap(target, extract("value", GenericBean<String>::getValue, Object::toString));
 
-    assertEquals("x", mapper.forward(Map.of("value", "x")).getValue());
-    assertNull(mapper.forward(Map.of()).getValue());
+    assertEquals("x", mapper.map(Map.of("value", "x")).getValue());
+    assertNull(mapper.map(Map.of()).getValue());
   }
 
   @Test
   @DisplayName("a null source map gives a null target on the record and the bean path")
   void aNullMapGivesANullTarget() {
-    assertNull(Telescope.fromMap(Scalars.class).forward(null));
-    assertNull(Telescope.fromMap(AcceptedBean.class).forward(null));
+    assertNull(Telescope.fromMap(Scalars.class).map(null));
+    assertNull(Telescope.fromMap(AcceptedBean.class).map(null));
   }
 
   @Test

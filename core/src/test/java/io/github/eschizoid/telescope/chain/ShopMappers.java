@@ -16,7 +16,7 @@ import io.github.eschizoid.telescope.chain.Shop.Receipt;
 import io.github.eschizoid.telescope.chain.Shop.Stage;
 import io.github.eschizoid.telescope.chain.Shop.StageShown;
 import io.github.eschizoid.telescope.chain.Shop.WrongReceipt;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.time.Clock;
 
 /**
@@ -26,9 +26,9 @@ import java.time.Clock;
  * the cross-path corpus.
  */
 interface ShopMappers {
-  ForwardMapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
 
-  ForwardMapper<Checkout, Order> ORDER = map(Checkout.class)
+  Mapper<Checkout, Order> ORDER = map(Checkout.class)
     .to(Order.class)
     .each(Order::getItems, ITEM)
     .set(Order::getMargin)
@@ -36,30 +36,27 @@ interface ShopMappers {
     .set(Order::getPlacedAt)
     .using(Clock::instant);
 
-  ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+  Mapper<Order, Receipt> RECEIPT = map(Order.class)
     .to(Receipt.class)
     .set(Receipt::customerName)
     .from(Order::getCustomer, Customer::name)
     .set(Receipt::total)
     .from(Order::total);
 
-  ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+  Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
 
   // Started in a method, which the processor does not read, so the misfit is refused on first use.
-  ForwardMapper<Order, WrongReceipt> WRONG = wrong();
+  Mapper<Order, WrongReceipt> WRONG = wrong();
 
-  ForwardMapper<Stage, StageShown> STAGE = map(Stage.class)
-    .to(StageShown.class)
-    .set(StageShown.CLOSED)
-    .from(Stage.LOST);
+  Mapper<Stage, StageShown> STAGE = map(Stage.class).to(StageShown.class).set(StageShown.CLOSED).from(Stage.LOST);
 
-  ForwardMapper<Parcel, ParcelShown> PARCEL = map(Parcel.class)
+  Mapper<Parcel, ParcelShown> PARCEL = map(Parcel.class)
     .to(ParcelShown.class)
     .set(ParcelShown::stage)
     .from(Parcel::stage, STAGE)
     .each(ParcelShown::history, STAGE);
 
-  private static ForwardMapper<Order, WrongReceipt> wrong() {
+  private static Mapper<Order, WrongReceipt> wrong() {
     return map(Order.class).to(WrongReceipt.class);
   }
 }

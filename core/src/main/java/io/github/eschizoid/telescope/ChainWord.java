@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.io.Serial;
@@ -30,7 +30,7 @@ sealed interface ChainWord {
   record Using(Accessor<?, ?> target, Serializable method, boolean supplier, Default orElse) implements ChainWord {}
 
   /** {@code each(target, mapper)} of a {@code map} chain. */
-  record EachOf(Accessor<?, ?> target, ForwardMapper<?, ?> mapper) implements ChainWord {}
+  record EachOf(Accessor<?, ?> target, Mapper<?, ?> mapper) implements ChainWord {}
 
   /** {@code each(target, mapper)} of an {@code apply} chain. */
   record EachEdit(Accessor<?, ?> target, Updater<?, ?> mapper) implements ChainWord {}
@@ -39,7 +39,7 @@ sealed interface ChainWord {
   record Through(
     Accessor<?, ?> target,
     Accessor<?, ?> step,
-    ForwardMapper<?, ?> mapper,
+    Mapper<?, ?> mapper,
     Default orElse
   ) implements ChainWord {}
 

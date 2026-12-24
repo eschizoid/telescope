@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.conversion.Writes;
@@ -157,7 +157,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      * Writes the property with what {@code mapper} makes of the sent property {@code step} reads;
      * null where {@code step} gives null.
      */
-    public <M> Sourced<P, E, X> from(final Accessor<P, M> step, final ForwardMapper<? super M, ? extends X> mapper) {
+    public <M> Sourced<P, E, X> from(final Accessor<P, M> step, final Mapper<? super M, ? extends X> mapper) {
       return chain.sourced(
         new ChainWord.Through(
           target,
@@ -441,10 +441,10 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
    * services, which a {@code map} chain's {@code each} converts each element through.
    */
   @SuppressWarnings("unchecked")
-  static <P, E> ForwardMapper<P, E> builder(final Updater<P, E> updater) {
+  static <P, E> Mapper<P, E> builder(final Updater<P, E> updater) {
     final var chain = (ApplyChain<P, E>) updater;
-    final var plain = ForwardMapper.create(chain::make, chain.sourceClass(), chain.targetClass());
-    return ForwardMapper.withServiceNeeds(
+    final var plain = Mapper.create(chain::make, chain.sourceClass(), chain.targetClass());
+    return Mapper.withServiceNeeds(
       plain,
       ServiceNeeds.of(chain).rebuilt(chain, bound -> builder((Updater<P, E>) bound))
     );

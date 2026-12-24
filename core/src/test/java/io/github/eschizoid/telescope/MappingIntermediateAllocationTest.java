@@ -68,7 +68,7 @@ class MappingIntermediateAllocationTest {
         to(Slim::displayCity, Telescope.of(OneHopPerson.class).field(OneHopPerson::address).field(OneHopAddress::city))
       );
 
-      final var out = mapper.forward(new Slim("Brooklyn"));
+      final var out = mapper.map(new Slim("Brooklyn"));
       assertNotNull(out.address(), "intermediate Address should be allocated, not null");
       assertEquals("Brooklyn", out.address().city());
       // Primitive default; default for non-claimed reference fields is null.
@@ -95,7 +95,7 @@ class MappingIntermediateAllocationTest {
         )
       );
 
-      final var out = mapper.forward(new Slim(40.6782));
+      final var out = mapper.map(new Slim(40.6782));
       assertNotNull(out.address(), "address should be allocated");
       assertNotNull(out.address().geocode(), "address.geocode should be allocated (recursive)");
       assertEquals(40.6782, out.address().geocode().lat());
@@ -268,7 +268,7 @@ class MappingIntermediateAllocationTest {
         )
       );
 
-      final var out = mapper.forward(new Slim("Brooklyn"));
+      final var out = mapper.map(new Slim("Brooklyn"));
       assertNotNull(out.getAddress(), "bean intermediate AddressBean should be allocated from its no-arg ctor");
       assertEquals("Brooklyn", out.getAddress().getCity());
       assertNull(out.getAddress().getZip());

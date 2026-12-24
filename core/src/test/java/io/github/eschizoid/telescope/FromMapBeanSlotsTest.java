@@ -46,7 +46,7 @@ class FromMapBeanSlotsTest {
     final var bean = Telescope.fromMap(
       ConcreteContainerBean.class,
       extract("tags", ConcreteContainerBean::getTags, v -> v)
-    ).forward(Map.<String, Object>of());
+    ).map(Map.<String, Object>of());
 
     assertNull(bean.getTags(), "a slot with no value it can hold is left null");
   }
@@ -87,12 +87,12 @@ class FromMapBeanSlotsTest {
       required("given_name", DerivedBean::getFirst, Object::toString)
     );
 
-    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.forward(Map.of()));
+    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.map(Map.of()));
     assertEquals(
       "Telescope.fromMap: the map carries no value for required key \"given_name\" (property 'first') of DerivedBean",
       refusal.getMessage()
     );
-    assertEquals("Ada", mapper.forward(Map.of("given_name", "Ada")).getFirst());
+    assertEquals("Ada", mapper.map(Map.of("given_name", "Ada")).getFirst());
   }
 
   @Test
@@ -126,7 +126,7 @@ class FromMapBeanSlotsTest {
     final var bean = Telescope.fromMap(
       DerivedBean.class,
       extract("given_name", DerivedBean::getFirst, Object::toString)
-    ).forward(Map.of("given_name", "Ada"));
+    ).map(Map.of("given_name", "Ada"));
 
     assertEquals("Ada null", bean.getFull());
   }
@@ -175,7 +175,7 @@ class FromMapBeanSlotsTest {
     assertEquals(
       "7",
       Telescope.fromMap(BuiltBean.class, extract("c", BuiltBean::getCode, Object::toString))
-        .forward(Map.of("c", 7))
+        .map(Map.of("c", 7))
         .getCode()
     );
     assertThrows(IllegalArgumentException.class, () ->

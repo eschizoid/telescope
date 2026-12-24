@@ -30,10 +30,7 @@ class SameNamedTargetTest {
     "a mapper with no steps passes over a long-form bridge to another target and converts through the short form"
   )
   void aWrongTargetLongFormBridgeFallsThroughToTheShortForm() {
-    assertEquals(
-      new ObSoloDto("BOB"),
-      Telescope.mapperForward(ObSolo.class, ObSoloDto.class).forward(new ObSolo("bob"))
-    );
+    assertEquals(new ObSoloDto("BOB"), Telescope.mapperForward(ObSolo.class, ObSoloDto.class).map(new ObSolo("bob")));
   }
 
   @Test
@@ -41,16 +38,13 @@ class SameNamedTargetTest {
   void aWrongTargetLongFormBridgeFallsThroughToACarrier() {
     assertEquals(
       new ObCarriedDto("BOB"),
-      Telescope.mapperForward(ObCarried.class, ObCarriedDto.class).forward(new ObCarried("bob"))
+      Telescope.mapperForward(ObCarried.class, ObCarriedDto.class).map(new ObCarried("bob"))
     );
   }
 
   @Test
   @DisplayName("a mapper with no steps to a target sharing a bridged target's simple name maps by name")
   void aMapperWithNoStepsToASameNamedTargetMapsByName() {
-    assertEquals(
-      new ObTwinDto("bob"),
-      Telescope.mapperForward(ObTwin.class, ObTwinDto.class).forward(new ObTwin("bob"))
-    );
+    assertEquals(new ObTwinDto("bob"), Telescope.mapperForward(ObTwin.class, ObTwinDto.class).map(new ObTwin("bob")));
   }
 }

@@ -46,7 +46,7 @@ class RowWalkTest {
   private static final MapStep NESTED = to(Inner::label, InnerDto::name);
 
   private static OuterDto forward(final MapStep row) {
-    return Telescope.mapperForward(Outer.class, OuterDto.class, NESTED, row).forward(SOURCE);
+    return Telescope.mapperForward(Outer.class, OuterDto.class, NESTED, row).map(SOURCE);
   }
 
   @Nested

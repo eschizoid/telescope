@@ -302,7 +302,7 @@ class FormattedRowTest {
         OrderDto.class,
         toFormattedOneWay(Order::shipDate, OrderDto::shipDate, "MM/yyyy")
       );
-      assertEquals("12/2026", month.forward(ORDER).shipDate());
+      assertEquals("12/2026", month.map(ORDER).shipDate());
     }
 
     @Test
@@ -339,8 +339,8 @@ class FormattedRowTest {
         PricedDto.class,
         toFormattedNumberOneWay(Priced::total, PricedDto::total, "$#,##0.00", Locale.US)
       );
-      assertEquals("$1,234.50", forward.forward(PRICED).total());
-      assertNull(forward.forward(new Priced(null)).total());
+      assertEquals("$1,234.50", forward.map(PRICED).total());
+      assertNull(forward.map(new Priced(null)).total());
     }
   }
 }

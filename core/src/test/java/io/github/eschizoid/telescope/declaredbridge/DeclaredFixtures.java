@@ -8,7 +8,7 @@ import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeGrant;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import java.util.List;
@@ -325,14 +325,14 @@ public final class DeclaredFixtures {
   }
 
   /** As {@link PointFieldMapper}, for a forward mapper. */
-  public static final class ForwardFieldMapper extends ForwardMapper<Forward, ForwardDto> {
+  public static final class ForwardFieldMapper extends Mapper<Forward, ForwardDto> {
 
-    public ForwardFieldMapper(final ForwardMapper<Forward, ForwardDto> built, final BridgeGrant grant) {
+    public ForwardFieldMapper(final Mapper<Forward, ForwardDto> built, final BridgeGrant grant) {
       super(built, grant);
     }
 
     @Override
-    public ForwardDto forward(final Forward source) {
+    public ForwardDto map(final Forward source) {
       return FORWARD_FN.forward(source);
     }
   }
@@ -363,7 +363,7 @@ public final class DeclaredFixtures {
 
     private ForwardMappers() {}
 
-    public static final ForwardMapper<Forward, ForwardDto> FORWARD = Telescope.mapperForward(
+    public static final Mapper<Forward, ForwardDto> FORWARD = Telescope.mapperForward(
       Forward.class,
       ForwardDto.class,
       to(Forward::name, ForwardDto::label)
@@ -477,8 +477,8 @@ public final class DeclaredFixtures {
 
     @Override
     @SuppressWarnings("unchecked")
-    public ForwardMapper<?, ?> forwardMapper(final ForwardMapper<?, ?> built, final BridgeGrant grant) {
-      return new ForwardFieldMapper((ForwardMapper<Forward, ForwardDto>) built, grant);
+    public Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final BridgeGrant grant) {
+      return new ForwardFieldMapper((Mapper<Forward, ForwardDto>) built, grant);
     }
   }
 }

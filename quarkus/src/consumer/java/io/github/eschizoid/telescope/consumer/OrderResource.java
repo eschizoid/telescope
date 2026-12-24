@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.consumer;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.DefaultValue;
@@ -27,30 +27,30 @@ import org.jboss.resteasy.reactive.RestResponse;
 public class OrderResource {
 
   private final OrderService service;
-  private final ForwardMapper<Order, OrderDto> dto;
+  private final Mapper<Order, OrderDto> dto;
 
   @GET
   @Path("/{number}")
   public OrderDto get(@PathParam("number") final String number) {
-    return dto.forward(service.get(number).orElseThrow(NotFoundException::new));
+    return dto.map(service.get(number).orElseThrow(NotFoundException::new));
   }
 
   @GET
   public List<OrderDto> list(@QueryParam("page") @DefaultValue("0") final int page) {
-    return service.list(page).stream().map(dto::forward).toList();
+    return service.list(page).stream().map(dto::map).toList();
   }
 
   @POST
   public RestResponse<OrderDto> create(@Valid final PlaceOrder order) {
     final var placed = service.create(order);
     return RestResponse.ResponseBuilder.<OrderDto>created(URI.create("/orders/" + placed.getNumber()))
-      .entity(dto.forward(placed))
+      .entity(dto.map(placed))
       .build();
   }
 
   @PATCH
   @Path("/{number}")
   public OrderDto change(@PathParam("number") final String number, @Valid final OrderChanges changes) {
-    return dto.forward(service.change(number, changes).orElseThrow(NotFoundException::new));
+    return dto.map(service.change(number, changes).orElseThrow(NotFoundException::new));
   }
 }

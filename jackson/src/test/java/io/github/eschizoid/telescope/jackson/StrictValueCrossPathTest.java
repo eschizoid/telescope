@@ -135,7 +135,7 @@ class StrictValueCrossPathTest {
       @SuppressWarnings("unchecked")
       final Map<String, Object> map = DATABIND.readValue(c.json(), Map.class);
       final var json = outcome(() -> TelescopeJson.fromJson(c.target()).read(c.json()));
-      final var runtime = outcome(() -> Telescope.fromMap(c.target()).forward(map));
+      final var runtime = outcome(() -> Telescope.fromMap(c.target()).map(map));
       final var generated = outcome(() -> GENERATED.get(c.target()).apply(map));
       final var owed = c.refusal() == null ? json : "refused " + c.refusal();
       if (c.refusal() == null && json.startsWith("refused")) failures.add(c.rule() + ": the JSON binder " + json);
@@ -151,7 +151,7 @@ class StrictValueCrossPathTest {
   void aLargeDoubleIsItsShortestDecimal() {
     final var owed = 1_234_567_890_123_456_800L;
     final Map<String, Object> map = Map.of("l", 1.2345678901234568E18);
-    assertEquals(owed, Telescope.fromMap(StrictScalars.class).forward(map).l());
+    assertEquals(owed, Telescope.fromMap(StrictScalars.class).map(map).l());
     assertEquals(owed, StrictScalarsFromMap.fromMap(map).l());
     assertEquals(owed, TelescopeJson.fromJson(StrictScalars.class).read("{\"l\":1234567890123456800}").l());
   }
@@ -165,7 +165,7 @@ class StrictValueCrossPathTest {
     final var json = "{\"big\":1e23,\"decimal\":1e23}";
     @SuppressWarnings("unchecked")
     final Map<String, Object> map = DATABIND.readValue(json, Map.class);
-    final var runtime = Telescope.fromMap(StrictScalars.class).forward(map);
+    final var runtime = Telescope.fromMap(StrictScalars.class).map(map);
     final var generated = StrictScalarsFromMap.fromMap(map);
     for (final var read : List.of(runtime, generated)) {
       assertEquals(0, tenTo23.compareTo(read.decimal()), () -> "BigDecimal " + read.decimal());

@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.OrderV2Dto;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
@@ -33,7 +33,7 @@ public class OrderV2Resource {
   OrderDesk desk;
 
   @Inject
-  ForwardMapper<Order, OrderV2Dto> v2;
+  Mapper<Order, OrderV2Dto> v2;
 
   @Inject
   TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2;
@@ -41,14 +41,14 @@ public class OrderV2Resource {
   @GET
   @Path("/{number}")
   public OrderV2Dto get(@PathParam("number") final String number) {
-    return v2.forward(desk.get(number));
+    return v2.map(desk.get(number));
   }
 
   @POST
   public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request) {
     final var order = desk.place(placeV2.forward(request));
     return RestResponse.ResponseBuilder.<OrderV2Dto>created(URI.create("/v2/orders/" + order.getNumber()))
-      .entity(v2.forward(order))
+      .entity(v2.map(order))
       .build();
   }
 }

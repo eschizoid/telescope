@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.effects.Either;
@@ -1952,25 +1952,24 @@ public sealed class Telescope<
   }
 
   /**
-   * Forward-only sibling of {@link #mapper(Class, Class, MapStep...)} — returns a {@link
-   * ForwardMapper} whose backward direction is not present at the type level. Use when the
-   * conversion is genuinely one-way (entity → DTO write-only, audit-log projection, normalisation
-   * pipeline) and rows include {@link Mapping#toOneWay toOneWay(...)} / {@link Mapping#constant
-   * constant(...)} / {@link Mapping#compute compute(...)} that make the backward direction
-   * meaningless.
+   * Forward-only sibling of {@link #mapper(Class, Class, MapStep...)} — returns a {@link Mapper}
+   * whose backward direction is not present at the type level. Use when the conversion is genuinely
+   * one-way (entity → DTO write-only, audit-log projection, normalisation pipeline) and rows
+   * include {@link Mapping#toOneWay toOneWay(...)} / {@link Mapping#constant constant(...)} /
+   * {@link Mapping#compute compute(...)} that make the backward direction meaningless.
    *
    * <p>The compiler enforces the one-way contract — there is no {@code backward(...)} method on
-   * {@link ForwardMapper} to call. MapStruct cannot express "this mapper is one-way" in its type
-   * system; this is the differentiator the type system buys.
+   * {@link Mapper} to call. MapStruct cannot express "this mapper is one-way" in its type system;
+   * this is the differentiator the type system buys.
    *
    * <pre>{@code
-   * ForwardMapper<UserEntity, UserDto> projector = Telescope.mapperForward(
+   * Mapper<UserEntity, UserDto> projector = Telescope.mapperForward(
    *     UserEntity.class, UserDto.class,
    *     to(UserEntity::id, UserDto::id),
    *     toOneWay(UserEntity::createdAt, UserDto::createdAtIso, Instant::toString),
    *     constant(UserDto::tenant, "production"));
    *
-   * UserDto dto = projector.forward(entity);
+   * UserDto dto = projector.map(entity);
    * }</pre>
    *
    * <p><b>Lenient by default.</b> Unmatched target properties take their JLS default ({@code null}
@@ -1995,11 +1994,7 @@ public sealed class Telescope<
    * explicit row (even a no-op {@code nullSourceValues(DEFAULT)}); per-field rows force the {@link
    * DeepMap#resolveForward} path.
    */
-  public static <A, B> ForwardMapper<A, B> mapperForward(
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep... rows
-  ) {
+  public static <A, B> Mapper<A, B> mapperForward(final Class<A> source, final Class<B> target, final MapStep... rows) {
     final var steps = Rows.spread(rows);
     // Forward-only: lenient by default. Unmatched target fields silently take JLS defaults,
     // unmatched source fields are silently ignored — no `drop()` / `constant()` rows required
@@ -2022,7 +2017,7 @@ public sealed class Telescope<
       if (own.isPresent()) {
         @SuppressWarnings("unchecked")
         final var bridge = (Telescope<A, B>) own.get();
-        return DeepMap.needingServices(ForwardMapper.create(bridge::read, source, target), bridge, source, target);
+        return DeepMap.needingServices(Mapper.create(bridge::read, source, target), bridge, source, target);
       }
     }
     final var node = RuntimePaths.onRuntimePath(caller, source, target, declaration.node());
@@ -2158,7 +2153,7 @@ public sealed class Telescope<
    * <pre>{@code
    * import static io.github.eschizoid.telescope.mapping.MapExtractStep.extract;
    *
-   * ForwardMapper<Map<String, Object>, CaseListRequest> m = Telescope.fromMap(
+   * Mapper<Map<String, Object>, CaseListRequest> m = Telescope.fromMap(
    *     CaseListRequest.class,
    *     extract("booking_type", CaseListRequest::getBookingType, Object::toString),
    *     extract("priority_level", CaseListRequest::getPriority,  v -> Priority.fromCode(v.toString())));
@@ -2215,36 +2210,36 @@ public sealed class Telescope<
    * @param rows one {@link MapExtractStep#extract(String, Accessor, java.util.function.Function)}
    *     or {@code required(...)} per component whose key or conversion differs from the by-name
    *     default; none at all binds every component by name.
-   * @return a {@link ForwardMapper} from {@code Map<String, Object>} to {@code T}, ready to inject
-   *     as a CDI/Spring bean.
+   * @return a {@link Mapper} from {@code Map<String, Object>} to {@code T}, ready to inject as a
+   *     CDI/Spring bean.
    */
-  public static <T> ForwardMapper<Map<String, Object>, T> fromMap(final Class<T> target, final MapExtractStep... rows) {
+  public static <T> Mapper<Map<String, Object>, T> fromMap(final Class<T> target, final MapExtractStep... rows) {
     return FromMap.build(target, rows);
   }
 
   /**
-   * Forward-only N-source mapper that reads from any number of source objects (one per distinct
-   * runtime class) and assembles a single target. Each {@link MergeStep} row identifies its source
-   * by the accessor's declaring class (via {@code SerializedLambda} inference) and binds it to a
-   * target component by name.
+   * A mapper that reads from any number of source objects (one per distinct runtime class) and
+   * assembles a single target. Each {@link MergeStep} row identifies its source by the accessor's
+   * declaring class (via {@code SerializedLambda} inference) and binds it to a target component by
+   * name.
    *
    * <pre>{@code
-   * TwoWayMapper<Sources, Profile> mapper = Telescope.merge(Profile.class,
+   * Mapper<Sources, Profile> mapper = Telescope.merge(Profile.class,
    *     from(Customer::id,        Profile::id),
    *     from(Customer::email,     Profile::email),
    *     from(Audit::createdBy,    Profile::createdBy),
    *     from(Audit::createdAt,    Profile::createdAt));
    *
-   * Profile p = mapper.forward(Sources.of(customer, audit));
+   * Profile p = mapper.map(Sources.of(customer, audit));
    *
    * // Same factory, more sources — no new overload, no per-arity ceremony:
-   * TwoWayMapper<Sources, Invoice> bigger = Telescope.merge(Invoice.class,
+   * Mapper<Sources, Invoice> bigger = Telescope.merge(Invoice.class,
    *     from(Customer::id,         Invoice::customerId),
    *     from(Audit::createdBy,     Invoice::createdBy),
    *     from(LineItem::totalCents, Invoice::totalCents),
    *     from(Tax::rate,            Invoice::taxRate),
    *     from(Promo::code,          Invoice::promoCode));
-   * Invoice inv = bigger.forward(Sources.of(c, a, li, tax, promo));
+   * Invoice inv = bigger.map(Sources.of(c, a, li, tax, promo));
    * }</pre>
    *
    * <p>Replaces the {@code Edit.over(...)} workaround that loses the typed single-source contract.
@@ -2262,16 +2257,10 @@ public sealed class Telescope<
    * component and fail on a missing source as this mapper does, in the same words, and the
    * processor refuses a row this factory refuses, in the same words, when the field is compiled.
    *
-   * <p><b>Backward is unsupported.</b> The multi-source case has no general inverse (which source
-   * gets which fields back?); {@link TwoWayMapper#backward(Object)} and {@link
-   * TwoWayMapper#patch(Object, Object)} both throw on the returned mapper. For bidirectional
-   * same-source mapping, use {@link #mapper(Class, Class, MapStep...)} on each source individually.
-   *
    * @param <T> the target type
    * @param target the target class
    * @param steps the per-component correspondences
-   * @return a {@code TwoWayMapper} whose {@code forward} reads from {@link Sources} and assembles
-   *     the target; whose {@code backward} throws {@link UnsupportedOperationException}
+   * @return a {@link Mapper} whose {@code map} reads from {@link Sources} and assembles the target
    * @see MergeStep#from(Accessor, Accessor)
    * @see MergeStep#auto(Class)
    * @see Sources#of(Object[])
@@ -2279,7 +2268,7 @@ public sealed class Telescope<
    */
   @SafeVarargs
   @SuppressWarnings({ "varargs", "unchecked" })
-  public static <T> TwoWayMapper<Sources, T> merge(final Class<T> target, final MergeStep<T>... steps) {
+  public static <T> Mapper<Sources, T> merge(final Class<T> target, final MergeStep<T>... steps) {
     // A @Bridge field of the calling class declares this mapper when the processor generated a
     // bridge from its rows; the caller is read here, in the factory the field's initializer calls.
     final var caller = initialisingCaller();
@@ -2288,9 +2277,9 @@ public sealed class Telescope<
       return Merge.build(target, steps, RuntimePaths.onRuntimePath(caller, Sources.class, target, declaration.node()));
     }
     final var fn = (BridgeFn<Sources, T>) bridgeFnOf(declaration.provider().bridge());
-    return (TwoWayMapper<Sources, T>) BridgeRegistry.specialise(
+    return (Mapper<Sources, T>) BridgeRegistry.specialise(
       declaration.provider(),
-      TwoWayMapper.ofGeneratedForwardOnly(fn, Sources.class, target, List.of(declaration.node()))
+      Mapper.ofGenerated(fn, Sources.class, target, List.of(declaration.node()))
     );
   }
 
@@ -3284,19 +3273,19 @@ public sealed class Telescope<
   }
 
   /**
-   * Project this Telescope as a {@link ForwardMapper} from the root type {@code S} to the focused
-   * type {@code A}, exposing the read direction. Useful when a {@code @Bridge}-generated Telescope
+   * Project this Telescope as a {@link Mapper} from the root type {@code S} to the focused type
+   * {@code A}, exposing the read direction. Useful when a {@code @Bridge}-generated Telescope
    * constant needs to surface as a forward-only mapper bean (CDI, Spring controller, audit
-   * projection) without manually wrapping with {@link ForwardMapper#create}.
+   * projection) without manually wrapping with {@link Mapper#create}.
    *
    * <pre>{@code
    * // @Bridge emits a Telescope<UserEntity, UserDto> constant
    * Telescope<UserEntity, UserDto> bridge = UserEntityBridge.BRIDGE;
-   * ForwardMapper<UserEntity, UserDto> mapper = bridge.asForwardMapper(UserEntity.class, UserDto.class);
+   * Mapper<UserEntity, UserDto> mapper = bridge.asForwardMapper(UserEntity.class, UserDto.class);
    * }</pre>
    *
    * <p>The source / target classes are required because {@code Telescope<S, A>}'s type parameters
-   * are erased at runtime. They're stored on the produced {@link ForwardMapper}, which reports them
+   * are erased at runtime. They're stored on the produced {@link Mapper}, which reports them
    * through {@code sourceClass()} and {@code targetClass()}.
    *
    * <p><b>Read semantics inherited from {@link #read}.</b> On a path that always reaches one value
@@ -3308,8 +3297,8 @@ public sealed class Telescope<
    * an absent / empty case, prefer {@link #find} at the call site instead of going through this
    * projection.
    */
-  public ForwardMapper<S, A> asForwardMapper(final Class<S> sourceClass, final Class<A> targetClass) {
-    return ForwardMapper.create(this::read, sourceClass, targetClass);
+  public Mapper<S, A> asForwardMapper(final Class<S> sourceClass, final Class<A> targetClass) {
+    return Mapper.create(this::read, sourceClass, targetClass);
   }
 
   /**

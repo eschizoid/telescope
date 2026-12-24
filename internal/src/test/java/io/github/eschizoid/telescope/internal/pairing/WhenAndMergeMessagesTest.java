@@ -78,11 +78,10 @@ class WhenAndMergeMessagesTest {
   }
 
   @Test
-  @DisplayName("a merge says it converts forward only")
+  @DisplayName("a merge says it converts one way")
   void aMergeIsForwardOnly() {
     assertEquals(
-      "Telescope.merge produces a forward-only mapper — the multi-source case has no general inverse. Use" +
-        " TwoWayMapper.forward(...) only; backward/patch are unsupported.",
+      "A mapper Telescope.merge builds converts one way: the sources it reads cannot be rebuilt from what it makes.",
       PairingMessages.mergeForwardOnly()
     );
   }

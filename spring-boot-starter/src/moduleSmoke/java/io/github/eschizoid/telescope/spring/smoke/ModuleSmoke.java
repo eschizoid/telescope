@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.spring.smoke;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import java.util.ArrayList;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -38,7 +38,7 @@ public final class ModuleSmoke {
   public static class Mvc {
 
     @Bean
-    public ForwardMapper<Account, AccountView> accountView() {
+    public Mapper<Account, AccountView> accountView() {
       return Telescope.mapperForward(Account.class, AccountView.class);
     }
   }
@@ -46,15 +46,15 @@ public final class ModuleSmoke {
   @RestController
   public static class AccountController {
 
-    private final ForwardMapper<Account, AccountView> view;
+    private final Mapper<Account, AccountView> view;
 
-    public AccountController(final ForwardMapper<Account, AccountView> view) {
+    public AccountController(final Mapper<Account, AccountView> view) {
       this.view = view;
     }
 
     @GetMapping("/accounts/{id}")
     public AccountView account(@PathVariable("id") final String id) {
-      return view.forward(new Account(id, "Ada", "secret-hash"));
+      return view.map(new Account(id, "Ada", "secret-hash"));
     }
 
     @GetMapping("/refused")

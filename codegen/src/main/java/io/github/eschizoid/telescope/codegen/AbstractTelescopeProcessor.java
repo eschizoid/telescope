@@ -175,8 +175,8 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   /**
    * Emits exactly the given {@code imports} — no implicit {@code Telescope}. A generator whose body
    * references {@code Telescope} must include it in {@code imports}; one that doesn't (e.g. a
-   * {@code ForwardMapper} converter) omits it and gets no dead import. Use simple names in the body
-   * and list their FQNs here.
+   * {@code Mapper} converter) omits it and gets no dead import. Use simple names in the body and
+   * list their FQNs here.
    */
   protected void writeClass(
     final String qualifiedName,

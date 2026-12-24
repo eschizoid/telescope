@@ -416,7 +416,7 @@ class ViaResultAssignmentTest {
   @DisplayName("a forward-only mapper writes no source, so only the forward result is held to its member")
   void aForwardOnlyMapperChecksForwardAlone() {
     final var mapper = Telescope.mapperForward(Boxed.class, Wide.class, via(Boxed::v, Wide::v, IntResult.class));
-    assertEquals(new Wide(6), mapper.forward(new Boxed(5)));
+    assertEquals(new Wide(6), mapper.map(new Boxed(5)));
   }
 
   public static final class StringsOut {
@@ -512,7 +512,7 @@ class ViaResultAssignmentTest {
   @DisplayName("a generic array result its parameter fixes to String is written into a String[] component")
   void aGenericArrayResultIsFixed() {
     final var mapper = Telescope.mapperForward(Strings.class, Words.class, via(Strings::v, Words::v, ToArray.class));
-    assertEquals(List.of("x"), List.of(mapper.forward(new Strings(List.of("x"))).v()));
+    assertEquals(List.of("x"), List.of(mapper.map(new Strings(List.of("x"))).v()));
   }
 
   public static final class Describe {
@@ -954,7 +954,7 @@ class ViaResultAssignmentTest {
     final var listed = new Listed(new ArrayList<>(List.of("x")));
     assertEquals(
       new Text("x"),
-      Telescope.mapperForward(Listed.class, Text.class, via(Listed::v, Text::v, FirstListed.class)).forward(listed)
+      Telescope.mapperForward(Listed.class, Text.class, via(Listed::v, Text::v, FirstListed.class)).map(listed)
     );
     final var refused = assertThrows(IllegalArgumentException.class, () ->
       Telescope.mapperForward(Listed.class, Boxed.class, via(Listed::v, Boxed::v, FirstListed.class))
@@ -1329,7 +1329,7 @@ class ViaResultAssignmentTest {
       Dates.class,
       Mapping.<Dated, Dates>via(Dated::v, Dates::v, Ordered.class)
     );
-    assertEquals(new Dates(List.of(date)), dates.forward(new Dated(date)));
+    assertEquals(new Dates(List.of(date)), dates.map(new Dated(date)));
   }
 
   @Test
@@ -1373,7 +1373,7 @@ class ViaResultAssignmentTest {
       Integers.class,
       Mapping.<ExtendsInteger, Integers>via(ExtendsInteger::v, Integers::v, Widening.class)
     );
-    assertEquals(new Integers(List.of(7)), widened.forward(new ExtendsInteger(List.of(7))));
+    assertEquals(new Integers(List.of(7)), widened.map(new ExtendsInteger(List.of(7))));
   }
 
   @Test
@@ -1387,25 +1387,25 @@ class ViaResultAssignmentTest {
       Chars.class,
       Mapping.<Text, Chars>via(Text::v, Chars::v, Singleton.class)
     );
-    assertEquals(new Chars(List.of("x")), chars.forward(new Text("x")));
+    assertEquals(new Chars(List.of("x")), chars.map(new Text("x")));
     final var lowered = Telescope.mapperForward(
       Text.class,
       Lowered.class,
       Mapping.<Text, Lowered>via(Text::v, Lowered::v, Singleton.class)
     );
-    assertEquals(List.of("x"), lowered.forward(new Text("x")).v());
+    assertEquals(List.of("x"), lowered.map(new Text("x")).v());
     final var numbered = Telescope.mapperForward(
       Count.class,
       Numbered.class,
       Mapping.<Count, Numbered>via(Count::v, Numbered::v, Optioned.class)
     );
-    assertEquals(new Numbered(Optional.of(7)), numbered.forward(new Count(7)));
+    assertEquals(new Numbered(Optional.of(7)), numbered.map(new Count(7)));
     final var keyed = Telescope.mapperForward(
       Text.class,
       SameKeyed.class,
       Mapping.<Text, SameKeyed>via(Text::v, SameKeyed::v, Paired.class)
     );
-    assertEquals(new SameKeyed(Map.of("x", "x")), keyed.forward(new Text("x")));
+    assertEquals(new SameKeyed(Map.of("x", "x")), keyed.map(new Text("x")));
   }
 
   public record Numerals(List<Number> v) {}
@@ -1626,7 +1626,7 @@ class ViaResultAssignmentTest {
       Numerals.class,
       Mapping.<Integers, Numerals>via(Integers::v, Numerals::v, Widening.class)
     );
-    assertEquals(new Numerals(List.of(7)), numerals.forward(new Integers(List.of(7))));
+    assertEquals(new Numerals(List.of(7)), numerals.map(new Integers(List.of(7))));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1642,7 +1642,7 @@ class ViaResultAssignmentTest {
       Comparables.class,
       Mapping.<AnyRanked, Comparables>via(AnyRanked::v, Comparables::v, FromRanked.class)
     );
-    assertEquals(new Comparables(List.of(5)), comparables.forward(new AnyRanked(new Ranked<>(5))));
+    assertEquals(new Comparables(List.of(5)), comparables.map(new AnyRanked(new Ranked<>(5))));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1666,19 +1666,19 @@ class ViaResultAssignmentTest {
       Strings.class,
       Mapping.<Strings, Strings>via(Strings::v, Strings::v, Sinks.class)
     );
-    assertEquals(new Strings(List.of()), strings.forward(new Strings(List.of("x"))));
+    assertEquals(new Strings(List.of()), strings.map(new Strings(List.of("x"))));
     final var supers = Telescope.mapperForward(
       SuperStrings.class,
       Strings.class,
       Mapping.<SuperStrings, Strings>via(SuperStrings::v, Strings::v, Sinks.class)
     );
-    assertEquals(new Strings(List.of()), supers.forward(new SuperStrings(List.of("x"))));
+    assertEquals(new Strings(List.of()), supers.map(new SuperStrings(List.of("x"))));
     final var pairs = Telescope.mapperForward(
       Weights.class,
       Weights.class,
       Mapping.<Weights, Weights>via(Weights::v, Weights::v, PairSinks.class)
     );
-    assertEquals(new Weights(Map.of()), pairs.forward(new Weights(Map.of("a", 1))));
+    assertEquals(new Weights(Map.of()), pairs.map(new Weights(Map.of("a", 1))));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1722,13 +1722,13 @@ class ViaResultAssignmentTest {
       Strings.class,
       Mapping.<ListsOfStrings, Strings>via(ListsOfStrings::v, Strings::v, Flattened.class)
     );
-    assertEquals(new Strings(List.of("x")), lists.forward(new ListsOfStrings(List.of(List.of("x")))));
+    assertEquals(new Strings(List.of("x")), lists.map(new ListsOfStrings(List.of(List.of("x")))));
     final var extending = Telescope.mapperForward(
       ExtendsLists.class,
       Strings.class,
       Mapping.<ExtendsLists, Strings>via(ExtendsLists::v, Strings::v, FlattenedExtending.class)
     );
-    assertEquals(new Strings(List.of("x")), extending.forward(new ExtendsLists(List.of(List.of("x")))));
+    assertEquals(new Strings(List.of("x")), extending.map(new ExtendsLists(List.of(List.of("x")))));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1752,7 +1752,7 @@ class ViaResultAssignmentTest {
       Ranks.class,
       Mapping.<Weights, Ranks>via(Weights::v, Ranks::v, Pairing.class)
     );
-    assertEquals(new Ranks(Map.of("a", 1)), ranks.forward(new Weights(Map.of("a", 1))));
+    assertEquals(new Ranks(Map.of("a", 1)), ranks.map(new Weights(Map.of("a", 1))));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1768,7 +1768,7 @@ class ViaResultAssignmentTest {
       Strings.class,
       Mapping.<Weights, Strings>via(Weights::v, Strings::v, Weighed.class)
     );
-    assertEquals(new Strings(List.of("a")), keys.forward(new Weights(Map.of("a", 1))));
+    assertEquals(new Strings(List.of("a")), keys.map(new Weights(Map.of("a", 1))));
   }
 
   @Test
@@ -1779,7 +1779,7 @@ class ViaResultAssignmentTest {
       Strings.class,
       Mapping.<Text, Strings>via(Text::v, Strings::v, Linked.class)
     );
-    assertEquals(new Strings(List.of("x")), linked.forward(new Text("x")));
+    assertEquals(new Strings(List.of("x")), linked.map(new Text("x")));
   }
 
   @SuppressWarnings({ "rawtypes", "unchecked" })
@@ -1794,7 +1794,7 @@ class ViaResultAssignmentTest {
       Raw.class,
       Mapping.<Text, Raw>via(Text::v, Raw::v, Singleton.class)
     );
-    assertEquals(new Raw(List.of("x")), raw.forward(new Text("x")));
+    assertEquals(new Raw(List.of("x")), raw.map(new Text("x")));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1810,7 +1810,7 @@ class ViaResultAssignmentTest {
       Chars.class,
       Mapping.<Text, Chars>via(Text::v, Chars::v, Growing.class)
     );
-    assertEquals(new Chars(List.of("x")), grown.forward(new Text("x")));
+    assertEquals(new Chars(List.of("x")), grown.map(new Text("x")));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1834,13 +1834,13 @@ class ViaResultAssignmentTest {
       CharLists.class,
       Mapping.<Text, CharLists>via(Text::v, CharLists::v, Wrapped.class)
     );
-    assertEquals(new CharLists(List.of(List.of("x"))), chars.forward(new Text("x")));
+    assertEquals(new CharLists(List.of(List.of("x"))), chars.map(new Text("x")));
     final var labelled = Telescope.mapperForward(
       Text.class,
       Labelled.class,
       Mapping.<Text, Labelled>via(Text::v, Labelled::v, Labels.class)
     );
-    assertEquals(new Labelled(Map.of("k", "x")), labelled.forward(new Text("x")));
+    assertEquals(new Labelled(Map.of("k", "x")), labelled.map(new Text("x")));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -1996,37 +1996,37 @@ class ViaResultAssignmentTest {
       EnumValues.class,
       Mapping.<Enums, EnumValues>via(Enums::v, EnumValues::v, FromEnums.class)
     );
-    assertEquals(new EnumValues(List.of(TimeUnit.SECONDS)), enums.forward(seconds));
+    assertEquals(new EnumValues(List.of(TimeUnit.SECONDS)), enums.map(seconds));
     final var comparables = Telescope.mapperForward(
       Enums.class,
       Comparables.class,
       Mapping.<Enums, Comparables>via(Enums::v, Comparables::v, FromEnums.class)
     );
-    assertEquals(new Comparables(List.of(TimeUnit.SECONDS)), comparables.forward(seconds));
+    assertEquals(new Comparables(List.of(TimeUnit.SECONDS)), comparables.map(seconds));
     final var serializable = Telescope.mapperForward(
       Enums.class,
       SerializableValues.class,
       Mapping.<Enums, SerializableValues>via(Enums::v, SerializableValues::v, FromEnums.class)
     );
-    assertEquals(new SerializableValues(List.of(TimeUnit.SECONDS)), serializable.forward(seconds));
+    assertEquals(new SerializableValues(List.of(TimeUnit.SECONDS)), serializable.map(seconds));
     final var raw = Telescope.mapperForward(
       Enums.class,
       RawEnums.class,
       Mapping.<Enums, RawEnums>via(Enums::v, RawEnums::v, FromEnums.class)
     );
-    assertEquals(new RawEnums(List.of(TimeUnit.SECONDS)), raw.forward(seconds));
+    assertEquals(new RawEnums(List.of(TimeUnit.SECONDS)), raw.map(seconds));
     final var constables = Telescope.mapperForward(
       Enums.class,
       Constables.class,
       Mapping.<Enums, Constables>via(Enums::v, Constables::v, FromEnums.class)
     );
-    assertEquals(new Constables(List.of(TimeUnit.SECONDS)), constables.forward(seconds));
+    assertEquals(new Constables(List.of(TimeUnit.SECONDS)), constables.map(seconds));
     final var nodes = Telescope.mapperForward(
       Nodes.class,
       Comparables.class,
       Mapping.<Nodes, Comparables>via(Nodes::v, Comparables::v, FromNodes.class)
     );
-    assertEquals(new Comparables(List.of("x")), nodes.forward(new Nodes(new NodeList<>(List.of("x")))));
+    assertEquals(new Comparables(List.of("x")), nodes.map(new Nodes(new NodeList<>(List.of("x")))));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -2076,13 +2076,13 @@ class ViaResultAssignmentTest {
       Strings.class,
       Mapping.<KeyValues, Strings>via(KeyValues::v, Strings::v, FromKeyValues.class)
     );
-    assertEquals(new Strings(List.of("x")), strings.forward(values));
+    assertEquals(new Strings(List.of("x")), strings.map(values));
     final var chars = Telescope.mapperForward(
       KeyValues.class,
       Chars.class,
       Mapping.<KeyValues, Chars>via(KeyValues::v, Chars::v, FromKeyValues.class)
     );
-    assertEquals(new Chars(List.of("x")), chars.forward(values));
+    assertEquals(new Chars(List.of("x")), chars.map(values));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -2204,7 +2204,7 @@ class ViaResultAssignmentTest {
       CharValued.class,
       Mapping.<Text, CharValued>via(Text::v, CharValued::v, SelfPaired.class)
     );
-    assertEquals(new CharValued(Map.of("x", "x")), paired.forward(new Text("x")));
+    assertEquals(new CharValued(Map.of("x", "x")), paired.map(new Text("x")));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -2220,7 +2220,7 @@ class ViaResultAssignmentTest {
       NumberBelow.class,
       Mapping.<Count, NumberBelow>via(Count::v, NumberBelow::v, Optionals.class)
     );
-    assertEquals(new NumberBelow(Optional.of(7)), present.forward(new Count(7)));
+    assertEquals(new NumberBelow(Optional.of(7)), present.map(new Count(7)));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -2236,7 +2236,7 @@ class ViaResultAssignmentTest {
       Supers.class,
       Mapping.<Text, Supers>via(Text::v, Supers::v, Sequenced.class)
     );
-    assertEquals(new Supers(List.of("x")), sequenced.forward(new Text("x")));
+    assertEquals(new Supers(List.of("x")), sequenced.map(new Text("x")));
     assertNoInstantiation(
       () -> Telescope.mapperForward(Text.class, Text.class, Mapping.<Text, Text>via(Text::v, Text::v, Numeric.class)),
       "T",
@@ -2274,13 +2274,13 @@ class ViaResultAssignmentTest {
       ExtendsInteger.class,
       Mapping.<Text, ExtendsInteger>via(Text::v, ExtendsInteger::v, DependentList.class)
     );
-    assertEquals(new ExtendsInteger(List.of()), below.forward(new Text("x")));
+    assertEquals(new ExtendsInteger(List.of()), below.map(new Text("x")));
     final var exact = Telescope.mapperForward(
       Text.class,
       Integers.class,
       Mapping.<Text, Integers>via(Text::v, Integers::v, DependentList.class)
     );
-    assertEquals(new Integers(List.of()), exact.forward(new Text("x")));
+    assertEquals(new Integers(List.of()), exact.map(new Text("x")));
   }
 
   public record IntArrays(List<Integer[]> v) {}
@@ -2373,25 +2373,25 @@ class ViaResultAssignmentTest {
       StringArrays.class,
       Mapping.<Text, StringArrays>via(Text::v, StringArrays::v, Arrayed.class)
     );
-    assertEquals(new StringArrays(List.of()), exact.forward(new Text("x")));
+    assertEquals(new StringArrays(List.of()), exact.map(new Text("x")));
     final var below = Telescope.mapperForward(
       Text.class,
       CharArraysBelow.class,
       Mapping.<Text, CharArraysBelow>via(Text::v, CharArraysBelow::v, Arrayed.class)
     );
-    assertEquals(new CharArraysBelow(List.of()), below.forward(new Text("x")));
+    assertEquals(new CharArraysBelow(List.of()), below.map(new Text("x")));
     final var above = Telescope.mapperForward(
       Text.class,
       IntArraysAbove.class,
       Mapping.<Text, IntArraysAbove>via(Text::v, IntArraysAbove::v, Arrayed.class)
     );
-    assertEquals(new IntArraysAbove(List.of()), above.forward(new Text("x")));
+    assertEquals(new IntArraysAbove(List.of()), above.map(new Text("x")));
     final var cloneable = Telescope.mapperForward(
       Text.class,
       CloneablesBelow.class,
       Mapping.<Text, CloneablesBelow>via(Text::v, CloneablesBelow::v, Arrayed.class)
     );
-    assertEquals(new CloneablesBelow(List.of()), cloneable.forward(new Text("x")));
+    assertEquals(new CloneablesBelow(List.of()), cloneable.map(new Text("x")));
   }
 
   public record WildLists(List<List<? extends CharSequence>> v) {}
@@ -2500,7 +2500,7 @@ class ViaResultAssignmentTest {
       WildLists.class,
       Mapping.<Text, WildLists>via(Text::v, WildLists::v, NestingBelow.class)
     );
-    assertEquals(new WildLists(List.of(List.of("x"))), wild.forward(new Text("x")));
+    assertEquals(new WildLists(List.of(List.of("x"))), wild.map(new Text("x")));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -2516,19 +2516,19 @@ class ViaResultAssignmentTest {
       SuperLists.class,
       Mapping.<Text, SuperLists>via(Text::v, SuperLists::v, NestingAbove.class)
     );
-    assertEquals(new SuperLists(List.of(List.of("x"))), superLists.forward(new Text("x")));
+    assertEquals(new SuperLists(List.of(List.of("x"))), superLists.map(new Text("x")));
     final var listsAbove = Telescope.mapperForward(
       Text.class,
       ListsAbove.class,
       Mapping.<Text, ListsAbove>via(Text::v, ListsAbove::v, Nesting.class)
     );
-    assertEquals(new ListsAbove(List.of(List.of("x"))), listsAbove.forward(new Text("x")));
+    assertEquals(new ListsAbove(List.of(List.of("x"))), listsAbove.map(new Text("x")));
     final var belowAbove = Telescope.mapperForward(
       Text.class,
       ListsAbove.class,
       Mapping.<Text, ListsAbove>via(Text::v, ListsAbove::v, NestingBelow.class)
     );
-    assertEquals(new ListsAbove(List.of(List.of("x"))), belowAbove.forward(new Text("x")));
+    assertEquals(new ListsAbove(List.of(List.of("x"))), belowAbove.map(new Text("x")));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -2564,13 +2564,13 @@ class ViaResultAssignmentTest {
       Elements.class,
       Mapping.<Text, Elements>via(Text::v, Elements::v, Below.class)
     );
-    assertEquals(new Elements(List.of("x")), elements.forward(new Text("x")));
+    assertEquals(new Elements(List.of("x")), elements.map(new Text("x")));
     final var unbounded = Telescope.mapperForward(
       Text.class,
       Unbounded.class,
       Mapping.<Text, Unbounded>via(Text::v, Unbounded::v, Below.class)
     );
-    assertEquals(new Unbounded(List.of("x")), unbounded.forward(new Text("x")));
+    assertEquals(new Unbounded(List.of("x")), unbounded.map(new Text("x")));
     assertNoInstantiation(
       () ->
         Telescope.mapperForward(
@@ -2586,7 +2586,7 @@ class ViaResultAssignmentTest {
       Supers.class,
       Mapping.<Text, Supers>via(Text::v, Supers::v, Above.class)
     );
-    assertEquals(new Supers(List.of("x")), above.forward(new Text("x")));
+    assertEquals(new Supers(List.of("x")), above.map(new Text("x")));
   }
 
   public record IntArrayValues(List<Integer[]> v) {}
@@ -2654,13 +2654,13 @@ class ViaResultAssignmentTest {
       ExtendsNumber.class,
       Mapping.<Integers, ExtendsNumber>via(Integers::v, ExtendsNumber::v, Lowering.class)
     );
-    assertEquals(new ExtendsNumber(List.of()), number.forward(new Integers(List.of(7))));
+    assertEquals(new ExtendsNumber(List.of()), number.map(new Integers(List.of(7))));
     final var objects = Telescope.mapperForward(
       IntArrayValues.class,
       ObjectArraysBelow.class,
       Mapping.<IntArrayValues, ObjectArraysBelow>via(IntArrayValues::v, ObjectArraysBelow::v, Lowering.class)
     );
-    assertEquals(new ObjectArraysBelow(List.of()), objects.forward(new IntArrayValues(List.of())));
+    assertEquals(new ObjectArraysBelow(List.of()), objects.map(new IntArrayValues(List.of())));
   }
 
   public static final class Unnested {
@@ -2697,6 +2697,6 @@ class ViaResultAssignmentTest {
       Strings.class,
       Mapping.<ExtendsLists, Strings>via(ExtendsLists::v, Strings::v, Unnested.class)
     );
-    assertEquals(new Strings(List.of("x")), flattened.forward(new ExtendsLists(List.of(List.of("x")))));
+    assertEquals(new Strings(List.of("x")), flattened.map(new ExtendsLists(List.of(List.of("x")))));
   }
 }

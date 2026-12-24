@@ -90,7 +90,7 @@ class PlaceholderIsolationTest {
       Mapping.to(Slim::value, Telescope.of(NodeHolder.class).field(NodeHolder::node).field(Node::value))
     );
 
-    final var node = mapper.forward(new Slim("x")).node();
+    final var node = mapper.map(new Slim("x")).node();
     assertEquals("x", node.value());
     assertNull(node.next(), "the object built on the path leaves its other properties null");
   }
@@ -110,7 +110,7 @@ class PlaceholderIsolationTest {
       Mapping.constant(Telescope.of(NodeHolder.class).field(NodeHolder::node).field(Node::value), "x")
     );
 
-    assertNull(mapper.forward(new Slim("y")).node(), "a record that cannot be defaulted stays null");
+    assertNull(mapper.map(new Slim("y")).node(), "a record that cannot be defaulted stays null");
   }
 
   @Test
@@ -124,6 +124,6 @@ class PlaceholderIsolationTest {
 
     // The row claims `label`, but resolving the target still plans a placeholder for `ping`, whose
     // component type resolves back to it.
-    assertEquals("y", mapper.forward(new Slim("y")).label());
+    assertEquals("y", mapper.map(new Slim("y")).label());
   }
 }

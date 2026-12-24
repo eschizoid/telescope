@@ -997,7 +997,26 @@ public final class PairingMessages {
       ", ...) cannot convert '" +
       property +
       "' through an EditMapper: an edit mapper has no backward and runs only inside another edit mapper." +
-      " Name a TwoWayMapper or a ForwardMapper in the via row, or build this mapper with Telescope.edits."
+      (factory.equals("Telescope.mapper")
+        ? " Name a TwoWayMapper in the via row, or build this mapper with Telescope.edits."
+        : " Name a Mapper in the via row, or build this mapper with Telescope.edits.")
+    );
+  }
+
+  /**
+   * A {@code via} row naming a mapper that converts one way, given to {@code Telescope.mapper},
+   * which converts both ways.
+   */
+  public static String viaOneWayInTwoWay(final String source, final String target, final String property) {
+    return (
+      "Telescope.mapper(" +
+      source +
+      ", " +
+      target +
+      ", ...) converts both ways, and the via row for '" +
+      property +
+      "' names a Mapper, which converts one way. Name a TwoWayMapper in the row, or build this mapper with" +
+      " Telescope.mapperForward."
     );
   }
 
@@ -1008,7 +1027,7 @@ public final class PairingMessages {
     return (
       bridge +
       " is the bridge of an edit mapper, which converts in the direction the edit flows and has no backward." +
-      " Declare a TwoWayMapper or a ForwardMapper for the other direction."
+      " Declare a mapper for the other direction."
     );
   }
 
@@ -1345,11 +1364,11 @@ public final class PairingMessages {
     );
   }
 
-  /** Why a mapper {@code Telescope.merge} builds converts no way but forward. Both paths say it. */
+  /** Why the bridge a {@code Telescope.merge} field generates has no way back. */
   public static String mergeForwardOnly() {
     return (
-      "Telescope.merge produces a forward-only mapper — the multi-source case has no general " +
-      "inverse. Use TwoWayMapper.forward(...) only; backward/patch are unsupported."
+      "A mapper Telescope.merge builds converts one way: the sources it reads cannot be rebuilt from what it" +
+      " makes."
     );
   }
 

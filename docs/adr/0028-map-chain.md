@@ -204,3 +204,12 @@ otherwise beside the source with the declaring package leading the name. The run
 holding it. Named by the pair, as decision 3 had it, two chains of one pair could not both be generated, so the
 processor refused the second while the runtime path ran both; now two chains of one pair stand side by side, in one
 class or two.
+
+## Note, 2026-12-24: a mapper is a Mapper
+
+The one-way mapper this ADR calls `ForwardMapper` is now `Mapper`, and the two-way one `TwoWayMapper`. A chain is a
+`Mapper<A, B>`, `map` runs it, and it is a `java.util.function.Function`, so `stream.map(RECEIPT)` and
+`page.map(RECEIPT)` take it as it is. `then` is `andThen(Mapper)`, `services()` is `needs()`, and the value hooks
+(`beforeForward`, `afterForward`) and the container lifts (`liftList`, `liftSet`, `liftOptional`, `liftMapValues`) are
+gone: a function written after `map`, or an `each` word, says the same. `via(src, tgt, mapper)` takes a one-way mapper,
+and `Telescope.merge` returns one.

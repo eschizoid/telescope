@@ -4,7 +4,7 @@ import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
 import io.github.eschizoid.telescope.conversion.Changes;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Matching;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
@@ -862,7 +862,7 @@ final class Applying implements ApplyCode<Object, Object> {
       }
       case ChainWord.Through through -> {
         final var step = (Function<Object, Object>) (Function) through.step();
-        final var convert = (ForwardMapper<Object, Object>) (services == null
+        final var convert = (Mapper<Object, Object>) (services == null
           ? through.mapper()
           : ServiceNeeds.bindFrom(through.mapper(), ServiceNeeds.of(through.mapper()), services));
         final var fallback = fallback(through.orElse());
@@ -873,7 +873,7 @@ final class Applying implements ApplyCode<Object, Object> {
           holds,
           step,
           v -> {
-            final var converted = v == null ? null : convert.forward(v);
+            final var converted = v == null ? null : convert.map(v);
             return converted != null || fallback == null ? converted : fallback.get();
           },
           true,

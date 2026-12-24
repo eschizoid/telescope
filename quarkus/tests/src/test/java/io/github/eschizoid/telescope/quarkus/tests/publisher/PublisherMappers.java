@@ -3,34 +3,34 @@ package io.github.eschizoid.telescope.quarkus.tests.publisher;
 import static io.github.eschizoid.telescope.Telescope.mapperForward;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /** Two mappers to messages, two ordinary ones from the same source, and a second to a message. */
 public final class PublisherMappers {
 
   @Bridge
-  public static final ForwardMapper<OrderPlaced, OrderPlacedMessage> PLACED = mapperForward(
+  public static final Mapper<OrderPlaced, OrderPlacedMessage> PLACED = mapperForward(
     OrderPlaced.class,
     OrderPlacedMessage.class
   );
 
   @Bridge
-  public static final ForwardMapper<OrderShipped, OrderShippedMessage> SHIPPED = mapperForward(
+  public static final Mapper<OrderShipped, OrderShippedMessage> SHIPPED = mapperForward(
     OrderShipped.class,
     OrderShippedMessage.class
   );
 
   @Bridge
-  public static final ForwardMapper<OrderPlaced, PlacedReceipt> RECEIPT = mapperForward(
+  public static final Mapper<OrderPlaced, PlacedReceipt> RECEIPT = mapperForward(
     OrderPlaced.class,
     PlacedReceipt.class
   );
 
   @Bridge
-  public static final ForwardMapper<OrderPlaced, PickList> PICK = mapperForward(OrderPlaced.class, PickList.class);
+  public static final Mapper<OrderPlaced, PickList> PICK = mapperForward(OrderPlaced.class, PickList.class);
 
   @Bridge
-  public static final ForwardMapper<OrderPlaced, OrderShippedMessage> PLACED_AS_SHIPPED = mapperForward(
+  public static final Mapper<OrderPlaced, OrderShippedMessage> PLACED_AS_SHIPPED = mapperForward(
     OrderPlaced.class,
     OrderShippedMessage.class
   );

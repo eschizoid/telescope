@@ -114,7 +114,7 @@ public final class OrderDesk {
   /** The order's invoice, merged from the order, its customer, the seller and the totals. */
   public InvoiceDto invoice(final String number) {
     final var order = get(number);
-    return OrderMappers.INVOICE.forward(Sources.of(order, order.getCustomer(), seller, Pricing.totals(order)));
+    return OrderMappers.INVOICE.map(Sources.of(order, order.getCustomer(), seller, Pricing.totals(order)));
   }
 
   private static void require(final Order order, final OrderStatus status, final String action) {

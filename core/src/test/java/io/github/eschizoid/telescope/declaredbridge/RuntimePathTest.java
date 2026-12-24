@@ -11,7 +11,7 @@ import io.github.eschizoid.telescope.codegen.BridgeProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.io.IOException;
 import java.net.URL;
@@ -54,7 +54,7 @@ class RuntimePathTest {
     import io.github.eschizoid.telescope.Telescope;
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.EditMapper;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
     """;
@@ -63,15 +63,15 @@ class RuntimePathTest {
     public final class Mappers {
       private Mappers() {}
       @Bridge
-      public static final ForwardMapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
+      public static final Mapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
       @Bridge
       public static final TwoWayMapper<Note, NoteDto> NOTE = Telescope.mapper(Note.class, NoteDto.class);
       @Bridge
       public static final EditMapper<ItemDto, Entry> EDITS = Telescope.edits(ItemDto.class, Entry.class);
       @Bridge
-      public static final TwoWayMapper<Sources, Summary> SUMMARY = Telescope.merge(
+      public static final Mapper<Sources, Summary> SUMMARY = Telescope.merge(
         Summary.class, auto(Item.class), auto(Note.class));
-      public static final ForwardMapper<Tag, TagDto> PLAIN = Telescope.mapperForward(Tag.class, TagDto.class);
+      public static final Mapper<Tag, TagDto> PLAIN = Telescope.mapperForward(Tag.class, TagDto.class);
     }
     """;
 
@@ -101,8 +101,8 @@ class RuntimePathTest {
         """
         public final class Helper {
           private Helper() {}
-          public static final ForwardMapper<Tag, TagDto> HM = make();
-          private static ForwardMapper<Tag, TagDto> make() {
+          public static final Mapper<Tag, TagDto> HM = make();
+          private static Mapper<Tag, TagDto> make() {
             return Telescope.mapperForward(Tag.class, TagDto.class);
           }
         }
@@ -116,7 +116,7 @@ class RuntimePathTest {
 
         public final class Method {
           private Method() {}
-          public static final Function<Tag, TagDto> FN = Telescope.mapperForward(Tag.class, TagDto.class)::forward;
+          public static final Function<Tag, TagDto> FN = Telescope.mapperForward(Tag.class, TagDto.class)::map;
         }
         """
     ),
@@ -126,7 +126,7 @@ class RuntimePathTest {
         """
         public final class Plain {
           private Plain() {}
-          public static final ForwardMapper<Tag, TagDto> PLAIN = Telescope.mapperForward(Tag.class, TagDto.class);
+          public static final Mapper<Tag, TagDto> PLAIN = Telescope.mapperForward(Tag.class, TagDto.class);
         }
         """
     ),
@@ -136,7 +136,7 @@ class RuntimePathTest {
         """
         public final class Built {
           private Built() {}
-          public static ForwardMapper<Tag, TagDto> built() {
+          public static Mapper<Tag, TagDto> built() {
             return Telescope.mapperForward(Tag.class, TagDto.class);
           }
         }
@@ -154,9 +154,9 @@ class RuntimePathTest {
         public final class Twice {
           private Twice() {}
           @Bridge
-          public static final ForwardMapper<Item, ItemDto> FIRST = Telescope.mapperForward(Item.class, ItemDto.class);
+          public static final Mapper<Item, ItemDto> FIRST = Telescope.mapperForward(Item.class, ItemDto.class);
           @Bridge
-          public static final ForwardMapper<Item, ItemDto> SECOND = Telescope.mapperForward(Item.class, ItemDto.class);
+          public static final Mapper<Item, ItemDto> SECOND = Telescope.mapperForward(Item.class, ItemDto.class);
         }
         """
     )
@@ -200,7 +200,7 @@ class RuntimePathTest {
       ),
       warnings.messages()
     );
-    final var declared = ((ForwardMapper<?, ?>) warnings.value()).explain().declared().orElseThrow();
+    final var declared = ((Mapper<?, ?>) warnings.value()).explain().declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertEquals(
       "telescope-codegen did not compile rp.Mappers, so no bridge was generated from its rows",
@@ -270,10 +270,7 @@ class RuntimePathTest {
       }
     });
     assertEquals(List.of(), warnings.messages());
-    assertEquals(
-      OpticNode.Runs.GENERATED,
-      ((ForwardMapper<?, ?>) warnings.value()).explain().declared().orElseThrow().runs()
-    );
+    assertEquals(OpticNode.Runs.GENERATED, ((Mapper<?, ?>) warnings.value()).explain().declared().orElseThrow().runs());
   }
 
   @Test

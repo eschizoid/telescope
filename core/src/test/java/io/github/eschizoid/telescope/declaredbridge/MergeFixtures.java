@@ -7,7 +7,7 @@ import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -64,7 +64,7 @@ public final class MergeFixtures {
 
     private Declared() {}
 
-    public static final TwoWayMapper<Sources, Profile> PROFILE = Telescope.merge(
+    public static final Mapper<Sources, Profile> PROFILE = Telescope.merge(
       Profile.class,
       auto(Customer.class),
       from(Audit::by, Profile::by)
@@ -76,7 +76,7 @@ public final class MergeFixtures {
 
     private OtherKinds() {}
 
-    public static final TwoWayMapper<Sources, Profile> PROFILE = Telescope.merge(
+    public static final Mapper<Sources, Profile> PROFILE = Telescope.merge(
       Profile.class,
       auto(Customer.class),
       auto(Audit.class)
@@ -88,7 +88,7 @@ public final class MergeFixtures {
 
     private OtherAccessors() {}
 
-    public static final TwoWayMapper<Sources, Profile> PROFILE = Telescope.merge(
+    public static final Mapper<Sources, Profile> PROFILE = Telescope.merge(
       Profile.class,
       auto(Customer.class),
       from(Customer::name, Profile::by)

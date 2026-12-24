@@ -16,7 +16,7 @@ import io.github.eschizoid.telescope.codegen.ctorpair.BaggedSrc;
 import io.github.eschizoid.telescope.codegen.ctorpair.GuardedSrc;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.Mapping;
@@ -3851,7 +3851,7 @@ class CrossPathCorpusTest {
    * As {@link #fieldBridge}, declared through {@code Telescope.mapperForward}, which is lenient.
    */
   private static String forwardFieldBridge(final String source, final String target, final String... rows) {
-    return field("mapperForward", "ForwardMapper", source, target, rows);
+    return field("mapperForward", "Mapper", source, target, rows);
   }
 
   private static String field(
@@ -5392,8 +5392,8 @@ class CrossPathCorpusTest {
       final var classes = list.get(0).define(MethodHandles.lookup());
       final Class<Object> source = cast(classes.get(PACKAGE + "." + prefix + "Src"));
       final Class<Object> target = cast(classes.get(PACKAGE + "." + prefix + "Tgt"));
-      final ForwardMapper<Object, Object> mapper = Telescope.mapperForward(source, target);
-      final var viaRuntime = valueHeld(() -> mapper.forward(holding(source, new ArrayList<>(List.of(1)))));
+      final Mapper<Object, Object> mapper = Telescope.mapperForward(source, target);
+      final var viaRuntime = valueHeld(() -> mapper.map(holding(source, new ArrayList<>(List.of(1)))));
       if (!"v=[1]".equals(viaRuntime)) failures.add(prefix + ": forward gave " + viaRuntime + ", owed v=[1]");
     }
     // A single value of a variable bound by Integer into a property fixed to Number: forward fits
@@ -5803,7 +5803,7 @@ class CrossPathCorpusTest {
       final Class<Object> target = cast(classes.get(PACKAGE + "." + prefix + "Tgt"));
       final var keyClass = shape.others().isEmpty() ? String.class : classes.get(PACKAGE + "." + prefix + "E");
       final Object key = keyClass.isEnum() ? keyClass.getEnumConstants()[0] : "k";
-      final ForwardMapper<Object, Object> forward;
+      final Mapper<Object, Object> forward;
       try {
         forward = Telescope.mapperForward(source, target);
       } catch (final IllegalStateException e) {
@@ -5812,7 +5812,7 @@ class CrossPathCorpusTest {
       }
       final var held = mapOf(shape.map(), keyClass, key);
       final var owed = "v={" + key + "=1} in a fresh " + held.getClass().getSimpleName();
-      final var seen = mapHeld(forward.forward(holding(source, held)), held);
+      final var seen = mapHeld(forward.map(holding(source, held)), held);
       if (!owed.equals(seen)) failures.add(prefix + ": forward gave " + seen + ", owed " + owed);
       final var keyName = keyClass.getName();
       final var owedRefusal = PairingMessages.fixedArgumentsDoNotFit(
@@ -5944,10 +5944,10 @@ class CrossPathCorpusTest {
       final Class<Object> target = cast(classes.get(PACKAGE + "." + row.prefix() + "Tgt"));
       final var box = classes.get(PACKAGE + "." + row.prefix() + "Box").getConstructor(List.class);
       final Callable<Object> value = () -> box.newInstance(new ArrayList<>(List.of(1)));
-      final ForwardMapper<Object, Object> forward = Telescope.mapperForward(source, target);
+      final Mapper<Object, Object> forward = Telescope.mapperForward(source, target);
       final var held = call(value);
       final var seen = new ArrayList<String>();
-      seen.add(sharedHeld(forward.forward(holding(source, held)), held));
+      seen.add(sharedHeld(forward.map(holding(source, held)), held));
       if (row.bothWays()) {
         final var nested = nestedBridgesFirst(compiled.get(1), compiled.get(0), row.prefix());
         final var bridge = emitted(compiled.get(1), compiled.get(0), row.prefix(), nested);
@@ -6000,10 +6000,10 @@ class CrossPathCorpusTest {
     final var classes = plain.define(MethodHandles.lookup());
     final Class<Object> source = cast(classes.get(PACKAGE + ".PtfSrc"));
     final Class<Object> target = cast(classes.get(PACKAGE + ".PtfTgt"));
-    final ForwardMapper<Object, Object> mapper = Telescope.mapperForward(source, target);
+    final Mapper<Object, Object> mapper = Telescope.mapperForward(source, target);
     final var owed = "key=k, first=a, items=[b, c] in a fresh ArrayList";
     final var srcSample = passThroughSample(source, "k", "a", List.of("b", "c"));
-    final var viaRuntime = passedThrough(() -> mapper.forward(srcSample), srcSample);
+    final var viaRuntime = passedThrough(() -> mapper.map(srcSample), srcSample);
     assertTrue(owed.equals(viaRuntime), () -> "runtime gave " + viaRuntime + ", owed " + owed);
   }
 
@@ -6125,9 +6125,7 @@ class CrossPathCorpusTest {
       @SuppressWarnings("unchecked")
       final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
-      final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
-        ? (ForwardMapper<Object, Object>) runtime
-        : null;
+      final Mapper<Object, Object> forwardMapper = row.forwardOnly() ? (Mapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt srcSample = () -> src.getMethod("sample").invoke(null);
       final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
@@ -6143,7 +6141,7 @@ class CrossPathCorpusTest {
         };
         final Attempt reflective = switch (operation.getKey()) {
           case "forward" -> forwardMapper != null
-            ? () -> forwardMapper.forward(srcSample.get())
+            ? () -> forwardMapper.map(srcSample.get())
             : () -> mapper.forward(srcSample.get());
           case "backward" -> () -> mapper.backward(tgtSample.get());
           default -> () -> mapper.patch(srcSample.get(), tgtSample.get());
@@ -7375,14 +7373,14 @@ class CrossPathCorpusTest {
       final var classes = plain.define(MethodHandles.lookup());
       final Class<Object> src = cast(classes.get(PACKAGE + "." + prefix + "Src"));
       @SuppressWarnings("unchecked")
-      final var mapper = (ForwardMapper<Object, Object>) classes
+      final var mapper = (Mapper<Object, Object>) classes
         .get(PACKAGE + "." + prefix + "Runtime")
         .getMethod("mapper")
         .invoke(null);
       final var bridge = emitted(processed, plain, prefix);
       final Attempt sample = () -> src.getMethod("sample").invoke(null);
       final var generated = shapeOf(() -> bridge.getMethod("forward", src).invoke(null, sample.get()));
-      final var reflective = shapeOf(() -> mapper.forward(sample.get()));
+      final var reflective = shapeOf(() -> mapper.map(sample.get()));
       if (!generated.equals(owed) || !reflective.equals(owed)) {
         failures.add(prefix + ": both paths owed " + owed + ", generated " + generated + ", reflective " + reflective);
       }
@@ -7641,7 +7639,7 @@ class CrossPathCorpusTest {
       final Function<Object, Object> forward =
         runtime instanceof TwoWayMapper<?, ?> both
           ? ((TwoWayMapper<Object, Object>) both)::forward
-          : ((ForwardMapper<Object, Object>) runtime)::forward;
+          : ((Mapper<Object, Object>) runtime)::map;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt sample = () -> src.getMethod("sample").invoke(null);
       final var owed = row.forward().replace("%2$s", tgt.getTypeName()).replace("%3$s", PACKAGE + "." + prefix);
@@ -10202,8 +10200,7 @@ class CrossPathCorpusTest {
       final var refusal = refusalOf(build);
       final var built = refusal == null;
       final TwoWayMapper<Object, Object> mapper = built && !forwardOnly ? Telescope.mapper(src, tgt) : null;
-      final ForwardMapper<Object, Object> forwardMapper =
-        built && forwardOnly ? Telescope.mapperForward(src, tgt) : null;
+      final Mapper<Object, Object> forwardMapper = built && forwardOnly ? Telescope.mapperForward(src, tgt) : null;
       if (cell.forward().startsWith(REFUSED)) {
         final var owed = cell.forward().formatted(prefix).substring(REFUSED.length());
         if (processed.success() || !processed.hasError(owed)) {
@@ -10250,7 +10247,7 @@ class CrossPathCorpusTest {
         };
         final Attempt reflective = switch (operation.getKey()) {
           case "forward" -> forwardOnly
-            ? () -> forwardMapper.forward(srcSample.get())
+            ? () -> forwardMapper.map(srcSample.get())
             : () -> mapper.forward(srcSample.get());
           case "backward" -> () -> mapper.backward(tgtSample.get());
           default -> () -> mapper.patch(srcSample.get(), tgtSample.get());
@@ -10752,9 +10749,7 @@ class CrossPathCorpusTest {
       @SuppressWarnings("unchecked")
       final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
-      final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
-        ? (ForwardMapper<Object, Object>) runtime
-        : null;
+      final Mapper<Object, Object> forwardMapper = row.forwardOnly() ? (Mapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt srcSample = () -> src.getMethod("sample").invoke(null);
       final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
@@ -10770,7 +10765,7 @@ class CrossPathCorpusTest {
         };
         final Attempt reflective = switch (operation.getKey()) {
           case "forward" -> forwardMapper != null
-            ? () -> forwardMapper.forward(srcSample.get())
+            ? () -> forwardMapper.map(srcSample.get())
             : () -> mapper.forward(srcSample.get());
           case "backward" -> () -> mapper.backward(tgtSample.get());
           default -> () -> mapper.patch(srcSample.get(), tgtSample.get());
@@ -11460,9 +11455,7 @@ class CrossPathCorpusTest {
       @SuppressWarnings("unchecked")
       final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
-      final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
-        ? (ForwardMapper<Object, Object>) runtime
-        : null;
+      final Mapper<Object, Object> forwardMapper = row.forwardOnly() ? (Mapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt srcSample = () -> src.getMethod("sample").invoke(null);
       final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
@@ -11478,7 +11471,7 @@ class CrossPathCorpusTest {
         };
         final Attempt reflective = switch (operation.getKey()) {
           case "forward" -> forwardMapper != null
-            ? () -> forwardMapper.forward(srcSample.get())
+            ? () -> forwardMapper.map(srcSample.get())
             : () -> mapper.forward(srcSample.get());
           case "backward" -> () -> mapper.backward(tgtSample.get());
           default -> () -> mapper.patch(srcSample.get(), tgtSample.get());
@@ -13510,7 +13503,7 @@ class CrossPathCorpusTest {
     all.add(
       "public class %1$sCarrier {\n" +
         "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-        "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<io.github.eschizoid.telescope.Sources," +
+        "  public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources," +
         " %1$sTgt> MERGE = io.github.eschizoid.telescope.Telescope.merge(%1$sTgt.class,\n    " +
         String.join(",\n    ", qualified) +
         ");\n}\n"
@@ -13818,7 +13811,7 @@ class CrossPathCorpusTest {
       final var warnings = warningsInGenerated(processed);
       if (!warnings.isEmpty()) failures.add(row.name() + ": the generated code warns: " + warnings);
       @SuppressWarnings("unchecked")
-      final var mapper = (TwoWayMapper<Object, Object>) classes
+      final var mapper = (Mapper<Object, Object>) classes
         .get(PACKAGE + "." + prefix + "Runtime")
         .getMethod("mapper")
         .invoke(null);
@@ -13837,7 +13830,7 @@ class CrossPathCorpusTest {
         .orElseThrow();
       final var owed = row.owed().formatted(prefix);
       final var attempts = new LinkedHashMap<String, Attempt>();
-      attempts.put("reflective", () -> mapper.forward(sources));
+      attempts.put("reflective", () -> mapper.map(sources));
       attempts.put("generated from the bag", () -> bridge.getMethod("forward", Sources.class).invoke(null, sources));
       attempts.put("generated from typed sources", () -> typed.invoke(null, args));
       for (final var attempt : attempts.entrySet()) {
@@ -14038,9 +14031,7 @@ class CrossPathCorpusTest {
       @SuppressWarnings("unchecked")
       final TwoWayMapper<Object, Object> mapper = row.forwardOnly() ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
-      final ForwardMapper<Object, Object> forwardMapper = row.forwardOnly()
-        ? (ForwardMapper<Object, Object>) runtime
-        : null;
+      final Mapper<Object, Object> forwardMapper = row.forwardOnly() ? (Mapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt srcSample = () -> src.getMethod("sample").invoke(null);
       final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
@@ -14056,7 +14047,7 @@ class CrossPathCorpusTest {
         };
         final Attempt reflective = switch (operation.getKey()) {
           case "forward" -> forwardMapper != null
-            ? () -> forwardMapper.forward(srcSample.get())
+            ? () -> forwardMapper.map(srcSample.get())
             : () -> mapper.forward(srcSample.get());
           case "backward" -> () -> mapper.backward(tgtSample.get());
           default -> () -> mapper.patch(srcSample.get(), tgtSample.get());
@@ -19102,7 +19093,7 @@ class CrossPathCorpusTest {
       final Function<Object, Object> forward =
         built instanceof TwoWayMapper<?, ?> both
           ? ((TwoWayMapper<Object, Object>) both)::forward
-          : ((ForwardMapper<Object, Object>) built)::forward;
+          : ((Mapper<Object, Object>) built)::map;
       final var owed = new ArrayList<String>();
       final var outcomes = new ArrayList<String>();
       owed.add(cell.forward());
@@ -21542,7 +21533,7 @@ class CrossPathCorpusTest {
       @SuppressWarnings("unchecked")
       final TwoWayMapper<Object, Object> mapper = forwardOnly ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
-      final ForwardMapper<Object, Object> forwardMapper = forwardOnly ? (ForwardMapper<Object, Object>) runtime : null;
+      final Mapper<Object, Object> forwardMapper = forwardOnly ? (Mapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt srcSample = () -> src.getMethod("sample").invoke(null);
       final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
@@ -21558,7 +21549,7 @@ class CrossPathCorpusTest {
         };
         final Attempt reflective = switch (operation.getKey()) {
           case "forward" -> forwardOnly
-            ? () -> forwardMapper.forward(srcSample.get())
+            ? () -> forwardMapper.map(srcSample.get())
             : () -> mapper.forward(srcSample.get());
           case "backward" -> () -> mapper.backward(tgtSample.get());
           default -> () -> mapper.patch(srcSample.get(), tgtSample.get());
@@ -21997,7 +21988,7 @@ class CrossPathCorpusTest {
       @SuppressWarnings("unchecked")
       final TwoWayMapper<Object, Object> mapper = forwardOnly ? null : (TwoWayMapper<Object, Object>) runtime;
       @SuppressWarnings("unchecked")
-      final ForwardMapper<Object, Object> forwardMapper = forwardOnly ? (ForwardMapper<Object, Object>) runtime : null;
+      final Mapper<Object, Object> forwardMapper = forwardOnly ? (Mapper<Object, Object>) runtime : null;
       final var bridge = emitted(processed, plain, prefix, nested);
       final Attempt srcSample = () -> src.getMethod("sample").invoke(null);
       final Attempt tgtSample = () -> tgt.getMethod("sample").invoke(null);
@@ -22013,7 +22004,7 @@ class CrossPathCorpusTest {
         };
         final Attempt reflective = switch (operation.getKey()) {
           case "forward" -> forwardOnly
-            ? () -> forwardMapper.forward(srcSample.get())
+            ? () -> forwardMapper.map(srcSample.get())
             : () -> mapper.forward(srcSample.get());
           case "backward" -> () -> mapper.backward(tgtSample.get());
           default -> () -> mapper.patch(srcSample.get(), tgtSample.get());
@@ -22908,8 +22899,7 @@ class CrossPathCorpusTest {
       }
       final Class<Object> src = cast(classes.get(PACKAGE + "." + prefix + "Src"));
       @SuppressWarnings("unchecked")
-      final Attempt runtime = () ->
-        ((ForwardMapper<Object, Object>) mapper.get()).forward(src.getMethod("sample").invoke(null));
+      final Attempt runtime = () -> ((Mapper<Object, Object>) mapper.get()).map(src.getMethod("sample").invoke(null));
       final var bridge = emitted(processed, plain, prefix);
       final Attempt generated = () ->
         bridge.getMethod("forward", src).invoke(null, src.getMethod("sample").invoke(null));
@@ -23416,7 +23406,7 @@ class CrossPathCorpusTest {
           @SuppressWarnings("unchecked")
           final Attempt attempt = switch (operation.getKey()) {
             case "forward" -> cell.directions() == Directions.FORWARD
-              ? () -> ((ForwardMapper<Object, Object>) field).forward(srcSample.get())
+              ? () -> ((Mapper<Object, Object>) field).map(srcSample.get())
               : () -> ((TwoWayMapper<Object, Object>) field).forward(srcSample.get());
             case "backward" -> () -> ((TwoWayMapper<Object, Object>) field).backward(tgtSample.get());
             default -> () -> ((TwoWayMapper<Object, Object>) field).patch(srcSample.get(), tgtSample.get());
@@ -23527,7 +23517,7 @@ class CrossPathCorpusTest {
 
       import io.github.eschizoid.telescope.annotations.Bridge;
       import io.github.eschizoid.telescope.conversion.EditMapper;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
       public final class Shop {
@@ -23554,7 +23544,7 @@ class CrossPathCorpusTest {
         );
 
         @Bridge
-        public static final ForwardMapper<Line, LineView> VIEW = mapperForward(
+        public static final Mapper<Line, LineView> VIEW = mapperForward(
           Line.class,
           LineView.class,
           compute(LineView::price, service(Catalog::listed)),
@@ -23653,7 +23643,7 @@ class CrossPathCorpusTest {
         import static io.github.eschizoid.telescope.Telescope.mapper;
         import static io.github.eschizoid.telescope.mapping.Mapping.via;
 
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         import java.util.List;
 
@@ -23662,7 +23652,7 @@ class CrossPathCorpusTest {
 
           public static final TwoWayMapper<Tag, TagDto> HOOKED = Shop.TAG.afterForward((tag, dto) -> new TagDto(dto.name() + "!"));
           public static final TwoWayMapper<List<Tag>, List<TagDto>> LIFTED = Shop.TAG.liftList();
-          public static final ForwardMapper<Line, LineView> VIEWED = Shop.VIEW.afterForward(view -> view);
+          public static final Mapper<Line, LineView> VIEWED = Shop.VIEW.andThen(io.github.eschizoid.telescope.Telescope.mapperForward(LineView.class, LineView.class));
 
           public static TwoWayMapper<Box, BoxDto> preBound(final Skus skus) {
             return mapper(Box.class, BoxDto.class, via(Box::tag, BoxDto::tag, Shop.TAG.with(skus)));
@@ -23810,10 +23800,10 @@ class CrossPathCorpusTest {
           .forward(make(l, "Basket", "n", List.of(line(l, "abcd", "z", null))))
       );
       bothOwe("[class svc.Catalog, class svc.Stamps, class svc.Codes, class svc.Skus]", (l, s) ->
-        edit(field(l, "EDITS")).services()
+        edit(field(l, "EDITS")).needs()
       );
       bothOwe("[class svc.Catalog, class svc.Stamps, class svc.Codes, class svc.Skus]", (l, s) ->
-        edit(field(l, "NAMED")).services()
+        edit(field(l, "NAMED")).needs()
       );
     }
 
@@ -23822,14 +23812,14 @@ class CrossPathCorpusTest {
     void forwardAndTwoWay() throws Exception {
       bothOwe("LineView[sku=abc, price=30, total=29, label=L-abc, promoted=true]", (l, s) -> {
         @SuppressWarnings("unchecked")
-        final var view = (ForwardMapper<Object, Object>) field(l, "VIEW");
+        final var view = (Mapper<Object, Object>) field(l, "VIEW");
         final var source = l.loadClass("svc.Line").getConstructor().newInstance();
         l.loadClass("svc.Line").getMethod("setSku", String.class).invoke(source, "abc");
         l.loadClass("svc.Line").getMethod("setPrice", int.class).invoke(source, 7);
-        return view.with(s.get("promotions"), s.get("labels"), s.get("catalog")).forward(source);
+        return view.with(s.get("promotions"), s.get("labels"), s.get("catalog")).map(source);
       });
       bothOwe("[class svc.Catalog, class svc.Labels, class svc.Promotions]", (l, s) ->
-        ((ForwardMapper<?, ?>) field(l, "VIEW")).services()
+        ((Mapper<?, ?>) field(l, "VIEW")).needs()
       );
       bothOwe("TagDto[name=B-9] TagDto[name=t] Tag[name=q]", (l, s) -> {
         @SuppressWarnings("unchecked")
@@ -23864,8 +23854,8 @@ class CrossPathCorpusTest {
       );
       bothOwe(
         "refused: Shop.VIEW needs a bound Catalog for compute(LineView::price, service(Catalog::listed)), and none is" +
-          " bound. Inject the ForwardMapper<Line, LineView> bean, or bind one with Shop.VIEW.with(catalog).",
-        (l, s) -> ((ForwardMapper<?, ?>) field(l, "VIEW")).forward(null)
+          " bound. Inject the Mapper<Line, LineView> bean, or bind one with Shop.VIEW.with(catalog).",
+        (l, s) -> ((Mapper<?, ?>) field(l, "VIEW")).map(null)
       );
     }
 
@@ -23911,7 +23901,9 @@ class CrossPathCorpusTest {
     }
 
     @Test
-    @DisplayName("hooks and lifts on a mapper calling a service keep its services, bound or not, on both paths")
+    @DisplayName(
+      "hooks and lifts on a two-way mapper calling a service, and andThen on a one-way one, keep its services, on both paths"
+    )
     void hooksCarryServices() throws Exception {
       bothOwe(
         "[class svc.Skus] [class svc.Skus] [class svc.Catalog, class svc.Labels, class svc.Promotions]",
@@ -23922,7 +23914,7 @@ class CrossPathCorpusTest {
             " " +
             ((TwoWayMapper<?, ?>) hooks.getField("LIFTED").get(null)).services() +
             " " +
-            ((ForwardMapper<?, ?>) hooks.getField("VIEWED").get(null)).services()
+            ((Mapper<?, ?>) hooks.getField("VIEWED").get(null)).needs()
           );
         }
       );
@@ -24304,7 +24296,7 @@ class CrossPathCorpusTest {
     @Test
     @DisplayName("three levels by pair: the top mapper takes and hands on the services of both levels below it")
     void threeLevelsByPair() throws Exception {
-      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP")).services());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP")).needs());
       bothOwe("Top(top,0,[Mid(pmid,7,[Leaf(abc,30,null)])])", l ->
         edit(bound(l, "TOP")).forward(tree(l, "TopChanges", "MidChanges", "LeafChanges"))
       );
@@ -24317,8 +24309,8 @@ class CrossPathCorpusTest {
     @Test
     @DisplayName("two levels by pair and by via: the middle mapper takes its own service and the leaf's")
     void twoLevels() throws Exception {
-      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "MID")).services());
-      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "MID_VIA")).services());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "MID")).needs());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "MID_VIA")).needs());
       bothOwe("Mid(pmid,8,[Leaf(abc,300,null)])", l ->
         edit(bound(l, "MID_VIA")).forward(make(l, "MidForm", "pmid", List.of(make(l, "LeafForm", "abc"))))
       );
@@ -24327,9 +24319,9 @@ class CrossPathCorpusTest {
     @Test
     @DisplayName("three levels by via, and mixed either way, take and hand on every level's service")
     void threeLevelsByViaAndMixed() throws Exception {
-      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_VIA")).services());
-      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_MIX")).services());
-      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_NAMED")).services());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_VIA")).needs());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_MIX")).needs());
+      bothOwe("[class deep.Promos, class deep.Catalog]", l -> edit(field(l, "TOP_NAMED")).needs());
       bothOwe("Top(top,0,[Mid(pmid,8,[Leaf(abc,300,null)])])", l ->
         edit(bound(l, "TOP_VIA")).forward(tree(l, "TopForm", "MidForm", "LeafForm"))
       );
@@ -24694,7 +24686,7 @@ class CrossPathCorpusTest {
         bothOwe("Entry(1, Product#88) made [Product#88]", (l, em) ->
           edit(field(l, shape)).with(em).patch(entry(l, 1, 5L), sentOf(l, shape, 88L, null))
         );
-        bothOwe("[interface jakarta.persistence.EntityManager] made []", (l, em) -> edit(field(l, shape)).services());
+        bothOwe("[interface jakarta.persistence.EntityManager] made []", (l, em) -> edit(field(l, shape)).needs());
       }
     }
 
@@ -24730,7 +24722,7 @@ class CrossPathCorpusTest {
           .with(em)
           .forward(make(l, "CrateForms", "c", List.of(make(l, "EntryForm", make(l, "ProductRef", 77L, "tea"), 2))))
       );
-      bothOwe("[interface jakarta.persistence.EntityManager] made []", (l, em) -> edit(field(l, "PACKED")).services());
+      bothOwe("[interface jakarta.persistence.EntityManager] made []", (l, em) -> edit(field(l, "PACKED")).needs());
     }
 
     @Test
@@ -24929,7 +24921,7 @@ class CrossPathCorpusTest {
       for (final var path : paths.entrySet()) {
         assertTrue(path.getValue().success(), () -> path.getKey() + ": " + path.getValue().diagnostics());
         final var loader = loaderOf(path.getValue(), "box-same-" + path.getKey());
-        assertEquals("[] made []", outcome((l, em) -> edit(field(l, "SENT")).services(), loader), path.getKey());
+        assertEquals("[] made []", outcome((l, em) -> edit(field(l, "SENT")).needs(), loader), path.getKey());
       }
     }
 
@@ -26220,7 +26212,7 @@ class CrossPathCorpusTest {
     add.accept(
       "Mappers",
       "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-        "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+        "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
         "public interface $Mappers {\n" +
         mappers +
         "}\n"
@@ -26230,34 +26222,34 @@ class CrossPathCorpusTest {
 
   /** The shop's four chains, as the owner writes them. */
   private static final String CHAIN_SHOP_MAPPERS = """
-    ForwardMapper<$CartItem, $Item> ITEM = map($CartItem.class).to($Item.class)
+    Mapper<$CartItem, $Item> ITEM = map($CartItem.class).to($Item.class)
       .set($Item::getPrice).using($Catalog::price);
-    ForwardMapper<$Checkout, $Order> ORDER = map($Checkout.class).to($Order.class)
+    Mapper<$Checkout, $Order> ORDER = map($Checkout.class).to($Order.class)
       .each($Order::getItems, ITEM)
       .set($Order::getMargin).using($Pricing::margin)
       .set($Order::getPlacedAt).using(java.time.Clock::instant);
-    ForwardMapper<$Order, $Receipt> RECEIPT = map($Order.class).to($Receipt.class)
+    Mapper<$Order, $Receipt> RECEIPT = map($Order.class).to($Receipt.class)
       .set($Receipt::customerName).from($Order::getCustomer, $Customer::name)
       .set($Receipt::total).from($Order::total);
-    ForwardMapper<$Order, $PickList> PICK_LIST = map($Order.class).to($PickList.class);
-    ForwardMapper<$Inner, $InnerDto> INNER = map($Inner.class).to($InnerDto.class).set($InnerDto::a).from($Inner::shout);
-    ForwardMapper<$Src, $T> THROUGH = map($Src.class).to($T.class)
+    Mapper<$Order, $PickList> PICK_LIST = map($Order.class).to($PickList.class);
+    Mapper<$Inner, $InnerDto> INNER = map($Inner.class).to($InnerDto.class).set($InnerDto::a).from($Inner::shout);
+    Mapper<$Src, $T> THROUGH = map($Src.class).to($T.class)
       .set($T::single).from($Src::single, INNER)
       .each($T::many, INNER);
-    ForwardMapper<$Hop, $Hops> HOPS = map($Hop.class).to($Hops.class)
+    Mapper<$Hop, $Hops> HOPS = map($Hop.class).to($Hops.class)
       .set($Hops::three).from($Hop::head, $L1::next, $L2::v)
       .set($Hops::four).from($Hop::head, $L1::next, $L2::next, $L3::v)
       .set($Hops::five).from($Hop::head, $L1::next, $L2::next, $L3::next, $L4::v);
-    ForwardMapper<$Node, $NodeDto> NODE = map($Node.class).to($NodeDto.class).set($NodeDto::label).from($Node::shout);
-    ForwardMapper<$Team, $TeamDto> TEAM = map($Team.class).to($TeamDto.class).set($TeamDto::getLabel).from($Team::getName);
-    ForwardMapper<$Named, $NamedDto> NAMED = map($Named.class).to($NamedDto.class);
-    ForwardMapper<$Named2, $Named2Dto> NAMED2 = map($Named2.class).to($Named2Dto.class);
-    ForwardMapper<$Holder, $HolderDto> HOLDER = map($Holder.class).to($HolderDto.class);
-    ForwardMapper<$Abstract, $AbstractDto> ABSTRACT = map($Abstract.class).to($AbstractDto.class);
-    ForwardMapper<$Graph, $GraphDto> RNODE = map($Graph.class).to($GraphDto.class).set($GraphDto::label).from($Graph::shout);
+    Mapper<$Node, $NodeDto> NODE = map($Node.class).to($NodeDto.class).set($NodeDto::label).from($Node::shout);
+    Mapper<$Team, $TeamDto> TEAM = map($Team.class).to($TeamDto.class).set($TeamDto::getLabel).from($Team::getName);
+    Mapper<$Named, $NamedDto> NAMED = map($Named.class).to($NamedDto.class);
+    Mapper<$Named2, $Named2Dto> NAMED2 = map($Named2.class).to($Named2Dto.class);
+    Mapper<$Holder, $HolderDto> HOLDER = map($Holder.class).to($HolderDto.class);
+    Mapper<$Abstract, $AbstractDto> ABSTRACT = map($Abstract.class).to($AbstractDto.class);
+    Mapper<$Graph, $GraphDto> RNODE = map($Graph.class).to($GraphDto.class).set($GraphDto::label).from($Graph::shout);
     java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd");
-    ForwardMapper<$Level, $LevelView> LEVEL = map($Level.class).to($LevelView.class);
-    ForwardMapper<$Ticket, $Slip> SLIP = map($Ticket.class).to($Slip.class)
+    Mapper<$Level, $LevelView> LEVEL = map($Level.class).to($LevelView.class);
+    Mapper<$Ticket, $Slip> SLIP = map($Ticket.class).to($Slip.class)
       .set($Slip::note).from($Ticket::note, String::trim, String::toLowerCase, String::strip, $Texts::shout)
       .orElse($Texts::blank)
       .set($Slip::placed).from($Ticket::placed, DAY::format)
@@ -26305,8 +26297,8 @@ class CrossPathCorpusTest {
         throw new NoSuchMethodException(cell.bridge().getName() + ".forward");
       };
       final Attempt runtime = () -> {
-        final var chain = (ForwardMapper<Object, Object>) twin.chain();
-        return (twin.services().length == 0 ? chain : chain.with(twin.services())).forward(twin.input());
+        final var chain = (Mapper<Object, Object>) twin.chain();
+        return (twin.services().length == 0 ? chain : chain.with(twin.services())).map(twin.input());
       };
       final var owed = cell.owed();
       final var fromGenerated = shapeOf(generated);
@@ -26340,9 +26332,7 @@ class CrossPathCorpusTest {
     final String field,
     final Object input
   ) throws ReflectiveOperationException {
-    return String.valueOf(
-      ((ForwardMapper<Object, Object>) classes.get(holder).getField(field).get(null)).forward(input)
-    );
+    return String.valueOf(((Mapper<Object, Object>) classes.get(holder).getField(field).get(null)).map(input));
   }
 
   private static final String[] TWO_PACKAGES = {
@@ -26361,12 +26351,12 @@ class CrossPathCorpusTest {
     "$.orders.Mappers",
     "import static io.github.eschizoid.telescope.Telescope.map;\nimport $.m.*;\n" +
     "public interface Mappers {\n" +
-    "  io.github.eschizoid.telescope.conversion.ForwardMapper<Order, OrderD> TO_DTO = map(Order.class).to(OrderD.class);\n" +
+    "  io.github.eschizoid.telescope.conversion.Mapper<Order, OrderD> TO_DTO = map(Order.class).to(OrderD.class);\n" +
     "}\n",
     "$.billing.Mappers",
     "import static io.github.eschizoid.telescope.Telescope.map;\nimport $.m.*;\n" +
     "public interface Mappers {\n" +
-    "  io.github.eschizoid.telescope.conversion.ForwardMapper<Bill, BillD> TO_DTO = map(Bill.class).to(BillD.class);\n" +
+    "  io.github.eschizoid.telescope.conversion.Mapper<Bill, BillD> TO_DTO = map(Bill.class).to(BillD.class);\n" +
     "}\n",
   };
 
@@ -26405,11 +26395,11 @@ class CrossPathCorpusTest {
     "public class F { public static String up(String s) { return s == null ? null : s.toUpperCase(); } }",
     "$.M",
     "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-    "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+    "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
     "public interface M {\n" +
-    "  ForwardMapper<Ad, AdD> UP = map(Ad.class).to(AdD.class).set(AdD::c).from(Ad::c, F::up);\n" +
-    "  ForwardMapper<Ad, AdD> BANG = map(Ad.class).to(AdD.class).set(AdD::c).to(\"!\");\n" +
-    "  ForwardMapper<O, D> SW = map(O.class).to(D.class)\n" +
+    "  Mapper<Ad, AdD> UP = map(Ad.class).to(AdD.class).set(AdD::c).from(Ad::c, F::up);\n" +
+    "  Mapper<Ad, AdD> BANG = map(Ad.class).to(AdD.class).set(AdD::c).to(\"!\");\n" +
+    "  Mapper<O, D> SW = map(O.class).to(D.class)\n" +
     "    .set(D::a).from(O::b, UP).set(D::b).from(O::b, BANG).each(D::m, UP);\n" +
     "}\n",
   };
@@ -26447,10 +26437,10 @@ class CrossPathCorpusTest {
         "public record B(String x) {}",
         "$.M",
         "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-          "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
           "public interface M {\n" +
-          "  ForwardMapper<A, B> line = map(A.class).to(B.class);\n" +
-          "  ForwardMapper<A, B> LINE = map(A.class).to(B.class).set(B::x).to(\"x\");\n" +
+          "  Mapper<A, B> line = map(A.class).to(B.class);\n" +
+          "  Mapper<A, B> LINE = map(A.class).to(B.class).set(B::x).to(\"x\");\n" +
           "}\n"
       )
     );
@@ -26486,12 +26476,12 @@ class CrossPathCorpusTest {
       "Shop",
       """
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public interface $Shop {
-        ForwardMapper<$Sale, $Receipt> SHOP = map($Sale.class).to($Receipt.class)
+        Mapper<$Sale, $Receipt> SHOP = map($Sale.class).to($Receipt.class)
           .set($Receipt::note).from($Sale::shopNote)
           .each($Receipt::lines, $Warehouse.LINE);
-        ForwardMapper<$Sale, $Receipt> GIFT = map($Sale.class).to($Receipt.class)
+        Mapper<$Sale, $Receipt> GIFT = map($Sale.class).to($Receipt.class)
           .set($Receipt::note).to("gift")
           .each($Receipt::lines, $Warehouse.LINE);
       }
@@ -26501,10 +26491,10 @@ class CrossPathCorpusTest {
       "Warehouse",
       """
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public interface $Warehouse {
-        ForwardMapper<$Line, $LineView> LINE = map($Line.class).to($LineView.class).set($LineView::bin).to("A");
-        ForwardMapper<$Sale, $Receipt> BIN = map($Sale.class).to($Receipt.class)
+        Mapper<$Line, $LineView> LINE = map($Line.class).to($LineView.class).set($LineView::bin).to("A");
+        Mapper<$Sale, $Receipt> BIN = map($Sale.class).to($Receipt.class)
           .set($Receipt::note).from($Sale::binNote)
           .each($Receipt::lines, LINE);
       }
@@ -26578,8 +26568,8 @@ class CrossPathCorpusTest {
         final var at = entry.getKey().indexOf('.');
         final var holder = entry.getKey().substring(0, at);
         final var fieldName = entry.getKey().substring(at + 1);
-        final var mapper = (ForwardMapper<Object, Object>) type.apply(holder).getField(fieldName).get(null);
-        final var made = String.valueOf(mapper.forward(sale)).replace(column, p);
+        final var mapper = (Mapper<Object, Object>) type.apply(holder).getField(fieldName).get(null);
+        final var made = String.valueOf(mapper.map(sale)).replace(column, p);
         if (!made.equals(entry.getValue())) failures.add(column + " " + entry.getKey() + " gave " + made);
         if (column.equals(p)) {
           final var declared = mapper.explain().declared().orElseThrow();
@@ -26609,7 +26599,7 @@ class CrossPathCorpusTest {
     for (final var column : List.of(p, p + "R")) {
       final var classes = (column.equals(p) ? processed : plain).define(MethodHandles.lookup());
       final Function<String, Class<?>> type = name -> classes.get(PACKAGE + "." + column + name);
-      final var chain = (ForwardMapper<Object, Object>) type.apply("Mappers").getField("SLIP").get(null);
+      final var chain = (Mapper<Object, Object>) type.apply("Mappers").getField("SLIP").get(null);
       final var ticket = type.apply("Ticket").getConstructors()[0];
       final var fees = type.apply("Fees").getConstructor().newInstance();
       final var blanks = type.apply("Texts").getField("blanks");
@@ -26620,7 +26610,7 @@ class CrossPathCorpusTest {
         try {
           return generated
             ? bridge.getMethod("forward", type.apply("Ticket"), type.apply("Fees")).invoke(null, value, fees)
-            : chain.with(fees).forward(value);
+            : chain.with(fees).map(value);
         } catch (final ReflectiveOperationException e) {
           throw new IllegalStateException(e);
         }
@@ -26639,12 +26629,12 @@ class CrossPathCorpusTest {
       if (generated) continue;
       // A call with no service bound is refused naming the chain's field and its word.
       try {
-        chain.forward(ticket.newInstance(null, null, null, null, null));
+        chain.map(ticket.newInstance(null, null, null, null, null));
         failures.add(column + ": converted with no service bound");
       } catch (final IllegalStateException refused) {
         final var owed = (
           "$Mappers.SLIP needs a bound $Fees for set($Slip::fee).using($Fees::fee), and none is bound. Inject the" +
-          " ForwardMapper<$Ticket, $Slip> bean, or bind one with $Mappers.SLIP.with(#Fees)."
+          " Mapper<$Ticket, $Slip> bean, or bind one with $Mappers.SLIP.with(#Fees)."
         ).replace("$", column).replace("#", Character.toLowerCase(column.charAt(0)) + column.substring(1));
         if (!refused.getMessage().equals(owed)) failures.add(column + ": refused with " + refused.getMessage());
       }
@@ -26666,8 +26656,8 @@ class CrossPathCorpusTest {
         "McOldChains",
         head +
           "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-          "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
-          "public interface McOldChains { ForwardMapper<McOldA, McOldB> ITEM = map(McOldA.class).to(McOldB.class); }\n"
+          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
+          "public interface McOldChains { Mapper<McOldA, McOldB> ITEM = map(McOldA.class).to(McOldB.class); }\n"
       )
     );
     assertTrue(processed.success(), processed::errorMessages);
@@ -27029,72 +27019,66 @@ class CrossPathCorpusTest {
   @SuppressWarnings("unchecked")
   void aChainIsRefusedInTheSameWordsOnBothPaths() throws ReflectiveOperationException {
     final var mistakes = new LinkedHashMap<String, String>();
-    mistakes.put("GIFT", "ForwardMapper<$Order, $Gift> GIFT = map($Order.class).to($Gift.class);\n");
-    mistakes.put("BOXED", "ForwardMapper<$Order, $Boxed> BOXED = map($Order.class).to($Boxed.class);\n");
-    mistakes.put(
-      "AMBIGUOUS",
-      "ForwardMapper<$Order, $Ambiguous> AMBIGUOUS = map($Order.class).to($Ambiguous.class);\n"
-    );
-    mistakes.put("UNPAIRED", "ForwardMapper<$Order, $Unpaired> UNPAIRED = map($Order.class).to($Unpaired.class);\n");
+    mistakes.put("GIFT", "Mapper<$Order, $Gift> GIFT = map($Order.class).to($Gift.class);\n");
+    mistakes.put("BOXED", "Mapper<$Order, $Boxed> BOXED = map($Order.class).to($Boxed.class);\n");
+    mistakes.put("AMBIGUOUS", "Mapper<$Order, $Ambiguous> AMBIGUOUS = map($Order.class).to($Ambiguous.class);\n");
+    mistakes.put("UNPAIRED", "Mapper<$Order, $Unpaired> UNPAIRED = map($Order.class).to($Unpaired.class);\n");
     mistakes.put(
       "TWICE",
-      "ForwardMapper<$Order, $Labelled> TWICE = map($Order.class).to($Labelled.class)\n" +
+      "Mapper<$Order, $Labelled> TWICE = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).from($Order::getNumber).set($Labelled::label).from($Order::getNumber);\n"
     );
     mistakes.put(
       "EACH",
-      "ForwardMapper<$Item, $Item> OTHER = map($Item.class).to($Item.class);\n" +
-        "ForwardMapper<$Checkout, $Order> EACH = map($Checkout.class).to($Order.class)\n" +
+      "Mapper<$Item, $Item> OTHER = map($Item.class).to($Item.class);\n" +
+        "Mapper<$Checkout, $Order> EACH = map($Checkout.class).to($Order.class)\n" +
         "  .each($Order::getItems, OTHER)\n" +
         "  .set($Order::getMargin).using($Pricing::margin).set($Order::getPlacedAt).using(java.time.Clock::instant);\n"
     );
     mistakes.put(
       "LAMBDA",
-      "ForwardMapper<$Order, $Labelled> LAMBDA = map($Order.class).to($Labelled.class)\n" +
+      "Mapper<$Order, $Labelled> LAMBDA = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).from(o -> o.getCustomer().name());\n"
     );
     mistakes.put(
       "TO_NULL",
-      "ForwardMapper<$Order, $Labelled> TO_NULL = map($Order.class).to($Labelled.class)\n" +
+      "Mapper<$Order, $Labelled> TO_NULL = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).to(null);\n"
     );
     mistakes.put(
       "OR_ELSE_NULL",
-      "ForwardMapper<$Order, $Labelled> OR_ELSE_NULL = map($Order.class).to($Labelled.class)\n" +
+      "Mapper<$Order, $Labelled> OR_ELSE_NULL = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).from($Order::getNumber).orElse((String) null);\n"
     );
     mistakes.put(
       "OR_ELSE_LAMBDA",
-      "ForwardMapper<$Order, $Labelled> OR_ELSE_LAMBDA = map($Order.class).to($Labelled.class)\n" +
+      "Mapper<$Order, $Labelled> OR_ELSE_LAMBDA = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).from($Order::getNumber).orElse(() -> \"none\");\n"
     );
     mistakes.put(
       "FORMAT",
       "java.text.DecimalFormat MONEY = new java.text.DecimalFormat(\"0.00\");\n" +
-        "ForwardMapper<$Order, $Labelled> FORMAT = map($Order.class).to($Labelled.class)\n" +
+        "Mapper<$Order, $Labelled> FORMAT = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).from($Order::total, MONEY::format);\n"
     );
     mistakes.put(
       "NOT_SET",
-      "ForwardMapper<$InnerDto, $Inner> NOT_SET = map($InnerDto.class).to($Inner.class)\n" +
+      "Mapper<$InnerDto, $Inner> NOT_SET = map($InnerDto.class).to($Inner.class)\n" +
         "  .set($Inner::shout).to(\"x\");\n"
     );
     mistakes.put(
       "NOT_FROM",
-      "ForwardMapper<$Inner, $InnerDto> INNER = map($Inner.class).to($InnerDto.class);\n" +
-        "ForwardMapper<$Src, $T> NOT_FROM = map($Src.class).to($T.class)\n" +
+      "Mapper<$Inner, $InnerDto> INNER = map($Inner.class).to($InnerDto.class);\n" +
+        "Mapper<$Src, $T> NOT_FROM = map($Src.class).to($T.class)\n" +
         "  .set($T::single).from($Src::first, INNER).each($T::many, INNER);\n"
     );
-    mistakes.put("TYPES", "ForwardMapper<$Dated, $DatedDto> TYPES = map($Dated.class).to($DatedDto.class);\n");
-    mistakes.put(
-      "SHAPES",
-      "ForwardMapper<$Order, $CustomerText> SHAPES = map($Order.class).to($CustomerText.class);\n"
-    );
+    mistakes.put("TYPES", "Mapper<$Dated, $DatedDto> TYPES = map($Dated.class).to($DatedDto.class);\n");
+    mistakes.put("SHAPES", "Mapper<$Order, $CustomerText> SHAPES = map($Order.class).to($CustomerText.class);\n");
     // orElse fills a null; a constant nothing maps is still refused, and only that refusal is made.
     mistakes.put(
       "ENUMS",
-      "ForwardMapper<$Delivery, $Speed> SPEED = map($Delivery.class).to($Speed.class);\n" +
-        "ForwardMapper<$Shipped, $ShippedDto> ENUMS = map($Shipped.class).to($ShippedDto.class)\n" +
+      "Mapper<$Delivery, $Speed> SPEED = map($Delivery.class).to($Speed.class);\n" +
+        "Mapper<$Shipped, $ShippedDto> ENUMS = map($Shipped.class).to($ShippedDto.class)\n" +
         "  .set($ShippedDto::delivery).from($Shipped::delivery, SPEED).orElse($Speed.STANDARD);\n"
     );
     final var failures = new ArrayList<String>();
@@ -27119,7 +27103,7 @@ class CrossPathCorpusTest {
       );
       assertTrue(plain.success(), plain::errorMessages);
       final var classes = plain.define(MethodHandles.lookup());
-      final var mapper = (ForwardMapper<Object, Object>) classes
+      final var mapper = (Mapper<Object, Object>) classes
         .get(PACKAGE + "." + p + "RMappers")
         .getField(mistake.getKey())
         .get(null);
@@ -27205,7 +27189,7 @@ class CrossPathCorpusTest {
     add.accept(
       "Mappers",
       "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-        "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+        "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
         "public interface $Mappers {\n" +
         mappers +
         "}\n"
@@ -27229,19 +27213,19 @@ class CrossPathCorpusTest {
 
   /** The enum shop's chains, as the owner writes them. */
   private static final String ENUM_SHOP_MAPPERS = """
-    ForwardMapper<$Status, $StatusView> STATUS = map($Status.class).to($StatusView.class)
+    Mapper<$Status, $StatusView> STATUS = map($Status.class).to($StatusView.class)
       .set($StatusView.CLOSED).from($Status.ARCHIVED, $Status.DELETED);
-    ForwardMapper<$Level, $Grade> LEVEL = map($Level.class).to($Grade.class).set($Grade.TOP).from($Level.HIGH);
-    ForwardMapper<$Status, $Status> TIDY = map($Status.class).to($Status.class).set($Status.ARCHIVED).from($Status.DELETED);
-    ForwardMapper<$Delivery, $DeliveryView> DELIVERY = map($Delivery.class).to($DeliveryView.class);
-    ForwardMapper<$Sizes.Size, $Fits.Cut> CUT = map($Sizes.Size.class).to($Fits.Cut.class)
+    Mapper<$Level, $Grade> LEVEL = map($Level.class).to($Grade.class).set($Grade.TOP).from($Level.HIGH);
+    Mapper<$Status, $Status> TIDY = map($Status.class).to($Status.class).set($Status.ARCHIVED).from($Status.DELETED);
+    Mapper<$Delivery, $DeliveryView> DELIVERY = map($Delivery.class).to($DeliveryView.class);
+    Mapper<$Sizes.Size, $Fits.Cut> CUT = map($Sizes.Size.class).to($Fits.Cut.class)
       .set($Fits.Cut.SMALL).from($Sizes.Size.S);
-    ForwardMapper<$Order, $OrderView> VIEW = map($Order.class).to($OrderView.class)
+    Mapper<$Order, $OrderView> VIEW = map($Order.class).to($OrderView.class)
       .set($OrderView::status).from($Order::status, STATUS)
       .each($OrderView::history, STATUS)
       .each($OrderView::seen, STATUS)
       .set($OrderView::level).from($Order::level, LEVEL);
-    ForwardMapper<$Parcel, $ParcelView> PARCEL = map($Parcel.class).to($ParcelView.class)
+    Mapper<$Parcel, $ParcelView> PARCEL = map($Parcel.class).to($ParcelView.class)
       .set($ParcelView::size).from($Parcel::size, CUT);
     """;
 
@@ -27272,9 +27256,9 @@ class CrossPathCorpusTest {
       final var twin = runtimeCells.get(i);
       final Attempt generated = () ->
         cell.bridge() == null
-          ? ((ForwardMapper<Object, Object>) cell.chain()).forward(cell.input())
+          ? ((Mapper<Object, Object>) cell.chain()).map(cell.input())
           : cell.bridge().getMethod("forward", cell.from()).invoke(null, cell.input());
-      final Attempt runtime = () -> ((ForwardMapper<Object, Object>) twin.chain()).forward(twin.input());
+      final Attempt runtime = () -> ((Mapper<Object, Object>) twin.chain()).map(twin.input());
       final var fromGenerated = shapeOf(generated);
       final var fromRuntime = shapeOf(runtime).replace(p + "R", p);
       if (!fromGenerated.equals(cell.owed())) failures.add(cell.field() + " generated gave " + fromGenerated);
@@ -27469,34 +27453,31 @@ class CrossPathCorpusTest {
   @SuppressWarnings("unchecked")
   void enumMistakesAreRefusedInTheSameWordsOnBothPaths() throws ReflectiveOperationException {
     final var mistakes = new LinkedHashMap<String, String>();
-    mistakes.put(
-      "MISSING",
-      "ForwardMapper<$Status, $StatusView> MISSING = map($Status.class).to($StatusView.class);\n"
-    );
+    mistakes.put("MISSING", "Mapper<$Status, $StatusView> MISSING = map($Status.class).to($StatusView.class);\n");
     mistakes.put(
       "TWICE",
-      "ForwardMapper<$Status, $StatusView> TWICE = map($Status.class).to($StatusView.class)\n" +
+      "Mapper<$Status, $StatusView> TWICE = map($Status.class).to($StatusView.class)\n" +
         "  .set($StatusView.CLOSED).from($Status.ARCHIVED, $Status.DELETED).set($StatusView.PAID).from($Status.ARCHIVED);\n"
     );
     mistakes.put(
       "OFF_ENUM",
-      "ForwardMapper<$Plain, $Labelled> OFF_ENUM = map($Plain.class).to($Labelled.class)" +
+      "Mapper<$Plain, $Labelled> OFF_ENUM = map($Plain.class).to($Labelled.class)" +
         ".set($Labelled.NONE).from($Plain.ONE);\n"
     );
     mistakes.put(
       "FROM_TEXT",
-      "ForwardMapper<String, $StatusView> FROM_TEXT = map(String.class).to($StatusView.class)" +
+      "Mapper<String, $StatusView> FROM_TEXT = map(String.class).to($StatusView.class)" +
         ".set($StatusView.CLOSED).from(\"closed\");\n"
     );
     mistakes.put(
       "PROPERTY",
-      "ForwardMapper<$Status, $StatusView> PROPERTY = map($Status.class).to($StatusView.class)" +
+      "Mapper<$Status, $StatusView> PROPERTY = map($Status.class).to($StatusView.class)" +
         ".set($StatusView::name).from($Status::name);\n"
     );
-    mistakes.put("INSIDE", "ForwardMapper<$Line, $LineView> INSIDE = map($Line.class).to($LineView.class);\n");
-    mistakes.put("MANY", "ForwardMapper<$Batch, $BatchView> MANY = map($Batch.class).to($BatchView.class);\n");
-    mistakes.put("MAYBE", "ForwardMapper<$Maybe, $MaybeView> MAYBE = map($Maybe.class).to($MaybeView.class);\n");
-    mistakes.put("KEYS", "ForwardMapper<$Kept, $KeptView> KEYS = map($Kept.class).to($KeptView.class);\n");
+    mistakes.put("INSIDE", "Mapper<$Line, $LineView> INSIDE = map($Line.class).to($LineView.class);\n");
+    mistakes.put("MANY", "Mapper<$Batch, $BatchView> MANY = map($Batch.class).to($BatchView.class);\n");
+    mistakes.put("MAYBE", "Mapper<$Maybe, $MaybeView> MAYBE = map($Maybe.class).to($MaybeView.class);\n");
+    mistakes.put("KEYS", "Mapper<$Kept, $KeptView> KEYS = map($Kept.class).to($KeptView.class);\n");
     final var failures = new ArrayList<String>();
     var cell = 0;
     for (final var mistake : mistakes.entrySet()) {
@@ -27516,7 +27497,7 @@ class CrossPathCorpusTest {
       );
       assertTrue(plain.success(), plain::errorMessages);
       final var classes = loadedApart(plain);
-      final var mapper = (ForwardMapper<Object, Object>) classes
+      final var mapper = (Mapper<Object, Object>) classes
         .get(PACKAGE + "." + p + "RMappers")
         .getField(mistake.getKey())
         .get(null);

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.quarkus.tests.services.Catalog;
 import io.github.eschizoid.telescope.quarkus.tests.services.Line;
@@ -70,9 +70,9 @@ class FieldBeansTest {
   public static class Lines {
 
     private final EditMapper<LineChanges, Line> lines;
-    private final ForwardMapper<Line, LineView> view;
+    private final Mapper<Line, LineView> view;
 
-    Lines(final EditMapper<LineChanges, Line> lines, final ForwardMapper<Line, LineView> view) {
+    Lines(final EditMapper<LineChanges, Line> lines, final Mapper<Line, LineView> view) {
       this.lines = lines;
       this.view = view;
     }
@@ -80,7 +80,7 @@ class FieldBeansTest {
     @GET
     @Path("/{sku}")
     public LineView line(@PathParam("sku") final String sku) {
-      return view.forward(lines.forward(new LineChanges(sku)));
+      return view.map(lines.forward(new LineChanges(sku)));
     }
   }
 
@@ -89,11 +89,11 @@ class FieldBeansTest {
   EditMapper<LineChanges, Line> named;
 
   @Inject
-  ForwardMapper<Tag, TagView> tags;
+  Mapper<Tag, TagView> tags;
 
   @Inject
   @Named("TagMappers.TAG")
-  ForwardMapper<Tag, TagView> namedTags;
+  Mapper<Tag, TagView> namedTags;
 
   @Inject
   TwoWayMapper<TagView, TagCode> codes;
@@ -114,7 +114,7 @@ class FieldBeansTest {
   void fieldCallingNoServiceIsItsOwnValue() {
     assertThat(tags).isSameAs(TagMappers.TAG);
     assertThat(namedTags).isSameAs(TagMappers.TAG);
-    assertThat(tags.forward(new Tag("gift"))).isEqualTo(new TagView("gift"));
+    assertThat(tags.map(new Tag("gift"))).isEqualTo(new TagView("gift"));
   }
 
   @Test

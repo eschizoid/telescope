@@ -106,10 +106,10 @@ class SealedSourceRootTest {
       SourceRootNoteDto.class,
       to(NAMED_LABEL, SourceRootNoteDto::note)
     );
-    assertEquals(new SourceRootNoteDto("n"), mapper.forward(new NamedCase("n")));
+    assertEquals(new SourceRootNoteDto("n"), mapper.map(new NamedCase("n")));
     assertEquals(
       PairingMessages.sourcePathGivenOffRoot("SomeCase", "SourceRootNoteDto", "to", "SourceRootNamed", "PlainCase"),
-      assertThrows(IllegalStateException.class, () -> mapper.forward(new PlainCase("p"))).getMessage()
+      assertThrows(IllegalStateException.class, () -> mapper.map(new PlainCase("p"))).getMessage()
     );
   }
 
@@ -131,7 +131,7 @@ class SealedSourceRootTest {
         "SourceRootNamed",
         "OpenCaseNonSealed"
       ),
-      assertThrows(IllegalStateException.class, () -> mapper.forward(new OpenCaseNonSealed())).getMessage()
+      assertThrows(IllegalStateException.class, () -> mapper.map(new OpenCaseNonSealed())).getMessage()
     );
   }
 

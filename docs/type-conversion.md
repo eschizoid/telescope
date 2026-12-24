@@ -16,10 +16,10 @@ Three factories build a mapper from the same rows. Pick by the job, not by the t
 | two types that convert both ways, where the round trip is the point       | `mapper`        |
 | writing into an entity or another target, new or held: create, PUT, PATCH | `edits`         |
 
-`Telescope.mapperForward(A.class, B.class, rows...)` returns a `ForwardMapper`: it converts one way, and a target
-property nothing fills stays at its default, which is right for a response.
-`Telescope.mapper(A.class, B.class, rows...)` returns a `TwoWayMapper`, which converts both ways and refuses, when it is
-built, a property on either side that nothing pairs with, since `backward` would lose it.
+`Telescope.mapperForward(A.class, B.class, rows...)` returns a `Mapper`: it converts one way, and a target property
+nothing fills stays at its default, which is right for a response. `Telescope.mapper(A.class, B.class, rows...)` returns
+a `TwoWayMapper`, which converts both ways and refuses, when it is built, a property on either side that nothing pairs
+with, since `backward` would lose it.
 
 `Telescope.edits(P.class, E.class, rows...)` returns an `EditMapper`. `P` is what an edit sends, a partial body, a
 create request or the changes a service works out, and `E` is what it writes into, usually an entity. The rows are
@@ -91,7 +91,7 @@ A forward mapper can also be declared as a chain of words, with no annotation:
 interface OrderMappers {
   DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
 
-  ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+  Mapper<Order, Receipt> RECEIPT = map(Order.class)
     .to(Receipt.class)
     .set(Receipt::customerName)
     .from(Order::getCustomer, Customer::getName)
@@ -185,12 +185,12 @@ A chain maps one enum into another. Constants of one name map themselves; `set(T
 source constant it lists to that target constant instead:
 
 ```java
-ForwardMapper<Status, StatusView> STATUS = map(Status.class)
+Mapper<Status, StatusView> STATUS = map(Status.class)
   .to(StatusView.class)
   .set(StatusView.CLOSED)
   .from(Status.ARCHIVED, Status.DELETED);
 
-ForwardMapper<Order, OrderView> VIEW = map(Order.class)
+Mapper<Order, OrderView> VIEW = map(Order.class)
   .to(OrderView.class)
   .set(OrderView::status)
   .from(Order::getStatus, STATUS);
@@ -230,7 +230,7 @@ applied to, or the first parameter of a static method. The mapper field stays a 
 
 `constant`, `via`, a two-way `to(src, tgt, fwd, bwd)` and a `via` row naming a hand-written class take none. A mapper a
 `via` row names brings its services to the mapper naming it, and so does the edit mapper an element pair converts
-through: `services()` lists them all, each class once, its own rows' first.
+through: `needs()` lists them all, each class once, its own rows' first.
 
 A mapper whose rows call a service runs only once it is bound. On either starter the container registers each `@Bridge`
 field as a bean of the field's own type, `EditMapper<OrderChanges, Order>`, named after the field, `OrderMappers.EDITS`;

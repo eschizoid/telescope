@@ -70,7 +70,7 @@ mapper the way it takes its repository, by constructor injection:
 class OrderController {
 
   private final OrderRepository orders;
-  private final ForwardMapper<Order, OrderDto> dtos; // OrderMappers.DTO
+  private final Mapper<Order, OrderDto> dtos; // OrderMappers.DTO
   private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, bound to the Catalog bean
 }
 ```
@@ -85,7 +85,7 @@ class OrderController {
   named `OrderMappers` in two packages do. The binary name is always an alias of the bean, so
   `@Qualifier("shop.OrderMappers.EDITS")` picks it whatever other fields the application holds.
 - The field's bean is an ordinary bean of its type. A bean of the same type the application declares as well, such as a
-  `@Bean ForwardMapper<Order, OrderDto>` returning the field, stands beside it: an injection point of that type with no
+  `@Bean Mapper<Order, OrderDto>` returning the field, stands beside it: an injection point of that type with no
   qualifier fails with Spring's own ambiguity error, which names both beans, and the field's name picks the field's.
   Remove the bean of your own; the field's is the same mapper.
 - Two `map(...).to(...)` fields of one pair, a receipt for the shop and one for the warehouse, are two beans, each named
@@ -100,21 +100,21 @@ class OrderController {
 ### Choosing a mapper by class
 
 Inject the mapper you need whenever the types are known when you write the code. When the class is only known at run
-time, as in an outbox publisher handed any event, take every `ForwardMapper` bean, field beans included, keep those
-whose target is a message the application publishes, here a type implementing its own `Message` interface, and index
-them by source class. The filter is what lets a receipt and a pick list, both from `Order`, live beside the publisher:
+time, as in an outbox publisher handed any event, take every `Mapper` bean, field beans included, keep those whose
+target is a message the application publishes, here a type implementing its own `Message` interface, and index them by
+source class. The filter is what lets a receipt and a pick list, both from `Order`, live beside the publisher:
 
 ```java
 @Component
 class Publisher {
 
-  private final Map<Class<?>, ForwardMapper<?, ?>> bySource;
+  private final Map<Class<?>, Mapper<?, ?>> bySource;
 
-  Publisher(List<ForwardMapper<?, ?>> mappers) {
+  Publisher(List<Mapper<?, ?>> mappers) {
     bySource = mappers
       .stream()
       .filter((mapper) -> Message.class.isAssignableFrom(mapper.targetClass()))
-      .collect(Collectors.toMap(ForwardMapper::sourceClass, Function.identity()));
+      .collect(Collectors.toMap(Mapper::sourceClass, Function.identity()));
   }
 
   Message messageOf(Object event) {
@@ -123,8 +123,8 @@ class Publisher {
     return Message.class.cast(forward(mapper, event));
   }
 
-  private static <A> Object forward(ForwardMapper<A, ?> mapper, Object event) {
-    return mapper.forward(mapper.sourceClass().cast(event));
+  private static <A> Object forward(Mapper<A, ?> mapper, Object event) {
+    return mapper.map(mapper.sourceClass().cast(event));
   }
 }
 ```
@@ -149,17 +149,17 @@ Mark the static final field holding the EditMapper<OrderChanges, Order> with @Br
 ```
 
 A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
-`ForwardMapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one
-with `@Qualifier` and its bean name when two share a type:
+`Mapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one with
+`@Qualifier` and its bean name when two share a type:
 
 ```text
 Parameter 0 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.TwoWayMapper<shop.Order, shop.OrderDto>' that could not be found.
 
-The @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type ForwardMapper<Order, OrderDto>.
+The @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type Mapper<Order, OrderDto>.
 
 Action:
 
-Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
+Inject Mapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
 ```
 
 Two beans of the type, or a bean whose qualifier does not match, are reported by Spring Boot as before.
@@ -299,18 +299,18 @@ Spring MVC, springdoc and every Java caller see the same type:
 class OrderController {
 
   private final OrderService service;
-  private final ForwardMapper<Order, OrderDto> dto; // OrderMappers.DTO
+  private final Mapper<Order, OrderDto> dto; // OrderMappers.DTO
 
   @PatchMapping("/{number}")
   ResponseEntity<OrderDto> change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
-    return ResponseEntity.of(service.change(number, changes).map(dto::forward));
+    return ResponseEntity.of(service.change(number, changes).map(dto::map));
   }
 }
 ```
 
-A list maps with `stream().map(dto::forward)`, a `Page` with `page.map(dto::forward)`, and a request body is read as the
-type the client sends and mapped by the handler before it calls the service. A response type that reads a lazy property
-of an entity is mapped inside the transaction, after a flush when it shows the version:
+A list maps with `stream().map(dto::map)`, a `Page` with `page.map(dto::map)`, and a request body is read as the type
+the client sends and mapped by the handler before it calls the service. A response type that reads a lazy property of an
+entity is mapped inside the transaction, after a flush when it shows the version:
 [mapping an entity to a response](../jpa/README.md#mapping-an-entity-to-a-response) says where, and why.
 
 ### On the module path

@@ -62,13 +62,13 @@ class BackwardResultFitTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.*;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         import io.github.eschizoid.telescope.conversion.TwoWayMapper;
         public record S(int count) {
           @Bridge static final %s<S, T> M = Telescope.%s(S.class, T.class, to(S::count, T::text,
             Conv::num, Conv::back));
         }
-        """.formatted(factory.equals("mapper") ? "TwoWayMapper" : "ForwardMapper", factory)
+        """.formatted(factory.equals("mapper") ? "TwoWayMapper" : "Mapper", factory)
       ),
       ProcessorHarness.source("demo.T", "package demo; public record T(String text) {}")
     );

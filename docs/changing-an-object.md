@@ -100,7 +100,7 @@ interface OrderMappers {
       .matching(OrderLine::getId)
       .set(OrderLine::getUnitPrice).using(Catalog::price);
 
-  ForwardMapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class).to(Order.class)
+  Mapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class).to(Order.class)
       .set(Order::getNumber).using(Numbers::next)
       .each(Order::getLines, ORDER_LINE); // the same line updater makes new lines
 

@@ -99,8 +99,8 @@ class MappingWhenTest {
       final var lowPrio = new Order("ORD-1", new Address("Chicago", "US"), 1);
       final var highPrio = new Order("ORD-2", new Address("Chicago", "US"), 99);
 
-      assertFalse(mapper.forward(lowPrio).expediteFlag(), "low priority → stamp skipped");
-      assertTrue(mapper.forward(highPrio).expediteFlag(), "high priority → stamped");
+      assertFalse(mapper.map(lowPrio).expediteFlag(), "low priority → stamp skipped");
+      assertTrue(mapper.map(highPrio).expediteFlag(), "high priority → stamped");
     }
   }
 
@@ -127,11 +127,11 @@ class MappingWhenTest {
       );
 
       // low priority → predicate rejects, supplier NOT invoked
-      mapper.forward(new Order("a", new Address("Chicago", "US"), 1));
+      mapper.map(new Order("a", new Address("Chicago", "US"), 1));
       assertEquals(0, calls.get(), "supplier should not fire when predicate rejects");
 
       // high priority → supplier fires once
-      final var hi = mapper.forward(new Order("b", new Address("Chicago", "US"), 50));
+      final var hi = mapper.map(new Order("b", new Address("Chicago", "US"), 50));
       assertEquals("expedite-tenant", hi.tenant());
       assertEquals(1, calls.get());
     }
@@ -155,8 +155,8 @@ class MappingWhenTest {
       final var withShip = new Order("ORD-1", new Address("Chicago", "US"), 1);
       final var noShip = new Order("ORD-2", null, 1);
 
-      assertEquals("Chicago", mapper.forward(withShip).shipCity());
-      assertNull(mapper.forward(noShip).shipCity(), "no shipping → row skipped → leaf stays null");
+      assertEquals("Chicago", mapper.map(withShip).shipCity());
+      assertNull(mapper.map(noShip).shipCity(), "no shipping → row skipped → leaf stays null");
     }
   }
 
@@ -176,8 +176,8 @@ class MappingWhenTest {
         when(o -> o.shipping() != null, to(srcCity, tgtCity))
       );
 
-      assertEquals("Berlin", mapper.forward(new Order("a", new Address("Berlin", "DE"), 1)).shipCity());
-      assertNull(mapper.forward(new Order("b", null, 1)).shipCity());
+      assertEquals("Berlin", mapper.map(new Order("a", new Address("Berlin", "DE"), 1)).shipCity());
+      assertNull(mapper.map(new Order("b", null, 1)).shipCity());
     }
   }
 

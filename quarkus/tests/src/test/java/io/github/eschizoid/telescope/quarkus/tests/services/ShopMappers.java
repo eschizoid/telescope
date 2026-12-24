@@ -7,7 +7,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.service;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /** TwoWayMapper fields whose rows call services, which the extension registers as bound beans. */
 public final class ShopMappers {
@@ -22,7 +22,7 @@ public final class ShopMappers {
   );
 
   @Bridge
-  public static final ForwardMapper<Line, LineView> VIEW = mapperForward(
+  public static final Mapper<Line, LineView> VIEW = mapperForward(
     Line.class,
     LineView.class,
     compute(LineView::label, service(Labels::label))

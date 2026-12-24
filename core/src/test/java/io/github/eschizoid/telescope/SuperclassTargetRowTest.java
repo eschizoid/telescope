@@ -108,7 +108,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowConcreteSub.class,
       constant(SuperRowConcreteBase::getName, "fixed")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowConcreteSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -121,7 +121,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowConcreteSub.class,
       compute(SuperRowConcreteBase::getName, () -> "made")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowConcreteSub.class, result.getClass());
     assertEquals("made", result.getName());
     assertEquals(7, result.getN());
@@ -134,7 +134,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowAbstractSub.class,
       constant(SuperRowAbstractBase::getName, "fixed")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -147,7 +147,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowAbstractSub.class,
       compute(SuperRowAbstractBase::getName, () -> "made")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("made", result.getName());
     assertEquals(7, result.getN());
@@ -160,7 +160,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowGenericSub.class,
       constant(SuperRowGenericBase<String>::getName, "fixed")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowGenericSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -173,7 +173,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowGenericSub.class,
       compute(SuperRowGenericBase<String>::getName, () -> "made")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowGenericSub.class, result.getClass());
     assertEquals("made", result.getName());
     assertEquals(7, result.getN());
@@ -186,7 +186,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowAbstractSub.class,
       constant(Telescope.of(SuperRowAbstractBase.class).field(SuperRowAbstractBase::getName), "fixed")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -199,7 +199,7 @@ class SuperclassTargetRowTest {
       SuperRowHolderSource.class,
       SuperRowHolderSub.class,
       constant(Telescope.of(SuperRowHolderBase.class).field(SuperRowHolderBase::getChild).field(SuperRowSource::n), 9)
-    ).forward(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
+    ).map(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
     assertSame(SuperRowHolderSub.class, result.getClass());
     assertEquals(new SuperRowSource(9), result.getChild());
     assertEquals(List.of("a", "b"), result.getTags());
@@ -213,7 +213,7 @@ class SuperclassTargetRowTest {
       SuperRowHolderSource.class,
       SuperRowHolderSub.class,
       constant(Telescope.of(SuperRowHolderBase.class).each(SuperRowHolderBase::getTags), "x")
-    ).forward(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
+    ).map(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
     assertSame(SuperRowHolderSub.class, result.getClass());
     assertEquals(List.of("x", "x"), result.getTags());
     assertEquals(new SuperRowSource(1), result.getChild());
@@ -290,7 +290,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowAbstractSub.class,
       when((final SuperRowSource s) -> s.n() > 0, constant(SuperRowAbstractBase::getName, "fixed"))
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -303,7 +303,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowConcreteSub.class,
       when((final SuperRowSource s) -> s.n() > 0, compute(SuperRowConcreteBase::getName, () -> "made"))
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowConcreteSub.class, result.getClass());
     assertEquals("made", result.getName());
     assertEquals(7, result.getN());
@@ -340,7 +340,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowNamedRecord.class,
       compute(SuperRowNamed::name, () -> "made")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertEquals(new SuperRowNamedRecord(7, "made"), result);
   }
 
@@ -364,7 +364,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowNamedBean.class,
       constant(SuperRowBeanNamed::getName, "fixed")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowNamedBean.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -403,7 +403,7 @@ class SuperclassTargetRowTest {
           .field(SuperRowAbstractBase::getName),
         "fixed"
       )
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());
@@ -421,7 +421,7 @@ class SuperclassTargetRowTest {
           .field(SuperRowAbstractBase::getName),
         "fixed"
       )
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals(null, result.getName());
     assertEquals(7, result.getN());
@@ -468,7 +468,7 @@ class SuperclassTargetRowTest {
       SuperRowSource.class,
       SuperRowFocusedSub.class,
       constant(SuperRowAbstractBase::getName, "fixed")
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowFocusedSub.class, result.getClass());
     assertEquals("fixed", result.getName());
     assertEquals(7, result.getN());

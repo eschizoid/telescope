@@ -155,7 +155,7 @@ class ViaContainerLiftTest {
     @SuppressWarnings({ "rawtypes", "unchecked" })
     final var row = via((Telescope.Accessor<Quantity, Object>) Quantity::children, Name::children, comparable);
     final var mapper = Telescope.mapperForward(Quantity.class, Name.class, row);
-    assertEquals(new Name(new ChDto("c")), mapper.forward(new Quantity(3)));
+    assertEquals(new Name(new ChDto("c")), mapper.map(new Quantity(3)));
   }
 
   /** A mapper whose source class is the primitive {@code int}, labelling a number. */
@@ -176,7 +176,7 @@ class ViaContainerLiftTest {
       LabelTarget.class,
       via(IntSource::v, LabelTarget::v, fromInt())
     );
-    assertEquals(new LabelTarget(new Label(3)), mapper.forward(new IntSource(3)));
+    assertEquals(new LabelTarget(new Label(3)), mapper.map(new IntSource(3)));
   }
 
   @Test
@@ -187,7 +187,7 @@ class ViaContainerLiftTest {
       LabelTarget.class,
       via(IntegerSource::v, LabelTarget::v, fromInt())
     );
-    assertEquals(new LabelTarget(new Label(3)), mapper.forward(new IntegerSource(3)));
+    assertEquals(new LabelTarget(new Label(3)), mapper.map(new IntegerSource(3)));
   }
 
   @Test
@@ -198,7 +198,7 @@ class ViaContainerLiftTest {
       IntTarget.class,
       via(LabelSource::v, IntTarget::v, toInt())
     );
-    assertEquals(new IntTarget(3), mapper.forward(new LabelSource(new Label(3))));
+    assertEquals(new IntTarget(3), mapper.map(new LabelSource(new Label(3))));
   }
 
   @Test
@@ -209,6 +209,6 @@ class ViaContainerLiftTest {
       IntegerTarget.class,
       via(LabelSource::v, IntegerTarget::v, toInt())
     );
-    assertEquals(new IntegerTarget(3), mapper.forward(new LabelSource(new Label(3))));
+    assertEquals(new IntegerTarget(3), mapper.map(new LabelSource(new Label(3))));
   }
 }

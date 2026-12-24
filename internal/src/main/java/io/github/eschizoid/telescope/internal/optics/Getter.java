@@ -46,8 +46,8 @@ public interface Getter<S, A> extends Fold<S, A> {
   /**
    * Compose with another {@code Getter} to read deeper. {@code this.then(next).get(s)} is
    * equivalent to {@code next.get(this.get(s))} — the canonical Getter-composition shape from the
-   * lattice. Used by {@code ForwardMapper#then} in the {@code conversion} package to keep
-   * forward-only composition lattice-routed instead of an ad-hoc {@code Function} closure.
+   * lattice. Used by {@code Mapper#andThen} in the {@code conversion} package to keep forward-only
+   * composition lattice-routed instead of an ad-hoc {@code Function} closure.
    */
   default <B> Getter<S, B> then(final Getter<A, B> next) {
     return s -> next.get(get(s));
@@ -57,7 +57,7 @@ public interface Getter<S, A> extends Fold<S, A> {
    * Lift an element-level {@code Getter<X, Y>} into a {@code List}-level {@code Getter<List<X>,
    * List<Y>>}. Element-wise read via the element Getter. {@code null} lists round-trip to {@code
    * null} (mirrors the convention of {@link Iso#liftList}). Forward-only counterpart of {@link
-   * Iso#liftList} — used by {@code ForwardMapper#liftList} in the {@code conversion} package.
+   * Iso#liftList}.
    */
   static <X, Y> Getter<List<X>, List<Y>> liftList(final Getter<X, Y> element) {
     return xs -> {

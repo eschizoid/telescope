@@ -27,13 +27,13 @@ class MapperOfAnotherTypeRefusedTest {
     )
     .assertException(
       refusedWith(
-        "No bean of type ForwardMapper<Coin, CoinDto> for parameter 'coins' of" +
+        "No bean of type Mapper<Coin, CoinDto> for parameter 'coins' of" +
           " io.github.eschizoid.telescope.quarkus.tests.otherfield.WantsForwardCoins constructor: the @Bridge field " +
           FIELD +
           " converts Coin → CoinDto, and its bean is of type TwoWayMapper<Coin, CoinDto>. Inject TwoWayMapper<Coin, CoinDto>, or" +
           " declare " +
           FIELD +
-          " as a ForwardMapper<Coin, CoinDto>."
+          " as a Mapper<Coin, CoinDto>."
       )
     );
 

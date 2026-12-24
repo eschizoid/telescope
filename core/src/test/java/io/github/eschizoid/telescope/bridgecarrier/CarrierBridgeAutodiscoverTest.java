@@ -18,7 +18,7 @@ class CarrierBridgeAutodiscoverTest {
   @DisplayName("zero-row mapperForward finds a @Bridge field declared in another package and applies its rename")
   void carrierBridgeAutodiscovered() {
     final var mapper = Telescope.mapperForward(CarrierSrc.class, CarrierTgt.class);
-    final var out = mapper.forward(new CarrierSrc("hello"));
+    final var out = mapper.map(new CarrierSrc("hello"));
     assertEquals("hello", out.renamedName());
   }
 }

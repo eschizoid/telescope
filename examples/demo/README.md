@@ -84,17 +84,17 @@ Each line maps through its own field, and the payment through one field per case
 
 ```java
 @Bridge
-public static final ForwardMapper<OrderLine, OrderLineDto> LINE = mapperForward(
+public static final Mapper<OrderLine, OrderLineDto> LINE = mapperForward(
   OrderLine.class,
   OrderLineDto.class,
   drop(OrderLine::getCostPrice)
 );
 
 @Bridge
-public static final ForwardMapper<Card, CardDto> CARD = mapperForward(Card.class, CardDto.class, drop(Card::token));
+public static final Mapper<Card, CardDto> CARD = mapperForward(Card.class, CardDto.class, drop(Card::token));
 
 @Bridge
-public static final ForwardMapper<BankTransfer, BankTransferDto> BANK = mapperForward(
+public static final Mapper<BankTransfer, BankTransferDto> BANK = mapperForward(
   BankTransfer.class,
   BankTransferDto.class,
   toOneWay(BankTransfer::iban, BankTransferDto::accountEnding, Masks::lastFour)
@@ -104,8 +104,8 @@ public static final ForwardMapper<BankTransfer, BankTransferDto> BANK = mapperFo
 **The customer's name lives on another entity.** `path` reads it through the order's customer:
 `to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)`.
 
-**Code that holds an order converts it through the field.** A test or a service writes
-`OrderMappers.DTO.forward(order)`; a handler injects the field's bean and calls it the same way.
+**Code that holds an order converts it through the field.** A test or a service writes `OrderMappers.DTO.map(order)`; a
+handler injects the field's bean and calls it the same way.
 
 **The list endpoint answers summaries of the entities the service returns.** On Spring, the handler maps each one
 through the bean of `OrderMappers.SUMMARY`:
@@ -113,7 +113,7 @@ through the bean of `OrderMappers.SUMMARY`:
 ```java
 @GetMapping("/orders")
 List<OrderSummary> list() {
-  return orders.list().stream().map(summary::forward).toList();
+  return orders.list().stream().map(summary::map).toList();
 }
 ```
 
@@ -122,7 +122,7 @@ On Quarkus the resource method does the same:
 ```java
 @GET
 public List<OrderSummary> list() {
-  return desk.list().stream().map(summary::forward).toList();
+  return desk.list().stream().map(summary::map).toList();
 }
 ```
 
@@ -133,7 +133,7 @@ app's format; and it shows tags as labels, so they are a set. The v2 response is
 
 ```java
 @Bridge
-public static final ForwardMapper<Order, OrderV2Dto> V2 = mapperForward(
+public static final Mapper<Order, OrderV2Dto> V2 = mapperForward(
   Order.class,
   OrderV2Dto.class,
   to(path(Order::getCustomer, Customer::getName), OrderV2Dto::buyer),
@@ -168,7 +168,7 @@ On Spring the handler takes the type on the wire and maps it before the service 
 @PostMapping("/v2/orders")
 ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
   final var order = orders.place(placeV2.forward(request));
-  return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.forward(order));
+  return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.map(order));
 }
 ```
 
@@ -187,7 +187,7 @@ mappers, one each way:
 @GetMapping("/orders/{number}/customer")
 @Transactional(readOnly = true)
 CustomerCard customerOf(@PathVariable final String number) {
-  return CustomerCards.CARD.forward(orders.get(number).getCustomer());
+  return CustomerCards.CARD.map(orders.get(number).getCustomer());
 }
 ```
 
@@ -210,19 +210,16 @@ field has the name the service uses, so `RequestMappers.IMPORT` has no rows: the
 into the `Delivery` enum and `"true"` into a `boolean`. Each line converts through `IMPORT_LINE`, the mapper of its own
 pair, which turns `"2"` into an `int`. Partners also type SKUs by hand, so its one row cleans each SKU as it is mapped.
 Both starters register every `@Bridge` field as a bean of its own type, and the import handler injects
-`ForwardMapper<ImportedOrder, PlaceOrder>` and calls its `forward`. The import reads with `JsonBinder` rather than
-through the module because a partner's text has to be checked key by key, with the position of each refusal, before
-anything is mapped; the module serves types that the application's own JSON mapper reads and writes for a handler.
+`Mapper<ImportedOrder, PlaceOrder>` and calls its `map`. The import reads with `JsonBinder` rather than through the
+module because a partner's text has to be checked key by key, with the position of each refusal, before anything is
+mapped; the module serves types that the application's own JSON mapper reads and writes for a handler.
 
 ```java
 @Bridge
-public static final ForwardMapper<ImportedOrder, PlaceOrder> IMPORT = mapperForward(
-  ImportedOrder.class,
-  PlaceOrder.class
-);
+public static final Mapper<ImportedOrder, PlaceOrder> IMPORT = mapperForward(ImportedOrder.class, PlaceOrder.class);
 
 @Bridge
-public static final ForwardMapper<ImportedLine, NewLine> IMPORT_LINE = mapperForward(
+public static final Mapper<ImportedLine, NewLine> IMPORT_LINE = mapperForward(
   ImportedLine.class,
   NewLine.class,
   toOneWay(ImportedLine::sku, NewLine::sku, Skus::clean)
@@ -261,7 +258,7 @@ so it reaches the rows that read `Customer`:
 
 ```java
 @Bridge
-public static final TwoWayMapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
+public static final Mapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
   InvoiceDto.class,
   from(Order::getNumber, InvoiceDto::number),
   from(Order::getPlacedOn, InvoiceDto::issuedOn),

@@ -614,8 +614,8 @@ final class MhIsoDifferentialParityTest {
 
   /**
    * Forward-only variant for {@code mapperForward(...)} cases (constant / compute / when) where the
-   * result is a {@link io.github.eschizoid.telescope.conversion.ForwardMapper} with no backward.
-   * The {@code apply} closure builds the forward mapper under the CURRENT toggle and runs it, so
+   * result is a {@link io.github.eschizoid.telescope.conversion.Mapper} with no backward. The
+   * {@code apply} closure builds the forward mapper under the CURRENT toggle and runs it, so
    * toggling {@code MhIso.DISABLE_PROPERTY} between the two calls selects the leaf.
    */
   private <A, B> void diffForward(final String shape, final Function<A, B> applyUnderToggle, final A sample) {
@@ -759,7 +759,7 @@ final class MhIsoDifferentialParityTest {
         Telescope.mapperForward(
           MhComposedBuildParityTest.ThrowingSrc.class,
           MhComposedBuildParityTest.ComputedBuilt.class
-        ).forward(src),
+        ).map(src),
       throwing
     );
     // The comparisons above mean something only when the composed side is a composed build.
@@ -807,7 +807,7 @@ final class MhIsoDifferentialParityTest {
       TgtWide.class,
       constant(TgtWide::tenant, "prod"),
       compute(TgtWide::seq, () -> 42)
-    ).forward(new SrcNarrow("neo"));
+    ).map(new SrcNarrow("neo"));
     assertEquals("neo", wide.name());
     assertEquals("prod", wide.tenant());
     assertEquals(42, wide.seq());
@@ -1243,7 +1243,7 @@ final class MhIsoDifferentialParityTest {
     for (final var s : samples) {
       diffForward(
         "SrcNarrow->TgtWide (constant + compute)",
-        src -> Telescope.mapperForward(SrcNarrow.class, TgtWide.class, constRow, computeRow).forward(src),
+        src -> Telescope.mapperForward(SrcNarrow.class, TgtWide.class, constRow, computeRow).map(src),
         s
       );
     }
@@ -1259,7 +1259,7 @@ final class MhIsoDifferentialParityTest {
     for (final var s : samples) {
       diffForward(
         "SrcNarrow->TgtWide (when-gated)",
-        src -> Telescope.mapperForward(SrcNarrow.class, TgtWide.class, gated, seqConst).forward(src),
+        src -> Telescope.mapperForward(SrcNarrow.class, TgtWide.class, gated, seqConst).map(src),
         s
       );
     }

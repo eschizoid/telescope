@@ -48,7 +48,7 @@ as it is. A loaded one is copied as before.
 ```java
 public record AuthorRow(Long id, String name, List<Book> books) {}
 
-final List<AuthorRow> rows = authors.stream().map(AUTHOR_ROW::forward).toList();
+final List<AuthorRow> rows = authors.stream().map(AUTHOR_ROW::map).toList();
 // Without telescope-jpa: 1 query for the page + 1 per author, to load each author's books.
 // With telescope-jpa:    1 query. Each row holds the author's own lazy collection, unloaded.
 ```
@@ -303,7 +303,7 @@ static final EditMapper<LineRenamed, OrderLine> LINE_RENAMED = edits(
 ```
 
 The reference is made through an `EntityManager`, which the mapper needs as it needs the service a `service(...)` row
-calls: `services()` lists it, and on either starter the `@Bridge` field's bean is injected bound to the container's
+calls: `needs()` lists it, and on either starter the `@Bridge` field's bean is injected bound to the container's
 `EntityManager`, so the handler is the one it always was:
 
 ```java
@@ -440,8 +440,8 @@ proxy's class.
 
 ## Mapping an entity to a response
 
-A handler maps the entity its service answers to a response type in its own code, `dto.forward(order)`, and where it
-maps decides what the response can read.
+A handler maps the entity its service answers to a response type in its own code, `dto.map(order)`, and where it maps
+decides what the response can read.
 
 - **Inside the transaction.** A response type that reads a lazy `@ManyToOne` or a lazy collection reads it through the
   persistence context, which closes when the transaction ends unless Open Session In View keeps it open for the request.
@@ -462,7 +462,7 @@ maps decides what the response can read.
 OrderDto change(@PathVariable String number, @RequestBody OrderChanges changes) {
   final var order = edits.patchInto(orders.findByNumber(number).orElseThrow(), changes);
   entities.flush(); // the answer carries the version this writes
-  return dto.forward(order); // reads the lazy customer and lines inside the transaction
+  return dto.map(order); // reads the lazy customer and lines inside the transaction
 }
 ```
 

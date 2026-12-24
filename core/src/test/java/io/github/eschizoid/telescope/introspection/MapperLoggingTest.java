@@ -35,7 +35,7 @@ class MapperLoggingTest {
     return capture(LOGGER, level, body);
   }
 
-  // Same, on an explicit logger name — used for the ForwardMapper (Source.Target too) and the
+  // Same, on an explicit logger name — used for the Mapper (Source.Target too) and the
   // lifted-shell (List.List) cases, which log under different type-pair names.
   private static List<LogRecord> capture(final String loggerName, final Level level, final Runnable body) {
     final var jul = Logger.getLogger(loggerName);
@@ -87,11 +87,11 @@ class MapperLoggingTest {
   @Test
   @DisplayName("a forward-only mapper logs the same explain structure and value trace")
   void forwardMapperLogsExplainAndTrace() {
-    // ForwardMapper carries its own copy of the logging blocks (not a shared helper), so it needs
+    // Mapper carries its own copy of the logging blocks (not a shared helper), so it needs
     // its own coverage — it must behave identically to the bidirectional TwoWayMapper.
     final var records = capture(Level.ALL, () -> {
       final var mapper = Telescope.mapperForward(Source.class, Target.class);
-      mapper.forward(new Source("Ada", "Paris"));
+      mapper.map(new Source("Ada", "Paris"));
     });
     assertTrue(any(records, "Mapped:"), () -> "expected the explain structure at DEBUG; got " + messages(records));
     assertTrue(any(records, "\"Ada\""), () -> "expected the value trace at TRACE; got " + messages(records));
@@ -113,14 +113,17 @@ class MapperLoggingTest {
   }
 
   @Test
-  @DisplayName("a trail-less lifted shell logs nothing even with the level fully on")
+  @DisplayName("a composed mapper, which has no trail, logs nothing even with the level fully on")
   void silentForTrailLessShellEvenAtTrace() {
-    // A lifted mapper (List<A> → List<B>) has an empty explain trail, so the !isEmpty() guard keeps
-    // it silent at every level — construction and forward alike, even at ALL.
-    final var records = capture("io.github.eschizoid.telescope.mapper.List.List", Level.ALL, () -> {
-      final var lifted = Telescope.mapperForward(Source.class, Target.class).liftList();
-      lifted.forward(List.of(new Source("Ada", "Paris")));
-    });
+    // A composed mapper has an empty explain trail, so the !isEmpty() guard keeps it silent at
+    // every level, building and mapping alike, even at ALL. Its parts are built before the capture,
+    // since each logs its own structure, and the composition reads through them without calling
+    // their map.
+    final var first = Telescope.mapperForward(Source.class, Target.class);
+    final var second = Telescope.mapperForward(Target.class, Target.class);
+    final var records = capture("io.github.eschizoid.telescope.mapper.Source.Target", Level.ALL, () ->
+      first.andThen(second).map(new Source("Ada", "Paris"))
+    );
     assertTrue(records.isEmpty(), () -> "a trail-less shell must stay silent even at ALL; got " + messages(records));
   }
 

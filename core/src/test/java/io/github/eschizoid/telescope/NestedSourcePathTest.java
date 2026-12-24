@@ -224,7 +224,7 @@ class NestedSourcePathTest {
       refused.getMessage()
     );
     final var forward = Telescope.mapperForward(Framed.class, FramedDto.class, to(path, FramedDto::label));
-    assertEquals(new FramedDto("s", 1), forward.forward(new Framed(() -> "s", 1)));
+    assertEquals(new FramedDto("s", 1), forward.map(new Framed(() -> "s", 1)));
   }
 
   @Test
@@ -245,7 +245,7 @@ class NestedSourcePathTest {
       to(name(), FanDto::name),
       to(name(), FanDto::alias)
     );
-    assertEquals(new FanDto("n", "n", 1), forwardOnly.forward(new Holder(new Customer(null, "n"), 1)));
+    assertEquals(new FanDto("n", "n", 1), forwardOnly.map(new Holder(new Customer(null, "n"), 1)));
     final var dropped = assertThrows(IllegalArgumentException.class, () ->
       Telescope.mapper(Holder.class, HolderDto.class, drop(Holder::customer), to(name(), HolderDto::name))
     );

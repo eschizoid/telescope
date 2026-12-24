@@ -277,15 +277,15 @@ class PathShorthandTest {
         Root.class,
         to(path(Invoice::customer, Customer::email), path(Root::a, L1::b, L2::c, L3::d, L4::v))
       );
-      assertEquals("ANN@X.IO", shorthand.forward(INVOICE).a().b().c().d().v());
-      assertEquals(chain.forward(INVOICE), shorthand.forward(INVOICE));
+      assertEquals("ANN@X.IO", shorthand.map(INVOICE).a().b().c().d().v());
+      assertEquals(chain.map(INVOICE), shorthand.map(INVOICE));
       final var zipped = Telescope.mapperForward(
         Invoice.class,
         Root.class,
         zip(path(Invoice::customer, Customer::email), path(Root::a, L1::b, L2::c, L3::d, L4::v))
       );
       final var zippedChain = Telescope.mapperForward(Invoice.class, Root.class, zip(chainEmail, target));
-      assertEquals(zippedChain.forward(INVOICE), zipped.forward(INVOICE));
+      assertEquals(zippedChain.map(INVOICE), zipped.map(INVOICE));
     }
 
     @Test
@@ -304,10 +304,10 @@ class PathShorthandTest {
         compute(path(Invoice::customer, Customer::address, Address::city), () -> "Made")
       );
       final var flat = new Flat("a@b", "Oslo", 2);
-      final var built = shorthand.forward(flat);
+      final var built = shorthand.map(flat);
       assertEquals("fixed@x", built.customer().email());
       assertEquals("Made", built.customer().address().city());
-      assertEquals(chain.forward(flat), built);
+      assertEquals(chain.map(flat), built);
     }
   }
 

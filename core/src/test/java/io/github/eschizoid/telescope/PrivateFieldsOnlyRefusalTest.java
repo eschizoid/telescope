@@ -95,7 +95,7 @@ class PrivateFieldsOnlyRefusalTest {
   @DisplayName("Telescope.fromMap refuses a target writable only through its private fields")
   void fromMapRefuses() {
     final var ex = assertThrows(IllegalStateException.class, () ->
-      Telescope.fromMap(FieldsOnly.class, extract("name", FieldsOnly::getName, Object::toString)).forward(
+      Telescope.fromMap(FieldsOnly.class, extract("name", FieldsOnly::getName, Object::toString)).map(
         Map.of("name", "alice")
       )
     );

@@ -42,7 +42,7 @@ class SuperclassTargetAccessorRowTest {
       SuperRowLabelSource.class,
       SuperRowAbstractSub.class,
       to(LABEL, SuperRowAbstractBase::getName)
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("lbl", result.getName());
     assertEquals(7, result.getN());
@@ -55,7 +55,7 @@ class SuperclassTargetAccessorRowTest {
       SuperRowLabelSource.class,
       SuperRowNamedRecord.class,
       to(LABEL, SuperRowNamed::name)
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertEquals(new SuperRowNamedRecord(7, "lbl"), result);
   }
 
@@ -66,7 +66,7 @@ class SuperclassTargetAccessorRowTest {
       SuperRowOuter.class,
       SuperRowOuterDto.class,
       to(Telescope.of(SuperRowOuter.class).field(SuperRowOuter::n), SuperRowInnerDto::m)
-    ).forward(new SuperRowOuter("top", new SuperRowOuter("in", null)));
+    ).map(new SuperRowOuter("top", new SuperRowOuter("in", null)));
     assertEquals(new SuperRowOuterDto("top", new SuperRowInnerDto("in")), result);
   }
 }

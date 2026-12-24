@@ -18,11 +18,11 @@
  *       {@code updateIndexed}, {@code updateAsync}, {@code updateOptional}, {@code updateEither},
  *       {@code updateValidated}). Multi-edit shapes: {@code Telescope.all(over(...))} declarative;
  *       {@code .with(fn)} / {@code .apply(S)} inline. Mapping shapes: {@code Telescope.map(A)
- *       .to(B)} chain returning {@code ForwardMapper}; {@code Telescope.mapper(...)} returning
- *       {@code TwoWayMapper}, bidirectional, a {@code Telescope} through {@code asTelescope()};
- *       {@code Telescope.mapperForward(...)} returning {@code ForwardMapper} (lenient by default);
- *       {@code Telescope.merge(...)} N-source assembly; {@code Telescope.fromMap(...)}
- *       untyped-source factory. Single type, no category-theory jargon.
+ *       .to(B)} chain returning {@code Mapper}; {@code Telescope.mapper(...)} returning {@code
+ *       TwoWayMapper}, bidirectional, a {@code Telescope} through {@code asTelescope()}; {@code
+ *       Telescope.mapperForward(...)} returning {@code Mapper} (lenient by default); {@code
+ *       Telescope.merge(...)} N-source assembly; {@code Telescope.fromMap(...)} untyped-source
+ *       factory. Single type, no category-theory jargon.
  *   <li>{@link io.github.eschizoid.telescope.effects.Either} — sealed sum type ({@code Left} /
  *       {@code Right}) shipped in-house so the effectful-update API has no Vavr or Arrow
  *       dependency. Used by {@link io.github.eschizoid.telescope.Telescope#updateEither}.
@@ -40,8 +40,8 @@
  * <h2>Public sub-packages</h2>
  *
  * <ul>
- *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code TwoWayMapper}, {@code
- *       ForwardMapper}, {@code EditMapper} (graph mapping) and the bridge SPI.
+ *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code TwoWayMapper}, {@code Mapper},
+ *       {@code EditMapper} (graph mapping) and the bridge SPI.
  *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL ({@code Mapping},
  *       {@code MapStep}, {@code MapExtractStep}, {@code MergeStep}, {@code WriteHint}, {@code
  *       NullHint}, {@code Via}, {@code Drop}, and friends) consumed by {@link

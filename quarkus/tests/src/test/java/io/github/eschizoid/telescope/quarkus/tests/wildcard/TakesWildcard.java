@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests.wildcard;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.wildcard.ThingMappers.Thing;
 import io.github.eschizoid.telescope.quarkus.tests.wildcard.ThingMappers.ThingDto;
 import jakarta.inject.Singleton;
@@ -9,13 +9,13 @@ import jakarta.inject.Singleton;
 @Singleton
 public class TakesWildcard {
 
-  final ForwardMapper<Thing, ? extends ThingDto> things;
+  final Mapper<Thing, ? extends ThingDto> things;
 
-  TakesWildcard(final ForwardMapper<Thing, ? extends ThingDto> things) {
+  TakesWildcard(final Mapper<Thing, ? extends ThingDto> things) {
     this.things = things;
   }
 
   public ThingDto view(final Thing thing) {
-    return things.forward(thing);
+    return things.map(thing);
   }
 }

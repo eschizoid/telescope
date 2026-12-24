@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.codegen.lombok.shop;
 
 import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.ZoneOffset;
@@ -14,9 +14,9 @@ import java.time.format.DateTimeFormatter;
 interface OrderMappers {
   DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneOffset.UTC);
 
-  ForwardMapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
 
-  ForwardMapper<Checkout, Order> ORDER = map(Checkout.class)
+  Mapper<Checkout, Order> ORDER = map(Checkout.class)
     .to(Order.class)
     .each(Order::getItems, ITEM)
     .set(Order::getMargin)
@@ -26,21 +26,21 @@ interface OrderMappers {
     .set(Order::getStatus)
     .from(Checkout::status);
 
-  ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+  Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
 
-  ForwardMapper<Status, StatusView> STATUS = map(Status.class)
+  Mapper<Status, StatusView> STATUS = map(Status.class)
     .to(StatusView.class)
     .set(StatusView.CLOSED)
     .from(Status.ARCHIVED, Status.DELETED);
 
-  ForwardMapper<Order, OrderView> VIEW = map(Order.class)
+  Mapper<Order, OrderView> VIEW = map(Order.class)
     .to(OrderView.class)
     .set(OrderView::status)
     .from(Order::getStatus, STATUS);
 
-  ForwardMapper<Item, LineView> LINE = map(Item.class).to(LineView.class);
+  Mapper<Item, LineView> LINE = map(Item.class).to(LineView.class);
 
-  ForwardMapper<Order, Receipt> RECEIPT = map(Order.class)
+  Mapper<Order, Receipt> RECEIPT = map(Order.class)
     .to(Receipt.class)
     .set(Receipt::customerName)
     .from(Order::getCustomer, Customer::getName)

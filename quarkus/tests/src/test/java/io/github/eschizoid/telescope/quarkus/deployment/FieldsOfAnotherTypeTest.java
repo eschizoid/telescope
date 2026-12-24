@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.quarkus.tests.otherfield.Coin;
 import io.github.eschizoid.telescope.quarkus.tests.otherfield.CoinDto;
@@ -29,7 +29,7 @@ import org.junit.jupiter.api.Test;
 class FieldsOfAnotherTypeTest {
 
   private static final DotName MAPPER = DotName.createSimple(TwoWayMapper.class);
-  private static final DotName FORWARD_MAPPER = DotName.createSimple(ForwardMapper.class);
+  private static final DotName FORWARD_MAPPER = DotName.createSimple(Mapper.class);
 
   private static BridgeProvider coins() throws ReflectiveOperationException {
     return (BridgeProvider) Class.forName(CoinMappers.PROVIDERS[0]).getConstructor().newInstance();

@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.MapStep;
@@ -36,11 +36,7 @@ class RowArgumentReadTest {
 
   /** As {@link #typedMapper}, forward only. */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static <A, B> ForwardMapper<A, B> typedForward(
-    final Class source,
-    final Class target,
-    final MapStep... rows
-  ) {
+  private static <A, B> Mapper<A, B> typedForward(final Class source, final Class target, final MapStep... rows) {
     return Telescope.mapperForward(source, target, rows);
   }
 
@@ -113,13 +109,13 @@ class RowArgumentReadTest {
   @Test
   @DisplayName("a forward-only row checks the value it reads as a forward row does")
   void aForwardOnlyRowChecksItsRead() {
-    final ForwardMapper<Box<String>, Out<String>> mapper = typedForward(
+    final Mapper<Box<String>, Out<String>> mapper = typedForward(
       Box.class,
       Out.class,
       Mapping.<Box<String>, Out<String>, String, String>toOneWay(Box::value, Out::value, s -> s + "!")
     );
-    assertEquals(new Out<>("a!"), mapper.forward(new Box<>("a")));
-    final var refused = assertThrows(ClassCastException.class, () -> mapper.forward(polluted(5)));
+    assertEquals(new Out<>("a!"), mapper.map(new Box<>("a")));
+    final var refused = assertThrows(ClassCastException.class, () -> mapper.map(polluted(5)));
     assertEquals(
       PairingMessages.argumentClassMismatch(Box.class.getTypeName(), "value", "java.lang.Integer", "java.lang.String"),
       refused.getMessage()

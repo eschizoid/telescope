@@ -835,10 +835,10 @@ public class TwoWayMapper<A, B> {
   }
 
   /**
-   * Project this bidirectional mapper to a {@link ForwardMapper} that exposes only the forward
-   * direction. Useful when threading a bidirectional `TwoWayMapper` into a forward-only API surface
-   * (CDI bean wiring, Spring controllers, audit projections) without the call site needing the
-   * `backward()` half.
+   * Project this bidirectional mapper to a {@link Mapper} that exposes only the forward direction.
+   * Useful when threading a bidirectional `TwoWayMapper` into a forward-only API surface (CDI bean
+   * wiring, Spring controllers, audit projections) without the call site needing the `backward()`
+   * half.
    *
    * <p><b>Hooks are carried over.</b> The projection routes through {@code this::forward}, which
    * runs the configured {@link #beforeForward}/{@link #afterForward} chain just like the
@@ -848,12 +848,12 @@ public class TwoWayMapper<A, B> {
    * <pre>{@code
    * TwoWayMapper<UserEntity, UserDto> bidi = Telescope.mapper(UserEntity.class, UserDto.class, ...)
    *     .afterForward(dto -> { dto.setStamp("audited"); return dto; });
-   * ForwardMapper<UserEntity, UserDto> projector = bidi.toForwardMapper();
-   * // projector.forward(entity) runs the afterForward stamp, same as bidi.forward(entity).
+   * Mapper<UserEntity, UserDto> projector = bidi.toForwardMapper();
+   * // projector.map(entity) runs the afterForward stamp, same as bidi.forward(entity).
    * }</pre>
    */
-  public final ForwardMapper<A, B> toForwardMapper() {
-    return ForwardMapper.create(this::forward, sourceClass, targetClass);
+  public final Mapper<A, B> toForwardMapper() {
+    return Mapper.create(this::forward, sourceClass, targetClass);
   }
 
   /**

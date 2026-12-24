@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
@@ -27,8 +27,8 @@ import org.openjdk.jmh.annotations.State;
 public class TransformResultBenchmark {
 
   private BenchTxSrc source;
-  private ForwardMapper<BenchTxSrc, BenchTxTgt> typed;
-  private ForwardMapper<BenchTxSrc, BenchTxTgt> wide;
+  private Mapper<BenchTxSrc, BenchTxTgt> typed;
+  private Mapper<BenchTxSrc, BenchTxTgt> wide;
 
   @Setup
   public void setup() {
@@ -56,12 +56,12 @@ public class TransformResultBenchmark {
 
   @Benchmark
   public BenchTxTgt runtimeTyped() {
-    return typed.forward(source);
+    return typed.map(source);
   }
 
   @Benchmark
   public BenchTxTgt runtimeWide() {
-    return wide.forward(source);
+    return wide.map(source);
   }
 
   @Benchmark

@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedLine;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
@@ -52,31 +52,31 @@ public class OrderResource {
   OrderDesk desk;
 
   @Inject
-  ForwardMapper<ImportedOrder, PlaceOrder> imports;
+  Mapper<ImportedOrder, PlaceOrder> imports;
 
   @Inject
   ObjectMapper json;
 
   @Inject
-  ForwardMapper<Order, OrderDto> dto;
+  Mapper<Order, OrderDto> dto;
 
   @Inject
-  ForwardMapper<Order, OrderSummary> summary;
+  Mapper<Order, OrderSummary> summary;
 
   @Inject
-  ForwardMapper<Order, ShippingLabel> labels;
+  Mapper<Order, ShippingLabel> labels;
 
   /** The order list, one {@link OrderSummary} per order. */
   @GET
   public List<OrderSummary> list() {
-    return desk.list().stream().map(summary::forward).toList();
+    return desk.list().stream().map(summary::map).toList();
   }
 
   /** One order, as {@link OrderDto}. */
   @GET
   @Path("/{number}")
   public OrderDto get(@PathParam("number") final String number) {
-    return dto.forward(desk.get(number));
+    return dto.map(desk.get(number));
   }
 
   @POST
@@ -88,28 +88,28 @@ public class OrderResource {
   @PATCH
   @Path("/{number}")
   public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
-    return dto.forward(desk.change(number, changes));
+    return dto.map(desk.change(number, changes));
   }
 
   @POST
   @Path("/{number}/pay")
   @Consumes(MediaType.WILDCARD)
   public OrderDto pay(@PathParam("number") final String number) {
-    return dto.forward(desk.pay(number));
+    return dto.map(desk.pay(number));
   }
 
   @POST
   @Path("/{number}/ship")
   @Consumes(MediaType.WILDCARD)
   public OrderDto ship(@PathParam("number") final String number) {
-    return dto.forward(desk.ship(number));
+    return dto.map(desk.ship(number));
   }
 
   @POST
   @Path("/{number}/cancel")
   @Consumes(MediaType.WILDCARD)
   public OrderDto cancel(@PathParam("number") final String number) {
-    return dto.forward(desk.cancel(number));
+    return dto.map(desk.cancel(number));
   }
 
   /**
@@ -122,7 +122,7 @@ public class OrderResource {
   public RestResponse<OrderDto> importOrder(final String body) {
     final Order order;
     try {
-      order = desk.place(imports.forward(PartnerFeed.read(body)));
+      order = desk.place(imports.map(PartnerFeed.read(body)));
     } catch (final IllegalArgumentException refused) {
       throw new ImportRefusedException(refused, ImportTrace.of(payload(body)));
     }
@@ -150,12 +150,12 @@ public class OrderResource {
   @GET
   @Path("/{number}/label")
   public ShippingLabel label(@PathParam("number") final String number) {
-    return labels.forward(desk.get(number));
+    return labels.map(desk.get(number));
   }
 
   private RestResponse<OrderDto> created(final Order order) {
     return RestResponse.ResponseBuilder.<OrderDto>created(URI.create("/orders/" + order.getNumber()))
-      .entity(dto.forward(order))
+      .entity(dto.map(order))
       .build();
   }
 }
