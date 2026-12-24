@@ -16,18 +16,24 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The starter guide's publisher, run: it takes every {@code ForwardMapper} bean as a {@code
- * List<ForwardMapper<?, ?>>}, finds the mapper of an event by the event's class, and fails loudly
- * on two mappers from one class and on an event no mapper takes. The guide shows its code.
+ * List<ForwardMapper<?, ?>>}, keeps those to a message, beside which two ordinary mappers from one
+ * class stand, turns an event into its message by the event's class, and fails loudly on two
+ * mappers from one class to a message and on an event no mapper turns into one. The guide shows its
+ * code.
  */
 class PublisherTest {
 
   record OrderPlaced(String number) {}
 
-  record OrderPlacedWire(String number) {}
+  record OrderPlacedMessage(String number) implements Message {}
 
   record OrderShipped(String number, String carrier) {}
 
-  record OrderShippedWire(String number, String carrier) {}
+  record OrderShippedMessage(String number, String carrier) implements Message {}
+
+  record Receipt(String number) {}
+
+  record PickList(String number) {}
 
   record Refund(String number) {}
 
@@ -35,22 +41,32 @@ class PublisherTest {
   static class Mappers {
 
     @Bean
-    ForwardMapper<OrderPlaced, OrderPlacedWire> placed() {
-      return Telescope.mapperForward(OrderPlaced.class, OrderPlacedWire.class);
+    ForwardMapper<OrderPlaced, OrderPlacedMessage> placed() {
+      return Telescope.mapperForward(OrderPlaced.class, OrderPlacedMessage.class);
     }
 
     @Bean
-    ForwardMapper<OrderShipped, OrderShippedWire> shipped() {
-      return Telescope.mapperForward(OrderShipped.class, OrderShippedWire.class);
+    ForwardMapper<OrderShipped, OrderShippedMessage> shipped() {
+      return Telescope.mapperForward(OrderShipped.class, OrderShippedMessage.class);
+    }
+
+    @Bean
+    ForwardMapper<OrderPlaced, Receipt> receipt() {
+      return Telescope.mapperForward(OrderPlaced.class, Receipt.class);
+    }
+
+    @Bean
+    ForwardMapper<OrderPlaced, PickList> pickList() {
+      return Telescope.mapperForward(OrderPlaced.class, PickList.class);
     }
   }
 
   @Configuration(proxyBeanMethods = false)
-  static class SecondPlaced {
+  static class SecondMessage {
 
     @Bean
-    ForwardMapper<OrderPlaced, OrderShippedWire> placedAgain() {
-      return Telescope.mapperForward(OrderPlaced.class, OrderShippedWire.class);
+    ForwardMapper<OrderPlaced, OrderShippedMessage> placedAsShipped() {
+      return Telescope.mapperForward(OrderPlaced.class, OrderShippedMessage.class);
     }
   }
 
@@ -59,23 +75,28 @@ class PublisherTest {
   }
 
   @Test
-  @DisplayName("an event is converted by the mapper of its class, and one no mapper takes is refused")
-  void eachEventFindsItsMapper() {
+  @DisplayName(
+    "an event becomes the message of its class, beside two ordinary mappers from one class, and one no mapper" +
+      " takes is refused"
+  )
+  void eachEventFindsItsMessage() {
     runner().run(context -> {
       final var publisher = context.getBean(Publisher.class);
-      assertThat(publisher.wireOf(new OrderPlaced("SO-1"))).isEqualTo(new OrderPlacedWire("SO-1"));
-      assertThat(publisher.wireOf(new OrderShipped("SO-1", "DHL"))).isEqualTo(new OrderShippedWire("SO-1", "DHL"));
-      assertThatThrownBy(() -> publisher.wireOf(new Refund("SO-1")))
+      assertThat(publisher.messageOf(new OrderPlaced("SO-1"))).isEqualTo(new OrderPlacedMessage("SO-1"));
+      assertThat(publisher.messageOf(new OrderShipped("SO-1", "DHL"))).isEqualTo(
+        new OrderShippedMessage("SO-1", "DHL")
+      );
+      assertThatThrownBy(() -> publisher.messageOf(new Refund("SO-1")))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessage("No mapper from " + Refund.class.getName());
+        .hasMessage("No message from " + Refund.class.getName());
     });
   }
 
   @Test
-  @DisplayName("two mappers from one class fail the startup")
+  @DisplayName("two mappers from one class to a message fail the startup")
   void twoMappersFromOneClassFail() {
     runner()
-      .withUserConfiguration(SecondPlaced.class)
+      .withUserConfiguration(SecondMessage.class)
       .run(context -> {
         var cause = context.getStartupFailure();
         assertThat(cause).isNotNull();
@@ -96,12 +117,16 @@ class PublisherTest {
       Files.readString(root.resolve("src/test/java/io/github/eschizoid/telescope/spring/Publisher.java"))
     );
     for (final var line : shown.lines().toList()) {
-      final var code = squashed(line.replaceAll("//.*", ""));
+      final var code = squashed(line);
       if (!code.isEmpty()) assertThat(source).as("the publisher has no line %s", line.strip()).contains(code);
     }
   }
 
+  /**
+   * The code without {@code final}, whitespace, or the parentheses the guide's formatter puts round
+   * a lambda parameter.
+   */
   private static String squashed(final String code) {
-    return code.replace("final ", "").replaceAll("\\s+", "");
+    return code.replace("final ", "").replaceAll("\\s+", "").replaceAll("\\((\\w+)\\)->", "$1->");
   }
 }
