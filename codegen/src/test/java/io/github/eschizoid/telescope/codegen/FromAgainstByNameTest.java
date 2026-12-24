@@ -251,21 +251,44 @@ class FromAgainstByNameTest {
   @DisplayName("a renamed property gives what a property of its name gives, or is refused alike, on both paths")
   void fromAgainstByName() {
     final var pairs = pairs();
+    final var failures = new ArrayList<String>();
+    // In batches, so no compilation holds every pair's source and trees at once.
+    for (var from = 0; from < pairs.size(); from += BATCH) {
+      check(pairs.subList(from, Math.min(pairs.size(), from + BATCH)), failures);
+    }
+    assertTrue(
+      failures.isEmpty(),
+      () ->
+        failures.size() + " pairs disagree:\n" + String.join("\n", failures.subList(0, Math.min(30, failures.size())))
+    );
+  }
+
+  /** How many pairs one compilation holds. */
+  private static final int BATCH = 130;
+
+  /** Compiles {@code pairs} on both paths and adds what disagrees to {@code failures}. */
+  private static void check(final List<Pair> pairs, final List<String> failures) {
     final var plain = ProcessorHarness.compileFully(List.of(), List.of("-Xmaxerrs", "100000"), model(pairs, Set.of()));
     assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
     final var runtime = ApplyColumns.loader(plain);
 
-    // The generated column leaves out each mapper the processor refuses, keeping what it said.
+    // The generated column leaves out each mapper the processor refuses, keeping what it said, and
+    // keeps no failed compilation past the next one's start.
     final var refusedAtCompile = new HashMap<String, String>();
     final var left = new HashSet<String>();
-    ProcessorHarness.Compilation processed = null;
-    for (var round = 0; round < 6; round++) {
-      processed = ProcessorHarness.compileFully(
+    ClassLoader generated = null;
+    String unbuilt = null;
+    for (var round = 0; round < 6 && generated == null; round++) {
+      final var processed = ProcessorHarness.compileFully(
         List.of(new BridgeProcessor()),
         List.of("-Xmaxerrs", "100000"),
         model(pairs, left)
       );
-      if (processed.success()) break;
+      if (processed.success()) {
+        generated = ApplyColumns.loader(processed);
+        break;
+      }
+      unbuilt = processed.errorMessages();
       for (final var diagnostic : processed.diagnostics()) {
         if (diagnostic.getKind() != Diagnostic.Kind.ERROR || diagnostic.getSource() == null) continue;
         final var matched = MAPPER_FILE.matcher(diagnostic.getSource().getName());
@@ -274,15 +297,13 @@ class FromAgainstByNameTest {
         final var message =
           (matched.group(2) == null ? "" : "GENERATED CODE: ") +
           diagnostic.getMessage(Locale.ROOT).replace("\n    ", "\n  ");
-        refusedAtCompile.merge(file, message, (a, b) -> a);
+        refusedAtCompile.merge(file, message, (x, y) -> x);
         left.add(file);
       }
     }
-    final var compiled = processed;
-    assertTrue(compiled.success(), () -> "compiles with the processor: " + compiled.errorMessages());
-    final var generated = ApplyColumns.loader(compiled);
+    final var lastErrors = unbuilt;
+    assertTrue(generated != null, () -> "compiles with the processor: " + lastErrors);
 
-    final var failures = new ArrayList<String>();
     for (final var p : pairs) {
       final var i = p.index();
       final var pair = p.source() + " -> " + p.target();
@@ -313,10 +334,5 @@ class FromAgainstByNameTest {
         failures.add(pair + ": from gives\n  " + from + "\nwhere a property of its name gives\n  " + byName);
       }
     }
-    assertTrue(
-      failures.isEmpty(),
-      () ->
-        failures.size() + " pairs disagree:\n" + String.join("\n", failures.subList(0, Math.min(30, failures.size())))
-    );
   }
 }
