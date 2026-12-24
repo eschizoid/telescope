@@ -1,17 +1,16 @@
 # telescope-spring-boot-starter
 
-The Spring Boot starter for [telescope](../README.md) collects every `Mapper<A, B>` bean in the application context into
-a `TelescopeMapperRegistry`, so a service can look a mapper up by its source and target class. It also registers every
-`@Bridge` mapper field as a bean of the field's own type, which you inject like any other. In a Spring MVC application,
-it answers telescope's refusals of what a request sent with 422 and 409.
+The Spring Boot starter for [telescope](../README.md) registers every `@Bridge` mapper field as a bean of the field's
+own type, which you inject like any other. In a Spring MVC application, it answers telescope's refusals of what a
+request sent with 422 and 409.
 
 The starter is compiled and tested against Spring Boot 4.2.1 and needs Java 21 or later. It registers itself through
 Spring Boot's autoconfiguration, so there is no `@Enable...` annotation to add.
 
 ## Install
 
-Add the starter as a dependency. Add `telescope-codegen` as an annotation processor when you use `@Bridge`. The registry
-on its own needs only the starter. Use the same telescope version for both artifacts.
+Add the starter as a dependency, and `telescope-codegen` as an annotation processor, which compiles the mapper fields
+the starter makes beans of. Use the same telescope version for both artifacts.
 
 ```kotlin
 // Gradle
@@ -60,72 +59,6 @@ In Maven, put the processor on the compiler plugin's processor path:
 The starter brings in `telescope-core` and `spring-boot-autoconfigure` as `api` dependencies, so you do not declare them
 yourself.
 
-## The mapper registry
-
-The autoconfiguration creates one `TelescopeMapperRegistry` bean and fills it with every `Mapper` bean the context
-holds. The registry indexes each mapper by its `sourceClass()` and `targetClass()`. A generic service can then convert a
-value whose class it learns at run time, without a `switch` over every known pair:
-
-```java
-@Configuration
-class MapperConfig {
-
-  @Bean
-  Mapper<Order, OrderEntity> orderMapper() {
-    return Telescope.mapper(Order.class, OrderEntity.class);
-  }
-
-  @Bean
-  Mapper<Order, OrderDto> orderDtoMapper() {
-    return Telescope.mapper(Order.class, OrderDto.class);
-  }
-}
-
-@Service
-class OrderConverter {
-
-  private final TelescopeMapperRegistry registry;
-
-  OrderConverter(TelescopeMapperRegistry registry) {
-    this.registry = registry;
-  }
-
-  <A, B> B convert(A source, Class<B> targetClass) {
-    @SuppressWarnings("unchecked")
-    Mapper<A, B> mapper = (Mapper<A, B>) registry.get(source.getClass(), targetClass);
-    return mapper.forward(source);
-  }
-}
-```
-
-When a service only ever needs one pair, inject `Mapper<Order, OrderEntity>` directly, because Spring already resolves
-generic beans by type. The registry is for lookups where the pair is not known until run time.
-
-### Registry methods
-
-| Method                      | Returns                                                                                                |
-| --------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `get(sourceClass, target)`  | The mapper. A missing pair throws `IllegalArgumentException`, or returns `null` when fail-fast is off. |
-| `find(sourceClass, target)` | An `Optional` holding the mapper, empty for a missing pair whatever the fail-fast setting.             |
-| `contains(source, target)`  | Whether a mapper is registered for the pair. It never throws.                                          |
-| `size()`                    | The number of mappers in the registry.                                                                 |
-
-The message for a missing pair names both classes and tells you to define a `@Bean Mapper<Source, Target>`.
-
-### Two mappers for the same pair
-
-The pair must identify one mapper. When two `Mapper` beans share a source and target class, building the registry throws
-`IllegalStateException`, so the application context fails to start. The message names the pair. Qualifiers don't help,
-because the registry collects every `Mapper` bean. Keep one `Mapper` bean per pair, and wrap the other in your own type
-or build it where it's used. A bean declared with `@Bean(defaultCandidate = false)` also stays out of the registry, and
-you inject it by its qualifier.
-
-### Replacing the registry
-
-The registry bean is `@ConditionalOnMissingBean`. When you declare your own `@Bean TelescopeMapperRegistry`, for example
-one that wraps the default with logging or metrics, the starter does not create its own. The autoconfiguration is also
-`@ConditionalOnClass(Telescope.class)`, which always holds because the starter depends on `telescope-core`.
-
 ## Every mapper field is a bean
 
 For every `@Bridge` field, the starter registers one singleton bean of the field's declared type, so a class takes a
@@ -146,8 +79,7 @@ class OrderController {
   field's value is read through the provider, so nothing is scanned or read reflectively. A field the processor never
   saw has no bean, and neither has a `private` field, which no provider can read.
 - A field whose rows call no service is a bean holding the field's own value, built only when something injects it, so a
-  field nothing injects costs nothing beyond its definition. A `Mapper` field's bean is built when the registry is,
-  since the registry takes every `Mapper` bean.
+  field nothing injects costs nothing beyond its definition, whatever the field's type.
 - The bean is named after the field as its class writes it, `OrderMappers.EDITS`, where no other field of the
   application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one does, as two classes
   named `OrderMappers` in two packages do. The binary name is always an alias of the bean, so
@@ -156,8 +88,9 @@ class OrderController {
   `@Bean ForwardMapper<Order, OrderDto>` returning the field, stands beside it: an injection point of that type with no
   qualifier fails with Spring's own ambiguity error, which names both beans, and the field's name picks the field's.
   Remove the bean of your own; the field's is the same mapper.
-- A `Mapper<A, B>` field's bean joins the registry under its pair, so a `Mapper` bean of your own for the same pair
-  fails startup, as two `Mapper` beans for one pair do, and the message names both beans.
+- Two `map(...).to(...)` fields of one pair, a receipt for the shop and one for the warehouse, are two beans, each named
+  after its field, and each injected by that name with `@Qualifier`. An injection point of the pair with no qualifier is
+  Spring's own ambiguity error, naming both.
 - At startup the starter logs the beans at `INFO` under `io.github.eschizoid.telescope.spring.TelescopeBridgeFields`,
   one line each, as `OrderMappers.EDITS (OrderChanges → Order), bound to Catalog`, a merge field's sources as
   `merged sources`. An AOT-processed context registers the beans from the code AOT wrote and logs nothing.
@@ -366,19 +299,12 @@ Spring's jars are automatic modules, which declare no dependencies, so a `java -
 
 ## Configuration
 
-| Property                           | Default | Effect                                                                                                                  |
-| ---------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `telescope.registry.fail-fast`     | `true`  | When `true`, `registry.get(...)` throws `IllegalArgumentException` for a missing pair. When `false`, it returns `null`. |
-| `telescope.default-write-strategy` | none    | Bound by `TelescopeProperties`, but nothing reads it yet, so setting it has no effect.                                  |
+| Property                           | Default | Effect                                                                                 |
+| ---------------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| `telescope.default-write-strategy` | none    | Bound by `TelescopeProperties`, but nothing reads it yet, so setting it has no effect. |
 
-`fail-fast` changes only what `get` does. `find` and `contains` behave the same either way, and a duplicate pair fails
-at startup either way.
-
-```yaml
-telescope:
-  registry:
-    fail-fast: false # get returns null for a missing pair instead of throwing
-```
+The JVM switch `-Dtelescope.require-generated=true` is described under
+[Which path each field runs](#which-path-each-field-runs).
 
 ## Example application
 
@@ -388,5 +314,4 @@ request before calling the service, and import a partner's orders through a fiel
 
 ## Quarkus
 
-[`telescope-quarkus`](../quarkus/README.md) offers the same registry through CDI, and registers every `@Bridge` field as
-a CDI bean there.
+[`telescope-quarkus`](../quarkus/README.md) registers every `@Bridge` field as a CDI bean there.

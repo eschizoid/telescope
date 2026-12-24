@@ -35,11 +35,10 @@ import org.springframework.core.ResolvableType;
  * <p>Each bean is named after the field as its class writes it, {@code OrderMappers.EDITS}, where
  * no other field of the application gives that name, and by its class's binary name, {@code
  * shop.OrderMappers.EDITS}, where one does; the binary name is always an alias. Either name is what
- * a {@code @Qualifier} takes. It is an ordinary bean of its type: another bean of that type the
- * application declares makes an unqualified injection point ambiguous, and another {@code Mapper}
- * bean for the pair fails the registry, as two {@code Mapper} beans for one pair do. A service with
- * no bean, or with two beans and none primary, fails startup naming the field, the row and the
- * service.
+ * a {@code @Qualifier} takes. It is an ordinary bean of its type: another bean of that type, a
+ * second field's or the application's own, makes an unqualified injection point ambiguous. A
+ * service with no bean, or with two beans and none primary, fails startup naming the field, the row
+ * and the service.
  *
  * <p>Each definition calls a static factory method of this class with the field's binary name as a
  * string, never a class literal, so Spring AOT writes code for it whatever the access of the class

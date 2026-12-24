@@ -18,8 +18,8 @@ release to release, and leaves the handler's signature saying something other th
 Telescope begins when it is handed objects and ends when it hands one back.
 
 1. **A handler calls its mapper.** Both starters register every mapper field as a bean of its own generic type, bound to
-   the services its rows call, beside the `Mapper` registry. A handler injects the bean and calls it, and declares the
-   type it answers: `return receipt.forward(service.change(number, changes))`.
+   the services its rows call. A handler injects the bean and calls it, and declares the type it answers:
+   `return receipt.forward(service.change(number, changes))`.
 2. **The starters answer telescope's own refusals, and nothing else of the request.** A `StaleEditException` answers
    409, a `RefusedValueException` 422 naming the field, and a duplicate telescope-jpa reads as one property's 409, each
    from a resolver or an exception mapper the application's own handler overrides. They route nothing, read and write no
@@ -43,6 +43,10 @@ Telescope begins when it is handed objects and ends when it hands one back.
 - The Jackson module goes by the same rule (2026-12-24): with it, the code said `Customer` while the wire carried
   `CustomerCard`, and the mapping ran inside Jackson where no call showed it. A handler reads and writes its wire types
   and calls a mapper; `JsonBinder` and `@FromJson`, which read JSON into the object a caller asks for, stay.
+
+- The mapper registry goes by the same rule (2026-12-24): a lookup by pair answered a question no caller asks once a
+  mapper is a bean it injects, and refused two mappers of one pair, which are ordinary. Each is a bean named after its
+  field; an injection with two candidates is the container's own error.
 
 ## Alternatives considered
 

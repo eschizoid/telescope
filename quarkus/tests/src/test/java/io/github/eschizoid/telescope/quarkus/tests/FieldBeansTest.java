@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
-import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.services.Catalog;
 import io.github.eschizoid.telescope.quarkus.tests.services.Line;
 import io.github.eschizoid.telescope.quarkus.tests.services.LineChanges;
@@ -39,8 +39,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * The extension registers a bean of each {@code @Bridge} field, of the field's own type and named
  * after it. A field whose rows call a service is bound to the application's bean of each service; a
  * resource injects it by its type or by the field's name and converts through it. Any other field's
- * bean is the field's own value, built only when something uses it, and a {@code Mapper} field's
- * bean joins the registry.
+ * bean is the field's own value, built only when something uses it, a {@code Mapper} field's too.
  */
 class FieldBeansTest {
 
@@ -96,7 +95,7 @@ class FieldBeansTest {
   ForwardMapper<Tag, TagView> namedTags;
 
   @Inject
-  TelescopeMapperRegistry registry;
+  Mapper<TagView, TagCode> codes;
 
   @Inject
   BeanManager beans;
@@ -118,9 +117,9 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("a Mapper field calling no service joins the registry as its own value")
-  void mapperFieldJoinsTheRegistry() {
-    assertThat(registry.get(TagView.class, TagCode.class)).isSameAs(TagMappers.CODE);
+  @DisplayName("a Mapper field calling no service is injected by its type as the field's own value")
+  void mapperFieldIsInjectedByItsType() {
+    assertThat(codes).isSameAs(TagMappers.CODE);
   }
 
   @Test

@@ -50,10 +50,9 @@ import java.util.function.Predicate;
  * a {@code Mapper.afterForward} hook instead, where the contract is explicit.
  *
  * <p>The same {@code Conditional} instance is reused across every {@code mapper.forward(...)} call
- * (the cached Mapper holds it indefinitely). Production deployments under Spring / Quarkus pin
- * {@code TelescopeMapperRegistry} as a singleton, so the predicate runs concurrently across request
- * threads. Closures that mutate external state (counters, log buffers, ThreadLocal stack unwinding)
- * must be thread-safe.
+ * (the cached Mapper holds it indefinitely). Under Spring / Quarkus a mapper field's bean is a
+ * singleton, so the predicate runs concurrently across request threads. Closures that mutate
+ * external state (counters, log buffers, ThreadLocal stack unwinding) must be thread-safe.
  *
  * <p><b>Same target field — last write wins.</b> Multiple Conditional rows whose inner telescopes
  * claim the same target leaf compose in insertion order — when both predicates accept, the later

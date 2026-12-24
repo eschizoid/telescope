@@ -1,6 +1,12 @@
 # ADR-0027: Rows that call an injected service
 
-**Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04)
+**Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04; the registry removed 2026-12-24)
+
+> **Registry removed (2026-12-24, ADR-0030).** `TelescopeMapperRegistry`, its setting `telescope.registry.fail-fast` and
+> its refusal of two `Mapper` beans for one pair are gone from both starters. Two mappers of one pair are ordinary, a
+> receipt for the shop and one for the warehouse: each is a bean named after its field, injected by that name, and an
+> injection point with no name is the container's own ambiguity. A field bean still binds its services at startup and
+> otherwise is built on first use. Where this record speaks of the registry, it describes it as it was.
 
 > **Amendment (2026-12-04, every field is a bean).** Decision 4 registers a bean only for a field whose rows call a
 > service. Both starters now register a bean for every `@Bridge` field the processor compiled, a `Telescope.merge` field
