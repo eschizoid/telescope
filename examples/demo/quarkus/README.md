@@ -56,9 +56,7 @@ extension registers every `@Bridge` field as a CDI bean of its own type, and
 [`OrderResource`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderResource.java) injects
 `ForwardMapper<ImportedOrder, PlaceOrder>` with `@Inject`.
 
-The partner's JSON text is read by telescope-jackson's `JsonBinder`, as on Spring. The extension installs
-telescope-jackson's `TelescopeModule` in the app's `JsonMapper`, but no customizer hands it a mapper: the customer cards
-the Spring app writes through it exist to hide a lazy Hibernate proxy, and this app keeps its customers in memory.
+The partner's JSON text is read by telescope-jackson's `JsonBinder`, as on Spring.
 
 ### 2. Service
 

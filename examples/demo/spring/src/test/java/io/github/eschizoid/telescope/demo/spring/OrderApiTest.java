@@ -331,7 +331,9 @@ class OrderApiTest {
   }
 
   @Test
-  @DisplayName("Spring's JSON mapper reads a sign-up as a customer, and writes an order's lazy customer as a card")
+  @DisplayName(
+    "a sign-up is read as a card and stored as a customer, and an order's lazy customer is answered as a card"
+  )
   void customersAreReadAndWrittenAsCards() {
     final var created = send(
       HttpMethod.POST,

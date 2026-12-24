@@ -43,13 +43,12 @@ tasks.withType<Javadoc>().configureEach {
     }
 }
 
-// The build steps run inside the Quarkus applications :telescope-quarkus-tests and
-// :telescope-quarkus-jackson-tests boot, so their coverage is those modules' test execution data.
+// The build steps run inside the Quarkus applications :telescope-quarkus-tests boots, so their
+// coverage is that module's test execution data.
 tasks.jacocoTestReport {
-    dependsOn(":telescope-quarkus-tests:test", ":telescope-quarkus-jackson-tests:test")
+    dependsOn(":telescope-quarkus-tests:test")
     executionData(
         rootProject.file("quarkus/tests/build/jacoco/test.exec"),
-        rootProject.file("quarkus/jackson-tests/build/jacoco/test.exec"),
     )
     reports {
         csv.required.set(true)

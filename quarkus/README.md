@@ -5,8 +5,6 @@ registry, `TelescopeMapperRegistry`, that finds a `Mapper<A, B>` by its source c
 telescope's refusals on Quarkus REST; see [Mapping in a resource](#mapping-in-a-resource). Both are the Quarkus
 counterparts of the [Spring Boot starter](../spring-boot-starter/README.md)'s. Every `@Bridge` mapper field of the
 application is a CDI bean of the field's own type; see [Every mapper field is a bean](#every-mapper-field-is-a-bean).
-With [`telescope-jackson`](../jackson/README.md) in the application, it installs that module's `TelescopeModule` in the
-`JsonMapper` Quarkus builds; see [Jackson](#jackson).
 
 The extension's build steps ship in `telescope-quarkus-deployment`, which Quarkus resolves on its own from the runtime
 jar's extension descriptor. An application adds only `telescope-quarkus`, and needs no annotation to switch it on and no
@@ -204,9 +202,6 @@ The module adds these public types:
   whose handles also name each bean.
 - `TelescopeConfig` is a `@ConfigMapping(prefix = "telescope")` interface that holds the `telescope.registry.fail-fast`
   setting.
-
-- `TelescopeModuleCustomizer`, in `io.github.eschizoid.telescope.quarkus.jackson`, names the mappers telescope-jackson's
-  module carries.
 
 The jar includes a pre-built `META-INF/jandex.idx`. Quarkus reads that index to find the producer, so the jar needs no
 `beans.xml` and Quarkus does not warn that the archive has no Jandex index.
@@ -457,28 +452,6 @@ one of `RuntimeException` both, and one of a subclass of `RefusedValueException`
 subclass, though an edit carries it as the cause of the refusal it names; the extension finds it among the causes and
 hands it to that mapper. A refusal the application wraps in an exception of another kind is not looked for.
 
-## Jackson
-
-Quarkus 4 builds its `JsonMapper` on Jackson 3, the Jackson [`telescope-jackson`](../jackson/README.md) is written for.
-With `telescope-jackson` in the application beside the Quarkus Jackson extension, which `quarkus-rest-jackson` brings,
-the extension adds a `TelescopeModule` to that `JsonMapper`, so Jackson reads and writes a domain type in the wire shape
-a mapper converts it from. The module carries only the mappers a `TelescopeModuleCustomizer` bean adds, highest
-`@Priority` first. A `Mapper` bean is not a JSON converter on its own: a mapper between an entity and a DTO would
-otherwise change how every such entity is written.
-
-```java
-@Produces
-@Singleton
-TelescopeModuleCustomizer wireShapes() {
-  return (module) -> module.add(ContactMappers.WIRE);
-}
-```
-
-`TelescopeModule` beans of your own, qualified or not, replace the one the customizers build, and each of them is added.
-A mapper a resource method calls itself is unaffected: the module maps only the domain types it carries. In a native
-image, register each wire type for reflection with `@RegisterForReflection`: the build registers the types a resource
-method names, and the wire type is named only by its mapper.
-
 ## What the module does not include
 
 The module has no `telescope.default-write-strategy` setting.
@@ -486,7 +459,6 @@ The module has no `telescope.default-write-strategy` setting.
 The tests in this module are unit tests of `TelescopeMapperRegistry`, which is plain Java with no CDI dependency, and a
 `@QuarkusComponentTest` class that runs `TelescopeProducer` in an ArC container. The rest is tested in
 [`tests`](tests/), where each test class boots a Quarkus REST application with `QuarkusExtensionTest`: one for the beans
-of the `@Bridge` fields, one for mapping an entity inside and outside a transaction, one for the Jackson module, and one
-for each refusal. The [order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its
-`@QuarkusTest` starts the app and calls its endpoints, and the native-image workflow makes the same calls on the app
-built as a native executable.
+of the `@Bridge` fields, one for mapping an entity inside and outside a transaction, and one for each refusal. The
+[order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its `@QuarkusTest` starts the app
+and calls its endpoints, and the native-image workflow makes the same calls on the app built as a native executable.

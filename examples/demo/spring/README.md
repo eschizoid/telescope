@@ -60,15 +60,9 @@ ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
 Each bean runs the bridge generated from its field in the domain module.
 
 [`CustomerController`](src/main/java/io/github/eschizoid/telescope/demo/spring/CustomerController.java) takes and
-returns the `Customer` entity, and the client sees a `CustomerCard`. With telescope-jackson on the classpath the starter
-installs a `TelescopeModule` in Spring's `JsonMapper`, and
-[`OrderServiceApplication`](src/main/java/io/github/eschizoid/telescope/demo/spring/OrderServiceApplication.java) gives
-it the card mapper through a `TelescopeModuleCustomizer` bean. Jackson then reads a sign-up's body as a card and
-`forward`s it to a `Customer`, and writes a `Customer`, or the lazy proxy an order holds, by `backward` to a card. The
-registration covers every `Customer` the app writes, not only these two endpoints: a response that held a `Customer`
-anywhere would carry a card in its place, which is why the starter adds no mapper to the module until a customizer names
-it. The partner import stays on `JsonBinder`, which checks the partner's text before anything is mapped and names the
-position of each refusal.
+returns a `CustomerCard`. It maps a sign-up's card to a `Customer` through `CustomerCards.CUSTOMER`, and the customer it
+stored, or the lazy proxy an order holds, back to a card through `CustomerCards.CARD`. The partner import stays on
+`JsonBinder`, which checks the partner's text before anything is mapped and names the position of each refusal.
 
 ### 2. Service
 

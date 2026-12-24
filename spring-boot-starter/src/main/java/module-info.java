@@ -17,10 +17,7 @@ module io.github.eschizoid.telescope.spring {
   requires static jakarta.servlet;
   requires static io.github.eschizoid.telescope.jpa;
   requires static jakarta.persistence;
-  requires static io.github.eschizoid.telescope.jackson;
-  requires static tools.jackson.databind;
 
   exports io.github.eschizoid.telescope.spring;
   exports io.github.eschizoid.telescope.spring.web;
-  exports io.github.eschizoid.telescope.spring.jackson;
 }

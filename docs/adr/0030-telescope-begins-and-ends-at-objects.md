@@ -18,8 +18,8 @@ release to release, and leaves the handler's signature saying something other th
 Telescope begins when it is handed objects and ends when it hands one back.
 
 1. **A handler calls its mapper.** Both starters register every mapper field as a bean of its own generic type, bound to
-   the services its rows call, beside the `Mapper` registry and the Jackson module. A handler injects the bean and calls
-   it, and declares the type it answers: `return receipt.forward(service.change(number, changes))`.
+   the services its rows call, beside the `Mapper` registry. A handler injects the bean and calls it, and declares the
+   type it answers: `return receipt.forward(service.change(number, changes))`.
 2. **The starters answer telescope's own refusals, and nothing else of the request.** A `StaleEditException` answers
    409, a `RefusedValueException` 422 naming the field, and a duplicate telescope-jpa reads as one property's 409, each
    from a resolver or an exception mapper the application's own handler overrides. They route nothing, read and write no
@@ -39,6 +39,10 @@ Telescope begins when it is handed objects and ends when it hands one back.
 - A native image needs no wire type registered by telescope: a type a handler declares is one Quarkus sees. The
   extension still registers telescope's service providers and the method references `@Bridge` rows decode, which the
   field beans need.
+
+- The Jackson module goes by the same rule (2026-12-24): with it, the code said `Customer` while the wire carried
+  `CustomerCard`, and the mapping ran inside Jackson where no call showed it. A handler reads and writes its wire types
+  and calls a mapper; `JsonBinder` and `@FromJson`, which read JSON into the object a caller asks for, stay.
 
 ## Alternatives considered
 

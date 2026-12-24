@@ -1,8 +1,15 @@
 # ADR-0016: `telescope-jackson` — Jackson integration via a mapper-backed module and a streaming `JsonBinder`
 
 **Status:** Accepted — grilled 2026-09-07 (two adversarial review passes; 28 findings folded in); sections 1 and 2
-shipped, section 3's `@FromJson` shipped and its generated module not built · **Date:** 2026-09-07 (amended 2026-11-18
-and 2026-12-03)
+shipped, section 3's `@FromJson` shipped and its generated module not built; the module removed 2026-12-24 · **Date:**
+2026-09-07 (amended 2026-11-18 and 2026-12-03)
+
+> **Module removed (2026-12-24, ADR-0030).** `TelescopeModule`, `TelescopeModuleCustomizer` on both starters and the
+> customizer installing the module in Spring Boot's and Quarkus's `JsonMapper` are removed. With them, the code said
+> `Customer` while the wire carried `CustomerCard`, and the mapping ran where no call showed it. A controller or a
+> resource method now reads and writes its wire types with the framework's own Jackson and calls a mapper; a nested wire
+> type is converted by a mapper the outer one names. `TelescopeJson`, `JsonBinder` and `@FromJson` stay as they are.
+> Where this record speaks of the module, it describes it as it was.
 
 ## Context
 

@@ -13,8 +13,6 @@ include("telescope-quarkus-deployment")
 project(":telescope-quarkus-deployment").projectDir = file("quarkus/deployment")
 include("telescope-quarkus-tests")
 project(":telescope-quarkus-tests").projectDir = file("quarkus/tests")
-include("telescope-quarkus-jackson-tests")
-project(":telescope-quarkus-jackson-tests").projectDir = file("quarkus/jackson-tests")
 include("benchmarks")
 
 include("examples:mapstruct-vs-telescope")

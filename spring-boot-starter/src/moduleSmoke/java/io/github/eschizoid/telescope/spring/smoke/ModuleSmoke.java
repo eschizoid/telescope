@@ -23,8 +23,7 @@ import org.springframework.web.servlet.config.annotation.EnableWebMvc;
  * Starts the auto-configurations the starter's jar lists in its {@code AutoConfiguration.imports},
  * read the way Spring Boot reads them, in a servlet web context with every jar on the module path.
  * A handler maps its answer through an injected mapper, another has a value refused, and the run
- * exits non-zero unless the first answers the mapped type and the second the starter's 422. With
- * {@code full}, telescope-jackson is on the path too, and its module must be installed.
+ * exits non-zero unless the first answers the mapped type and the second the starter's 422.
  */
 public final class ModuleSmoke {
 
@@ -65,7 +64,6 @@ public final class ModuleSmoke {
   }
 
   public static void main(final String[] args) throws Exception {
-    final var full = args.length > 0 && args[0].equals("full");
     if (!ModuleSmoke.class.getModule().isNamed()) throw new AssertionError("expected to run on the module path");
     final var starter = AccountView.class.getModule().getLayer().findModule("io.github.eschizoid.telescope.spring");
     if (starter.isEmpty() || !starter.get().isNamed()) throw new AssertionError(
@@ -93,12 +91,7 @@ public final class ModuleSmoke {
       );
       final var refused = body(mvc, "/refused", 422);
       if (!refused.contains("\"field\":\"sku\"")) throw new AssertionError("/refused: unexpected body " + refused);
-      // The full run puts telescope-jackson on the path, and the starter's configuration installs
-      // its module; the bare run leaves it off, and the configuration steps aside.
-      if (context.containsBean("telescopeModule") != full) throw new AssertionError(
-        "expected the telescopeModule bean " + (full ? "with" : "without") + " telescope-jackson on the path"
-      );
-      System.out.println("module-path smoke (" + (full ? "full" : "bare") + "): ok");
+      System.out.println("module-path smoke: ok");
     }
   }
 

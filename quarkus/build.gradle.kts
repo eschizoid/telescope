@@ -48,18 +48,13 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-options", "-parameters"))
 }
 
-// The Quarkus Jackson jar carries no module name, so Gradle puts it on the class path. The Jackson
-// customizer compiles against it by reading the unnamed module; a Quarkus application runs on the
-// class path, where the module descriptor is not read. Every warning fails the runtime's
-// compilation, a deprecated Quarkus API among them, so none is used. Two warnings are left out:
+// Every warning fails the runtime's compilation, a deprecated Quarkus API among them, so none is used. Two warnings are left out:
 // `requires-automatic`, for the Quarkus jars that name a module only in their manifest, and
 // `classfile`, since MicroProfile Config's annotations carry OSGi annotations whose classes are
 // not on the class path.
 tasks.compileJava {
     options.compilerArgs.addAll(
         listOf(
-            "--add-reads",
-            "io.github.eschizoid.telescope.quarkus=ALL-UNNAMED",
             "-Xlint:-requires-automatic",
             "-Xlint:-classfile",
             "-Werror",
@@ -173,11 +168,11 @@ tasks.jacocoTestReport {
     // jacocoTestReport classpath input. Gradle's strict task validation refuses to assume the
     // order — declare it explicitly.
     mustRunAfter(jandex)
-    // The answers to refusals, the field beans and the Jackson customizer run inside the Quarkus
-    // applications :telescope-quarkus-tests and :telescope-quarkus-jackson-tests boot, so those
-    // modules' test execution data counts toward this module's classes too.
-    dependsOn(":telescope-quarkus-tests:test", ":telescope-quarkus-jackson-tests:test")
-    executionData(file("tests/build/jacoco/test.exec"), file("jackson-tests/build/jacoco/test.exec"))
+    // The answers to refusals and the field beans run inside the Quarkus applications
+    // :telescope-quarkus-tests boots, so that module's test execution data counts toward this
+    // module's classes too.
+    dependsOn(":telescope-quarkus-tests:test")
+    executionData(file("tests/build/jacoco/test.exec"))
     reports {
         csv.required.set(true)
         xml.required.set(true)
@@ -189,7 +184,6 @@ tasks.withType<Javadoc>().configureEach {
     mustRunAfter(jandex)
     (options as StandardJavadocDocletOptions).apply {
         addStringOption("Xdoclint:all,-missing", "-quiet")
-        addStringOption("-add-reads", "io.github.eschizoid.telescope.quarkus=ALL-UNNAMED")
     }
 }
 
@@ -208,10 +202,6 @@ dependencies {
     // A stale edit is answered with 409 in an application holding the persistence API, which the
     // exception telescope-jpa refuses one with extends.
     compileOnly(libs.jakartaPersistenceApi)
-    // The Jackson module: installed only in an application that holds telescope-jackson and the
-    // Quarkus Jackson extension.
-    compileOnly(project(":jackson"))
-    compileOnly("io.quarkus:quarkus-jackson")
 
     testImplementation(platform(libs.junitBom))
     testImplementation(libs.junitJupiter)
@@ -302,33 +292,3 @@ dependencies {
 }
 
 tasks.named("check") { dependsOn(tasks.named("compileConsumerJava")) }
-
-// In dev and test mode Quarkus loads a reloadable dependency in a child of the class loader that
-// holds the extension, so the extension's classes cannot see it. Its Gradle plugin marks a local
-// project reloadable unless the first path from the application to it runs through an extension, so
-// inside this build an application reaches every telescope project through this extension first:
-// it declares the extension before any other dependency, and one that holds telescope-jackson takes
-// the extension through this variant, which carries telescope-jackson beneath it. Published jars are
-// never reloadable, so a consumer of the published artifacts needs neither, and the variant is not
-// published.
-val withJackson = configurations.dependencyScope("withJackson")
-
-configurations.consumable("jacksonRuntimeElements") {
-    extendsFrom(configurations.implementation.get(), configurations.runtimeOnly.get(), withJackson.get())
-    attributes {
-        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
-        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
-        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
-        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling.EXTERNAL))
-        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE, objects.named(TargetJvmEnvironment.STANDARD_JVM))
-        attribute(TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE, javaRelease)
-    }
-    outgoing {
-        capability("io.github.eschizoid:telescope-quarkus-with-jackson:${project.version}")
-        artifact(tasks.jar)
-    }
-}
-
-dependencies {
-    "withJackson"(project(":jackson"))
-}

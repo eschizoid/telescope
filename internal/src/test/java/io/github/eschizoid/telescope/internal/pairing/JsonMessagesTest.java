@@ -99,14 +99,14 @@ class JsonMessagesTest {
     );
     assertEquals(
       "TelescopeJson.fromJson: Partner carries @JsonNaming on the class, which JsonBinder does not read; it" +
-        " reads @JsonProperty, @JsonAlias and @JsonIgnore only. Read Partner with Jackson databind, through a" +
-        " TelescopeModule where a mapper converts it, or remove the annotation",
+        " reads @JsonProperty, @JsonAlias and @JsonIgnore only. Read Partner with Jackson databind, or remove the" +
+        " annotation",
       PairingMessages.jsonAnnotationUnsupported("JsonNaming", "the class", "Partner")
     );
     assertEquals(
       "TelescopeJson.fromJson: constant RED of Color carries @JsonProperty, which JsonBinder does not read; it" +
-        " reads an enum constant by its exact name. Read the type holding it with Jackson databind, through a" +
-        " TelescopeModule where a mapper converts it, or remove the annotation",
+        " reads an enum constant by its exact name. Read the type holding it with Jackson databind, or remove the" +
+        " annotation",
       PairingMessages.jsonEnumConstantRenamed("Color", "RED", "JsonProperty")
     );
   }

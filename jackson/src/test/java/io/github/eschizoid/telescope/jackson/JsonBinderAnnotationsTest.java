@@ -307,8 +307,8 @@ class JsonBinderAnnotationsTest {
     void renamedConstants() {
       assertEquals(
         "TelescopeJson.fromJson: constant RED of Color carries @JsonProperty, which JsonBinder does not read; it" +
-          " reads an enum constant by its exact name. Read the type holding it with Jackson databind, through a" +
-          " TelescopeModule where a mapper converts it, or remove the annotation",
+          " reads an enum constant by its exact name. Read the type holding it with Jackson databind, or remove the" +
+          " annotation",
         refusal(() -> TelescopeJson.fromJson(Combinations.Colored.class)).getMessage()
       );
       assertTrue(

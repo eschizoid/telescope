@@ -12,9 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Customers: a sign-up, and the support team's view of who placed an order. Both handlers take and
- * return the {@link Customer} entity. Spring's JSON mapper reads and writes it as a {@link
- * CustomerCard}, through the mapper {@code OrderServiceApplication} gives telescope-jackson's
- * module.
+ * return a {@link CustomerCard}, and map it to and from the {@link Customer} entity through {@link
+ * CustomerCards}.
  */
 @RestController
 class CustomerController {
@@ -29,23 +28,24 @@ class CustomerController {
 
   @PostMapping("/customers")
   @Transactional
-  ResponseEntity<Customer> signUp(@RequestBody final Customer customer) {
-    if (customers.findByEmail(customer.getEmail()).isPresent()) {
-      throw new IllegalStateException("a customer with email " + customer.getEmail() + " already exists");
+  ResponseEntity<CustomerCard> signUp(@RequestBody final CustomerCard card) {
+    if (customers.findByEmail(card.email()).isPresent()) {
+      throw new IllegalStateException("a customer with email " + card.email() + " already exists");
     }
+    final var customer = CustomerCards.CUSTOMER.forward(card);
     // A sign-up creates a customer. An id in the body would make the save update that customer.
     customer.setId(null);
     final var saved = customers.save(customer);
-    return ResponseEntity.created(URI.create("/customers/" + saved.getId())).body(saved);
+    return ResponseEntity.created(URI.create("/customers/" + saved.getId())).body(CustomerCards.CARD.forward(saved));
   }
 
   /**
-   * The customer behind an order. The order holds a lazy Hibernate proxy, which is written as the
-   * {@code Customer} it stands for and loads its row once.
+   * The customer behind an order. The order holds a lazy Hibernate proxy, which the card mapper
+   * reads as the {@code Customer} it stands for, loading its row once.
    */
   @GetMapping("/orders/{number}/customer")
   @Transactional(readOnly = true)
-  Customer customerOf(@PathVariable final String number) {
-    return orders.get(number).getCustomer();
+  CustomerCard customerOf(@PathVariable final String number) {
+    return CustomerCards.CARD.forward(orders.get(number).getCustomer());
   }
 }

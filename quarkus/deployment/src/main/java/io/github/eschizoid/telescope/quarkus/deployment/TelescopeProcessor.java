@@ -13,12 +13,10 @@ import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRefusalMapper;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
 import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldCreator;
-import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
 import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
 import io.quarkus.arc.deployment.ObserverRegistrationPhaseBuildItem;
 import io.quarkus.arc.deployment.SyntheticBeanBuildItem;
 import io.quarkus.arc.deployment.UnremovableBeanBuildItem;
-import io.quarkus.arc.processor.BuiltinScope;
 import io.quarkus.bootstrap.classloading.QuarkusClassLoader;
 import io.quarkus.core.deployment.service.ServiceRegistrar;
 import io.quarkus.deployment.Capabilities;
@@ -51,9 +49,7 @@ import org.jboss.jandex.Type;
  * The build steps of the telescope Quarkus extension. They register telescope's service providers
  * and the method references they decode, so a native image runs the generated bridges; they
  * register a bean of each {@code @Bridge} field; and, with Quarkus REST, they register the mappers
- * answering telescope's refusals. In an application holding telescope-jackson and the Quarkus
- * Jackson extension, they also install telescope-jackson's module in the {@code JsonMapper} Quarkus
- * builds.
+ * answering telescope's refusals.
  */
 class TelescopeProcessor {
 
@@ -89,11 +85,6 @@ class TelescopeProcessor {
   private static final String OPTIMISTIC_LOCK = "jakarta.persistence.OptimisticLockException";
   private static final String PERSISTENCE_EXCEPTION = "jakarta.persistence.PersistenceException";
   private static final String STALE_EDIT = "io.github.eschizoid.telescope.jpa.edits.StaleEditException";
-  // Named rather than loaded, because an application without telescope-jackson or the Quarkus
-  // Jackson extension cannot load them.
-  private static final String TELESCOPE_MODULE = "io.github.eschizoid.telescope.jackson.TelescopeModule";
-  private static final String JSON_MAPPER_CUSTOMIZER =
-    "io.github.eschizoid.telescope.quarkus.jackson.runtime.TelescopeJsonMapperCustomizer";
 
   @BuildStep
   FeatureBuildItem feature() {
@@ -522,23 +513,6 @@ class TelescopeProcessor {
     json.append("\n  ]\n}\n");
     resources.produce(
       new GeneratedResourceBuildItem(LAMBDA_CAPTURING_TYPES, json.toString().getBytes(StandardCharsets.UTF_8))
-    );
-  }
-
-  // telescope-jackson's module goes into the JsonMapper the Quarkus Jackson extension builds, in an
-  // application that holds both; the customizer is not a discovered bean, since its class links
-  // against them.
-  @BuildStep
-  void jacksonModule(final Capabilities capabilities, final BuildProducer<AdditionalBeanBuildItem> beans) {
-    if (!capabilities.isPresent(Capability.JACKSON)) return;
-    final var loader = Thread.currentThread().getContextClassLoader();
-    if (loader.getResource(TELESCOPE_MODULE.replace('.', '/') + ".class") == null) return;
-    beans.produce(
-      AdditionalBeanBuildItem.builder()
-        .addBeanClass(JSON_MAPPER_CUSTOMIZER)
-        .setDefaultScope(BuiltinScope.SINGLETON.getName())
-        .setUnremovable()
-        .build()
     );
   }
 

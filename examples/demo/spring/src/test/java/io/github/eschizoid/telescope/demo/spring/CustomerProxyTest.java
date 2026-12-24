@@ -49,8 +49,10 @@ class CustomerProxyTest {
   }
 
   @Test
-  @DisplayName("backward over an uninitialised customer proxy gives the customer's values and loads its row once")
-  void backwardOverTheProxyLoadsTheCustomerOnce() {
+  @DisplayName(
+    "the card mapper over an uninitialised customer proxy gives the customer's values and loads its row once"
+  )
+  void cardOverTheProxyLoadsTheCustomerOnce() {
     final var statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
     final var wasEnabled = statistics.isStatisticsEnabled();
     statistics.setStatisticsEnabled(true);
@@ -60,7 +62,7 @@ class CustomerProxyTest {
         final var customer = orders.findByNumber("SO-1002").orElseThrow().getCustomer();
         assertThat(Hibernate.isInitialized(customer)).isFalse();
         statistics.clear();
-        final var read = CustomerCards.CARDS.backward(customer);
+        final var read = CustomerCards.CARD.forward(customer);
         assertThat(statistics.getEntityFetchCount()).as("one load of the customer's row").isEqualTo(1L);
         return read;
       });
