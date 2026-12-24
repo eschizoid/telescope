@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.codegen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
@@ -255,7 +255,7 @@ class SetterTypeCrossPathTest {
         Map.of("name", "Ada")
       )) {
         final var generated = outcome(() -> describe(bean, binder.invoke(null, source)));
-        final var reflective = outcome(() -> describe(runtimeBean, Telescope.fromMap(runtimeBean).forward(source)));
+        final var reflective = outcome(() -> describe(runtimeBean, Telescope.fromMap(runtimeBean).map(source)));
         if (!generated.equals(reflective)) {
           failures.add(c.name() + " from " + source + ": generated " + generated + " but runtime " + reflective);
         }
@@ -396,7 +396,7 @@ class SetterTypeCrossPathTest {
       final var both = outcome(() -> String.valueOf(mapper(bean, dst).forward(built)));
       final var bothRefused = both.equals("throws java.lang.IllegalStateException");
       if (bothRefused == c.reflects()) failures.add(c.name() + ": the two-way mapper " + both);
-      final var forwardOnly = outcome(() -> String.valueOf(mapperForward(bean, dst).forward(built)));
+      final var forwardOnly = outcome(() -> String.valueOf(mapperForward(bean, dst).map(built)));
       if (forwardOnly.startsWith("throws")) failures.add(c.name() + ": the forward-only mapper " + forwardOnly);
     }
     assertEquals(List.of(), failures, () -> String.join("\n", failures));
@@ -428,7 +428,7 @@ class SetterTypeCrossPathTest {
           PACKAGE +
           ";\npublic final class %1$sCarrier {\n" +
           "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-          "  public static final io.github.eschizoid.telescope.conversion.ForwardMapper<%1$sSrc, %1$sBean> MAPPER =" +
+          "  public static final io.github.eschizoid.telescope.conversion.Mapper<%1$sSrc, %1$sBean> MAPPER =" +
           " io.github.eschizoid.telescope.Telescope.mapperForward(%1$sSrc.class, %1$sBean.class," +
           " io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sBean, Integer, Object>toOneWay(" +
           "%1$sSrc::count, %1$sBean::getCount, %1$sConv::text));\n" +
@@ -450,7 +450,7 @@ class SetterTypeCrossPathTest {
   }
 
   @SuppressWarnings("unchecked")
-  private static ForwardMapper<Object, Object> mapperForward(final Class<?> from, final Class<?> to) {
+  private static Mapper<Object, Object> mapperForward(final Class<?> from, final Class<?> to) {
     return Telescope.mapperForward((Class<Object>) from, (Class<Object>) to);
   }
 
@@ -706,7 +706,7 @@ class SetterTypeCrossPathTest {
             ";\nfinal class %1$sCarrier {\n" +
             "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
             "  public static final io.github.eschizoid.telescope.conversion." +
-            (forwardOnly ? "ForwardMapper" : "TwoWayMapper") +
+            (forwardOnly ? "Mapper" : "TwoWayMapper") +
             "<%1$sSrc, %1$sBean> MAPPER = io.github.eschizoid.telescope.Telescope." +
             (forwardOnly ? "mapperForward" : "mapper") +
             "(%1$sSrc.class, %1$sBean.class, io.github.eschizoid.telescope.mapping.Mapping." +
@@ -774,7 +774,7 @@ class SetterTypeCrossPathTest {
       if (!written.equals(b.owed())) failures.add(b.name() + ": the bridge built " + written + ", owed " + b.owed());
       // The runtime chooses the setter from the getter's type; fromMap writes a value of it.
       final var reflective = outcome(() ->
-        describe(bean, Telescope.fromMap(bean).forward(Map.of("name", "Ada", "count", 5)))
+        describe(bean, Telescope.fromMap(bean).map(Map.of("name", "Ada", "count", 5)))
       );
       if (!reflective.equals(b.owed())) failures.add(
         b.name() + ": the runtime built " + reflective + ", owed " + b.owed()

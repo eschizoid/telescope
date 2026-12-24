@@ -165,7 +165,7 @@ class SealedInterfaceRowAgreementTest {
                 CASES +
                 ", via(@@Shape::part, @@ShapeDto::part," +
                 " Telescope.mapper(@@Part.class, @@PartDto.class, to(@@Part::v, @@PartDto::v, v -> v + \"!\", v -> v))))" +
-                ".forward(new @@Frame(" +
+                ".map(new @@Frame(" +
                 CIRCLE +
                 "))"
             )
@@ -213,7 +213,7 @@ class SealedInterfaceRowAgreementTest {
             holder(
               "Telescope.mapperForward(@@Shape.class, @@ShapeDto.class, " +
                 CASES +
-                ", constant(@@ShapeDto::title, \"K\")).forward(" +
+                ", constant(@@ShapeDto::title, \"K\")).map(" +
                 CIRCLE +
                 ")"
             )
@@ -238,7 +238,7 @@ class SealedInterfaceRowAgreementTest {
               "Telescope.mapperForward(@@Frame.class, @@FrameDto.class, " +
                 CASES +
                 ", to(@@Circle::name, @@CircleDto::title), to(@@Circle::name, @@CircleDto::name)," +
-                " to(@@Shape::label, @@ShapeDto::title)).forward(new @@Frame(" +
+                " to(@@Shape::label, @@ShapeDto::title)).map(new @@Frame(" +
                 CIRCLE +
                 "))"
             )
@@ -259,7 +259,7 @@ class SealedInterfaceRowAgreementTest {
                 CASES +
                 ", to(@@Circle::name, @@CircleDto::title, s -> s + \"!\", s -> s), to(@@Circle::name, @@CircleDto::name)," +
                 " to(@@Shape::label, @@ShapeDto::title))" +
-                ".forward(new @@Frame(" +
+                ".map(new @@Frame(" +
                 CIRCLE +
                 "))"
             )
@@ -305,7 +305,7 @@ class SealedInterfaceRowAgreementTest {
               "Telescope.mapperForward(@@Zoo.class, @@ZooDto.class, " +
                 ANIMAL_CASES +
                 ", to(@@Animal::name, @@AnimalDto::title), to(@@Pet::nick, @@PetDto::title))" +
-                ".forward(new @@Zoo(new @@Cat(\"n\", \"k\")))"
+                ".map(new @@Zoo(new @@Cat(\"n\", \"k\")))"
             )
         ),
         "SiOZooDto[a=SiOCatDto[title=k, alias=null]]"
@@ -323,7 +323,7 @@ class SealedInterfaceRowAgreementTest {
               "Telescope.mapperForward(@@Zoo.class, @@ZooDto.class, " +
                 ANIMAL_CASES +
                 ", to(@@Pet::nick, @@PetDto::title), to(@@Animal::name, @@AnimalDto::title))" +
-                ".forward(new @@Zoo(new @@Wild(\"w\")))"
+                ".map(new @@Zoo(new @@Wild(\"w\")))"
             )
         ),
         "SiPZooDto[a=SiPWildDto[title=w]]"
@@ -549,7 +549,7 @@ class SealedInterfaceRowAgreementTest {
           CODES +
             holder(
               "Telescope.mapperForward(@@JMix.class, @@JMixDto.class, cases(@@JA.class, @@JADto.class)," +
-                " to(@@J::label, @@JDto::code)).forward(new @@JMix(new @@JA(1, \"x\"), new @@JA(2, \"y\")))"
+                " to(@@J::label, @@JDto::code)).map(new @@JMix(new @@JA(1, \"x\"), new @@JA(2, \"y\")))"
             )
         ),
         "SiLJMixDto[j=SiLJADto[code=x], ja=SiLJADto[code=y]]"
@@ -610,7 +610,7 @@ class SealedInterfaceRowAgreementTest {
             """ +
             holder(
               "Telescope.mapperForward(@@NOnly.class, @@NOnlyDto.class, to(@@N::name, @@NDto::title))" +
-                ".forward(new @@NOnly(new @@NA(\"x\")))"
+                ".map(new @@NOnly(new @@NA(\"x\")))"
             )
         ),
         "SiWNOnlyDto[a=SiWNADto[name=null, title=x]]"
@@ -797,7 +797,7 @@ class SealedInterfaceRowAgreementTest {
           RENAMED +
             holder(
               "Telescope.mapperForward(@@S.class, @@T.class, cases(@@SA.class, @@TA.class), to(@@SA::n, @@TA::label)," +
-                " to(@@SA::n, @@TA::n)).forward(new @@SA(\"x\"))"
+                " to(@@SA::n, @@TA::n)).map(new @@SA(\"x\"))"
             )
         ),
         "SkWTA[label=x, n=x]"
@@ -813,7 +813,7 @@ class SealedInterfaceRowAgreementTest {
           RENAMED +
             holder(
               "Telescope.mapperForward(@@S.class, @@T.class, cases(@@SA.class, @@TA.class), to(@@S::n, @@T::label))" +
-                ".forward(new @@SA(\"x\"))"
+                ".map(new @@SA(\"x\"))"
             )
         ),
         "SkFTA[label=x, n=null]"

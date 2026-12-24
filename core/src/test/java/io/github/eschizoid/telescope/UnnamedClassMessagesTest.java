@@ -69,7 +69,7 @@ class UnnamedClassMessagesTest {
         to(Telescope.ofBean(SourceRootSub.class).field(SourceRootSub::getLabel), SourceRootDto::note)
       )
     );
-    final var failure = assertThrows(IllegalStateException.class, () -> mapper.forward(new SourceRootSub("lbl", 3)));
+    final var failure = assertThrows(IllegalStateException.class, () -> mapper.map(new SourceRootSub("lbl", 3)));
     assertTrue(
       failure.getMessage().endsWith("Predicate failure: " + thrown.getClass().getName() + ": boom"),
       failure::getMessage

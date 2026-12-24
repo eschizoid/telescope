@@ -81,7 +81,7 @@ class TransformArgumentCheckTest {
         """.formatted(
             header,
             declared,
-            forwardOnly ? "ForwardMapper" : "TwoWayMapper",
+            forwardOnly ? "Mapper" : "TwoWayMapper",
             forwardOnly ? "mapperForward" : "mapper",
             row.formatted(src, tgt, held)
           )

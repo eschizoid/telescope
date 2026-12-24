@@ -74,7 +74,7 @@ class ApplyRefusalTest {
         public final class Use {
           public static String run() {
             try {
-              return Mappers.M.services().toString();
+              return Mappers.M.needs().toString();
             } catch (RuntimeException e) {
               return e.getMessage();
             }

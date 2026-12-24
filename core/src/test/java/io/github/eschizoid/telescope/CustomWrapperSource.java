@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
  * A bean whose nested property is a custom collection wrapper ({@code class CustomWrapperSrcUrls
@@ -15,7 +15,7 @@ import io.github.eschizoid.telescope.conversion.ForwardMapper;
 public class CustomWrapperSource {
 
   @Bridge
-  public static final ForwardMapper<CustomWrapperSource, CustomWrapperTarget> TARGET = mapperForward(
+  public static final Mapper<CustomWrapperSource, CustomWrapperTarget> TARGET = mapperForward(
     CustomWrapperSource.class,
     CustomWrapperTarget.class,
     to(CustomWrapperSource::getIcVerificationExt, CustomWrapperTarget::getVendorExtendedResult)

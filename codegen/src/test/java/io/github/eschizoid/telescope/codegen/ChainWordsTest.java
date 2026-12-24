@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -42,7 +42,7 @@ class ChainWordsTest {
       "package " +
       pkg +
       ";\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
-      "import io.github.eschizoid.telescope.conversion.ForwardMapper;\nimport java.util.*;\nimport java.time.*;\n" +
+      "import io.github.eschizoid.telescope.conversion.Mapper;\nimport java.util.*;\nimport java.time.*;\n" +
       "public interface M {\n" +
       mappers +
       "\n}\n" +
@@ -100,8 +100,8 @@ class ChainWordsTest {
     try (
       final var loader = new URLClassLoader(new URL[] { dir.toUri().toURL() }, ChainWordsTest.class.getClassLoader())
     ) {
-      final var mapper = (ForwardMapper<Object, Object>) loader.loadClass(pkg + ".M").getField("X").get(null);
-      mapper.forward(null);
+      final var mapper = (Mapper<Object, Object>) loader.loadClass(pkg + ".M").getField("X").get(null);
+      mapper.map(null);
     } catch (final IllegalStateException refused) {
       thrown = refused.getMessage();
     } catch (final ReflectiveOperationException e) {
@@ -124,7 +124,7 @@ class ChainWordsTest {
     return said.thrown();
   }
 
-  private static final String X = "ForwardMapper<A, B> X = map(A.class).to(B.class);";
+  private static final String X = "Mapper<A, B> X = map(A.class).to(B.class);";
 
   @Test
   @DisplayName("a number that could lose its value is refused with a step to write instead")
@@ -179,7 +179,7 @@ class ChainWordsTest {
     "an interface source whose getters read the missing properties is refused with the line to write for each"
   )
   void interfaceSource() throws IOException {
-    final var mappers = "ForwardMapper<V, B> X = map(V.class).to(B.class);";
+    final var mappers = "Mapper<V, B> X = map(V.class).to(B.class);";
     assertEquals(
       "M.X: a mapper does not match the properties of an interface by name yet, so nothing fills B.s from V\n" +
         "  Write each of them:\n    set(B::s).from(V::getS)",
@@ -197,8 +197,8 @@ class ChainWordsTest {
   @DisplayName("the line the interface refusal offers compiles, and maps the interface the same on both paths")
   void interfaceSourceLineRuns() throws IOException {
     final var said = said(
-      "ForwardMapper<V, B> X = map(V.class).to(B.class).set(B::s).from(V::getS);\n" +
-        "static B run() { return X.forward(() -> \"shelf\"); }",
+      "Mapper<V, B> X = map(V.class).to(B.class).set(B::s).from(V::getS);\n" +
+        "static B run() { return X.map(() -> \"shelf\"); }",
       "interface V { String getS(); }\nrecord B(String s) {}"
     );
     assertTrue(said
@@ -206,8 +206,8 @@ class ChainWordsTest {
       .stream()
       .noneMatch(m -> m.contains("error")), () -> String.join("\n", said.compiled()));
     assertEquals(null, said.thrown());
-    assertEquals("B[s=shelf]", ran("ForwardMapper<V, B> X = map(V.class).to(B.class).set(B::s).from(V::getS);", true));
-    assertEquals("B[s=shelf]", ran("ForwardMapper<V, B> X = map(V.class).to(B.class).set(B::s).from(V::getS);", false));
+    assertEquals("B[s=shelf]", ran("Mapper<V, B> X = map(V.class).to(B.class).set(B::s).from(V::getS);", true));
+    assertEquals("B[s=shelf]", ran("Mapper<V, B> X = map(V.class).to(B.class).set(B::s).from(V::getS);", false));
   }
 
   /**
@@ -218,7 +218,7 @@ class ChainWordsTest {
     final var pkg = "w" + ++compilations;
     final var source = model(
       pkg,
-      mappers + "\nstatic Object run() { return X.forward(() -> \"shelf\"); }",
+      mappers + "\nstatic Object run() { return X.map(() -> \"shelf\"); }",
       "interface V { String getS(); }\nrecord B(String s) {}"
     );
     final var compiled = ProcessorHarness.compileFully(
@@ -242,7 +242,7 @@ class ChainWordsTest {
       final var loader = new URLClassLoader(new URL[] { dir.toUri().toURL() }, ChainWordsTest.class.getClassLoader())
     ) {
       final var m = loader.loadClass(pkg + ".M");
-      final var mapper = (ForwardMapper<?, ?>) m.getField("X").get(null);
+      final var mapper = (Mapper<?, ?>) m.getField("X").get(null);
       final var runs = mapper.explain().declared().orElseThrow().runs();
       assertEquals(processed ? "GENERATED" : "RUNTIME", runs.name());
       return String.valueOf(m.getMethod("run").invoke(null));
@@ -276,11 +276,11 @@ class ChainWordsTest {
     refusal(X, "enum E1 { X, Y }\nenum E2 { X }\nrecord A(Optional<E1> e) {}\nrecord B(Optional<E2> e) {}");
     refusal(X, "enum E1 { X, Y }\nenum E2 { X }\nrecord A(E1 e) {}\nrecord B(E2 e) {}");
     refusal(
-      "ForwardMapper<C, D> INNER = map(C.class).to(D.class);\nForwardMapper<A, B> X = map(A.class).to(B.class).each(B::items, INNER);",
+      "Mapper<C, D> INNER = map(C.class).to(D.class);\nMapper<A, B> X = map(A.class).to(B.class).each(B::items, INNER);",
       "record C(String s) {}\nrecord D(String s) {}\nrecord E(String s) {}\nrecord A(List<E> items) {}\nrecord B(List<D> items) {}"
     );
     final var twice = said(
-      X + "\nForwardMapper<A, B> Y = map(A.class).to(B.class);",
+      X + "\nMapper<A, B> Y = map(A.class).to(B.class);",
       "record A(String c) {}\nrecord B(String c) {}"
     );
     assertTrue(twice.compiled().isEmpty(), () -> String.join("\n", twice.compiled()));
@@ -299,8 +299,8 @@ class ChainWordsTest {
     assertFalse(OLDER_WORDS.matcher(warning).find(), warning);
     final var held = said(
       "",
-      "record A(String c) {}\nrecord B(String c) {}\nclass Holder {\n  ForwardMapper<A, B> x = io.github.eschizoid.telescope.Telescope.map(A.class).to(B.class);\n}\n" +
-        "class Outer {\n  static class Inner {\n    static final ForwardMapper<A, B> Y = io.github.eschizoid.telescope.Telescope.map(A.class).to(B.class);\n  }\n}"
+      "record A(String c) {}\nrecord B(String c) {}\nclass Holder {\n  Mapper<A, B> x = io.github.eschizoid.telescope.Telescope.map(A.class).to(B.class);\n}\n" +
+        "class Outer {\n  static class Inner {\n    static final Mapper<A, B> Y = io.github.eschizoid.telescope.Telescope.map(A.class).to(B.class);\n  }\n}"
     );
     assertEquals(2, held.compiled().size(), () -> String.join("\n", held.compiled()));
     for (final var message : held.compiled()) assertFalse(OLDER_WORDS.matcher(message).find(), message);

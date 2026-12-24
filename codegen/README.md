@@ -337,7 +337,7 @@ Signup s = SignupFromMap.fromMap(Map.of("id", "s1", "age", "42", "born", "2000-0
 ```
 
 A key listed in `required` that is absent from the map, or holds `null`, throws `IllegalArgumentException`. Any other
-missing key leaves the component at its default. The class also holds a `FROM_MAP` constant, a `ForwardMapper`.
+missing key leaves the component at its default. The class also holds a `FROM_MAP` constant, a `Mapper`.
 `Telescope.fromMap(...)` uses the binder once it is registered. Registration on the module path is covered in
 [docs/codegen.md](../docs/codegen.md).
 

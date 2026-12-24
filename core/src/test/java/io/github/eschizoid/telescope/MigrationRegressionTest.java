@@ -18,7 +18,7 @@ import io.github.eschizoid.telescope.beans.BridgePojoB;
 import io.github.eschizoid.telescope.beans.BridgeRecA;
 import io.github.eschizoid.telescope.beans.BridgeRecABridge;
 import io.github.eschizoid.telescope.beans.BridgeRecB;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.focus.MultiPropBuilderLeaf;
 import io.github.eschizoid.telescope.focus.MultiPropBuilderMid;
 import io.github.eschizoid.telescope.focus.MultiPropBuilderOuter;
@@ -1145,7 +1145,7 @@ class MigrationRegressionTest {
       final var src = new Source();
       src.setName("alice");
       src.setProcessed(true);
-      final var tgt = mapper.forward(src);
+      final var tgt = mapper.map(src);
       assertEquals("alice", tgt.getName());
       assertFalse(tgt.isProcessed());
     }
@@ -1235,10 +1235,10 @@ class MigrationRegressionTest {
     }
 
     @Test
-    @DisplayName("ForwardMapper.forward(null) returns null")
+    @DisplayName("Mapper.forward(null) returns null")
     void forwardMapperNullReturnsNull() {
-      final var mapper = ForwardMapper.create((SrcRec s) -> new TgtRec(s.id(), s.name()), SrcRec.class, TgtRec.class);
-      assertNull(mapper.forward(null));
+      final var mapper = Mapper.create((SrcRec s) -> new TgtRec(s.id(), s.name()), SrcRec.class, TgtRec.class);
+      assertNull(mapper.map(null));
     }
 
     @Test
@@ -1790,7 +1790,7 @@ class MigrationRegressionTest {
     @DisplayName("forward(small) populates same-name fields; unmatched fields take JLS defaults")
     void forwardPopulatesSameNameFieldsAndJlsDefaultsTheRest() {
       final var mapper = Telescope.mapperForward(SmallDto.class, LargeEntity.class, writeBeans(WriteStrategy.SETTERS));
-      final var tgt = mapper.forward(new SmallDto("o1", "alice", 42));
+      final var tgt = mapper.map(new SmallDto("o1", "alice", 42));
       // Matched fields carry through.
       assertEquals("o1", tgt.getId());
       assertEquals("alice", tgt.getName());
@@ -1813,7 +1813,7 @@ class MigrationRegressionTest {
       // Pre-fix: this required drop(SourceWithExtras::extraNote) +
       // drop(SourceWithExtras::anotherExtra).
       final var mapper = Telescope.mapperForward(SourceWithExtras.class, TargetSmall.class);
-      final var tgt = mapper.forward(new SourceWithExtras("o1", "alice", "ignored", "also ignored"));
+      final var tgt = mapper.map(new SourceWithExtras("o1", "alice", "ignored", "also ignored"));
       assertEquals("o1", tgt.id());
       assertEquals("alice", tgt.name());
     }
@@ -1846,31 +1846,9 @@ class MigrationRegressionTest {
         Mapping.to(SmallDto::name, LargeEntity::getName),
         writeBeans(WriteStrategy.SETTERS)
       );
-      final var tgt = mapper.forward(new SmallDto("o1", "alice", 42));
+      final var tgt = mapper.map(new SmallDto("o1", "alice", 42));
       assertEquals("alice", tgt.getName());
       assertNull(tgt.getCreatedBy());
-    }
-
-    @Test
-    @DisplayName(
-      "hook chain (afterForward) composes with lenient construction — stamped fields land on the leniently-built target"
-    )
-    void hookChainComposesWithLeniency() {
-      // Pins that the lenient-construction change doesn't break afterForward composition. The
-      // mapper is built leniently (unmatched fields default), then the hook stamps a derived
-      // field post-mapping. Both behaviours fire correctly together.
-      final var mapper = Telescope.mapperForward(
-        SmallDto.class,
-        LargeEntity.class,
-        writeBeans(WriteStrategy.SETTERS)
-      ).afterForward(e -> {
-        e.setCreatedBy("system");
-        return e;
-      });
-      final var tgt = mapper.forward(new SmallDto("o1", "alice", 42));
-      assertEquals("system", tgt.getCreatedBy(), "afterForward hook fired");
-      assertNull(tgt.getUpdatedBy(), "other unmatched fields still at JLS default");
-      assertEquals("alice", tgt.getName(), "matched field carried through");
     }
 
     public static class HolderWithCustomer {
@@ -1944,7 +1922,7 @@ class MigrationRegressionTest {
       final var c = new InnerCustomer();
       c.setEmail("alice@example.com");
       src.setCustomer(c);
-      final var tgt = mapper.forward(src);
+      final var tgt = mapper.map(src);
       assertEquals("alice@example.com", tgt.getCustomerEmail(), "telescope row fired");
       assertNull(tgt.getOtherField(), "unmatched target field at JLS default");
     }
@@ -2023,7 +2001,7 @@ class MigrationRegressionTest {
       src.setId("o1");
       src.setName("alice");
       src.setLegacyField("ignored on target");
-      final var tgt = mapper.forward(src);
+      final var tgt = mapper.map(src);
       assertEquals("o1", tgt.getId(), "matched field carried through");
       assertEquals("alice", tgt.getName(), "matched field carried through");
       assertNull(tgt.getNewField(), "unmatched target field at JLS default");
@@ -2055,7 +2033,7 @@ class MigrationRegressionTest {
       );
       final var outer = new NullIntermediateOuter();
       // outer.inner left null on purpose
-      final var dto = assertDoesNotThrow(() -> mapper.forward(outer));
+      final var dto = assertDoesNotThrow(() -> mapper.map(outer));
       assertNull(dto.getInnerName());
     }
 
@@ -2126,7 +2104,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullIntermediateInner();
       src.setName("alice");
-      final var built = mapper.forward(src);
+      final var built = mapper.map(src);
       assertNotNull(built, "mapper.forward must return a built target, not null");
       assertNotNull(built.getMid(), "first-hop intermediate must be auto-constructed");
       assertNotNull(built.getMid().getLeaf(), "second-hop intermediate must be auto-constructed transitively");
@@ -2161,7 +2139,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullIntermediateInner();
       src.setName("bob");
-      final var built = mapper.forward(src);
+      final var built = mapper.map(src);
       assertNotNull(built, "mapper.forward must return a built target");
       assertNotNull(built.getOuter(), "root.outer must be auto-constructed");
       assertNotNull(built.getOuter().getMid(), "root.outer.mid must be auto-constructed");
@@ -2212,7 +2190,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullIntermediateInner();
       src.setName("carol");
-      final var built = mapper.forward(src);
+      final var built = mapper.map(src);
       assertNotNull(built, "mapper.forward must return a built target");
       assertNotNull(built.getMid(), "first-hop intermediate must be auto-constructed");
       assertNotNull(built.getMid().getLeaf(), "second-hop intermediate must be auto-constructed transitively");
@@ -2247,7 +2225,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullIntermediateInner();
       src.setName("springfield");
-      final var built = assertDoesNotThrow(() -> mapper.forward(src));
+      final var built = assertDoesNotThrow(() -> mapper.map(src));
       assertNotNull(built.getMid(), "hop-1 intermediate must be auto-constructed");
       assertNotNull(built.getMid().getAddress(), "null multi-property hop-2 intermediate must be auto-constructed");
       assertEquals(
@@ -2323,7 +2301,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullIntermediateInner();
       src.setName("alpha");
-      final var built = assertDoesNotThrow(() -> mapper.forward(src));
+      final var built = assertDoesNotThrow(() -> mapper.map(src));
       assertNotNull(built.getMid(), "hop-1 intermediate must be auto-constructed");
       assertNotNull(
         built.getMid().getLeaf(),
@@ -2368,7 +2346,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullIntermediateInner();
       src.setName("metropolis");
-      final var built = assertDoesNotThrow(() -> mapper.forward(src));
+      final var built = assertDoesNotThrow(() -> mapper.map(src));
       assertNotNull(built.getOuter(), "hop-1 intermediate must be auto-constructed");
       assertNotNull(built.getOuter().getMid(), "hop-2 intermediate must be auto-constructed");
       assertNotNull(
@@ -2410,7 +2388,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullableIntegerSource();
       // src.attemptCount left null
-      final var dto = assertDoesNotThrow(() -> mapper.forward(src));
+      final var dto = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(0, dto.getAttemptCount()); // JLS default for int
     }
 
@@ -2428,7 +2406,7 @@ class MigrationRegressionTest {
       );
       final var src = new NullableIntegerSource();
       // src.attemptCount left null
-      final var rec = assertDoesNotThrow(() -> mapper.forward(src));
+      final var rec = assertDoesNotThrow(() -> mapper.map(src));
       assertEquals(0, rec.attemptCount()); // JLS default for int
     }
 
@@ -2469,7 +2447,7 @@ class MigrationRegressionTest {
         )
       );
       final var src = new OptionalSourceBean(); // maybeName left at Optional.empty()
-      final var dto = assertDoesNotThrow(() -> mapper.forward(src));
+      final var dto = assertDoesNotThrow(() -> mapper.map(src));
       assertNull(dto.getResolvedName());
     }
   }
@@ -2498,7 +2476,7 @@ class MigrationRegressionTest {
         )
       );
       final var outer = new NullIntermediateOuter(); // outer.inner left null on purpose
-      final var dto = assertDoesNotThrow(() -> mapper.forward(outer));
+      final var dto = assertDoesNotThrow(() -> mapper.map(outer));
       assertNull(dto.getInnerName());
     }
 
@@ -2519,7 +2497,7 @@ class MigrationRegressionTest {
         )
       );
       final var src = new OptionalSourceBean(); // maybeName left at Optional.empty()
-      final var dto = assertDoesNotThrow(() -> mapper.forward(src));
+      final var dto = assertDoesNotThrow(() -> mapper.map(src));
       assertNull(dto.getResolvedName());
     }
   }
@@ -2536,7 +2514,7 @@ class MigrationRegressionTest {
       // BridgeRecABridge.BRIDGE.read(src) call.
       final var mapper = Telescope.mapperForward(BridgeRecA.class, BridgeRecB.class);
       final var src = new BridgeRecA("u1", 10);
-      assertEquals(BridgeRecABridge.BRIDGE.read(src), mapper.forward(src));
+      assertEquals(BridgeRecABridge.BRIDGE.read(src), mapper.map(src));
     }
 
     @Test
@@ -2547,7 +2525,7 @@ class MigrationRegressionTest {
       src.setId("p1");
       src.setEmail("p1@example.com");
 
-      final var viaMapper = mapper.forward(src);
+      final var viaMapper = mapper.map(src);
       final var viaBridge = BridgePojoABridge.BRIDGE.read(src);
       assertEquals(viaBridge.getId(), viaMapper.getId());
       assertEquals(viaBridge.getEmail(), viaMapper.getEmail());
@@ -2559,7 +2537,7 @@ class MigrationRegressionTest {
       final var mapper = Telescope.mapperForward(PlainA.class, PlainB.class);
       final var src = new PlainA();
       src.setId("x");
-      assertEquals("x", mapper.forward(src).getId());
+      assertEquals("x", mapper.map(src).getId());
     }
 
     @Test
@@ -2574,7 +2552,7 @@ class MigrationRegressionTest {
       // directly. Pins the BridgeHolderProbe bridgeTargetMatches false branch.
       final var mapper = Telescope.mapperForward(BridgeRecA.class, SiblingTarget.class);
       final var src = new BridgeRecA("u1", 10);
-      assertEquals(new SiblingTarget("u1", 10), mapper.forward(src));
+      assertEquals(new SiblingTarget("u1", 10), mapper.map(src));
     }
 
     @Test
@@ -2592,7 +2570,7 @@ class MigrationRegressionTest {
         Mapping.to(BridgeRecA::id, BridgeRecB::id),
         Mapping.constant(BridgeRecB::score, 999)
       );
-      final var dst = explicit.forward(src);
+      final var dst = explicit.map(src);
       assertEquals("u1", dst.id());
       assertEquals(
         999,

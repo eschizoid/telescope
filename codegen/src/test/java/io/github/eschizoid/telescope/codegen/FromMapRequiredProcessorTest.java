@@ -131,9 +131,9 @@ class FromMapRequiredProcessorTest {
   }
 
   @Test
-  @DisplayName("a target named Map or ForwardMapper is built as itself, not as the type the binder imports")
+  @DisplayName("a target named Map or Mapper is built as itself, not as the type the binder imports")
   void aTargetNamedLikeAnImportIsItself() throws ReflectiveOperationException {
     assertBinderBuildsTheTarget("Map");
-    assertBinderBuildsTheTarget("ForwardMapper");
+    assertBinderBuildsTheTarget("Mapper");
   }
 }

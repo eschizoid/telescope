@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests.publisher;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Singleton;
@@ -12,13 +12,13 @@ import java.util.stream.Collectors;
 @Singleton
 public class Publisher {
 
-  private final Map<Class<?>, ForwardMapper<?, ?>> bySource;
+  private final Map<Class<?>, Mapper<?, ?>> bySource;
 
-  Publisher(@Any final Instance<ForwardMapper<?, ?>> mappers) {
+  Publisher(@Any final Instance<Mapper<?, ?>> mappers) {
     bySource = mappers
       .stream()
       .filter(mapper -> Message.class.isAssignableFrom(mapper.targetClass()))
-      .collect(Collectors.toMap(ForwardMapper::sourceClass, Function.identity()));
+      .collect(Collectors.toMap(Mapper::sourceClass, Function.identity()));
   }
 
   public Message messageOf(final Object event) {
@@ -27,7 +27,7 @@ public class Publisher {
     return Message.class.cast(forward(mapper, event));
   }
 
-  private static <A> Object forward(final ForwardMapper<A, ?> mapper, final Object event) {
-    return mapper.forward(mapper.sourceClass().cast(event));
+  private static <A> Object forward(final Mapper<A, ?> mapper, final Object event) {
+    return mapper.map(mapper.sourceClass().cast(event));
   }
 }

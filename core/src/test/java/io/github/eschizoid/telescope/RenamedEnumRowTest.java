@@ -106,7 +106,7 @@ class RenamedEnumRowTest {
         UserDtoExtra.class,
         to(UserEntity::status, UserDtoExtra::state)
       );
-      assertEquals(DtoStateExtraPending.CLOSED, mapper.forward(new UserEntity("u1", EntityStatus.CLOSED)).state());
+      assertEquals(DtoStateExtraPending.CLOSED, mapper.map(new UserEntity("u1", EntityStatus.CLOSED)).state());
     }
   }
 }

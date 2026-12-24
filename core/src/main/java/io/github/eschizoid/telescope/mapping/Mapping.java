@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -314,9 +315,9 @@ public sealed interface Mapping<A, B>
    * when(service(Promotions::applies), constant(OrderDto::promoted, true))
    * }</pre>
    *
-   * <p>A mapper holding such a row lists the class in {@code services()}, with those of the mappers
-   * it converts through, and runs only once it is bound: in an application on a telescope starter,
-   * the container registers each {@code @Bridge} field whose rows name a service as a bean of the
+   * <p>A mapper holding such a row lists the class in {@code needs()}, with those of the mappers it
+   * converts through, and runs only once it is bound: in an application on a telescope starter, the
+   * container registers each {@code @Bridge} field whose rows name a service as a bean of the
    * field's own type, bound to the container's bean of each service, and a class takes that bean by
    * injection; elsewhere {@code with(service)} returns a copy bound to the service given. A call on
    * a mapper that is not bound is refused before it reads anything, naming the row.
@@ -860,6 +861,28 @@ public sealed interface Mapping<A, B>
     final TwoWayMapper<?, ?> elementMapper
   ) {
     return new Via<>(src, tgt, elementMapper);
+  }
+
+  /**
+   * Nested correspondence converted one way by {@code mapper}: the property, or each element of a
+   * {@code List}, {@code Set}, {@code Optional} or the values of a {@code Map}, is what {@code
+   * mapper} makes of the source's, lifted through the container as for {@link #via(Accessor,
+   * Accessor, TwoWayMapper)}. A null value, or a null element, stays null.
+   *
+   * <pre>{@code
+   * @Bridge static final Mapper<Line, LineDto> LINE = mapperForward(Line.class, LineDto.class);
+   *
+   * @Bridge static final Mapper<Order, OrderDto> ORDER = mapperForward(Order.class, OrderDto.class,
+   *     via(Order::lines, OrderDto::lines, LINE));
+   * }</pre>
+   *
+   * <p>In a {@code @Bridge} field the mapper is another {@code @Bridge} field's, whose generated
+   * code the field's own calls; elsewhere any {@code Mapper} serves, a {@code map(...).to(...)} one
+   * included. {@link Telescope#mapper}, which converts both ways, refuses the row by name, since
+   * {@code mapper} has no way back.
+   */
+  static <A, B> Mapping<A, B> via(final Accessor<A, ?> src, final Accessor<B, ?> tgt, final Mapper<?, ?> mapper) {
+    return Via.oneWay(src, tgt, Objects.requireNonNull(mapper, "mapper"));
   }
 
   /**

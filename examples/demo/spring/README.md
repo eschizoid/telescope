@@ -32,17 +32,17 @@ field's own type and the controller takes in its constructor:
 ```java
 @GetMapping("/orders")
 List<OrderSummary> list() {
-  return orders.list().stream().map(summary::forward).toList();
+  return orders.list().stream().map(summary::map).toList();
 }
 
 @PostMapping("/orders/{number}/ship")
 OrderDto ship(@PathVariable final String number) {
-  return dto.forward(orders.ship(number));
+  return dto.map(orders.ship(number));
 }
 ```
 
 The partner import reads the body as text through `PartnerFeed`, telescope-jackson's streaming binder, and converts it
-through the injected `ForwardMapper<ImportedOrder, PlaceOrder>`, the bean the starter registers for the `@Bridge` field
+through the injected `Mapper<ImportedOrder, PlaceOrder>`, the bean the starter registers for the `@Bridge` field
 `RequestMappers.IMPORT`, whose line mapper cleans each SKU. When the service refuses an imported order, the handler
 answers with a problem response whose `trace` property says how each field of the payload was read.
 
@@ -53,7 +53,7 @@ The mobile app's cart sends version 2's request shape. The handler reads the bod
 @PostMapping("/v2/orders")
 ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
   final var order = orders.place(placeV2.forward(request));
-  return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.forward(order));
+  return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.map(order));
 }
 ```
 
@@ -94,12 +94,12 @@ under its class, and without the module the proxy is filed under its generated s
 whose type is the same on both sides, it leaves one Hibernate has not loaded as it is instead of loading it to copy it.
 
 The back office's dashboard, `GET /orders/dashboard`, is where that counts. `OrderService.dashboard` reads a page of
-orders with a query that joins the customer in, and maps each to an `OrderRow` through
-`OrderMappers.ROW.forward(order)`. A row has no lines or total, so no line is read, and the mapper passes the order's
-tags through as a `List<String>`. Copying them would load them one order at a time; with telescope-jpa each row keeps
-the order's own unloaded list. The request decides whether the tags are sent: with `expand=tags` the service loads the
-page's tags in one query and every row carries them, `[]` for an order with none, and without it the service sets them
-to null and the response has no `tags` field. For a full page of 20 placed orders,
+orders with a query that joins the customer in, and maps each to an `OrderRow` through `OrderMappers.ROW.map(order)`. A
+row has no lines or total, so no line is read, and the mapper passes the order's tags through as a `List<String>`.
+Copying them would load them one order at a time; with telescope-jpa each row keeps the order's own unloaded list. The
+request decides whether the tags are sent: with `expand=tags` the service loads the page's tags in one query and every
+row carries them, `[]` for an order with none, and without it the service sets them to null and the response has no
+`tags` field. For a full page of 20 placed orders,
 [`DashboardTest`](src/test/java/io/github/eschizoid/telescope/demo/spring/DashboardTest.java) counts 2 statements, the
 rows and their count, and 3 with `expand=tags`.
 [`DashboardWithoutTelescopeJpaTest`](src/test/java/io/github/eschizoid/telescope/demo/spring/DashboardWithoutTelescopeJpaTest.java)

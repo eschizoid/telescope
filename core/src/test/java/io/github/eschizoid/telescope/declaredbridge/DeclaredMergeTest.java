@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Audit;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Customer;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Declared;
@@ -33,7 +33,7 @@ class DeclaredMergeTest {
   private static final Audit AUDIT = new Audit("sys");
 
   /** The runtime merge of the declaring class's rows, built where no field declares it. */
-  private static TwoWayMapper<Sources, Profile> runtime() {
+  private static Mapper<Sources, Profile> runtime() {
     return Telescope.merge(Profile.class, auto(Customer.class), from(Audit::by, Profile::by));
   }
 
@@ -42,32 +42,12 @@ class DeclaredMergeTest {
   void theDeclaringClassRunsTheBridge() {
     final var sources = Sources.of(CUSTOMER, AUDIT);
     final var before = MergeFixtures.CALLS.get();
-    final var built = Declared.PROFILE.forward(sources);
+    final var built = Declared.PROFILE.map(sources);
     assertEquals(before + 1, MergeFixtures.CALLS.get());
-    assertEquals(runtime().forward(sources), built);
+    assertEquals(runtime().map(sources), built);
     assertEquals(new Profile("c-1", "Ada", "sys"), built);
     assertEquals(OpticNode.Runs.GENERATED, Declared.PROFILE.explain().declared().orElseThrow().runs());
     assertTrue(runtime().explain().declared().isEmpty());
-  }
-
-  @Test
-  @DisplayName("the declaring class's merge refuses backward, patch and into in the runtime merge's words")
-  void theDeclaringClassRefusesTheOtherDirections() {
-    final var profile = new Profile("c-1", "Ada", "sys");
-    final var bag = Sources.of(CUSTOMER, AUDIT);
-    final var runtime = runtime();
-    assertEquals(
-      assertThrows(UnsupportedOperationException.class, () -> runtime.backward(profile)).getMessage(),
-      assertThrows(UnsupportedOperationException.class, () -> Declared.PROFILE.backward(profile)).getMessage()
-    );
-    assertEquals(
-      assertThrows(UnsupportedOperationException.class, () -> runtime.patch(bag, profile)).getMessage(),
-      assertThrows(UnsupportedOperationException.class, () -> Declared.PROFILE.patch(bag, profile)).getMessage()
-    );
-    assertEquals(
-      assertThrows(UnsupportedOperationException.class, () -> runtime.into(profile, bag)).getMessage(),
-      assertThrows(UnsupportedOperationException.class, () -> Declared.PROFILE.into(profile, bag)).getMessage()
-    );
   }
 
   @Test
@@ -75,8 +55,8 @@ class DeclaredMergeTest {
   void aMissingSourceFailsInTheRuntimesWords() {
     final var bag = Sources.of(CUSTOMER);
     assertEquals(
-      assertThrows(IllegalStateException.class, () -> runtime().forward(bag)).getMessage(),
-      assertThrows(IllegalStateException.class, () -> Declared.PROFILE.forward(bag)).getMessage()
+      assertThrows(IllegalStateException.class, () -> runtime().map(bag)).getMessage(),
+      assertThrows(IllegalStateException.class, () -> Declared.PROFILE.map(bag)).getMessage()
     );
   }
 
@@ -84,7 +64,7 @@ class DeclaredMergeTest {
   @DisplayName("a merge bridge generated from rows of other kinds is passed over, and explain says why")
   void aBridgeFromOtherKindsIsPassedOver() {
     final var before = MergeFixtures.CALLS.get();
-    assertEquals(new Profile("c-1", "Ada", "sys"), OtherKinds.PROFILE.forward(Sources.of(CUSTOMER, AUDIT)));
+    assertEquals(new Profile("c-1", "Ada", "sys"), OtherKinds.PROFILE.map(Sources.of(CUSTOMER, AUDIT)));
     assertEquals(before, MergeFixtures.CALLS.get());
     final var declared = OtherKinds.PROFILE.explain().declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
@@ -102,7 +82,7 @@ class DeclaredMergeTest {
     // An image compares row kinds only; the accessors are read on the JVM.
     assumeTrue(System.getProperty("org.graalvm.nativeimage.imagecode") == null);
     final var before = MergeFixtures.CALLS.get();
-    assertEquals(new Profile("c-1", "Ada", "Ada"), OtherAccessors.PROFILE.forward(Sources.of(CUSTOMER, AUDIT)));
+    assertEquals(new Profile("c-1", "Ada", "Ada"), OtherAccessors.PROFILE.map(Sources.of(CUSTOMER, AUDIT)));
     assertEquals(before, MergeFixtures.CALLS.get());
     final var declared = OtherAccessors.PROFILE.explain().declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
@@ -124,7 +104,7 @@ class DeclaredMergeTest {
       Tgt.class,
       Mapping.when(DeclaredMergeTest::refuses, Mapping.constant(Tgt::c, "k"))
     );
-    final var runtime = assertThrows(IllegalStateException.class, () -> mapper.forward(new Src("x")));
+    final var runtime = assertThrows(IllegalStateException.class, () -> mapper.map(new Src("x")));
     final var cause = new IllegalArgumentException("refused " + new Src("x"));
     final var generated = Telescope.whenPredicateThrew("Constant", null, cause);
     assertEquals(runtime.getMessage(), generated.getMessage());

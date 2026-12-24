@@ -49,7 +49,7 @@ class FromMapRegistrationFaultsTest {
         "package faults;\nimport static io.github.eschizoid.telescope.mapping.MapExtractStep.extract;\n" +
           "public final class Rowed {\n  public static Object run(final java.util.Map<String, Object> map) {\n" +
           "    return io.github.eschizoid.telescope.Telescope.fromMap(Probe.class, " +
-          "extract(\"town\", Probe::city, Object::toString)).forward(map);\n  }\n}\n"
+          "extract(\"town\", Probe::city, Object::toString)).map(map);\n  }\n}\n"
       ),
       ProcessorHarness.source(
         "faults.Reader",
@@ -169,7 +169,7 @@ class FromMapRegistrationFaultsTest {
         Map.entry(Map.of("name", "Ada", "length", "x"), "key \"origin\" (property 'origin')")
       )) {
         final var suffix = "the map carries no value for required " + missing.getValue() + " of Reader";
-        final var runtime = assertThrows(IllegalArgumentException.class, () -> mapper.forward(missing.getKey()));
+        final var runtime = assertThrows(IllegalArgumentException.class, () -> mapper.map(missing.getKey()));
         assertEquals("Telescope.fromMap: " + suffix, runtime.getMessage());
         final var bound = assertThrows(IllegalArgumentException.class, () -> generated.apply(missing.getKey()));
         assertEquals("ReaderFromMap.fromMap: " + suffix, bound.getMessage());
@@ -177,7 +177,7 @@ class FromMapRegistrationFaultsTest {
       // Neither "x" nor "y" converts to the property's type, so a path that read either value
       // would throw rather than build.
       final var present = Map.<String, Object>of("name", "Ada", "length", "x", "origin", "y");
-      for (final var built : List.of(mapper.forward(present), generated.apply(present))) {
+      for (final var built : List.of(mapper.map(present), generated.apply(present))) {
         assertEquals(
           List.of("Ada", 3, "Other[city=Ada]"),
           List.of(

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -52,11 +52,11 @@ class ReadmeHeroTest {
     import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
     import io.github.eschizoid.telescope.annotations.Bridge;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
 
     public record Invoice(String id, Customer customer, long totalCents, String internalNote) {
       @Bridge
-      static final ForwardMapper<Invoice, InvoiceDto> DTO = mapperForward(
+      static final Mapper<Invoice, InvoiceDto> DTO = mapperForward(
         Invoice.class,
         InvoiceDto.class,
         // a renamed field
@@ -69,7 +69,7 @@ class ReadmeHeroTest {
         drop(Invoice::internalNote)
       );
 
-      public static ForwardMapper<Invoice, InvoiceDto> declared() {
+      public static Mapper<Invoice, InvoiceDto> declared() {
         return DTO;
       }
     }
@@ -130,12 +130,12 @@ class ReadmeHeroTest {
     import static io.github.eschizoid.telescope.mapping.Mapping.to;
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.EditMapper;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
     public final class OrderMappers {
       private OrderMappers() {}
       @Bridge public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class,
           keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
-      @Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
+      @Bridge public static final Mapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
           to(path(Order::getCustomer, Customer::name), OrderDto::customerName));
     }
     """;
@@ -205,10 +205,10 @@ class ReadmeHeroTest {
         @SuppressWarnings("unchecked")
         final var edits = (EditMapper<Object, Object>) mappers.getField("EDITS").get(null);
         @SuppressWarnings("unchecked")
-        final var dto = (ForwardMapper<Object, Object>) mappers.getField("DTO").get(null);
+        final var dto = (Mapper<Object, Object>) mappers.getField("DTO").get(null);
         final var changes = loader.loadClass("rh.OrderChanges").getConstructors()[0];
         // The client reads the order at version 3, and someone else's change takes it to 4.
-        final var read = dto.forward(
+        final var read = dto.map(
           loader.loadClass("rh.Order").getConstructor(Long.class, Long.class).newInstance(1L, 3L)
         );
         final var sent = (Long) read.getClass().getMethod("version").invoke(read);
@@ -225,7 +225,7 @@ class ReadmeHeroTest {
         assertNull(order.getClass().getMethod("getDelivery").invoke(order), "nothing is written");
         order.getClass().getMethod("setNumber", String.class).invoke(order, "SO-1001");
         order.getClass().getMethod("setInternalNotes", String.class).invoke(order, "call first");
-        final var reread = dto.forward(order);
+        final var reread = dto.map(order);
         final var fresh = changes.newInstance(reread.getClass().getMethod("version").invoke(reread), "EXPRESS");
         assertSame(order, edits.patchInto(order, fresh), "patchInto returns the order it wrote into");
         assertEquals("EXPRESS", order.getClass().getMethod("getDelivery").invoke(order));
@@ -740,7 +740,7 @@ class ReadmeHeroTest {
     import static io.github.eschizoid.telescope.mapping.Mapping.to;
     import io.github.eschizoid.telescope.annotations.Bridge;
     import io.github.eschizoid.telescope.conversion.EditMapper;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
     public final class OrderMappers {
       private OrderMappers() {}
       @Bridge public static final EditMapper<PlaceOrder, Order> PLACE = edits(PlaceOrder.class, Order.class,
@@ -749,7 +749,7 @@ class ReadmeHeroTest {
           keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
       @Bridge public static final EditMapper<LineRequest, OrderLine> LINE = edits(LineRequest.class, OrderLine.class,
           compute(OrderLine::getUnitPrice, service(Catalog::price)));
-      @Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
+      @Bridge public static final Mapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
           to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
     }
     """;
@@ -870,7 +870,7 @@ class ReadmeHeroTest {
     final var mappers = loader.loadClass("hero.OrderMappers");
     final var place = (EditMapper<Object, Object>) mappers.getField("PLACE").get(null);
     final var edits = (EditMapper<Object, Object>) mappers.getField("EDITS").get(null);
-    final var dto = (ForwardMapper<Object, Object>) mappers.getField("DTO").get(null);
+    final var dto = (Mapper<Object, Object>) mappers.getField("DTO").get(null);
     final var catalog = loader.loadClass("hero.Catalog").getConstructor().newInstance();
     final var lineRequest = loader.loadClass("hero.LineRequest").getConstructors()[0];
     final var customerClass = loader.loadClass("hero.Customer");
@@ -918,7 +918,7 @@ class ReadmeHeroTest {
             orderClass.getMethod("getVersion").invoke(held),
             List.of(lineRequest.newInstance("B", 1))
           );
-        return dto.forward(edits.with(catalog).patchInto(held, changes));
+        return dto.map(edits.with(catalog).patchInto(held, changes));
       } catch (final ReflectiveOperationException e) {
         throw new IllegalStateException(e);
       }
@@ -948,12 +948,12 @@ class ReadmeHeroTest {
   }
 
   private static Object forward(final ClassLoader loader, final Object[] customer) throws Exception {
-    return declared(loader).forward(invoice(loader, customer));
+    return declared(loader).map(invoice(loader, customer));
   }
 
   @SuppressWarnings("unchecked")
-  private static ForwardMapper<Object, Object> declared(final ClassLoader loader) throws Exception {
-    return (ForwardMapper<Object, Object>) loader.loadClass("rh.Invoice").getMethod("declared").invoke(null);
+  private static Mapper<Object, Object> declared(final ClassLoader loader) throws Exception {
+    return (Mapper<Object, Object>) loader.loadClass("rh.Invoice").getMethod("declared").invoke(null);
   }
 
   private static Object invoice(final ClassLoader loader, final Object[] customer) throws Exception {

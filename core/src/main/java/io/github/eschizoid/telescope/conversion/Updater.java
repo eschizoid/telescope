@@ -22,7 +22,7 @@ import java.util.function.Supplier;
  *
  * <p>Both return the object they were given, never a copy, and make every refusal before the first
  * write. An updater is no {@code java.util.function.Function}, and no {@link TwoWayMapper}, {@link
- * ForwardMapper} or {@link EditMapper}: it makes no new object of its own, and a mapper of {@link
+ * Mapper} or {@link EditMapper}: it makes no new object of its own, and a mapper of {@link
  * Telescope#map(Class)} that names it in an {@code each} makes the new elements.
  *
  * @param <P> what a change sends
@@ -37,7 +37,7 @@ public abstract class Updater<P, E> {
 
   /**
    * <b>Module-internal seam — NOT public API.</b> The state of the updater a chain started by
-   * {@code Telescope.apply(...)} is: {@link #services()} and {@link #with} answer through {@code
+   * {@code Telescope.apply(...)} is: {@link #needs()} and {@link #with} answer through {@code
    * services}, and {@link #explain()} reports what {@code trail} gives the first time it is asked.
    *
    * @throws IllegalArgumentException for any class but the chain's own
@@ -90,15 +90,16 @@ public abstract class Updater<P, E> {
   }
 
   /**
-   * The classes of service this updater's words call through {@code using}, then those of each
-   * updater an {@code each} names, each class once. Empty for an updater calling none.
+   * The classes of the objects this updater's {@code using} words call, then those of each updater
+   * an {@code each} names, each class once, which {@link #with} hands it. Empty for an updater
+   * calling none.
    */
-  public final List<Class<?>> services() {
+  public final List<Class<?>> needs() {
     return services.classes();
   }
 
   /**
-   * A copy of this updater bound to {@code services}, one value for each class {@link #services()}
+   * A copy of this updater bound to {@code services}, one value for each class {@link #needs()}
    * lists. In an application on a telescope starter, the container injects the field's updater
    * already bound; {@code with} is for code with no container and for tests.
    *

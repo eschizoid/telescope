@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.consumer;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import jakarta.validation.Valid;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
@@ -29,26 +29,26 @@ import org.springframework.web.bind.annotation.RestController;
 class OrderController {
 
   private final OrderService service;
-  private final ForwardMapper<Order, OrderDto> dto;
+  private final Mapper<Order, OrderDto> dto;
 
   @GetMapping("/{number}")
   ResponseEntity<OrderDto> get(@PathVariable final String number) {
-    return ResponseEntity.of(service.get(number).map(dto::forward));
+    return ResponseEntity.of(service.get(number).map(dto::map));
   }
 
   @GetMapping
   Page<OrderDto> list(final Pageable page) {
-    return service.list(page).map(dto::forward);
+    return service.list(page).map(dto::map);
   }
 
   @PostMapping
   ResponseEntity<OrderDto> create(@Valid @RequestBody final PlaceOrder order) {
     final var placed = service.create(order);
-    return ResponseEntity.created(URI.create("/orders/" + placed.getNumber())).body(dto.forward(placed));
+    return ResponseEntity.created(URI.create("/orders/" + placed.getNumber())).body(dto.map(placed));
   }
 
   @PatchMapping("/{number}")
   ResponseEntity<OrderDto> change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
-    return ResponseEntity.of(service.change(number, changes).map(dto::forward));
+    return ResponseEntity.of(service.change(number, changes).map(dto::map));
   }
 }

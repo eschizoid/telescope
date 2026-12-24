@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.demo.api;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.Map;
 
 /**
@@ -14,9 +14,7 @@ import java.util.Map;
  */
 public final class ImportTrace {
 
-  private static final ForwardMapper<Map<String, Object>, ImportedOrder> BINDER = Telescope.fromMap(
-    ImportedOrder.class
-  );
+  private static final Mapper<Map<String, Object>, ImportedOrder> BINDER = Telescope.fromMap(ImportedOrder.class);
 
   private ImportTrace() {}
 

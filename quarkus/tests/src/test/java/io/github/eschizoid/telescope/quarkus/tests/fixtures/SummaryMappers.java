@@ -4,14 +4,14 @@ import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.Locale;
 
 /** The {@code @Bridge} field for {@code Order -> Summary}, which upper-cases the customer. */
 public final class SummaryMappers {
 
   @Bridge
-  public static final ForwardMapper<Order, Summary> SUMMARY = mapperForward(
+  public static final Mapper<Order, Summary> SUMMARY = mapperForward(
     Order.class,
     Summary.class,
     toOneWay(Order::customer, Summary::customer, SummaryMappers::shout)

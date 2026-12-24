@@ -11,7 +11,7 @@ import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.chain.Shop.Order;
 import io.github.eschizoid.telescope.chain.Shop.PickList;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,12 +33,12 @@ class MapChainRuntimePathTest {
 
   /** A chain only the warning test uses, so it is the first to build it. */
   interface Warned {
-    ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+    Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
   }
 
   /** A chain only the refusal test uses. */
   interface Required {
-    ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+    Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
   }
 
   @Test
@@ -62,7 +62,7 @@ class MapChainRuntimePathTest {
     logger.addHandler(handler);
     try {
       Warned.PICK_LIST.explain();
-      Warned.PICK_LIST.forward(new Order());
+      Warned.PICK_LIST.map(new Order());
     } finally {
       logger.removeHandler(handler);
     }
@@ -96,7 +96,7 @@ class MapChainRuntimePathTest {
     final var previous = System.getProperty(BridgeRegistry.REQUIRE_GENERATED);
     System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true");
     try {
-      final var refused = assertThrows(IllegalStateException.class, () -> Required.PICK_LIST.forward(new Order()));
+      final var refused = assertThrows(IllegalStateException.class, () -> Required.PICK_LIST.map(new Order()));
       assertTrue(refused.getMessage().contains("MapChainRuntimePathTest$Required.PICK_LIST"), refused.getMessage());
       assertTrue(refused.getMessage().contains("telescope-codegen"), refused.getMessage());
       assertFalse(refused.getMessage().contains("@Bridge"), refused.getMessage());

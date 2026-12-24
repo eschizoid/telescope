@@ -78,7 +78,7 @@ class ApplyLombokTest {
     assertEquals(
       "A-100 bo v3 3 Oak St note=null [null:mugx2@4.50]",
       OrderMappers.NEW_ORDER.with(new Numbers(), CATALOG)
-        .forward(new PlaceOrder("bo", "3 Oak St", null, List.of(new LineEdit(null, "mug", 2))))
+        .map(new PlaceOrder("bo", "3 Oak St", null, List.of(new LineEdit(null, "mug", 2))))
         .toString()
     );
   }

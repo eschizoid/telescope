@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.mapper;
 import static io.github.eschizoid.telescope.Telescope.mapperForward;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
 /**
@@ -16,16 +16,16 @@ public final class TagMappers {
   private TagMappers() {}
 
   @Bridge
-  public static final ForwardMapper<Tag, TagView> TAG = mapperForward(Tag.class, TagView.class);
+  public static final Mapper<Tag, TagView> TAG = mapperForward(Tag.class, TagView.class);
 
   @Bridge
   public static final TwoWayMapper<TagView, TagCode> CODE = mapper(TagView.class, TagCode.class);
 
   @Bridge
-  public static final ForwardMapper<TagCode, Tag> IDLE = mapperForward(TagCode.class, Tag.class);
+  public static final Mapper<TagCode, Tag> IDLE = mapperForward(TagCode.class, Tag.class);
 
   @Bridge
-  public static final ForwardMapper<TagCode, TagView> LATE = mapperForward(TagCode.class, TagView.class);
+  public static final Mapper<TagCode, TagView> LATE = mapperForward(TagCode.class, TagView.class);
 
   /** The providers the processor generates for these fields, which an application registers. */
   public static final String[] PROVIDERS = {

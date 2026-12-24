@@ -67,7 +67,7 @@ class WhenRowKeyingTest {
       SuperRowLabelSource.class,
       SuperRowAbstractSub.class,
       when((SuperRowLabelSource s) -> s.n() > 0, to(label, SuperRowAbstractBase::getName))
-    ).forward(new SuperRowLabelSource(7, "lbl"));
+    ).map(new SuperRowLabelSource(7, "lbl"));
     assertEquals("lbl", result.getName());
     assertEquals(7, result.getN());
   }
@@ -94,7 +94,7 @@ class WhenRowKeyingTest {
       final var nested = new SuperRowOuter("in", null);
       assertEquals(
         new SuperRowOuterDto("top", new SuperRowInnerDto("in")),
-        mapper.forward(new SuperRowOuter("top", nested))
+        mapper.map(new SuperRowOuter("top", nested))
       );
       assertEquals(List.of(nested), seen);
     }
@@ -117,7 +117,7 @@ class WhenRowKeyingTest {
       final var nested = new SuperRowOuter("in", null);
       assertEquals(
         new SuperRowOuterDto("top", new SuperRowInnerDto(null)),
-        mapper.forward(new SuperRowOuter("top", nested))
+        mapper.map(new SuperRowOuter("top", nested))
       );
       assertEquals(List.of(nested), seen);
     }

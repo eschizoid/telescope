@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.codegen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -99,7 +99,7 @@ class UnnameableArgumentOrderTest {
       package p7;
       public record Src(java.util.List<String> items, C c) {
         @io.github.eschizoid.telescope.annotations.Bridge
-        public static final io.github.eschizoid.telescope.conversion.ForwardMapper<Src, q7.Dst> MAPPER =
+        public static final io.github.eschizoid.telescope.conversion.Mapper<Src, q7.Dst> MAPPER =
           io.github.eschizoid.telescope.Telescope.mapperForward(Src.class, q7.Dst.class,
             io.github.eschizoid.telescope.mapping.Mapping.toOneWay(Src::items, q7.Dst::items, q7.ToBag::bag));
       }
@@ -147,12 +147,9 @@ class UnnameableArgumentOrderTest {
       loader.loadClass("p7.SrcToDstBridge").getMethod("forward", src).invoke(null, sample);
       final var generated = log.toString();
       @SuppressWarnings("unchecked")
-      final var mapper = (ForwardMapper<Object, Object>) loader
-        .loadClass("q7.Runtime")
-        .getMethod("mapper")
-        .invoke(null);
+      final var mapper = (Mapper<Object, Object>) loader.loadClass("q7.Runtime").getMethod("mapper").invoke(null);
       log.setLength(0);
-      mapper.forward(sample);
+      mapper.map(sample);
       final var reflective = log.toString();
       assertEquals("v;c;", generated, "the generated path converts in component order");
       assertEquals("v;c;", reflective, "the runtime converts in component order");

@@ -424,7 +424,7 @@ final class ApplyModels {
           import static io.github.eschizoid.telescope.Telescope.map;
 
           import io.github.eschizoid.telescope.conversion.Updater;
-          import io.github.eschizoid.telescope.conversion.ForwardMapper;
+          import io.github.eschizoid.telescope.conversion.Mapper;
 
           public interface OrderMappers {
             Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class)
@@ -434,7 +434,7 @@ final class ApplyModels {
           """
               ;
 
-            ForwardMapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class)
+            Mapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class)
               .to(Order.class)
               .set(Order::getNumber)
               .using(Numbers::next)
@@ -540,7 +540,7 @@ final class ApplyModels {
           }
 
           private static final io.github.eschizoid.telescope.conversion.Updater<OrderChanges, Order> BOUND =
-            OrderMappers.ORDER_CHANGES.services().isEmpty() ? OrderMappers.ORDER_CHANGES : OrderMappers.ORDER_CHANGES.with(CATALOG);
+            OrderMappers.ORDER_CHANGES.needs().isEmpty() ? OrderMappers.ORDER_CHANGES : OrderMappers.ORDER_CHANGES.with(CATALOG);
 
           public static String keepsNoReference() throws InterruptedException {
             var order = order();
@@ -630,7 +630,7 @@ final class ApplyModels {
 
           public static String newOrder() {
             return String.valueOf(
-              OrderMappers.NEW_ORDER.with(new Numbers(), CATALOG).forward(new PlaceOrder("bo", "3 Oak St", "ring twice", List.of(new LineEdit(null, "mug", 2))))
+              OrderMappers.NEW_ORDER.with(new Numbers(), CATALOG).map(new PlaceOrder("bo", "3 Oak St", "ring twice", List.of(new LineEdit(null, "mug", 2))))
             );
           }
 
@@ -644,7 +644,7 @@ final class ApplyModels {
           }
 
           public static String services() {
-            return OrderMappers.ORDER_CHANGES.services().toString();
+            return OrderMappers.ORDER_CHANGES.needs().toString();
           }
 
           public static String runs() {

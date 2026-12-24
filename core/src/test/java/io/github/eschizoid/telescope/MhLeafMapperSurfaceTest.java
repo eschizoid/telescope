@@ -302,7 +302,7 @@ class MhLeafMapperSurfaceTest {
     @DisplayName("toForwardMapper().forward converts through the MH leaf")
     void toForwardMapperOverMhLeaf() {
       final var fwd = Telescope.mapper(PersonBean.class, PersonDtoBean.class).toForwardMapper();
-      final var dto = fwd.forward(new PersonBean("Kim", 55));
+      final var dto = fwd.map(new PersonBean("Kim", 55));
       assertEquals("Kim", dto.getName());
       assertEquals(55, dto.getAge());
     }

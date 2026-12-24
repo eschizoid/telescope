@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -150,8 +150,8 @@ class ServiceRowTest {
     bound.patchInto(order, new OrderChanges(null, List.of(new LineChanges("abc"), new LineChanges("x"))));
     assertEquals("kept", order.getNote());
     assertEquals(List.of(30, 10), order.getLines().stream().map(Line::getPrice).toList());
-    assertEquals(List.of(Catalog.class), Shop.EDITS.services());
-    assertEquals(List.of(Catalog.class), bound.services());
+    assertEquals(List.of(Catalog.class), Shop.EDITS.needs());
+    assertEquals(List.of(Catalog.class), bound.needs());
     assertThrows(IllegalStateException.class, () -> Shop.EDITS.forward(new OrderChanges("n", List.of())));
   }
 
@@ -159,16 +159,16 @@ class ServiceRowTest {
   @DisplayName("an edit mapper's forward alone, as a forward mapper, keeps its services and binds as it does")
   void toForwardMapperKeepsServices() {
     final var forward = Shop.LINE.toForwardMapper();
-    assertEquals(List.of(Catalog.class), forward.services());
-    assertEquals(20, forward.with(new Catalog(10)).forward(new LineChanges("ab")).getPrice());
-    assertEquals(List.of(Catalog.class), Shop.LINE.with(new Catalog(1)).toForwardMapper().services());
-    assertEquals(2, Shop.LINE.with(new Catalog(1)).toForwardMapper().forward(new LineChanges("ab")).getPrice());
+    assertEquals(List.of(Catalog.class), forward.needs());
+    assertEquals(20, forward.with(new Catalog(10)).map(new LineChanges("ab")).getPrice());
+    assertEquals(List.of(Catalog.class), Shop.LINE.with(new Catalog(1)).toForwardMapper().needs());
+    assertEquals(2, Shop.LINE.with(new Catalog(1)).toForwardMapper().map(new LineChanges("ab")).getPrice());
   }
 
   @Test
   @DisplayName("a mapper a via row names brings its services to the mapper naming it")
   void viaBringsItsServices() {
-    assertEquals(List.of(Catalog.class), Shop.NAMED.services());
+    assertEquals(List.of(Catalog.class), Shop.NAMED.needs());
     final var order = Shop.NAMED.with(new Catalog(2)).forward(new OrderChanges("n", List.of(new LineChanges("abcd"))));
     assertEquals(8, order.getLines().getFirst().getPrice());
   }
@@ -221,7 +221,7 @@ class ServiceRowTest {
   @Test
   @DisplayName("every service form gives what its plain row gives with the service's answer")
   void everyForm() {
-    final ForwardMapper<Stamp, Stamped> stamps = Telescope.mapperForward(
+    final Mapper<Stamp, Stamped> stamps = Telescope.mapperForward(
       Stamp.class,
       Stamped.class,
       compute(Stamped::label, service(Labels::label)),
@@ -229,31 +229,31 @@ class ServiceRowTest {
       toOrElseGet(Stamp::code, Stamped::code, service(Labels::fallback)),
       when(service(Labels::promotes), constant(Stamped::promoted, true))
     );
-    assertEquals(List.of(Labels.class), stamps.services());
+    assertEquals(List.of(Labels.class), stamps.needs());
     final var bound = stamps.with(new Labels());
-    assertEquals(new Stamped(null, "labelled", "C-s", "none", 3, true), bound.forward(new Stamp("s", null, 3)));
-    assertEquals(new Stamped(null, "labelled", "C-s", "x", 1, false), bound.forward(new Stamp("s", "x", 1)));
+    assertEquals(new Stamped(null, "labelled", "C-s", "none", 3, true), bound.map(new Stamp("s", null, 3)));
+    assertEquals(new Stamped(null, "labelled", "C-s", "x", 1, false), bound.map(new Stamp("s", "x", 1)));
   }
 
   @Test
   @DisplayName("two forward mappers calling services compose unbound, and bind as one, a bound side needing nothing")
   void thenCarriesServices() {
-    final ForwardMapper<Stamp, Stamped> stamps = Telescope.mapperForward(
+    final Mapper<Stamp, Stamped> stamps = Telescope.mapperForward(
       Stamp.class,
       Stamped.class,
       compute(Stamped::label, service(Labels::label))
     );
-    final ForwardMapper<Stamped, Stamp> back = Telescope.mapperForward(
+    final Mapper<Stamped, Stamp> back = Telescope.mapperForward(
       Stamped.class,
       Stamp.class,
       compute(Stamp::code, service(Clock::now))
     );
-    final var both = stamps.then(back);
-    assertEquals(List.of(Labels.class, Clock.class), both.services());
-    assertThrows(IllegalStateException.class, () -> both.forward(new Stamp("s", null, 3)));
-    assertEquals(new Stamp("s", "noon", 3), both.with(new Labels(), new Clock()).forward(new Stamp("s", null, 3)));
-    final var half = stamps.with(new Labels()).then(back);
-    assertEquals(List.of(Clock.class), half.services());
-    assertEquals(new Stamp("s", "noon", 3), half.with(new Clock()).forward(new Stamp("s", null, 3)));
+    final var both = stamps.andThen(back);
+    assertEquals(List.of(Labels.class, Clock.class), both.needs());
+    assertThrows(IllegalStateException.class, () -> both.map(new Stamp("s", null, 3)));
+    assertEquals(new Stamp("s", "noon", 3), both.with(new Labels(), new Clock()).map(new Stamp("s", null, 3)));
+    final var half = stamps.with(new Labels()).andThen(back);
+    assertEquals(List.of(Clock.class), half.needs());
+    assertEquals(new Stamp("s", "noon", 3), half.with(new Clock()).map(new Stamp("s", null, 3)));
   }
 }

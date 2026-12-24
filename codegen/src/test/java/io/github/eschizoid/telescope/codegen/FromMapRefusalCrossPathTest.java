@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
@@ -189,8 +189,8 @@ class FromMapRefusalCrossPathTest {
       final Object runtimeRecord;
       final Object runtimeBean;
       try {
-        runtimeRecord = Telescope.fromMap(record).forward(Map.of());
-        runtimeBean = Telescope.fromMap(bean).forward(Map.of());
+        runtimeRecord = Telescope.fromMap(record).map(Map.of());
+        runtimeBean = Telescope.fromMap(bean).map(Map.of());
       } catch (final IllegalArgumentException e) {
         failures.add(type + ": the runtime refused it: " + e.getMessage());
         continue;
@@ -212,7 +212,7 @@ class FromMapRefusalCrossPathTest {
             .getMethod("fromMap", Map.class);
           final var value = target.isRecord() ? target.getMethod("value") : getter;
           final var generated = outcome(() -> value.invoke(binder.invoke(null, source)));
-          final var runtime = outcome(() -> value.invoke(Telescope.fromMap(target).forward(source)));
+          final var runtime = outcome(() -> value.invoke(Telescope.fromMap(target).map(source)));
           if (!generated.equals(runtime)) {
             failures.add(
               type +
@@ -326,7 +326,7 @@ class FromMapRefusalCrossPathTest {
       final var generated = getter.invoke(binder.getMethod("fromMap", Map.class).invoke(null, Map.of()));
       final Object runtime;
       try {
-        runtime = getter.invoke(Telescope.fromMap(bean).forward(Map.of()));
+        runtime = getter.invoke(Telescope.fromMap(bean).map(Map.of()));
       } catch (final IllegalArgumentException e) {
         failures.add(c.name() + ": the runtime refused it: " + e.getMessage());
         continue;
@@ -390,7 +390,7 @@ class FromMapRefusalCrossPathTest {
         .define(MethodHandles.lookup())
         .get(PACKAGE + "." + prefix + "BeanFromMap")
         .getMethod("fromMap", Map.class);
-      final ForwardMapper<Map<String, Object>, ?> runtime;
+      final Mapper<Map<String, Object>, ?> runtime;
       try {
         runtime = Telescope.fromMap(bean);
       } catch (final IllegalArgumentException e) {
@@ -416,7 +416,7 @@ class FromMapRefusalCrossPathTest {
           return List.of(Objects.toString(name.invoke(built)), Objects.toString(getter.invoke(built)));
         });
         final var forwarded = outcome(() -> {
-          final var built = runtime.forward(source);
+          final var built = runtime.map(source);
           return List.of(Objects.toString(name.invoke(built)), Objects.toString(getter.invoke(built)));
         });
         if (!generated.equals(forwarded) || generated.startsWith("throws")) {

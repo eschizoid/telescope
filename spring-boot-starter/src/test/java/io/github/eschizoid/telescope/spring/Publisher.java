@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.spring;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -11,13 +11,13 @@ import org.springframework.stereotype.Component;
 @Component
 class Publisher {
 
-  private final Map<Class<?>, ForwardMapper<?, ?>> bySource;
+  private final Map<Class<?>, Mapper<?, ?>> bySource;
 
-  Publisher(final List<ForwardMapper<?, ?>> mappers) {
+  Publisher(final List<Mapper<?, ?>> mappers) {
     bySource = mappers
       .stream()
       .filter(mapper -> Message.class.isAssignableFrom(mapper.targetClass()))
-      .collect(Collectors.toMap(ForwardMapper::sourceClass, Function.identity()));
+      .collect(Collectors.toMap(Mapper::sourceClass, Function.identity()));
   }
 
   Message messageOf(final Object event) {
@@ -26,7 +26,7 @@ class Publisher {
     return Message.class.cast(forward(mapper, event));
   }
 
-  private static <A> Object forward(final ForwardMapper<A, ?> mapper, final Object event) {
-    return mapper.forward(mapper.sourceClass().cast(event));
+  private static <A> Object forward(final Mapper<A, ?> mapper, final Object event) {
+    return mapper.map(mapper.sourceClass().cast(event));
   }
 }

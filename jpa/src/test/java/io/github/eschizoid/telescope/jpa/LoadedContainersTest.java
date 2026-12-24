@@ -66,7 +66,7 @@ class LoadedContainersTest {
       final var rows = library.inSession(session -> {
         statistics.clear();
         final var authors = Library.page(session);
-        final var mapped = authors.stream().map(AuthorMappers.ROW::forward).toList();
+        final var mapped = authors.stream().map(AuthorMappers.ROW::map).toList();
         assertEquals(1L, statistics.getPrepareStatementCount(), "the page's query and nothing else");
         for (var i = 0; i < authors.size(); i++) {
           assertSame(authors.get(i).getBooks(), mapped.get(i).books(), "the lazy books are shared");
@@ -85,7 +85,7 @@ class LoadedContainersTest {
       library.inSession(session -> {
         statistics.clear();
         final var authors = Library.page(session);
-        final List<AuthorView> mapped = authors.stream().map(AuthorMappers.VIEW::forward).toList();
+        final List<AuthorView> mapped = authors.stream().map(AuthorMappers.VIEW::map).toList();
         assertEquals(1L, statistics.getPrepareStatementCount(), "the page's query and nothing else");
         for (var i = 0; i < authors.size(); i++) {
           assertSame(authors.get(i).getBooks(), mapped.get(i).books(), "the lazy books are shared");
@@ -102,8 +102,8 @@ class LoadedContainersTest {
     @DisplayName("maps after the session has closed without throwing, on both paths")
     void mapsAfterTheSessionHasClosed() {
       final List<Author> detached = library.inSession(Library::page);
-      final List<AuthorRow> rows = detached.stream().map(AuthorMappers.ROW::forward).toList();
-      final List<AuthorView> views = detached.stream().map(AuthorMappers.VIEW::forward).toList();
+      final List<AuthorRow> rows = detached.stream().map(AuthorMappers.ROW::map).toList();
+      final List<AuthorView> views = detached.stream().map(AuthorMappers.VIEW::map).toList();
       assertEquals(Library.AUTHORS, rows.size());
       assertEquals(Library.AUTHORS, views.size());
       // The row holds the provider's collection, so reading it now fails as reading the entity's
@@ -123,8 +123,8 @@ class LoadedContainersTest {
       library.inSession(session -> {
         final var author = Library.page(session).getFirst();
         Hibernate.initialize(author.getBooks());
-        final var row = AuthorMappers.ROW.forward(author);
-        final var view = AuthorMappers.VIEW.forward(author);
+        final var row = AuthorMappers.ROW.map(author);
+        final var view = AuthorMappers.VIEW.map(author);
         for (final List<Book> books : List.of(row.books(), view.books())) {
           assertNotSame(author.getBooks(), books);
           assertInstanceOf(ArrayList.class, books);

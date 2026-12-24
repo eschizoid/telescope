@@ -40,7 +40,7 @@ class SameSourceMultiTargetTest {
         to(SourceRow::businessUnit, TargetRow::lastUpdtdUserId)
       );
 
-      final var out = mapper.forward(new SourceRow("US-CENTRAL", "hello"));
+      final var out = mapper.map(new SourceRow("US-CENTRAL", "hello"));
 
       assertEquals("US-CENTRAL", out.cretnUserId(), "first row's target receives the source value");
       assertEquals("US-CENTRAL", out.lastUpdtdUserId(), "second row's target receives the same source value");
@@ -137,7 +137,7 @@ class SameSourceMultiTargetTest {
       );
       assertEquals(
         new OuterDto(new InnerDto("US-CENTRAL", "US-CENTRAL")),
-        mapper.forward(new Outer(new Inner("US-CENTRAL")))
+        mapper.map(new Outer(new Inner("US-CENTRAL")))
       );
     }
   }
@@ -298,7 +298,7 @@ class SameSourceMultiTargetTest {
     @DisplayName("a forward-only mapper broadcasts through path rows")
     void forwardOnlyBroadcasts() {
       final var mapper = Telescope.mapperForward(Src.class, Tgt.class, to(SRC_N, Tgt::a), to(Src::n, tgt(Tgt::b)));
-      assertEquals(new Tgt("v", "v"), mapper.forward(new Src("v")));
+      assertEquals(new Tgt("v", "v"), mapper.map(new Src("v")));
     }
 
     @Test

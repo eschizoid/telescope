@@ -57,7 +57,7 @@ class MapChainRuntimeTest {
   @DisplayName("each, using a bean taking the source and using a bean taking nothing fill an order")
   void ordersAreFilled() {
     final var mapper = ShopMappers.ORDER.with(new Catalog(), new Pricing(), Clock.fixed(NOW, ZoneOffset.UTC));
-    final var order = mapper.forward(
+    final var order = mapper.map(
       new Checkout(
         "A-1",
         new Customer("Ada", "ada@example.com"),
@@ -79,8 +79,8 @@ class MapChainRuntimeTest {
   @Test
   @DisplayName("a chain whose words use beans is refused while unbound, naming its services")
   void unboundIsRefused() {
-    assertEquals(List.of(Pricing.class, Clock.class, Catalog.class), ShopMappers.ORDER.services());
-    assertThrows(IllegalStateException.class, () -> ShopMappers.ORDER.forward(checkout()));
+    assertEquals(List.of(Pricing.class, Clock.class, Catalog.class), ShopMappers.ORDER.needs());
+    assertThrows(IllegalStateException.class, () -> ShopMappers.ORDER.map(checkout()));
   }
 
   private static Checkout checkout() {
@@ -90,25 +90,25 @@ class MapChainRuntimeTest {
   @Test
   @DisplayName("a path, a method of the source and a sealed payment paired by its properties fill a receipt")
   void receiptsAreFilled() {
-    final var receipt = ShopMappers.RECEIPT.forward(order(new Customer("Ada", "ada@example.com")));
+    final var receipt = ShopMappers.RECEIPT.map(order(new Customer("Ada", "ada@example.com")));
     assertEquals("Ada", receipt.customerName());
     assertEquals(new BigDecimal("6"), receipt.total());
     assertEquals(new CardShown("4242"), receipt.payment());
     final var paypal = order(new Customer("Ada", "a"));
     paypal.setPayment(new PayPal("ada@example.com"));
-    assertEquals(new PayPalShown("ada@example.com"), ShopMappers.RECEIPT.forward(paypal).payment());
+    assertEquals(new PayPalShown("ada@example.com"), ShopMappers.RECEIPT.map(paypal).payment());
   }
 
   @Test
   @DisplayName("a step of a path that gives null gives null")
   void nullStepGivesNull() {
-    assertNull(ShopMappers.RECEIPT.forward(order(null)).customerName());
+    assertNull(ShopMappers.RECEIPT.map(order(null)).customerName());
   }
 
   @Test
   @DisplayName("properties of one name map themselves at depth, an enum into text included")
   void sameNamesMapThemselves() {
-    final var pickList = ShopMappers.PICK_LIST.forward(order(new Customer("Ada", "a")));
+    final var pickList = ShopMappers.PICK_LIST.map(order(new Customer("Ada", "a")));
     assertEquals("EXPRESS", pickList.delivery());
     assertEquals(List.of(new PickLine("sku-1", 2)), pickList.items());
   }
@@ -116,19 +116,19 @@ class MapChainRuntimeTest {
   @Test
   @DisplayName("constants of nested enums, one with a body, map by name or as a set(...).from(...) says")
   void nestedEnumConstantsMap() {
-    assertEquals(StageShown.PACKED, ShopMappers.STAGE.forward(Stage.PACKED));
-    assertEquals(StageShown.CLOSED, ShopMappers.STAGE.forward(Stage.LOST));
-    assertNull(ShopMappers.STAGE.forward(null));
+    assertEquals(StageShown.PACKED, ShopMappers.STAGE.map(Stage.PACKED));
+    assertEquals(StageShown.CLOSED, ShopMappers.STAGE.map(Stage.LOST));
+    assertNull(ShopMappers.STAGE.map(null));
     assertEquals(
       new ParcelShown("P-1", StageShown.CLOSED, List.of(StageShown.PACKED, StageShown.SHIPPED, StageShown.CLOSED)),
-      ShopMappers.PARCEL.forward(new Parcel("P-1", Stage.LOST, List.of(Stage.PACKED, Stage.SHIPPED, Stage.LOST)))
+      ShopMappers.PARCEL.map(new Parcel("P-1", Stage.LOST, List.of(Stage.PACKED, Stage.SHIPPED, Stage.LOST)))
     );
   }
 
   @Test
   @DisplayName("a property whose type can never fit its namesake is refused by name, naming the chain")
   void misfitIsRefused() {
-    final var refused = assertThrows(IllegalStateException.class, () -> ShopMappers.WRONG.forward(new Order()));
+    final var refused = assertThrows(IllegalStateException.class, () -> ShopMappers.WRONG.map(new Order()));
     // Started outside a static initialiser, the chain is named by its words rather than a field.
     assertTrue(refused.getMessage().startsWith("map(Order.class).to(WrongReceipt.class): "), refused.getMessage());
     assertTrue(refused.getMessage().contains("customer"), refused.getMessage());

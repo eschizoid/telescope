@@ -46,8 +46,8 @@ class FromMapExplainTest {
     final var optional = Telescope.fromMap(Row.class, extract("n", Row::name, Object::toString));
     final var must = Telescope.fromMap(Row.class, required("n", Row::name, Object::toString));
 
-    assertEquals(new Row(null, 0), optional.forward(Map.of()));
-    assertThrows(IllegalArgumentException.class, () -> must.forward(Map.of()));
+    assertEquals(new Row(null, 0), optional.map(Map.of()));
+    assertThrows(IllegalArgumentException.class, () -> must.map(Map.of()));
     assertNotEquals(optional.explain().nodes(), must.explain().nodes());
     assertTrue(
       optional.explain().toString().contains("→ name String (default when absent)"),
@@ -96,13 +96,13 @@ class FromMapExplainTest {
 
     assertEquals(List.of(new Extracted("name", "name", "String", WhenAbsent.DEFAULTS)), report.extractions());
     assertEquals(List.of(new Skipped("length", Reason.MISSING_SOURCE)), report.skipped());
-    assertEquals("Ada", Telescope.fromMap(Derived.class).forward(Map.of("name", "Ada", "length", 9)).getName());
+    assertEquals("Ada", Telescope.fromMap(Derived.class).map(Map.of("name", "Ada", "length", 9)).getName());
   }
 
   @Test
   @DisplayName("a bean property the writer cannot set is never read, so a value that does not convert refuses nothing")
   void anUnwritablePropertyIsNotRead() {
-    final var derived = Telescope.fromMap(Derived.class).forward(Map.of("name", "Ada", "length", "not an int"));
+    final var derived = Telescope.fromMap(Derived.class).map(Map.of("name", "Ada", "length", "not an int"));
 
     assertEquals("Ada", derived.getName());
     assertEquals(3, derived.getLength());

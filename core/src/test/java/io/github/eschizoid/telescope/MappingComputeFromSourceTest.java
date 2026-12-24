@@ -361,7 +361,7 @@ class MappingComputeFromSourceTest {
       CALLS.set(0);
       assertNull(cardMapper().forward(null));
       final var forwardOnly = Telescope.mapperForward(Person.class, Card.class, compute(Card::full, Names::full));
-      assertNull(forwardOnly.forward(null));
+      assertNull(forwardOnly.map(null));
       assertEquals(0, CALLS.get());
     }
 
@@ -373,8 +373,8 @@ class MappingComputeFromSourceTest {
         Card.class,
         Mapping.<Person, Card>when(person -> person.age() > 18, compute(Card::full, Names::full))
       );
-      assertEquals("ada lovelace", mapper.forward(ADA).full());
-      assertNull(mapper.forward(new Person("tim", "lee", 9)).full());
+      assertEquals("ada lovelace", mapper.map(ADA).full());
+      assertNull(mapper.map(new Person("tim", "lee", 9)).full());
     }
   }
 
@@ -428,7 +428,7 @@ class MappingComputeFromSourceTest {
         Mapping.to(Inner::n, InnerDto::label),
         compute(OuterDto::c, Outer::a)
       );
-      assertEquals(new OuterDto(new InnerDto(null, "x"), "y", "y"), lenient.forward(new Outer(new Inner("x"), "y")));
+      assertEquals(new OuterDto(new InnerDto(null, "x"), "y", "y"), lenient.map(new Outer(new Inner("x"), "y")));
     }
   }
 
@@ -441,7 +441,7 @@ class MappingComputeFromSourceTest {
     void isRefusedWhenBuilt() {
       if (NativeImage.IN_IMAGE) {
         final var mapper = Telescope.mapperForward(Person.class, Card.class, compute(Card::full, Names::foreign));
-        assertThrows(ClassCastException.class, () -> mapper.forward(ADA));
+        assertThrows(ClassCastException.class, () -> mapper.map(ADA));
         return;
       }
       final var refused = assertThrows(IllegalArgumentException.class, () ->

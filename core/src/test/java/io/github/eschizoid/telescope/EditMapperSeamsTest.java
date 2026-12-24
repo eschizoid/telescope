@@ -173,7 +173,7 @@ class EditMapperSeamsTest {
     assertEquals(0, bridge.calls.get());
     assertEquals(NoteChanges.class, mapper.sourceClass());
     assertEquals(Note.class, mapper.targetClass());
-    assertEquals("a", mapper.toForwardMapper().forward(new NoteChanges("a")).getText());
+    assertEquals("a", mapper.toForwardMapper().map(new NoteChanges("a")).getText());
   }
 
   @Test

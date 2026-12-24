@@ -865,7 +865,7 @@ public final class ChainWording {
     );
     return (
       head +
-      "\n  Declare ForwardMapper<" +
+      "\n  Declare Mapper<" +
       from +
       ", " +
       to +

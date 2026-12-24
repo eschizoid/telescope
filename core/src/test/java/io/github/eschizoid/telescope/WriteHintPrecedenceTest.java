@@ -141,7 +141,7 @@ class WriteHintPrecedenceTest {
     final var source = new SettersOnly();
     source.setName("a");
     final var mapper = Telescope.mapperForward(SettersOnly.class, Source.class, writeBeans(BUILDER));
-    assertEquals(new Source("a"), mapper.forward(source));
+    assertEquals(new Source("a"), mapper.map(source));
   }
 
   @Test

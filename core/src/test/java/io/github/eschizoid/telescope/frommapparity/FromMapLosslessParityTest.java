@@ -30,9 +30,7 @@ class FromMapLosslessParityTest {
   }
 
   private static final Function<Map<String, Object>, BackfillRow> GENERATED = BackfillRowFromMap::fromMap;
-  private static final Function<Map<String, Object>, BackfillRow> RUNTIME = Telescope.fromMap(
-    BackfillRow.class
-  )::forward;
+  private static final Function<Map<String, Object>, BackfillRow> RUNTIME = Telescope.fromMap(BackfillRow.class);
 
   private static Map<String, Object> holding(final Object... keysAndValues) {
     final var map = new LinkedHashMap<String, Object>();

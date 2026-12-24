@@ -15,7 +15,7 @@ import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeGrant;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.declaredbridge.DeclaredFixtures.Forward;
 import io.github.eschizoid.telescope.declaredbridge.DeclaredFixtures.ForwardDto;
@@ -168,9 +168,9 @@ class DeclaredBridgeTest {
   @DisplayName("a forward-only mapper the declaring class builds runs the generated bridge")
   void aForwardMapperRunsTheBridge() {
     final var before = DeclaredFixtures.GENERATED_CALLS.get();
-    assertEquals(new ForwardDto("x"), ForwardMappers.FORWARD.forward(new Forward("x")));
+    assertEquals(new ForwardDto("x"), ForwardMappers.FORWARD.map(new Forward("x")));
     assertEquals(1, DeclaredFixtures.GENERATED_CALLS.get() - before);
-    assertEquals(null, ForwardMappers.FORWARD.forward(null));
+    assertEquals(null, ForwardMappers.FORWARD.map(null));
   }
 
   @Test
@@ -244,7 +244,7 @@ class DeclaredBridgeTest {
       }
 
       @Override
-      public ForwardMapper<?, ?> forwardMapper(final ForwardMapper<?, ?> built, final BridgeGrant grant) {
+      public Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final BridgeGrant grant) {
         captured.set(grant);
         return built;
       }

@@ -5,8 +5,8 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.conversion.FromMapProvider;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
@@ -61,7 +61,7 @@ class TelescopeProcessor {
   // The types a mapper field holds, which the starter registers a field of as a bean.
   private static final Set<DotName> MAPPER_TYPES = Set.of(
     MAPPER,
-    DotName.createSimple(ForwardMapper.class),
+    DotName.createSimple(Mapper.class),
     DotName.createSimple(MapChain.class),
     DotName.createSimple(EditMapper.class),
     DotName.createSimple(Updater.class)
@@ -226,15 +226,15 @@ class TelescopeProcessor {
 
   /**
    * Fails the build, in place of the container's own report, when an injection point asks for a
-   * {@code TwoWayMapper}, {@code ForwardMapper} or {@code EditMapper} of a pair and no bean has a
-   * type the container's own rules make assignable to it, wildcards included, saying why: the
-   * extension registers a bean only for a mapper field marked {@code @Bridge} that
-   * telescope-codegen compiled in a class of the application's index, of the field's own type, so
-   * it names every such {@code @Bridge} field of the pair declared as another of the three types,
-   * by binary name. It runs once every bean, the synthetic field beans included, is registered, and
-   * before the container resolves injection points, since it is among the producers of a build item
-   * the container's validation consumes; that resolution fails on the first unsatisfied point with
-   * no word of {@code @Bridge}. A point a bean of an assignable type exists for is left to the
+   * {@code TwoWayMapper}, {@code Mapper} or {@code EditMapper} of a pair and no bean has a type the
+   * container's own rules make assignable to it, wildcards included, saying why: the extension
+   * registers a bean only for a mapper field marked {@code @Bridge} that telescope-codegen compiled
+   * in a class of the application's index, of the field's own type, so it names every such
+   * {@code @Bridge} field of the pair declared as another of the three types, by binary name. It
+   * runs once every bean, the synthetic field beans included, is registered, and before the
+   * container resolves injection points, since it is among the producers of a build item the
+   * container's validation consumes; that resolution fails on the first unsatisfied point with no
+   * word of {@code @Bridge}. A point a bean of an assignable type exists for is left to the
    * container, whatever its qualifiers.
    */
   @BuildStep
@@ -371,7 +371,7 @@ class TelescopeProcessor {
         continue;
       }
       final var forward =
-        type.name().equals(DotName.createSimple(ForwardMapper.class)) ||
+        type.name().equals(DotName.createSimple(Mapper.class)) ||
         type.name().equals(DotName.createSimple(MapChain.class));
       if (forward) {
         missing.add(

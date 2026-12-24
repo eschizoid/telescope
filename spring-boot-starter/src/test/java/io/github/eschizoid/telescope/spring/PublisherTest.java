@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,11 +15,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The starter guide's publisher, run: it takes every {@code ForwardMapper} bean as a {@code
- * List<ForwardMapper<?, ?>>}, keeps those to a message, beside which two ordinary mappers from one
- * class stand, turns an event into its message by the event's class, and fails loudly on two
- * mappers from one class to a message and on an event no mapper turns into one. The guide shows its
- * code.
+ * The starter guide's publisher, run: it takes every {@code Mapper} bean as a {@code List<Mapper<?,
+ * ?>>}, keeps those to a message, beside which two ordinary mappers from one class stand, turns an
+ * event into its message by the event's class, and fails loudly on two mappers from one class to a
+ * message and on an event no mapper turns into one. The guide shows its code.
  */
 class PublisherTest {
 
@@ -41,22 +40,22 @@ class PublisherTest {
   static class Mappers {
 
     @Bean
-    ForwardMapper<OrderPlaced, OrderPlacedMessage> placed() {
+    Mapper<OrderPlaced, OrderPlacedMessage> placed() {
       return Telescope.mapperForward(OrderPlaced.class, OrderPlacedMessage.class);
     }
 
     @Bean
-    ForwardMapper<OrderShipped, OrderShippedMessage> shipped() {
+    Mapper<OrderShipped, OrderShippedMessage> shipped() {
       return Telescope.mapperForward(OrderShipped.class, OrderShippedMessage.class);
     }
 
     @Bean
-    ForwardMapper<OrderPlaced, Receipt> receipt() {
+    Mapper<OrderPlaced, Receipt> receipt() {
       return Telescope.mapperForward(OrderPlaced.class, Receipt.class);
     }
 
     @Bean
-    ForwardMapper<OrderPlaced, PickList> pickList() {
+    Mapper<OrderPlaced, PickList> pickList() {
       return Telescope.mapperForward(OrderPlaced.class, PickList.class);
     }
   }
@@ -65,7 +64,7 @@ class PublisherTest {
   static class SecondMessage {
 
     @Bean
-    ForwardMapper<OrderPlaced, OrderShippedMessage> placedAsShipped() {
+    Mapper<OrderPlaced, OrderShippedMessage> placedAsShipped() {
       return Telescope.mapperForward(OrderPlaced.class, OrderShippedMessage.class);
     }
   }

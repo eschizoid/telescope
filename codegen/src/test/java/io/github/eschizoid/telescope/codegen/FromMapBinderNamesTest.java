@@ -52,7 +52,7 @@ class FromMapBinderNamesTest {
     "LinkedHashMap",
     "Optional",
     "Function",
-    "ForwardMapper",
+    "Mapper",
     "Instant",
     "UUID",
     "BigDecimal"
@@ -65,7 +65,7 @@ class FromMapBinderNamesTest {
     "Map",
     "Optional",
     "Function",
-    "ForwardMapper",
+    "Mapper",
     "Instant"
   );
 

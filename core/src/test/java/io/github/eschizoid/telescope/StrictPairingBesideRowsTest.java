@@ -91,7 +91,7 @@ class StrictPairingBesideRowsTest {
   @DisplayName("a mapper converting forward only leaves an unpaired target at its default and a source unread")
   void forwardOnlyStaysLenient() {
     final var mapper = Telescope.mapperForward(Wide.class, Tgt.class, constant(Tgt::c, "k"));
-    assertEquals(new Tgt("a", null, "k"), mapper.forward(new Wide("a", "x", "y")));
+    assertEquals(new Tgt("a", null, "k"), mapper.map(new Wide("a", "x", "y")));
   }
 
   @Test

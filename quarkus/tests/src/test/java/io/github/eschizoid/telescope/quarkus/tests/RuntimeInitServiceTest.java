@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.services.Catalog;
 import io.github.eschizoid.telescope.quarkus.tests.services.Line;
 import io.github.eschizoid.telescope.quarkus.tests.services.LineChanges;
@@ -52,9 +52,9 @@ class RuntimeInitServiceTest {
   public static class Lines {
 
     private final EditMapper<LineChanges, Line> lines;
-    private final ForwardMapper<Line, LineView> view;
+    private final Mapper<Line, LineView> view;
 
-    Lines(final EditMapper<LineChanges, Line> lines, final ForwardMapper<Line, LineView> view) {
+    Lines(final EditMapper<LineChanges, Line> lines, final Mapper<Line, LineView> view) {
       this.lines = lines;
       this.view = view;
     }
@@ -62,7 +62,7 @@ class RuntimeInitServiceTest {
     @GET
     @Path("/{sku}")
     public LineView line(@PathParam("sku") final String sku) {
-      return view.forward(lines.forward(new LineChanges(sku)));
+      return view.map(lines.forward(new LineChanges(sku)));
     }
   }
 

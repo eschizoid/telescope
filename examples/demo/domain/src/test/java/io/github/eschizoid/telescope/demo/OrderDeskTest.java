@@ -62,7 +62,7 @@ class OrderDeskTest {
   @Test
   @DisplayName("the public DTO hides the cost price, the card token and the notes, and totals the lines")
   void thePublicDtoHidesWhatOnlyTheShopSees() {
-    final var dto = OrderMappers.DTO.forward(desk.get("SO-1001"));
+    final var dto = OrderMappers.DTO.map(desk.get("SO-1001"));
     assertThat(dto.customerName()).isEqualTo("Ada Lovelace");
     assertThat(dto.lines()).containsExactly(
       new OrderLineDto("MUG-01", "Enamel mug", 2, new BigDecimal("12.50")),
@@ -80,12 +80,12 @@ class OrderDeskTest {
   void theTrackingNumberShowsOnlyOnceShipped() {
     desk.pay("SO-1001");
     assertThat(desk.get("SO-1001").getTrackingNumber()).isEqualTo("TRK-1001");
-    assertThat(OrderMappers.DTO.forward(desk.get("SO-1001")).shipping()).isNull();
+    assertThat(OrderMappers.DTO.map(desk.get("SO-1001")).shipping()).isNull();
     desk.ship("SO-1001");
-    final var shipped = OrderMappers.DTO.forward(desk.get("SO-1001"));
+    final var shipped = OrderMappers.DTO.map(desk.get("SO-1001"));
     assertThat(shipped.status()).isEqualTo(OrderStatus.SHIPPED);
     assertThat(shipped.shipping().trackingNumber()).isEqualTo("TRK-1001");
-    assertThat(OrderMappers.DTO.forward(desk.get("SO-1002")).payment()).isEqualTo(new BankTransferDto("3000"));
+    assertThat(OrderMappers.DTO.map(desk.get("SO-1002")).payment()).isEqualTo(new BankTransferDto("3000"));
   }
 
   @Test
@@ -108,7 +108,7 @@ class OrderDeskTest {
   @Test
   @DisplayName("version 2 renames fields and writes the date, the money and the status as text")
   void versionTwoRenamesAndFormats() {
-    final var v2 = OrderMappers.V2.forward(desk.get("SO-1001"));
+    final var v2 = OrderMappers.V2.map(desk.get("SO-1001"));
     assertThat(v2.buyer()).isEqualTo("Ada Lovelace");
     assertThat(v2.status()).isEqualTo("PLACED");
     assertThat(v2.placedOn()).isEqualTo("02.11.2026");
@@ -116,7 +116,7 @@ class OrderDeskTest {
     assertThat(v2.coupon()).isEqualTo("WELCOME10");
     assertThat(v2.tags()).isEqualTo(Set.of("gift"));
     assertThat(v2.lines()).first().isEqualTo(new OrderLineV2Dto("MUG-01", "Enamel mug", 2L, "12.50"));
-    assertThat(OrderMappers.V2.forward(desk.get("SO-1002")).coupon()).isEqualTo("NONE");
+    assertThat(OrderMappers.V2.map(desk.get("SO-1002")).coupon()).isEqualTo("NONE");
   }
 
   @Test
@@ -179,7 +179,7 @@ class OrderDeskTest {
     assertThat(placed.getLines())
       .singleElement()
       .satisfies(line -> assertThat(line.getOrder()).isSameAs(placed));
-    assertThat(OrderMappers.DTO.forward(placed).total()).isEqualByComparingTo("37.50");
+    assertThat(OrderMappers.DTO.map(placed).total()).isEqualByComparingTo("37.50");
   }
 
   @Test
@@ -197,12 +197,12 @@ class OrderDeskTest {
       "lines",
       List.of(Map.of("sku", " cap-03 ", "quantity", "4"))
     );
-    final var command = RequestMappers.IMPORT.forward(ImportedOrderFromMap.fromMap(payload));
+    final var command = RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload));
     assertThat(command.delivery()).isEqualTo(Delivery.EXPRESS);
     assertThat(command.giftWrap()).isTrue();
     assertThat(command.lines()).containsExactly(new NewLine("CAP-03", 4));
     assertThat(command.tags()).isNull();
-    assertThat(OrderMappers.DTO.forward(desk.place(command)).total()).isEqualByComparingTo("72.00");
+    assertThat(OrderMappers.DTO.map(desk.place(command)).total()).isEqualByComparingTo("72.00");
   }
 
   @Test
@@ -256,7 +256,7 @@ class OrderDeskTest {
       "lines",
       List.of(Map.of("sku", "CAP-03", "qty", "4"))
     );
-    final var command = RequestMappers.IMPORT.forward(ImportedOrderFromMap.fromMap(payload));
+    final var command = RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload));
     assertThatThrownBy(() -> desk.place(command))
       .isInstanceOf(IllegalArgumentException.class)
       .hasMessageContaining("CAP-03");

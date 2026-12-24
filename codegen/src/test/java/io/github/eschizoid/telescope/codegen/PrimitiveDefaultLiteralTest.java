@@ -244,10 +244,10 @@ class PrimitiveDefaultLiteralTest {
           import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
           import io.github.eschizoid.telescope.Telescope;
           import io.github.eschizoid.telescope.annotations.Bridge;
-          import io.github.eschizoid.telescope.conversion.ForwardMapper;
+          import io.github.eschizoid.telescope.conversion.Mapper;
           public record Src(%s v) {
             @Bridge
-            public static final ForwardMapper<Src, Tgt> MAPPER = Telescope.mapperForward(
+            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapperForward(
               Src.class,
               Tgt.class,
               toOneWay(Src::v, Tgt::v, Fn.INSTANCE::forward)

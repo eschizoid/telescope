@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.mapping;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import java.util.function.Supplier;
 
@@ -26,16 +26,11 @@ public record Each<A, B>(
   Class<A> source,
   String sourceProperty,
   Accessor<B, ?> tgt,
-  ForwardMapper<?, ?> mapper,
+  Mapper<?, ?> mapper,
   Supplier<?> orElse
 ) implements Mapping<A, B> {
   /** The row with no {@code orElse}. */
-  public Each(
-    final Class<A> source,
-    final String sourceProperty,
-    final Accessor<B, ?> tgt,
-    final ForwardMapper<?, ?> mapper
-  ) {
+  public Each(final Class<A> source, final String sourceProperty, final Accessor<B, ?> tgt, final Mapper<?, ?> mapper) {
     this(source, sourceProperty, tgt, mapper, null);
   }
 

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.Receipt;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.Sale;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.shop.ShopMappers;
@@ -48,7 +48,7 @@ class TwoMappersUnqualifiedRefusedTest {
   public static class Clerk {
 
     @Inject
-    ForwardMapper<Sale, Receipt> receipts;
+    Mapper<Sale, Receipt> receipts;
   }
 
   @Test

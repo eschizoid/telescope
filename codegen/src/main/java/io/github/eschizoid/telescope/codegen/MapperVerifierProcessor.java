@@ -133,7 +133,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
   // The mappers whose with(...) binds the services their rows call.
   private static final Set<String> MAPPER_TYPES = Set.of(
     "io.github.eschizoid.telescope.conversion.TwoWayMapper",
-    "io.github.eschizoid.telescope.conversion.ForwardMapper",
+    "io.github.eschizoid.telescope.conversion.Mapper",
     "io.github.eschizoid.telescope.MapChain",
     "io.github.eschizoid.telescope.conversion.EditMapper"
   );
@@ -2993,6 +2993,17 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       );
     }
 
+    /**
+     * Whether {@code arg} is typed as a {@code Mapper}, a chain included, which converts one way.
+     */
+    private boolean namesOneWay(final ExpressionTree arg) {
+      final var path = TreePath.getPath(getCurrentPath().getCompilationUnit(), arg);
+      final var type = path == null ? null : trees.getTypeMirror(path);
+      if (type == null || !(types.erasure(type) instanceof DeclaredType declared)) return false;
+      final var mapper = elements.getTypeElement("io.github.eschizoid.telescope.conversion.Mapper");
+      return mapper != null && types.isSubtype(declared, types.erasure(mapper.asType()));
+    }
+
     /** Returns false when the row's accessors defeat static analysis (kills completeness only). */
     private boolean verifyRow(
       final MethodInvocationTree row,
@@ -3039,6 +3050,12 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
                 src.name()
               )
             );
+            return true;
+          }
+          if (
+            "via".equals(rowName) && rowArgs.size() == 3 && !callEdits && !forwardOnly && namesOneWay(rowArgs.get(2))
+          ) {
+            report(row, PairingMessages.viaOneWayInTwoWay(srcSimple, tgtSimple, src.name()));
             return true;
           }
           if ("via".equals(rowName) && rowArgs.size() == 3) verifyViaClass(row, rowArgs.get(2), src, tgt, forwardOnly);

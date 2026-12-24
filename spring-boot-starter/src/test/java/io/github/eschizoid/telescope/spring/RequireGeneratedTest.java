@@ -10,7 +10,7 @@ import io.github.eschizoid.telescope.codegen.BridgeProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -63,11 +63,11 @@ class RequireGeneratedTest {
       package ns;
       import io.github.eschizoid.telescope.Telescope;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Mappers {
         private Mappers() {}
         @Bridge
-        public static final ForwardMapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
+        public static final Mapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
       }
       """
     ),
@@ -84,9 +84,9 @@ class RequireGeneratedTest {
       "ns.Injects",
       """
       package ns;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public class Injects {
-        public Injects(final ForwardMapper<Item, ItemDto> dto) {}
+        public Injects(final Mapper<Item, ItemDto> dto) {}
       }
       """
     ),
@@ -94,10 +94,10 @@ class RequireGeneratedTest {
       "ns.InjectsQualified",
       """
       package ns;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.beans.factory.annotation.Qualifier;
       public class InjectsQualified {
-        public InjectsQualified(@Qualifier("nope") final ForwardMapper<Item, ItemDto> dto) {}
+        public InjectsQualified(@Qualifier("nope") final Mapper<Item, ItemDto> dto) {}
       }
       """
     ),
@@ -106,13 +106,13 @@ class RequireGeneratedTest {
       """
       package ns;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.context.annotation.Bean;
       public class TwoMappers {
         @Bean
-        public ForwardMapper<Item, ItemDto> first() { return Telescope.mapperForward(Item.class, ItemDto.class); }
+        public Mapper<Item, ItemDto> first() { return Telescope.mapperForward(Item.class, ItemDto.class); }
         @Bean
-        public ForwardMapper<Item, ItemDto> second() { return Telescope.mapperForward(Item.class, ItemDto.class); }
+        public Mapper<Item, ItemDto> second() { return Telescope.mapperForward(Item.class, ItemDto.class); }
       }
       """
     ),
@@ -121,11 +121,11 @@ class RequireGeneratedTest {
       """
       package ns;
       import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.context.annotation.Bean;
       public class OneMapper {
         @Bean
-        public ForwardMapper<Item, ItemDto> dto() { return Telescope.mapperForward(Item.class, ItemDto.class); }
+        public Mapper<Item, ItemDto> dto() { return Telescope.mapperForward(Item.class, ItemDto.class); }
       }
       """
     ),
@@ -195,9 +195,9 @@ class RequireGeneratedTest {
       "nr.WantsForward",
       """
       package nr;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public class WantsForward {
-        public WantsForward(final ForwardMapper<Coin, CoinDto> coins) {}
+        public WantsForward(final Mapper<Coin, CoinDto> coins) {}
       }
       """
     )
@@ -226,7 +226,7 @@ class RequireGeneratedTest {
     ProcessorHarness.source("nm.SecondCoins", "package nm; public final class SecondCoins {}"),
     ProcessorHarness.source(
       "nm.FirstCoinsProvider",
-      COINS_PROVIDER.replace("NAME", "FirstCoins").replace("TYPE", "ForwardMapper")
+      COINS_PROVIDER.replace("NAME", "FirstCoins").replace("TYPE", "Mapper")
     ),
     ProcessorHarness.source(
       "nm.SecondCoinsProvider",
@@ -252,7 +252,7 @@ class RequireGeneratedTest {
       ProcessorHarness.source("nm.ThirdCoins", "package nm; public final class ThirdCoins {}"),
       ProcessorHarness.source(
         "nm.ThirdCoinsProvider",
-        COINS_PROVIDER.replace("NAME", "ThirdCoins").replace("TYPE", "ForwardMapper")
+        COINS_PROVIDER.replace("NAME", "ThirdCoins").replace("TYPE", "Mapper")
       )
     )
   ).toList();
@@ -394,7 +394,7 @@ class RequireGeneratedTest {
           final var analysis = analysis(context.getStartupFailure(), factory.get());
           assertEquals(
             "Parameter 0 of constructor in ns.Injects required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.ForwardMapper<ns.Item, ns.ItemDto>' that could not be" +
+              " 'io.github.eschizoid.telescope.conversion.Mapper<ns.Item, ns.ItemDto>' that could not be" +
               " found.\n\ntelescope registers a bean for each mapper telescope-codegen compiled, and none was" +
               " registered for Item → ItemDto.",
             analysis.getDescription()
@@ -420,13 +420,13 @@ class RequireGeneratedTest {
           final var analysis = analysis(context.getStartupFailure(), factory.get());
           assertEquals(
             "Parameter 0 of constructor in nr.WantsForward required a bean of type" +
-              " 'io.github.eschizoid.telescope.conversion.ForwardMapper<nr.Coin, nr.CoinDto>' that could not be" +
+              " 'io.github.eschizoid.telescope.conversion.Mapper<nr.Coin, nr.CoinDto>' that could not be" +
               " found.\n\nThe @Bridge field nr.Coins.COIN converts Coin → CoinDto, and its bean is of type" +
               " TwoWayMapper<Coin, CoinDto>.",
             analysis.getDescription()
           );
           assertEquals(
-            "Inject TwoWayMapper<Coin, CoinDto>, or declare nr.Coins.COIN as a ForwardMapper<Coin, CoinDto>.",
+            "Inject TwoWayMapper<Coin, CoinDto>, or declare nr.Coins.COIN as a Mapper<Coin, CoinDto>.",
             analysis.getAction()
           );
         });
@@ -469,7 +469,7 @@ class RequireGeneratedTest {
           assertEquals(
             "Parameter 0 of constructor in nm.WantsMapper required a bean of type" +
               " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nm.Coin, nm.CoinDto>' that could not be" +
-              " found.\n\nThe @Bridge fields FirstCoins.COIN (ForwardMapper<Coin, CoinDto>) and" +
+              " found.\n\nThe @Bridge fields FirstCoins.COIN (Mapper<Coin, CoinDto>) and" +
               " SecondCoins.COIN (EditMapper<Coin, CoinDto>) convert Coin → CoinDto, and none is a" +
               " TwoWayMapper<Coin, CoinDto>.",
             analysis.getDescription()
@@ -496,8 +496,8 @@ class RequireGeneratedTest {
           assertEquals(
             "Parameter 0 of constructor in nm.WantsMapper required a bean of type" +
               " 'io.github.eschizoid.telescope.conversion.TwoWayMapper<nm.Coin, nm.CoinDto>' that could not be" +
-              " found.\n\nThe @Bridge fields FirstCoins.COIN (ForwardMapper<Coin, CoinDto>), SecondCoins.COIN" +
-              " (EditMapper<Coin, CoinDto>) and ThirdCoins.COIN (ForwardMapper<Coin, CoinDto>) convert Coin →" +
+              " found.\n\nThe @Bridge fields FirstCoins.COIN (Mapper<Coin, CoinDto>), SecondCoins.COIN" +
+              " (EditMapper<Coin, CoinDto>) and ThirdCoins.COIN (Mapper<Coin, CoinDto>) convert Coin →" +
               " CoinDto, and none is a TwoWayMapper<Coin, CoinDto>.",
             analysis.getDescription()
           );
@@ -533,10 +533,10 @@ class RequireGeneratedTest {
   @Test
   @DisplayName("a missing mapper bean is left to Spring Boot when an ancestor holds a bean of the asked type")
   void anAncestorsBeanLeavesTheFailureToSpringBoot() {
-    final var asked = ResolvableType.forClassWithGenerics(ForwardMapper.class, String.class, Integer.class);
+    final var asked = ResolvableType.forClassWithGenerics(Mapper.class, String.class, Integer.class);
     final var missing = new NoSuchBeanDefinitionException(asked, "not an autowire candidate");
     final var parent = new DefaultListableBeanFactory();
-    final var definition = new RootBeanDefinition(ForwardMapper.class);
+    final var definition = new RootBeanDefinition(Mapper.class);
     definition.setTargetType(asked);
     parent.registerBeanDefinition("mapper", definition);
     assertNull(new MissingMapperBeanAnalyzer(new DefaultListableBeanFactory(parent)).analyze(missing));
@@ -577,12 +577,12 @@ class RequireGeneratedTest {
   @Test
   @DisplayName("a missing mapper bean is left to Spring Boot when the context holds a bean of the asked type")
   void aBeanOfTheAskedTypeLeavesTheFailureToSpringBoot() {
-    final var asked = ResolvableType.forClassWithGenerics(ForwardMapper.class, String.class, Integer.class);
+    final var asked = ResolvableType.forClassWithGenerics(Mapper.class, String.class, Integer.class);
     final var missing = new NoSuchBeanDefinitionException(asked, "not an autowire candidate");
     final var empty = new DefaultListableBeanFactory();
     assertNotNull(new MissingMapperBeanAnalyzer(empty).analyze(missing));
     final var holding = new DefaultListableBeanFactory();
-    final var definition = new RootBeanDefinition(ForwardMapper.class);
+    final var definition = new RootBeanDefinition(Mapper.class);
     definition.setTargetType(asked);
     holding.registerBeanDefinition("mapper", definition);
     assertNull(new MissingMapperBeanAnalyzer(holding).analyze(missing));
@@ -591,7 +591,7 @@ class RequireGeneratedTest {
   @Test
   @DisplayName("two beans of the asked mapper type are left to Spring Boot even when the context held none")
   void aNoUniqueFailureIsLeftToSpringBoot() {
-    final var asked = ResolvableType.forClassWithGenerics(ForwardMapper.class, String.class, Integer.class);
+    final var asked = ResolvableType.forClassWithGenerics(Mapper.class, String.class, Integer.class);
     final var ambiguous = new NoUniqueBeanDefinitionException(asked, "first", "second");
     assertNull(new MissingMapperBeanAnalyzer(new DefaultListableBeanFactory()).analyze(ambiguous));
   }

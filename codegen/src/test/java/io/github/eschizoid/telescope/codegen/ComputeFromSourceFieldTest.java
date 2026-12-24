@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -340,7 +340,7 @@ class ComputeFromSourceFieldTest {
       "cf.Odd",
       HEADER +
       "public final class Odd {\n" +
-      "  @Bridge public static final ForwardMapper<Person, " +
+      "  @Bridge public static final Mapper<Person, " +
       target +
       "> ODD = Telescope.mapperForward(Person.class, " +
       target +
@@ -438,8 +438,8 @@ class ComputeFromSourceFieldTest {
     final var compilation = compile(sources(extra));
     assertTrue(compilation.success(), compilation::errorMessages);
     try (final var loader = load(compilation)) {
-      final var mapper = (ForwardMapper<Object, Object>) loader.loadClass(holder).getMethod("runtime").invoke(null);
-      return mapper.forward(person(loader, "ada", "lovelace", 36)).toString();
+      final var mapper = (Mapper<Object, Object>) loader.loadClass(holder).getMethod("runtime").invoke(null);
+      return mapper.map(person(loader, "ada", "lovelace", 36)).toString();
     }
   }
 
@@ -487,14 +487,11 @@ class ComputeFromSourceFieldTest {
     final var generated = compile(sources(withRow(target, row)));
     assertTrue(generated.success(), generated::errorMessages);
     try (final var loader = load(generated)) {
-      final var declared = (ForwardMapper<Object, Object>) loader.loadClass("cf.Odd").getField("ODD").get(null);
+      final var declared = (Mapper<Object, Object>) loader.loadClass("cf.Odd").getField("ODD").get(null);
       assertTrue(declared.explain().toString().contains("Runs: generated"), () -> declared.explain().toString());
-      final var runtime = (ForwardMapper<Object, Object>) loader
-        .loadClass("cf.OddRuntime")
-        .getMethod("runtime")
-        .invoke(null);
+      final var runtime = (Mapper<Object, Object>) loader.loadClass("cf.OddRuntime").getMethod("runtime").invoke(null);
       final var ada = person(loader, "ada", "lovelace", 36);
-      return List.of(declared.forward(ada).toString(), runtime.forward(ada).toString());
+      return List.of(declared.map(ada).toString(), runtime.map(ada).toString());
     }
   }
 

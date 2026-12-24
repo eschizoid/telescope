@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Sources;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -170,21 +170,21 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge public static final ForwardMapper<User, UserDto> USER = " +
+          "  @Bridge public static final Mapper<User, UserDto> USER = " +
           USER_ROWS +
-          "  @Bridge public static final ForwardMapper<User, UserView> VIEW = " +
+          "  @Bridge public static final Mapper<User, UserView> VIEW = " +
           VIEW_ROWS +
           "}\n",
         "fb.RuntimeMappers",
         HEADER +
           "public final class RuntimeMappers {\n" +
-          "  public static final ForwardMapper<User, UserDto> USER = " +
+          "  public static final Mapper<User, UserDto> USER = " +
           USER_ROWS.replace("UserDto.class", "UserDto.class") +
           "}\n",
         "fb.RuntimeViews",
         HEADER +
           "public final class RuntimeViews {\n" +
-          "  public static final ForwardMapper<User, UserView> VIEW = " +
+          "  public static final Mapper<User, UserView> VIEW = " +
           VIEW_ROWS +
           "}\n"
       )
@@ -196,14 +196,14 @@ class BridgeFieldTest {
       for (final var nick : new String[] { "lovelace", null }) {
         final var user = user(loader, nick);
         @SuppressWarnings("unchecked")
-        final var generated = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "USER");
+        final var generated = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
         @SuppressWarnings("unchecked")
-        final var runtime = (ForwardMapper<Object, Object>) field(loader, "fb.RuntimeMappers", "USER");
+        final var runtime = (Mapper<Object, Object>) field(loader, "fb.RuntimeMappers", "USER");
         callers(loader).clear();
-        final var fromGenerated = generated.forward(user);
+        final var fromGenerated = generated.map(user);
         final var generatedCallers = List.copyOf(callers(loader));
         callers(loader).clear();
-        final var fromRuntime = runtime.forward(user);
+        final var fromRuntime = runtime.map(user);
         final var runtimeCallers = List.copyOf(callers(loader));
         assertEquals(fromRuntime, fromGenerated);
         assertEquals(OpticNode.Runs.GENERATED, generated.explain().declared().orElseThrow().runs());
@@ -220,13 +220,13 @@ class BridgeFieldTest {
       }
       final var user = user(loader, "x");
       @SuppressWarnings("unchecked")
-      final var view = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "VIEW");
+      final var view = (Mapper<Object, Object>) field(loader, "fb.Mappers", "VIEW");
       @SuppressWarnings("unchecked")
-      final var runtimeView = (ForwardMapper<Object, Object>) field(loader, "fb.RuntimeViews", "VIEW");
-      assertEquals(runtimeView.forward(user), view.forward(user));
+      final var runtimeView = (Mapper<Object, Object>) field(loader, "fb.RuntimeViews", "VIEW");
+      assertEquals(runtimeView.map(user), view.map(user));
       assertEquals(
         "UserView[email=Ada@Example.COM, loud= ADA , plain= ADA , address=AddressDto[city=Paris, zip=75001]]",
-        view.forward(user).toString()
+        view.map(user).toString()
       );
       @SuppressWarnings("unchecked")
       final var address = (TwoWayMapper<Object, Object>) field(loader, "fb.AddressMappers", "ADDRESS");
@@ -464,7 +464,7 @@ class BridgeFieldTest {
         "fb.GateMappers",
         HEADER +
           "public final class GateMappers {\n" +
-          "  @Bridge public static final ForwardMapper<GateSrc, GateTgt> GATED = Telescope.mapperForward(" +
+          "  @Bridge public static final Mapper<GateSrc, GateTgt> GATED = Telescope.mapperForward(" +
           "GateSrc.class, GateTgt.class, when(GateHelp::no, compute(GateTgt::box, GateHelp::box)));\n" +
           "}\n"
       )
@@ -477,7 +477,7 @@ class BridgeFieldTest {
   }
 
   @Test
-  @DisplayName("a merge field's mapper runs its generated bridge forward, and refuses backward as the runtime does")
+  @DisplayName("a merge field's mapper runs its generated bridge, as the runtime merge maps")
   void aMergeFieldRunsItsGeneratedBridge() throws Exception {
     final var rows =
       "Telescope.merge(MergedProfile.class,\n" +
@@ -494,14 +494,14 @@ class BridgeFieldTest {
         "fb.MergeMappers",
         HEADER +
           "public final class MergeMappers {\n" +
-          "  @Bridge public static final TwoWayMapper<io.github.eschizoid.telescope.Sources, MergedProfile> PROFILE = " +
+          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedProfile> PROFILE = " +
           rows +
-          "  public static TwoWayMapper<io.github.eschizoid.telescope.Sources, MergedProfile> runtime() { return Built.PROFILE; }\n" +
+          "  public static io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedProfile> runtime() { return Built.PROFILE; }\n" +
           "}\n",
         "fb.Built",
         HEADER +
           "final class Built {\n" +
-          "  static final TwoWayMapper<io.github.eschizoid.telescope.Sources, MergedProfile> PROFILE = " +
+          "  static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedProfile> PROFILE = " +
           rows +
           "}\n"
       )
@@ -510,9 +510,9 @@ class BridgeFieldTest {
     assertTrue(c.generated().containsKey("fb.SourcesToMergedProfileBridge"), c.generated()::toString);
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
-      final var generated = (TwoWayMapper<Object, Object>) field(loader, "fb.MergeMappers", "PROFILE");
+      final var generated = (Mapper<Object, Object>) field(loader, "fb.MergeMappers", "PROFILE");
       @SuppressWarnings("unchecked")
-      final var runtime = (TwoWayMapper<Object, Object>) loader
+      final var runtime = (Mapper<Object, Object>) loader
         .loadClass("fb.MergeMappers")
         .getMethod("runtime")
         .invoke(null);
@@ -521,12 +521,8 @@ class BridgeFieldTest {
       final var customer = loader.loadClass("fb.MergedCustomer").getConstructors()[0].newInstance("c-1", "Ada");
       final var audit = loader.loadClass("fb.MergedAudit").getConstructors()[0].newInstance("sys");
       final var sources = Sources.of(customer, audit);
-      assertEquals(runtime.forward(sources), generated.forward(sources));
-      assertEquals("MergedProfile[id=c-1, name=Ada, by=sys]", generated.forward(sources).toString());
-      final var profile = generated.forward(sources);
-      final var fromGenerated = assertThrows(UnsupportedOperationException.class, () -> generated.backward(profile));
-      final var fromRuntime = assertThrows(UnsupportedOperationException.class, () -> runtime.backward(profile));
-      assertEquals(fromRuntime.getMessage(), fromGenerated.getMessage());
+      assertEquals(runtime.map(sources), generated.map(sources));
+      assertEquals("MergedProfile[id=c-1, name=Ada, by=sys]", generated.map(sources).toString());
     }
   }
 
@@ -548,14 +544,14 @@ class BridgeFieldTest {
           "public final class MergeMappers {\n" +
           "  static final Class<MergedCustomer> CUSTOMER = MergedCustomer.class;\n" +
           "  static final io.github.eschizoid.telescope.mapping.MergeStep<MergedTarget> STEP = auto(MergedCustomer.class);\n" +
-          "  @Bridge public static final TwoWayMapper<io.github.eschizoid.telescope.Sources, MergedTarget> TARGET =" +
+          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedTarget> TARGET =" +
           " Telescope.merge(" +
           args +
           ");\n}\n",
         "fb.OtherMerge",
         HEADER +
           "public final class OtherMerge {\n" +
-          "  @Bridge public static final TwoWayMapper<io.github.eschizoid.telescope.Sources, MergedTarget> TARGET =" +
+          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, MergedTarget> TARGET =" +
           " Telescope.merge(MergedTarget.class," +
           " io.github.eschizoid.telescope.mapping.MergeStep.auto(MergedCustomer.class));\n}\n"
       )
@@ -583,7 +579,7 @@ class BridgeFieldTest {
         HEADER +
           "import static io.github.eschizoid.telescope.mapping.MergeStep.*;\n" +
           "public final class NamedMappers {\n" +
-          "  @Bridge public static final TwoWayMapper<io.github.eschizoid.telescope.Sources, Named> NAMED = Telescope.merge(" +
+          "  @Bridge public static final io.github.eschizoid.telescope.conversion.Mapper<io.github.eschizoid.telescope.Sources, Named> NAMED = Telescope.merge(" +
           "Named.class, auto(Default.class), auto(fb.Sources.class), auto(fb.a.Item.class), auto(fb.b.Item.class));\n" +
           "}\n"
       )
@@ -724,7 +720,7 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge public static final ForwardMapper<User, UserDto> USER = " +
+          "  @Bridge public static final Mapper<User, UserDto> USER = " +
           USER_ROWS +
           "}\n"
       )
@@ -732,12 +728,12 @@ class BridgeFieldTest {
     assertTrue(c.success(), c::errorMessages);
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
-      final var mapper = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "USER");
+      final var mapper = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
       callers(loader).clear();
       assertEquals(
         "UserDto[userId=7, contact=ada@example.com, name=ada, nick=lovelace, kind=web, region=eu," +
           " handle=Handle[value=@ada], address=Address[city=Paris, zip=75001]]",
-        mapper.forward(user(loader, "lovelace")).toString()
+        mapper.map(user(loader, "lovelace")).toString()
       );
       assertTrue(
         callers(loader)
@@ -1010,7 +1006,7 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge static final ForwardMapper<User, UserDto> USER =" +
+          "  @Bridge static final Mapper<User, UserDto> USER =" +
           " Telescope.mapperForward(User.class, UserDto.class, " +
           rows.replace("User::isAdmin", "Admin::is") +
           ");\n  private static String lower(final String s) { return s; }\n" +
@@ -1031,7 +1027,7 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge static ForwardMapper<User, UserDto> USER = Telescope.mapperForward(User.class, UserDto.class);\n" +
+          "  @Bridge static Mapper<User, UserDto> USER = Telescope.mapperForward(User.class, UserDto.class);\n" +
           "}\n"
       )
     );
@@ -1041,8 +1037,8 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge static final ForwardMapper<User, UserDto> USER = build();\n" +
-          "  static ForwardMapper<User, UserDto> build() { return Telescope.mapperForward(User.class, UserDto.class); }\n" +
+          "  @Bridge static final Mapper<User, UserDto> USER = build();\n" +
+          "  static Mapper<User, UserDto> build() { return Telescope.mapperForward(User.class, UserDto.class); }\n" +
           "}\n"
       )
     );
@@ -1053,29 +1049,29 @@ class BridgeFieldTest {
     return List.of(
       new String[] {
         "the same pair in a static field",
-        "  static final ForwardMapper<User, UserDto> OTHER = Telescope.mapperForward(User.class, UserDto.class," +
+        "  static final Mapper<User, UserDto> OTHER = Telescope.mapperForward(User.class, UserDto.class," +
         " drop(User::nick), toOneWay(User::handle, UserDto::handle, Handle::new));",
       },
       new String[] {
         "classes held in a variable",
         "  static final Class<User> SOURCE = User.class;\n" +
-        "  static final ForwardMapper<User, UserDto> OTHER = Telescope.mapperForward(SOURCE, UserDto.class);",
+        "  static final Mapper<User, UserDto> OTHER = Telescope.mapperForward(SOURCE, UserDto.class);",
       },
       new String[] { "a static block", "  static { Telescope.mapperForward(Address.class, AddressDto.class); }" },
       new String[] {
         "a generic helper the class calls from a static field",
-        "  static <X, Y> ForwardMapper<X, Y> make(final Class<X> s, final Class<Y> t, final MapStep... rows) {" +
+        "  static <X, Y> Mapper<X, Y> make(final Class<X> s, final Class<Y> t, final MapStep... rows) {" +
         " return Telescope.mapperForward(s, t, rows); }\n" +
-        "  static final ForwardMapper<User, UserDto> SWAP = make(User.class, UserDto.class, drop(User::nick));",
+        "  static final Mapper<User, UserDto> SWAP = make(User.class, UserDto.class, drop(User::nick));",
       },
       new String[] {
         "a method, another pair",
-        "  static ForwardMapper<Address, AddressDto> later() {" +
+        "  static Mapper<Address, AddressDto> later() {" +
         " return Telescope.mapperForward(Address.class, AddressDto.class); }",
       },
       new String[] {
         "a lambda",
-        "  static final java.util.function.Supplier<ForwardMapper<Address, AddressDto>> LATER =" +
+        "  static final java.util.function.Supplier<Mapper<Address, AddressDto>> LATER =" +
         " () -> Telescope.mapperForward(Address.class, AddressDto.class);",
       },
       new String[] {
@@ -1085,14 +1081,14 @@ class BridgeFieldTest {
       },
       new String[] {
         "a method reference to the factory, called from a static field",
-        "  interface Factory { ForwardMapper<User, UserDto> make(Class<User> s, Class<UserDto> t, MapStep... rows); }\n" +
+        "  interface Factory { Mapper<User, UserDto> make(Class<User> s, Class<UserDto> t, MapStep... rows); }\n" +
         "  static final Factory FACTORY = Telescope::mapperForward;\n" +
-        "  static final ForwardMapper<User, UserDto> SWAP = FACTORY.make(User.class, UserDto.class," +
+        "  static final Mapper<User, UserDto> SWAP = FACTORY.make(User.class, UserDto.class," +
         " drop(User::secret), toOneWay(User::handle, UserDto::handle, Handle::new));",
       },
       new String[] {
         "the factory reached through a receiver expression, for the same pair",
-        "  static final ForwardMapper<User, UserDto> SWAP = ((Telescope<?, ?>) null).mapperForward(User.class," +
+        "  static final Mapper<User, UserDto> SWAP = ((Telescope<?, ?>) null).mapperForward(User.class," +
         " UserDto.class, drop(User::secret), toOneWay(User::handle, UserDto::handle, Handle::new));",
       }
     );
@@ -1107,7 +1103,7 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge public static final ForwardMapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
+          "  @Bridge public static final Mapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
           " UserDto.class, drop(User::secret), toOneWay(User::handle, UserDto::handle, Handle::new));\n" +
           member +
           "\n}\n"
@@ -1128,12 +1124,12 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge public static final ForwardMapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
+          "  @Bridge public static final Mapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
           " UserDto.class, drop(User::secret), toOneWay(User::handle, UserDto::handle, Handle::new));\n" +
-          "  public static final ForwardMapper<Address, AddressDto> PLAIN =" +
+          "  public static final Mapper<Address, AddressDto> PLAIN =" +
           " Telescope.mapperForward(Address.class, AddressDto.class);\n" +
           "  public static final class Inner {\n" +
-          "    public static final ForwardMapper<User, UserDto> SAME = Telescope.mapperForward(User.class," +
+          "    public static final Mapper<User, UserDto> SAME = Telescope.mapperForward(User.class," +
           " UserDto.class, toOneWay(User::name, UserDto::name, Conv::trim)," +
           " toOneWay(User::handle, UserDto::handle, Handle::new));\n" +
           "  }\n" +
@@ -1143,16 +1139,16 @@ class BridgeFieldTest {
     assertTrue(c.success(), c::errorMessages);
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
-      final var field = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "USER");
+      final var field = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
       assertEquals(OpticNode.Runs.GENERATED, field.explain().declared().orElseThrow().runs());
       @SuppressWarnings("unchecked")
-      final var plain = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
+      final var plain = (Mapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
       assertTrue(plain.explain().declared().isEmpty());
       @SuppressWarnings("unchecked")
-      final var same = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers$Inner", "SAME");
+      final var same = (Mapper<Object, Object>) field(loader, "fb.Mappers$Inner", "SAME");
       assertTrue(same.explain().declared().isEmpty(), "a nested class is its own caller");
       final var user = user(loader, "lovelace");
-      assertNotEquals(field.forward(user), same.forward(user), "the nested class's rows run, not the field's bridge");
+      assertNotEquals(field.map(user), same.map(user), "the nested class's rows run, not the field's bridge");
     }
   }
 
@@ -1164,10 +1160,10 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public final class Mappers {\n" +
-          "  @Bridge public static final ForwardMapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
+          "  @Bridge public static final Mapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
           " UserDto.class, drop(User::secret), toOneWay(User::handle, UserDto::handle, Handle::new));\n" +
           "  static final java.util.function.BiFunction<Class<Address>, Class<AddressDto>," +
-          " ForwardMapper<Address, AddressDto>> LATER =\n" +
+          " Mapper<Address, AddressDto>> LATER =\n" +
           "      Telescope::mapperForward;\n" +
           "}\n"
       )
@@ -1244,7 +1240,7 @@ class BridgeFieldTest {
     final var wide =
       HEADER +
       "public record Wide(String value, String other) {\n" +
-      "  @Bridge static final ForwardMapper<Wide, WideView> TO_VIEW = Telescope.mapperForward(Wide.class," +
+      "  @Bridge static final Mapper<Wide, WideView> TO_VIEW = Telescope.mapperForward(Wide.class," +
       " WideView.class,\n" +
       "      toOneWay(Wide::value, WideView::value, Widen.INSTANCE::up)," +
       " toOneWay(Wide::other, WideView::other, Widen.INSTANCE::number));\n" +
@@ -1276,11 +1272,11 @@ class BridgeFieldTest {
     for (final var compilation : List.of(generated, runtime)) {
       try (final var loader = load(compilation)) {
         @SuppressWarnings("unchecked")
-        final var mapper = (ForwardMapper<Object, Object>) packageField(loader, "fb.Wide", "TO_VIEW");
+        final var mapper = (Mapper<Object, Object>) packageField(loader, "fb.Wide", "TO_VIEW");
         final var wideClass = loader.loadClass("fb.Wide");
-        outcomes.add(mapper.forward(wideClass.getConstructors()[0].newInstance("a", null)).toString());
+        outcomes.add(mapper.map(wideClass.getConstructors()[0].newInstance("a", null)).toString());
         final var thrown = assertThrows(RuntimeException.class, () ->
-          mapper.forward(wideClass.getConstructors()[0].newInstance("a", "bc"))
+          mapper.map(wideClass.getConstructors()[0].newInstance("a", "bc"))
         );
         outcomes.add(thrown.getClass().getSimpleName());
       }
@@ -1295,7 +1291,7 @@ class BridgeFieldTest {
     final var bag =
       HEADER +
       "public record Bag(java.util.List<CharSequence> items) {\n" +
-      "  @Bridge static final ForwardMapper<Bag, BagView> TO_VIEW = Telescope.mapperForward(Bag.class," +
+      "  @Bridge static final Mapper<Bag, BagView> TO_VIEW = Telescope.mapperForward(Bag.class," +
       " BagView.class,\n" +
       "      toOneWay(Bag::items, BagView::items, Pick.INSTANCE::first));\n" +
       "}\n";
@@ -1320,11 +1316,11 @@ class BridgeFieldTest {
     for (final var compilation : List.of(generated, runtime)) {
       try (final var loader = load(compilation)) {
         @SuppressWarnings("unchecked")
-        final var mapper = (ForwardMapper<Object, Object>) packageField(loader, "fb.Bag", "TO_VIEW");
+        final var mapper = (Mapper<Object, Object>) packageField(loader, "fb.Bag", "TO_VIEW");
         final var bagClass = loader.loadClass("fb.Bag");
-        outcomes.add(mapper.forward(bagClass.getConstructors()[0].newInstance(List.of("a", "b"))).toString());
+        outcomes.add(mapper.map(bagClass.getConstructors()[0].newInstance(List.of("a", "b"))).toString());
         final var thrown = assertThrows(RuntimeException.class, () ->
-          mapper.forward(bagClass.getConstructors()[0].newInstance(List.of(new StringBuilder("c"))))
+          mapper.map(bagClass.getConstructors()[0].newInstance(List.of(new StringBuilder("c"))))
         );
         outcomes.add(thrown.getClass().getSimpleName());
       }
@@ -1339,7 +1335,7 @@ class BridgeFieldTest {
     final var bins =
       HEADER +
       "public record Bins(java.util.List<?> any, java.util.List<? super Integer> sink) {\n" +
-      "  @Bridge static final ForwardMapper<Bins, BinsView> TO_VIEW = Telescope.mapperForward(Bins.class," +
+      "  @Bridge static final Mapper<Bins, BinsView> TO_VIEW = Telescope.mapperForward(Bins.class," +
       " BinsView.class,\n" +
       "      toOneWay(Bins::any, BinsView::any, Copy.INSTANCE::any)," +
       " toOneWay(Bins::sink, BinsView::sink, Copy.INSTANCE::sink));\n" +
@@ -1374,11 +1370,11 @@ class BridgeFieldTest {
     for (final var compilation : List.of(generated, runtime)) {
       try (final var loader = load(compilation)) {
         @SuppressWarnings("unchecked")
-        final var mapper = (ForwardMapper<Object, Object>) packageField(loader, "fb.Bins", "TO_VIEW");
+        final var mapper = (Mapper<Object, Object>) packageField(loader, "fb.Bins", "TO_VIEW");
         final var source = loader
           .loadClass("fb.Bins")
           .getConstructors()[0].newInstance(List.of("a", "b"), List.<Object>of(1, "n"));
-        outcomes.add(mapper.forward(source).toString());
+        outcomes.add(mapper.map(source).toString());
       }
     }
     assertEquals("BinsView[any=[b, a], sink=[1, n]]", outcomes.get(0));
@@ -1391,7 +1387,7 @@ class BridgeFieldTest {
     final var lone =
       HEADER +
       "public record Lone(String name) {\n" +
-      "  @Bridge static final ForwardMapper<Lone, LoneView> TO_VIEW = Telescope.mapperForward(Lone.class," +
+      "  @Bridge static final Mapper<Lone, LoneView> TO_VIEW = Telescope.mapperForward(Lone.class," +
       " LoneView.class, toOneWay(Lone::name, LoneView::name, Gen::length));\n" +
       "}\n";
     final var view = "package fb; public record LoneView(String name) {}";
@@ -1414,9 +1410,9 @@ class BridgeFieldTest {
     for (final var compilation : List.of(generated, runtime)) {
       try (final var loader = load(compilation)) {
         @SuppressWarnings("unchecked")
-        final var mapper = (ForwardMapper<Object, Object>) packageField(loader, "fb.Lone", "TO_VIEW");
+        final var mapper = (Mapper<Object, Object>) packageField(loader, "fb.Lone", "TO_VIEW");
         final var source = loader.loadClass("fb.Lone").getConstructors()[0].newInstance("abc");
-        refusals.add(assertThrows(ClassCastException.class, () -> mapper.forward(source)).getMessage());
+        refusals.add(assertThrows(ClassCastException.class, () -> mapper.map(source)).getMessage());
       }
     }
     assertEquals(
@@ -1443,7 +1439,7 @@ class BridgeFieldTest {
     final var lot =
       HEADER +
       "public record Lot(String name) {\n" +
-      "  @Bridge static final ForwardMapper<Lot, LotView> TO_VIEW = Telescope.mapperForward(Lot.class," +
+      "  @Bridge static final Mapper<Lot, LotView> TO_VIEW = Telescope.mapperForward(Lot.class," +
       " LotView.class, " +
       row +
       ");\n" +
@@ -1470,9 +1466,9 @@ class BridgeFieldTest {
     for (final var compilation : List.of(generated, runtime)) {
       try (final var loader = load(compilation)) {
         @SuppressWarnings("unchecked")
-        final var mapper = (ForwardMapper<Object, Object>) packageField(loader, "fb.Lot", "TO_VIEW");
+        final var mapper = (Mapper<Object, Object>) packageField(loader, "fb.Lot", "TO_VIEW");
         final var source = loader.loadClass("fb.Lot").getConstructors()[0].newInstance("abc");
-        assertEquals(expected, mapper.forward(source).toString());
+        assertEquals(expected, mapper.map(source).toString());
       }
     }
   }
@@ -1513,7 +1509,7 @@ class BridgeFieldTest {
       HEADER +
       "public record Plain(String id) {\n" +
       "  @Bridge @SuppressWarnings({ \"rawtypes\", \"unchecked\" })\n" +
-      "  static final ForwardMapper<Plain, Stamped> FILL = Telescope.mapperForward(Plain.class, Stamped.class, " +
+      "  static final Mapper<Plain, Stamped> FILL = Telescope.mapperForward(Plain.class, Stamped.class, " +
       row +
       ");\n" +
       "}\n";
@@ -1532,9 +1528,9 @@ class BridgeFieldTest {
     for (final var compilation : List.of(generated, runtime)) {
       try (final var loader = load(compilation)) {
         @SuppressWarnings("unchecked")
-        final var mapper = (ForwardMapper<Object, Object>) packageField(loader, "fb.Plain", "FILL");
+        final var mapper = (Mapper<Object, Object>) packageField(loader, "fb.Plain", "FILL");
         final var source = loader.loadClass("fb.Plain").getConstructors()[0].newInstance("p");
-        assertEquals(expected, mapper.forward(source).toString());
+        assertEquals(expected, mapper.map(source).toString());
       }
     }
   }
@@ -2386,19 +2382,19 @@ class BridgeFieldTest {
         "fb.Mappers",
         HEADER +
           "public interface Mappers {\n" +
-          "  @Bridge ForwardMapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
+          "  @Bridge Mapper<User, UserDto> USER = Telescope.mapperForward(User.class," +
           " UserDto.class, drop(User::secret), toOneWay(User::handle, UserDto::handle, Handle::new));\n" +
-          "  ForwardMapper<Address, AddressDto> PLAIN = Telescope.mapperForward(Address.class, AddressDto.class);\n" +
+          "  Mapper<Address, AddressDto> PLAIN = Telescope.mapperForward(Address.class, AddressDto.class);\n" +
           "}\n"
       )
     );
     assertTrue(c.success(), c::errorMessages);
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
-      final var field = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "USER");
+      final var field = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
       assertEquals(OpticNode.Runs.GENERATED, field.explain().declared().orElseThrow().runs());
       @SuppressWarnings("unchecked")
-      final var plain = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
+      final var plain = (Mapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
       assertTrue(plain.explain().declared().isEmpty());
     }
   }
@@ -2656,7 +2652,7 @@ class BridgeFieldTest {
       sources(
         "fb.Mappers",
         HEADER +
-          "public final class Mappers {\n  @Bridge public static final ForwardMapper<User, UserDto> USER = " +
+          "public final class Mappers {\n  @Bridge public static final Mapper<User, UserDto> USER = " +
           USER_ROWS +
           "}\n"
       )
@@ -2683,9 +2679,9 @@ class BridgeFieldTest {
       sources(
         "fb.Mappers",
         HEADER +
-          "public final class Mappers {\n  @Bridge public static final ForwardMapper<User, UserDto> USER = " +
+          "public final class Mappers {\n  @Bridge public static final Mapper<User, UserDto> USER = " +
           USER_ROWS +
-          "  public static final ForwardMapper<Address, AddressDto> PLAIN =" +
+          "  public static final Mapper<Address, AddressDto> PLAIN =" +
           " Telescope.mapperForward(Address.class, AddressDto.class);\n" +
           "}\n"
       )
@@ -2710,17 +2706,17 @@ class BridgeFieldTest {
     assertTrue(warnings.get(1).startsWith("@Bridge field Mappers.USER:"), warnings::toString);
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
-      final var mapper = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "USER");
+      final var mapper = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
       final var declared = mapper.explain().declared().orElseThrow();
       assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
       assertTrue(declared.why().contains("was compiled without the javac tree API"), declared::why);
       @SuppressWarnings("unchecked")
-      final var plain = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
+      final var plain = (Mapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
       assertTrue(plain.explain().declared().isEmpty(), "a pair no field declares carries no node");
       assertEquals(
         "UserDto[userId=7, contact=ada@example.com, name=ada, nick=lovelace, kind=web, region=eu," +
           " handle=Handle[value=@ada], address=Address[city=Paris, zip=75001]]",
-        mapper.forward(user(loader, "lovelace")).toString()
+        mapper.map(user(loader, "lovelace")).toString()
       );
     }
   }
@@ -2933,7 +2929,7 @@ class BridgeFieldTest {
     final var code =
       HEADER +
       "public final class Mappers {\n" +
-      "  @Bridge static final ForwardMapper<User, UserDto> USER = Telescope.mapperForward(User.class, UserDto.class,\n" +
+      "  @Bridge static final Mapper<User, UserDto> USER = Telescope.mapperForward(User.class, UserDto.class,\n" +
       "      to(User::id, UserDto::userId),\n" +
       "      toOneWay(User::name, UserDto::name, s -> s.trim()));\n" +
       "}\n";
@@ -2952,7 +2948,7 @@ class BridgeFieldTest {
     final var code =
       HEADER +
       "public final class Mappers {\n" +
-      "  @Bridge static final ForwardMapper<Moved, UserDto> MOVED = Telescope.mapperForward(Moved.class, UserDto.class,\n" +
+      "  @Bridge static final Mapper<Moved, UserDto> MOVED = Telescope.mapperForward(Moved.class, UserDto.class,\n" +
       "      to(Moved::email, UserDto::contact));\n" +
       "}\n";
     final var c = compile(sources("fb.Moved", "package fb; public record Moved(String mail) {}", "fb.Mappers", code));
@@ -2977,12 +2973,12 @@ class BridgeFieldTest {
         " Telescope.merge(...)",
       },
       new String[] {
-        "  @Bridge(UserDto.class) static final ForwardMapper<User, UserDto> USER =" +
+        "  @Bridge(UserDto.class) static final Mapper<User, UserDto> USER =" +
         " Telescope.mapperForward(User.class, UserDto.class);",
         "@Bridge on a field takes no attributes",
       },
       new String[] {
-        "  @Bridge static final ForwardMapper<User, UserDto> USER =" +
+        "  @Bridge static final Mapper<User, UserDto> USER =" +
         " Telescope.mapperForward(User.class, TARGET);\n  static final Class<UserDto> TARGET = UserDto.class;",
         "must name its source and target classes as class literals",
       },
@@ -2997,7 +2993,7 @@ class BridgeFieldTest {
         PairingMessages.fanOutBothWays("User", "UserDto", "name", List.of("name", "nick")),
       },
       new String[] {
-        "  static final class Inner {\n    @Bridge static final ForwardMapper<User, UserDto> USER =" +
+        "  static final class Inner {\n    @Bridge static final Mapper<User, UserDto> USER =" +
         " Telescope.mapperForward(User.class, UserDto.class);\n  }",
         "must be declared in a top-level class",
       },
@@ -3045,12 +3041,12 @@ class BridgeFieldTest {
       sources(
         "fb.Mappers",
         HEADER +
-          "public final class Mappers {\n  @Bridge public static final ForwardMapper<User, UserDto> USER = " +
+          "public final class Mappers {\n  @Bridge public static final Mapper<User, UserDto> USER = " +
           rows +
           ";\n}\n",
         "fb.RuntimeMappers",
         HEADER +
-          "public final class RuntimeMappers {\n  public static final ForwardMapper<User, UserDto> USER = " +
+          "public final class RuntimeMappers {\n  public static final Mapper<User, UserDto> USER = " +
           rows +
           ";\n}\n"
       )
@@ -3058,12 +3054,12 @@ class BridgeFieldTest {
     assertTrue(c.success(), c::errorMessages);
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
-      final var generated = (ForwardMapper<Object, Object>) field(loader, "fb.Mappers", "USER");
+      final var generated = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
       @SuppressWarnings("unchecked")
-      final var runtime = (ForwardMapper<Object, Object>) field(loader, "fb.RuntimeMappers", "USER");
+      final var runtime = (Mapper<Object, Object>) field(loader, "fb.RuntimeMappers", "USER");
       for (final var nick : new String[] { "x", null }) {
         final var user = user(loader, nick);
-        assertEquals(runtime.forward(user), generated.forward(user));
+        assertEquals(runtime.map(user), generated.map(user));
       }
       assertEquals(OpticNode.Runs.GENERATED, generated.explain().declared().orElseThrow().runs());
     }
@@ -3239,7 +3235,7 @@ class BridgeFieldTest {
    * The pair {@code Src} to {@code Tgt} with {@code Num}, and {@code Mappers} holding its mapper.
    */
   private static JavaFileObject[] readSourcePair(final ReadSource pair, final boolean bridge) {
-    final var type = pair.forwardOnly() ? "ForwardMapper" : "TwoWayMapper";
+    final var type = pair.forwardOnly() ? "Mapper" : "TwoWayMapper";
     return new JavaFileObject[] {
       ProcessorHarness.source("fb.Src", "package fb; public record Src(" + pair.src() + ") {}"),
       ProcessorHarness.source("fb.Tgt", "package fb; public record Tgt(" + pair.tgt() + ") {}"),
@@ -3271,8 +3267,8 @@ class BridgeFieldTest {
       final var mapper = field(loader, "fb.Mappers", "M");
       if (pair.forwardOnly()) {
         @SuppressWarnings("unchecked")
-        final var forward = (ForwardMapper<Object, Object>) mapper;
-        return Arrays.asList(String.valueOf(forward.forward(src)), null, null);
+        final var forward = (Mapper<Object, Object>) mapper;
+        return Arrays.asList(String.valueOf(forward.map(src)), null, null);
       }
       @SuppressWarnings("unchecked")
       final var both = (TwoWayMapper<Object, Object>) mapper;
@@ -3432,7 +3428,7 @@ class BridgeFieldTest {
     final var c = editRows(
       "  @Bridge public static final EditMapper<EdPart, EdItem> PART = Telescope.edits(EdPart.class, EdItem.class," +
         " compute(EdItem::getPrice, EdPrices::part));\n" +
-        "  @Bridge public static final ForwardMapper<EdChanges, EdBox> M = Telescope.mapperForward(" +
+        "  @Bridge public static final Mapper<EdChanges, EdBox> M = Telescope.mapperForward(" +
         "EdChanges.class, EdBox.class, via(EdChanges::parts, EdBox::parts, PART));\n"
     );
     assertFalse(c.success());

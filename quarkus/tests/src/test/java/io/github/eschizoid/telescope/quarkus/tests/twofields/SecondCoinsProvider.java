@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.tests.twofields;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
  * A provider recording a field of {@link SecondCoins} for {@code Coin -> CoinDto}, as a compilation
@@ -34,7 +34,7 @@ public final class SecondCoinsProvider implements BridgeProvider {
 
   @Override
   public Class<?> fieldType() {
-    return ForwardMapper.class;
+    return Mapper.class;
   }
 
   @Override

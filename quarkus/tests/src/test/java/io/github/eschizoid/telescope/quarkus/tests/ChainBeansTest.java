@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.chains.Box;
 import io.github.eschizoid.telescope.quarkus.tests.chains.ChainMappers;
 import io.github.eschizoid.telescope.quarkus.tests.chains.Crate;
@@ -45,26 +45,26 @@ class ChainBeansTest {
   }
 
   @Inject
-  ForwardMapper<Box, Crate> crates;
+  Mapper<Box, Crate> crates;
 
   @Inject
-  ForwardMapper<Box, Label> labels;
+  Mapper<Box, Label> labels;
 
   @Inject
   @Named("ChainMappers.CRATE")
-  ForwardMapper<Box, Crate> namedCrates;
+  Mapper<Box, Crate> namedCrates;
 
   @Test
   @DisplayName("a chain asking a bean is injected by its type or its name, bound to the bean")
   void boundChainIsInjected() {
-    assertThat(crates.forward(new Box("gift", 2)).getPrice()).isEqualTo(6);
-    assertThat(namedCrates.forward(new Box("gift", 4)).getPrice()).isEqualTo(12);
+    assertThat(crates.map(new Box("gift", 2)).getPrice()).isEqualTo(6);
+    assertThat(namedCrates.map(new Box("gift", 4)).getPrice()).isEqualTo(12);
   }
 
   @Test
   @DisplayName("a chain asking nothing is injected by its type as the field's own value")
   void plainChainIsItsOwnValue() {
     assertThat(labels).isSameAs(ChainMappers.LABEL);
-    assertThat(labels.forward(new Box("gift", 1))).isEqualTo(new Label("gift"));
+    assertThat(labels.map(new Box("gift", 1))).isEqualTo(new Label("gift"));
   }
 }

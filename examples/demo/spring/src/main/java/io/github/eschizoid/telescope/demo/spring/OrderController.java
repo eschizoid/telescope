@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.demo.spring;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
@@ -48,20 +48,20 @@ class OrderController {
   private static final TypeReference<Map<String, Object>> PAYLOAD = new TypeReference<>() {};
 
   private final OrderService orders;
-  private final ForwardMapper<Order, OrderDto> dto;
-  private final ForwardMapper<Order, OrderSummary> summary;
-  private final ForwardMapper<Order, OrderV2Dto> v2;
+  private final Mapper<Order, OrderDto> dto;
+  private final Mapper<Order, OrderSummary> summary;
+  private final Mapper<Order, OrderV2Dto> v2;
   private final TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2;
-  private final ForwardMapper<ImportedOrder, PlaceOrder> imports;
+  private final Mapper<ImportedOrder, PlaceOrder> imports;
   private final JsonMapper json;
 
   OrderController(
     final OrderService orders,
-    final ForwardMapper<Order, OrderDto> dto,
-    final ForwardMapper<Order, OrderSummary> summary,
-    final ForwardMapper<Order, OrderV2Dto> v2,
+    final Mapper<Order, OrderDto> dto,
+    final Mapper<Order, OrderSummary> summary,
+    final Mapper<Order, OrderV2Dto> v2,
     final TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2,
-    final ForwardMapper<ImportedOrder, PlaceOrder> imports,
+    final Mapper<ImportedOrder, PlaceOrder> imports,
     final JsonMapper json
   ) {
     this.orders = orders;
@@ -76,7 +76,7 @@ class OrderController {
   /** The order list, one {@link OrderSummary} per order. */
   @GetMapping("/orders")
   List<OrderSummary> list() {
-    return orders.list().stream().map(summary::forward).toList();
+    return orders.list().stream().map(summary::map).toList();
   }
 
   /**
@@ -97,34 +97,34 @@ class OrderController {
   /** One order, as {@link OrderDto}. */
   @GetMapping("/orders/{number}")
   OrderDto get(@PathVariable final String number) {
-    return dto.forward(orders.get(number));
+    return dto.map(orders.get(number));
   }
 
   @PostMapping("/orders")
   ResponseEntity<OrderDto> place(@RequestBody final PlaceOrder command) {
     final var order = orders.place(command);
-    return ResponseEntity.created(URI.create("/orders/" + order.getNumber())).body(dto.forward(order));
+    return ResponseEntity.created(URI.create("/orders/" + order.getNumber())).body(dto.map(order));
   }
 
   /** Changes only the fields the body sends, while the order is still unpaid. */
   @PatchMapping("/orders/{number}")
   OrderDto change(@PathVariable final String number, @Valid @RequestBody final OrderChanges changes) {
-    return dto.forward(orders.change(number, changes));
+    return dto.map(orders.change(number, changes));
   }
 
   @PostMapping("/orders/{number}/pay")
   OrderDto pay(@PathVariable final String number) {
-    return dto.forward(orders.pay(number));
+    return dto.map(orders.pay(number));
   }
 
   @PostMapping("/orders/{number}/ship")
   OrderDto ship(@PathVariable final String number) {
-    return dto.forward(orders.ship(number));
+    return dto.map(orders.ship(number));
   }
 
   @PostMapping("/orders/{number}/cancel")
   OrderDto cancel(@PathVariable final String number) {
-    return dto.forward(orders.cancel(number));
+    return dto.map(orders.cancel(number));
   }
 
   /**
@@ -137,11 +137,11 @@ class OrderController {
   ResponseEntity<OrderDto> importOrder(@RequestBody final String body) {
     final Order order;
     try {
-      order = orders.place(imports.forward(PartnerFeed.read(body)));
+      order = orders.place(imports.map(PartnerFeed.read(body)));
     } catch (final IllegalArgumentException refused) {
       throw new ImportRefusedException(refused, ImportTrace.of(json.readValue(body, PAYLOAD)));
     }
-    return ResponseEntity.created(URI.create("/orders/" + order.getNumber())).body(dto.forward(order));
+    return ResponseEntity.created(URI.create("/orders/" + order.getNumber())).body(dto.map(order));
   }
 
   @GetMapping("/orders/{number}/invoice")
@@ -151,13 +151,13 @@ class OrderController {
 
   @GetMapping("/v2/orders/{number}")
   OrderV2Dto getV2(@PathVariable final String number) {
-    return v2.forward(orders.get(number));
+    return v2.map(orders.get(number));
   }
 
   /** The mobile app's request shape, mapped to {@link PlaceOrder} before the service places it. */
   @PostMapping("/v2/orders")
   ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
     final var order = orders.place(placeV2.forward(request));
-    return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.forward(order));
+    return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.map(order));
   }
 }

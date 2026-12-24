@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.Receipt;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.Sale;
 import io.github.eschizoid.telescope.quarkus.tests.receipts.shop.ShopMappers;
@@ -36,17 +36,17 @@ class TwoMappersOfOnePairTest {
 
   @Inject
   @Named("ShopMappers.RECEIPT")
-  ForwardMapper<Sale, Receipt> shop;
+  Mapper<Sale, Receipt> shop;
 
   @Inject
   @Named("WarehouseMappers.RECEIPT")
-  ForwardMapper<Sale, Receipt> warehouse;
+  Mapper<Sale, Receipt> warehouse;
 
   @Test
   @DisplayName("each of two fields of one pair is injected by its name, as the field's own mapper")
   void eachIsInjectedByItsName() {
     final var sale = new Sale("S-1", "gift wrap", "bin 7");
-    assertThat(shop.forward(sale)).isEqualTo(new Receipt("S-1", "gift wrap"));
-    assertThat(warehouse.forward(sale)).isEqualTo(new Receipt("S-1", "bin 7"));
+    assertThat(shop.map(sale)).isEqualTo(new Receipt("S-1", "gift wrap"));
+    assertThat(warehouse.map(sale)).isEqualTo(new Receipt("S-1", "bin 7"));
   }
 }

@@ -28,7 +28,7 @@ class FromMapRequiredTest {
       extract("note", Ticket::note, Object::toString)
     );
 
-    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.forward(Map.of("note", "n")));
+    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.map(Map.of("note", "n")));
 
     assertEquals(
       "Telescope.fromMap: the map carries no value for required key \"cust\" (component 'id') of Ticket",
@@ -46,7 +46,7 @@ class FromMapRequiredTest {
       required("memo", Ticket::note, Object::toString)
     );
 
-    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.forward(Map.of("memo", "m")));
+    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.map(Map.of("memo", "m")));
 
     assertEquals(
       "Telescope.fromMap: the map carries no value for required keys \"cust\" (component 'id'), " +
@@ -62,7 +62,7 @@ class FromMapRequiredTest {
     final var withNull = new HashMap<String, Object>();
     withNull.put("cust", null);
 
-    assertThrows(IllegalArgumentException.class, () -> mapper.forward(withNull));
+    assertThrows(IllegalArgumentException.class, () -> mapper.map(withNull));
   }
 
   @Test
@@ -78,7 +78,7 @@ class FromMapRequiredTest {
       required("memo", Ticket::note, Object::toString)
     );
 
-    assertThrows(IllegalArgumentException.class, () -> mapper.forward(Map.of("cust", "c")));
+    assertThrows(IllegalArgumentException.class, () -> mapper.map(Map.of("cust", "c")));
     assertEquals(0, calls.get());
   }
 
@@ -91,7 +91,7 @@ class FromMapRequiredTest {
       extract("note", Ticket::note, Object::toString)
     );
 
-    assertEquals(new Ticket("c-1", null, 0), mapper.forward(Map.of("cust", "c-1")));
+    assertEquals(new Ticket("c-1", null, 0), mapper.map(Map.of("cust", "c-1")));
   }
 
   record Address(String city) {}
@@ -113,16 +113,14 @@ class FromMapRequiredTest {
 
     assertEquals(
       new Order("o", new Address("Austin")),
-      mapper.forward(Map.of("id", "o", "ship_to", Map.of("city", "Austin")))
+      mapper.map(Map.of("id", "o", "ship_to", Map.of("city", "Austin")))
     );
-    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.forward(Map.of("id", "o")));
+    final var refusal = assertThrows(IllegalArgumentException.class, () -> mapper.map(Map.of("id", "o")));
     assertEquals(
       "Telescope.fromMap: the map carries no value for required key \"ship_to\" (component 'shipTo') of Order",
       refusal.getMessage()
     );
-    final var wrongShape = assertThrows(IllegalArgumentException.class, () ->
-      mapper.forward(Map.of("ship_to", "Austin"))
-    );
+    final var wrongShape = assertThrows(IllegalArgumentException.class, () -> mapper.map(Map.of("ship_to", "Austin")));
     assertEquals(
       "fromMap key \"ship_to\" expects a nested Map<String, Object> but got java.lang.String",
       wrongShape.getMessage()

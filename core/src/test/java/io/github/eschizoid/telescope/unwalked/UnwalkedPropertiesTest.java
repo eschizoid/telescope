@@ -32,7 +32,7 @@ class UnwalkedPropertiesTest {
   @Test
   @DisplayName("a target field a constant row fills leaves the pair to its own bridge")
   void aConstantFieldLeavesThePairToItsBridge() {
-    final var dto = Telescope.mapperForward(UkTop.class, UkTopDto.class).forward(
+    final var dto = Telescope.mapperForward(UkTop.class, UkTopDto.class).map(
       new UkTop(new UkX("ab", new UkBack(null)))
     );
     assertEquals(new UkXDto("ab", new UkBackLite(), null), dto.x());
@@ -41,7 +41,7 @@ class UnwalkedPropertiesTest {
   @Test
   @DisplayName("a target field a compute row fills leaves the pair to its own bridge")
   void aComputedFieldLeavesThePairToItsBridge() {
-    final var dto = Telescope.mapperForward(UcTop.class, UcTopDto.class).forward(
+    final var dto = Telescope.mapperForward(UcTop.class, UcTopDto.class).map(
       new UcTop(new UcX("ab", new UcBack(null)))
     );
     assertEquals(new UcXDto("ab", new UcBackLite(), new UcBackDto(null)), dto.x());

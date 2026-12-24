@@ -189,13 +189,13 @@ class WithoutTheModuleTest {
     RUNTIME {
       @Override
       Object booksOf(final Author author) {
-        return AuthorMappers.ROW.forward(author).books();
+        return AuthorMappers.ROW.map(author).books();
       }
     },
     GENERATED {
       @Override
       Object booksOf(final Author author) {
-        return AuthorMappers.VIEW.forward(author).books();
+        return AuthorMappers.VIEW.map(author).books();
       }
     };
 

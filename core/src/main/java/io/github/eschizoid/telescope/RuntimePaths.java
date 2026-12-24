@@ -4,7 +4,7 @@ import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.NativeImage;
@@ -56,7 +56,7 @@ final class RuntimePaths {
   /** The types a mapper factory returns, which a starter registers a field of as a bean. */
   private static final Set<Class<?>> MAPPER_TYPES = Set.of(
     TwoWayMapper.class,
-    ForwardMapper.class,
+    Mapper.class,
     MapChain.class,
     EditMapper.class,
     Updater.class

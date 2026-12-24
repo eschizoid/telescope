@@ -92,7 +92,7 @@ class TransformResultWriteTest {
       Tgt.class,
       Mapping.<Src, Tgt, String, Object>toOneWay(Src::getValue, Tgt::getValue, v -> v + "!")
     );
-    assertEquals("a!", mapper.forward(source("a")).getValue());
+    assertEquals("a!", mapper.map(source("a")).getValue());
   }
 
   @Test
@@ -103,7 +103,7 @@ class TransformResultWriteTest {
       Tgt.class,
       Mapping.<Src, Tgt, String, Object>toOneWay(Src::getValue, Tgt::getValue, String::length)
     );
-    final var refused = assertThrows(ClassCastException.class, () -> mapper.forward(source("abc")));
+    final var refused = assertThrows(ClassCastException.class, () -> mapper.map(source("abc")));
     assertEquals(
       PairingMessages.resultClassMismatch(Tgt.class.getTypeName(), "value", "java.lang.Integer", "java.lang.String"),
       refused.getMessage()
@@ -135,6 +135,6 @@ class TransformResultWriteTest {
       Built.class,
       Mapping.<Src, Built, String, Object>toOneWay(Src::getValue, Built::getValue, v -> v)
     );
-    assertEquals("String:a", mapper.forward(source("a")).getValue());
+    assertEquals("String:a", mapper.map(source("a")).getValue());
   }
 }

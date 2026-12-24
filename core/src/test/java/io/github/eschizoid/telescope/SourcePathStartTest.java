@@ -239,7 +239,7 @@ class SourcePathStartTest {
         SourceRootNoteDto.class,
         to(subLabel, SourceRootNoteDto::note)
       );
-      assertEquals(new SourceRootNoteDto("lbl"), mapper.forward(new SourceRootSub("lbl", 3)));
+      assertEquals(new SourceRootNoteDto("lbl"), mapper.map(new SourceRootSub("lbl", 3)));
     }
 
     @Test
@@ -258,7 +258,7 @@ class SourcePathStartTest {
           "SourceRootSub",
           "SourceRootBase"
         ),
-        failedCall(() -> mapper.forward(base("lbl")))
+        failedCall(() -> mapper.map(base("lbl")))
       );
     }
 
@@ -273,7 +273,7 @@ class SourcePathStartTest {
           SourceRootNoteDto::note
         )
       );
-      assertEquals(new SourceRootNoteDto("lbl"), mapper.forward(new SourceRootSub("lbl", 3)));
+      assertEquals(new SourceRootNoteDto("lbl"), mapper.map(new SourceRootSub("lbl", 3)));
     }
   }
 
@@ -291,7 +291,7 @@ class SourcePathStartTest {
       );
       final var named = new SourceRootNamedBase();
       named.setLabel("IL");
-      assertEquals(new SourceRootNoteDto("IL"), mapper.forward(named));
+      assertEquals(new SourceRootNoteDto("IL"), mapper.map(named));
       assertEquals(
         PairingMessages.sourcePathGivenOffRoot(
           "SourceRootBase",
@@ -300,7 +300,7 @@ class SourcePathStartTest {
           "SourceRootNamed",
           "SourceRootBase"
         ),
-        failedCall(() -> mapper.forward(base("b")))
+        failedCall(() -> mapper.map(base("b")))
       );
     }
 
@@ -317,7 +317,7 @@ class SourcePathStartTest {
       );
       final var named = new SourceRootNamedBase();
       named.setLabel("IL");
-      assertEquals(new SourceRootNoteDto("IL"), mapper.forward(named));
+      assertEquals(new SourceRootNoteDto("IL"), mapper.map(named));
     }
 
     @Test
@@ -374,7 +374,7 @@ class SourcePathStartTest {
         SourceRootNoteDto.class,
         when(s -> true, to(subLabel, SourceRootNoteDto::note))
       );
-      assertEquals(failedCall(() -> bare.forward(base("b"))), failedCall(() -> gated.forward(base("b"))));
+      assertEquals(failedCall(() -> bare.map(base("b"))), failedCall(() -> gated.map(base("b"))));
     }
 
     @Test
@@ -385,8 +385,8 @@ class SourcePathStartTest {
         SourceRootNoteDto.class,
         when(s -> s.getN() == 3, to(subLabel, SourceRootNoteDto::note))
       );
-      assertEquals(new SourceRootNoteDto("lbl"), gated.forward(new SourceRootSub("lbl", 3)));
-      assertEquals(new SourceRootNoteDto(null), gated.forward(new SourceRootSub("lbl", 4)));
+      assertEquals(new SourceRootNoteDto("lbl"), gated.map(new SourceRootSub("lbl", 3)));
+      assertEquals(new SourceRootNoteDto(null), gated.map(new SourceRootSub("lbl", 4)));
     }
   }
 
@@ -455,7 +455,7 @@ class SourcePathStartTest {
         SourceRootDto.class,
         to(Telescope.ofBean(SourceRootOther.class).fieldByName("label", String.class), SourceRootDto::note)
       );
-      assertEquals(new SourceRootDto("lbl", 3), mapper.forward(new SourceRootSub("lbl", 3)));
+      assertEquals(new SourceRootDto("lbl", 3), mapper.map(new SourceRootSub("lbl", 3)));
     }
 
     @Test
@@ -583,7 +583,7 @@ class SourcePathStartTest {
           "SourceRootOther",
           "SourceRootNamedBase"
         ),
-        failedCall(() -> mapper.forward(named))
+        failedCall(() -> mapper.map(named))
       );
     }
 
@@ -675,7 +675,7 @@ class SourcePathStartTest {
           "SourceRootOther",
           "SourceRootNamedBodied"
         ),
-        failedCall(() -> mapper.forward(SourceRootNamedBodied.A))
+        failedCall(() -> mapper.map(SourceRootNamedBodied.A))
       );
     }
 
@@ -699,7 +699,7 @@ class SourcePathStartTest {
           "SourceRootSub",
           anonymous.getClass().getName()
         ),
-        failedCall(() -> mapper.forward(anonymous))
+        failedCall(() -> mapper.map(anonymous))
       );
     }
 
@@ -725,7 +725,7 @@ class SourcePathStartTest {
           "SourceRootLabelled",
           "SourceRootNamedBodied"
         ),
-        failedCall(() -> mapper.forward(SourceRootNamedBodied.A))
+        failedCall(() -> mapper.map(SourceRootNamedBodied.A))
       );
     }
   }

@@ -20,7 +20,7 @@ class FromMapDefaultsParityTest {
   @Test
   @DisplayName("an empty map fills every component the same way on both paths")
   void anEmptyMapAgreesOnBothPaths() {
-    final var runtime = Telescope.fromMap(DefaultsRow.class).forward(Map.of());
+    final var runtime = Telescope.fromMap(DefaultsRow.class).map(Map.of());
     final var generated = DefaultsRowFromMap.fromMap(Map.of());
 
     assertEquals(generated, runtime, "the generated binder and the runtime mapper disagree about an empty map");
@@ -37,7 +37,7 @@ class FromMapDefaultsParityTest {
       DefaultsRow.class,
       extract("text", DefaultsRow::text, Object::toString),
       extract("count", DefaultsRow::count, v -> Integer.parseInt(v.toString()))
-    ).forward(source);
+    ).map(source);
     final var generated = DefaultsRowFromMap.fromMap(source);
 
     assertEquals(generated, runtime, "the two paths disagree about a partially filled map");

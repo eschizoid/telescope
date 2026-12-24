@@ -32,11 +32,11 @@ class CustomerController {
     if (customers.findByEmail(card.email()).isPresent()) {
       throw new IllegalStateException("a customer with email " + card.email() + " already exists");
     }
-    final var customer = CustomerCards.CUSTOMER.forward(card);
+    final var customer = CustomerCards.CUSTOMER.map(card);
     // A sign-up creates a customer. An id in the body would make the save update that customer.
     customer.setId(null);
     final var saved = customers.save(customer);
-    return ResponseEntity.created(URI.create("/customers/" + saved.getId())).body(CustomerCards.CARD.forward(saved));
+    return ResponseEntity.created(URI.create("/customers/" + saved.getId())).body(CustomerCards.CARD.map(saved));
   }
 
   /**
@@ -46,6 +46,6 @@ class CustomerController {
   @GetMapping("/orders/{number}/customer")
   @Transactional(readOnly = true)
   CustomerCard customerOf(@PathVariable final String number) {
-    return CustomerCards.CARD.forward(orders.get(number).getCustomer());
+    return CustomerCards.CARD.map(orders.get(number).getCustomer());
   }
 }

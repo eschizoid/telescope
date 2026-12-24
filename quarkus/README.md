@@ -47,14 +47,14 @@ so Quarkus REST, SmallRye OpenAPI and a native image see the type the client rec
 @Path("/{number}")
 @Transactional
 public OrderV2Dto get(@PathParam("number") String number) {
-  return v2.forward(desk.get(number)); // v2 is the bean of OrderMappers.V2
+  return v2.map(desk.get(number)); // v2 is the bean of OrderMappers.V2
 }
 ```
 
-A list maps with `stream().map(v2::forward)`, a `RestResponse` takes the mapped value as its entity, a `Uni` maps with
-`.map(v2::forward)`, and a request body is read as the type the client sends and mapped by the method before it calls
-the service. Quarkus closes the session with the transaction and has no Open Session In View, so a response type that
-reads a lazy property is mapped inside `@Transactional`, after a flush when it shows the version:
+A list maps with `stream().map(v2::map)`, a `RestResponse` takes the mapped value as its entity, a `Uni` maps with
+`.map(v2::map)`, and a request body is read as the type the client sends and mapped by the method before it calls the
+service. Quarkus closes the session with the transaction and has no Open Session In View, so a response type that reads
+a lazy property is mapped inside `@Transactional`, after a flush when it shows the version:
 [mapping an entity to a response](../jpa/README.md#mapping-an-entity-to-a-response) says where, and why.
 
 In any application the build registers telescope's service providers, which a Quarkus native image finds only when
@@ -112,31 +112,31 @@ public class OrderService {
 @RequiredArgsConstructor
 public class OrderResource {
   private final OrderService service;
-  private final ForwardMapper<Order, OrderDto> dto; // OrderMappers.DTO, as a bean
+  private final Mapper<Order, OrderDto> dto; // OrderMappers.DTO, as a bean
 
   @GET
   @Path("/{number}")
   public OrderDto get(@PathParam("number") String number) {
-    return dto.forward(service.get(number).orElseThrow(NotFoundException::new));
+    return dto.map(service.get(number).orElseThrow(NotFoundException::new));
   }
 
   @GET
   public List<OrderDto> list(@QueryParam("page") @DefaultValue("0") int page) {
-    return service.list(page).stream().map(dto::forward).toList();
+    return service.list(page).stream().map(dto::map).toList();
   }
 
   @POST
   public RestResponse<OrderDto> create(@Valid PlaceOrder order) {
     final var placed = service.create(order);
     return RestResponse.ResponseBuilder.<OrderDto>created(URI.create("/orders/" + placed.getNumber()))
-      .entity(dto.forward(placed))
+      .entity(dto.map(placed))
       .build();
   }
 
   @PATCH
   @Path("/{number}")
   public OrderDto change(@PathParam("number") String number, @Valid OrderChanges changes) {
-    return dto.forward(service.change(number, changes).orElseThrow(NotFoundException::new));
+    return dto.map(service.change(number, changes).orElseThrow(NotFoundException::new));
   }
 }
 ```
@@ -186,21 +186,21 @@ public class OrderResource {
 ### Choosing a mapper by class
 
 Inject the mapper you need whenever the types are known when you write the code. When the class is only known at run
-time, as in an outbox publisher handed any event, take every `ForwardMapper` bean, field beans included, keep those
-whose target is a message the application publishes, here a type implementing its own `Message` interface, and index
-them by source class. The filter is what lets a receipt and a pick list, both from `Order`, live beside the publisher:
+time, as in an outbox publisher handed any event, take every `Mapper` bean, field beans included, keep those whose
+target is a message the application publishes, here a type implementing its own `Message` interface, and index them by
+source class. The filter is what lets a receipt and a pick list, both from `Order`, live beside the publisher:
 
 ```java
 @Singleton
 public class Publisher {
 
-  private final Map<Class<?>, ForwardMapper<?, ?>> bySource;
+  private final Map<Class<?>, Mapper<?, ?>> bySource;
 
-  Publisher(@Any Instance<ForwardMapper<?, ?>> mappers) {
+  Publisher(@Any Instance<Mapper<?, ?>> mappers) {
     bySource = mappers
       .stream()
       .filter((mapper) -> Message.class.isAssignableFrom(mapper.targetClass()))
-      .collect(Collectors.toMap(ForwardMapper::sourceClass, Function.identity()));
+      .collect(Collectors.toMap(Mapper::sourceClass, Function.identity()));
   }
 
   public Message messageOf(Object event) {
@@ -209,8 +209,8 @@ public class Publisher {
     return Message.class.cast(forward(mapper, event));
   }
 
-  private static <A> Object forward(ForwardMapper<A, ?> mapper, Object event) {
-    return mapper.forward(mapper.sourceClass().cast(event));
+  private static <A> Object forward(Mapper<A, ?> mapper, Object event) {
+    return mapper.map(mapper.sourceClass().cast(event));
   }
 }
 ```
@@ -230,11 +230,11 @@ No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.Or
 ```
 
 A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
-`ForwardMapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one
-with `@Named` and its bean name when two share a type:
+`Mapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one with
+`@Named` and its bean name when two share a type:
 
 ```text
-No bean of type TwoWayMapper<Order, OrderDto> for parameter 'dtos' of shop.OrderResource constructor: the @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type ForwardMapper<Order, OrderDto>. Inject ForwardMapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
+No bean of type TwoWayMapper<Order, OrderDto> for parameter 'dtos' of shop.OrderResource constructor: the @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type Mapper<Order, OrderDto>. Inject Mapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
 ```
 
 A point some bean's type is assignable to, wildcards included, is left to ArC, whatever its qualifiers.

@@ -173,26 +173,26 @@ public final class OrderRun {
 
   private static void publicView() {
     final var desk = openShop();
-    final var placed = OrderMappers.DTO.forward(desk.get("SO-1001"));
+    final var placed = OrderMappers.DTO.map(desk.get("SO-1001"));
     expect(placed.customerName().equals("Ada Lovelace"), "customer name: " + placed.customerName());
     expect(placed.total().compareTo(new BigDecimal("45.00")) == 0, "total: " + placed.total());
     expect(placed.shipping() == null, "a placed order shows a tracking number: " + placed.shipping());
     expect(new CardDto("VISA", "4242").equals(placed.payment()), "payment: " + placed.payment());
     expect(!placed.toString().contains("tok_visa_4242"), "the card token leaked: " + placed);
-    final var shipped = OrderMappers.DTO.forward(desk.get("SO-1002"));
+    final var shipped = OrderMappers.DTO.map(desk.get("SO-1002"));
     expect(shipped.shipping().trackingNumber().equals("TRK-1002"), "tracking: " + shipped.shipping());
     expect(new BankTransferDto("3000").equals(shipped.payment()), "payment: " + shipped.payment());
   }
 
   private static void orderList() {
-    final var summaries = openShop().list().stream().map(OrderMappers.SUMMARY::forward).toList();
+    final var summaries = openShop().list().stream().map(OrderMappers.SUMMARY::map).toList();
     expect(summaries.size() == 2, "summaries: " + summaries);
     expect(summaries.get(1).status() == OrderStatus.SHIPPED, "second status: " + summaries.get(1));
     expect(summaries.get(1).total().compareTo(new BigDecimal("18.00")) == 0, "second total: " + summaries.get(1));
   }
 
   private static void dashboardRows() {
-    final var rows = openShop().list().stream().map(OrderMappers.ROW::forward).toList();
+    final var rows = openShop().list().stream().map(OrderMappers.ROW::map).toList();
     expect(rows.size() == 2, "rows: " + rows);
     expect(rows.get(0).customerName().equals("Ada Lovelace"), "first customer: " + rows.get(0));
     expect(rows.get(0).tags().equals(List.of("gift")), "first tags: " + rows.get(0));
@@ -200,7 +200,7 @@ public final class OrderRun {
   }
 
   private static void versionTwoView() {
-    final var v2 = OrderMappers.V2.forward(openShop().get("SO-1001"));
+    final var v2 = OrderMappers.V2.map(openShop().get("SO-1001"));
     expect(v2.buyer().equals("Ada Lovelace"), "buyer: " + v2.buyer());
     expect(v2.placedOn().equals("02.11.2026"), "placedOn: " + v2.placedOn());
     expect(v2.total().equals("45.00"), "total: " + v2.total());
@@ -253,8 +253,8 @@ public final class OrderRun {
     final var placed = desk.place(RequestMappers.V2.forward(versionTwoOrder()));
     expect(placed.getNumber().equals("SO-1003"), "number: " + placed.getNumber());
     expect(
-      OrderMappers.DTO.forward(placed).total().compareTo(new BigDecimal("37.50")) == 0,
-      "total: " + OrderMappers.DTO.forward(placed).total()
+      OrderMappers.DTO.map(placed).total().compareTo(new BigDecimal("37.50")) == 0,
+      "total: " + OrderMappers.DTO.map(placed).total()
     );
   }
 
@@ -295,14 +295,14 @@ public final class OrderRun {
   private static void lifecycle() {
     final var desk = openShop();
     desk.pay("SO-1001");
-    expect(OrderMappers.DTO.forward(desk.get("SO-1001")).shipping() == null, "a paid order shows its tracking number");
+    expect(OrderMappers.DTO.map(desk.get("SO-1001")).shipping() == null, "a paid order shows its tracking number");
     try {
       desk.cancel("SO-1002");
       throw new AssertionError("a shipped order was cancelled");
     } catch (final IllegalStateException refused) {
       expect(refused.getMessage().contains("SHIPPED"), "refusal: " + refused.getMessage());
     }
-    final var shipped = OrderMappers.DTO.forward(desk.ship("SO-1001"));
+    final var shipped = OrderMappers.DTO.map(desk.ship("SO-1001"));
     expect(shipped.shipping() != null && "TRK-1001".equals(shipped.shipping().trackingNumber()), "shipped: " + shipped);
   }
 
@@ -325,13 +325,11 @@ public final class OrderRun {
 
   private static void partnerImport() {
     // The SKU arrives typed by hand; the line's mapper cleans it.
-    final var command = RequestMappers.IMPORT.forward(
-      ImportedOrderFromMap.fromMap(partnerPayload("quantity", " cap-03 "))
-    );
+    final var command = RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(partnerPayload("quantity", " cap-03 ")));
     expect(command.delivery() == Delivery.EXPRESS, "delivery: " + command.delivery());
     expect(command.giftWrap(), "giftWrap was not read as true");
     expect(command.lines().equals(List.of(new NewLine("CAP-03", 4))), "lines: " + command.lines());
-    final var total = OrderMappers.DTO.forward(openShop().place(command)).total();
+    final var total = OrderMappers.DTO.map(openShop().place(command)).total();
     expect(total.compareTo(new BigDecimal("72.00")) == 0, "total: " + total);
   }
 
@@ -401,7 +399,7 @@ public final class OrderRun {
   }
 
   private static void navigator() {
-    final var dto = OrderMappers.DTO.forward(openShop().get("SO-1002"));
+    final var dto = OrderMappers.DTO.map(openShop().get("SO-1002"));
     final String tracking = OrderDtoTelescope.of().shipping().trackingNumber().read(dto);
     expect("TRK-1002".equals(tracking), "tracking: " + tracking);
     final var shouted = OrderDtoTelescope.of().customerName().update(dto, String::toUpperCase);
@@ -475,7 +473,7 @@ public final class OrderRun {
     shelf.setSku("mug-01");
     shelf.setCount(12);
     shelf.setBin("A4");
-    final var tag = WarehouseMappers.TAG.forward(shelf);
+    final var tag = WarehouseMappers.TAG.map(shelf);
     expect(new ShelfTag("mug-01", 12, "A4").equals(tag), "tag: " + tag);
     final var runs = WarehouseMappers.TAG.explain().declared().map(OpticNode.Declared::runs).orElse(null);
     expect(runs == OpticNode.Runs.GENERATED, "runs: " + runs);
@@ -547,7 +545,7 @@ public final class OrderRun {
     final var restock = ShelfEdits.RESTOCK;
     final var runs = restock.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME);
     expect(runs == OpticNode.Runs.GENERATED, "the restock mapper is not on the generated path: " + restock.explain());
-    expect(restock.services().equals(List.of(Bins.class)), "services: " + restock.services());
+    expect(restock.needs().equals(List.of(Bins.class)), "services: " + restock.needs());
     final var bound = restock.with(new Bins("A3"));
     final var created = bound.forward(new Restock("MUG-01", 24));
     expect("A3-MUG-01".equals(created.getBin()) && created.getCount() == 24, "forward: " + created.getBin());

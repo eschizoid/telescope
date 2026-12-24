@@ -177,7 +177,7 @@ class NestedTargetPathTest {
       to(Flat::name, name()),
       to(Flat::name, other)
     );
-    assertEquals(new Holder(new Contact(new Phone("n"), "n"), 1), forward.forward(new Flat("n", 1)));
-    assertNull(forward.forward(new Flat(null, 1)).contact());
+    assertEquals(new Holder(new Contact(new Phone("n"), "n"), 1), forward.map(new Flat("n", 1)));
+    assertNull(forward.map(new Flat(null, 1)).contact());
   }
 }

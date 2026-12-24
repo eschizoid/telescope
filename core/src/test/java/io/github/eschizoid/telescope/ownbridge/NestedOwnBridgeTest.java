@@ -67,7 +67,7 @@ class NestedOwnBridgeTest {
     final var mapper = Telescope.mapperForward(ObShipment.class, ObShipmentDto.class, nullSourceValues(PROPAGATE));
     assertEquals(
       new ObShipmentDto(new ObParcelDto("BOX", new ObTagDto("t"))),
-      mapper.forward(new ObShipment(new ObParcel("box", new ObTag("t"))))
+      mapper.map(new ObShipment(new ObParcel("box", new ObTag("t"))))
     );
   }
 
@@ -341,10 +341,7 @@ class NestedOwnBridgeTest {
   @Test
   @DisplayName("a mapper with no steps for a source declaring several targets converts through its long-form bridge")
   void aMapperWithNoStepsReadsTheLongFormBridge() {
-    assertEquals(
-      new ObMultiDto("X"),
-      Telescope.mapperForward(ObMulti.class, ObMultiDto.class).forward(new ObMulti("x"))
-    );
+    assertEquals(new ObMultiDto("X"), Telescope.mapperForward(ObMulti.class, ObMultiDto.class).map(new ObMulti("x")));
   }
 
   @Test
@@ -370,10 +367,7 @@ class NestedOwnBridgeTest {
   @Test
   @DisplayName("a mapper with no steps reads a long-form bridge whose target a class elsewhere shares a name with")
   void aLongFormBridgeIsReadForItsOwnTarget() {
-    assertEquals(
-      new ObTwinDto("BOB"),
-      Telescope.mapperForward(ObTwin.class, ObTwinDto.class).forward(new ObTwin("bob"))
-    );
+    assertEquals(new ObTwinDto("BOB"), Telescope.mapperForward(ObTwin.class, ObTwinDto.class).map(new ObTwin("bob")));
   }
 
   @Test

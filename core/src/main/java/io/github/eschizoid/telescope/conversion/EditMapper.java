@@ -36,7 +36,7 @@ import java.util.function.Supplier;
  *
  * <p>There is no {@code backward} and no reverse view: a {@code compute}, a {@code constant} and a
  * {@code keep} have no inverse, and what a client sees of an entity is a mapper of its own. An edit
- * mapper is neither a {@link TwoWayMapper} nor a {@link ForwardMapper}.
+ * mapper is neither a {@link TwoWayMapper} nor a {@link Mapper}.
  *
  * @param <P> what an edit sends
  * @param <E> what it writes into
@@ -122,17 +122,17 @@ public class EditMapper<P, E> {
   }
 
   /**
-   * The classes of service this mapper's rows call, through {@link
-   * io.github.eschizoid.telescope.mapping.Mapping#service service(...)}: those of its own rows,
-   * then those of each edit mapper it converts through, each class once. Empty for a mapper calling
-   * none.
+   * The classes of the objects this mapper's rows call, through {@link
+   * io.github.eschizoid.telescope.mapping.Mapping#service service(...)}, which {@link #with} hands
+   * it: those of its own rows, then those of each edit mapper it converts through, each class once.
+   * Empty for a mapper calling none.
    */
-  public final List<Class<?>> services() {
+  public final List<Class<?>> needs() {
     return services == null ? List.of() : services.classes();
   }
 
   /**
-   * A copy of this mapper bound to {@code services}, one value for each class {@link #services()}
+   * A copy of this mapper bound to {@code services}, one value for each class {@link #needs()}
    * lists, matched by {@code isInstance}, so a container's proxy binds as the bean it stands for.
    * This mapper is left as it was. In an application on a telescope starter, the container injects
    * the {@code @Bridge} field's mapper already bound; {@code with} is for code with no container
@@ -317,13 +317,13 @@ public class EditMapper<P, E> {
     return MappingTraces.of(input, forward(input), explainTrail);
   }
 
-  /** This mapper's {@link #forward} alone, as a {@link ForwardMapper}. */
+  /** This mapper's {@link #forward} alone, as a {@link Mapper}. */
   @SuppressWarnings("unchecked")
-  public final ForwardMapper<P, E> toForwardMapper() {
-    final var plain = ForwardMapper.create(this::forward, engine.sourceClass(), engine.targetClass(), explainTrail);
+  public final Mapper<P, E> toForwardMapper() {
+    final var plain = Mapper.create(this::forward, engine.sourceClass(), engine.targetClass(), explainTrail);
     return services == null
       ? plain
-      : ForwardMapper.withServiceNeeds(plain, services.rebuilt(this, m -> ((EditMapper<P, E>) m).toForwardMapper()));
+      : Mapper.withServiceNeeds(plain, services.rebuilt(this, m -> ((EditMapper<P, E>) m).toForwardMapper()));
   }
 
   /** The class an edit sends. */

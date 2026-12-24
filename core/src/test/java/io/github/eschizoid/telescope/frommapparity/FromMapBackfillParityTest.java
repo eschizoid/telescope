@@ -130,7 +130,7 @@ class FromMapBackfillParityTest {
   void aRecordWithNoRowsAgrees() {
     final var runtime = Telescope.fromMap(BackfillRow.class);
     for (final var source : sources()) {
-      assertSameComponents(BackfillRowFromMap.fromMap(source), runtime.forward(source), source, Set.of());
+      assertSameComponents(BackfillRowFromMap.fromMap(source), runtime.map(source), source, Set.of());
     }
   }
 
@@ -141,7 +141,7 @@ class FromMapBackfillParityTest {
     for (final var source : sources()) {
       final var withLabel = new LinkedHashMap<>(source);
       withLabel.put("label", "L");
-      final var produced = runtime.forward(withLabel);
+      final var produced = runtime.map(withLabel);
       assertSameComponents(BackfillRowFromMap.fromMap(withLabel), produced, withLabel, Set.of("text"));
       assertEquals("row:L", produced.text(), "the row reads its own key, not the component's name");
     }
@@ -156,7 +156,7 @@ class FromMapBackfillParityTest {
       extract("text", BackfillRow::text, v -> (String) v)
     );
     for (final var source : List.of(typed(), strings())) {
-      assertSameComponents(BackfillRowFromMap.fromMap(source), runtime.forward(source), source, Set.of());
+      assertSameComponents(BackfillRowFromMap.fromMap(source), runtime.map(source), source, Set.of());
     }
   }
 
@@ -188,7 +188,7 @@ class FromMapBackfillParityTest {
       Map.<String, Object>of("flag", "False", "initial", "z"),
       Map.<String, Object>of("flag", false, "initial", 'q')
     )) {
-      assertSameProperties(BackfillBeanFromMap.fromMap(source), runtime.forward(source), source);
+      assertSameProperties(BackfillBeanFromMap.fromMap(source), runtime.map(source), source);
     }
   }
 
@@ -198,14 +198,14 @@ class FromMapBackfillParityTest {
     final var record = Map.<String, Object>of("leaf", Map.of("zip", 1));
     final var generated = assertThrows(IllegalArgumentException.class, () -> BackfillRowFromMap.fromMap(record));
     final var runtime = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.fromMap(BackfillRow.class).forward(record)
+      Telescope.fromMap(BackfillRow.class).map(record)
     );
     assertEquals(generated.getMessage(), runtime.getMessage());
 
     final var bean = Map.<String, Object>of("leaf", Map.of("zip", 1));
     final var generatedBean = assertThrows(IllegalArgumentException.class, () -> BackfillBeanFromMap.fromMap(bean));
     final var runtimeBean = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.fromMap(BackfillBean.class).forward(bean)
+      Telescope.fromMap(BackfillBean.class).map(bean)
     );
     assertEquals(generatedBean.getMessage(), runtimeBean.getMessage());
   }
@@ -228,9 +228,7 @@ class FromMapBackfillParityTest {
       Map.of("counts", List.of())
     )) {
       final var generated = assertThrows(RuntimeException.class, () -> BackfillRowFromMap.fromMap(source));
-      final var runtime = assertThrows(RuntimeException.class, () ->
-        Telescope.fromMap(BackfillRow.class).forward(source)
-      );
+      final var runtime = assertThrows(RuntimeException.class, () -> Telescope.fromMap(BackfillRow.class).map(source));
       // Both paths refuse through the one shared conversion, so the class and the message, which
       // names the property and the value, are the same.
       assertEquals(generated.getClass(), runtime.getClass(), () -> "for " + source);

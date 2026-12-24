@@ -68,7 +68,7 @@ class SealedRootsTest {
     );
     assertEquals(
       SrShapeBridge.forward(CIRCLE),
-      Telescope.mapperForward(SrShape.class, SrShapeDto.class, nullSourceValues(DEFAULT)).forward(CIRCLE)
+      Telescope.mapperForward(SrShape.class, SrShapeDto.class, nullSourceValues(DEFAULT)).map(CIRCLE)
     );
   }
 
@@ -150,8 +150,8 @@ class SealedRootsTest {
       SrShapeDto.class,
       cases(SrCircle.class, SrSquareDto.class)
     );
-    assertEquals(new SrSquareDto(0.0, null), forwardOnly.forward(CIRCLE));
-    assertEquals(new SrSquareDto(3.0, "sq"), forwardOnly.forward(SQUARE));
+    assertEquals(new SrSquareDto(0.0, null), forwardOnly.map(CIRCLE));
+    assertEquals(new SrSquareDto(3.0, "sq"), forwardOnly.map(SQUARE));
   }
 
   @Test

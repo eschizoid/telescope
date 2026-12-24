@@ -20,10 +20,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * The extension guide's publisher, run: it takes every {@code ForwardMapper} bean through an
- * {@code @Any Instance}, field beans included, keeps those to a message, beside which two ordinary
- * mappers from one class stand, turns an event into its message by the event's class, and refuses
- * an event no mapper turns into one. The guide shows its code.
+ * The extension guide's publisher, run: it takes every {@code Mapper} bean through an {@code @Any
+ * Instance}, field beans included, keeps those to a message, beside which two ordinary mappers from
+ * one class stand, turns an event into its message by the event's class, and refuses an event no
+ * mapper turns into one. The guide shows its code.
  */
 class PublisherTest {
 

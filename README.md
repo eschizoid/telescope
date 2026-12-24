@@ -256,7 +256,7 @@ The handler maps the entity the service answers through the bean of `DTO`:
 ```java
 @GetMapping("/{number}")
 ResponseEntity<OrderDto> get(@PathVariable String number) {
-  return ResponseEntity.of(service.get(number).map(dto::forward));
+  return ResponseEntity.of(service.get(number).map(dto::map));
 }
 ```
 
@@ -273,7 +273,7 @@ public record LineDto(String sku, int quantity, BigDecimal unitPrice) {}
 
 <!-- prettier-ignore -->
 ```java
-@Bridge public static final ForwardMapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
+@Bridge public static final Mapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
     to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
 ```
 
@@ -301,25 +301,25 @@ answers 404.
 @RequiredArgsConstructor
 class OrderController {
   private final OrderService service;
-  private final ForwardMapper<Order, OrderDto> dto; // OrderMappers.DTO, as a bean
+  private final Mapper<Order, OrderDto> dto; // OrderMappers.DTO, as a bean
 
   @GetMapping("/{number}")
   ResponseEntity<OrderDto> get(@PathVariable String number) {
-    return ResponseEntity.of(service.get(number).map(dto::forward));
+    return ResponseEntity.of(service.get(number).map(dto::map));
   }
 
   @GetMapping
-  Page<OrderDto> list(Pageable page) { return service.list(page).map(dto::forward); }
+  Page<OrderDto> list(Pageable page) { return service.list(page).map(dto::map); }
 
   @PostMapping
   ResponseEntity<OrderDto> create(@Valid @RequestBody PlaceOrder order) {
     final var placed = service.create(order);
-    return ResponseEntity.created(URI.create("/orders/" + placed.getNumber())).body(dto.forward(placed));
+    return ResponseEntity.created(URI.create("/orders/" + placed.getNumber())).body(dto.map(placed));
   }
 
   @PatchMapping("/{number}")
   ResponseEntity<OrderDto> change(@PathVariable String number, @Valid @RequestBody OrderChanges changes) {
-    return ResponseEntity.of(service.change(number, changes).map(dto::forward));
+    return ResponseEntity.of(service.change(number, changes).map(dto::map));
   }
 }
 
@@ -495,7 +495,7 @@ A mapper is a `static final` field on any class, often the type it converts.
 ```java
 public record Invoice(String id, Customer customer, long totalCents, String internalNote) {
   @Bridge
-  static final ForwardMapper<Invoice, InvoiceDto> DTO = mapperForward(
+  static final Mapper<Invoice, InvoiceDto> DTO = mapperForward(
     Invoice.class,
     InvoiceDto.class,
     // a renamed field
@@ -509,7 +509,7 @@ public record Invoice(String id, Customer customer, long totalCents, String inte
   );
 }
 
-InvoiceDto dto = Invoice.DTO.forward(invoice);
+InvoiceDto dto = Invoice.DTO.map(invoice);
 ```
 
 Fields with the same name on both sides map without a row, nested records included. The generated conversion calls
@@ -532,10 +532,9 @@ Each kind of difference between the two types has one row.
 
 `Telescope.mapper(...)` returns a two-way `TwoWayMapper`. It runs its rows in reverse on `backward`, and it refuses,
 when it is built, a field on either side that no row and no same-named field accounts for.
-`Telescope.mapperForward(...)` returns a one-way `ForwardMapper`, which leaves a target field it can't fill at its null
-value. `Telescope.edits(...)` returns an `EditMapper`, whose rows run from what an edit sends into what it writes: it is
-strict on both sides, `keep(...)` names a target field no edit writes, and it has no `backward`. All three take the same
-rows.
+`Telescope.mapperForward(...)` returns a one-way `Mapper`, which leaves a target field it can't fill at its null value.
+`Telescope.edits(...)` returns an `EditMapper`, whose rows run from what an edit sends into what it writes: it is strict
+on both sides, `keep(...)` names a target field no edit writes, and it has no `backward`. All three take the same rows.
 
 | The job                                                                   | The factory     |
 | ------------------------------------------------------------------------- | --------------- |

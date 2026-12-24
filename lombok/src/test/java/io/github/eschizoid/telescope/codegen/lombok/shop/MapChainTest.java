@@ -57,7 +57,7 @@ class MapChainTest {
   @DisplayName("a checkout becomes an order: lines priced by the catalog, the margin and the time from beans")
   void checkoutBecomesOrder() {
     final var mapper = OrderMappers.ORDER.with(new Catalog(), new Pricing(), Clock.fixed(NOW, ZoneOffset.UTC));
-    final var order = mapper.forward(
+    final var order = mapper.map(
       new Checkout(
         "A-1",
         new Customer("Ada", "ada@example.com"),
@@ -94,7 +94,7 @@ class MapChainTest {
         List.of(new LineView("sku-1", "Mug", 2)),
         new CardShown("4242")
       ),
-      receipt.forward(order(new Customer("Ada", "a@x"), new Card("4242", "tok_1")))
+      receipt.map(order(new Customer("Ada", "a@x"), new Card("4242", "tok_1")))
     );
     final var paid = Order.builder()
       .number("A-2")
@@ -116,21 +116,21 @@ class MapChainTest {
         List.of(new LineView("sku-1", "Mug", 2)),
         new PayPalShown("ada@example.com")
       ),
-      receipt.forward(paid)
+      receipt.map(paid)
     );
     final var taxed = Order.builder().number("A-3").items(order(null, null).getItems()).status(Status.PAID).build();
-    assertEquals(new BigDecimal("1.0000"), receipt.forward(taxed).tax());
+    assertEquals(new BigDecimal("1.0000"), receipt.map(taxed).tax());
   }
 
   @Test
   @DisplayName("a receipt converted with no tax service bound is refused, naming the field and the word")
   void unboundServiceIsNamed() {
     final var refused = assertThrows(IllegalStateException.class, () ->
-      OrderMappers.RECEIPT.forward(order(new Customer("Ada", "a@x"), new PayPal("a@x")))
+      OrderMappers.RECEIPT.map(order(new Customer("Ada", "a@x"), new PayPal("a@x")))
     );
     assertEquals(
       "OrderMappers.RECEIPT needs a bound TaxService for set(Receipt::tax).using(TaxService::taxFor), and none is" +
-        " bound. Inject the ForwardMapper<Order, Receipt> bean, or bind one with OrderMappers.RECEIPT.with(taxService).",
+        " bound. Inject the Mapper<Order, Receipt> bean, or bind one with OrderMappers.RECEIPT.with(taxService).",
       refused.getMessage()
     );
   }
@@ -146,7 +146,7 @@ class MapChainTest {
     final var pallet = new Pallet();
     pallet.setId("P-7");
     pallet.setCrates(List.of(crate));
-    final var row = PalletMappers.PALLET.forward(pallet);
+    final var row = PalletMappers.PALLET.map(pallet);
     assertEquals("P-7", row.getId());
     assertEquals("C-1", row.getCrates().getFirst().getLabel());
     assertEquals("rioja-21", row.getCrates().getFirst().getBottles().getFirst().getSku());
@@ -169,7 +169,7 @@ class MapChainTest {
     tag.setCode("fragile");
     final var tagged = new Tagged();
     tagged.setTags(List.of(tag));
-    assertEquals("fragile", TagMappers.TAGGED.forward(tagged).getTags().getFirst().getCode());
+    assertEquals("fragile", TagMappers.TAGGED.map(tagged).getTags().getFirst().getCode());
   }
 
   @Test
@@ -177,11 +177,11 @@ class MapChainTest {
   void statusIsShownToTheCustomer() {
     final var shown = new ArrayList<StatusView>();
     for (final var status : Status.values()) {
-      shown.add(OrderMappers.VIEW.forward(Order.builder().number("A-1").status(status).build()).status());
+      shown.add(OrderMappers.VIEW.map(Order.builder().number("A-1").status(status).build()).status());
     }
     assertEquals(List.of(StatusView.NEW, StatusView.PAID, StatusView.CLOSED, StatusView.CLOSED), shown);
-    assertEquals(new OrderView("A-1", null), OrderMappers.VIEW.forward(Order.builder().number("A-1").build()));
-    assertNull(OrderMappers.STATUS.forward(null));
+    assertEquals(new OrderView("A-1", null), OrderMappers.VIEW.map(Order.builder().number("A-1").build()));
+    assertNull(OrderMappers.STATUS.map(null));
     for (final var mapper : List.of(OrderMappers.STATUS, OrderMappers.VIEW)) {
       assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
     }
@@ -191,7 +191,7 @@ class MapChainTest {
   @DisplayName("a checkout places a new order")
   void checkoutPlacesNewOrder() {
     final var mapper = OrderMappers.ORDER.with(new Catalog(), new Pricing(), Clock.fixed(NOW, ZoneOffset.UTC));
-    final var order = mapper.forward(
+    final var order = mapper.map(
       new Checkout("A-1", new Customer("Ada", "a@x"), List.of(), new PayPal("a@x"), Delivery.STANDARD, null)
     );
     assertEquals(Status.NEW, order.getStatus());
@@ -202,7 +202,7 @@ class MapChainTest {
   void orderBecomesPickList() {
     assertEquals(
       new PickList("A-1", "EXPRESS", List.of(new PickLine("sku-1", 2))),
-      OrderMappers.PICK_LIST.forward(order(new Customer("Ada", "a@x"), new PayPal("a@x")))
+      OrderMappers.PICK_LIST.map(order(new Customer("Ada", "a@x"), new PayPal("a@x")))
     );
   }
 }

@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.mapping;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -47,7 +47,7 @@ public sealed interface MapExtractStep permits Extract, Require {
    * io.github.eschizoid.telescope.mapping.MapExtractStep.extract;}
    *
    * <pre>{@code
-   * ForwardMapper<Map<String, Object>, CaseListRequest> m = Telescope.fromMap(
+   * Mapper<Map<String, Object>, CaseListRequest> m = Telescope.fromMap(
    *     CaseListRequest.class,
    *     extract("booking_type",   CaseListRequest::getBookingType, Object::toString),
    *     extract("priority_level", CaseListRequest::getPriority,    v -> Priority.fromCode(v.toString())));
@@ -97,7 +97,7 @@ public sealed interface MapExtractStep permits Extract, Require {
   static <T, X> MapExtractStep extract(
     final String key,
     final Accessor<T, X> targetAccessor,
-    final ForwardMapper<Map<String, Object>, X> nested
+    final Mapper<Map<String, Object>, X> nested
   ) {
     return extract(key, targetAccessor, nestedConverter(key, nested));
   }
@@ -108,7 +108,7 @@ public sealed interface MapExtractStep permits Extract, Require {
    */
   private static <X> Function<Object, X> nestedConverter(
     final String key,
-    final ForwardMapper<Map<String, Object>, X> nested
+    final Mapper<Map<String, Object>, X> nested
   ) {
     return v -> {
       // The mapper answers an absent value before it consults a converter, so this branch is
@@ -123,7 +123,7 @@ public sealed interface MapExtractStep permits Extract, Require {
       }
       @SuppressWarnings("unchecked")
       final var nestedMap = (Map<String, Object>) map;
-      return nested.forward(nestedMap);
+      return nested.map(nestedMap);
     };
   }
 
@@ -141,7 +141,7 @@ public sealed interface MapExtractStep permits Extract, Require {
    * {@code @FromMap} type says the same with {@code @FromMap(required = ...)}.
    *
    * <pre>{@code
-   * ForwardMapper<Map<String, Object>, Ticket> m = Telescope.fromMap(
+   * Mapper<Map<String, Object>, Ticket> m = Telescope.fromMap(
    *     Ticket.class,
    *     required("customer_id", Ticket::id,   Object::toString),
    *     extract("note",         Ticket::note, Object::toString));
@@ -166,8 +166,7 @@ public sealed interface MapExtractStep permits Extract, Require {
   /**
    * Static factory for a nested {@link Require} row: the key has to carry a value, and that value
    * is a nested {@code Map<String, Object>} the {@code nested} mapper turns into the component. The
-   * required sibling of {@link #extract(String, Accessor, ForwardMapper)}, with the same guarded
-   * cast.
+   * required sibling of {@link #extract(String, Accessor, Mapper)}, with the same guarded cast.
    *
    * @param key the map key that has to carry the nested map
    * @param targetAccessor method reference naming the target field/component
@@ -176,7 +175,7 @@ public sealed interface MapExtractStep permits Extract, Require {
   static <T, X> MapExtractStep required(
     final String key,
     final Accessor<T, X> targetAccessor,
-    final ForwardMapper<Map<String, Object>, X> nested
+    final Mapper<Map<String, Object>, X> nested
   ) {
     return required(key, targetAccessor, nestedConverter(key, nested));
   }

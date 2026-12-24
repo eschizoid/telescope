@@ -38,7 +38,7 @@ class FieldBeanProviderTest {
         import static io.github.eschizoid.telescope.Telescope.mapperForward;
 
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
         public final class Mappers {
@@ -48,10 +48,10 @@ class FieldBeanProviderTest {
           static final TwoWayMapper<A, B> NAMED = mapper(A.class, B.class);
 
           @Bridge
-          private static final ForwardMapper<C, D> HIDDEN = mapperForward(C.class, D.class);
+          private static final Mapper<C, D> HIDDEN = mapperForward(C.class, D.class);
 
           static D hidden(final C c) {
-            return HIDDEN.forward(c);
+            return HIDDEN.map(c);
           }
         }
         """
@@ -89,12 +89,13 @@ class FieldBeanProviderTest {
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
         import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
 
         public final class Mappers {
           private Mappers() {}
 
           @Bridge
-          static final TwoWayMapper<Sources, Profile> PROFILE = Telescope.merge(
+          static final Mapper<Sources, Profile> PROFILE = Telescope.merge(
             Profile.class,
             auto(Customer.class),
             from(Audit::by, Profile::by)
@@ -106,7 +107,7 @@ class FieldBeanProviderTest {
     final var provider = compilation.generated().get("fm.SourcesToProfileBridgeProvider");
     assertTrue(compilation.success(), () -> compilation.diagnostics() + "\n" + provider);
     assertTrue(provider.contains("return \"PROFILE\";"), provider);
-    assertTrue(provider.contains("return io.github.eschizoid.telescope.conversion.TwoWayMapper.class;"), provider);
+    assertTrue(provider.contains("return io.github.eschizoid.telescope.conversion.Mapper.class;"), provider);
     assertTrue(provider.contains("return fm.Mappers.PROFILE;"), provider);
   }
 

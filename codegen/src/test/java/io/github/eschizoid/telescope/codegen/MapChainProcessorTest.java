@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -156,24 +156,24 @@ class MapChainProcessorTest {
 
     import static io.github.eschizoid.telescope.Telescope.map;
 
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
     import java.time.Clock;
 
     public interface OrderMappers {
 
-      ForwardMapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
+      Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
           .set(Item::getPrice).using(Catalog::price);
 
-      ForwardMapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
+      Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
           .each(Order::getItems, ITEM)
           .set(Order::getMargin).using(Pricing::margin)
           .set(Order::getPlacedAt).using(Clock::instant);
 
-      ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+      Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
           .set(Receipt::customerName).from(Order::getCustomer, Customer::name)
           .set(Receipt::total).from(Order::total);
 
-      ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
+      Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
     }
     """;
 
@@ -253,9 +253,9 @@ class MapChainProcessorTest {
       """
       package shop;
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public interface OrderMappers {
-        ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class).set(Receipt::total);
+        Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class).set(Receipt::total);
       }
       """
     );
@@ -270,9 +270,9 @@ class MapChainProcessorTest {
       """
       package shop;
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public interface OrderMappers {
-        ForwardMapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class).beforeForward(o -> {});
+        Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class).beforeForward(o -> {});
       }
       """
     );
@@ -298,9 +298,9 @@ class MapChainProcessorTest {
       """
       package shop;
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public interface OrderMappers {
-        ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+        Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
             .set(Receipt::customerName).from(o -> o.getCustomer().name())
             .set(Receipt::total).from(Order::total);
       }
@@ -320,11 +320,11 @@ class MapChainProcessorTest {
   }
 
   @Test
-  @DisplayName("from of a step and a mapper and from of two steps resolve apart, since ForwardMapper is a class")
+  @DisplayName("from of a step and a mapper and from of two steps resolve apart, since Mapper is a class")
   void forwardMapperIsNoFunctionalInterface() {
-    // Were ForwardMapper an interface of one abstract method, a method reference would fit it, and
+    // Were Mapper an interface of one abstract method, a method reference would fit it, and
     // from(step, MAPPER) and from(step, step) would be ambiguous for every call of either.
-    assertFalse(ForwardMapper.class.isInterface(), "ForwardMapper must stay a class");
+    assertFalse(Mapper.class.isInterface(), "Mapper must stay a class");
     final var sources = new ArrayList<>(SHOP);
     sources.add(
       ProcessorHarness.source(
@@ -332,10 +332,10 @@ class MapChainProcessorTest {
         """
         package shop;
         import static io.github.eschizoid.telescope.Telescope.map;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         public interface OrderMappers {
-          ForwardMapper<Payment, PaymentShown> SHOWN = map(Payment.class).to(PaymentShown.class);
-          ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+          Mapper<Payment, PaymentShown> SHOWN = map(Payment.class).to(PaymentShown.class);
+          Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
               .set(Receipt::customerName).from(Order::getCustomer, Customer::name)
               .set(Receipt::payment).from(Order::getPayment, SHOWN)
               .set(Receipt::total).from(Order::total);
@@ -367,9 +367,9 @@ class MapChainProcessorTest {
       """
       package shop;
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public interface OrderMappers {
-        ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+        Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
             .set(Receipt::customerName).from(Order::getCustomer, Customer::name, String::trim).orElse("walk-in")
             .set(Receipt::number).from(Order::getNumber, Texts::shout).orElse(Texts::none)
             .set(Receipt::total).to(new java.math.BigDecimal("1.00"));
@@ -414,9 +414,9 @@ class MapChainProcessorTest {
         """
         package shop;
         import static io.github.eschizoid.telescope.Telescope.map;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         public interface OrderMappers {
-          ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+          Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
               WORD
               .set(Receipt::total).from(Order::total);
         }
@@ -433,9 +433,9 @@ class MapChainProcessorTest {
       """
       package shop;
       import static io.github.eschizoid.telescope.Telescope.map;
-      import io.github.eschizoid.telescope.conversion.ForwardMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public class OrderMappers {
-        private static final ForwardMapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+        private static final Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
             .set(Receipt::customerName).from(Order::getCustomer, Customer::name)
             .set(Receipt::total).to(new java.math.BigDecimal("1.00"));
       }
@@ -479,9 +479,9 @@ class MapChainProcessorTest {
         """
           package shop;
           import static io.github.eschizoid.telescope.Telescope.map;
-          import io.github.eschizoid.telescope.conversion.ForwardMapper;
+          import io.github.eschizoid.telescope.conversion.Mapper;
           public interface M {
-            ForwardMapper<Inner, InnerDto> INNER = map(Inner.class).to(InnerDto.class).set(InnerDto::a).from(Inner::shout);
+            Mapper<Inner, InnerDto> INNER = map(Inner.class).to(InnerDto.class).set(InnerDto::a).from(Inner::shout);
           """ +
           body +
           "}\n"
@@ -497,7 +497,7 @@ class MapChainProcessorTest {
   @Test
   @DisplayName("a chain reaching by name a pair another chain maps is refused, showing the word that names it")
   void otherMapperIsRefused() {
-    final var compiled = compileNested("  ForwardMapper<Src, T> PLAIN = map(Src.class).to(T.class);\n");
+    final var compiled = compileNested("  Mapper<Src, T> PLAIN = map(Src.class).to(T.class);\n");
     assertEquals(
       List.of(
         "M.PLAIN: Src.single maps Inner to InnerDto by name, and M.INNER maps them too, which this mapper does not" +
@@ -509,7 +509,7 @@ class MapChainProcessorTest {
         .toList()
     );
     final var collection = compileNested(
-      "  ForwardMapper<Src, T> PLAIN = map(Src.class).to(T.class).set(T::single).from(Src::single, INNER);\n"
+      "  Mapper<Src, T> PLAIN = map(Src.class).to(T.class).set(T::single).from(Src::single, INNER);\n"
     );
     assertEquals(
       List.of(
@@ -522,7 +522,7 @@ class MapChainProcessorTest {
         .toList()
     );
     final var named = compileNested(
-      "  ForwardMapper<Src, T> PLAIN = map(Src.class).to(T.class).set(T::single).from(Src::single, INNER)" +
+      "  Mapper<Src, T> PLAIN = map(Src.class).to(T.class).set(T::single).from(Src::single, INNER)" +
         ".each(T::many, INNER);\n"
     );
     assertTrue(named.success(), named::errorMessages);
@@ -546,10 +546,10 @@ class MapChainProcessorTest {
         """
         package shop;
         import static io.github.eschizoid.telescope.Telescope.map;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         public interface LibMappers {
-          ForwardMapper<Inner, InnerDto> INNER = map(Inner.class).to(InnerDto.class);
-          ForwardMapper<Other, OtherDto> OTHER = map(Other.class).to(OtherDto.class);
+          Mapper<Inner, InnerDto> INNER = map(Inner.class).to(InnerDto.class);
+          Mapper<Other, OtherDto> OTHER = map(Other.class).to(OtherDto.class);
         }
         """
       )
@@ -560,9 +560,9 @@ class MapChainProcessorTest {
         """
         package shop;
         import static io.github.eschizoid.telescope.Telescope.map;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         public interface M {
-          ForwardMapper<Pair, PairDto> PAIR = map(Pair.class).to(PairDto.class);
+          Mapper<Pair, PairDto> PAIR = map(Pair.class).to(PairDto.class);
         }
         """
       )
@@ -607,9 +607,9 @@ class MapChainProcessorTest {
         """
         package shop;
         import static io.github.eschizoid.telescope.Telescope.map;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         public interface M {
-          ForwardMapper<Node, NodeDto> NODE = map(Node.class).to(NodeDto.class);
+          Mapper<Node, NodeDto> NODE = map(Node.class).to(NodeDto.class);
         }
         """
       )
@@ -654,9 +654,9 @@ class MapChainProcessorTest {
             import static io.github.eschizoid.telescope.Telescope.map;
             import io.github.eschizoid.telescope.Telescope;
             import io.github.eschizoid.telescope.annotations.Bridge;
-            import io.github.eschizoid.telescope.conversion.ForwardMapper;
+            import io.github.eschizoid.telescope.conversion.Mapper;
             public interface M {
-              @Bridge ForwardMapper<Wallet, WalletView> W = Telescope.mapperForward(Wallet.class, WalletView.class);
+              @Bridge Mapper<Wallet, WalletView> W = Telescope.mapperForward(Wallet.class, WalletView.class);
             """ +
             chain +
             "}\n"
@@ -668,7 +668,7 @@ class MapChainProcessorTest {
     };
     final var without = refusals.apply("");
     assertFalse(without.isEmpty());
-    assertEquals(without, refusals.apply("  ForwardMapper<Order, Receipt> R = map(Order.class).to(Receipt.class);\n"));
+    assertEquals(without, refusals.apply("  Mapper<Order, Receipt> R = map(Order.class).to(Receipt.class);\n"));
   }
 
   @Test
@@ -683,16 +683,16 @@ class MapChainProcessorTest {
         "shop.Own",
         """
         package shop;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         import io.github.eschizoid.telescope.Telescope;
         public class Own {
           public static final class From<X> {
             @SuppressWarnings({ "unchecked", "rawtypes" })
-            public <Y> ForwardMapper<X, Y> to(Class<Y> y) { return Telescope.mapperForward((Class<X>) (Class) A.class, y); }
+            public <Y> Mapper<X, Y> to(Class<Y> y) { return Telescope.mapperForward((Class<X>) (Class) A.class, y); }
           }
           static <X> From<X> map(Class<X> x) { return new From<>(); }
-          public final ForwardMapper<A, B> inst = map(A.class).to(B.class);
-          public static ForwardMapper<A, B> nonFinal = map(A.class).to(B.class);
+          public final Mapper<A, B> inst = map(A.class).to(B.class);
+          public static Mapper<A, B> nonFinal = map(A.class).to(B.class);
         }
         """
       )
@@ -727,14 +727,14 @@ class MapChainProcessorTest {
         package shop;
         import static io.github.eschizoid.telescope.Telescope.map;
         import io.github.eschizoid.telescope.MapChain;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         public class Forms {
-          public static final ForwardMapper<A, B1> PAREN = (map(A.class).to(B1.class));
-          public static final ForwardMapper<A, B2> CAST = (ForwardMapper<A, B2>) map(A.class).to(B2.class);
+          public static final Mapper<A, B1> PAREN = (map(A.class).to(B1.class));
+          public static final Mapper<A, B2> CAST = (Mapper<A, B2>) map(A.class).to(B2.class);
           public static final MapChain<A, B3> TYPED = map(A.class).to(B3.class);
-          public static final ForwardMapper<A, B4> STATIC;
+          public static final Mapper<A, B4> STATIC;
           static { STATIC = map(A.class).to(B4.class); }
-          public final ForwardMapper<A, B5> inst = map(A.class).to(B5.class);
+          public final Mapper<A, B5> inst = map(A.class).to(B5.class);
         }
         """
       )
@@ -811,9 +811,9 @@ class MapChainProcessorTest {
         );
         chain =
           "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
-          " import io.github.eschizoid.telescope.conversion.ForwardMapper;" +
-          " public interface Chains { ForwardMapper<A, B> ITEM = map(A.class).to(B.class);" +
-          " ForwardMapper<O, P> WHOLE = map(O.class).to(P.class).set(P::a).from(O::a, ITEM).each(P::all, ITEM); }";
+          " import io.github.eschizoid.telescope.conversion.Mapper;" +
+          " public interface Chains { Mapper<A, B> ITEM = map(A.class).to(B.class);" +
+          " Mapper<O, P> WHOLE = map(O.class).to(P.class).set(P::a).from(O::a, ITEM).each(P::all, ITEM); }";
       }
       case "nested" -> {
         sources.add(ProcessorHarness.source("t.Inner", "package t; public record Inner(String a) {}"));
@@ -824,16 +824,16 @@ class MapChainProcessorTest {
           ProcessorHarness.source(
             "t.Old",
             "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
-              " import io.github.eschizoid.telescope.conversion.ForwardMapper; import io.github.eschizoid.telescope.Telescope;" +
-              " public interface Old { @Bridge ForwardMapper<Inner, InnerDto> INNER =" +
+              " import io.github.eschizoid.telescope.conversion.Mapper; import io.github.eschizoid.telescope.Telescope;" +
+              " public interface Old { @Bridge Mapper<Inner, InnerDto> INNER =" +
               " Telescope.mapperForward(Inner.class, InnerDto.class);" +
-              " @Bridge ForwardMapper<Src, T> PLAIN = Telescope.mapperForward(Src.class, T.class); }"
+              " @Bridge Mapper<Src, T> PLAIN = Telescope.mapperForward(Src.class, T.class); }"
           )
         );
         chain =
           "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
-          " import io.github.eschizoid.telescope.conversion.ForwardMapper;" +
-          " public interface Chains { ForwardMapper<Src, T> VIEW = map(Src.class).to(T.class); }";
+          " import io.github.eschizoid.telescope.conversion.Mapper;" +
+          " public interface Chains { Mapper<Src, T> VIEW = map(Src.class).to(T.class); }";
       }
       default -> {
         sources.add(ProcessorHarness.source("t.Pay", "package t; public sealed interface Pay permits Card, Cash {}"));
@@ -864,15 +864,15 @@ class MapChainProcessorTest {
           ProcessorHarness.source(
             "t.Old",
             "package t; import io.github.eschizoid.telescope.annotations.Bridge;" +
-              " import io.github.eschizoid.telescope.conversion.ForwardMapper; import io.github.eschizoid.telescope.Telescope;" +
-              " public interface Old { @Bridge ForwardMapper<Wallet, WalletView> W =" +
+              " import io.github.eschizoid.telescope.conversion.Mapper; import io.github.eschizoid.telescope.Telescope;" +
+              " public interface Old { @Bridge Mapper<Wallet, WalletView> W =" +
               " Telescope.mapperForward(Wallet.class, WalletView.class); }"
           )
         );
         chain =
           "package t; import static io.github.eschizoid.telescope.Telescope.map;" +
-          " import io.github.eschizoid.telescope.conversion.ForwardMapper;" +
-          " public interface Chains { ForwardMapper<Wallet, WalletView> VIEW = map(Wallet.class).to(WalletView.class); }";
+          " import io.github.eschizoid.telescope.conversion.Mapper;" +
+          " public interface Chains { Mapper<Wallet, WalletView> VIEW = map(Wallet.class).to(WalletView.class); }";
       }
     }
     final var without = oldStyle(sources);
@@ -912,7 +912,7 @@ class MapChainProcessorTest {
         "e.OrderMappers",
         "package e;\n" +
           "import static io.github.eschizoid.telescope.Telescope.map;\n" +
-          "import io.github.eschizoid.telescope.conversion.ForwardMapper;\n" +
+          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
           "public interface OrderMappers {\n" +
           mappers +
           "}\n"
@@ -921,7 +921,7 @@ class MapChainProcessorTest {
   }
 
   private static final String STATUS = """
-      ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+      Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
           .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
     """;
 
@@ -1002,11 +1002,11 @@ class MapChainProcessorTest {
     final var mappers = word.equals("set")
       ? """
           StatusView CLOSING = StatusView.CLOSED;
-          ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+          Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
               .set(CLOSING).from(Status.ARCHIVED, Status.DELETED);
         """
       : """
-          ForwardMapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+          Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
               .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.valueOf("DELETED"));
         """;
     final var owed = word.equals("set")
@@ -1033,16 +1033,14 @@ class MapChainProcessorTest {
       }
     };
     @SuppressWarnings("unchecked")
-    final var mapper = (ForwardMapper<Object, Object>) loader.loadClass("e.OrderMappers").getField("STATUS").get(null);
-    assertEquals("CLOSED", mapper.forward(loader.loadClass("e.Status").getEnumConstants()[3]).toString());
+    final var mapper = (Mapper<Object, Object>) loader.loadClass("e.OrderMappers").getField("STATUS").get(null);
+    assertEquals("CLOSED", mapper.map(loader.loadClass("e.Status").getEnumConstants()[3]).toString());
   }
 
   @Test
   @DisplayName("a chain converting by name an enum pair another chain maps, where a word could name it, is refused")
   void enumPairAnotherChainMapsIsRefused() {
-    final var compiled = enums(
-      STATUS + "ForwardMapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class);\n"
-    );
+    final var compiled = enums(STATUS + "Mapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class);\n");
     assertEquals(
       List.of(
         "OrderMappers.VIEW: Order.status maps Status to StatusView by name, and OrderMappers.STATUS maps them too," +
@@ -1061,9 +1059,9 @@ class MapChainProcessorTest {
   void sameEnumIsHandedAcross() {
     final var compiled = enums(
       STATUS +
-        "ForwardMapper<Status, Status> TIDY = map(Status.class).to(Status.class)" +
+        "Mapper<Status, Status> TIDY = map(Status.class).to(Status.class)" +
         ".set(Status.ARCHIVED).from(Status.DELETED);\n" +
-        "ForwardMapper<Same, SameView> SAME = map(Same.class).to(SameView.class);\n"
+        "Mapper<Same, SameView> SAME = map(Same.class).to(SameView.class);\n"
     );
     assertTrue(compiled.success(), compiled::errorMessages);
     final var same = compiled.generated().get("e.OrderMappers_SAME");

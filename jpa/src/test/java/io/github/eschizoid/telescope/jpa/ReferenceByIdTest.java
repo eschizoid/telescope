@@ -253,7 +253,7 @@ class ReferenceByIdTest {
   @DisplayName("each mapper lists the EntityManager as its service and explains the reference, bound or not")
   void servicesAndExplain() {
     for (final var shape : shapes()) {
-      assertEquals(List.of(EntityManager.class), shape.mapper().services(), shape.name());
+      assertEquals(List.of(EntityManager.class), shape.mapper().needs(), shape.name());
       final var line = shape.name().endsWith("carried")
         ? "Entry.product: reference to Product by id, from ProductRef, whose other properties are not read"
         : "Entry.product: reference to Product by id";
@@ -332,7 +332,7 @@ class ReferenceByIdTest {
   @DisplayName("an association Hibernate's own @Cascade persists builds what it is sent, on both paths")
   void aHibernateCascadeBuildsWhatItIsSent() {
     for (final var path : Map.of("generated", StockMappers.BUNDLE, "runtime", Runtime.BUNDLE).entrySet()) {
-      assertEquals(List.of(), path.getValue().services(), path.getKey());
+      assertEquals(List.of(), path.getValue().needs(), path.getKey());
       final var bundle = path.getValue().forward(new BundleForm(new ProductRef(7L, "tea")));
       assertNull(bundle.getProduct().getId(), path.getKey());
       assertEquals("tea", bundle.getProduct().getName(), path.getKey());

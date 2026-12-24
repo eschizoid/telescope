@@ -51,7 +51,7 @@ class OwnBridgeAgreementTest {
     import io.github.eschizoid.telescope.Telescope;
     import io.github.eschizoid.telescope.annotations.*;
     import io.github.eschizoid.telescope.conversion.BridgeFn;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.TwoWayMapper;
     import io.github.eschizoid.telescope.mapping.NullHint;
     import io.github.eschizoid.telescope.mapping.WriteHint;
@@ -132,7 +132,7 @@ class OwnBridgeAgreementTest {
 
   /** As {@link #inner}, through {@code Telescope.mapperForward}, which is lenient. */
   private static String forwardInner(final String components, final String... rows) {
-    return bridgedInner("ForwardMapper", "mapperForward", components, rows);
+    return bridgedInner("Mapper", "mapperForward", components, rows);
   }
 
   private static String bridgedInner(
@@ -259,7 +259,7 @@ class OwnBridgeAgreementTest {
             record @@TreeDto(String n, @@BranchDto b) {}
             record @@Branch(@@Tree back, @@Part part) {
               @Bridge
-              static final ForwardMapper<@@Branch, @@BranchDto> MAPPER = Telescope.mapperForward(
+              static final Mapper<@@Branch, @@BranchDto> MAPPER = Telescope.mapperForward(
                 @@Branch.class,
                 @@BranchDto.class,
                 drop(@@Branch::part)
@@ -430,7 +430,7 @@ class OwnBridgeAgreementTest {
           "package oba;\n" +
             "public record Inner(String name, Part part) {\n" +
             "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-            "  public static final io.github.eschizoid.telescope.conversion.ForwardMapper<Inner, InnerDto> MAPPER =" +
+            "  public static final io.github.eschizoid.telescope.conversion.Mapper<Inner, InnerDto> MAPPER =" +
             " io.github.eschizoid.telescope.Telescope.mapperForward(Inner.class, InnerDto.class," +
             " io.github.eschizoid.telescope.mapping.Mapping.drop(Inner::part));\n" +
             "}\n"
@@ -492,7 +492,7 @@ class OwnBridgeAgreementTest {
           "import obx.InnerDto;\n" +
           "public final class InnerMappers {\n" +
           "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-          "  public static final io.github.eschizoid.telescope.conversion.ForwardMapper<Inner, InnerDto> MAPPER =" +
+          "  public static final io.github.eschizoid.telescope.conversion.Mapper<Inner, InnerDto> MAPPER =" +
           " io.github.eschizoid.telescope.Telescope.mapperForward(Inner.class, InnerDto.class," +
           " io.github.eschizoid.telescope.mapping.Mapping.drop(Inner::part));\n" +
           "}\n"

@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.Records;
 import io.github.eschizoid.telescope.internal.Reflective;
@@ -33,9 +33,6 @@ import java.util.function.Function;
  * <p>Forward-time guard (an {@link IllegalStateException}): if the supplied {@link Sources} bag
  * lacks an entry for one of the row source classes, the failure surfaces with the missing class
  * name — distinguishing "user forgot to bind a source" from a build-time misconfiguration.
- *
- * <p>Backward is documented as unsupported — the multi-source case has no general inverse, so the
- * backward {@link Function} on the produced {@link TwoWayMapper} throws.
  */
 final class Merge {
 
@@ -47,7 +44,7 @@ final class Merge {
    * field declares runs on the runtime path.
    */
   @SuppressWarnings("unchecked")
-  static <T> TwoWayMapper<Sources, T> build(
+  static <T> Mapper<Sources, T> build(
     final Class<T> target,
     final MergeStep<T>[] steps,
     final OpticNode.Declared declared
@@ -73,10 +70,6 @@ final class Merge {
       ? recordForward(target, planByTgt)
       : beanForward(target, targetRefl, planByTgt);
 
-    final Function<T, Sources> backward = t -> {
-      throw new UnsupportedOperationException(PairingMessages.mergeForwardOnly());
-    };
-
     // Surface the build-time slot decisions as the explain() trail: one Mapped row per bound
     // component (SourceClass.field → target field), one MISSING_SOURCE skip per unbound one.
     // Derived from the same plan the forward path runs on, so the report cannot drift.
@@ -88,9 +81,7 @@ final class Merge {
       if (r != null) trail.add(new OpticNode.Mapped(r.sourceClass().getSimpleName() + "." + r.srcName(), r.tgtName()));
       else trail.add(new OpticNode.Skipped(name, OpticNode.Reason.MISSING_SOURCE));
     }
-    // A null patch table signals "patch unsupported" — TwoWayMapper.patch/into then throw the same
-    // UnsupportedOperationException shape backward does, instead of silently no-op-ing.
-    return TwoWayMapper.create(forward, backward, Sources.class, target, null, trail);
+    return Mapper.create(forward, Sources.class, target, trail);
   }
 
   /**

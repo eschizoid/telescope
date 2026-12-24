@@ -8,7 +8,7 @@ import io.github.eschizoid.telescope.codegen.lombok.apply.Requests.LineEdit;
 import io.github.eschizoid.telescope.codegen.lombok.apply.Requests.Numbers;
 import io.github.eschizoid.telescope.codegen.lombok.apply.Requests.OrderChanges;
 import io.github.eschizoid.telescope.codegen.lombok.apply.Requests.PlaceOrder;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 
 /** The shop's mappers over Lombok entities, as the owner writes them. */
@@ -19,7 +19,7 @@ public interface OrderMappers {
     .set(OrderLine::getUnitPrice)
     .using(Catalog::price);
 
-  ForwardMapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class)
+  Mapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class)
     .to(Order.class)
     .set(Order::getNumber)
     .using(Numbers::next)

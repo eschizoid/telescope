@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.benchmarks;
 import static io.github.eschizoid.telescope.mapping.MapExtractStep.extract;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,8 +83,8 @@ public class FromMapBenchmark {
   }
 
   private Map<String, Object> source;
-  private ForwardMapper<Map<String, Object>, Payment> recordMapper;
-  private ForwardMapper<Map<String, Object>, PaymentBean> beanMapper;
+  private Mapper<Map<String, Object>, Payment> recordMapper;
+  private Mapper<Map<String, Object>, PaymentBean> beanMapper;
 
   @Setup
   public void setup() {
@@ -118,12 +118,12 @@ public class FromMapBenchmark {
 
   @Benchmark
   public Payment fromMapRecord() {
-    return recordMapper.forward(source);
+    return recordMapper.map(source);
   }
 
   @Benchmark
   public PaymentBean fromMapBean() {
-    return beanMapper.forward(source);
+    return beanMapper.map(source);
   }
 
   /** The positional floor: the same four source lookups, converters inlined, direct ctor. */

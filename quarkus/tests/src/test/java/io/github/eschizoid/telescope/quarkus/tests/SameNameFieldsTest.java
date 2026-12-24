@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.Item;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.ItemDto;
 import io.github.eschizoid.telescope.quarkus.tests.samename.pa.Items;
@@ -34,11 +34,11 @@ class SameNameFieldsTest {
 
   @Inject
   @Named(Items.BEAN)
-  ForwardMapper<Item, ItemDto> items;
+  Mapper<Item, ItemDto> items;
 
   @Inject
   @Named(Parts.BEAN)
-  ForwardMapper<Part, PartDto> parts;
+  Mapper<Part, PartDto> parts;
 
   @Inject
   BeanManager beans;

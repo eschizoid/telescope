@@ -42,7 +42,7 @@ class ReferenceBeanTest {
   @Test
   @DisplayName("the injected edit mapper is bound to the EntityManager and hands an order over with one UPDATE")
   void theInjectedMapperMakesTheReference() {
-    assertThat(transfer.services()).containsExactly(EntityManager.class);
+    assertThat(transfer.needs()).containsExactly(EntityManager.class);
     assertThat(transfer.explain().toString()).contains(
       "Order.customer: reference to Customer by id, EntityManager bound"
     );

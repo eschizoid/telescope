@@ -252,10 +252,10 @@ class UnnameableContainerTest {
         import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
         import io.github.eschizoid.telescope.Telescope;
         import io.github.eschizoid.telescope.annotations.Bridge;
-        import io.github.eschizoid.telescope.conversion.ForwardMapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
         public record Src(java.util.List<String> items) {
           @Bridge
-          public static final ForwardMapper<Src, q6.Dst> MAPPER = Telescope.mapperForward(
+          public static final Mapper<Src, q6.Dst> MAPPER = Telescope.mapperForward(
             Src.class,
             q6.Dst.class,
             toOneWay(Src::items, q6.Dst::items, q6.ToBag::bag)

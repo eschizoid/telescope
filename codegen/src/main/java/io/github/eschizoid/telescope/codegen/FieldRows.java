@@ -396,8 +396,8 @@ final class FieldRows {
 
   /**
    * The simple name of the bridge {@code field} declares, read from the pair its {@code
-   * TwoWayMapper<A, B>} or {@code ForwardMapper<A, B>} type names, else from the class literals of
-   * its initializer, or null when neither names the pair.
+   * TwoWayMapper<A, B>} or {@code Mapper<A, B>} type names, else from the class literals of its
+   * initializer, or null when neither names the pair.
    */
   String bridgeSimpleName(final VariableElement field) {
     if (field.asType() instanceof DeclaredType declared && declared.getTypeArguments().size() == 2) {
@@ -417,6 +417,16 @@ final class FieldRows {
     if (call == null || path == null) return null;
     final var pair = literalPair(path.getCompilationUnit(), call, (TypeElement) field.getEnclosingElement());
     return pair == null ? null : bridgeSimpleName(pair.get(0), pair.get(1));
+  }
+
+  /** Whether {@code field} is declared as a {@code Mapper}, or a chain, which converts one way. */
+  static boolean oneWayField(final VariableElement field) {
+    return (
+      field.asType() instanceof DeclaredType declared &&
+      declared.asElement() instanceof TypeElement type &&
+      (type.getQualifiedName().contentEquals("io.github.eschizoid.telescope.conversion.Mapper") ||
+        type.getQualifiedName().contentEquals("io.github.eschizoid.telescope.MapChain"))
+    );
   }
 
   /** {@code USER_DTO} as {@code UserDto}, and {@code userDto} as {@code UserDto}. */
@@ -975,7 +985,7 @@ final class FieldRows {
 
   /** The classes a field declared as a mapper is declared as. */
   private static final Set<String> MAPPER_TYPES = Set.of(
-    "io.github.eschizoid.telescope.conversion.ForwardMapper",
+    "io.github.eschizoid.telescope.conversion.Mapper",
     "io.github.eschizoid.telescope.conversion.Updater",
     "io.github.eschizoid.telescope.conversion.TwoWayMapper",
     "io.github.eschizoid.telescope.MapChain",
@@ -1019,8 +1029,8 @@ final class FieldRows {
 
   /**
    * {@code init} read through parentheses and casts: a chain written as {@code (map(A.class)...)}
-   * or {@code (ForwardMapper<A, B>) map(A.class)...} is the chain itself, since javac has checked
-   * the cast.
+   * or {@code (Mapper<A, B>) map(A.class)...} is the chain itself, since javac has checked the
+   * cast.
    */
   private static ExpressionTree unwrapped(final ExpressionTree init) {
     ExpressionTree at = init;
@@ -4523,6 +4533,10 @@ final class FieldRows {
         args.get(2),
         PairingMessages.viaEditsOutsideEdits(factory(), simple(source), simple(target), s)
       );
+      if (strict && !edits && oneWayField(mapperField)) return new Refused(
+        args.get(2),
+        PairingMessages.viaOneWayInTwoWay(simple(source), simple(target), s)
+      );
       final var refusal = write(row, s, ((Accessor) tgt).property(), mapperField);
       if (refusal != null) return refusal;
       final var owner = (TypeElement) mapperField.getEnclosingElement();
@@ -4535,7 +4549,9 @@ final class FieldRows {
             owner.getSimpleName() +
             "." +
             mapperField.getSimpleName() +
-            ", whose type does not name its pair; declare it as TwoWayMapper<Source, Target>"
+            ", whose type does not name its pair; declare it as " +
+            (strict && !edits ? "TwoWayMapper" : "Mapper") +
+            "<Source, Target>"
         );
       }
       final var via = (ownerPkg.isEmpty() ? "" : ownerPkg + ".") + viaName;

@@ -5,7 +5,7 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Match;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
@@ -453,16 +453,16 @@ public final class DeepMap {
    * the services the bridge's rows call where they call any, bound by binding the bridge.
    */
   @SuppressWarnings("unchecked")
-  static <A, B> ForwardMapper<A, B> needingServices(
-    final ForwardMapper<A, B> built,
+  static <A, B> Mapper<A, B> needingServices(
+    final Mapper<A, B> built,
     final Telescope<A, B> bridge,
     final Class<A> source,
     final Class<B> target
   ) {
     final var fn = (BridgeFn<A, B>) Telescope.bridgeFnOf(bridge);
     if (fn == null || fn.serviceNeeds().isEmpty()) return built;
-    final var type = ServiceRows.typeOf("ForwardMapper", source, target);
-    return ForwardMapper.withServiceNeeds(
+    final var type = ServiceRows.typeOf("Mapper", source, target);
+    return Mapper.withServiceNeeds(
       built,
       ServiceNeeds.unbound(
         fn::serviceNeeds,
@@ -470,7 +470,7 @@ public final class DeepMap {
         type,
         binding -> {
           final var bound = fn.bind(binding.needs().values());
-          return ForwardMapper.withServiceNeeds(ForwardMapper.create(bound::forward, source, target), binding.needs());
+          return Mapper.withServiceNeeds(Mapper.create(bound::forward, source, target), binding.needs());
         }
       )
     );
@@ -538,7 +538,7 @@ public final class DeepMap {
 
   /** As {@link #declaredMapper}, for a mapper converting forward only. */
   @SuppressWarnings("unchecked")
-  static <A, B> ForwardMapper<A, B> declaredForwardMapper(
+  static <A, B> Mapper<A, B> declaredForwardMapper(
     final Declaration declaration,
     final Class<A> source,
     final Class<B> target,
@@ -547,11 +547,11 @@ public final class DeepMap {
     final var fn = (BridgeFn<A, B>) Telescope.bridgeFnOf(declaration.provider().bridge());
     final var built = declaredForwardMapper(declaration, fn, source, target);
     if (fn.serviceNeeds().isEmpty()) return built;
-    final var type = ServiceRows.typeOf("ForwardMapper", source, target);
-    return ForwardMapper.withServiceNeeds(
+    final var type = ServiceRows.typeOf("Mapper", source, target);
+    return Mapper.withServiceNeeds(
       built,
       generatedNeeds(declaration, fn, type, binding ->
-        ForwardMapper.withServiceNeeds(
+        Mapper.withServiceNeeds(
           declaredForwardMapper(declaration, fn.bind(binding.needs().values()), source, target),
           binding.needs()
         )
@@ -560,7 +560,7 @@ public final class DeepMap {
   }
 
   @SuppressWarnings("unchecked")
-  private static <A, B> ForwardMapper<A, B> declaredForwardMapper(
+  private static <A, B> Mapper<A, B> declaredForwardMapper(
     final Declaration declaration,
     final BridgeFn<A, B> fn,
     final Class<A> source,
@@ -570,8 +570,8 @@ public final class DeepMap {
     trail.add(declaration.node());
     trail.addAll(fn.collectionWrites());
     serviceNodes(trail, fn, declaration);
-    final var built = ForwardMapper.ofGenerated(fn, source, target, trail);
-    return (ForwardMapper<A, B>) BridgeRegistry.specialise(declaration.provider(), built);
+    final var built = Mapper.ofGenerated(fn, source, target, trail);
+    return (Mapper<A, B>) BridgeRegistry.specialise(declaration.provider(), built);
   }
 
   /** As {@link #declaredMapper}, for an edit mapper. */
@@ -832,22 +832,18 @@ public final class DeepMap {
 
   /**
    * Forward-only resolution that also carries the introspection trail, so {@code
-   * Telescope.mapperForward}'s row path produces a {@link ForwardMapper} whose {@code explain()}
-   * surfaces its field decisions — including the lenient {@code MISSING_SOURCE} skips and {@code
+   * Telescope.mapperForward}'s row path produces a {@link Mapper} whose {@code explain()} surfaces
+   * its field decisions — including the lenient {@code MISSING_SOURCE} skips and {@code
    * UnusedSource} rows a strict {@code TwoWayMapper} would reject.
    */
-  static <A, B> ForwardMapper<A, B> resolveForwardMapper(
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep[] steps
-  ) {
+  static <A, B> Mapper<A, B> resolveForwardMapper(final Class<A> source, final Class<B> target, final MapStep[] steps) {
     return resolveForwardMapper(source, target, steps, null);
   }
 
   /**
    * As {@link #resolveForwardMapper(Class, Class, MapStep[])}, with {@code note} last in the trail.
    */
-  static <A, B> ForwardMapper<A, B> resolveForwardMapper(
+  static <A, B> Mapper<A, B> resolveForwardMapper(
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
@@ -860,7 +856,7 @@ public final class DeepMap {
    * As {@link #resolveForwardMapper(Class, Class, MapStep[], OpticNode)}, for a factory called as
    * {@link #resolveMapper(Class, Class, MapStep[], OpticNode, Class)} describes.
    */
-  static <A, B> ForwardMapper<A, B> resolveForwardMapper(
+  static <A, B> Mapper<A, B> resolveForwardMapper(
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
@@ -868,22 +864,17 @@ public final class DeepMap {
     final Class<?> caller
   ) {
     final var r = resolution(source, target, steps, true, false);
-    final var mapper = ForwardMapper.create(
-      r.iso::to,
-      source,
-      target,
-      ServiceRows.withNodes(noted(r.trail, note), steps)
-    );
+    final var mapper = Mapper.create(r.iso::to, source, target, ServiceRows.withNodes(noted(r.trail, note), steps));
     if (!ServiceRows.any(steps)) return mapper;
-    final var type = ServiceRows.typeOf("ForwardMapper", source, target);
-    return ForwardMapper.withServiceNeeds(
+    final var type = ServiceRows.typeOf("Mapper", source, target);
+    return Mapper.withServiceNeeds(
       mapper,
       ServiceNeeds.unbound(
         () -> ServiceRows.needs(steps),
         held -> ServiceRows.nameOf(caller, held, type),
         type,
         binding ->
-          ForwardMapper.withServiceNeeds(
+          Mapper.withServiceNeeds(
             resolveForwardMapper(source, target, ServiceRows.bind(steps, binding.services()), note, null),
             binding.needs()
           )
@@ -897,7 +888,7 @@ public final class DeepMap {
    * of a call made with no service bound naming the chain by {@code name}, as {@code
    * OrderMappers.RECEIPT}.
    */
-  static <A, B> ForwardMapper<A, B> resolveChainMapper(
+  static <A, B> Mapper<A, B> resolveChainMapper(
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
@@ -905,22 +896,17 @@ public final class DeepMap {
     final String name
   ) {
     final var r = resolution(source, target, steps, true, false, null, null, true);
-    final var mapper = ForwardMapper.create(
-      r.iso::to,
-      source,
-      target,
-      ServiceRows.withNodes(noted(r.trail, note), steps)
-    );
+    final var mapper = Mapper.create(r.iso::to, source, target, ServiceRows.withNodes(noted(r.trail, note), steps));
     if (!ServiceRows.any(steps)) return mapper;
-    final var type = ServiceRows.typeOf("ForwardMapper", source, target);
-    return ForwardMapper.withServiceNeeds(
+    final var type = ServiceRows.typeOf("Mapper", source, target);
+    return Mapper.withServiceNeeds(
       mapper,
       ServiceNeeds.unbound(
         () -> ServiceRows.needs(steps),
         held -> name,
         type,
         binding ->
-          ForwardMapper.withServiceNeeds(
+          Mapper.withServiceNeeds(
             resolveChainMapper(source, target, ServiceRows.bind(steps, binding.services()), note, name),
             binding.needs()
           )
@@ -1159,6 +1145,13 @@ public final class DeepMap {
       if (row instanceof Via<?, ?> via && via.edits()) throw new IllegalArgumentException(
         PairingMessages.viaEditsOutsideEdits(
           factory,
+          source.getSimpleName(),
+          target.getSimpleName(),
+          PropertyNames.property(via.sourceField())
+        )
+      );
+      if (!lenient && row instanceof Via<?, ?> via && via.oneWay() != null) throw new IllegalArgumentException(
+        PairingMessages.viaOneWayInTwoWay(
           source.getSimpleName(),
           target.getSimpleName(),
           PropertyNames.property(via.sourceField())
@@ -4071,11 +4064,11 @@ public final class DeepMap {
     final Type tgtType,
     final RowSides sides
   ) {
-    final var mapper = (ForwardMapper<Object, Object>) row.mapper();
+    final var mapper = (Mapper<Object, Object>) row.mapper();
     final Function<Object, Object> backward = value -> {
       throw new UnsupportedOperationException("each(...) converts forward only");
     };
-    final Function<Object, Object> forward = value -> value == null ? null : mapper.forward(value);
+    final Function<Object, Object> forward = value -> value == null ? null : mapper.map(value);
     final var lifted = (Iso<Object, Object>) liftNested(
       Iso.of(forward, backward),
       mapper.sourceClass(),

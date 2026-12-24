@@ -28,8 +28,8 @@ class SealedInterfaceRowTest {
       cases(SrSquare.class, SrSquareDto.class),
       to(SrShape::name, SrShapeDto::title)
     );
-    assertEquals(new SrCircleDto(null, "n"), mapper.forward(new SrCircle("n", "l")));
-    assertEquals(new SrSquareDto(null, "s"), mapper.forward(new SrSquare("s", "q")));
+    assertEquals(new SrCircleDto(null, "n"), mapper.map(new SrCircle("n", "l")));
+    assertEquals(new SrSquareDto(null, "s"), mapper.map(new SrSquare("s", "q")));
   }
 
   @Test
@@ -43,7 +43,7 @@ class SealedInterfaceRowTest {
     );
     assertEquals(
       new SrFrameDto(new SrSquareDto(null, "s"), new SrCircleDto(null, "c")),
-      mapper.forward(new SrFrame(new SrSquare("s", "q"), new SrCircle("c", "l")))
+      mapper.map(new SrFrame(new SrSquare("s", "q"), new SrCircle("c", "l")))
     );
   }
 
@@ -56,7 +56,7 @@ class SealedInterfaceRowTest {
       to(SrShape::name, SrShapeDto::title),
       to(SrShape::name, SrShapeDto::name)
     );
-    assertEquals(new SrOnlyDto(new SrCircleDto("c", "c")), mapper.forward(new SrOnly(new SrCircle("c", "l"))));
+    assertEquals(new SrOnlyDto(new SrCircleDto("c", "c")), mapper.map(new SrOnly(new SrCircle("c", "l"))));
   }
 
   @Test
@@ -69,8 +69,8 @@ class SealedInterfaceRowTest {
       to(SrSquare::label, SrSquareDto::title),
       to(SrShape::name, SrShapeDto::title)
     );
-    assertEquals(new SrSquareDto("s", "q"), mapper.forward(new SrSquare("s", "q")));
-    assertEquals(new SrCircleDto(null, "c"), mapper.forward(new SrCircle("c", "l")));
+    assertEquals(new SrSquareDto("s", "q"), mapper.map(new SrSquare("s", "q")));
+    assertEquals(new SrCircleDto(null, "c"), mapper.map(new SrCircle("c", "l")));
   }
 
   @Test

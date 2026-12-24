@@ -3109,7 +3109,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record SrcG(Object payload, Object label) {
             @Bridge
-            public static final ForwardMapper<SrcG, TgtG> MAPPER = Telescope.mapperForward(
+            public static final Mapper<SrcG, TgtG> MAPPER = Telescope.mapperForward(
               SrcG.class,
               TgtG.class,
               toOneWay(SrcG::payload, TgtG::payload, IdFn2.RENDER::forward),
@@ -3350,7 +3350,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Src(String label, int count, String size) {
             @Bridge
-            public static final ForwardMapper<Src, Tgt> MAPPER = Telescope.mapperForward(
+            public static final Mapper<Src, Tgt> MAPPER = Telescope.mapperForward(
               Src.class,
               Tgt.class,
               toOneWay(Src::label, Tgt::label, WideFn.INSTANCE::forward),
@@ -3517,7 +3517,7 @@ class BridgeProcessorTest {
           import java.time.Instant;
           public record Audit(String id, Instant createdAt) {
             @Bridge
-            public static final ForwardMapper<Audit, AuditEntity> MAPPER = Telescope.mapperForward(
+            public static final Mapper<Audit, AuditEntity> MAPPER = Telescope.mapperForward(
               Audit.class,
               AuditEntity.class,
               toOneWay(Audit::createdAt, AuditEntity::createdAt, AuditTimestampFn.INSTANCE::forward)
@@ -3583,7 +3583,7 @@ class BridgeProcessorTest {
           import java.time.Instant;
           public record UserEntity(String id, Instant expiresAt, Instant registeredAt) {
             @Bridge
-            public static final ForwardMapper<UserEntity, UserDto> MAPPER = Telescope.mapperForward(
+            public static final Mapper<UserEntity, UserDto> MAPPER = Telescope.mapperForward(
               UserEntity.class,
               UserDto.class,
               toOneWay(UserEntity::expiresAt, UserDto::expiresAt, DateHelpers::expiry),
@@ -3675,7 +3675,7 @@ class BridgeProcessorTest {
           import java.time.Instant;
           public record Order(String id, BigDecimal price, Instant createdAt) {
             @Bridge
-            public static final ForwardMapper<Order, OrderEntity> MAPPER = Telescope.mapperForward(
+            public static final Mapper<Order, OrderEntity> MAPPER = Telescope.mapperForward(
               Order.class,
               OrderEntity.class,
               to(Order::price, OrderEntity::price, CentsConverter.class),
@@ -3746,7 +3746,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String name) {
             @Bridge
-            public static final ForwardMapper<A, B> MAPPER = Telescope.mapperForward(
+            public static final Mapper<A, B> MAPPER = Telescope.mapperForward(
               A.class,
               B.class,
               toOneWay(A::name, B::name, Helpers::nonexistent)
@@ -3795,7 +3795,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String name) {
             @Bridge
-            public static final ForwardMapper<A, B> MAPPER = Telescope.mapperForward(
+            public static final Mapper<A, B> MAPPER = Telescope.mapperForward(
               A.class,
               B.class,
               toOneWay(A::name, B::name, Helpers::mutate)
@@ -4244,7 +4244,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Audit(String businessUnit) {
             @Bridge
-            public static final ForwardMapper<Audit, AuditEntity> MAPPER = Telescope.mapperForward(
+            public static final Mapper<Audit, AuditEntity> MAPPER = Telescope.mapperForward(
               Audit.class,
               AuditEntity.class,
               to(Audit::businessUnit, AuditEntity::cretnUserId),
@@ -4302,7 +4302,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String value) {
             @Bridge
-            public static final ForwardMapper<A, B> MAPPER = Telescope.mapperForward(
+            public static final Mapper<A, B> MAPPER = Telescope.mapperForward(
               A.class,
               B.class,
               to(A::value, B::asString),
@@ -4341,7 +4341,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record A(String name) {
             @Bridge
-            public static final ForwardMapper<A, B> MAPPER = Telescope.mapperForward(
+            public static final Mapper<A, B> MAPPER = Telescope.mapperForward(
               A.class,
               B.class,
               to(A::name, B::a),
@@ -4806,7 +4806,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record Order(String id, demo.Address address) {
             @Bridge
-            public static final ForwardMapper<Order, OrderDto> MAPPER = Telescope.mapperForward(
+            public static final Mapper<Order, OrderDto> MAPPER = Telescope.mapperForward(
               Order.class,
               OrderDto.class,
               toOneWay(Order::address, OrderDto::address, AddressBridge::forward)
@@ -5368,7 +5368,7 @@ class BridgeProcessorTest {
           import java.time.Instant;
           public record Audit(String id, Instant createdAt) {
             @Bridge
-            public static final ForwardMapper<Audit, AuditEntity> MAPPER = Telescope.mapperForward(
+            public static final Mapper<Audit, AuditEntity> MAPPER = Telescope.mapperForward(
               Audit.class,
               AuditEntity.class,
               toOneWay(Audit::createdAt, AuditEntity::createdAt, TimestampFn.INSTANCE::forward)
@@ -6196,7 +6196,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public record SrcWithRename(String orderNumber, String memo) {
             @Bridge
-            public static final ForwardMapper<SrcWithRename, DstWithRename> MAPPER = Telescope.mapperForward(
+            public static final Mapper<SrcWithRename, DstWithRename> MAPPER = Telescope.mapperForward(
               SrcWithRename.class,
               DstWithRename.class,
               to(SrcWithRename::orderNumber, DstWithRename::referenceCode)
@@ -6464,7 +6464,7 @@ class BridgeProcessorTest {
           import io.github.eschizoid.telescope.annotations.Bridge;
           public class IdentificationBridgeDef {
             @Bridge
-            public static final ForwardMapper<modela.DocDbDetails, modelb.DocBoDetails> MAPPER = Telescope.mapperForward(
+            public static final Mapper<modela.DocDbDetails, modelb.DocBoDetails> MAPPER = Telescope.mapperForward(
               modela.DocDbDetails.class,
               modelb.DocBoDetails.class,
               to(modela.DocDbDetails::getIcVerificationExt, modelb.DocBoDetails::getVendorExtendedResult)

@@ -4,7 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.edits;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -48,7 +48,7 @@ public class EditCollectionBenchmark {
   public int lines;
 
   private EcbOrder order;
-  private ForwardMapper<EcbOrder, EcbOrderOut> forward;
+  private Mapper<EcbOrder, EcbOrderOut> forward;
 
   @Setup
   public void setup() {
@@ -70,7 +70,7 @@ public class EditCollectionBenchmark {
 
   @Benchmark
   public EcbOrderOut forwardMapperControl() {
-    return forward.forward(order);
+    return forward.map(order);
   }
 
   @Benchmark

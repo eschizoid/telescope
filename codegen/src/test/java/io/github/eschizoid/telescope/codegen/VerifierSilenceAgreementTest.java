@@ -39,7 +39,7 @@ class VerifierSilenceAgreementTest {
     import static io.github.eschizoid.telescope.mapping.Mapping.*;
     import io.github.eschizoid.telescope.Telescope;
     import io.github.eschizoid.telescope.annotations.*;
-    import io.github.eschizoid.telescope.conversion.ForwardMapper;
+    import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.TwoWayMapper;
     import java.util.List;
     """;
@@ -495,7 +495,7 @@ class VerifierSilenceAgreementTest {
         record @@PartDto(String v) {}
         record @@Inner(String name, @@Part part) {
           @Bridge
-          static final ForwardMapper<@@Inner, @@InnerDto> MAPPER = Telescope.mapperForward(
+          static final Mapper<@@Inner, @@InnerDto> MAPPER = Telescope.mapperForward(
             @@Inner.class,
             @@InnerDto.class,
             drop(@@Inner::part)

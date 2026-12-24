@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.demo.spring;
 
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.demo.order.Customer;
 
 /**
@@ -16,12 +16,9 @@ import io.github.eschizoid.telescope.demo.order.Customer;
  */
 final class CustomerCards {
 
-  static final ForwardMapper<CustomerCard, Customer> CUSTOMER = Telescope.mapperForward(
-    CustomerCard.class,
-    Customer.class
-  );
+  static final Mapper<CustomerCard, Customer> CUSTOMER = Telescope.mapperForward(CustomerCard.class, Customer.class);
 
-  static final ForwardMapper<Customer, CustomerCard> CARD = Telescope.mapperForward(Customer.class, CustomerCard.class);
+  static final Mapper<Customer, CustomerCard> CARD = Telescope.mapperForward(Customer.class, CustomerCard.class);
 
   private CustomerCards() {}
 }

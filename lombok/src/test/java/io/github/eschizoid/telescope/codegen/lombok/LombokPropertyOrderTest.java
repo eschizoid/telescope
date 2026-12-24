@@ -60,7 +60,7 @@ class LombokPropertyOrderTest {
         OrderedLombokTarget.class,
         Mapping.toOneWay(OrderedLombokSource::firstLo, OrderedLombokTarget::getFirstLo, fn::forward),
         Mapping.toOneWay(OrderedLombokSource::secondLo, OrderedLombokTarget::getSecondLo, fn::forward)
-      ).forward((OrderedLombokSource) source);
+      ).map((OrderedLombokSource) source);
     }
   }
 }

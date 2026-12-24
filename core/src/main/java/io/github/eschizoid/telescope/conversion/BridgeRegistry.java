@@ -228,7 +228,7 @@ public final class BridgeRegistry {
   }
 
   /** As {@link #specialise(BridgeProvider, TwoWayMapper)}, for a forward mapper. */
-  public static ForwardMapper<?, ?> specialise(final BridgeProvider provider, final ForwardMapper<?, ?> built) {
+  public static Mapper<?, ?> specialise(final BridgeProvider provider, final Mapper<?, ?> built) {
     return registered(provider) ? provider.forwardMapper(built, BridgeGrant.INSTANCE) : built;
   }
 

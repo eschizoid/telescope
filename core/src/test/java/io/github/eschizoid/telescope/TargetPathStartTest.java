@@ -51,7 +51,7 @@ class TargetPathStartTest {
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(Telescope.of(SuperRowConcreteBase.class).field(SuperRowConcreteBase::getName).observe(seen::add), "x")
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowConcreteSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -70,7 +70,7 @@ class TargetPathStartTest {
             .observe(v -> {}),
           "x"
         )
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowAbstractSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -84,7 +84,7 @@ class TargetPathStartTest {
         SuperRowSource.class,
         SuperRowAbstractSub.class,
         constant(Telescope.of(SuperRowAbstractBase.class).observe(seen::add).field(SuperRowAbstractBase::getName), "x")
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowAbstractSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(1, seen.size());
@@ -152,7 +152,7 @@ class TargetPathStartTest {
           Telescope.of(SuperRowConcreteBase.class).as(SuperRowConcreteBase.class).field(SuperRowConcreteBase::getName),
           "x"
         )
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowConcreteSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -168,7 +168,7 @@ class TargetPathStartTest {
           Telescope.of(SuperRowAbstractBase.class).as(SuperRowAbstractBase.class).field(SuperRowAbstractBase::getName),
           "x"
         )
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowAbstractSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -237,7 +237,7 @@ class TargetPathStartTest {
             .after(v -> v),
           "x"
         )
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowConcreteSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -253,7 +253,7 @@ class TargetPathStartTest {
           Telescope.of(SuperRowHolderBase.class).field(SuperRowHolderBase::getChild).fieldByName("n", Integer.class),
           9
         )
-      ).forward(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a"), "lbl"));
+      ).map(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a"), "lbl"));
       assertSame(SuperRowHolderSub.class, result.getClass());
       assertEquals(new SuperRowSource(9), result.getChild());
       assertEquals(7, result.getN());
@@ -266,7 +266,7 @@ class TargetPathStartTest {
         SuperRowSource.class,
         SuperRowAbstractSub.class,
         constant(Telescope.ofBean(SuperRowAbstractBase.class).fieldByName("name", String.class), "x")
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowAbstractSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -292,7 +292,7 @@ class TargetPathStartTest {
           "constant",
           "SuperRowConcreteBase"
         ),
-        failedWrite(() -> mapper.forward(SOURCE))
+        failedWrite(() -> mapper.map(SOURCE))
       );
     }
 
@@ -314,7 +314,7 @@ class TargetPathStartTest {
           ),
           "x"
         )
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowConcreteSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -347,7 +347,7 @@ class TargetPathStartTest {
           "constant",
           "SuperRowConcreteBase"
         ),
-        failedWrite(() -> mapper.forward(SOURCE))
+        failedWrite(() -> mapper.map(SOURCE))
       );
     }
 
@@ -392,7 +392,7 @@ class TargetPathStartTest {
           ),
           "x"
         )
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowConcreteSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -413,7 +413,7 @@ class TargetPathStartTest {
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         constant(Telescope.of(SuperRowConcreteBase.class), (SuperRowConcreteBase) value)
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(value, result);
     }
 
@@ -452,13 +452,13 @@ class TargetPathStartTest {
           "compute",
           "SuperRowConcreteBase"
         ),
-        failedWrite(() -> mapper.forward(SOURCE))
+        failedWrite(() -> mapper.map(SOURCE))
       );
       final var good = Telescope.mapperForward(
         SuperRowSource.class,
         SuperRowConcreteSub.class,
         compute(Telescope.of(SuperRowConcreteBase.class), SuperRowConcreteSub::new)
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowConcreteSub.class, good.getClass());
     }
 
@@ -490,7 +490,7 @@ class TargetPathStartTest {
           SuperRowSource.class,
           SuperRowConcreteSub.class,
           constant(Telescope.of(SuperRowConcreteBase.class), (SuperRowConcreteBase) null)
-        ).forward(SOURCE)
+        ).map(SOURCE)
       );
     }
 
@@ -502,7 +502,7 @@ class TargetPathStartTest {
           SuperRowSource.class,
           SuperRowConcreteSub.class,
           compute(Telescope.of(SuperRowConcreteBase.class), () -> null)
-        ).forward(SOURCE)
+        ).map(SOURCE)
       );
     }
 
@@ -520,7 +520,7 @@ class TargetPathStartTest {
             ),
             "x"
           )
-        ).forward(SOURCE)
+        ).map(SOURCE)
       );
     }
   }
@@ -553,7 +553,7 @@ class TargetPathStartTest {
           "constant",
           "SuperRowConcreteBase"
         ),
-        failedWrite(() -> mapper.forward(SOURCE))
+        failedWrite(() -> mapper.map(SOURCE))
       );
     }
 
@@ -570,7 +570,7 @@ class TargetPathStartTest {
           }),
           "x"
         )
-      ).forward(SOURCE);
+      ).map(SOURCE);
       assertSame(SuperRowConcreteSub.class, result.getClass());
       assertEquals("x", result.getName());
       assertEquals(7, result.getN());
@@ -596,7 +596,7 @@ class TargetPathStartTest {
           "constant",
           "SuperRowConcreteBase"
         ),
-        failedWrite(() -> mapper.forward(SOURCE))
+        failedWrite(() -> mapper.map(SOURCE))
       );
     }
   }
@@ -663,7 +663,7 @@ class TargetPathStartTest {
           "constant",
           anonymous.getClass().getName()
         ),
-        failedWrite(() -> mapper.forward(SOURCE))
+        failedWrite(() -> mapper.map(SOURCE))
       );
     }
 
@@ -685,7 +685,7 @@ class TargetPathStartTest {
           "constant",
           "SourceRootBodied"
         ),
-        failedWrite(() -> mapper.forward(SOURCE))
+        failedWrite(() -> mapper.map(SOURCE))
       );
     }
   }

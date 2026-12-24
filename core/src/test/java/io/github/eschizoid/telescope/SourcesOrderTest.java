@@ -50,7 +50,7 @@ class SourcesOrderTest {
   @DisplayName("a merge given no source a row reads lists the bag in the order its sources were given")
   void mergeMissingSourceListsTheBagInOrder() {
     final var mapper = Telescope.merge(Target.class, from(Missing::v, Target::v));
-    final var failure = assertThrows(IllegalStateException.class, () -> mapper.forward(Sources.of(GIVEN.toArray())));
+    final var failure = assertThrows(IllegalStateException.class, () -> mapper.map(Sources.of(GIVEN.toArray())));
     assertEquals(
       "Telescope.merge: forward called without a source for class " +
         Missing.class.getName() +

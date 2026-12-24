@@ -106,3 +106,7 @@ chain of plain words. Changing an object the caller already holds had no such wo
 - **`when(...)`** on a word. A condition is a method that gives null where it does not hold, as in `map`.
 - **`protect` on the sent side.** One word for both sides read as two meanings; everything sent is read, or taken out of
   what is sent.
+
+## Note, 2026-12-24
+
+`Updater.services()` is now `Updater.needs()`, as on `Mapper`, the one-way mapper ADR-0028's note of that date names.

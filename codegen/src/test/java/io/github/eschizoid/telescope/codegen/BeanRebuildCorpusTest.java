@@ -450,7 +450,7 @@ class BeanRebuildCorpusTest {
 
     final var bridge = definedAdditions(processed, plain).get(PACKAGE + "." + prefix + "SrcBridge");
     final var generated = String.valueOf(bridge.getMethod("forward", src).invoke(null, source));
-    final var reflective = String.valueOf(Telescope.mapperForward(src, tgt).forward(source));
+    final var reflective = String.valueOf(Telescope.mapperForward(src, tgt).map(source));
 
     assertTrue("7,K".equals(generated), () -> "generated " + generated);
     assertTrue("7,K".equals(reflective), () -> "reflective " + reflective);

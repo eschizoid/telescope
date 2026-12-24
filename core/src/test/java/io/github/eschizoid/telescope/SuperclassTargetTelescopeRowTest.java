@@ -43,7 +43,7 @@ class SuperclassTargetTelescopeRowTest {
       SuperRowLabelSource.class,
       SuperRowAbstractSub.class,
       to(SuperRowLabelSource::label, Telescope.of(SuperRowAbstractBase.class).field(SuperRowAbstractBase::getName))
-    ).forward(SOURCE);
+    ).map(SOURCE);
     assertSame(SuperRowAbstractSub.class, result.getClass());
     assertEquals("lbl", result.getName());
     assertEquals(7, result.getN());
@@ -75,7 +75,7 @@ class SuperclassTargetTelescopeRowTest {
         SuperRowHolderSource::n,
         Telescope.of(SuperRowHolderBase.class).field(SuperRowHolderBase::getChild).field(SuperRowSource::n)
       )
-    ).forward(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a"), "lbl"));
+    ).map(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a"), "lbl"));
     assertSame(SuperRowHolderSub.class, result.getClass());
     assertEquals(new SuperRowSource(7), result.getChild());
     assertEquals(7, result.getN());
@@ -88,7 +88,7 @@ class SuperclassTargetTelescopeRowTest {
       SuperRowHolderSource.class,
       SuperRowHolderSub.class,
       to(SuperRowHolderSource::label, Telescope.of(SuperRowHolderBase.class).each(SuperRowHolderBase::getTags))
-    ).forward(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
+    ).map(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
     assertSame(SuperRowHolderSub.class, result.getClass());
     assertEquals(List.of("lbl", "lbl"), result.getTags());
     assertEquals(7, result.getN());
@@ -122,7 +122,7 @@ class SuperclassTargetTelescopeRowTest {
         Telescope.of(SuperRowHolderSource.class).each(SuperRowHolderSource::tags),
         Telescope.of(SuperRowHolderBase.class).each(SuperRowHolderBase::getTags)
       )
-    ).forward(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
+    ).map(new SuperRowHolderSource(7, new SuperRowSource(1), List.of("a", "b"), "lbl"));
     assertSame(SuperRowHolderSub.class, result.getClass());
     assertEquals(List.of("a", "b"), result.getTags());
     assertEquals(7, result.getN());

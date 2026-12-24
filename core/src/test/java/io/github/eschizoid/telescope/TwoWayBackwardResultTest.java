@@ -79,7 +79,7 @@ class TwoWayBackwardResultTest {
       Texted.class,
       to(Counted::count, Texted::text, Counts::text, Counts::backLong)
     );
-    assertEquals(new Texted("3"), mapper.forward(new Counted(3)));
+    assertEquals(new Texted("3"), mapper.map(new Counted(3)));
   }
 
   @Test

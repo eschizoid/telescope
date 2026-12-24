@@ -38,7 +38,7 @@ public interface FromMapProvider {
    *
    * @throws UnsupportedOperationException when the provider does not override it
    */
-  default ForwardMapper<Map<String, Object>, ?> binder() {
+  default Mapper<Map<String, Object>, ?> binder() {
     throw new UnsupportedOperationException(
       "a FromMapProvider that does not override binder() cannot build " +
         targetType().getName() +

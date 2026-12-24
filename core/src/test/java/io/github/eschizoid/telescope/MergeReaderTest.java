@@ -59,6 +59,6 @@ class MergeReaderTest {
       from(Customer::id, Profile::id),
       from(Customer::name, Profile::name)
     );
-    assertEquals(new Profile("c", "Ada"), merge.forward(Sources.of(new Customer("c", "Ada"))));
+    assertEquals(new Profile("c", "Ada"), merge.map(Sources.of(new Customer("c", "Ada"))));
   }
 }

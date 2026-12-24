@@ -241,9 +241,9 @@ own initializer calls `Telescope.mapper`, `mapperForward`, `edits` or `merge` is
 method, `static final TwoWayMapper<Order, OrderDto> DTO = make();`, has the helper as the factory's caller, and is
 neither warned on nor refused. The field is found by its type and its pair, so a static initialiser's other call for a
 pair one of the class's mapper fields declares, such as
-`static final Function<Order, OrderDto> VIEW = mapperForward(Order.class, OrderDto.class)::forward;` beside that field,
-is taken as the field's. The processor also records, under `META-INF/telescope/bridge-fields/`, the fields it generated
-a bridge for, which is how a missing provider is told from a processor that never ran.
+`static final Function<Order, OrderDto> VIEW = mapperForward(Order.class, OrderDto.class)::map;` beside that field, is
+taken as the field's. The processor also records, under `META-INF/telescope/bridge-fields/`, the fields it generated a
+bridge for, which is how a missing provider is told from a processor that never ran.
 
 Inside a native image the fields are not read; the record is, and `telescope-core` includes it in the image. So there a
 field is warned on, and refused when generated code is required, only when the record names its pair and no provider is

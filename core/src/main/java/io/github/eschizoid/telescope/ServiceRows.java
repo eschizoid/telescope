@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.ForwardMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -57,7 +57,7 @@ final class ServiceRows {
       if (row instanceof Conditional<?, ?> c && c.predicate() instanceof Served s) own.add(need(s));
       final var served = row instanceof Conditional<?, ?> c ? servedOf(c.inner()) : servedOf(row);
       if (served != null) own.add(need(served));
-      if (row instanceof Via<?, ?> via) nested.add(via.edits() ? via.editMapper() : via.nested());
+      if (row instanceof Via<?, ?> via) nested.add(via.named());
       if (row instanceof Each<?, ?> each) nested.add(each.mapper());
     }
     return ServiceNeeds.joined(own, nested);
@@ -101,10 +101,7 @@ final class ServiceRows {
       if (
         row instanceof Each<?, ?> each && !ServiceNeeds.joined(List.of(), List.of(each.mapper())).isEmpty()
       ) return true;
-      if (
-        row instanceof Via<?, ?> via &&
-        !ServiceNeeds.joined(List.of(), List.of(via.edits() ? via.editMapper() : via.nested())).isEmpty()
-      ) return true;
+      if (row instanceof Via<?, ?> via && !ServiceNeeds.joined(List.of(), List.of(via.named())).isEmpty()) return true;
     }
     return false;
   }
@@ -150,11 +147,16 @@ final class ServiceRows {
         via.tgt(),
         (EditMapper<?, ?>) ServiceNeeds.bindFrom(via.editMapper(), ServiceNeeds.of(via.editMapper()), services)
       );
+      case Via via when via.oneWay() != null -> Mapping.via(
+        via.src(),
+        via.tgt(),
+        (Mapper<?, ?>) ServiceNeeds.bindFrom(via.oneWay(), ServiceNeeds.of(via.oneWay()), services)
+      );
       case Each each -> new Each(
         each.source(),
         each.sourceProperty(),
         each.tgt(),
-        (ForwardMapper<?, ?>) ServiceNeeds.bindFrom(each.mapper(), ServiceNeeds.of(each.mapper()), services),
+        (Mapper<?, ?>) ServiceNeeds.bindFrom(each.mapper(), ServiceNeeds.of(each.mapper()), services),
         each.orElse()
       );
       case Via via -> new Via(
@@ -180,9 +182,7 @@ final class ServiceRows {
     for (final var field : owner.getDeclaredFields()) {
       if (!Modifier.isStatic(field.getModifiers())) continue;
       final var kind = field.getType();
-      if (
-        kind != TwoWayMapper.class && kind != ForwardMapper.class && kind != MapChain.class && kind != EditMapper.class
-      ) {
+      if (kind != TwoWayMapper.class && kind != Mapper.class && kind != MapChain.class && kind != EditMapper.class) {
         continue;
       }
       try {

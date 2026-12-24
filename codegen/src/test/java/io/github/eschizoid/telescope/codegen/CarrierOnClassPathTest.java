@@ -148,7 +148,7 @@ class CarrierOnClassPathTest {
           "package cm612.b;\n" +
             "public final class SrcToBean {\n" +
             "  @io.github.eschizoid.telescope.annotations.Bridge\n" +
-            "  public static final io.github.eschizoid.telescope.conversion.ForwardMapper<cm612.a.Src, cm612.a.Bean>" +
+            "  public static final io.github.eschizoid.telescope.conversion.Mapper<cm612.a.Src, cm612.a.Bean>" +
             " MAPPER = io.github.eschizoid.telescope.Telescope.mapperForward(cm612.a.Src.class, cm612.a.Bean.class," +
             " io.github.eschizoid.telescope.mapping.Mapping.<cm612.a.Src, cm612.a.Bean, Integer, Object>toOneWay(" +
             "cm612.a.Src::x, cm612.a.Bean::getX, Conv::text));\n" +
@@ -279,11 +279,11 @@ class CarrierOnClassPathTest {
     ) {
       final var src = load(loader, "cm612.a.Src");
       final var bean = load(loader, "cm612.a.Bean");
-      final var built = Telescope.mapperForward(src, bean).forward(src.getConstructors()[0].newInstance(7, "n"));
+      final var built = Telescope.mapperForward(src, bean).map(src.getConstructors()[0].newInstance(7, "n"));
       assertEquals(7, bean.getMethod("getX").invoke(built), "the runtime converts through the carrier's bridge");
       final var holder = load(loader, "cm612.a.Holder");
       final var holderDto = load(loader, "cm612.a.HolderDto");
-      final var nested = Telescope.mapperForward(holder, holderDto).forward(
+      final var nested = Telescope.mapperForward(holder, holderDto).map(
         holder.getConstructors()[0].newInstance(src.getConstructors()[0].newInstance(8, "m"))
       );
       final var inner = holderDto.getMethod("inner").invoke(nested);

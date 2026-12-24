@@ -77,10 +77,10 @@ class RowMistakeErrorsTest {
     """;
 
   private static final String FORWARD =
-    "ForwardMapper<Order, OrderDto> M = Telescope.mapperForward(Order.class, OrderDto.class,";
+    "Mapper<Order, OrderDto> M = Telescope.mapperForward(Order.class, OrderDto.class,";
 
   private static final String SHELF =
-    "ForwardMapper<Shelf, ShelfDto> M = Telescope.mapperForward(Shelf.class, ShelfDto.class,";
+    "Mapper<Shelf, ShelfDto> M = Telescope.mapperForward(Shelf.class, ShelfDto.class,";
 
   private static final String MAPPER =
     "TwoWayMapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,";
@@ -190,7 +190,7 @@ class RowMistakeErrorsTest {
         import m.Base;
         public final class Mappers {
           @Bridge
-          static final ForwardMapper<Team, TeamDto> M = Telescope.mapperForward(Team.class, TeamDto.class,
+          static final Mapper<Team, TeamDto> M = Telescope.mapperForward(Team.class, TeamDto.class,
             to(path(Team::lead, Base::getName), TeamDto::leadName));
         }
         """
@@ -397,7 +397,7 @@ class RowMistakeErrorsTest {
         import q.*;
         final class ShadowMappers {
           @Bridge
-          static final ForwardMapper<Order, OrderDto> M = Telescope.mapperForward(Order.class, OrderDto.class,
+          static final Mapper<Order, OrderDto> M = Telescope.mapperForward(Order.class, OrderDto.class,
             to(path(Order::customer, Customer::address, Address::city), OrderDto::city));
         }
         """
@@ -428,7 +428,7 @@ class RowMistakeErrorsTest {
         import m2.ClientDto;
         public final class Mappers implements m2.Shapes {
           @Bridge
-          static final ForwardMapper<Client, ClientDto> M = Telescope.mapperForward(Client.class, ClientDto.class,
+          static final Mapper<Client, ClientDto> M = Telescope.mapperForward(Client.class, ClientDto.class,
             to(path(Client::address, Address::city), ClientDto::city));
         }
         """
