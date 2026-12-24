@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.consumer;
 
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
+import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.DefaultValue;
@@ -18,7 +18,8 @@ import org.jboss.resteasy.reactive.RestResponse;
 
 /**
  * The README's Quarkus REST layer, 404 for an order that does not exist. Quarkus closes the session
- * with the transaction, so the resource holds it, and each response is mapped inside it.
+ * with the transaction, so the resource holds it, and maps each entity the service answers inside
+ * it, through the bean of {@code OrderMappers.DTO}.
  */
 @Path("/orders")
 @Transactional
@@ -26,33 +27,30 @@ import org.jboss.resteasy.reactive.RestResponse;
 public class OrderResource {
 
   private final OrderService service;
+  private final ForwardMapper<Order, OrderDto> dto;
 
   @GET
   @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order get(@PathParam("number") final String number) {
-    return service.get(number).orElseThrow(NotFoundException::new);
+  public OrderDto get(@PathParam("number") final String number) {
+    return dto.forward(service.get(number).orElseThrow(NotFoundException::new));
   }
 
   @GET
-  @TelescopeResponse(to = OrderDto.class)
-  public List<Order> list(@QueryParam("page") @DefaultValue("0") final int page) {
-    return service.list(page);
+  public List<OrderDto> list(@QueryParam("page") @DefaultValue("0") final int page) {
+    return service.list(page).stream().map(dto::forward).toList();
   }
 
   @POST
-  @TelescopeResponse(to = OrderDto.class)
-  public RestResponse<Order> create(@Valid final PlaceOrder order) {
+  public RestResponse<OrderDto> create(@Valid final PlaceOrder order) {
     final var placed = service.create(order);
-    return RestResponse.ResponseBuilder.<Order>created(URI.create("/orders/" + placed.getNumber()))
-      .entity(placed)
+    return RestResponse.ResponseBuilder.<OrderDto>created(URI.create("/orders/" + placed.getNumber()))
+      .entity(dto.forward(placed))
       .build();
   }
 
   @PATCH
   @Path("/{number}")
-  @TelescopeResponse(to = OrderDto.class)
-  public Order change(@PathParam("number") final String number, @Valid final OrderChanges changes) {
-    return service.change(number, changes).orElseThrow(NotFoundException::new);
+  public OrderDto change(@PathParam("number") final String number, @Valid final OrderChanges changes) {
+    return dto.forward(service.change(number, changes).orElseThrow(NotFoundException::new));
   }
 }

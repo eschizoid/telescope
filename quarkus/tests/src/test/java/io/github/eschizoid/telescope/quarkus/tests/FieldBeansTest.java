@@ -7,8 +7,6 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.ForwardMapper;
 import io.github.eschizoid.telescope.quarkus.TelescopeMapperRegistry;
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeRequestBody;
-import io.github.eschizoid.telescope.quarkus.rest.TelescopeResponse;
 import io.github.eschizoid.telescope.quarkus.tests.services.Catalog;
 import io.github.eschizoid.telescope.quarkus.tests.services.Line;
 import io.github.eschizoid.telescope.quarkus.tests.services.LineChanges;
@@ -26,12 +24,9 @@ import jakarta.enterprise.inject.spi.BeanManager;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
-import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
-import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
-import jakarta.ws.rs.core.MediaType;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.concurrent.atomic.AtomicReference;
@@ -43,16 +38,16 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 /**
  * The extension registers a bean of each {@code @Bridge} field, of the field's own type and named
  * after it. A field whose rows call a service is bound to the application's bean of each service; a
- * resource injects it by its type or by the field's name, and a mapped body converts through the
- * bean of the field declaring its pair. Any other field's bean is the field's own value, built only
- * when something uses it, and a {@code Mapper} field's bean joins the registry.
+ * resource injects it by its type or by the field's name and converts through it. Any other field's
+ * bean is the field's own value, built only when something uses it, and a {@code Mapper} field's
+ * bean joins the registry.
  */
 class FieldBeansTest {
 
   @RegisterExtension
   static final QuarkusExtensionTest APP = new QuarkusExtensionTest().withApplicationRoot(jar ->
     jar
-      .addClasses(Lines.class, Intake.class, Catalogs.class)
+      .addClasses(Lines.class, Catalogs.class)
       .addPackage(ShopMappers.class.getPackage())
       .addPackage(TagMappers.class.getPackage())
       .addAsServiceProvider(
@@ -75,26 +70,17 @@ class FieldBeansTest {
   public static class Lines {
 
     private final EditMapper<LineChanges, Line> lines;
+    private final ForwardMapper<Line, LineView> view;
 
-    Lines(final EditMapper<LineChanges, Line> lines) {
+    Lines(final EditMapper<LineChanges, Line> lines, final ForwardMapper<Line, LineView> view) {
       this.lines = lines;
+      this.view = view;
     }
 
     @GET
     @Path("/{sku}")
-    @TelescopeResponse(to = LineView.class)
-    public Line line(@PathParam("sku") final String sku) {
-      return lines.forward(new LineChanges(sku));
-    }
-  }
-
-  @Path("/intake")
-  public static class Intake {
-
-    @POST
-    @Consumes(MediaType.APPLICATION_JSON)
-    public int add(@TelescopeRequestBody(from = LineChanges.class) final Line line) {
-      return line.getPrice();
+    public LineView line(@PathParam("sku") final String sku) {
+      return view.forward(lines.forward(new LineChanges(sku)));
     }
   }
 
@@ -116,25 +102,11 @@ class FieldBeansTest {
   BeanManager beans;
 
   @Test
-  @DisplayName("a resource injects the field's bound bean, and the mapped response converts through the field's bean")
+  @DisplayName("a resource injects the bound beans of two fields and converts through both")
   void boundBeansServe() {
     final var body = given().get("/lines/abc").then().statusCode(200).extract().asString();
     assertThat(body).isEqualTo("{\"sku\":\"abc\",\"price\":30,\"label\":\"L-abc\"}");
     assertThat(named.forward(new LineChanges("ab")).getPrice()).isEqualTo(20);
-  }
-
-  @Test
-  @DisplayName("a request body whose pair an edit mapper field with services declares converts through its bean")
-  void requestBodyThroughTheEditMapperField() {
-    final var body = given()
-      .contentType("application/json")
-      .body("{\"sku\":\"abcd\"}")
-      .post("/intake")
-      .then()
-      .statusCode(200)
-      .extract()
-      .asString();
-    assertThat(body).isEqualTo("40");
   }
 
   @Test

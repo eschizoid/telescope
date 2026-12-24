@@ -273,11 +273,13 @@ service beans from removal; the native demo, which has no container, binds its e
    - **Quarkus**: `@RegisterForReflection(targets = { User.class, UserView.class })` on any class in the app (or
      `classNames` for types you can't reference). Quarkus emits the config during the native build. The
      `telescope-quarkus` extension registers telescope's own needs itself: its service providers, the method references
-     of `@Bridge` field rows, and the types its mapped REST bodies are read and written as. Any other class whose method
-     references telescope reads goes in a `serialization-config.json` of the application's own, under
+     of `@Bridge` field rows, and the generated bridge holders of the application's classes. Any other class whose
+     method references telescope reads goes in a `serialization-config.json` of the application's own, under
      `lambdaCapturingTypes` beside a `types` array: Quarkus 4 refuses
      `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which
-     a reference in a static initializer does not have.
+     a reference in a static initializer does not have. Quarkus walks the nested records of a registered type through
+     its Jandex index, so DTOs in a module that carries no index need it indexed, for example with
+     `quarkus.index-dependency`.
    - **Spring Boot (AOT)**: `@RegisterReflectionForBinding(User.class)` on a `@Configuration` class, or a
      `RuntimeHintsRegistrar` that loops your model package and calls `hints.reflection().registerType(...)` per type.
      Spring's AOT engine writes the config during `bootBuildImage`.

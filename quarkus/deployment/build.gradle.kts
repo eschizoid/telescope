@@ -30,12 +30,11 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 // Every warning fails the build steps' compilation, a deprecated Quarkus API among them, so none is
-// used. Two sources of warnings lie outside this module's code: the MicroProfile OpenAPI class files
-// carry an annotation whose class is not on the class path (`classfile`), and the extension
-// processor warns that a Gradle build gives it no Maven coordinates to document configuration
-// under, which `generateDoc=false` skips; the module declares no configuration to document.
+// used. The extension processor warns that a Gradle build gives it no Maven coordinates to document
+// configuration under, which `generateDoc=false` skips; the module declares no configuration to
+// document.
 tasks.compileJava {
-    options.compilerArgs.addAll(listOf("-Xlint:-classfile", "-AgenerateDoc=false", "-Werror"))
+    options.compilerArgs.addAll(listOf("-AgenerateDoc=false", "-Werror"))
 }
 
 tasks.withType<Javadoc>().configureEach {
@@ -66,10 +65,6 @@ dependencies {
     api(platform("io.quarkus.platform:quarkus-bom:$quarkusVersion"))
     api("io.quarkus:quarkus-arc-deployment")
     implementation("io.quarkus:quarkus-rest-spi-deployment")
-    // The build item that adds an OASFilter to the SmallRye OpenAPI document. Only the SmallRye
-    // OpenAPI extension consumes it, so an application without that extension never runs the step
-    // that produces it.
-    implementation("io.quarkus:quarkus-smallrye-openapi-spi")
     annotationProcessor(platform("io.quarkus.platform:quarkus-bom:$quarkusVersion"))
     annotationProcessor("io.quarkus:quarkus-extension-processor")
 }
@@ -84,7 +79,7 @@ publishing {
             pom {
                 name.set("telescope-quarkus-deployment")
                 description.set(
-                    "The build steps of the telescope Quarkus extension: mapped request and response bodies on Quarkus REST."
+                    "The build steps of the telescope Quarkus extension: mapper field beans, refusal answers and native-image registrations."
                 )
                 url.set("https://github.com/eschizoid/telescope")
                 inceptionYear.set("2026")

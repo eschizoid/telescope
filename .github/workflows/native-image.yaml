@@ -79,9 +79,8 @@ jobs:
           retention-days: 14
 
   # The Quarkus order service built as a native executable, with every OrderApiTest call made on it.
-  # Its mapped bodies are written and read as types no resource signature names, and each finds its
-  # generated bridge through ServiceLoader at startup and logs it, so the calls pass, and the log
-  # names the bridge, only when the telescope extension's build steps registered them.
+  # Each resource maps through the bean of a @Bridge field, built from the field's generated provider,
+  # which the image finds through ServiceLoader only when the telescope extension registered it.
   quarkus-native-verify:
     runs-on: ubuntu-latest
 

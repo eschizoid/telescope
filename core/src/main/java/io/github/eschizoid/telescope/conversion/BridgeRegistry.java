@@ -252,23 +252,18 @@ public final class BridgeRegistry {
    * these fields and is passed over. Reading them initialises no declaring class.
    */
   public static List<BridgeProvider> fields(final ClassLoader loader) {
-    return fields(providers(loader));
-  }
-
-  /** As {@link #fields(ClassLoader)}, among {@code providers}, already read. */
-  public static List<BridgeProvider> fields(final List<BridgeProvider> providers) {
     final var found = new ArrayList<BridgeProvider>();
-    for (final var provider : providers)
+    for (final var provider : providers(loader))
       if (provider.fieldName() != null && provider.fieldType() != null) found.add(provider);
     return List.copyOf(found);
   }
 
   /**
-   * Every provider {@code loader} lists, read once, for a caller that looks up many pairs. A
-   * registration that cannot be loaded is reported and passed over. A null loader, which a
-   * bootstrap class reports, reads through the loader of this class.
+   * Every provider {@code loader} lists. A registration that cannot be loaded is reported and
+   * passed over. A null loader, which a bootstrap class reports, reads through the loader of this
+   * class.
    */
-  public static List<BridgeProvider> providers(final ClassLoader loader) {
+  private static List<BridgeProvider> providers(final ClassLoader loader) {
     final var found = new ArrayList<BridgeProvider>();
     final var providers = ServiceLoader.load(
       BridgeProvider.class,
@@ -360,21 +355,8 @@ public final class BridgeRegistry {
     final Class<?> target,
     final ClassLoader loader
   ) {
-    return provider(source, target, providers(loader));
-  }
-
-  /**
-   * As {@link #provider(Class, Class, ClassLoader)}, among {@code providers}, already read.
-   *
-   * @throws IllegalStateException if more than one provider claims the pair
-   */
-  public static Optional<BridgeProvider> provider(
-    final Class<?> source,
-    final Class<?> target,
-    final List<BridgeProvider> providers
-  ) {
     BridgeProvider match = null;
-    for (final var provider : providers) {
+    for (final var provider : providers(loader)) {
       // A chain's bridge is its chain's alone, never the bridge of its pair.
       if (provider.chain()) continue;
       if (provider.sourceType() != source || provider.targetType() != target) continue;

@@ -653,15 +653,15 @@ On Maven, the processor goes in the compiler plugin's `annotationProcessorPaths`
 [starter's guide](spring-boot-starter/README.md#install) has that setup. Everything is on Maven Central under
 `io.github.eschizoid`, and you add a module for each layer you want telescope to reach.
 
-| Artifact                        | Add it for                                                                                                                                    | Guide                                  |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| `telescope-core`                | mappers, typed paths and the annotations; the one dependency you always add                                                                   | [docs/](docs/type-conversion.md)       |
-| `telescope-codegen`             | the annotation processor behind `@Bridge`, `@FromJson`, `@FromMap` and the mapper verifier                                                    | [docs/codegen.md](docs/codegen.md)     |
-| `telescope-spring-boot-starter` | every mapper field a bean, a mapper registry, and the answers to telescope's refusals on Spring MVC                                           | [guide](spring-boot-starter/README.md) |
-| `telescope-quarkus`             | mapped responses and request bodies on Quarkus 4 REST, a mapper registry, every mapper field a bean; it brings `telescope-quarkus-deployment` | [guide](quarkus/README.md)             |
-| `telescope-jackson`             | JSON read straight into a type, and mappers as Jackson 3 converters                                                                           | [guide](jackson/README.md)             |
-| `telescope-jpa`                 | lazy collections, proxies and merge by `@Id` on JPA entities; both starters bring it                                                          | [guide](jpa/README.md)                 |
-| `telescope-lombok`              | typed navigators for Lombok `@Data`, `@Value` and `@Builder` classes                                                                          | [guide](lombok/README.md)              |
+| Artifact                        | Add it for                                                                                                                                        | Guide                                  |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `telescope-core`                | mappers, typed paths and the annotations; the one dependency you always add                                                                       | [docs/](docs/type-conversion.md)       |
+| `telescope-codegen`             | the annotation processor behind `@Bridge`, `@FromJson`, `@FromMap` and the mapper verifier                                                        | [docs/codegen.md](docs/codegen.md)     |
+| `telescope-spring-boot-starter` | every mapper field a bean, a mapper registry, and the answers to telescope's refusals on Spring MVC                                               | [guide](spring-boot-starter/README.md) |
+| `telescope-quarkus`             | every mapper field a bean, a mapper registry, and the answers to telescope's refusals on Quarkus 4 REST; it brings `telescope-quarkus-deployment` | [guide](quarkus/README.md)             |
+| `telescope-jackson`             | JSON read straight into a type, and mappers as Jackson 3 converters                                                                               | [guide](jackson/README.md)             |
+| `telescope-jpa`                 | lazy collections, proxies and merge by `@Id` on JPA entities; both starters bring it                                                              | [guide](jpa/README.md)                 |
+| `telescope-lombok`              | typed navigators for Lombok `@Data`, `@Value` and `@Builder` classes                                                                              | [guide](lombok/README.md)              |
 
 Everything runs in a GraalVM native image, and generated mappers and binders need no reflection configuration there;
 [docs/native-image.md](docs/native-image.md) has the details.
@@ -690,23 +690,23 @@ pass with `Telescope.all(over(...))`, and paths also go through `Optional`, `Map
 
 ## Documentation
 
-| Layer                     | Guide                                                                  | Covers                                                                        |
-| ------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| REST endpoint and service | [spring-boot-starter/README.md](spring-boot-starter/README.md)         | the mapper beans, the registry, the answers to refusals                       |
-|                           | [quarkus/README.md](quarkus/README.md)                                 | mapped responses and request bodies, SmallRye OpenAPI, the registry and beans |
-|                           | [jackson/README.md](jackson/README.md)                                 | JSON straight into a type, `@FromJson`, mappers as Jackson converters         |
-| Inside the service        | [docs/type-conversion.md](docs/type-conversion.md)                     | mappers, rows and structural conversion                                       |
-|                           | [docs/codegen.md](docs/codegen.md)                                     | `@Bridge`, `@FromMap`, navigators, Lombok and JPMS                            |
-|                           | [docs/introspection.md](docs/introspection.md)                         | `explain()`, `trace()` and logging                                            |
-|                           | [docs/navigation.md](docs/navigation.md)                               | every path operation, containers, sealed cases, filters and multi-edit        |
-|                           | [docs/effects.md](docs/effects.md)                                     | updates inside async, validated, either and optional results                  |
-| Service and entity        | [docs/pojos.md](docs/pojos.md)                                         | beans, write strategies, `into`, adders and back-references                   |
-|                           | [jpa/README.md](jpa/README.md)                                         | lazy collections, proxies and merge by `@Id` on JPA entities                  |
-| Coming from MapStruct     | [docs/mapstruct-comparison.md](docs/mapstruct-comparison.md)           | the two tools side by side                                                    |
-|                           | [docs/mapstruct-migration.md](docs/mapstruct-migration.md)             | moving one mapper at a time, and running both together                        |
-|                           | [docs/mapstruct-parity.md](docs/mapstruct-parity.md)                   | every MapStruct feature and its telescope equivalent                          |
-| Running it                | [docs/perf-mapstruct-comparison.md](docs/perf-mapstruct-comparison.md) | benchmark method, environment and every result                                |
-|                           | [docs/native-image.md](docs/native-image.md)                           | what a GraalVM native image needs                                             |
+| Layer                     | Guide                                                                  | Covers                                                                 |
+| ------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| REST endpoint and service | [spring-boot-starter/README.md](spring-boot-starter/README.md)         | the mapper beans, the registry, the answers to refusals                |
+|                           | [quarkus/README.md](quarkus/README.md)                                 | the mapper beans, the registry, the answers to refusals                |
+|                           | [jackson/README.md](jackson/README.md)                                 | JSON straight into a type, `@FromJson`, mappers as Jackson converters  |
+| Inside the service        | [docs/type-conversion.md](docs/type-conversion.md)                     | mappers, rows and structural conversion                                |
+|                           | [docs/codegen.md](docs/codegen.md)                                     | `@Bridge`, `@FromMap`, navigators, Lombok and JPMS                     |
+|                           | [docs/introspection.md](docs/introspection.md)                         | `explain()`, `trace()` and logging                                     |
+|                           | [docs/navigation.md](docs/navigation.md)                               | every path operation, containers, sealed cases, filters and multi-edit |
+|                           | [docs/effects.md](docs/effects.md)                                     | updates inside async, validated, either and optional results           |
+| Service and entity        | [docs/pojos.md](docs/pojos.md)                                         | beans, write strategies, `into`, adders and back-references            |
+|                           | [jpa/README.md](jpa/README.md)                                         | lazy collections, proxies and merge by `@Id` on JPA entities           |
+| Coming from MapStruct     | [docs/mapstruct-comparison.md](docs/mapstruct-comparison.md)           | the two tools side by side                                             |
+|                           | [docs/mapstruct-migration.md](docs/mapstruct-migration.md)             | moving one mapper at a time, and running both together                 |
+|                           | [docs/mapstruct-parity.md](docs/mapstruct-parity.md)                   | every MapStruct feature and its telescope equivalent                   |
+| Running it                | [docs/perf-mapstruct-comparison.md](docs/perf-mapstruct-comparison.md) | benchmark method, environment and every result                         |
+|                           | [docs/native-image.md](docs/native-image.md)                           | what a GraalVM native image needs                                      |
 
 [`examples/demo/`](examples/demo/README.md) is a fuller order service that runs on Spring Boot, on Quarkus and as a
 GraalVM native image from the same mappers. The design decisions are recorded in [docs/adr/](docs/adr/).

@@ -454,7 +454,7 @@ maps decides what the response can read.
   repository, or `flush()` on the `EntityManager`, before mapping. The flush also makes the increment a change to a
   `mappedBy` collection alone takes, described above.
 - **An asynchronous result where it arrives.** A result loaded on another thread is mapped in the stage that loads it,
-  inside its transaction. A later stage runs once that transaction has ended, and fails on the first lazy value.
+  inside its transaction. A later stage on a thread that holds no transaction fails on the first lazy value.
 
 ```java
 @Transactional
@@ -471,7 +471,10 @@ In View off: a GET mapped inside the transaction and one mapped after it, a PATC
 left to the commit's flush, and a `CompletableFuture` mapped in the stage that loads the order and in a later one. The
 starter's `WithoutOpenSessionInViewTest` shows a PATCH mapped after the service's transaction: the change is committed
 and the client gets 500. The starter's `OrderResourceTest` serves the root README's resource, whose service calls
-`saveAndFlush`.
+`saveAndFlush`. On Quarkus, `MappingAnEntityTest` in `:telescope-quarkus-tests` runs the same cases, the asynchronous
+one as a `Uni` mapped in the stage its value arrives in, where Mutiny carries the transaction, and a plain
+`CompletionStage` mapped on the thread that completes it, which holds none; `HeroResourceTest` serves the README's
+resource on Quarkus, whose service calls `flush()`.
 
 ## How it plugs in
 

@@ -1,6 +1,14 @@
 # ADR-0025: Mapped request and response bodies on Quarkus REST
 
-**Status:** Accepted · **Date:** 2026-11-19 (amended 2026-11-20, 2026-12-04)
+**Status:** Superseded by ADR-0030 · **Date:** 2026-11-19 (amended 2026-11-20, 2026-12-04; superseded 2026-12-24)
+
+> **Superseded (2026-12-24).** `@TelescopeResponse`, `@TelescopeRequestBody`, `TelescopeRequest`, `TelescopeEndpoints`
+> and everything that served them are removed (ADR-0030). A resource method calls the bean of a mapper field and
+> declares the type it answers. Mapping where Quarkus REST writes the body took a response filter, a body reader ahead
+> of Quarkus REST's own, an interceptor inside `@Transactional`, a build-time scan of resource methods, reflection
+> registration of types no signature named and a second OpenAPI scan, each a copy of what Quarkus REST, SmallRye OpenAPI
+> or the application already does, and left the signature naming a type the client never received. This record describes
+> the feature as it was.
 
 > **Amendment (2026-12-04, inside the transaction).** A resource method that runs in a transaction has its response
 > mapped inside it, by a CDI interceptor the build binds to every resource class routing a mapped method, at a priority

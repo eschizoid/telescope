@@ -1,35 +1,12 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
-import static org.assertj.core.api.Assertions.assertThat;
-
-import io.quarkus.test.common.TestLog;
 import io.quarkus.test.junit.QuarkusIntegrationTest;
-import java.io.IOException;
-import java.nio.file.Files;
-import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 
 /**
- * Every call {@link OrderApiTest} makes, against the native executable. The mapped endpoints write
- * and read types no resource signature names. The shipping label maps through the bridge a
- * {@code @Bridge} field in the warehouse's own package generated, through the field's bean, which
- * the image finds at run time only through the service provider the telescope extension registers;
- * without it the label falls back to the same-name mapping and carries no recipient. At startup the
- * block of mapped bodies names, for each, the field whose bean maps it, or the same-name mapping
- * where no bean does.
+ * Every call {@link OrderApiTest} makes, against the native executable. The shipping label maps
+ * through the bean of a {@code @Bridge} field in the warehouse's own package, which the image
+ * builds at run time from the field's generated provider, found only through the service provider
+ * registration the telescope extension makes.
  */
 @QuarkusIntegrationTest
-class OrderApiIT extends OrderApiTest {
-
-  // The launcher writes each run's log to a directory of its own and fills a field of this type
-  // with it.
-  TestLog log;
-
-  @Test
-  @DisplayName("the label's pair, declared by a @Bridge field initialized at run time, has its provider registered")
-  void theWarehouseBridgeProviderIsRegistered() throws IOException {
-    assertThat(Files.readString(log.getLogFilePath())).contains(
-      "GET /orders/{number}/label OrderResource#label → ShippingLabels.LABEL (Order → ShippingLabel, generated)"
-    );
-  }
-}
+class OrderApiIT extends OrderApiTest {}

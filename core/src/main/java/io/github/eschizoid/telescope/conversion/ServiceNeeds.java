@@ -338,22 +338,6 @@ public final class ServiceNeeds {
     };
   }
 
-  /**
-   * The {@code forward} of {@code mapper}, a {@code Mapper}, {@code ForwardMapper} or {@code
-   * EditMapper}, which a container integration converts a body through.
-   *
-   * @throws IllegalArgumentException for a value that is not a mapper
-   */
-  @SuppressWarnings("unchecked")
-  public static Function<Object, Object> forwardOf(final Object mapper) {
-    return switch (mapper) {
-      case Mapper<?, ?> m -> ((Mapper<Object, Object>) m)::forward;
-      case ForwardMapper<?, ?> m -> ((ForwardMapper<Object, Object>) m)::forward;
-      case EditMapper<?, ?> m -> ((EditMapper<Object, Object>) m)::forward;
-      case null, default -> throw new IllegalArgumentException("not a mapper: " + mapper);
-    };
-  }
-
   /** The first need of {@code mapper} for {@code service}, or null where it has none. */
   public static Need needOf(final Object mapper, final Class<?> service) {
     final var needs = of(mapper);

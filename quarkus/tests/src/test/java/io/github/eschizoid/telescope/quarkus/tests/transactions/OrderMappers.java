@@ -31,4 +31,14 @@ public final class OrderMappers {
     OrderDto.class,
     to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)
   );
+
+  /**
+   * The providers the processor generates for these fields, which an application lists to have
+   * their beans.
+   */
+  public static final String[] PROVIDERS = {
+    "io.github.eschizoid.telescope.quarkus.tests.transactions.OrderChangesToOrderBridgeProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.transactions.LineDtoToOrderLineBridgeProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.transactions.OrderToOrderDtoBridgeProvider",
+  };
 }
