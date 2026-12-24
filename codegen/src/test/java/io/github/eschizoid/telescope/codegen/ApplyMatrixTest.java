@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
@@ -73,6 +74,20 @@ class ApplyMatrixTest {
   }
 
   private static final List<String> HOLDINGS = List.of("null", "full", "fixed");
+
+  /**
+   * What an {@code update} by name leaves in a map row, held null, full and fixed: a map sent
+   * merges by key, so the entries not sent stay, and a key sent with null changes nothing. Where a
+   * row is not here, an update writes what a replace does.
+   */
+  private static final Map<String, List<String>> MERGED = Map.of(
+    "map",
+    List.of("LinkedHashMap{k2=z}", "HashMap{k=v, k2=z}", "LinkedHashMap{k=v, k2=z}"),
+    "mapNull",
+    List.of("LinkedHashMap{k2=z}", "HashMap{k=v, k2=z}", "LinkedHashMap{k=v, k2=z}"),
+    "sortedMap",
+    List.of("TreeMap{k2=z}", "TreeMap{k=v, k2=z}", "TreeMap{k=v, k2=z}")
+  );
 
   private static Row scalar(
     final String name,
@@ -396,6 +411,43 @@ class ApplyMatrixTest {
       List.of("null", "HashMap{}", "LinkedHashMap{}")
     ),
     values(
+      "mapNull",
+      "Map<String, String>",
+      "Map<String, String>",
+      "new HashMap<>(Map.of(\"k\", \"v\"))",
+      "Map.of(\"k\", \"v\")",
+      "Make.withNull()",
+      "Make.withNull()",
+      "Consts.MAP_T",
+      "Consts.MAP_D",
+      List.of("null", "HashMap{k=v}", "Map1{k=v}"),
+      "HashMap{k=null, k2=z}",
+      "Map1{t=t}",
+      "Map1{d=d}",
+      List.of("LinkedHashMap{k=null, k2=z}", "HashMap{k=null, k2=z}", "LinkedHashMap{k=null, k2=z}"),
+      List.of("null", "HashMap{}", "LinkedHashMap{}")
+    ),
+    new Row(
+      "nestedMap",
+      Kind.VALUES,
+      "Map<String, N>",
+      "Map<String, N>",
+      "Map<String, NE>",
+      "new HashMap<>(Map.of(\"k\", new N(\"a\")))",
+      "Map.of(\"k\", new N(\"a\"))",
+      "Make.nestedEdits()",
+      "Map.of(\"k2\", new N(\"z\"))",
+      "Consts.NMAP_T",
+      "Consts.NMAP_D",
+      List.of("null", "HashMap{k=N(a)}", "Map1{k=N(a)}"),
+      "Map1{k2=N(z)}",
+      "Map1{t=N(t)}",
+      "Map1{d=N(d)}",
+      List.of("LinkedHashMap{k=N(y), k2=N(z)}", "HashMap{k=N(y), k2=N(z)}", "LinkedHashMap{k=N(y), k2=N(z)}"),
+      List.of("null", "HashMap{}", "LinkedHashMap{}"),
+      null
+    ),
+    values(
       "sortedMap",
       "SortedMap<String, String>",
       "SortedMap<String, String>",
@@ -600,7 +652,8 @@ class ApplyMatrixTest {
           if (row.kind() == Kind.PRIMITIVE) yield nullSent("v", row, held);
           yield ok(row.cleared().get(at));
         }
-        final var written = row.written().get(at);
+        final var written =
+          update && MERGED.containsKey(row.name()) ? MERGED.get(row.name()).get(at) : row.written().get(at);
         if (written.equals("!")) yield "RefusedValueException: v[0].id: H.v holds no L whose id is 2; nothing was" +
         " written | " +
         held;
@@ -760,6 +813,19 @@ class ApplyMatrixTest {
             set.addAll(List.of(values));
             return set;
           }
+          /** A map sending k2 and, with null, k. */
+          public static Map<String, String> withNull() {
+            final var map = new HashMap<String, String>();
+            map.put("k2", "z");
+            map.put("k", null);
+            return map;
+          }
+          public static Map<String, NE> nestedEdits() {
+            final var map = new LinkedHashMap<String, NE>();
+            map.put("k", new NE("y"));
+            map.put("k2", new NE("z"));
+            return map;
+          }
           public static TreeMap<String, String> reversedMap(String key, String value) {
             final var map = new TreeMap<String, String>(Comparator.reverseOrder());
             map.put(key, value);
@@ -809,6 +875,8 @@ class ApplyMatrixTest {
           public static final TreeSet<String> SORTED_D = Make.reversed("d", "e");
           public static final Map<String, String> MAP_T = Map.of("t", "t");
           public static final Map<String, String> MAP_D = Map.of("d", "d");
+          public static final Map<String, N> NMAP_T = Map.of("t", new N("t"));
+          public static final Map<String, N> NMAP_D = Map.of("d", new N("d"));
           public static final TreeMap<String, String> SORTED_MAP_T = new TreeMap<>(Map.of("t", "t"));
           public static final TreeMap<String, String> SORTED_MAP_D = new TreeMap<>(Map.of("d", "d"));
           public static final List<L> MLIST_T = List.of(new L(7L, "t"));
@@ -1039,10 +1107,10 @@ class ApplyMatrixTest {
     }
     assertTrue(wrong.isEmpty(), () -> String.join("\n", wrong));
 
-    // The size of the matrix: 25 rows by 6 words, each accepted cell run 12 times on each path.
-    assertEquals(150, all.size());
+    // The size of the matrix: 27 rows by 6 words, each accepted cell run 12 times on each path.
+    assertEquals(162, all.size());
     assertEquals(List.of("MismatchByName", "RecordByName"), List.copyOf(refusedAtRun.keySet()));
-    assertEquals(148, accepted.size());
+    assertEquals(160, accepted.size());
   }
 
   private static final String STRUCTURES = """
@@ -1250,6 +1318,27 @@ class ApplyMatrixTest {
       }
       public record PackEdit(List<IdLineEdit> lines, List<IdLineEdit> sorted) {}
 
+      /** A map of objects of two properties, changed key by key. */
+      public static class Place {
+        private String street;
+        private String city;
+        public Place() {}
+        Place(String street, String city) { this.street = street; this.city = city; }
+        public String getStreet() { return street; }
+        public void setStreet(String v) { street = v; }
+        public String getCity() { return city; }
+        public void setCity(String v) { city = v; }
+        public String toString() { return street + "/" + city; }
+      }
+      public static class Person {
+        private Map<String, Place> homes = new HashMap<>(Map.of("home", new Place("Main", "Rome")));
+        public Map<String, Place> getHomes() { return homes; }
+        public void setHomes(Map<String, Place> v) { homes = v; }
+        public String toString() { return "" + new TreeMap<>(homes); }
+      }
+      public record PlaceEdit(String street, String city) {}
+      public record PersonEdit(Map<String, PlaceEdit> homes) {}
+
       static String run(Runnable change, Object held) {
         try {
           change.run();
@@ -1337,6 +1426,22 @@ class ApplyMatrixTest {
         );
       }
 
+      public static String homes() {
+        final var updated = new Person();
+        final var home = updated.getHomes().get("home");
+        final var replaced = new Person();
+        return (
+          run(
+            () -> HomeMappers.PERSON.update(updated, new PersonEdit(Map.of("home", new PlaceEdit(null, "Oslo"), "work", new PlaceEdit("Dock", "Bergen")))),
+            updated
+          ) +
+          " " +
+          (updated.getHomes().get("home") == home) +
+          "\\n" +
+          run(() -> HomeMappers.PERSON.replace(replaced, new PersonEdit(Map.of("work", new PlaceEdit("Side", "Oslo")))), replaced)
+        );
+      }
+
       public static String containers() {
         final var library = new Tagged();
         library.setTags(new Fixed<>("a", "b"));
@@ -1360,6 +1465,7 @@ class ApplyMatrixTest {
         .set(Line::getMike).using(Bean::m);
       Updater<SheetEdit, Sheet> SHEET = apply(SheetEdit.class).to(Sheet.class).each(Sheet::getLines, LINE);
       Updater<TaggedEdit, Tagged> TAGGED = apply(TaggedEdit.class).to(Tagged.class);
+      Updater<PersonEdit, Person> PERSON = apply(PersonEdit.class).to(Person.class);
       Updater<SpotEdit, Spot> SPOT = apply(SpotEdit.class).to(Spot.class).matching(Spot::getId);
       Updater<SpotsEdit, Ranked> RANKED = apply(SpotsEdit.class).to(Ranked.class).each(Ranked::getSpots, SPOT);
       Updater<SpotsEdit, Viewed> VIEWED = apply(SpotsEdit.class).to(Viewed.class).each(Viewed::getSpots, SPOT);
@@ -1385,6 +1491,7 @@ class ApplyMatrixTest {
       "LINE",
       "SHEET",
       "TAGGED",
+      "PERSON",
       "SPOT",
       "RANKED",
       "VIEWED",
@@ -1406,6 +1513,12 @@ class ApplyMatrixTest {
           " written | 1/1 1>1>1\n" +
           "ok 2/3 4>5",
         ApplyColumns.run(loader, "structures.Structures", "paths")
+      );
+      // A map of objects is changed key by key: the object held under a key sent keeps what was not
+      // sent, as the street, and stays the same object; a replace holds the keys sent alone.
+      assertEquals(
+        "ok {home=Main/Oslo, work=Dock/Bergen} true\nok {work=Side/Oslo}",
+        ApplyColumns.run(loader, "structures.Structures", "homes")
       );
       // The change written into a copy goes back through the setter.
       assertEquals("Oslo Bern", ApplyColumns.run(loader, "structures.Structures", "copied"));

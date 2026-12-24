@@ -107,7 +107,7 @@ public final class ApplyRules<T> {
   ) {}
 
   /** What writes one held property. */
-  public sealed interface Step<T> permits Copy, Nested, Values, Refer, Worded, Each {
+  public sealed interface Step<T> permits Copy, Nested, Values, Entries, Refer, Worded, Each {
     /** The held property written. */
     String property();
   }
@@ -135,6 +135,13 @@ public final class ApplyRules<T> {
 
   /** The held property, a collection or a map, written as values from its sent namesake. */
   public record Values<T>(String property, String sent, T type) implements Step<T> {}
+
+  /**
+   * The held property, a map of objects of {@code type}, written from its sent namesake key by key:
+   * an object held under a key sent is changed property by property, by the plan of {@code pair}
+   * among {@link Plan#pairs()}, and one under a new key is built whole.
+   */
+  public record Entries<T>(String property, String sent, T type, String pair) implements Step<T> {}
 
   /**
    * The held property, a reference to an entity, written from the identifier its namesake sends.
@@ -463,6 +470,26 @@ public final class ApplyRules<T> {
       return;
     }
     if (collection(heldType) || collection(sentType)) {
+      final var entries = entries(heldType, sentType);
+      if (entries != null) {
+        final var heldValue = entries.get(0);
+        final var sentValue = entries.get(1);
+        if (!facts.buildable(heldValue)) {
+          refusals.add(
+            ApplyWording.notBuildable(
+              field,
+              path,
+              props.simpleName(heldValue),
+              props.isAbstractType(heldValue),
+              protect
+            )
+          );
+          return;
+        }
+        final var key = planPair(field, path, sentAt, heldValue, sentValue, handOver, refusals, pairs);
+        steps.add(new Entries<>(name, name, heldType, key));
+        return;
+      }
       if (valuesFit(heldType, sentType)) {
         steps.add(new Values<>(name, name, heldType));
         return;
@@ -577,45 +604,88 @@ public final class ApplyRules<T> {
         );
         return;
       }
-      final var key = pairKey(sentType, heldType);
-      if (!pairs.containsKey(key)) {
-        // A pair met again, as a recursive type meets it, takes the plan made the first time.
-        pairs.put(key, null);
-        final var nestedSteps = new ArrayList<Step<T>>();
-        final var nestedRead = new HashSet<String>();
-        final var nestedSent = byName(sentType);
-        for (final var nested : byName(heldType).values()) {
-          if (facts.generated(heldType, nested.name())) continue;
-          pair(
-            field,
-            path,
-            sentAt,
-            heldType,
-            sentType,
-            nested,
-            nestedSent,
-            null,
-            top != null && props.isAssignable(sentType, heldType) ? across : handOver,
-            refusals,
-            nestedSteps,
-            nestedRead,
-            pairs
-          );
-        }
-        for (final var sentOne : nestedSent.values()) {
-          if (props.isPrimitive(sentOne.member())) refusals.add(
-            ApplyWording.primitiveSent(field, sentAt + "." + sentOne.name(), props.simpleName(sentOne.member()))
-          );
-          if (!nestedRead.contains(sentOne.name())) refusals.add(
-            ApplyWording.unread(field, sentAt + "." + sentOne.name(), null, props.simpleName(sentType))
-          );
-        }
-        pairs.put(key, new Plan<>(sentType, heldType, List.copyOf(nestedSteps), null, null, false, pairs));
-      }
+      final var key = planPair(
+        field,
+        path,
+        sentAt,
+        heldType,
+        sentType,
+        top != null && props.isAssignable(sentType, heldType) ? across : handOver,
+        refusals,
+        pairs
+      );
       steps.add(new Nested<>(name, name, key));
       return;
     }
     differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);
+  }
+
+  /**
+   * The key of the plan changing a {@code held} object from a {@code sent} one, property by
+   * property, made the first time the pair is met; a pair met again, as a recursive type meets it,
+   * takes the plan made the first time.
+   */
+  private String planPair(
+    final String field,
+    final String path,
+    final String sentAt,
+    final T held,
+    final T sent,
+    final String handOver,
+    final List<String> refusals,
+    final Map<String, Plan<T>> pairs
+  ) {
+    final var key = pairKey(sent, held);
+    if (pairs.containsKey(key)) return key;
+    pairs.put(key, null);
+    final var nestedSteps = new ArrayList<Step<T>>();
+    final var nestedRead = new HashSet<String>();
+    final var nestedSent = byName(sent);
+    for (final var nested : byName(held).values()) {
+      if (facts.generated(held, nested.name())) continue;
+      pair(
+        field,
+        path,
+        sentAt,
+        held,
+        sent,
+        nested,
+        nestedSent,
+        null,
+        handOver,
+        refusals,
+        nestedSteps,
+        nestedRead,
+        pairs
+      );
+    }
+    for (final var sentOne : nestedSent.values()) {
+      if (props.isPrimitive(sentOne.member())) refusals.add(
+        ApplyWording.primitiveSent(field, sentAt + "." + sentOne.name(), props.simpleName(sentOne.member()))
+      );
+      if (!nestedRead.contains(sentOne.name())) refusals.add(
+        ApplyWording.unread(field, sentAt + "." + sentOne.name(), null, props.simpleName(sent))
+      );
+    }
+    pairs.put(key, new Plan<>(sent, held, List.copyOf(nestedSteps), null, null, false, pairs));
+    return key;
+  }
+
+  /**
+   * The value types, held and sent, of two maps whose values are objects a change writes property
+   * by property and whose keys fit, else null.
+   */
+  private List<T> entries(final T held, final T sent) {
+    if (!map(held) || !map(sent)) return null;
+    final var heldArgs = props.typeArgumentsAs(held, PropertySystem.WellKnown.MAP);
+    final var sentArgs = props.typeArgumentsAs(sent, PropertySystem.WellKnown.MAP);
+    if (heldArgs.size() != 2 || sentArgs.size() != 2) return null;
+    if (!props.isAssignable(sentArgs.get(0), heldArgs.get(0))) return null;
+    final var heldValue = heldArgs.get(1);
+    final var sentValue = sentArgs.get(1);
+    if (props.isWildcard(heldValue) || props.isWildcard(sentValue)) return null;
+    if (!nestable(heldValue) || !nestable(sentValue) || props.isRecordType(heldValue)) return null;
+    return List.of(heldValue, sentValue);
   }
 
   private void differ(

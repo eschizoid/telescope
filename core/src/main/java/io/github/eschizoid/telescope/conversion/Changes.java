@@ -6,6 +6,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -69,6 +70,10 @@ public final class Changes {
   ) {
     if (update && empty(sent)) return;
     final var held = getter.apply(owner);
+    if (update && sent instanceof Map<?, ?> map) {
+      merged(owner, getter, setter, held, given(map), declared, field, path, setterName, sentField, writes);
+      return;
+    }
     // The new contents are read before anything is written: what was sent may be the very container
     // held.
     final var next =
@@ -96,6 +101,176 @@ public final class Changes {
     }
     if (empty(held) && empty(next)) return;
     throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+  }
+
+  /** The entries of {@code sent} with a value; a null was not sent. */
+  private static Map<Object, Object> given(final Map<?, ?> sent) {
+    final var given = new LinkedHashMap<Object, Object>();
+    for (final var entry : sent.entrySet()) if (entry.getValue() != null) given.put(entry.getKey(), entry.getValue());
+    return given;
+  }
+
+  /**
+   * Works out the write of {@code given}, entries an update sends, into the map {@code held} that
+   * {@code owner} holds: each written over the one of its key, every entry not sent kept. The map
+   * as it will be is put together first, in one of the kind held, so a kind refusing an entry
+   * refuses it before anything is written; then the entries go into the held map where it can take
+   * them, else the whole map through the setter, else the change is refused by name.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private static <O, C> void merged(
+    final O owner,
+    final Function<? super O, ? extends C> getter,
+    final BiConsumer<? super O, ? super C> setter,
+    final Object held,
+    final Map<Object, Object> given,
+    final Class<?> declared,
+    final String field,
+    final String path,
+    final String setterName,
+    final String sentField,
+    final Writes writes
+  ) {
+    if (given.isEmpty()) return;
+    final var next = (Map) emptyOf(held, declared, field, path);
+    try {
+      if (held != null) next.putAll((Map) held);
+      next.putAll(given);
+    } catch (final RuntimeException refused) {
+      throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
+    }
+    if (inPlace(owner, getter, held)) {
+      final var into = (Map<Object, Object>) held;
+      writes.add(() -> {
+        final var before = new LinkedHashMap<Object, Object>();
+        final var absent = new ArrayList<Object>();
+        for (final var key : given.keySet()) {
+          if (into.containsKey(key)) before.put(key, into.get(key));
+          else absent.add(key);
+        }
+        into.putAll(given);
+        return () -> {
+          for (final var key : absent) into.remove(key);
+          into.putAll(before);
+        };
+      });
+      return;
+    }
+    if (setter == null) throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+    writes.add(() -> {
+      final C old = getter.apply(owner);
+      setter.accept(owner, cast(next));
+      return () -> setter.accept(owner, old);
+    });
+  }
+
+  /**
+   * Works out the write of {@code sent}, a map of objects, into the map of objects {@code owner}
+   * holds, key by key: an object held under a key sent is changed by {@code change}, and one under
+   * a new key built by {@code build}. An {@code update} writes the entries sent with a value and
+   * keeps every other; a {@code replace} makes the map hold the keys sent alone. A value refused is
+   * named under its key, as {@code homes[work].city}.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  public static <O, H, S, M extends Map<?, H>> void entries(
+    final O owner,
+    final Function<? super O, ? extends M> getter,
+    final BiConsumer<? super O, ? super M> setter,
+    final Map<?, ? extends S> sent,
+    final boolean update,
+    final Class<?> declared,
+    final Matching.Change<? super H, ? super S> change,
+    final Function<? super S, ? extends H> build,
+    final String field,
+    final String path,
+    final String setterName,
+    final String sentField,
+    final Writes writes
+  ) {
+    if (update && empty(sent)) return;
+    final var held = (Map<Object, Object>) getter.apply(owner);
+    final var written = new LinkedHashMap<Object, Object>();
+    if (sent != null) {
+      for (final var entry : sent.entrySet()) {
+        final var key = entry.getKey();
+        final var value = entry.getValue();
+        if (value == null) {
+          if (!update) written.put(key, null);
+          continue;
+        }
+        final var at = held == null ? null : (H) held.get(key);
+        try {
+          if (at != null) {
+            change.prepare(at, value, writes);
+            if (!update) written.put(key, at);
+          } else written.put(key, build.apply(value));
+        } catch (final RefusedValueException refused) {
+          throw refused.at(key).under(sentField);
+        }
+      }
+    }
+    if (update) {
+      merged(owner, getter, setter, held, written, declared, field, path, setterName, sentField, writes);
+      return;
+    }
+    final var next = held == null && sent == null ? null : (Map) emptyOf(held, declared, field, path);
+    if (next != null) {
+      try {
+        next.putAll(written);
+      } catch (final RuntimeException refused) {
+        throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
+      }
+    }
+    if (inPlace(owner, getter, held)) {
+      writes.add(() -> {
+        final var old = new LinkedHashMap<Object, Object>(held);
+        refill(held, next);
+        return () -> refill(held, old);
+      });
+      return;
+    }
+    if (setter != null) {
+      writes.add(() -> {
+        final M old = getter.apply(owner);
+        setter.accept(owner, (M) next);
+        return () -> setter.accept(owner, old);
+      });
+      return;
+    }
+    if (empty(held) && empty(next)) return;
+    throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+  }
+
+  /**
+   * Writes {@code sent}, a map of objects, into the map of objects of {@code made}, a new object,
+   * each value built by {@code build}, in a map of the kind it holds, or of {@code declared}.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  public static <O, H, S, M extends Map<?, H>> void entriesBuilt(
+    final O made,
+    final Function<? super O, ? extends M> getter,
+    final BiConsumer<? super O, ? super M> setter,
+    final Map<?, ? extends S> sent,
+    final Class<?> declared,
+    final Function<? super S, ? extends H> build,
+    final String field,
+    final String path,
+    final String setterName,
+    final String sentField
+  ) {
+    if (sent == null) {
+      if (setter != null) setter.accept(made, null);
+      return;
+    }
+    final var built = new LinkedHashMap<Object, Object>();
+    for (final var entry : sent.entrySet()) {
+      try {
+        built.put(entry.getKey(), entry.getValue() == null ? null : build.apply(entry.getValue()));
+      } catch (final RefusedValueException refused) {
+        throw refused.at(entry.getKey()).under(sentField);
+      }
+    }
+    valuesBuilt(made, getter, setter, built, declared, field, path, setterName, sentField);
   }
 
   /**

@@ -50,6 +50,8 @@ public final class Store implements AutoCloseable {
         slot.setCrate(crate);
         crate.getSlots().add(slot);
       }
+      crate.getLabels().put("beta", "on");
+      crate.getLabels().put("dark", "off");
       session.persist(crate);
       session.flush();
       ids[0] = crate.getId();
@@ -66,6 +68,7 @@ public final class Store implements AutoCloseable {
     return inSession(session -> {
       final var crate = session.find(Crate.class, id);
       crate.getSlots().size();
+      crate.getLabels().size();
       statistics().clear();
       final var answer = work.apply(session).apply(crate);
       session.flush();
@@ -78,6 +81,7 @@ public final class Store implements AutoCloseable {
     return inSession(session -> {
       final var crate = session.find(Crate.class, id);
       crate.getSlots().size();
+      crate.getLabels().size();
       return crate;
     });
   }
