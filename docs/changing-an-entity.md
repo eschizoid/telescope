@@ -131,6 +131,8 @@ The mapper fields live in an interface of your own, here `OrderMappers`, which i
   no word. `protect` is a guard: it names what no change may write, and the build stops if `OrderChanges` ever sends it.
 - The version travels with the change, named in `except` so the updater leaves it to the service. With `telescope-jpa`,
   which both starters bring, the generated identifier and the version are never written by a change.
+- Telescope compares no version: where `OrderLine` has a `@Version` of its own, the service compares a line's version as
+  it compares the order's, and `LineChanges` names it in `except`.
 - A line sent with its `id` is changed in place, and a field it leaves out stays. A line sent without one is built
   whole. `update` never removes a line: remove one in the service, with `order.getLines().removeIf(...)`
   ([changing an object](changing-an-object.md#an-orders-items)).
