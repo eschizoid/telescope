@@ -156,8 +156,7 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", new NE(\"x\"))"
       ),
-      "M.U: S.n is sent, and nothing reads it, since protect(H::getN) says no change writes the property of its" +
-        " name\n  Name it in except(S::n) and read it in your service, or take it out of S"
+      "M.U: S.n is sent, and protect(H::getN) says no change writes it\n  Take n out of S, or out of protect"
     );
     works(
       program(
@@ -190,8 +189,8 @@ class ApplyProposalTest {
     refused(
       program(PRICED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\", new Money(\"10\"))"),
       "M.U: H.price is a Money, a record, and a change writes into the object it holds\n" +
-        "  Write set(H::getPrice).from(S::price), which hands the sent Money across, or protect(H::getPrice) and" +
-        " take price out of S"
+        "  Write set(H::getPrice).from(S::price), which hands the sent Money across, or take" +
+        " price out of S"
     );
     works(
       program(
@@ -316,8 +315,7 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", 2)"
       ),
-      "M.U: a change writes H.count, and H has no setter for it\n" +
-        "  Add setCount(...) to H, or protect(H::getCount) and take count out of S"
+      "M.U: a change writes H.count, and H has no setter for it\n" + "  Add setCount(...) to H, or take count out of S"
     );
     works(
       program(
@@ -358,22 +356,20 @@ class ApplyProposalTest {
     """;
 
   @Test
-  @DisplayName("a using with no matching: set the property in the service, and protect it")
-  void neverOnUpdate() {
+  @DisplayName("a setOnce with no matching: write it each time with set, or find elements by a key")
+  void onceUnmatched() {
     refused(
       program(
         RANKED,
-        "apply(C.S.class).to(C.H.class).set(C.H::getRank).using(C.Ranks::rank)",
+        "apply(C.S.class).to(C.H.class).setOnce(C.H::getRank).using(C.Ranks::rank)",
         "new H()",
         "new S(\"new\")"
       ),
-      "M.U: set(H::getRank).using(Ranks::rank) runs only on replace, so update would never run it\n" +
-        "  Set it in your service after update, and protect(H::getRank)"
+      "M.U: setOnce(H::getRank) writes only an object a change makes, and an updater with no matching makes one" +
+        " exactly where set writes it\n  Write set(H::getRank) to write it each time, or matching(...) if elements" +
+        " are found by a key"
     );
-    works(
-      program(RANKED, "apply(C.S.class).to(C.H.class).protect(C.H::getRank)", "new H()", "new S(\"new\")"),
-      "new 1"
-    );
+    works(program(RANKED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\")"), "new 1");
   }
 
   @Test
@@ -390,7 +386,7 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", \"2\")"
       ),
-      "M.U: H.count is an int and S.count a String\n  Make the two of one type, or protect(H::getCount) and take count out of S"
+      "M.U: H.count is an int and S.count a String\n  Make the two of one type, or take count out of S"
     );
     works(
       program(

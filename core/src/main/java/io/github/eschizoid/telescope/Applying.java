@@ -197,19 +197,22 @@ final class Applying implements ApplyCode<Object, Object> {
           nested.add(mapper);
         }
         default -> {
-          final var refused = refusedLambda(name, held, word);
+          // A setOnce holds the word it waits for, which writes only an object a change makes.
+          final var once = word instanceof ChainWord.Once;
+          final var inner = word instanceof ChainWord.Once wrapped ? wrapped.word() : word;
+          final var refused = refusedLambda(name, held, inner);
           if (refused != null) {
             refusals.add(refused);
             continue;
           }
-          final var unheld = refusedValue(name, held, word);
+          final var unheld = refusedValue(name, held, inner);
           if (unheld != null) {
             refusals.add(unheld);
             continue;
           }
-          final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
-          final var property = propertyOf(word.target(), held);
-          switch (word) {
+          final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(inner.target());
+          final var property = propertyOf(inner.target(), held);
+          switch (inner) {
             case ChainWord.FromSource from -> ruleWords.add(
               new ApplyRules.Word<>(
                 ApplyRules.Kind.FROM,
@@ -219,7 +222,9 @@ final class Applying implements ApplyCode<Object, Object> {
                 null,
                 null,
                 false,
-                null
+                null,
+                Set.of(),
+                once
               )
             );
             case ChainWord.Through through -> {
@@ -232,7 +237,9 @@ final class Applying implements ApplyCode<Object, Object> {
                   null,
                   null,
                   false,
-                  null
+                  null,
+                  Set.of(),
+                  once
                 )
               );
               nested.add(through.mapper());
@@ -248,11 +255,33 @@ final class Applying implements ApplyCode<Object, Object> {
                 )
               );
               ruleWords.add(
-                new ApplyRules.Word<>(ApplyRules.Kind.USING, property, written, null, null, null, false, service.name())
+                new ApplyRules.Word<>(
+                  ApplyRules.Kind.USING,
+                  property,
+                  written,
+                  null,
+                  null,
+                  null,
+                  false,
+                  service.name(),
+                  Set.of(),
+                  once
+                )
               );
             }
             case ChainWord.Fixed __ -> ruleWords.add(
-              new ApplyRules.Word<>(ApplyRules.Kind.TO, property, written, null, null, null, false, null)
+              new ApplyRules.Word<>(
+                ApplyRules.Kind.TO,
+                property,
+                written,
+                null,
+                null,
+                null,
+                false,
+                null,
+                Set.of(),
+                once
+              )
             );
             default -> throw new IllegalStateException("not a word of apply(...): " + word);
           }
@@ -332,14 +361,10 @@ final class Applying implements ApplyCode<Object, Object> {
    */
   private static String refusedValue(final String name, final Class<?> held, final ChainWord word) {
     final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
-    if (word instanceof ChainWord.Fixed fixed && fixed.value() == null) return ChainWording.nullGiven(
-      name,
-      "to",
-      written
-    );
+    if (word instanceof ChainWord.Fixed fixed && fixed.value() == null) return ApplyWording.toNull(name, written);
     final var given = orElseOf(word);
     if (given != null && given.value() == null && given.supplier() == null) {
-      return ChainWording.nullGiven(name, "orElse", written);
+      return ChainWording.orElseNull(name, written);
     }
     final List<Accessor<?, ?>> steps = switch (word) {
       case ChainWord.FromSource from -> from.steps();
@@ -930,10 +955,11 @@ final class Applying implements ApplyCode<Object, Object> {
 
   /**
    * The write of a word. Each reads a first value, {@code first} of what was sent, or the bean's
-   * answer, or the value given, then makes {@code then} of it. An update writes only a word reading
-   * a property of what was sent ({@code sent}), and only where that property gives a value and so
-   * does the rest. A replace refuses a null for a primitive, a new object leaves the primitive at
-   * its default, and a word writing the key a {@code matching} names writes a new object alone.
+   * answer, or the value given, then makes {@code then} of it. A word reading a property of what
+   * was sent ({@code sent}) writes on an update only where that property gives a value and so does
+   * the rest; a {@code using} and a {@code to} write on every change. A change refuses a null for a
+   * primitive it must write, a new object leaves the primitive at its default, and a word writing
+   * the key a {@code matching} names, or after {@code setOnce}, writes a new object alone.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Op worded(
@@ -949,7 +975,7 @@ final class Applying implements ApplyCode<Object, Object> {
     final var holds = Beans.capturedReader(held, worded.property());
     final var primitive = PROPS.isPrimitive(worded.type());
     final var type = ((Class<?>) PROPS.erasure(worded.type())).getSimpleName();
-    return switch (word) {
+    return switch (word instanceof ChainWord.Once once ? once.word() : word) {
       case ChainWord.FromSource from -> {
         final var first = (Function<Object, Object>) from.steps().getFirst();
         final var rest = new ChainWord.Steps(from.steps().subList(1, from.steps().size()), fallback(from.orElse()));
@@ -1029,12 +1055,13 @@ final class Applying implements ApplyCode<Object, Object> {
     return new Op() {
       @Override
       public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
-        if (worded.key() || (update && !sent)) return;
+        if (worded.key() || worded.once()) return;
         final var first = read.apply(s);
-        if (update && first == null) return;
+        final var notSent = update && sent;
+        if (notSent && first == null) return;
         final var value = then.apply(first);
         if (value == null) {
-          if (update) return;
+          if (notSent) return;
           if (primitive) throw refused.get();
         }
         writes.set(() -> holds.apply(h), v -> write.accept(h, v), value);

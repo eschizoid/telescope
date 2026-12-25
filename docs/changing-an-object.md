@@ -2,9 +2,10 @@
 
 `map(Source.class).to(Target.class)` makes a new object. When the object exists already, as an order loaded from the
 database, and a request says how to change it, write the change as `apply(Sent.class).to(Held.class)`. It gives an
-`Updater`, with two operations: `update` writes what was sent and keeps what was not, and `replace` writes everything,
-so what was not sent becomes null or is removed. Both write into the object they are given and return that same object,
-and when either refuses a change, nothing is written. [← back to README](../README.md)
+`Updater`, with two operations: `update` writes what was sent and keeps what was not, and `replace` writes every
+property the change names, so one sent as null becomes null and an element not sent is removed. A property the change
+does not name is left as it is by both. Both write into the object they are given and return that same object, and when
+either refuses a change, nothing is written. [← back to README](../README.md)
 
 ## An order's items
 
@@ -21,7 +22,7 @@ Updater<ItemChange, Item> ITEM_CHANGE = apply(ItemChange.class).to(Item.class)
 
 Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.class)
     .each(Order::getItems, ITEM_CHANGE)
-    .protect(Order::getNumber, Order::getCustomer, Order::getShipTo, Order::getPayment, Order::getMargin);
+    .protect(Order::getMargin);
 ```
 
 ```text
@@ -32,9 +33,10 @@ replace   PEN ×9                           items not sent are removed
 ```
 
 Properties of one name are written with no word, as `quantity` is. `matching` names the property that says which held
-item a sent one means, and `protect` what no change ever writes: the price stays on `update` and on `replace`. `update`
-never removes an item and never clears a property, since a null was not sent. Remove an item in your service, with
-`order.getItems().removeIf(...)`, or send the whole order to `replace`.
+item a sent one means. The order's number and customer, which `OrderChanges` does not name, are left as they are and
+need no word. `protect` is a guard: the build stops if `ItemChange` ever sends a price, or `OrderChanges` a margin.
+`update` never removes an item and never clears a property, since a null was not sent. Remove an item in your service,
+with `order.getItems().removeIf(...)`, or send the whole order to `replace`.
 
 ## Lines a change can add
 
@@ -49,11 +51,10 @@ record OrderChanges(List<LineEdit> lines) {}
 
 Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class).to(OrderLine.class)
     .matching(OrderLine::getId)
-    .set(OrderLine::getUnitPrice).using(Catalog::price);   // asked for a new line; update never asks for a held one
+    .setOnce(OrderLine::getUnitPrice).using(Catalog::price);   // asked for a new line, never for a held one
 
 Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.class)
-    .each(Order::getLines, ORDER_LINE)
-    .protect(Order::getNumber, Order::getCustomer);
+    .each(Order::getLines, ORDER_LINE);
 ```
 
 ```text
@@ -63,10 +64,22 @@ update    1 BAG ×1     2 PEN ×9     3 CUP ×3     HAT ×1     line 2 keeps its
 replace   2 ×9     HAT ×1                                   lines 1 and 3 are removed; line 2's SKU, not sent, is null
 ```
 
-The new line is built whole, its price asked of the catalog, and added. `update` leaves a held line's price alone, even
-when the change sends it a new SKU, since nothing sent says the price should change; `replace` asks the catalog for
-every line. Where the sent class names its key otherwise, write `matching(OrderLine::getId).from(LineEdit::lineId)`.
-Both starters inject the updater with its catalog; elsewhere, `ORDER_CHANGES.with(catalog).update(order, changes)`.
+The new line is built whole, its price asked of the catalog, and added. A held line keeps its price on `update` and on
+`replace`, even when the change sends it a new SKU. Where the price should follow every change, write `set` in place of
+`setOnce`:
+
+<!-- prettier-ignore -->
+```java
+.setOnce(OrderLine::getUnitPrice).using(Catalog::price)   // only a line the change adds
+.set(OrderLine::getUnitPrice).using(Catalog::price)       // every line sent, held or new, on update and replace
+```
+
+`setOnce` writes only an object a change makes: a new element of an `each`, a nested object built where none is held, or
+an element of a new order a `map` makes through `each(Order::getLines, ORDER_LINE)`. An updater with no `matching` makes
+no element of its own, so a `setOnce` there is refused: write `set` to write the property each time, or `matching` if
+elements are found by a key. Where the sent class names its key otherwise, write
+`matching(OrderLine::getId).from(LineEdit::lineId)`. Both starters inject the updater with its catalog; elsewhere,
+`ORDER_CHANGES.with(catalog).update(order, changes)`.
 
 ## Nested objects, maps and lists of values
 
@@ -78,13 +91,25 @@ class Profile { String id; String name; int level; Settings settings; Map<String
 record ProfileChanges(String name, SettingsChanges settings, Map<String, String> flags, List<String> badges) {}
 record SettingsChanges(String theme, Boolean sound) {}
 
-Updater<ProfileChanges, Profile> PROFILE_CHANGES = apply(ProfileChanges.class).to(Profile.class)
-    .protect(Profile::getId, Profile::getLevel);
+Updater<ProfileChanges, Profile> PROFILE_CHANGES = apply(ProfileChanges.class).to(Profile.class);
 ```
 
 Sent `{"settings": {"theme": "light"}}`, `update` changes the theme and keeps the sound. A map is merged by key: flags
 `{beta=on, dark=off}` sent `{"dark": "on"}` hold `{beta=on, dark=on}`. A list of values has no key, so badges
-`[early, gold]` sent `["silver"]` hold `[silver]`. An empty list or map changes nothing, nor does a key sent with null.
+`[early, gold]` sent `["silver"]` hold `[silver]`. A key sent with null changes nothing. An empty collection depends on
+its kind, since only a list of values says what it holds without a key:
+
+```text
+held      badges [early, gold]     lines 1, 2, 3     flags {beta=on}
+sent      {"badges": []}           {"lines": []}     {"flags": {}}
+update    badges []                lines 1, 2, 3     flags {beta=on}
+          a list of values sent    an empty each     an empty map
+          empty is emptied         removes nothing   merges nothing
+```
+
+A list left out of the request is null and changes nothing. A request class that starts its list as `new ArrayList<>()`
+sends an empty one whenever the client leaves it out, and `update` empties the held list. Leave such a field null until
+the client sends it.
 
 ## What a change sends
 
@@ -118,13 +143,15 @@ place.
 | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
 | (none)                          | where the sent property of its name is not null                           | always; a null writes null                             |
 | `set(H::x).from(S::y, ...)`     | where `S::y` gives a value; the later steps and `orElse` run then         | always                                                 |
-| `set(H::x).using(Bean::method)` | of a new element only                                                     | always                                                 |
-| `set(H::x).to(value)`           | of a new element only                                                     | always                                                 |
-| `protect(H::x, ...)`            | never                                                                     | never                                                  |
+| `set(H::x).using(Bean::method)` | always                                                                    | always                                                 |
+| `set(H::x).to(value)`           | always                                                                    | always                                                 |
+| `setOnce(H::x)` and its word    | of an object the change makes only                                        | the same                                               |
+| a property nothing names        | never                                                                     | never                                                  |
+| `protect(H::x, ...)`            | never; the build stops if the class sent names it                         | the same                                               |
 | a nested object                 | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it                             |
 | `each(H::xs, UPDATER)`          | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
 | a map                           | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
-| a list or set of values         | its contents replaced where the one sent holds something                  | the list sent is the list                              |
+| a list or set of values         | its contents replaced by the one sent, an empty one included              | the list sent is the list                              |
 
 The class a change sends holds no primitive, as an `int` would send 0 when left out; a `matching` key may be one, but 0
 then reads as no key, so an element of nulls only with a key of 0 is new: give the key an `Integer` or `Long`.
@@ -146,29 +173,30 @@ lines[0].quantity: null was sent, and replace needs a value here (OrderLine.quan
 The first does not say whether another order holds such a line. A key sent twice and a null among the lines are refused
 too. Only `replace` refuses a null for a primitive, which it would have to write; a new line sent with none holds `0`.
 
-**What the updater leaves out** stops the build. Every property of the held class is written or named in `protect`, and
-every property sent is read. Without the processor the updater throws the same words the first time it is used:
+**What is sent and not read** stops the build. Every property sent is written or named in `except`. One your service
+reads on its own, as the version the client read, is named in `except(OrderChanges::version)`: sent, and not read here
+on purpose. Without the processor the updater throws the same words the first time it is used:
 
 ```text
-OrderMappers.ORDER_CHANGES: nothing says what a change does with Order.giftNote
-    Add it to OrderChanges, or protect(Order::getGiftNote)
+OrderMappers.ORDER_CHANGES: OrderChanges.giftNote is sent, and nothing reads it
+    Read it with set(...).from(OrderChanges::giftNote), or name it in except(OrderChanges::giftNote) and read it in your service
 ```
 
 The build stops as well, each time with the line to write, for:
 
-- a property sent that nothing reads, or a primitive in the class a change sends. One your service reads on its own, as
-  the version the client read, is named in `except(OrderChanges::version)`: sent, and not read here on purpose;
+- a primitive in the class a change sends;
+- a property `protect` names that the class sent names too, at that place or in a named updater's element;
 - a property a change writes with no setter, or a record to change;
 - two keys that are never equal, as a `Long` held and a `String` sent;
-- a `using` or a `to(value)` in an updater with no `matching`, which builds nothing new: set that property in your
-  service after `update`, and `protect` it.
+- a `setOnce` in an updater with no `matching`, and a `set(...).to(null)`, which would clear the property on every
+  change.
 
 Two held lines with one key, and an `update` through an `each` whose updater has no `matching`, are refused when they
 run, as errors in the program.
 
 ## With telescope-jpa
 
-Both starters bring `telescope-jpa`. With it, an identifier with a generator and a `@Version` need no `protect`, and no
+Both starters bring `telescope-jpa`. With it, an identifier with a generator and a `@Version` need no word, and no
 change writes them. Managed entities are changed as plain beans are, with what a database adds:
 
 - a new line is pointed back at its order, through the property `@OneToMany(mappedBy)` names. The order's `each` writes

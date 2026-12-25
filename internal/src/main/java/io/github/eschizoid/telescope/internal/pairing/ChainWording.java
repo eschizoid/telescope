@@ -39,7 +39,17 @@ public final class ChainWording {
       property +
       " to " +
       source +
-      (top ? ", or set(" + target + "::" + accessor + ").from(...)" : ", or remove " + property + " from " + target)
+      (top
+        ? ", or set(" +
+          target +
+          "::" +
+          accessor +
+          ").from(...)\n  To leave it empty on purpose: set(" +
+          target +
+          "::" +
+          accessor +
+          ").to(null)"
+        : ", or remove " + property + " from " + target)
     );
   }
 
@@ -691,23 +701,16 @@ public final class ChainWording {
   }
 
   /**
-   * A {@code to(null)} or {@code orElse(null)}, {@code word}, for the target property {@code
-   * target} names, as {@code Receipt::shop}.
+   * An {@code orElse(null)} for the target property {@code target} names, as {@code Receipt::shop}.
    */
-  public static String nullGiven(final String field, final String word, final String target) {
-    return word.equals("to")
-      ? field +
-        ": to(null) for " +
-        target +
-        " gives the property no value" +
-        "\n  Write the value it always holds, as set(" +
-        target +
-        ").to(...), or fill it with from(...)"
-      : field +
-        ": orElse(null) for " +
-        target +
-        " fills nothing, since the property is null already when nothing else fills it" +
-        "\n  Leave orElse out, or give it a value";
+  public static String orElseNull(final String field, final String target) {
+    return (
+      field +
+      ": orElse(null) for " +
+      target +
+      " fills nothing, since the property is null already when nothing else fills it" +
+      "\n  Leave orElse out, or give it a value"
+    );
   }
 
   /**

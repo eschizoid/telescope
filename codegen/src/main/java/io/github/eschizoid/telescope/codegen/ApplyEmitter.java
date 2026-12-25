@@ -259,7 +259,8 @@ final class ApplyEmitter {
             : word.service() != null
               ? word.service().getSimpleName() + "::" + word.serviceMethod()
               : null,
-          word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent())
+          word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent()),
+          word.once()
         )
       );
     }
@@ -1255,10 +1256,11 @@ final class ApplyEmitter {
 
     /**
      * The lines of a word: for a new object ({@code update} null) writing into {@code made}, else
-     * adding the write into {@code held} to {@code writes}. An update writes a {@code from} alone,
-     * where its first step gives a value; a replace refuses a null for a primitive; a new object
-     * leaves a primitive at its default; and a word writing the key a {@code matching} names writes
-     * a new object alone.
+     * adding the write into {@code held} to {@code writes}. An update writes a {@code from} where
+     * its first step gives a value, and a {@code using} and a {@code to} as a replace does; a
+     * change refuses a null for a primitive it must write; a new object leaves a primitive at its
+     * default; and a word writing the key a {@code matching} names, or after {@code setOnce},
+     * writes a new object alone.
      */
     private void worded(final Source out, final ApplyRules.Worded<TypeMirror> worded, final Boolean update) {
       final var word = analysis.read().words().get(worded.word());
@@ -1266,7 +1268,7 @@ final class ApplyEmitter {
       final var type = propertyType(held, property);
       final var primitive = ApplyWords.primitive(type);
       final var building = update == null;
-      if (!building && (worded.key() || (update && word.kind() != ApplyRules.Kind.FROM))) return;
+      if (!building && (worded.key() || worded.once())) return;
       final var write = building ? "made." + setter(property) : "held." + setter(property);
       final String value;
       var indent = "    ";
@@ -1338,7 +1340,7 @@ final class ApplyEmitter {
         else out.line(indent + write + "(" + value + ");");
         return;
       }
-      if (update) {
+      if (update && word.kind() == ApplyRules.Kind.FROM) {
         out.line(indent + "if (" + value + " != null) " + setTo(property, value));
         out.line("    }");
         return;

@@ -165,11 +165,13 @@ class EntityFactsTest {
     assertNull(check(RULES, NewShop.class).refusal());
     assertNull(check(RULES, NewItem.class, Item.class).refusal());
     assertEquals(
-      "Mappers.SHOP: nothing fills Item.id from NewItem\n  Add id to NewItem, or set(Item::getId).from(...)",
+      "Mappers.SHOP: nothing fills Item.id from NewItem\n  Add id to NewItem, or set(Item::getId).from(...)" +
+        "\n  To leave it empty on purpose: set(Item::getId).to(null)",
       check(new ChainRules<>(PROPS), NewItem.class, Item.class).refusal()
     );
     assertEquals(
-      "Mappers.SHOP: nothing fills Item.shop from NewItem\n  Add shop to NewItem, or set(Item::getShop).from(...)",
+      "Mappers.SHOP: nothing fills Item.shop from NewItem\n  Add shop to NewItem, or set(Item::getShop).from(...)" +
+        "\n  To leave it empty on purpose: set(Item::getShop).to(null)",
       check(new ChainRules<>(PROPS).withEntities(new OnlyGenerated()), NewItem.class, Item.class).refusal()
     );
   }

@@ -651,6 +651,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.Matching __ -> "Matching";
       case ChainWord.Protect __ -> "Protect";
       case ChainWord.Except __ -> "Except";
+      case ChainWord.Once __ -> "Once";
     };
   }
 
@@ -695,6 +696,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         case ChainWord.Matching __ -> "";
         case ChainWord.Protect __ -> "";
         case ChainWord.Except __ -> "";
+        case ChainWord.Once __ -> "";
       };
       final var written =
         word instanceof ChainWord.Constants constants
@@ -772,7 +774,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Fixed fixed -> {
-          rows.add(Mapping.constant((Accessor) fixed.target(), fixed.value()));
+          // to(null) leaves the property empty on purpose: null, or a primitive's default.
+          rows.add(Mapping.constant((Accessor) fixed.target(), fixed.value() == null ? empty(written) : fixed.value()));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Through through when through.step() == null -> {
@@ -1032,6 +1035,17 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return source.isRecord() ? method : PropertyNames.property(method);
   }
 
+  /**
+   * What a {@code to(null)} writes into target property {@code name}: null, or a primitive's
+   * default.
+   */
+  private Object empty(final String name) {
+    final var type = propertyType(target, name);
+    return type instanceof Class<?> primitive && primitive.isPrimitive()
+      ? Array.get(Array.newInstance(primitive, 1), 0)
+      : null;
+  }
+
   /** The type of property {@code name} of {@code owner}, or null where it has none of that name. */
   private static Type propertyType(final Class<?> owner, final String name) {
     for (final var property : PROPS.properties(owner)) if (property.name().equals(name)) return property.member();
@@ -1064,14 +1078,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   /**
    * Refuses {@code word} where it holds what no conversion can use or a generated mapper cannot
-   * repeat: {@code to(null)}, {@code orElse(null)}, and a step calling a method of a {@link Format}
-   * it holds, which keeps state while it formats.
+   * repeat: {@code orElse(null)}, and a step calling a method of a {@link Format} it holds, which
+   * keeps state while it formats. A {@code to(null)} leaves its property empty on purpose.
    */
   private void refuseUnheld(final String name, final ChainWord word) {
     final var written = target.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(word.target());
-    if (word instanceof ChainWord.Fixed fixed && fixed.value() == null) {
-      throw new IllegalStateException(ChainWording.nullGiven(name, "to", written));
-    }
     final var given = switch (word) {
       case ChainWord.FromSource from -> from.orElse();
       case ChainWord.Using using -> using.orElse();
@@ -1079,7 +1090,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       default -> null;
     };
     if (given != null && given.value() == null && given.supplier() == null) {
-      throw new IllegalStateException(ChainWording.nullGiven(name, "orElse", written));
+      throw new IllegalStateException(ChainWording.orElseNull(name, written));
     }
     final List<Accessor<?, ?>> steps = switch (word) {
       case ChainWord.FromSource from -> from.steps();
@@ -1120,6 +1131,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.Matching __ -> List.of();
       case ChainWord.Protect __ -> List.of();
       case ChainWord.Except __ -> List.of();
+      case ChainWord.Once __ -> List.of();
     };
     final var given = switch (word) {
       case ChainWord.FromSource from -> from.orElse();

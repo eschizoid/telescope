@@ -150,6 +150,7 @@ The carrier maps itself, and so do the parcels, an `int` written as text. Each w
 | `set(B::x).from(A::y, MAPPER)`  | fills `x` with what another mapper makes of `y`                                               |
 | `set(B::x).using(Bean::method)` | fills `x` from a method of one of your beans, taking the `A` or nothing                       |
 | `set(B::x).to(value)`           | fills `x` with the same value every time                                                      |
+| `set(B::x).to(null)`            | leaves `x` empty on purpose: null, or a primitive's default                                   |
 | `.orElse(value)`                | after a `from` or `using`: fills `x` with `value` wherever that word gave null                |
 | `each(B::xs, MAPPER)`           | fills the collection `xs` from the collection of `A` with the same name, through `MAPPER`     |
 | `set(B.X).from(A.Y, A.Z)`       | between two enums: `Y` and `Z` become `X`                                                     |
@@ -194,7 +195,8 @@ Two more rules:
 - A null written into a primitive gives its default. A `null` `Integer` fills an `int` with `0`, and a null `Boolean`
   fills a `boolean` with `false`.
 
-`orElse(null)` and `to(null)` stop the build, because a field nothing fills is null already.
+`orElse(null)` stops the build, because a field nothing else fills is null already. A field the source has nothing for
+is refused unless you say so: `set(Receipt::giftNote).to(null)` leaves it empty on purpose.
 
 ## Conditions
 
@@ -372,6 +374,7 @@ runs.
 ```text
 OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
     Add giftNote to Order, or set(Receipt::giftNote).from(...)
+    To leave it empty on purpose: set(Receipt::giftNote).to(null)
 ```
 
 **Two types that do not map themselves.** The email's `shippedOn` is text and the shipment's is a `LocalDate`, and the
@@ -452,16 +455,11 @@ ShippingMappers.EMAIL: the word for ShippingEmail::note calls ShippingMappers.un
     Make it public, or move it into that package
 ```
 
-**`orElse(null)` and `to(null)`:**
+**`orElse(null)`:**
 
 ```text
 ShippingMappers.EMAIL: orElse(null) for ShippingEmail::tracking fills nothing, since the property is null already when nothing else fills it
     Leave orElse out, or give it a value
-```
-
-```text
-ShippingMappers.EMAIL: to(null) for ShippingEmail::sender gives the property no value
-    Write the value it always holds, as set(ShippingEmail::sender).to(...), or fill it with from(...)
 ```
 
 The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `java.text.Format`](#dates-and-numbers),

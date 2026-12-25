@@ -84,6 +84,7 @@ Telescope checks every mapper while your code compiles. Next month someone adds 
 ```text
 OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
     Add giftNote to Order, or set(Receipt::giftNote).from(...)
+    To leave it empty on purpose: set(Receipt::giftNote).to(null)
 ```
 
 - **Two payment cases it cannot tell apart stop the build too.** Give `Card` an `email` and it fits both `CardView` and
@@ -158,7 +159,7 @@ Updater<ItemChange, Item> ITEM_CHANGE = apply(ItemChange.class).to(Item.class)
 
 Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.class)
     .each(Order::getItems, ITEM_CHANGE)
-    .protect(Order::getNumber, Order::getCustomer, Order::getShipTo, Order::getPayment, Order::getMargin);
+    .protect(Order::getMargin);
 
 ORDER_CHANGES.update(order, changes);
 ```
@@ -170,7 +171,8 @@ after    BAG ×1     PEN ×9     CUP ×3
 ```
 
 `matching` finds the item you mean, and items not sent stay. A SKU the order does not hold is refused, and nothing is
-written. `protect` names what no change may write. `replace` writes everything instead
+written. What the change does not name, as the order's number, is left as it is. `protect` is a guard: the build stops
+if `OrderChanges` or `ItemChange` ever sends the margin or a price. `replace` writes everything sent, nulls included
 ([changing an object](docs/changing-an-object.md)).
 
 ## Enums with different names

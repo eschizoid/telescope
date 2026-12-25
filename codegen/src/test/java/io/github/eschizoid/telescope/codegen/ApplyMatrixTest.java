@@ -473,8 +473,7 @@ class ApplyMatrixTest {
         scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "String", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
         "\"9\""
       ),
-      "MMismatchByName.U: H.v is an int and S.v a String\n" +
-        "  Make the two of one type, or protect(H::getV) and take v out of S"
+      "MMismatchByName.U: H.v is an int and S.v a String\n" + "  Make the two of one type, or take v out of S"
     ),
     refused(
       scalar(
@@ -494,7 +493,7 @@ class ApplyMatrixTest {
         "Money[c=d]"
       ),
       "MRecordByName.U: H.v is a Money, a record, and a change writes into the object it holds\n" +
-        "  Write set(H::getV).from(S::v), which hands the sent Money across, or protect(H::getV) and take v out of S"
+        "  Write set(H::getV).from(S::v), which hands the sent Money across, or take v out of S"
     ),
     // A matched element is changed in place, a new one added, and a replace removes one not
     // sent;
@@ -628,7 +627,7 @@ class ApplyMatrixTest {
   }
 
   /** The words a column writes the property with. */
-  private static final List<String> COLUMNS = List.of("byName", "from", "fromStep", "using", "to", "orElse");
+  private static final List<String> COLUMNS = List.of("byName", "from", "fromStep", "using", "to", "orElse", "setOnce");
 
   /**
    * What run {@code update} or replace of the cell of {@code row} and {@code column} prints, the
@@ -669,19 +668,21 @@ class ApplyMatrixTest {
         if (update) yield ok(held);
         yield row.kind() == Kind.PRIMITIVE ? nullSent("w", row, held) : ok("null");
       }
+      // A using and a to write on every change, update and replace alike.
       case "using" -> {
-        if (update) yield ok(held);
         if (sending) yield ok(row.word());
         yield row.kind() == Kind.PRIMITIVE
           ? "IllegalStateException: " +
             cell +
             ": B::v gave null for H.v, " +
             article(row.held()) +
-            ", which replace must write; nothing was written | " +
+            ", which a change must write; nothing was written | " +
             held
           : ok("null");
       }
-      case "to" -> update ? ok(held) : ok(row.toShown());
+      case "to" -> ok(row.toShown());
+      // A setOnce writes only an object a change makes, never the held one.
+      case "setOnce" -> ok(held);
       case "orElse" -> sending ? ok(row.word()) : update ? ok(held) : ok(row.orElseShown());
       default -> throw new IllegalArgumentException(column);
     };
@@ -901,16 +902,15 @@ class ApplyMatrixTest {
     final var sentType = byName ? row.byName() : row.boxed();
     final var sentValue = byName ? row.sentByName() : row.sentWord();
     final var property = byName ? "v" : "w";
-    final var sends = !column.equals("to") && !column.equals("using");
+    final var bean = column.equals("using") || column.equals("setOnce");
+    final var sends = !column.equals("to") && !bean;
     final var sentFields = "Long id" + (sends ? ", " + sentType + " " + property : "");
     final var made = sends
       ? "new S(1L, sending ? " + sentValue + " : null)"
-      : column.equals("using")
+      : bean
         ? "new S(sending ? 1L : null)"
         : "new S(1L)";
-    final var updater = column.equals("using")
-      ? "M" + cell(row, column) + ".U.with(new B())"
-      : "M" + cell(row, column) + ".U";
+    final var updater = bean ? "M" + cell(row, column) + ".U.with(new B())" : "M" + cell(row, column) + ".U";
     final var text =
       IMPORTS +
       "public final class " +
@@ -999,6 +999,7 @@ class ApplyMatrixTest {
       case "from" -> "\n      .set(" + name + ".H::getV).from(" + name + ".S::w)";
       case "fromStep" -> "\n      .set(" + name + ".H::getV).from(" + name + ".S::w, " + name + "::same)";
       case "using" -> "\n      .set(" + name + ".H::getV).using(" + name + ".B::v)";
+      case "setOnce" -> "\n      .setOnce(" + name + ".H::getV).using(" + name + ".B::v)";
       case "to" -> "\n      .set(" + name + ".H::getV).to(" + row.to() + ")";
       case "orElse" -> "\n      .set(" + name + ".H::getV).from(" + name + ".S::w).orElse(" + row.orElse() + ")";
       default -> throw new IllegalArgumentException(column);
@@ -1107,10 +1108,10 @@ class ApplyMatrixTest {
     }
     assertTrue(wrong.isEmpty(), () -> String.join("\n", wrong));
 
-    // The size of the matrix: 27 rows by 6 words, each accepted cell run 12 times on each path.
-    assertEquals(162, all.size());
+    // The size of the matrix: 27 rows by 7 words, each accepted cell run 12 times on each path.
+    assertEquals(189, all.size());
     assertEquals(List.of("MismatchByName", "RecordByName"), List.copyOf(refusedAtRun.keySet()));
-    assertEquals(160, accepted.size());
+    assertEquals(187, accepted.size());
   }
 
   private static final String STRUCTURES = """

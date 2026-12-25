@@ -12,6 +12,7 @@ import io.github.eschizoid.telescope.codegen.LawsModel.Named;
 import io.github.eschizoid.telescope.codegen.LawsModel.Obj;
 import io.github.eschizoid.telescope.codegen.LawsModel.Opt;
 import io.github.eschizoid.telescope.codegen.LawsModel.Path;
+import io.github.eschizoid.telescope.codegen.LawsModel.Prop;
 import io.github.eschizoid.telescope.codegen.LawsModel.Rename;
 import io.github.eschizoid.telescope.codegen.LawsModel.Scalar;
 import io.github.eschizoid.telescope.codegen.LawsModel.SetOf;
@@ -51,12 +52,6 @@ final class LawsInterpreter {
       super(why, null, false, false);
     }
   }
-
-  /**
-   * Whether an {@code update} sending an empty list or set of plain values empties the held one.
-   * Decided so, and waiting for the branch that implements it; on {@code main} it changes nothing.
-   */
-  static final boolean EMPTY_VALUES_CLEAR = System.getenv("TELESCOPE_LAWS_EMPTY_VALUES_CLEAR") != null;
 
   // ---- map --------------------------------------------------------------------------------
 
@@ -245,9 +240,11 @@ final class LawsInterpreter {
     final boolean replace,
     final boolean root
   ) throws Refused {
+    final var named = m.cls(m.sent()).props().stream().map(Prop::name).toList();
     for (final var hp : h.props()) {
-      if (root && m.protect().contains(hp.name())) continue;
       final var name = hp.name();
+      // A held property the sent class does not name is not written, protected or not.
+      if (root && !named.contains(m.sentOf(name))) continue;
       final var sv = sent.get(root ? m.sentOf(name) : name);
       final var cur = held.get(name);
       if (root && name.equals(m.lines())) {
@@ -306,13 +303,13 @@ final class LawsInterpreter {
   }
 
   /**
-   * A list or set of plain values: what was sent with something in it replaces the held contents.
+   * A list or set of plain values: what was sent replaces the held contents, an empty one included;
+   * a null was not sent.
    */
   private static Object values(final Object cur, final List<?> sent, final boolean replace, final boolean set) {
     // On update a null is not sent; a replace sending null empties the held container, and leaves a
-    // held null as it is.
+    // held null as it is. An empty one sent empties the held one, on update as on replace.
     if (sent == null) return replace && cur != null ? empty(set) : cur;
-    if (sent.isEmpty() && !replace && !EMPTY_VALUES_CLEAR) return cur;
     final var out = new ArrayList<Object>();
     final var shown = new HashSet<String>();
     for (final var e : sent) if (!set || shown.add(LawsValues.show(e))) out.add(e);
