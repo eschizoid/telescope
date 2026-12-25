@@ -59,7 +59,6 @@ final class LawsMachine {
     Map.entry("map.rule", "what is built holds, for each property, what its rule says"),
     Map.entry("map.paths", "the runtime path and the generated code give the same answer or the same refusal"),
     Map.entry("map.paths.first", "where a value holds two things to refuse, both paths name the same one"),
-    Map.entry("map.processor.service", "a chain asking a bean generates code that compiles, whatever else it converts"),
     Map.entry("map.source", "the source is unchanged"),
     Map.entry("map.null", "null gives null"),
     Map.entry("map.twice", "mapping twice gives equal results"),
@@ -262,9 +261,7 @@ final class LawsMachine {
       final var rt = runMap(columns.runtime(), m, invent.mapValue(m), 0);
       final var detail =
         "the processor refuses:\n  " + refusedAtCompile + "\nthe runtime path gives:\n  " + rt.result();
-      if (refusedAtCompile.contains("__Nested") && refusedAtCompile.contains("Labels")) {
-        find("map.processor.service", seed, m.pkg(), source, detail);
-      } else if (!sameRefusal(refusedAtCompile, rt.result())) find("map.processor", seed, m.pkg(), source, detail);
+      if (!sameRefusal(refusedAtCompile, rt.result())) find("map.processor", seed, m.pkg(), source, detail);
       else find("map.rule", seed, m.pkg(), source, "both paths refuse a model the rules accept:\n" + detail);
       return;
     }

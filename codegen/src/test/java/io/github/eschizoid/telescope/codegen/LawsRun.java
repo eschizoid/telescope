@@ -30,19 +30,7 @@ final class LawsRun {
    * Laws the build does not hold, each with the find that breaks it on {@code main}. A law leaves
    * this map when its find is fixed.
    */
-  static final Map<String, String> KNOWN = Map.of(
-    "map.paths.first",
-    "the paths convert a pair's properties in different orders, so of two refusals they name different ones",
-    "map.processor.service",
-    "a chain with a using and a list filling a set generates a call handing the bean to a conversion that takes none"
-  );
-
-  /**
-   * The find "chains of one name in two packages": two chains held by fields of one class and field
-   * name, in two packages of one compilation, share the generated code's lambdas, and the build
-   * fails. While true, each model names its mappers' interface after itself.
-   */
-  static final boolean ONE_NAME_IN_TWO_PACKAGES_FAILS = true;
+  static final Map<String, String> KNOWN = Map.of();
 
   /**
    * The find "a matched collection's getter is read after the writes start": on both paths, the

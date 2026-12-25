@@ -89,21 +89,32 @@ final class ServiceThreading {
     final var declared = declarations(services);
     // Declarations first: each static method takes the services after its own parameters, those
     // of a nested class holding element conversions too, which the bridge calls by the class.
+    // A nested class ends where its braces close: the helpers some element classes hold are written
+    // at the indentation of the bridge's own methods, so an indentation does not tell where it
+    // ends.
     String nested = null;
+    var depth = 0;
     for (var i = 0; i < lines.size(); i++) {
       final var line = lines.get(i);
       final var opened = NESTED_CLASS.matcher(line);
       if (opened.matches()) {
         nested = opened.group(1).equals("Fn") ? null : opened.group(1);
         if (nested != null) own.put(nested, new Callee(services, null));
+        depth = 1;
         continue;
       }
-      if (line.equals("  }")) nested = null;
       if (nested != null) {
+        depth += braces(line);
+        if (depth <= 0) nested = null;
         final var inner = NESTED_METHOD.matcher(line);
-        if (!inner.find()) continue;
-        final var at = inner.end() - ") {".length();
-        lines.set(i, line.substring(0, at) + (inner.group(2).isEmpty() ? "" : ", ") + declared + line.substring(at));
+        final var helper = STATIC_METHOD.matcher(line);
+        if (inner.find()) {
+          final var at = inner.end() - ") {".length();
+          lines.set(i, line.substring(0, at) + (inner.group(2).isEmpty() ? "" : ", ") + declared + line.substring(at));
+        } else if (helper.matches()) {
+          final var at = line.lastIndexOf(") {");
+          lines.set(i, line.substring(0, at) + (helper.group(2).isEmpty() ? "" : ", ") + declared + line.substring(at));
+        }
         continue;
       }
       final var method = STATIC_METHOD.matcher(line);
@@ -313,6 +324,25 @@ final class ServiceThreading {
       i = end;
     }
     return out.toString();
+  }
+
+  /**
+   * How many more braces {@code line} opens than it closes, outside string and character literals.
+   */
+  private static int braces(final String line) {
+    var count = 0;
+    var i = 0;
+    while (i < line.length()) {
+      final var c = line.charAt(i);
+      if (c == '"' || c == '\'') {
+        i = literalEnd(line, i);
+        continue;
+      }
+      if (c == '{') count++;
+      else if (c == '}') count--;
+      i++;
+    }
+    return count;
   }
 
   private static boolean isDeclaration(final String text, final int at) {

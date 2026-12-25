@@ -299,11 +299,11 @@ final class LawsModel {
   }
 
   /**
-   * The interface holding a model's mappers: {@code M} in every model, or one named after the model
-   * while {@link LawsRun#ONE_NAME_IN_TWO_PACKAGES_FAILS}.
+   * The interface holding a model's mappers: {@code M} in every model, so every compilation holds
+   * chains of one class and field name in several packages.
    */
   static String mappers(final String pkg) {
-    return LawsRun.ONE_NAME_IN_TWO_PACKAGES_FAILS ? "M" + pkg.replaceAll("^.*([ma]\\d+)$", "$1") : "M";
+    return "M";
   }
 
   private static String word(final MapModel m, final Word w) {
