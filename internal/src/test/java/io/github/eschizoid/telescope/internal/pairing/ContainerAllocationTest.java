@@ -21,6 +21,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.Stack;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
@@ -434,5 +435,14 @@ class ContainerAllocationTest {
       assertTrue(ALLOCATION.copiesInPlace(AbstractList.class, Kind.LIST, List.class, null));
       assertFalse(ALLOCATION.copiesInPlace(AbstractSequentialList.class, Kind.LIST, List.class, null));
     }
+  }
+
+  @Test
+  @DisplayName("a builder keeps what a container promises, unless it promises an order a builder cannot take")
+  void aBuilderKeepsNoOrder() {
+    assertTrue(ALLOCATION.builderKeepsPromise(ArrayList.class));
+    assertTrue(ALLOCATION.builderKeepsPromise(Set.class));
+    assertFalse(ALLOCATION.builderKeepsPromise(TreeSet.class));
+    assertFalse(ALLOCATION.builderKeepsPromise(SortedMap.class));
   }
 }

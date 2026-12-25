@@ -1656,6 +1656,52 @@ class BeansTest {
       assertInstanceOf(AbstractWithBuilder.class, built);
     }
 
+    /** A container reached only through a builder type no code outside it can name. */
+    public abstract static class PrivateBuilt {
+
+      public static Hidden builder() {
+        return new Hidden();
+      }
+
+      /** The only class that builds one. */
+      public static final class Made extends PrivateBuilt {}
+
+      private static final class Hidden {
+
+        public PrivateBuilt build() {
+          return new Made();
+        }
+      }
+    }
+
+    /** A class whose builder's build() gives a class it is not. */
+    public abstract static class MisBuilt {
+
+      public static Builder builder() {
+        return new Builder();
+      }
+
+      /** Builds an Object rather than a MisBuilt. */
+      public static final class Builder {
+
+        public Object build() {
+          return new Object();
+        }
+      }
+    }
+
+    @Test
+    @DisplayName("a builder type no code outside its class can name is no route, so there is no allocator")
+    void privateBuilderTypeYieldsNoAllocator() {
+      assertNull(Beans.intermediateAllocator(PrivateBuilt.class).get());
+    }
+
+    @Test
+    @DisplayName("a builder whose build() gives a class the type is not is no route, so there is no allocator")
+    void buildOfAnotherClassYieldsNoAllocator() {
+      assertNull(Beans.intermediateAllocator(MisBuilt.class).get());
+    }
+
     @Test
     @DisplayName("an abstract class answers no, rather than yielding a supplier that raises a linkage error")
     void abstractClassAnswersNullRatherThanThrowing() {
