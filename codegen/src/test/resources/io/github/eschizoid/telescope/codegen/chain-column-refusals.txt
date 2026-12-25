@@ -115,6 +115,111 @@ FIXED_SCALARS: an Integer into a property the target fixes to String
     Deep map: property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String, but the value handed across for it is a java.lang.Integer. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
 FIXED_SCALARS: an Object[] into a property the target fixes to String[]
     Deep map: property 'first' of io.github.eschizoid.telescope.codegen.$Tgt is fixed to java.lang.String[], but the value handed across for it is a java.lang.Object[]. The other side passes the type variable through, and the value it holds there is not of the class this side fixes. Give both sides the same type argument, or convert it with a step on 'first', set(...).from(..., step).
+GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super Integer>, takes it
+      Write a static method that takes a $Src and gives the List<? super Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from java.sql.Timestamp into java.util.List<java.sql.Timestamp>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Timestamp>, takes it
+      Write a static method that takes a $Src and gives the List<Timestamp>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T extends Number> T forward(final String a) { return null; } from String into String
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a String, takes it
+      Write a static method that takes a $Src and gives the String, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, ? extends Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends Integer>, takes it
+      Write a static method that takes a $Src and gives the Map<String, ? extends Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, Integer>, takes it
+      Write a static method that takes a $Src and gives the Map<String, Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List into String
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a String, takes it
+      Write a static method that takes a $Src and gives the String, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Long
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Long, takes it
+      Write a static method that takes a $Src and gives the Long, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it
+      Write a static method that takes a $Src and gives the List<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it
+      Write a static method that takes a $Src and gives the List<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into Comparable<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<Integer>, takes it
+      Write a static method that takes a $Src and gives the Comparable<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.ArrayList<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an ArrayList<String>, takes it
+      Write a static method that takes a $Src and gives the ArrayList<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<? extends Number> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<?> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<CharSequence>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it
+      Write a static method that takes a $Src and gives the List<CharSequence>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); } from java.util.List<? extends java.util.Optional<String>> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends String>, takes it
+      Write a static method that takes a $Src and gives the List<? extends String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<String>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it
+      Write a static method that takes a $Src and gives the List<String>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<String> into java.util.List<CharSequence>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it
+      Write a static method that takes a $Src and gives the List<CharSequence>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<? extends Integer> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List<String> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.Map<String, T> a) { return new java.util.ArrayList<>(a.values()); } from java.util.Map<String, String> into java.util.List<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it
+      Write a static method that takes a $Src and gives the List<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer[]>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends Integer[]>, takes it
+      Write a static method that takes a $Src and gives the List<? extends Integer[]>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer[]>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer[]>, takes it
+      Write a static method that takes a $Src and gives the List<Integer[]>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from Integer into java.util.List<java.util.List<? extends CharSequence>>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends CharSequence>>, takes it
+      Write a static method that takes a $Src and gives the List<List<? extends CharSequence>>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends CharSequence>>, takes it
+      Write a static method that takes a $Src and gives the List<List<? extends CharSequence>>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); } from String into java.util.List<java.util.Set<String>>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Set<String>>, takes it
+      Write a static method that takes a $Src and gives the List<Set<String>>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends Number>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends Number>, takes it
+      Write a static method that takes a $Src and gives the Map<String, ? extends Number>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, CharSequence>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, CharSequence>, takes it
+      Write a static method that takes a $Src and gives the Map<String, CharSequence>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Long>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<? extends Long>, takes it
+      Write a static method that takes a $Src and gives the Optional<? extends Long>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<Long>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<Long>, takes it
+      Write a static method that takes a $Src and gives the Optional<Long>, and fill the property with it: set($Tgt::child).from(Conversions::child)
+GENERIC_RESULTS: <T> java.util.Optional<T> forward(final java.util.function.Supplier<T> a) { return java.util.Optional.ofNullable(a.get()); } from java.util.function.Supplier<String> into java.util.Optional<Integer>
+    $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<Integer>, takes it
+      Write a static method that takes a $Src and gives the Optional<Integer>, and fill the property with it: set($Tgt::child).from(Conversions::child)
 GENERIC_SEALED_REFUSALS: a case giving the interface a type built over its own variable
     $SrcChain.CHAIN: component 'r' is a io.github.eschizoid.telescope.codegen.$Res<java.util.List<java.lang.Integer>>, and its case io.github.eschizoid.telescope.codegen.$Many gives the interface the type arguments <java.util.List<T>>, which are not the component's. A case converts as its class pairs with the other side's, not as the component's type arguments read it, so it is refused rather than converted for a type it does not hold. Remove the case from the permits clause, or convert it with a step on 'r', set(...).from(..., step).
 GENERIC_SEALED_REFUSALS: a case of a sealed case giving the interface another type argument
