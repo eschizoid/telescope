@@ -472,7 +472,7 @@ class ChainContainerShapesTest {
           final var items = out.getClass().getMethod("items").invoke(out);
           return (out + " in " + items.getClass().getName()).replace(column + ".", "$.");
         } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
-          var cause = (Throwable) e;
+          Throwable cause = e;
           while (cause.getCause() != null && !(cause instanceof IllegalStateException)) cause = cause.getCause();
           // A refusal is telescope's, by its words; anything else thrown is no refusal.
           return cause instanceof IllegalStateException || cause instanceof IllegalArgumentException
