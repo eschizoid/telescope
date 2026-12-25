@@ -78,13 +78,12 @@ List<Customer> customers = CUSTOMER.checkEach(rows).orElseThrow();
 
 ## What is collected, and what is thrown
 
-- Collected: what `map` refuses as a value, and nothing else. That is text that fits no number, enum or `boolean` of the
-  same name, a missing value for a primitive, text a step cannot parse, as `from(Row::id, UUID::fromString)` refuses
-  `q`, and a `RefusedValueException`, thrown by a step, by a method a lambda calls, or by an object `using` asks. A
-  mapper a lambda calls refuses only its first value, named by the property the lambda reads.
-- A lambda that parses throws what the parser throws, as `map` does: `from(r -> UUID.fromString(r.id()))` gives the
-  `IllegalArgumentException` itself. To have the text collected, write the parse as a step,
-  `from(Row::id, UUID::fromString)`.
+- A step or a lambda that throws `IllegalArgumentException` or `DateTimeException` has refused a value; anything else it
+  throws is a bug, and is thrown. A refused value is named by the property the step or the lambda reads, or the one it
+  fills where a lambda reads several, and worded by what was wanted: `not a date`, `not a UUID`.
+- Also collected: text that fits no number, enum or `boolean` of the same name, a missing value for a primitive, and a
+  `RefusedValueException`, thrown by a step, by a method a lambda calls, or by an object `using` asks, which is the only
+  thing collected from such an object. A mapper a lambda calls refuses only its first value.
 - Anything else is thrown, as from `map`: the exception the step or the bean threw, with a note of where. In a loop over
   rows it ends the loop, as `map` would. If a value was refused before it, the refusal is thrown and the failure is
   attached to it, and logged once at `WARNING`, its class and stack without its message. `check` calls every row, so an

@@ -24,17 +24,23 @@ public final class KeptFailures {
    * since a bug may hide behind a refusal whichever way the result is then used.
    */
   public static RuntimeException kept(final RuntimeException failure, final String place) {
-    if (failure instanceof Unvalued) return failure;
-    final var kept = new Unvalued(failure);
+    final var kept = failure instanceof Unvalued unvalued ? unvalued : new Unvalued(failure);
+    if (kept.logged) return kept;
+    kept.logged = true;
     if (LOGGER.isLoggable(Level.WARNING)) LOGGER.log(
       Level.WARNING,
       "a " +
-        failure.getClass().getName() +
+        kept.of.getClass().getName() +
         " was met after a value was refused" +
         (place == null ? "" : " at " + place),
       kept
     );
     return kept;
+  }
+
+  /** {@code failure} as {@link #kept} keeps it, not yet logged: {@code kept} logs it, once. */
+  static RuntimeException unlogged(final RuntimeException failure) {
+    return failure instanceof Unvalued unvalued ? unvalued : new Unvalued(failure);
   }
 
   /** Whether {@code failure} is one a refusal keeps, as {@link #kept} keeps it. */
@@ -70,6 +76,9 @@ public final class KeptFailures {
     private static final long serialVersionUID = 1L;
 
     private final transient RuntimeException of;
+
+    // Whether it was logged, which happens once.
+    private transient boolean logged;
 
     Unvalued(final RuntimeException of) {
       super(of.getClass().getName(), null, true, true);

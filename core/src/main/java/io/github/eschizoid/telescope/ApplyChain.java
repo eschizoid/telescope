@@ -545,7 +545,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
               null,
               Applying.plan(shared.name(), this.sent, held, words),
               shared.needs(),
-              shared.trail()
+              shared.runs()
             );
       known = (ApplyCode<P, E>) Applying.of(runtime, this, bound == null ? null : bound.byClass());
       checking = known;

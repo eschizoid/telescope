@@ -240,10 +240,13 @@ class CheckTest {
     .from(t -> Integer.parseInt(t.start()) + Integer.parseInt(t.end()));
 
   @Test
-  @DisplayName("what a lambda's parse throws is thrown, as map throws it, since map refuses no value there")
+  @DisplayName("a lambda's refusal is named by the one property it reads, or else by the one it fills")
   void lambdas() {
-    assertThrows(DateTimeParseException.class, () -> SPAN.map(new Text("soon", "x")));
-    assertThrows(DateTimeParseException.class, () -> SPAN.check(new Text("soon", "x")));
+    assertEquals(
+      List.of(new Problem("start", "not a date"), new Problem("days", "not a number")),
+      problems(SPAN.check(new Text("soon", "x")))
+    );
+    assertThrows(DateTimeParseException.class, () -> SPAN.map(new Text("soon", "x")), "map is unchanged");
   }
 
   record Twice(String day) {}

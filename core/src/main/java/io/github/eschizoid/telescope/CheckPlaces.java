@@ -44,14 +44,13 @@ import java.util.function.Supplier;
  * ever sees a value nobody sent. Its other properties, elements and words are still worked out,
  * since they read the source and not the object being made.
  *
- * <p>A place collects what {@code map} refuses as a value: a {@link RefusedValueException} from
- * anywhere, text a built-in conversion cannot read, and an {@link IllegalArgumentException} or a
- * {@link DateTimeException} a step throws for the text it is handed. What a lambda throws is not
- * among them. Since a step's failure may also be a bug, as a parse of a missing configuration
- * value, it is logged at {@code DEBUG} with its class and stack, never its message, which repeats
- * the value. Any other failure is a bug, thrown as {@code map} throws it; where a value was refused
- * before it, the refusal stands and the failure is kept with it, its class and stack without its
- * message.
+ * <p>A step or a lambda that throws an {@link IllegalArgumentException} or a {@link
+ * DateTimeException} has refused a value, and a place collects it, with a {@link
+ * RefusedValueException} from anywhere and text a built-in conversion cannot read. Since such a
+ * failure may also be a bug, as a parse of a missing configuration value, it is logged at {@code
+ * DEBUG} with its class and stack, never its message, which repeats the value. Any other failure is
+ * a bug, thrown as {@code map} throws it; where a value was refused before it, the refusal stands
+ * and the failure is kept with it, its class and stack without its message.
  */
 final class CheckPlaces {
 
@@ -266,16 +265,21 @@ final class CheckPlaces {
     }
     // telescope's own check of what it built, handed the mark of a refusal, is that refusal's
     // doing.
-    if (
-      failure instanceof ClassCastException && String.valueOf(failure.getMessage()).contains(Refused.class.getName())
-    ) {
-      return REFUSED;
-    }
+    if (ours(failure)) return REFUSED;
     if (checks.count() > 0) {
       checks.suppress(failure);
       return REFUSED;
     }
     throw checks.bug(failure);
+  }
+
+  /**
+   * Whether {@code failure} is a cast refusing {@link #REFUSED}, which only telescope's code makes.
+   */
+  private static boolean ours(final RuntimeException failure) {
+    return (
+      failure instanceof ClassCastException && String.valueOf(failure.getMessage()).contains(Refused.class.getName())
+    );
   }
 
   // ---------------------------------------------------------------- words
@@ -463,15 +467,18 @@ final class CheckPlaces {
       }
       final var step = k < steps.size() ? steps.get(k) : null;
       final var lambda = step != null && LambdaIntrospection.isLambda(step);
-      // A mapper a lambda calls refuses the first value it cannot take, in telescope's words: named
-      // by the property the lambda reads, since the lambda's own places are not known.
-      final var text = CheckWording.textRefused(failure.getMessage());
-      if (lambda && failure instanceof IllegalArgumentException && text != null) {
-        checks.refuse(lambdaRead(step), text.reason());
+      // A lambda that throws one of the two has refused a value, named by the one property it
+      // reads,
+      // else by the property it fills; a mapper it calls words its refusal of text itself.
+      if (lambda && (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)) {
+        final var field = lambdaRead(step);
+        final var text =
+          failure instanceof IllegalArgumentException ? CheckWording.textRefused(failure.getMessage()) : null;
+        if (text == null) checks.taken(failure, field);
+        checks.refuse(field, text == null ? CheckWording.reason(gives(step)) : text.reason());
         return REFUSED;
       }
       if (
-        !lambda &&
         step != null &&
         handed instanceof CharSequence &&
         (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)
@@ -481,8 +488,10 @@ final class CheckPlaces {
         checks.refuse(field, CheckWording.reason(gives(step)));
         return REFUSED;
       }
+      // telescope's own check of what it built, handed the mark of a refusal, is that refusal's
+      // doing.
+      if (ours(failure)) return REFUSED;
       final var noted = MappedAt.at(failure, placed.place());
-      if (checks.count() > mark) return REFUSED;
       if (checks.count() > 0) {
         checks.suppress(noted);
         return REFUSED;

@@ -130,7 +130,8 @@ public final class Changes {
     if (refused.isEmpty()) return failure;
     final var thrown = combined(refused);
     // Kept as check keeps one: its class, stack and where the mapper was, never its message.
-    suppress(thrown, KeptFailures.kept(failure, null));
+    // While a check runs, the check logs it once, with the place the change was made at.
+    suppress(thrown, Checks.isOpen() ? KeptFailures.unlogged(failure) : KeptFailures.kept(failure, null));
     return thrown;
   }
 

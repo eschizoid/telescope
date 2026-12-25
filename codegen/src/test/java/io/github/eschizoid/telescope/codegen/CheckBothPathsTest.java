@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test;
  * names: text that is no number or no constant, a step that cannot parse, a bean's refusal, a list,
  * a set, a map, a missing value for a primitive and a constructor's refusal; and a failure met
  * after a refusal wherever it is met, a step of an updater an {@code each} names, a mapper a lambda
- * calls and a lambda's parse, which is thrown as {@code map} throws it. Both paths give the same
- * problems, kept failures and warnings in the same order, and an object one of whose values is
- * refused is never built.
+ * calls, a lambda's parse into a record, into a bean, nested and in an element, and an object
+ * {@code using} asks, whose own failure is thrown. Both paths give the same problems, kept failures
+ * and warnings in the same order, and an object one of whose values is refused is never built.
  */
 class CheckBothPathsTest {
 
@@ -168,6 +168,27 @@ class CheckBothPathsTest {
         "package ck;\n\nimport java.time.LocalDate;\n\npublic record Stay(LocalDate day, Home home) {}\n"
       ),
       ProcessorHarness.source("ck.Ref", "package ck;\n\npublic record Ref(String u) {}\n"),
+      ProcessorHarness.source("ck.Named", "package ck;\n\npublic record Named(String n) {}\n"),
+      ProcessorHarness.source(
+        "ck.Picky",
+        "package ck;\n\npublic class Picky {\n" +
+          "  public String n(final Ref ref) { throw new IllegalArgumentException(\"db\"); }\n" +
+          "}\n"
+      ),
+      ProcessorHarness.source("ck.Texts", "package ck;\n\npublic record Texts(String u, String k, String d) {}\n"),
+      ProcessorHarness.source(
+        "ck.Parsed",
+        "package ck;\n\n" + HEAD + "public record Parsed(UUID u, Kind k, LocalDate d) {}\n"
+      ),
+      ProcessorHarness.source("ck.ParsedB", bean("ParsedB", "UUID", "u", "Kind", "k", "LocalDate", "d")),
+      ProcessorHarness.source(
+        "ck.Folder",
+        "package ck;\n\n" + HEAD + "public record Folder(Texts one, List<Texts> many) {}\n"
+      ),
+      ProcessorHarness.source(
+        "ck.FolderR",
+        "package ck;\n\n" + HEAD + "public record FolderR(Parsed one, List<Parsed> many) {}\n"
+      ),
       ProcessorHarness.source("ck.RefR", "package ck;\n\nimport java.util.UUID;\n\npublic record RefR(UUID u) {}\n"),
       ProcessorHarness.source(
         "ck.Review",
@@ -188,6 +209,15 @@ class CheckBothPathsTest {
           "    .set(Stay::day).from(Visit::day, LocalDate::parse).set(Stay::home).from(v -> HOME.map(v.ad()));\n" +
           "  Mapper<Ref, RefR> REF_STEP = map(Ref.class).to(RefR.class).set(RefR::u).from(Ref::u, UUID::fromString);\n" +
           "  Mapper<Ref, RefR> REF_LAMBDA = map(Ref.class).to(RefR.class).set(RefR::u).from(r -> UUID.fromString(r.u()));\n" +
+          "  Mapper<Ref, Named> PICKY = map(Ref.class).to(Named.class).set(Named::n).using(Picky::n);\n" +
+          "  Mapper<Texts, Parsed> PARSED = map(Texts.class).to(Parsed.class)\n" +
+          "    .set(Parsed::u).from(t -> UUID.fromString(t.u())).set(Parsed::k).from(t -> Kind.valueOf(t.k()))\n" +
+          "    .set(Parsed::d).from(t -> LocalDate.parse(t.d()));\n" +
+          "  Mapper<Texts, ParsedB> PARSED_B = map(Texts.class).to(ParsedB.class)\n" +
+          "    .set(ParsedB::getU).from(t -> UUID.fromString(t.u())).set(ParsedB::getK).from(t -> Kind.valueOf(t.k()))\n" +
+          "    .set(ParsedB::getD).from(t -> LocalDate.parse(t.d()));\n" +
+          "  Mapper<Folder, FolderR> FOLDER = map(Folder.class).to(FolderR.class)\n" +
+          "    .set(FolderR::one).from(Folder::one, PARSED).each(FolderR::many, PARSED);\n" +
           "}\n"
       ),
       ProcessorHarness.source(
@@ -237,7 +267,12 @@ class CheckBothPathsTest {
           "      say(() -> Review.STAY.check(new Visit(\"x\", new Adr(\"z\", 1))).orElseThrow()),\n" +
           "      say(() -> Review.REF_STEP.check(new Ref(\"q\")).orElseThrow()),\n" +
           "      say(() -> Review.REF_LAMBDA.check(new Ref(\"q\")).orElseThrow()),\n" +
-          "      say(() -> Review.REF_LAMBDA.map(new Ref(\"q\"))));\n" +
+          "      say(() -> Review.REF_LAMBDA.map(new Ref(\"q\"))),\n" +
+          "      say(() -> Review.PICKY.with(new Picky()).check(new Ref(\"q\")).orElseThrow()),\n" +
+          "      say(() -> Review.PARSED.check(new Texts(\"q\", \"C\", \"soon\")).orElseThrow()),\n" +
+          "      say(() -> Review.PARSED_B.check(new Texts(\"q\", \"C\", \"soon\")).orElseThrow()),\n" +
+          "      say(() -> Review.FOLDER.check(new Folder(new Texts(\"q\", \"A\", \"2026-01-01\"),\n" +
+          "        List.of(new Texts(UUID.randomUUID().toString(), \"B\", \"2026-01-01\"), new Texts(\"q\", \"C\", \"soon\")))).orElseThrow()));\n" +
           "  }\n" +
           "}\n"
       ),
@@ -334,7 +369,7 @@ class CheckBothPathsTest {
     );
     assertEquals(
       "[l[0].d: not a date] kept java.lang.IllegalStateException" +
-        " | WARNING a java.lang.IllegalStateException was met after a value was refused",
+        " | WARNING a java.lang.IllegalStateException was met after a value was refused at l[0]",
       lines[6],
       "a bug the updater's own refusal keeps stays kept by the check's"
     );
@@ -346,8 +381,16 @@ class CheckBothPathsTest {
     );
     assertEquals("[day: not a date, ad: not a number]", lines[9]);
     assertEquals("[u: not a UUID]", lines[10], "a step's parse is collected");
-    assertEquals("threw IllegalArgumentException", lines[11], "a lambda's parse is thrown, as map throws it");
-    assertEquals("threw IllegalArgumentException", lines[12]);
+    assertEquals("[u: not a UUID]", lines[11], "a lambda's IllegalArgumentException is a refused value");
+    assertEquals("threw IllegalArgumentException", lines[12], "map is unchanged");
+    assertEquals("threw IllegalArgumentException", lines[13], "an object using asks has its own failure thrown");
+    assertEquals("[u: not a UUID, k: not one of A, B, d: not a date]", lines[14], "lambdas into a record");
+    assertEquals(lines[14], lines[15], "lambdas into a bean, named by its properties");
+    assertEquals(
+      "[one.u: not a UUID, many[1].u: not a UUID, many[1].k: not one of A, B, many[1].d: not a date]",
+      lines[16],
+      "lambdas nested and in an element"
+    );
   }
 
   private static List<String> sorted(final String problems) {

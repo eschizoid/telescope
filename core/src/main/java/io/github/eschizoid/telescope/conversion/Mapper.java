@@ -246,7 +246,9 @@ public class Mapper<A, B> implements Function<A, B> {
     }
     final var bound = (Mapper<A, B>) this.services.bind(this, services);
     // A copy of a chain bound again still says what the chain says.
-    return explainedBound == null ? bound : new Mapper<>(bound, bound.services, explainedBound, explainedBound, bound.checker);
+    return explainedBound == null
+      ? bound
+      : new Mapper<>(bound, bound.services, explainedBound, explainedBound, bound.checker);
   }
 
   /**

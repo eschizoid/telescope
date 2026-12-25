@@ -19,11 +19,12 @@ fixes it, and learns of the next, and a clerk importing a file gets one cell per
    parser's message repeats it; a `RefusedValueException` keeps its own words. `RefusedValueException` holds a list of
    problems, one for a refusal a row throws, and both starters answer 422 with `errors`, keeping `field` where there is
    one.
-3. **What is collected:** text a built-in conversion cannot read; a `RefusedValueException` from anywhere; an
-   `IllegalArgumentException` or a `DateTimeException` a step of `from` throws for the text it was handed, as a step of
-   an updater an `each` names does. That is what `map` refuses as a value, and nothing else is collected: what a lambda
-   throws is thrown, as `map` throws it, and a refusal of telescope's own inside a lambda is named by the one source
-   property its body calls, else by the property it fills. Everything else is a bug, thrown as `map` throws it. One
+3. **What is collected:** a step or a lambda that throws `IllegalArgumentException` or `DateTimeException` has refused a
+   value; anything else it throws is a bug, and is thrown. One rule nobody has to look up, and a step carries the same
+   risk already. A step is named by the property it reads, a lambda by the one source property its body calls, else by
+   the property it fills, and the reason is worded by what was wanted, never with the exception's message. Also
+   collected: text a built-in conversion cannot read, and a `RefusedValueException` from anywhere, which is all that is
+   collected from an object `using` asks. `map` is unchanged. Everything else is a bug, thrown as `map` throws it. One
    source property refused by two words is one problem, and the problems come in `map`'s order, so the first is the
    value `map` refuses.
 4. **One conversion of its own, on both paths.** `check` runs a second conversion, built from the chain's words by the
