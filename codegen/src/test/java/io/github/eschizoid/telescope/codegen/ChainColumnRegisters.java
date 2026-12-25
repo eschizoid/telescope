@@ -424,6 +424,214 @@ final class ChainColumnRegisters {
   /** Cells a chain answers otherwise than the older form owes. */
   static final Map<String, Difference> DIFFERENCES = Map.ofEntries(
     Map.entry(
+      "ALLOCATIONS: a class whose no-argument constructor is private",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ALLOCATIONS: a class with only a copy constructor, elements converted",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ALLOCATIONS: a list of an abstract class whose family default is not one of it",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ALLOCATIONS: a list of classes whose no-argument constructor is private",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ALLOCATIONS: a list of classes with only a copy constructor, elements converted",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ALLOCATIONS: a raw EnumMap from a raw map",
+      new Difference(
+        "refused: $SrcChain.CHAIN: java.util.EnumMap is built from the class of its keys, and this declaration names none. Declare its key type, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.EnumMap is built from the class of its keys, and this declaration names none. Declare its key type, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ALLOCATIONS: an abstract class whose family default is not one of it",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ALLOCATIONS: an interface of the adopter's own",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Mine has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a io.github.eschizoid.telescope.codegen.$Mine. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Mine has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a io.github.eschizoid.telescope.codegen.$Mine. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "CONSTRUCTIONS: package-private name-matched constructor",
+      new Difference(
+        "refused: $SrcChain.CHAIN: the mapper cannot build $Tgt, which has no builder, no constructor whose parameters are named after its fields, and no setters",
+        "refused: IllegalStateException: io.github.eschizoid.telescope.codegen.$Tgt cannot be built by name — needs a static builder(), a no-arg constructor with setters, or exactly one public constructor whose arity matches the property count (1), whose parameter names are known, and whose parameter names line up with the getter-derived properties. Primary fix: compile the target class with javac -parameters or -g so its constructor arguments can be matched by name; inside a native image only -parameters keeps them. Or make it in a step, set(...).from(..., step).",
+        "FIND: the processor says the target has no builder, no constructor named after its fields and no setters, though it has one only its own package reaches, and the runtime path refuses in words no chain leads"
+      )
+    ),
+    Map.entry(
+      "CONSTRUCTIONS: package-private static builder()",
+      new Difference(
+        "refused: $SrcChain.CHAIN: the mapper cannot build $Tgt, which has no builder, no constructor whose parameters are named after its fields, and no setters",
+        "refused: IllegalStateException: io.github.eschizoid.telescope.codegen.$Tgt cannot be built by name — needs a static builder(), a no-arg constructor with setters, or exactly one public constructor whose arity matches the property count (1), whose parameter names are known, and whose parameter names line up with the getter-derived properties. Primary fix: compile the target class with javac -parameters or -g so its constructor arguments can be matched by name; inside a native image only -parameters keeps them. Or make it in a step, set(...).from(..., step).",
+        "FIND: the processor says the target has no builder, no constructor named after its fields and no setters, though it has one only its own package reaches, and the runtime path refuses in words no chain leads"
+      )
+    ),
+    Map.entry(
+      "CONTAINER_CLASS_PAIRS: a list from a class that takes only a capacity",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "CONTAINER_CLASS_PAIRS: a list from a class whose no-argument constructor is private",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "CONTAINER_CLASS_PAIRS: a list into a class that takes only a capacity",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$TB has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$TB has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "CONTAINER_CLASS_PAIRS: a map from a class that takes only a capacity",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "ENUM_CELLS: enums in an EnumSet, which no rebuild can build",
+      new Difference(
+        "refused: $SrcChain.CHAIN: field 'items': Deep map: java.util.EnumSet has no instance of its own, and the class a rebuild builds in its place, java.util.LinkedHashSet, is not a java.util.EnumSet. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.EnumSet has no instance of its own, and the class a rebuild builds in its place, java.util.LinkedHashSet, is not a java.util.EnumSet. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
+        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
+      )
+    ),
+    Map.entry(
+      "FORMAT_CELLS: a date pattern the JDK does not compile is refused by name",
+      new Difference(
+        "refused: IllegalArgumentException: Pattern includes reserved character: '{'",
+        "refused: IllegalArgumentException: Pattern includes reserved character: '{'",
+        "RIGHT: the application's own constant compiles the pattern, so the JDK refuses it in its words before any chain is built, alike on both paths"
+      )
+    ),
+    Map.entry(
+      "FORMAT_CELLS: a number pattern the JDK does not compile is refused by name",
+      new Difference(
+        "refused: IllegalArgumentException: Multiple decimal separators in pattern \"#.##.0\"",
+        "refused: IllegalArgumentException: Multiple decimal separators in pattern \"#.##.0\"",
+        "RIGHT: the application's own constant compiles the pattern, so the JDK refuses it in its words before any chain is built, alike on both paths"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super Integer>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Object>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super java.lang.Integer>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, ? extends Integer>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, Integer>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends java.lang.Integer>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends String>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends java.lang.String>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer[]>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer[]>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends java.lang.Integer[]>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from Integer into java.util.List<java.util.List<? extends CharSequence>>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<CharSequence>>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends java.lang.CharSequence>>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<CharSequence>>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends java.lang.CharSequence>>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends Number>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, Number>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends java.lang.Number>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Long>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<Long>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<? extends java.lang.Long>, takes it",
+        "FIND: the processor writes the property's type with its wildcards resolved and its classes by simple name, where the runtime path writes the type as it is declared"
+      )
+    ),
+    Map.entry(
+      "SOURCES_CLAIMED_TWICE: a forward-only target path through a class no write strategy builds",
+      new Difference(
+        "refused: $SrcCarrier.PATH0: set($Shape::getLabel) names $Shape::getLabel, which is no property of $Shape",
+        "refused: IllegalStateException: $SrcCarrier.PATH0: $Shape is an interface, so the mapper cannot make one",
+        "FIND: the processor refuses the word for naming a getter of an interface, the runtime path for an interface it cannot make: the two paths give different reasons"
+      )
+    ),
+    Map.entry(
       "NESTED_SOURCE_PATHS: a record path of three steps, null at its first object",
       new Difference(
         "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
