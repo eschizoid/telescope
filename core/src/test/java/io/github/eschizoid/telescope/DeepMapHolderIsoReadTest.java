@@ -4,6 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.internal.MetadataHolderProbe;
+import io.github.eschizoid.telescope.internal.MhIso;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -14,12 +17,29 @@ import org.junit.jupiter.params.provider.EnumSource;
  * component through the holders' {@code Lens} constants rather than the per-component {@code
  * Records.read} dispatch, and converts to the same value either way. A second case maps between
  * unannotated records, which take the reflective reads.
+ *
+ * <p>A holder serves a mapper only where a direction is built by the array leaf, which happens for
+ * a record of more than 250 components, a bean whose setters fill a collection through an adder or
+ * that its setters cannot build, and a constructor whose parameters are not its properties; every
+ * other pair, inside a native image too, is built by the composed handle, which reads and builds
+ * through the classes themselves and never asks a holder. So these tests force the array leaf with
+ * {@code MhIso.DISABLE_PROPERTY}, and hold what is left of the holder's part in a mapper.
  */
 class DeepMapHolderIsoReadTest {
 
+  @BeforeEach
+  void throughTheArrayLeaf() {
+    System.setProperty(MhIso.DISABLE_PROPERTY, "true");
+  }
+
+  @AfterEach
+  void restoreTheComposedLeaf() {
+    System.clearProperty(MhIso.DISABLE_PROPERTY);
+  }
+
   @ParameterizedTest
   @EnumSource(Declared.class)
-  @DisplayName("both sides annotated: a mapper converts through the holder-driven structural iso")
+  @DisplayName("both sides annotated: the array leaf reads through the holders' lenses")
   void bothSidesAnnotatedRoundTrip(final Declared declared) {
     final var mapper = declared.of(HolderIsoSrc.class, HolderIsoDst.class);
     final var src = new HolderIsoSrc("alice", 30);
@@ -42,7 +62,7 @@ class DeepMapHolderIsoReadTest {
 
   @ParameterizedTest
   @EnumSource(Declared.class)
-  @DisplayName("neither side annotated: the structural-iso reflective fallback converts the same")
+  @DisplayName("neither side annotated: the array leaf reads reflectively and converts the same")
   void neitherSideAnnotatedRoundTrip(final Declared declared) {
     final var mapper = declared.of(HolderIsoPlainSrc.class, HolderIsoPlainDst.class);
     final var src = new HolderIsoPlainSrc("bob", 42);
@@ -61,7 +81,7 @@ class DeepMapHolderIsoReadTest {
 
   @ParameterizedTest
   @EnumSource(Declared.class)
-  @DisplayName("mixed: one side annotated, the other plain, converts the same")
+  @DisplayName("mixed: the array leaf reads one side through its holder, the other reflectively")
   void mixedAnnotatedAndPlainRoundTrip(final Declared declared) {
     final var mapper = declared.of(HolderIsoSrc.class, HolderIsoPlainDst.class);
     final var src = new HolderIsoSrc("carol", 27);

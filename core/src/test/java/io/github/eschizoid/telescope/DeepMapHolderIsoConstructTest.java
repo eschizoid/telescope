@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.internal.MetadataHolderProbe;
+import io.github.eschizoid.telescope.internal.MhIso;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,12 +27,29 @@ import org.junit.jupiter.params.provider.EnumSource;
  * HolderIsoPlainDst} fixtures — the same holders, observed from a different angle (forward
  * construct vs backward decompose). The annotated fixtures carry the {@code construct(...)} method
  * since {@code FocusProcessor} emits it alongside the per-component lens constants.
+ *
+ * <p>A holder serves a mapper only where a direction is built by the array leaf, which happens for
+ * a record of more than 250 components, a bean whose setters fill a collection through an adder or
+ * that its setters cannot build, and a constructor whose parameters are not its properties; every
+ * other pair, inside a native image too, is built by the composed handle, which reads and builds
+ * through the classes themselves and never asks a holder. So these tests force the array leaf with
+ * {@code MhIso.DISABLE_PROPERTY}, and hold what is left of the holder's part in a mapper.
  */
 class DeepMapHolderIsoConstructTest {
 
+  @BeforeEach
+  void throughTheArrayLeaf() {
+    System.setProperty(MhIso.DISABLE_PROPERTY, "true");
+  }
+
+  @AfterEach
+  void restoreTheComposedLeaf() {
+    System.clearProperty(MhIso.DISABLE_PROPERTY);
+  }
+
   @ParameterizedTest
   @EnumSource(Declared.class)
-  @DisplayName("both sides annotated: forward builds through the holder-bound constructor")
+  @DisplayName("both sides annotated: the array leaf builds through the holder-bound constructor")
   void bothSidesAnnotatedRoundTrip(final Declared declared) {
     final var mapper = declared.of(HolderIsoSrc.class, HolderIsoDst.class);
     final var src = new HolderIsoSrc("dave", 41);
@@ -80,7 +100,7 @@ class DeepMapHolderIsoConstructTest {
 
   @ParameterizedTest
   @EnumSource(Declared.class)
-  @DisplayName("neither side annotated: the reflective construct fallback builds the same")
+  @DisplayName("neither side annotated: the array leaf builds reflectively, the same")
   void neitherSideAnnotatedRoundTrip(final Declared declared) {
     final var mapper = declared.of(HolderIsoPlainSrc.class, HolderIsoPlainDst.class);
     final var src = new HolderIsoPlainSrc("frank", 19);

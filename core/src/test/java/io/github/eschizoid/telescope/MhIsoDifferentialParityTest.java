@@ -601,7 +601,11 @@ final class MhIsoDifferentialParityTest {
 
     comparisons++;
     compareOutcome(shape + " forward", sample, mhFwd, arrFwd);
-    if (declared == Declared.CHAIN && !mhFwd.ok()) divergences.add(shape + ": the chain refused, " + mhFwd.exType());
+    // A chain refuses a null a primitive would have to take, which the factory writes as the
+    // primitive's default; it owes no other refusal here.
+    if (declared == Declared.CHAIN && !mhFwd.ok() && !mhFwd.message().contains("a value is needed here")) {
+      divergences.add(shape + ": the chain refused, " + mhFwd.exType() + ": " + mhFwd.message());
+    }
 
     // Backward: only meaningful when both forward directions produced an equal, non-null value.
     if (mhFwd.ok() && arrFwd.ok() && mhFwd.value() != null && Objects.equals(mhFwd.value(), arrFwd.value())) {
@@ -627,18 +631,18 @@ final class MhIsoDifferentialParityTest {
     compareOutcome(shape + " forward", sample, mhFwd, arrFwd);
   }
 
-  private record Outcome<T>(boolean ok, T value, Class<?> exType) {}
+  private record Outcome<T>(boolean ok, T value, Class<?> exType, String message) {}
 
   private static <T> Outcome<T> capture(final Supplier<T> op) {
     try {
-      return new Outcome<>(true, op.get(), null);
+      return new Outcome<>(true, op.get(), null, null);
     } catch (final Throwable t) {
       Throwable cause = t;
       // The MH leaf wraps checked throwables in RuntimeException("Failed to convert ...");
       // the array leaf surfaces reflection failures differently. Compare the deepest cause type
       // so a wrapper mismatch on the SAME underlying failure doesn't read as a divergence.
       while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
-      return new Outcome<>(false, null, cause.getClass());
+      return new Outcome<>(false, null, cause.getClass(), String.valueOf(cause.getMessage()));
     }
   }
 

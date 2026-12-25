@@ -6,6 +6,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.SETTERS;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -508,7 +509,15 @@ final class MhComposedBuildParityTest {
     final var src = new Src(1, 2, "  padded  ", 3L);
     assertEquals("padded", declared.of(Src.class, CtorBean.class).map(src).getStr());
     assertEquals("  PADDED  ", declared.of(Src.class, BuiltBean.class).map(src).getStr());
-    assertEquals(0, declared.of(NullableSrc.class, CtorBean.class).map(new NullableSrc(null, 1, "", null)).getI());
+    final var nullCount = new NullableSrc(null, 1, "", null);
+    if (declared == Declared.FACTORY) {
+      assertEquals(0, declared.of(NullableSrc.class, CtorBean.class).map(nullCount).getI());
+    } else {
+      final var refused = assertThrows(IllegalArgumentException.class, () ->
+        declared.of(NullableSrc.class, CtorBean.class).map(nullCount)
+      );
+      assertTrue(refused.getMessage().contains(NEEDED), refused.getMessage());
+    }
   }
 
   /**
@@ -525,7 +534,7 @@ final class MhComposedBuildParityTest {
     final var composed = outcome(() -> build.get().map(sample));
     System.setProperty(MhIso.DISABLE_PROPERTY, "true");
     final var array = outcome(() -> build.get().map(sample));
-    if (composed.failure() != null) divergences.add(shape + " refused: " + composed.failure());
+    if (unexpected(composed)) divergences.add(shape + " refused: " + composed.failure());
     if (!composed.equals(array)) divergences.add(shape + " forward: composed=" + composed + " array=" + array);
   }
 
@@ -534,9 +543,21 @@ final class MhComposedBuildParityTest {
     final var composed = outcome(forward);
     System.setProperty(MhIso.DISABLE_PROPERTY, "true");
     final var array = outcome(forward);
-    if (composed.failure() != null) divergences.add(shape + " refused: " + composed.failure());
+    if (unexpected(composed)) divergences.add(shape + " refused: " + composed.failure());
     if (!composed.equals(array)) divergences.add(shape + ": composed=" + composed + " array=" + array);
   }
+
+  /**
+   * Whether {@code outcome} is a refusal the shape does not owe. A chain refuses a null a primitive
+   * would have to take, which the factory writes as the primitive's default; any other refusal is
+   * owed by neither.
+   */
+  private static boolean unexpected(final Outcome outcome) {
+    return outcome.failure() != null && !outcome.failure().contains(NEEDED);
+  }
+
+  /** The words of a chain's refusal of a null a primitive would have to take. */
+  private static final String NEEDED = "a value is needed here";
 
   /** A value, or the class and message of what was thrown. */
   private record Outcome(Object value, String failure) {}
