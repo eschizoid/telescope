@@ -16,12 +16,12 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A step of {@code from} on a primitive: a primitive source value is handed to the step as it is,
- * never tested for null, which it cannot be; and a step's result written into a primitive, through
- * a record component or a setter, is refused where it is null, a null skipping every step after it.
- * A step whose method reference does not say the type it gives, a generic method returning its own
- * variable, is refused when the chain is built, since nothing can check that the property takes
- * what it gives. Each case is compiled with the processor and without it, and both paths owe the
- * value or the refusal the laws give.
+ * never tested for null, which it cannot be, and a step's result is written into a primitive record
+ * component or setter. A step whose method reference does not say the type it gives, a generic
+ * method returning its own variable, is refused when the chain is built, since nothing can check
+ * that the property takes what it gives. A step's null into a primitive is held by {@code
+ * NullIntoPrimitiveTest} and the laws. Each case is compiled with the processor and without it, and
+ * both paths owe the value or the refusal.
  */
 class ChainPrimitiveStepTest {
 
@@ -35,26 +35,14 @@ class ChainPrimitiveStepTest {
 
   private static final String REFUSED = "refused: ";
 
-  /** How a refused null for the target's {@code int} reads, on both paths. */
-  private static final String NEEDED = "IllegalArgumentException: v: a value is needed here (T.v is an int)";
-
   /** Words of the refusal for a step whose method reference does not say the type it gives. */
   private static final String UNTYPED = "ends in a step whose method reference does not say the type it gives";
 
   /**
    * One case: the source's {@code v} type, the target, the word, the value given, what both paths
-   * owe for it and for a null, the latter null where the source cannot hold one or the chain is
-   * refused.
+   * owe.
    */
-  private record Case(
-    String name,
-    String source,
-    String target,
-    String word,
-    Object value,
-    String owed,
-    String owedNull
-  ) {}
+  private record Case(String name, String source, String target, String word, Object value, String owed) {}
 
   private static final String RECORD_INT = "public record T(int v) {}";
 
@@ -70,8 +58,7 @@ class ChainPrimitiveStepTest {
       "public record T(String v) {}",
       ".set(T::v).from(S::v, Steps::text)",
       5,
-      "T[v=#5]",
-      null
+      "T[v=#5]"
     ),
     new Case(
       "an int handed to a step taking an Integer",
@@ -79,8 +66,7 @@ class ChainPrimitiveStepTest {
       "public record T(String v) {}",
       ".set(T::v).from(S::v, Steps::boxed)",
       5,
-      "T[v=#5]",
-      null
+      "T[v=#5]"
     ),
     new Case(
       "a step's Integer into an int record component",
@@ -88,8 +74,7 @@ class ChainPrimitiveStepTest {
       RECORD_INT,
       ".set(T::v).from(S::v, Steps::parse)",
       " 5 ",
-      "T[v=5]",
-      NEEDED
+      "T[v=5]"
     ),
     new Case(
       "a step's Integer into an int setter",
@@ -97,8 +82,7 @@ class ChainPrimitiveStepTest {
       BEAN_INT,
       ".set(T::getV).from(S::v, Steps::parse)",
       " 5 ",
-      "T[v=5]",
-      NEEDED
+      "T[v=5]"
     ),
     new Case(
       "a generic step's result into an int record component",
@@ -106,8 +90,7 @@ class ChainPrimitiveStepTest {
       RECORD_INT,
       ".set(T::v).from(S::v, Steps::same)",
       5,
-      REFUSED + UNTYPED,
-      null
+      REFUSED + UNTYPED
     ),
     new Case(
       "a step bounded by Number into an int record component",
@@ -115,8 +98,7 @@ class ChainPrimitiveStepTest {
       RECORD_INT,
       ".set(T::v).from(S::v, Steps::number)",
       5,
-      REFUSED + UNTYPED,
-      null
+      REFUSED + UNTYPED
     ),
     new Case(
       "a generic step's result into an int setter",
@@ -124,13 +106,12 @@ class ChainPrimitiveStepTest {
       BEAN_INT,
       ".set(T::getV).from(S::v, Steps::same)",
       5,
-      REFUSED + UNTYPED,
-      null
+      REFUSED + UNTYPED
     )
   );
 
   @Test
-  @DisplayName("a step on a primitive takes it ungated, and its null result into a primitive is refused")
+  @DisplayName("a step on a primitive takes it ungated, and a generic step is refused")
   void aStepOnAPrimitive() throws ReflectiveOperationException {
     final var failures = new ArrayList<String>();
     var index = 0;
@@ -139,12 +120,10 @@ class ChainPrimitiveStepTest {
         new String[] { "$.Steps", STEPS, "$.S", "public record S(" + c.source() + " v) {}", "$.T", c.target() },
         holder("M", "  Mapper<S, T> R = map(S.class).to(T.class)" + c.word() + ";\n")
       );
-      final var q = PACKAGE + ".cps" + index++;
-      final var answers = bothColumns(q, files, (classes, column) -> converted(classes, column, c.value()));
+      final var answers = bothColumns(PACKAGE + ".cps" + index++, files, (classes, column) ->
+        converted(classes, column, c.value())
+      );
       if (!owes(c.owed(), answers)) failures.add(c.name() + ": owed " + c.owed() + ", got " + answers);
-      if (c.owedNull() == null) continue;
-      final var nulls = bothColumns(q + "n", files, (classes, column) -> converted(classes, column, null));
-      if (!owes(c.owedNull(), nulls)) failures.add(c.name() + ", a null: owed " + c.owedNull() + ", got " + nulls);
     }
     assertTrue(failures.isEmpty(), () -> failures.size() + " case(s) failed:\n  " + String.join("\n  ", failures));
   }
@@ -165,9 +144,7 @@ class ChainPrimitiveStepTest {
   }
 
   /**
-   * What the chain makes of a source holding {@code value}, or the refusal, as the kind of
-   * exception it is and its words; a refused value is an {@code IllegalArgumentException} of a
-   * class of telescope's own.
+   * What the chain makes of a source holding {@code value}, or the refusal, as its kind and words.
    */
   @SuppressWarnings("unchecked")
   private static String converted(final Map<String, Class<?>> classes, final String column, final Object value) {

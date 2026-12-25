@@ -3,8 +3,15 @@ package io.github.eschizoid.telescope.codegen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.File;
+import java.io.IOException;
+import java.lang.module.ModuleFinder;
 import java.lang.reflect.InvocationTargetException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -150,12 +157,34 @@ class ChainModulePathTest {
   private static List<String> runApp(final String directives) throws Exception {
     final var compilation = compileApp(directives);
     assertTrue(compilation.success(), compilation::errorMessages);
-    final var layer = ModuleLayers.layer(compilation, "app");
+    final var layer = layer(compilation);
     try {
       return (List<String>) layer.findLoader("app").loadClass("demo.Main").getMethod("run").invoke(null);
     } catch (final InvocationTargetException e) {
       throw new AssertionError("the application threw outside a conversion", e.getCause());
     }
+  }
+
+  /**
+   * A layer holding the application module and every telescope module it requires, over the
+   * platform's loader, as a module path application loads them. Over the loader of this test, whose
+   * class path holds telescope's classes too, a service a module looks up would also be found
+   * there, as a class of the other loader.
+   */
+  private static ModuleLayer layer(final ProcessorHarness.Compilation compilation) throws IOException {
+    final var dir = Files.createTempDirectory("chain-module-layer");
+    for (final var entry : compilation.classes().entrySet()) {
+      final var file = dir.resolve(entry.getKey().replace('.', '/') + ".class");
+      Files.createDirectories(file.getParent());
+      Files.write(file, entry.getValue());
+    }
+    final var entries = new ArrayList<Path>();
+    entries.add(dir);
+    for (final var entry : ModuleLayers.modulePath().split(File.pathSeparator)) entries.add(Path.of(entry));
+    final var configuration = ModuleLayer.boot()
+      .configuration()
+      .resolve(ModuleFinder.of(entries.toArray(Path[]::new)), ModuleFinder.of(), Set.of("app"));
+    return ModuleLayer.boot().defineModulesWithOneLoader(configuration, ClassLoader.getPlatformClassLoader());
   }
 
   @Test
