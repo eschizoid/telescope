@@ -106,6 +106,9 @@ class MappingGuideTest {
         "    .from(order -> { return order.getCustomer().getName(); })\n"
       )
     );
+    error(messages, "a forgotten step", "OrderMappers", m ->
+      replaceOnce(m, "    .from(Order::getCustomer, Customer::getName)\n", "    .from(Customer::getName)\n")
+    );
     error(messages, "a method that is no field", "OrderMappers", m ->
       replaceOnce(
         m,
