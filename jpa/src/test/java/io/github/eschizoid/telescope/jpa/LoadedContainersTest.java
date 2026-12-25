@@ -15,6 +15,7 @@ import io.github.eschizoid.telescope.jpa.fixtures.AuthorRow;
 import io.github.eschizoid.telescope.jpa.fixtures.AuthorView;
 import io.github.eschizoid.telescope.jpa.fixtures.Book;
 import io.github.eschizoid.telescope.jpa.fixtures.Library;
+import io.github.eschizoid.telescope.jpa.fixtures.order.Rack;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -47,6 +48,15 @@ class LoadedContainersTest {
   @AfterAll
   static void close() {
     library.close();
+  }
+
+  @Test
+  @DisplayName("only a collection the provider stores is one no new collection may replace; a @Transient one may be")
+  void onlyAStoredCollectionIsKept() {
+    final var policy = new LoadedContainers();
+    assertFalse(policy.replaceable(Rack.class, "bins"));
+    assertTrue(policy.replaceable(Rack.class, "notes"));
+    assertTrue(policy.replaceable(String.class, "bins"));
   }
 
   @Test

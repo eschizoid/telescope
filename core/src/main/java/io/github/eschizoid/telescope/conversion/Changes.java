@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.conversion;
 
+import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -480,7 +481,7 @@ public final class Changes {
       setter != null &&
       adder == null &&
       remover == null &&
-      ContainerCopy.replaceableToReorder(owner, property);
+      ContainerCopy.replaceable(owner, property);
     final var through = (direct || setterReorder) && !(inPlace && base == held);
     if (wanted != null && !through && !reorderInPlace) wanted = null;
     final var order = wanted;
@@ -504,6 +505,20 @@ public final class Changes {
     if (direct && !inPlace && setter == null) {
       writes.undo();
       throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+    }
+    // A collection the container policy says no new one may replace, as an entity's, is written
+    // through an adder and a remover only.
+    if (!retake && !inPlace && held != null && base == held && !ContainerCopy.replaceable(owner, property)) {
+      final var missing =
+        !removed.isEmpty() && remover == null
+          ? "remove" + elementName(removed)
+          : !made.isEmpty() && adder == null
+            ? "add" + elementName(made)
+            : null;
+      if (missing != null) {
+        writes.undo();
+        throw new IllegalStateException(ApplyWording.notReplaceable(field, path, missing));
+      }
     }
     final var all = retake;
     // Through the setter, the new collection is put together now, in the order sent on a replace.
@@ -680,6 +695,11 @@ public final class Changes {
       throw new RefusedValueException(field(path), ApplyWording.cannotHold(path, kind(held, next)));
     }
     return next;
+  }
+
+  /** The simple name of the class the first of {@code elements} stands for. */
+  private static String elementName(final List<?> elements) {
+    return Beans.persistentClassOf(elements.getFirst()).getSimpleName();
   }
 
   /**

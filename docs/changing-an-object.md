@@ -221,9 +221,13 @@ An empty list or set of values empties the held one. `replace` writes a null eve
 not sent and never takes a held container away, so a collection or map sent null empties the one held, keeping it, and
 leaves a held null as null; an element of nulls only sent with no key is an element, built as sent. A list of matched
 elements takes the order sent, in the list held: only the places holding another element are written, so a list already
-in that order is not written at all. A list the class writes through an adder and a remover keeps its order, even beside
-a setter, since reordering it would take elements out and add them again, and an entity's list is never replaced only to
-reorder it.
+in that order is not written at all. That holds for a list the getter hands out itself, adder and remover or not; the
+adder and the remover still add and take out what comes and goes. A list the getter hands out as a view, which cannot be
+written where it is, takes the order sent through the setter only where the class has neither an adder nor a remover and
+the list is not one a persistence provider stores; otherwise it keeps its order, since reordering it would take elements
+out and add them again. A list of an entity the provider stores, handed out as a view, is never replaced, though a
+`@Transient` one is: an element added or taken out with no adder or remover to do it is refused before anything is
+written, naming the method to write, such as `removeLine(Line)`.
 
 A `@OneToMany` in a join table with an `@OrderColumn` keeps its order on `replace`: Hibernate cannot reorder it in
 place.

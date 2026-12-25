@@ -336,16 +336,16 @@ public final class ContainerCopy {
     }
 
     /**
-     * Whether list {@code property} of {@code owner}, which a change cannot write where it is, may
-     * be given a new list through its setter only to put it in another order. A persistence module
-     * answers no for an entity, whose provider tracks the collection it holds. The standard answer
-     * is yes.
+     * Whether collection {@code property} of {@code owner}, which a change cannot write where it
+     * is, may be given a new collection through its setter. A persistence module answers no for an
+     * entity, whose provider tracks the collection it holds by instance. The standard answer is
+     * yes.
      *
-     * @param owner the class holding the list
-     * @param property the list's property
-     * @return whether a new list may replace it only to reorder it
+     * @param owner the class holding the collection
+     * @param property the collection's property
+     * @return whether a new collection may replace it
      */
-    default boolean replaceableToReorder(final Class<?> owner, final String property) {
+    default boolean replaceable(final Class<?> owner, final String property) {
       return true;
     }
 
@@ -1680,12 +1680,9 @@ public final class ContainerCopy {
     return held != null && !UNMODIFIABLE.contains(held.getClass());
   }
 
-  /**
-   * Whether list {@code property} of {@code owner} may be replaced through its setter only to
-   * reorder it.
-   */
-  static boolean replaceableToReorder(final Object owner, final String property) {
-    return POLICY.replaceableToReorder(Beans.persistentClassOf(owner), property);
+  /** Whether collection {@code property} of {@code owner} may be replaced through its setter. */
+  static boolean replaceable(final Object owner, final String property) {
+    return POLICY.replaceable(Beans.persistentClassOf(owner), property);
   }
 
   /** Whether list {@code property} of {@code owner} may be put in another order where it is. */

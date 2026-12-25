@@ -2,9 +2,11 @@ package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
@@ -29,8 +31,18 @@ public final class ChainValues {
   public static Function<Object, Object> converter(final Type gives, final Type holds, final String property) {
     return CONVERTERS.computeIfAbsent(List.of(gives, holds, property), __ -> {
       final var converts = DeepMap.valueConverter(gives, holds, property);
-      return value -> value == null ? null : converts.apply(value);
+      // A null lifts into an empty Optional, as a nullable property of the same name does.
+      final var empty = optional(holds) && !optional(gives) ? Optional.empty() : null;
+      return value -> value == null ? empty : converts.apply(value);
     });
+  }
+
+  /** Whether {@code type} is an {@code Optional}. */
+  private static boolean optional(final Type type) {
+    return (
+      type == Optional.class ||
+      (type instanceof ParameterizedType parameterized && parameterized.getRawType() == Optional.class)
+    );
   }
 
   /**

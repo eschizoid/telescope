@@ -64,11 +64,11 @@ be given by name.
 assertEquals(BY_NAME.map(new N(v)).y(), RENAMED.map(new G(v)).x());
 ```
 
-Not true by design for an `Optional`, an object, or a collection of objects. By name, a nullable value lifts into an
-`Optional`, and an object converts property by property into an object of another class. Renamed, the first is refused
-saying to write the step, and the second saying to name a mapper, `set(T::x).from(S::y, MAPPER)`. So renaming a property
-can turn a mapper that compiles into one that does not, with nothing else changed. `FromAgainstByNameTest` holds every
-pair of scalar types.
+It holds for `Optional`s and containers of values too, and a renamed word is one more reader: the property still fills
+its namesake and any number of targets. Not true by design for an object or a collection of objects: by name it converts
+property by property into an object of another class; renamed it is refused saying to name a mapper,
+`set(T::x).from(S::y, MAPPER)`. `FromAgainstByNameTest` holds every pair of scalar types, containers and `Optional`s of
+them.
 
 **Null into a primitive gives its default; a nullable value into an `Optional` gives an empty one.**
 
@@ -194,10 +194,12 @@ assertEquals(map(X.class).to(H.class).map(x).getName(), U.replace(h, x).getName(
 ```
 
 A list of matched elements takes the order sent, in the list held: only the places holding another element are set, so a
-list already in that order is not written. A list the class writes through an adder and a remover keeps its order, even
-beside a setter, since reordering it would take elements out and add them again; so does an entity's list the class
-hands out as a view, which is never replaced only to reorder it, and a `@OneToMany` in a join table with an
-`@OrderColumn`. An object one change reaches twice with two orders sent ends in either: which one is not decided.
+list already in that order is not written, also where an adder and a remover add and take out what comes and goes. A
+list the getter hands out as a view takes the order through the setter only where the class has neither an adder nor a
+remover and the list is not one a persistence provider stores, and otherwise keeps its order, as a `@OneToMany` in a
+join table with an `@OrderColumn` does. An element added to or taken out of a list a persistence provider stores, handed
+out as a view, with no adder or remover to do it, is refused before the first write. An object one change reaches twice
+with two orders sent ends in either: which one is not decided.
 
 Not true by design in three places, where the two rules disagree:
 

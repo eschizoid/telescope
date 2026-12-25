@@ -142,8 +142,8 @@ public final class LoadedContainers implements ContainerCopy.Policy {
   }
 
   @Override
-  public boolean replaceableToReorder(final Class<?> owner, final String property) {
-    return !Entities.of(owner);
+  public boolean replaceable(final Class<?> owner, final String property) {
+    return !Entities.managed(owner, property);
   }
 
   /**

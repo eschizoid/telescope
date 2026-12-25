@@ -50,7 +50,8 @@ class ReplaceOrderTest {
       .each(Rack::getHooks, HOOK)
       .each(Rack::getSlabs, SLAB)
       .each(Rack::getRods, ROD)
-      .each(Rack::getBins, BIN);
+      .each(Rack::getBins, BIN)
+      .protect(Rack::getNotes);
   }
 
   private static SessionFactory sessions;
@@ -177,10 +178,6 @@ class ReplaceOrderTest {
     return -1;
   }
 
-  /**
-   * On each path: the rack's list rotated to c, a, b by a replace, as held and as stored, and the
-   * statements of that replace and of a second one sending the list in the order it is loaded in.
-   */
   /** The bins, read through a view a new instance of which each read gives. */
   private static final Function<Rack, List<?>> BINS = Rack::getBins;
 
@@ -207,6 +204,10 @@ class ReplaceOrderTest {
     );
   }
 
+  /**
+   * On each path: the rack's list rotated to c, a, b by a replace, as held and as stored, and the
+   * statements of that replace and of a second one sending the list in the order it is loaded in.
+   */
   private static String reorder(final Function<Rack, List<?>> read) {
     final var out = new StringBuilder();
     for (final var path : paths().entrySet()) {
@@ -273,6 +274,34 @@ class ReplaceOrderTest {
       out.append(path.getKey()).append(" stored ").append(stored(id, BINS)).append(' ').append(first).append(' ');
     }
     assertEquals("generated stored [a, b, c] 0 runtime stored [a, b, c] 0", out.toString().trim());
+  }
+
+  @Test
+  @DisplayName(
+    "taking an element out of a list of an entity handed out as a view, with no remover, is refused before anything is written"
+  )
+  void takenOutOfAViewWithNoRemover() {
+    final var out = new StringBuilder();
+    for (final var path : paths().entrySet()) {
+      final var id = seed();
+      String refusal;
+      try {
+        statements(id, (session, rack) -> {
+          path.getValue().replace(rack, change(rack, BINS, edits(rack.getBins(), List.of(0, 1))));
+          return null;
+        });
+        refusal = "written";
+      } catch (final IllegalStateException refused) {
+        // Without the class file a chain is named by its two classes, not by its field.
+        final var said = refused.getMessage();
+        refusal = said.substring(said.indexOf("Rack.bins"));
+      }
+      out.append(path.getKey()).append(": ").append(refusal).append(" | stored ").append(stored(id, BINS)).append('\n');
+    }
+    final var refusal =
+      "Rack.bins is a collection a change cannot write where it is, and a persistence provider tracks it, so no new one" +
+      " replaces it; taking out a Bin needs removeBin(Bin); nothing was written | stored [a, b, c]";
+    assertEquals("generated: " + refusal + "\nruntime: " + refusal + "\n", out.toString());
   }
 
   @Test

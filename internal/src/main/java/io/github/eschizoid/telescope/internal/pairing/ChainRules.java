@@ -1440,7 +1440,11 @@ public final class ChainRules<T> {
       fitsBounds &= props.isAssignable(given, props.boxed(bound)) && !rawIntoParameterized(given, bound);
     }
     if (fitsBounds && props.isAssignable(given, held) && !rawIntoParameterized(given, held)) return new Fits();
-    if (plain(gives) && plain(holds) && convertsByName(gives, holds, property)) return new Converts();
+    if (
+      plain(gives) &&
+      plain(holds) &&
+      (convertsByName(gives, holds, property) || (steps == 1 && convertsAsPair(gives, holds, property)))
+    ) return new Converts();
     if (bounds.size() > 1) {
       // A variable of several bounds holds a value of a class that is each of them, which no step's
       // declared result names: the method returns such a class.
@@ -1532,6 +1536,29 @@ public final class ChainRules<T> {
       case PairDecision.DispatchCases<T> __ -> false;
       case PairDecision.Incompatible<T> __ -> false;
     };
+  }
+
+  /**
+   * Whether a value of {@code gives} converts into a property of {@code holds} as a property of the
+   * same name does, where no object is in it: a nullable value into an {@code Optional} and back,
+   * and a collection, a map's values or an {@code Optional} of values, element by element. An
+   * object, which converts by its names through a pair below the chain, converts under another name
+   * only through a mapper the word names.
+   */
+  public boolean convertsAsPair(final T gives, final T holds, final String property) {
+    return switch (rules.decidePair(gives, holds, property, true)) {
+      case PairDecision.OptionalToNullable<T> d -> convertsAsElement(d.elementSrc(), d.elementTgt(), property);
+      case PairDecision.NullableToOptional<T> d -> convertsAsElement(d.elementSrc(), d.elementTgt(), property);
+      case PairDecision.LiftContainer<T> d -> (d.src().keyType() == null ||
+        (d.tgt().keyType() != null && props.sameType(d.src().keyType(), d.tgt().keyType()))) &&
+      convertsAsElement(d.src().elementType(), d.tgt().elementType(), property + "[*]");
+      default -> false;
+    };
+  }
+
+  /** Whether an element of {@code gives} converts into one of {@code holds}, in place of a pair. */
+  private boolean convertsAsElement(final T gives, final T holds, final String property) {
+    return convertsByName(gives, holds, property) || convertsAsPair(gives, holds, property);
   }
 
   /** The longest {@code from} a chain writes, in steps. */

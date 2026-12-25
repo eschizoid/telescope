@@ -21,9 +21,9 @@ import org.junit.jupiter.api.Test;
  * of the types below, on both paths. Each pair is mapped twice: by name, a source property {@code
  * v} into a target property {@code v}, and through {@code set(T::v).from(G::w)}. The two agree on
  * every value, or the {@code from} is refused, with the same words on both paths, where the
- * property of the same name is refused too or the pair puts a value into an {@code Optional} or
- * takes one out; a {@code from} the property of the same name refuses runs only where Java assigns
- * the value as it is.
+ * property of the same name is refused too; a {@code from} the property of the same name refuses
+ * runs only where Java assigns the value as it is. A value put into an {@code Optional} or taken
+ * out of one converts as a property of the same name does.
  */
 class FromAgainstByNameTest {
 
@@ -327,7 +327,7 @@ class FromAgainstByNameTest {
         .matcher(byName)
         .find();
       if (fromRefused) {
-        if (!byNameRefused && !pair.contains("Optional")) {
+        if (!byNameRefused) {
           failures.add(pair + ": from is refused where a property of its name gives\n  " + byName + "\n  " + from);
         }
       } else if (!from.equals(byName) && !(byNameRefused && WIDER.contains(p.target()))) {
