@@ -1496,13 +1496,35 @@ final class ChainColumnRegisters {
    */
   static final Map<String, String> WORDS_DIFFER = Map.of();
 
+  /**
+   * Cells whose runtime path answers otherwise on the accessor substrate a native image uses than
+   * on the JVM's, with what each path gives there and why. Read only when the column runs on that
+   * substrate, where a cell here is held to it in place of its entry in {@link #DIFFERENCES}.
+   */
+  static final Map<String, Difference> IMAGE_DIFFERENCES = Map.of(
+    "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
+    new Difference(
+      "#0(a=#1(m=#2(back=null, label=\"M\")))",
+      "refused: IllegalStateException: map($Src.class).to($Tgt.class): map($A.class).to($ADto.class):" +
+        " map($Mid.class).to($MidDto.class): set($MidDto::getBack).from($Mid::getBack, ...) is handed null for" +
+        " its mapper, which a mapper field holds until its class has set it: one declared after" +
+        " map($Mid.class).to($MidDto.class), map($Mid.class).to($MidDto.class) itself, or one of a class whose" +
+        " initialisation started map($Mid.class).to($MidDto's",
+      "GAP: a chain the cycle hands its mapper before the class holding that mapper has set it is resolved on" +
+        " the JVM by reading the field once it is set, and the runtime path cannot read a field inside a native" +
+        " image; the refusal also writes the chain's words where its sentence wants the class holding it"
+    )
+  );
+
   private ChainColumnRegisters() {}
 
   /** What is wrong with {@code outcome} against the registers, or null. */
   static String problem(final ChainColumn.Outcome outcome) {
     final var key = outcome.cell().key();
     return switch (outcome.verdict()) {
-      case HELD -> UNSAYABLE.containsKey(key) || AWAITS_NULL.contains(key) || DIFFERENCES.containsKey(key)
+      case HELD -> UNSAYABLE.containsKey(key) ||
+      AWAITS_NULL.contains(key) ||
+      (ChainColumn.IMAGE ? IMAGE_DIFFERENCES.containsKey(key) : DIFFERENCES.containsKey(key))
         ? key + ": converts as owed, yet is registered"
         : null;
       case UNSAYABLE -> outcome.note().equals(UNSAYABLE.get(key)) ? null : key + ": cannot be said, " + outcome.note();
@@ -1510,10 +1532,11 @@ final class ChainColumnRegisters {
         ? null
         : key + ": refused, nothing fills a target: " + outcome.generated();
       case DIFFERS -> {
-        final var registered = DIFFERENCES.get(key);
+        final var registered =
+          ChainColumn.IMAGE && IMAGE_DIFFERENCES.containsKey(key) ? IMAGE_DIFFERENCES.get(key) : DIFFERENCES.get(key);
         yield registered != null &&
-        registered.generated().equals(outcome.generated()) &&
-        registered.runtime().equals(outcome.runtime())
+        led(registered.generated()).equals(led(outcome.generated())) &&
+        led(registered.runtime()).equals(led(outcome.runtime()))
           ? null
           : key +
             ": owed " +
@@ -1527,6 +1550,15 @@ final class ChainColumnRegisters {
     };
   }
 
+  /**
+   * {@code answer} as the registers compare it: as given on the JVM, and with the chains a refusal
+   * is led by taken out on the image substrate, which names by its words a chain the JVM names by
+   * its field.
+   */
+  private static String led(final String answer) {
+    return ChainColumn.IMAGE ? ChainColumn.unled(answer) : answer;
+  }
+
   /** The entries of {@code family} no cell in {@code seen} reached. */
   static List<String> unreached(final String family, final Set<String> seen) {
     final var out = new ArrayList<String>();
@@ -1538,6 +1570,8 @@ final class ChainColumnRegisters {
       if (key.startsWith(family + ": ") && !seen.contains(key)) out.add(key + ": unreached");
     for (final var key : WORDS_DIFFER.keySet())
       if (key.startsWith(family + ": ") && !seen.contains(key)) out.add(key + ": unreached");
+    for (final var key : IMAGE_DIFFERENCES.keySet())
+      if (ChainColumn.IMAGE && key.startsWith(family + ": ") && !seen.contains(key)) out.add(key + ": unreached");
     return out;
   }
 

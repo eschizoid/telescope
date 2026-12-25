@@ -295,8 +295,26 @@ final class ChainColumn {
     );
   }
 
-  /** How a mapper's field leads a refusal of its chain: {@code OrderMappers.RECEIPT: }. */
-  private static final Pattern FIELD_LED = Pattern.compile("^[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*: ");
+  /**
+   * Whether the column runs on the accessor substrate a native image uses, where the runtime path
+   * cannot read the fields of a class, so a chain no generated provider answers for is named by its
+   * words, {@code map(Order.class).to(Receipt.class)}, where the processor names its field.
+   */
+  static final boolean IMAGE = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
+
+  /**
+   * How a refusal names the chain it refuses, once for each chain it passes through on the way: by
+   * the field holding it, {@code OrderMappers.RECEIPT: }, or by its words where no field is known.
+   */
+  private static final String LEAD =
+    "(?:(?:[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\)): )+";
+
+  private static final Pattern FIELD_LED = Pattern.compile("^" + LEAD);
+
+  private static final Pattern LEADS = Pattern.compile(LEAD);
+
+  /** How a value telescope cannot convert is named: {@code 'paid' got "yes", not a boolean}. */
+  private static final Pattern VALUE_REFUSED = Pattern.compile("^'[^']+' got ");
 
   /** The exception class a refusal on conversion or on first use is led by. */
   private static final Pattern THROWN = Pattern.compile("^([A-Z][\\w$]*(?:Exception|Error|Refused)): ");
@@ -357,15 +375,16 @@ final class ChainColumn {
   private static boolean own(final String answer) {
     final var text = answer.substring(REFUSED.length());
     final var thrown = THROWN.matcher(text);
-    if (!thrown.find()) return FIELD_LED.matcher(text).find();
+    if (!thrown.find()) return FIELD_LED.matcher(text).find() || text.startsWith("Deep map");
     final var kind = thrown.group(1);
     final var message = text.substring(thrown.end());
     if (!OWN_EXCEPTIONS.contains(kind)) return false;
-    if (kind.equals("ValueRefused") || message.startsWith("Deep map:")) return true;
-    return !kind.equals("ClassCastException") && FIELD_LED.matcher(message).find();
+    if (kind.equals("ValueRefused") || message.startsWith("Deep map")) return true;
+    if (kind.equals("ClassCastException")) return false;
+    return FIELD_LED.matcher(message).find() || VALUE_REFUSED.matcher(message).find();
   }
 
-  /** {@code answer}, a refusal, as its reason: no exception class and no field leading it. */
+  /** {@code answer}, a refusal, as its reason: no exception class and no chain leading it. */
   private static String reason(final String answer) {
     var text = answer.substring(REFUSED.length());
     final var thrown = THROWN.matcher(text);
@@ -375,9 +394,17 @@ final class ChainColumn {
   }
 
   /**
+   * {@code text} with every chain a refusal is led by taken out, as the image substrate names them
+   * otherwise.
+   */
+  static String unled(final String text) {
+    return LEADS.matcher(text).replaceAll("");
+  }
+
+  /**
    * What the cell's own refusal is about: the properties it names, in quotes or after {@code
-   * component}, {@code property} or {@code field}, and the classes of the cell it names; or the
-   * cell's pair where it names none of these.
+   * component}, {@code property} or {@code field}, and the classes of the cell it names; where it
+   * names none of these, the cell's classes and their properties.
    */
   private static Set<String> subjects(
     final Cell cell,
@@ -387,8 +414,11 @@ final class ChainColumn {
   ) {
     final var body = owed.substring(REFUSED.length());
     final var out = new LinkedHashSet<String>();
-    final var quoted = Pattern.compile("'([\\w$]+)'").matcher(body);
-    while (quoted.find()) out.add(quoted.group(1));
+    final var quoted = Pattern.compile("'([^']+)'").matcher(body);
+    while (quoted.find()) {
+      final var word = Pattern.compile("[A-Za-z_$][\\w$]*").matcher(quoted.group(1));
+      while (word.find()) out.add(word.group());
+    }
     final var led = Pattern.compile("\\b(?:component|property|field|Property) '?([\\w$]+)").matcher(body);
     while (led.find()) out.add(led.group(1));
     final var holder = said.holder().substring(said.holder().lastIndexOf('.') + 1);
@@ -397,6 +427,24 @@ final class ChainColumn {
     if (out.isEmpty()) {
       out.add(cell.rootSource().apply(prefix));
       out.add(cell.rootTarget().apply(prefix));
+      for (final var source : said.sources()) {
+        final var text = ChainForm.text(source);
+        final var named = Pattern.compile(
+          "\\b(?:class|record|interface|enum) (" + Pattern.quote(prefix) + "[\\w$]*)"
+        ).matcher(text);
+        while (named.find()) if (!named.group(1).equals(holder)) out.add(named.group(1));
+        final var components = Pattern.compile("\\brecord [\\w$]+(?:<[^>]*>)?\\(([^)]*)\\)").matcher(text);
+        while (components.find()) {
+          for (final var component : components.group(1).split(",")) {
+            final var words = component.strip().split("\\s+");
+            if (words.length > 1) out.add(words[words.length - 1]);
+          }
+        }
+        final var getters = Pattern.compile("\\b(?:get|is)([A-Z][\\w$]*)\\(\\)").matcher(text);
+        while (getters.find()) {
+          out.add(Character.toLowerCase(getters.group(1).charAt(0)) + getters.group(1).substring(1));
+        }
+      }
     }
     return out;
   }
