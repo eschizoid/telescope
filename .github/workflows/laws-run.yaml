@@ -1,0 +1,44 @@
+name: Laws
+
+# The law machine over fresh seeds, on a push to a laws-run/ branch. Each job runs its own seeds,
+# printed in the log, so a find can be run again with them.
+
+on:
+  push:
+    branches: ["laws-run/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  laws:
+    name: laws (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "25"
+          distribution: temurin
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Run the law machine
+        run: |
+          FIRST=$(( (${{ github.run_id }} % 1000000) * 1000 + ${{ matrix.part }} * 100 ))
+          echo "first seed $FIRST, 80 seeds"
+          TELESCOPE_LAWS_SEED=$FIRST TELESCOPE_LAWS_SEEDS=80 TELESCOPE_LAWS_VALUES=5 \
+            ./gradlew :codegen:test --rerun --tests '*LawsTest' --no-configuration-cache -i 2>&1 | \
+            grep -E "law machine|LAW |finds|PASSED|FAILED|expected:|runtime:|generated:|value:|held:|sent:|BUILD" | head -400
+          exit ${PIPESTATUS[0]}
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: laws-${{ matrix.part }}
+          path: codegen/build/test-results/test/TEST-*LawsTest.xml
