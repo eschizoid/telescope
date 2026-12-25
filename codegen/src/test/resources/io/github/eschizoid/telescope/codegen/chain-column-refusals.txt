@@ -293,6 +293,9 @@ SOURCES_CLAIMED_TWICE: a fan-out beside a target property no row writes, which t
     $SrcCarrier.MAPPER: nothing fills $Tgt.c from $Src
       Add c to $Src, or set($Tgt::c).from(...)
       To leave it empty on purpose: set($Tgt::c).to(null)
+SOURCES_CLAIMED_TWICE: a forward-only target path through a class no write strategy builds
+    $SrcCarrier.PATH0: $Shape is an interface, so the mapper cannot make one
+      Map to a class the mapper can build: a record, a class with a builder or a constructor taking every field, or a class with setters; or seal $Shape, so each case maps to a case
 SUBTYPE_VIEWS: argument unrelated to the elements
     $SrcChain.CHAIN: items[*] is a String in the source and a $LeafDto in the target, and no rule turns one into the other
       Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type

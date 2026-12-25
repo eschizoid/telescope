@@ -440,14 +440,6 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "SOURCES_CLAIMED_TWICE: a forward-only target path through a class no write strategy builds",
-      new Difference(
-        "refused: $SrcCarrier.PATH0: set($Shape::getLabel) names $Shape::getLabel, which is no property of $Shape",
-        "refused: IllegalStateException: $SrcCarrier.PATH0: $Shape is an interface, so the mapper cannot make one",
-        "FIND: the processor refuses the word for naming a getter of an interface, the runtime path for an interface it cannot make: the two paths give different reasons"
-      )
-    ),
-    Map.entry(
       "NESTED_SOURCE_PATHS: a record path of three steps, null at its first object",
       new Difference(
         "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",

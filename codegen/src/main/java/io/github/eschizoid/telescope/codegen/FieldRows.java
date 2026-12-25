@@ -1523,6 +1523,17 @@ final class FieldRows {
       if (refused != null) return refused;
       if (rows.constants != null) return rows.parsed();
     }
+    // A class nothing can make is the mistake whatever its words name, so it is refused before
+    // them, as the runtime path refuses it.
+    final var unmade =
+      target.getKind() == ElementKind.INTERFACE
+        ? (target.getModifiers().contains(Modifier.SEALED) ? null : "an interface")
+        : target.getKind() == ElementKind.CLASS && target.getModifiers().contains(Modifier.ABSTRACT)
+          ? "abstract"
+          : null;
+    if (unmade != null) {
+      return new Refused(chain.to(), ChainWording.cannotMake(fieldName, target.getSimpleName().toString(), unmade));
+    }
     final var twice = new ChainRules<>(props).filledTwice(fieldName, target.asType(), filled);
     if (twice != null) return new Refused(chain.to(), twice);
     for (var i = 0; i < words.size(); i++) {
