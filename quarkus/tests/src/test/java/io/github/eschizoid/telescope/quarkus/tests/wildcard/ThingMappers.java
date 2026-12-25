@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.tests.wildcard;
 
-import io.github.eschizoid.telescope.Telescope;
+import static io.github.eschizoid.telescope.Telescope.map;
+
 import io.github.eschizoid.telescope.conversion.Mapper;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Singleton;
@@ -16,6 +17,6 @@ public class ThingMappers {
   @Produces
   @Singleton
   Mapper<Thing, ThingDto> things() {
-    return Telescope.mapperForward(Thing.class, ThingDto.class);
+    return map(Thing.class).to(ThingDto.class);
   }
 }

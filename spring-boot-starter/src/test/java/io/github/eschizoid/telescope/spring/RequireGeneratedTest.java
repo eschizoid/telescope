@@ -105,14 +105,14 @@ class RequireGeneratedTest {
       "ns.TwoMappers",
       """
       package ns;
-      import io.github.eschizoid.telescope.Telescope;
+      import static io.github.eschizoid.telescope.Telescope.map;
       import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.context.annotation.Bean;
       public class TwoMappers {
         @Bean
-        public Mapper<Item, ItemDto> first() { return Telescope.mapperForward(Item.class, ItemDto.class); }
+        public Mapper<Item, ItemDto> first() { return map(Item.class).to(ItemDto.class); }
         @Bean
-        public Mapper<Item, ItemDto> second() { return Telescope.mapperForward(Item.class, ItemDto.class); }
+        public Mapper<Item, ItemDto> second() { return map(Item.class).to(ItemDto.class); }
       }
       """
     ),
@@ -120,12 +120,12 @@ class RequireGeneratedTest {
       "ns.OneMapper",
       """
       package ns;
-      import io.github.eschizoid.telescope.Telescope;
+      import static io.github.eschizoid.telescope.Telescope.map;
       import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.context.annotation.Bean;
       public class OneMapper {
         @Bean
-        public Mapper<Item, ItemDto> dto() { return Telescope.mapperForward(Item.class, ItemDto.class); }
+        public Mapper<Item, ItemDto> dto() { return map(Item.class).to(ItemDto.class); }
       }
       """
     ),
@@ -181,10 +181,10 @@ class RequireGeneratedTest {
       "nr.WantsQualifiedMapper",
       """
       package nr;
-      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.beans.factory.annotation.Qualifier;
       public class WantsQualifiedMapper {
-        public WantsQualifiedMapper(@Qualifier("nope") final TwoWayMapper<Coin, CoinDto> coins) {}
+        public WantsQualifiedMapper(@Qualifier("nope") final Mapper<Coin, CoinDto> coins) {}
       }
       """
     ),
@@ -192,12 +192,12 @@ class RequireGeneratedTest {
       "nr.CoinMapperBean",
       """
       package nr;
-      import io.github.eschizoid.telescope.Telescope;
-      import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+      import static io.github.eschizoid.telescope.Telescope.map;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.context.annotation.Bean;
       public class CoinMapperBean {
         @Bean
-        public TwoWayMapper<Coin, CoinDto> coins() { return Telescope.mapper(Coin.class, CoinDto.class); }
+        public Mapper<Coin, CoinDto> coins() { return map(Coin.class).to(CoinDto.class); }
       }
       """
     ),

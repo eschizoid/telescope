@@ -15,7 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
-/** Two beans of a service a field's rows call fail startup naming both. */
+/** Two beans of a class a mapper asks for, with none primary, fail startup naming both. */
 class ServiceBeansAmbiguousRefusedTest {
 
   @RegisterExtension
@@ -28,10 +28,9 @@ class ServiceBeansAmbiguousRefusedTest {
     )
     .assertException(
       refusedWith(
-        "The bean of the @Bridge field ShopMappers.LINE needs one bean of" +
-          " io.github.eschizoid.telescope.quarkus.tests.services.Catalog for compute(Line::getPrice," +
-          " service(Catalog::price)), and the application declares 2, retail and wholesale, with none primary." +
-          " Mark one primary, or keep one bean of that type."
+        "The mapper ShopMappers.LINE needs one bean of Catalog, for set(Line::getPrice).using(Catalog::price), and" +
+          " the application declares 2, retail and wholesale, with none primary. Mark one primary, or keep one bean" +
+          " of io.github.eschizoid.telescope.quarkus.tests.services.Catalog."
       )
     );
 

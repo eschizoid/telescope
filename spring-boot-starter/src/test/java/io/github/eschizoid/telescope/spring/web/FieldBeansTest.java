@@ -51,55 +51,40 @@ import org.springframework.javapoet.ClassName;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
- * Pins the beans the starter registers for {@code @Bridge} fields: one per field, of the field's
- * own type and named after it. A field whose rows call a service is bound to the context's bean of
- * each service, and a service with no bean, or two with none primary, fails startup naming the
- * field, the row and the service; a library's field, outside the application's auto-configuration
- * packages, fails so only where a bean built at startup injects it, and nothing where nothing does;
- * any other field's bean is the field's own value, built only when something injects it, a {@code
- * Mapper} field's too; a private field has none; two fields of one pair are two beans, each
- * injected by its name; a bean of the same type the application declares stands beside the field's;
- * and a controller that injects the field's bean converts through it bound. The model is compiled
- * with the processor into a loader of its own, so no other test's context sees its fields.
+ * Pins the beans the starter registers for mapper fields: one per field, of the field's own type
+ * and named after it. A mapper asking beans is bound to the context's bean of each, and a bean with
+ * none of its class, or two with none primary, fails startup naming the field, the word and the
+ * bean; a library's field, outside the application's auto-configuration packages, fails so only
+ * where a bean built at startup injects it, and nothing where nothing does; any other field's bean
+ * is the field's own value, built only when something injects it; a private field has none; two
+ * fields of one pair are two beans, each injected by its name; a bean of the same type the
+ * application declares stands beside the field's; and a controller that injects the field's bean
+ * converts through it bound. The model is compiled with the processor into a loader of its own, so
+ * no other test's context sees its fields.
  */
 class FieldBeansTest {
 
   private static final String SHOP = """
     package fx;
 
-    import static io.github.eschizoid.telescope.Telescope.mapperForward;
-    import static io.github.eschizoid.telescope.Telescope.mapperForward;
-    import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-    import static io.github.eschizoid.telescope.mapping.Mapping.service;
-    import static io.github.eschizoid.telescope.mapping.Mapping.toOrElseGet;
+    import static io.github.eschizoid.telescope.Telescope.map;
 
-    import io.github.eschizoid.telescope.annotations.Bridge;
-    import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.Mapper;
 
     public final class Shop {
       private Shop() {}
 
-      @Bridge
-      public static final Mapper<LineChanges, Line> LINE = mapperForward(
-        LineChanges.class,
-        Line.class,
-        compute(Line::getPrice, service(Catalog::price))
-      );
+      public static final Mapper<LineChanges, Line> LINE = map(LineChanges.class)
+        .to(Line.class)
+        .set(Line::getPrice).using(Catalog::price);
 
-      @Bridge
-      public static final Mapper<Line, LineView> VIEW = mapperForward(
-        Line.class,
-        LineView.class,
-        compute(LineView::label, service(Labels::label))
-      );
+      public static final Mapper<Line, LineView> VIEW = map(Line.class)
+        .to(LineView.class)
+        .set(LineView::label).using(Labels::label);
 
-      @Bridge
-      public static final Mapper<Tag, TagDto> TAG = mapperForward(
-        Tag.class,
-        TagDto.class,
-        toOrElseGet(Tag::name, TagDto::name, service(Labels::fallback))
-      );
+      public static final Mapper<Tag, TagDto> TAG = map(Tag.class)
+        .to(TagDto.class)
+        .set(TagDto::name).using(Labels::name);
     }
     """;
 
@@ -140,7 +125,7 @@ class FieldBeansTest {
       package fx;
       public class Labels {
         public String label(final Line line) { return "L-" + line.getSku(); }
-        public String fallback() { return "untagged"; }
+        public String name(final Tag tag) { return tag.name() != null ? tag.name() : "untagged"; }
       }
       """
     ),
@@ -196,15 +181,13 @@ class FieldBeansTest {
       "fx.Orders",
       """
       package fx;
-      import static io.github.eschizoid.telescope.Telescope.mapperForward;
-      import static io.github.eschizoid.telescope.mapping.Mapping.via;
-      import io.github.eschizoid.telescope.annotations.Bridge;
+      import static io.github.eschizoid.telescope.Telescope.map;
       import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Orders {
         private Orders() {}
-        @Bridge
-        public static final Mapper<OrderChanges, Order> EDITS = mapperForward(
-          OrderChanges.class, Order.class, via(OrderChanges::lines, Order::getLines, Shop.LINE));
+        public static final Mapper<OrderChanges, Order> EDITS = map(OrderChanges.class)
+          .to(Order.class)
+          .each(Order::getLines, Shop.LINE);
       }
       """
     ),
@@ -217,13 +200,11 @@ class FieldBeansTest {
       "pd.Ms",
       """
       package pd;
-      import static io.github.eschizoid.telescope.Telescope.mapperForward;
-      import io.github.eschizoid.telescope.annotations.Bridge;
+      import static io.github.eschizoid.telescope.Telescope.map;
       import io.github.eschizoid.telescope.conversion.Mapper;
       final class Ms {
         private Ms() {}
-        @Bridge
-        static final Mapper<D, DDto> PLAIN = mapperForward(D.class, DDto.class);
+        static final Mapper<D, DDto> PLAIN = map(D.class).to(DDto.class);
       }
       """
     ),
@@ -233,13 +214,11 @@ class FieldBeansTest {
       "pa.Mappers",
       """
       package pa;
-      import static io.github.eschizoid.telescope.Telescope.mapperForward;
-      import io.github.eschizoid.telescope.annotations.Bridge;
+      import static io.github.eschizoid.telescope.Telescope.map;
       import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Mappers {
         private Mappers() {}
-        @Bridge
-        public static final Mapper<Item, ItemDto> DTO = mapperForward(Item.class, ItemDto.class);
+        public static final Mapper<Item, ItemDto> DTO = map(Item.class).to(ItemDto.class);
       }
       """
     ),
@@ -249,13 +228,11 @@ class FieldBeansTest {
       "pb.Mappers",
       """
       package pb;
-      import static io.github.eschizoid.telescope.Telescope.mapperForward;
-      import io.github.eschizoid.telescope.annotations.Bridge;
+      import static io.github.eschizoid.telescope.Telescope.map;
       import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Mappers {
         private Mappers() {}
-        @Bridge
-        public static final Mapper<Item, ItemDto> DTO = mapperForward(Item.class, ItemDto.class);
+        public static final Mapper<Item, ItemDto> DTO = map(Item.class).to(ItemDto.class);
       }
       """
     ),
@@ -341,21 +318,15 @@ class FieldBeansTest {
       "fx.Notes",
       """
       package fx;
-      import static io.github.eschizoid.telescope.Telescope.mapperForward;
-      import static io.github.eschizoid.telescope.Telescope.mapperForward;
-      import static io.github.eschizoid.telescope.mapping.Mapping.constant;
-      import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+      import static io.github.eschizoid.telescope.Telescope.map;
       import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Notes {
         private Notes() {}
-        @Bridge
-        public static final Mapper<Note, NoteDto> NOTE = mapperForward(
-          Note.class, NoteDto.class, constant(NoteDto::label, "service(none)"));
-        @Bridge
-        public static final Mapper<Memo, MemoDto> MEMO = mapperForward(Memo.class, MemoDto.class);
-        @Bridge
-        private static final Mapper<Tip, TipDto> TIP = mapperForward(Tip.class, TipDto.class);
+        public static final Mapper<Note, NoteDto> NOTE = map(Note.class)
+          .to(NoteDto.class)
+          .set(NoteDto::label).to("service(none)");
+        public static final Mapper<Memo, MemoDto> MEMO = map(Memo.class).to(MemoDto.class);
+        private static final Mapper<Tip, TipDto> TIP = map(Tip.class).to(TipDto.class);
         public static TipDto tip(final Tip tip) { return TIP.map(tip); }
       }
       """
@@ -469,9 +440,7 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName(
-    "each field calling a service is a bean of its own type, named after it and bound to the context's beans"
-  )
+  @DisplayName("each mapper asking beans is a bean of its own type, named after it and bound to the context's beans")
   @SuppressWarnings("unchecked")
   void fieldBeansAreBound() {
     runner("catalog:Catalog", "labels:Labels").run(context -> {
@@ -531,9 +500,7 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName(
-    "a field calling no service is a bean of its own type holding the field's value, built only when injected"
-  )
+  @DisplayName("a mapper asking no bean is a bean of its own type holding the field's value, built only when injected")
   void fieldCallingNoServiceIsALazyBean() {
     runner("catalog:Catalog", "labels:Labels").run(context -> {
       assertTrue(context.getStartupFailure() == null, () -> String.valueOf(context.getStartupFailure()));
@@ -647,7 +614,7 @@ class FieldBeansTest {
   @Test
   @DisplayName(
     "Spring AOT writes code for every field's bean that compiles and runs, a field of a package-private class and a" +
-      " field calling a service included"
+      " mapper asking a bean included"
   )
   @SuppressWarnings("unchecked")
   void aotWritesTheFieldBeans() throws Exception {
@@ -704,7 +671,7 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("a controller injecting the beans of two fields calling services converts through both, bound")
+  @DisplayName("a controller injecting the beans of two mappers asking beans converts through both, bound")
   void controllerUsesTheBoundBeans() {
     runner("catalog:Catalog", "labels:Labels")
       .withUserConfiguration(type("LineApi"))
@@ -720,8 +687,8 @@ class FieldBeansTest {
 
   @Test
   @DisplayName(
-    "a library's field calling a service is built only when injected, so one nothing injects fails nothing though" +
-      " its service has no bean"
+    "a library's mapper asking a bean is built only when injected, so one nothing injects fails nothing though" +
+      " the bean it asks for is missing"
   )
   void libraryFieldNothingInjectsNeedsNoService() {
     runner("labels:Labels")
@@ -737,7 +704,7 @@ class FieldBeansTest {
 
   @Test
   @DisplayName(
-    "a field whose service has no bean fails startup though nothing injects it, in the application's packages or" +
+    "a mapper whose bean is missing fails startup though nothing injects it, in the application's packages or" +
       " where no packages are known"
   )
   void ownFieldFailsStartupUninjected() {
@@ -749,7 +716,7 @@ class FieldBeansTest {
 
   @Test
   @DisplayName(
-    "a library's field whose service has no bean fails startup naming the field, the row and the service, where a" +
+    "a library's mapper whose bean is missing fails startup naming the field, the word and the bean, where a" +
       " controller injects it"
   )
   void missingServiceFailsStartup() {
@@ -761,8 +728,8 @@ class FieldBeansTest {
         assertNotNull(failure);
         assertTrue(
           causes(failure).contains(
-            "The bean of the @Bridge field Shop.LINE needs a bean of fx.Catalog for compute(Line::getPrice," +
-              " service(Catalog::price)), and the application declares none. Declare one."
+            "The mapper Shop.LINE needs a bean of Catalog, for set(Line::getPrice).using(Catalog::price), and the" +
+              " application declares none. Declare a bean of fx.Catalog."
           ),
           () -> causes(failure)
         );
@@ -770,7 +737,7 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("two beans of a service with none primary fail startup naming both")
+  @DisplayName("two beans a mapper could take, with none primary, fail startup naming both")
   void ambiguousServiceFailsStartup() {
     runner("catalog:Catalog", "spare:Catalog", "labels:Labels")
       .withUserConfiguration(type("LineApi"))
@@ -779,8 +746,8 @@ class FieldBeansTest {
         assertNotNull(failure);
         assertTrue(
           causes(failure).contains(
-            "The bean of the @Bridge field Shop.LINE needs one bean of fx.Catalog for compute(Line::getPrice," +
-              " service(Catalog::price)), and the application declares 2, catalog and spare, with none primary."
+            "The mapper Shop.LINE needs one bean of Catalog, for set(Line::getPrice).using(Catalog::price), and the" +
+              " application declares 2, catalog and spare, with none primary."
           ),
           () -> causes(failure)
         );

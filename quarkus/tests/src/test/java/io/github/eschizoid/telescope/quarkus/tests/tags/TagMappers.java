@@ -1,32 +1,27 @@
 package io.github.eschizoid.telescope.quarkus.tests.tags;
 
-import static io.github.eschizoid.telescope.Telescope.mapperForward;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
 
-/** Mapper fields whose rows call no service, which the extension registers as their own values. */
+/** Mappers that ask no bean, which the extension registers as their own values. */
 public final class TagMappers {
 
   private TagMappers() {}
 
-  @Bridge
-  public static final Mapper<Tag, TagView> TAG = mapperForward(Tag.class, TagView.class);
+  public static final Mapper<Tag, TagView> TAG = map(Tag.class).to(TagView.class);
 
-  @Bridge
-  public static final Mapper<TagView, TagCode> CODE = mapperForward(TagView.class, TagCode.class);
+  public static final Mapper<TagView, TagCode> CODE = map(TagView.class).to(TagCode.class);
 
-  @Bridge
-  public static final Mapper<TagCode, Tag> IDLE = mapperForward(TagCode.class, Tag.class);
+  public static final Mapper<TagCode, Tag> IDLE = map(TagCode.class).to(Tag.class);
 
-  @Bridge
-  public static final Mapper<TagCode, TagView> LATE = mapperForward(TagCode.class, TagView.class);
+  public static final Mapper<TagCode, TagView> LATE = map(TagCode.class).to(TagView.class);
 
-  /** The providers the processor generates for these fields, which an application registers. */
+  /** The providers the processor generates for these mappers, which an application registers. */
   public static final String[] PROVIDERS = {
-    "io.github.eschizoid.telescope.quarkus.tests.tags.TagToTagViewBridgeProvider",
-    "io.github.eschizoid.telescope.quarkus.tests.tags.TagViewToTagCodeBridgeProvider",
-    "io.github.eschizoid.telescope.quarkus.tests.tags.TagCodeToTagBridgeProvider",
-    "io.github.eschizoid.telescope.quarkus.tests.tags.TagCodeToTagViewBridgeProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.tags.TagMappers_TAGProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.tags.TagMappers_CODEProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.tags.TagMappers_IDLEProvider",
+    "io.github.eschizoid.telescope.quarkus.tests.tags.TagMappers_LATEProvider",
   };
 }
