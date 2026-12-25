@@ -95,6 +95,5 @@ is enough to find it.
 
 `explain()` holds no value but those written in the mapper, so it stays at `DEBUG`, once for each mapper, on the same
 logger names. A mapper of `map(...).to(...)`, `mapAll` or `apply(...).to(...)` logs what its `explain()` says when it is
-first used, which is when it is built, and works the text out only when `DEBUG` is on. A two-way mapper and an edit
-mapper keep logging their report when they are built, until they leave; a one-way mapper of the older factories logs
-nothing.
+first used, which is when it is built, and works the text out only when `DEBUG` is on. A two-way mapper keeps logging
+its report when it is built, until it leaves; a one-way mapper of the older factories logs nothing.
