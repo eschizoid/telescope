@@ -1,30 +1,31 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import static io.github.eschizoid.telescope.Telescope.mapper;
-import static io.github.eschizoid.telescope.mapping.Mapping.via;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
- * The generated mappers {@link ViaRowBenchmark} declares on fields: one with a via row of two
- * methods, one with a via row naming their class.
+ * The chains {@link NamedMapperBenchmark} measures, whose code telescope-codegen writes: {@link
+ * #ITEMS} maps a list element by element through {@link #ITEM}, which it names in {@code each}.
  */
-public final class VbMappers {
+public interface VbMappers {
+  Mapper<VbItem, VbItemDto> ITEM = map(VbItem.class).to(VbItemDto.class).set(VbItemDto::label).from(VbItem::name);
 
-  private VbMappers() {}
+  Mapper<VbSrc, VbTgt> ITEMS = map(VbSrc.class).to(VbTgt.class).each(VbTgt::items, ITEM);
 
-  @Bridge
-  public static final TwoWayMapper<VbFieldSrc, VbTgt> ITEMS = mapper(
-    VbFieldSrc.class,
-    VbTgt.class,
-    via(VbFieldSrc::items, VbTgt::items, VbItemMap::forward, VbItemMap::backward)
-  );
+  /**
+   * The same chains in a nested class, for which no code is written, so they run on the runtime
+   * path; the list names the element chain of this class, so no generated code runs below it.
+   */
+  final class Runtime {
 
-  @Bridge
-  public static final TwoWayMapper<VbClassSrc, VbTgt> NAMED = mapper(
-    VbClassSrc.class,
-    VbTgt.class,
-    via(VbClassSrc::items, VbTgt::items, VbItemMap.class)
-  );
+    private Runtime() {}
+
+    public static final Mapper<VbItem, VbItemDto> ITEM = map(VbItem.class)
+      .to(VbItemDto.class)
+      .set(VbItemDto::label)
+      .from(VbItem::name);
+
+    public static final Mapper<VbSrc, VbTgt> ITEMS = map(VbSrc.class).to(VbTgt.class).each(VbTgt::items, ITEM);
+  }
 }

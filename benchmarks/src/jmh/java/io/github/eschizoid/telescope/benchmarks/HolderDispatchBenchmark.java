@@ -1,7 +1,9 @@
 package io.github.eschizoid.telescope.benchmarks;
 
+import static io.github.eschizoid.telescope.Telescope.map;
+
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -23,16 +25,11 @@ import org.openjdk.jmh.infra.Blackhole;
  *       <X>Telescope} holder is present, the cached {@code Telescope<X, FieldType>} constant is
  *       returned without re-running the {@link io.github.eschizoid.telescope.internal.Records}
  *       LMF-backed field-lens build. When absent, the original LMF path runs.
- *   <li><b>Deep-mapping backward branch.</b> {@link
- *       io.github.eschizoid.telescope.internal.Reflective#structuralIso(Class)
- *       Reflective.structuralIso(cls)}'s backward direction (instance &rarr; {@code Map<String,
- *       Object>}) routes per-component reads through the holder's pre-baked {@link
- *       io.github.eschizoid.telescope.internal.optics.Lens Lens} constants when present; absent
- *       falls back to {@link io.github.eschizoid.telescope.internal.Records#read Records.read} /
- *       {@link io.github.eschizoid.telescope.internal.Beans#readProperty Beans.readProperty}. The
- *       forward direction (map &rarr; instance) is unchanged — the forward-construct path (out of
- *       scope here) will short-circuit it via a constructor holder; numbers for the backward branch
- *       are what this benchmark pins.
+ *   <li><b>Deep mapping on the runtime path.</b> A {@code map(...).to(...)} chain with no generated
+ *       code reads each source component through the holder's pre-baked {@link
+ *       io.github.eschizoid.telescope.internal.optics.Lens Lens} constants when present, and falls
+ *       back to {@link io.github.eschizoid.telescope.internal.Records#read Records.read} / {@link
+ *       io.github.eschizoid.telescope.internal.Beans#readProperty Beans.readProperty} otherwise.
  * </ul>
  *
  * <p>Two flavours of fixture for each axis: {@code _holder} rows compile against a {@link
@@ -50,7 +47,7 @@ import org.openjdk.jmh.infra.Blackhole;
  * skips the probe entirely — pure codegen-direct dispatch — and is the ceiling the {@code
  * field_holder} row can approach but not exceed.
  *
- * <p>Each {@link Telescope} / {@link TwoWayMapper} is built once in {@link #setup} and reused.
+ * <p>Each {@link Telescope} and {@link Mapper} is built once in {@link #setup} and reused.
  *
  * <p>Run with:
  *
@@ -87,13 +84,8 @@ public class HolderDispatchBenchmark {
   private BenchHolderSrc holderSrc;
   private BenchPlainSrc plainSrc;
 
-  private TwoWayMapper<BenchHolderSrc, BenchHolderTgt> mapHolder;
-  private TwoWayMapper<BenchPlainSrc, BenchPlainTgt> mapLmf;
-
-  // Pre-built target instances for the backward-direction benchmarks — we do NOT want to time
-  // forward() inside the backward() row.
-  private BenchHolderTgt holderTgt;
-  private BenchPlainTgt plainTgt;
+  private Mapper<BenchHolderSrc, BenchHolderTgt> mapHolder;
+  private Mapper<BenchPlainSrc, BenchPlainTgt> mapLmf;
 
   @Setup
   public void setup() throws Exception {
@@ -121,11 +113,10 @@ public class HolderDispatchBenchmark {
     final var plainDept = new BenchPlainDeptSrc("Platform", 12, plainAddr);
     plainSrc = new BenchPlainSrc("Acme", plainDept);
 
-    mapHolder = Telescope.mapper(BenchHolderSrc.class, BenchHolderTgt.class);
-    mapLmf = Telescope.mapper(BenchPlainSrc.class, BenchPlainTgt.class);
-
-    holderTgt = mapHolder.forward(holderSrc);
-    plainTgt = mapLmf.forward(plainSrc);
+    // Chains no static field holds, for which no generated code runs.
+    mapHolder = map(BenchHolderSrc.class).to(BenchHolderTgt.class);
+    mapLmf = map(BenchPlainSrc.class).to(BenchPlainTgt.class);
+    CodePaths.runtime(mapHolder.explain(), mapLmf.explain());
   }
 
   // ---- Per-field dispatch ---------------------------------------------------------------------
@@ -161,46 +152,24 @@ public class HolderDispatchBenchmark {
     bh.consume(fieldHolderConstant.update(holderRec, String::toUpperCase));
   }
 
-  // ---- Deep-mapping forward (backward Iso branch on the source read) --------------------------
+  // ---- Deep mapping on the runtime path --------------------------------------------------------
 
   /**
-   * Forward conversion via {@code TwoWayMapper.forward(a)} against an unannotated source/target
-   * pair — no holder, so the LMF-backed {@link io.github.eschizoid.telescope.internal.Records#read}
-   * runs the per-component reads inside {@link
-   * io.github.eschizoid.telescope.internal.Reflective#structuralIso}'s backward branch.
+   * {@code map(...).to(...)} on the runtime path against an unannotated pair: no holder, so the
+   * LMF-backed {@link io.github.eschizoid.telescope.internal.Records#read} reads each component.
    */
   @Benchmark
   public void mapForward_lmf(final Blackhole bh) {
-    bh.consume(mapLmf.forward(plainSrc));
+    bh.consume(mapLmf.map(plainSrc));
   }
 
   /**
-   * Same forward conversion against a {@link io.github.eschizoid.telescope.annotations.Focus
-   * &#64;Focus}-annotated source/target pair — the holder is found, so the source-side backward Iso
-   * branch reads each component through the pre-baked holder lens constants.
+   * The same chain against a {@link io.github.eschizoid.telescope.annotations.Focus
+   * &#64;Focus}-annotated pair, whose holder the deep-mapping engine may read each component
+   * through; the gap to {@link #mapForward_lmf} is what the holder saves the runtime path.
    */
   @Benchmark
   public void mapForward_holder(final Blackhole bh) {
-    bh.consume(mapHolder.forward(holderSrc));
-  }
-
-  // ---- Deep-mapping backward -----------------------------------------------------------------
-
-  /**
-   * Backward conversion via {@code TwoWayMapper.backward(b)} against an unannotated pair — same LMF
-   * fallback as {@link #mapForward_lmf}, exercised on the opposite Iso direction.
-   */
-  @Benchmark
-  public void mapBackward_lmf(final Blackhole bh) {
-    bh.consume(mapLmf.backward(plainTgt));
-  }
-
-  /**
-   * Same backward conversion against the annotated pair — holder-routed reads on the source-side
-   * backward branch.
-   */
-  @Benchmark
-  public void mapBackward_holder(final Blackhole bh) {
-    bh.consume(mapHolder.backward(holderTgt));
+    bh.consume(mapHolder.map(holderSrc));
   }
 }

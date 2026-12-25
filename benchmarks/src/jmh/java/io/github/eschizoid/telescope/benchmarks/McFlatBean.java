@@ -1,17 +1,9 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-
 /**
- * Flat-tier POJO fixture for {@link MapStructComparisonBenchmark}. Five scalar fields, no-arg ctor
- * + getters + setters — the shape both MapStruct's generated impl and telescope's bean writer
- * understand natively.
- *
- * <p>{@code @Bridge(McFlatRec.class)} on this bean drives the codegen path: the {@code @Bridge}
- * processor emits a sibling {@code McFlatBeanBridge.BRIDGE : Telescope<McFlatBean, McFlatRec>}
- * built from direct method-ref + canonical-constructor calls, no reflection.
+ * Flat-tier bean for {@link MapStructComparisonBenchmark}: five scalar properties, a no-argument
+ * constructor, getters and setters. Mirror of {@link McFlatRec}.
  */
-@Bridge(McFlatRec.class)
 public class McFlatBean {
 
   private Long id;

@@ -1,8 +1,5 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,20 +13,19 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * Properties converted from text without a row: a {@code String} into a {@code long}, a {@code
+ * Properties converted from text with no word: a {@code String} into a {@code long}, a {@code
  * BigDecimal}, an enum, a {@code boolean} and an {@code int}, and a list of {@code String}s into a
- * set of {@code Long}s, against the same conversion written by hand and MapStruct's own on the same
- * shape.
+ * set of {@code Long}s.
  *
- * <p>{@code converted_codegen} runs the bridge generated for the {@code @Bridge} field through the
- * field's mapper, and {@code converted_bridge} through the bridge's own {@code forward}; {@code
- * converted_runtime} runs the runtime mapper. {@code converted_handwritten} makes the JDK calls the
- * generated bridge makes, written out, which is what the bridge should cost, and {@code
- * converted_mapstruct} is MapStruct's mapper for the pair.
+ * <p>{@code converted_generated} runs the class telescope-codegen writes for {@link
+ * BicMappers#DTO}, and {@code converted_runtime} the same chain on the runtime path. {@code
+ * converted_mapstruct} is MapStruct's mapper for the pair, by its own conversions. {@code
+ * converted_handwritten} makes the JDK calls a generated mapper makes, written out; no change to
+ * telescope moves it, so it is the control a run is read against.
  *
- * <p>The {@code plain_*} rows copy a pair of the same six properties, each the same type on both
- * sides, which no built-in conversion touches. They are the controls: none of them moves between
- * runs on runners of the same speed, so a run whose controls moved is normalised against them.
+ * <pre>{@code
+ * ./gradlew :benchmarks:jmh -Pjmh.includes=BuiltInConversionBenchmark -Pjmh.profilers=gc
+ * }</pre>
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -37,50 +33,23 @@ import org.openjdk.jmh.annotations.State;
 public class BuiltInConversionBenchmark {
 
   private BicOrder order;
-  private BicPlain plain;
-  private TwoWayMapper<BicOrder, BicOrderDto> runtime;
 
   @Setup
   public void setup() {
     order = new BicOrder("4711", "129.95", "SHIPPED", "true", "3", List.of("17", "4", "23", "4"));
-    plain = new BicPlain("4711", "129.95", "SHIPPED", "true", "3", List.of("17", "4", "23", "4"));
-    runtime = Telescope.mapper(BicOrder.class, BicOrderDto.class);
-    if (
-      BicMappers.DTO.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME) !=
-      OpticNode.Runs.GENERATED
-    ) {
-      throw new IllegalStateException(BicMappers.DTO.explain().toString());
-    }
+    CodePaths.generated(BicMappers.DTO.explain());
+    CodePaths.runtime(BicMappers.Runtime.DTO.explain());
     final var expected = converted_handwritten();
-    for (final var produced : List.of(converted_codegen(), converted_runtime(), converted_mapstruct())) {
+    for (final var produced : List.of(converted_generated(), converted_runtime(), converted_mapstruct())) {
       if (!expected.equals(produced)) throw new IllegalStateException(produced + " differs from " + expected);
     }
   }
 
   @Benchmark
-  public BicPlainDto plain_handwritten() {
-    final var p = plain;
-    return new BicPlainDto(p.id(), p.total(), p.status(), p.paid(), p.quantity(), List.copyOf(p.tags()));
-  }
-
-  @Benchmark
-  public BicPlainDto plain_codegen() {
-    return BicMappers.PLAIN.forward(plain);
-  }
-
-  @Benchmark
-  public BicPlainDto plain_mapstruct() {
-    return BicMapStruct.INSTANCE.toPlain(plain);
-  }
-
-  @Benchmark
   public BicOrderDto converted_handwritten() {
     final var o = order;
-    final var id = o.id();
     final var total = o.total();
     final var status = o.status();
-    final var paid = o.paid();
-    final var quantity = o.quantity();
     final var tags = o.tags();
     LinkedHashSet<Long> tagSet = null;
     if (tags != null) {
@@ -88,23 +57,13 @@ public class BuiltInConversionBenchmark {
       for (final var tag : tags) tagSet.add(tag == null ? null : Long.parseLong(tag));
     }
     return new BicOrderDto(
-      id == null ? 0L : Long.parseLong(id),
+      Long.parseLong(o.id()),
       total == null ? null : new BigDecimal(total),
       status == null ? null : BicStatus.valueOf(status),
-      paid != null && paid.equalsIgnoreCase("true"),
-      quantity == null ? 0 : Integer.parseInt(quantity),
+      Boolean.parseBoolean(o.paid()),
+      Integer.parseInt(o.quantity()),
       tagSet
     );
-  }
-
-  @Benchmark
-  public BicOrderDto converted_codegen() {
-    return BicMappers.DTO.forward(order);
-  }
-
-  @Benchmark
-  public BicOrderDto converted_bridge() {
-    return BicOrderToBicOrderDtoBridge.forward(order);
   }
 
   @Benchmark
@@ -113,7 +72,12 @@ public class BuiltInConversionBenchmark {
   }
 
   @Benchmark
+  public BicOrderDto converted_generated() {
+    return BicMappers.DTO.map(order);
+  }
+
+  @Benchmark
   public BicOrderDto converted_runtime() {
-    return runtime.forward(order);
+    return BicMappers.Runtime.DTO.map(order);
   }
 }

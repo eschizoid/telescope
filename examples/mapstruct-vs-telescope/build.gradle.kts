@@ -25,8 +25,8 @@ tasks.withType<JavaCompile>().configureEach {
 
 dependencies {
     implementation(project(":core"))
-    // Compiles each @Bridge field into a plain Java class at build time, and verifies every
-    // Telescope.mapper(...) call while it compiles.
+    // Compiles each map(...).to(...) field into a plain Java class at build time, and checks every
+    // chain while it compiles.
     annotationProcessor(project(":codegen"))
 
     // Same MapStruct line the :benchmarks head-to-head already pins.

@@ -1,10 +1,8 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
 import java.util.Set;
 
 /** Set-valued container tier, source side. Mirror of {@link McSetRec}. */
-@Bridge(McSetRec.class)
 public class McSetBean {
 
   private String name;

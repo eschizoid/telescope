@@ -1,7 +1,8 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import static io.github.eschizoid.telescope.Telescope.map;
+
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -17,18 +18,17 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.infra.Blackhole;
 
 /**
- * REGRESSION GUARD (originally the decision spike for the MethodHandle-combinator conversion leaf —
- * that decision shipped, and {@code Telescope.mapper(...)} now IS the MH-chain path). The three
- * rows keep their original names for continuity, but read them for what they are today:
+ * A guard on the MethodHandle-combinator conversion leaf the runtime path composes: a chain with no
+ * generated code against the handle it should compile down to.
  *
  * <ul>
  *   <li>{@code handWritten} — direct {@code new Dst(src.a(), ...)}; the unboxed ceiling.
  *   <li>{@code mhChain} — a hand-composed {@code filterArguments -> permuteArguments} handle
- *       invoked through a {@code final} field; the shape the shipped leaf compiles down to.
- *   <li>{@code currentMapper} — {@code Telescope.mapper(...).forward(...)}; since the leaf shipped
- *       this rides the same MH chain plus the mapper's wrapper dispatch, so it should track {@code
- *       mhChain} closely. A widening gap between the two rows is the regression signal — it means
- *       the shipped mapper stopped compiling down to the composed handle.
+ *       invoked through a {@code final} field; the shape the runtime leaf compiles down to.
+ *   <li>{@code runtimeChain}: {@code map(Src.class).to(Dst.class)} on the runtime path, which rides
+ *       the same handle plus the mapper's own dispatch, so it should track {@code mhChain} closely.
+ *       A widening gap between the two rows means the runtime path stopped compiling down to the
+ *       composed handle.
  * </ul>
  *
  * <p>The fixture is a flat 5-field record pair with mixed primitives + a reference type, so boxing
@@ -44,14 +44,16 @@ public class MethodHandleChainSpikeBenchmark {
   public record Dst(int a, long b, String c, double d, boolean e) {}
 
   private Src src;
-  private TwoWayMapper<Src, Dst> currentMapper;
+  private Mapper<Src, Dst> runtimeChain;
   private MethodHandle mhChain; // (Src) -> Dst, fully composed, invokeExact through final field
   private Function<Src, Dst> mhFn; // the same handle behind one SAM hop — production-representative
 
   @Setup
   public void setup() throws Throwable {
     src = new Src(7, 42L, "telescope", 3.14, true);
-    currentMapper = Telescope.mapper(Src.class, Dst.class);
+    // Src and Dst are nested classes, for which no code is generated.
+    runtimeChain = map(Src.class).to(Dst.class);
+    CodePaths.runtime(runtimeChain.explain());
 
     final MethodHandles.Lookup lk = MethodHandles.lookup();
 
@@ -76,7 +78,7 @@ public class MethodHandleChainSpikeBenchmark {
 
     // Same handle, but reached through one Function SAM hop — approximates what a real leaf Iso.of
     // forward would pay (Iso.to -> captured forward.apply). A productionized MH-combinator leaf Iso
-    // lands between mhChain (bare) and currentMapper.
+    // lands between mhChain (bare) and runtimeChain.
     final MethodHandle h = mhChain;
     mhFn = s -> {
       try {
@@ -103,7 +105,7 @@ public class MethodHandleChainSpikeBenchmark {
   }
 
   @Benchmark
-  public void currentMapper(final Blackhole bh) {
-    bh.consume(currentMapper.forward(src));
+  public void runtimeChain(final Blackhole bh) {
+    bh.consume(runtimeChain.map(src));
   }
 }

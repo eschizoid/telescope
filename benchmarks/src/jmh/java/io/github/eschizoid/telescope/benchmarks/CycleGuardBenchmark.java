@@ -1,7 +1,5 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -13,19 +11,19 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * Converting a type that reaches itself, whose generated bridge tracks the objects it is
- * converting. {@code chain} is {@code length} employees each managed by the next, the last by
- * nobody; {@code ring} is the same with the last managed by the first, so the conversion meets an
- * object it is already converting and ends there.
+ * Mapping a type that reaches itself, which tracks the objects it is converting. {@code chain} is
+ * {@code length} employees each managed by the next, the last by nobody; {@code ring} is the same
+ * with the last managed by the first, so the mapping meets an object it is already converting and
+ * ends there, with null.
  *
- * <p>{@code team_chain} and {@code team_ring} alternate {@link CycleTeam}s and {@link CycleSeat}s,
- * each team holding a seat whose next team is the following one; in the ring the last seat leads
- * back to the first team. The seat is a nested pair with its own bridge on that cycle, so the
- * runtime rows measure what converting it on the mapper's own path costs.
+ * <p>The {@code _generated} rows run the class telescope-codegen writes for {@link
+ * CycleMappers#EMPLOYEE}, and the {@code _runtime} rows the same chain on the runtime path. {@code
+ * chain_handwritten} copies the chain with a plain recursive method and no tracking. It is the
+ * control: the other chain rows do its work and more, and no change to telescope moves it.
  *
- * <p>{@code chain_handwritten} copies the chain with a plain recursive method and no tracking. It
- * is the control: the generated and runtime rows share its work, and it does not move between runs
- * on runners of the same speed.
+ * <pre>{@code
+ * ./gradlew :benchmarks:jmh -Pjmh.includes=CycleGuardBenchmark -Pjmh.profilers=gc
+ * }</pre>
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -37,39 +35,19 @@ public class CycleGuardBenchmark {
 
   private CycleEmployee chain;
   private CycleEmployee ring;
-  private TwoWayMapper<CycleEmployee, CycleEmployeeDto> mapper;
-  private CycleTeam teamChain;
-  private CycleTeam teamRing;
-  private TwoWayMapper<CycleTeam, CycleTeamDto> teamMapper;
 
   @Setup
   public void setup() {
     chain = employees(false);
     ring = employees(true);
-    mapper = Telescope.mapper(CycleEmployee.class, CycleEmployeeDto.class);
-    teamChain = teams(false);
-    teamRing = teams(true);
-    teamMapper = Telescope.mapper(CycleTeam.class, CycleTeamDto.class);
-  }
-
-  private CycleTeam teams(final boolean closed) {
-    final var first = new CycleTeam();
-    first.setName("t0");
-    var last = first;
-    for (var i = 1; i < length; i++) {
-      final var next = new CycleTeam();
-      next.setName("t" + i);
-      final var seat = new CycleSeat();
-      seat.setLabel("s" + i);
-      seat.setNext(next);
-      last.setSeat(seat);
-      last = next;
+    CodePaths.generated(CycleMappers.EMPLOYEE.explain());
+    CodePaths.runtime(CycleMappers.Runtime.EMPLOYEE.explain());
+    for (final var mapped : new CycleEmployeeDto[] { chain_generated(), chain_runtime() }) {
+      if (depth(mapped) != length) throw new IllegalStateException("the chain mapped " + depth(mapped) + " employees");
     }
-    final var seat = new CycleSeat();
-    seat.setLabel("s0");
-    if (closed) seat.setNext(first);
-    last.setSeat(seat);
-    return first;
+    for (final var mapped : new CycleEmployeeDto[] { ring_generated(), ring_runtime() }) {
+      if (depth(mapped) != length) throw new IllegalStateException("the ring mapped " + depth(mapped) + " employees");
+    }
   }
 
   private CycleEmployee employees(final boolean closed) {
@@ -86,6 +64,12 @@ public class CycleGuardBenchmark {
     return first;
   }
 
+  private static int depth(final CycleEmployeeDto employee) {
+    var count = 0;
+    for (var at = employee; at != null; at = at.getManager()) count++;
+    return count;
+  }
+
   private static CycleEmployeeDto copy(final CycleEmployee employee) {
     if (employee == null) return null;
     final var out = new CycleEmployeeDto();
@@ -100,42 +84,22 @@ public class CycleGuardBenchmark {
   }
 
   @Benchmark
-  public CycleEmployeeDto chain_codegen() {
-    return CycleEmployeeBridge.forward(chain);
+  public CycleEmployeeDto chain_generated() {
+    return CycleMappers.EMPLOYEE.map(chain);
   }
 
   @Benchmark
   public CycleEmployeeDto chain_runtime() {
-    return mapper.forward(chain);
+    return CycleMappers.Runtime.EMPLOYEE.map(chain);
   }
 
   @Benchmark
-  public CycleEmployeeDto ring_codegen() {
-    return CycleEmployeeBridge.forward(ring);
+  public CycleEmployeeDto ring_generated() {
+    return CycleMappers.EMPLOYEE.map(ring);
   }
 
   @Benchmark
   public CycleEmployeeDto ring_runtime() {
-    return mapper.forward(ring);
-  }
-
-  @Benchmark
-  public CycleTeamDto team_chain_codegen() {
-    return CycleTeamBridge.forward(teamChain);
-  }
-
-  @Benchmark
-  public CycleTeamDto team_chain_runtime() {
-    return teamMapper.forward(teamChain);
-  }
-
-  @Benchmark
-  public CycleTeamDto team_ring_codegen() {
-    return CycleTeamBridge.forward(teamRing);
-  }
-
-  @Benchmark
-  public CycleTeamDto team_ring_runtime() {
-    return teamMapper.forward(teamRing);
+    return CycleMappers.Runtime.EMPLOYEE.map(ring);
   }
 }

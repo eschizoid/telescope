@@ -34,6 +34,8 @@ public class NullIntoPrimitiveBenchmark {
   public void setup() {
     // Values outside the Integer cache, so no row reads a shared box.
     counts = new NiCounts(1_001, 2_002, 3_003);
+    CodePaths.generated(NiMappers.TOTALS.explain());
+    CodePaths.runtime(NiMappers.Runtime.TOTALS.explain());
     final var expected = handWritten(counts);
     if (!expected.equals(NiMappers.TOTALS.map(counts)) || !expected.equals(NiMappers.Runtime.TOTALS.map(counts))) {
       throw new IllegalStateException("a chain maps the counts otherwise than by hand");

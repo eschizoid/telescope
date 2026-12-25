@@ -15,9 +15,9 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * What telescope-jpa's container policy adds to the same-typed copy every mapper and bridge makes,
- * across the container's size: the {@code PersistenceUtil.isLoaded} call asked of a provider's
- * collection, and the class check that spares a JDK container the call.
+ * What telescope-jpa's container policy adds to the same-typed copy every mapper makes, across the
+ * container's size: the {@code PersistenceUtil.isLoaded} call asked of a provider's collection, and
+ * the class check that spares a JDK container the call.
  *
  * <p>{@code standardLoadedBag} and {@code standardArrayList} copy through {@code
  * ContainerCopy.standardCopy}, the copy the policy hands a loaded container to, and are the

@@ -1,14 +1,11 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
 import java.util.List;
 
 /**
- * Deep-tier outer POJO. The {@code @Bridge(McCompanyRec.class)} recurses through the {@code
- * List<McDeptBean>} which itself recurses through the {@code List<McTeamBean>} — three levels of
- * nesting + two lists, the deepest tier in the comparison suite.
+ * Deep-tier outer bean: a list of {@link McDeptBean}s, each holding a list of {@link McTeamBean}s,
+ * three levels and two lists. Mirror of {@link McCompanyRec}.
  */
-@Bridge(McCompanyRec.class)
 public class McCompanyBean {
 
   private String name;

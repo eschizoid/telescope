@@ -31,7 +31,7 @@ import org.openjdk.jmh.annotations.TearDown;
  * <p>This module's class path carries telescope-jpa without its service registration, so each side
  * is loaded by a class loader of its own that defines telescope's classes and this module's itself:
  * {@code registered*} through one that also serves the registration, and {@code plain*} through one
- * that serves none, as {@link MergeByIdBenchmark} does.
+ * that serves none.
  *
  * <p>The generated mappers are compiled with telescope-jpa on the processor's class path, as an
  * application's are, and the setup refuses to run unless a chain whose target holds a reference

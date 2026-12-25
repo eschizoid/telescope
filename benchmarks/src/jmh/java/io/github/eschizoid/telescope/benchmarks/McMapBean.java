@@ -1,10 +1,8 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
 import java.util.Map;
 
 /** Map-valued container tier, source side. Mirror of {@link McMapRec}. */
-@Bridge(McMapRec.class)
 public class McMapBean {
 
   private String name;

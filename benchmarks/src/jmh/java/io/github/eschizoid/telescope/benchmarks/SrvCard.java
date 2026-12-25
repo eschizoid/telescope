@@ -1,4 +1,4 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-/** A target filled by a {@code compute} row calling a static method. */
+/** A target whose {@code full} a static method fills. */
 public record SrvCard(String first, String last, int age, String full) {}
