@@ -21,7 +21,6 @@ import jakarta.inject.Singleton;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -52,12 +51,7 @@ class HeroResourceTest {
       jar
         .addPackage(Order.class.getPackage())
         .addClass(Catalogs.class)
-        .addAsServiceProvider(
-          BridgeProvider.class.getName(),
-          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineRequestToOrderLine", "OrderToOrderDto")
-            .map(pair -> Order.class.getPackageName() + "." + pair + "BridgeProvider")
-            .toArray(String[]::new)
-        )
+        .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:hero-resource;DB_CLOSE_DELAY=-1")
@@ -160,7 +154,10 @@ class HeroResourceTest {
   }
 
   @Test
-  @DisplayName("PATCH writes what the client sent, and answers with the new version and lines")
+  @DisplayName(
+    "PATCH writes what the client sent, a new line beside the one it does not send, and answers with the new version" +
+      " and lines"
+  )
   void patchChangesAnOrder() {
     given()
       .contentType(ContentType.JSON)
@@ -170,8 +167,10 @@ class HeroResourceTest {
       .statusCode(200)
       .body("version", equalTo(1))
       .body("customerName", equalTo("Ada Lovelace"))
-      .body("lines.sku", contains("BAG-04"));
-    assertThat(stored("SO-1001")).isEqualTo("EXPRESS v1 customer ok [BAG-04 x3 at 10.00 of SO-1001]");
+      .body("lines.sku", contains("PEN-01", "BAG-04"));
+    assertThat(stored("SO-1001")).isEqualTo(
+      "EXPRESS v1 customer ok [PEN-01 x2 at 1.50 of SO-1001, BAG-04 x3 at 10.00 of SO-1001]"
+    );
   }
 
   @Test

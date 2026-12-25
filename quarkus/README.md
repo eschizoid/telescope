@@ -259,6 +259,14 @@ report that says why:
 No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
 ```
 
+A mapper or updater declared in a class the application does not index registers no bean, as one in a module of its own
+that carries no index. The report names it, and the module is indexed with `quarkus.index-dependency` or a
+`META-INF/beans.xml` of its own:
+
+```text
+No bean of type Updater<OrderChanges, Order> for parameter 'changes' of shop.OrderResource constructor: shop.mappers.OrderMappers.CHANGES converts OrderChanges → Order, in a class the application does not index, and telescope registers a bean only for a field of a class it indexes. Index the module holding it, as with quarkus.index-dependency, or give it a META-INF/beans.xml.
+```
+
 A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
 `Mapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one with
 `@Named` and its bean name when two share a type:

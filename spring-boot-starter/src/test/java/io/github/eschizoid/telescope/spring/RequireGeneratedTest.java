@@ -130,6 +130,16 @@ class RequireGeneratedTest {
       """
     ),
     ProcessorHarness.source(
+      "ns.InjectsUpdater",
+      """
+      package ns;
+      import io.github.eschizoid.telescope.conversion.Updater;
+      public class InjectsUpdater {
+        public InjectsUpdater(final Updater<ItemDto, Item> changes) {}
+      }
+      """
+    ),
+    ProcessorHarness.source(
       "ns.InjectsText",
       """
       package ns;
@@ -403,6 +413,31 @@ class RequireGeneratedTest {
             "Declare the mapper as a static final field initialised by map(Item.class).to(ItemDto.class), or in the" +
               " older form mark the field holding it with @Bridge, and put telescope-codegen on the annotation" +
               " processor path of the module that compiles it.",
+            analysis.getAction()
+          );
+        });
+    }
+  }
+
+  @Test
+  @DisplayName("an updater no bean has the type of is explained by naming apply and the processor")
+  void aMissingUpdaterBeanIsExplained() throws Exception {
+    try (final var loader = loader(unprocessed)) {
+      final var factory = new AtomicReference<BeanFactory>();
+      runner(loader, "ns.InjectsUpdater")
+        .withInitializer(context -> factory.set(context.getBeanFactory()))
+        .run(context -> {
+          final var analysis = analysis(context.getStartupFailure(), factory.get());
+          assertEquals(
+            "Parameter 0 of constructor in ns.InjectsUpdater required a bean of type" +
+              " 'io.github.eschizoid.telescope.conversion.Updater<ns.ItemDto, ns.Item>' that could not be" +
+              " found.\n\ntelescope registers a bean for each updater telescope-codegen compiled, and none was" +
+              " registered for ItemDto → Item.",
+            analysis.getDescription()
+          );
+          assertEquals(
+            "Declare the updater as a static final field initialised by apply(ItemDto.class).to(Item.class), and" +
+              " put telescope-codegen on the annotation processor path of the module that compiles it.",
             analysis.getAction()
           );
         });

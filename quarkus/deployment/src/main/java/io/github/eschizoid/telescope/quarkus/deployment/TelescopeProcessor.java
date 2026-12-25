@@ -228,14 +228,14 @@ class TelescopeProcessor {
    * Fails the build, in place of the container's own report, when an injection point asks for a
    * {@code TwoWayMapper}, {@code Mapper} or {@code EditMapper} of a pair and no bean has a type the
    * container's own rules make assignable to it, wildcards included, saying why: the extension
-   * registers a bean only for a mapper field marked {@code @Bridge} that telescope-codegen compiled
-   * in a class of the application's index, of the field's own type, so it names every such
-   * {@code @Bridge} field of the pair declared as another of the three types, by binary name. It
-   * runs once every bean, the synthetic field beans included, is registered, and before the
-   * container resolves injection points, since it is among the producers of a build item the
-   * container's validation consumes; that resolution fails on the first unsatisfied point with no
-   * word of {@code @Bridge}. A point a bean of an assignable type exists for is left to the
-   * container, whatever its qualifiers.
+   * registers a bean only for a mapper or updater field that telescope-codegen compiled in a class
+   * of the application's index, of the field's own type, so it names a field of the pair in a class
+   * it does not index, and every such {@code @Bridge} field of the pair declared as another of the
+   * three types, by binary name. It runs once every bean, the synthetic field beans included, is
+   * registered, and before the container resolves injection points, since it is among the producers
+   * of a build item the container's validation consumes; that resolution fails on the first
+   * unsatisfied point with no word of {@code @Bridge}. A point a bean of an assignable type exists
+   * for is left to the container, whatever its qualifiers.
    */
   @BuildStep
   void missingMapperBeans(
@@ -370,6 +370,48 @@ class TelescopeProcessor {
         );
         continue;
       }
+      final var unindexed = unindexedFields(
+        providers,
+        index.getIndex(),
+        arguments.get(0).name(),
+        arguments.get(1).name()
+      );
+      if (!unindexed.isEmpty()) {
+        missing.add(
+          "No bean of type " +
+            asked +
+            " for " +
+            point.getTargetInfo() +
+            ": " +
+            listed(unindexed) +
+            (unindexed.size() == 1 ? " converts " : " convert ") +
+            source +
+            " → " +
+            target +
+            ", in a class the application does not index, and telescope registers a bean only for a field of a" +
+            " class it indexes. Index the module holding it, as with quarkus.index-dependency, or give it a" +
+            " META-INF/beans.xml."
+        );
+        continue;
+      }
+      if (type.name().equals(DotName.createSimple(Updater.class))) {
+        missing.add(
+          "No bean of type " +
+            asked +
+            " for " +
+            point.getTargetInfo() +
+            ": telescope registers a bean for each updater telescope-codegen compiled, and none was registered for " +
+            source +
+            " → " +
+            target +
+            ". Declare the updater as a static final field initialised by apply(" +
+            source +
+            ".class).to(" +
+            target +
+            ".class), and put telescope-codegen on the annotation processor path of the module that compiles it."
+        );
+        continue;
+      }
       final var forward =
         type.name().equals(DotName.createSimple(Mapper.class)) ||
         type.name().equals(DotName.createSimple(MapChain.class));
@@ -407,6 +449,29 @@ class TelescopeProcessor {
       );
     }
     if (!missing.isEmpty()) throw new DeploymentException(String.join("\n", missing));
+  }
+
+  /**
+   * The fields among {@code providers} converting {@code source} to {@code target} whose class is
+   * outside {@code index}, by the binary name of the field: a field of such a class, as one of a
+   * module that carries no index, registers no bean.
+   */
+  static List<String> unindexedFields(
+    final List<BridgeProvider> providers,
+    final IndexView index,
+    final DotName source,
+    final DotName target
+  ) {
+    final var unindexed = new ArrayList<String>();
+    for (final var provider : providers) {
+      if (
+        provider.sourceType().getName().equals(source.toString()) &&
+        provider.targetType().getName().equals(target.toString()) &&
+        index.getClassByName(DotName.createSimple(provider.declaringType())) == null
+      ) unindexed.add(BridgeRegistry.fullBeanName(provider));
+    }
+    unindexed.sort(null);
+    return unindexed;
   }
 
   /**

@@ -19,7 +19,6 @@ import jakarta.persistence.PersistenceException;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -67,12 +66,7 @@ class RefusalApplicationMapperTest {
       jar
         .addPackage(Order.class.getPackage())
         .addClasses(Catalogs.class, Refused.class, Failed.class)
-        .addAsServiceProvider(
-          BridgeProvider.class.getName(),
-          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineRequestToOrderLine", "OrderToOrderDto")
-            .map(pair -> Order.class.getPackageName() + "." + pair + "BridgeProvider")
-            .toArray(String[]::new)
-        )
+        .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:refusal-mappers;DB_CLOSE_DELAY=-1")
