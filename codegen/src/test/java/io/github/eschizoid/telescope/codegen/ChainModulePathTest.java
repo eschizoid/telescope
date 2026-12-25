@@ -186,6 +186,12 @@ class ChainModulePathTest {
       Files.createDirectories(file.getParent());
       Files.write(file, entry.getValue());
     }
+    // The resources the processor writes, as a jar holds them beside the classes.
+    for (final var entry : compilation.resources().entrySet()) {
+      final var file = dir.resolve(entry.getKey());
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, entry.getValue());
+    }
     final var entries = new ArrayList<Path>();
     entries.add(dir);
     for (final var entry : ModuleLayers.modulePath().split(File.pathSeparator)) entries.add(Path.of(entry));
@@ -313,14 +319,15 @@ class ChainModulePathTest {
     final var providers = providers(compilation);
     final var said = probe(compilation);
     assertEquals("RUNTIME OuterView[inner=Inner[city=Austin], name=ada]", said.getFirst(), said::toString);
-    final var told =
-      said.getLast().contains("provides directive") && providers.stream().allMatch(said.getLast()::contains);
-    // A find: the runtime path says telescope-codegen did not compile the class that declares the
-    // chain, which it did; the words owed name the provider to declare in the provides directive.
-    // Once they do, this fails, and is to owe those words instead.
+    final var own = providers
+      .stream()
+      .filter(name -> name.contains("RECORDS"))
+      .findFirst()
+      .orElseThrow();
+    final var line = "provides " + SERVICE + " with " + own + ";";
     assertTrue(
-      !told && said.getLast().contains("telescope-codegen did not compile demo.Mappers"),
-      () -> "the runtime path names the provider now; owe the provides words: " + said
+      said.getLast().contains("Module app declares no provider for it") && said.getLast().contains(line),
+      said::toString
     );
   }
 

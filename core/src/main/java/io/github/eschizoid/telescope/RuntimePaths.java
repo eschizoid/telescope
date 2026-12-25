@@ -122,6 +122,35 @@ final class RuntimePaths {
     }
   };
 
+  /**
+   * What to do where the processor generated {@code provider} for a mapper of {@code caller} and
+   * ServiceLoader finds it not: in a named module, which is found by its {@code provides}
+   * directives and not by {@code META-INF/services}, the line its {@code module-info.java} lacks;
+   * elsewhere, keep the services file.
+   */
+  private static String providerFix(final Class<?> caller, final String provider) {
+    final var module = caller.getModule();
+    if (module.isNamed()) {
+      return (
+        "Module " +
+        module.getName() +
+        " declares no provider for it, and a named module is found by its provides directives: add to its" +
+        " module-info.java provides " +
+        BridgeProvider.class.getName() +
+        " with " +
+        provider +
+        ";"
+      );
+    }
+    return (
+      "Keep META-INF/services/" +
+      BridgeProvider.class.getName() +
+      " in the jar and in the native image, and in a named module declare " +
+      provider +
+      " in its provides directive."
+    );
+  }
+
   /** The pairs warned of, per class, so each is warned of once. */
   private static final ClassValue<Set<String>> WARNED = new ClassValue<>() {
     @Override
@@ -181,12 +210,7 @@ final class RuntimePaths {
           " from " +
           (plural ? "their" : "its") +
           " rows, but ServiceLoader finds no provider for it";
-        fix =
-          "Keep META-INF/services/" +
-          BridgeProvider.class.getName() +
-          " in the jar and in the native image, and in a named module declare " +
-          provider +
-          " in its provides directive.";
+        fix = providerFix(caller, provider);
       } else {
         why =
           "telescope-codegen did not compile " +
@@ -281,12 +305,7 @@ final class RuntimePaths {
           "telescope-codegen generated " +
           recorded.provider().replaceFirst("Provider$", "") +
           " for it, but ServiceLoader finds no provider for it";
-        fix =
-          " Keep META-INF/services/" +
-          BridgeProvider.class.getName() +
-          " in the jar and in the native image, and in a named module declare " +
-          recorded.provider() +
-          " in its provides directive.";
+        fix = " " + providerFix(caller, recorded.provider());
       } else {
         why = "telescope-codegen did not compile " + caller.getName();
         fix =
