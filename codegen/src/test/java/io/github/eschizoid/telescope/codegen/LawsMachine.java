@@ -612,10 +612,17 @@ final class LawsMachine {
 
   /**
    * Whether the runtime path's {@code result} is the refusal the processor reported, words and all.
+   * On the accessor substrate a native image uses, the runtime path cannot read the field holding a
+   * chain and names the chain by its words where the processor names its field, so there the chains
+   * a refusal is led by are left out of both.
    */
   private static boolean sameRefusal(final String atCompile, final String result) {
     final var words = atCompile.replaceAll("\\s+", " ").trim();
-    return result.replaceAll("\\s+", " ").trim().equals("!IllegalStateException: " + words);
+    final var given = result.replaceAll("\\s+", " ").trim();
+    if (ChainColumn.IMAGE) {
+      return ChainColumn.unled(given).equals(ChainColumn.unled("!IllegalStateException: " + words));
+    }
+    return given.equals("!IllegalStateException: " + words);
   }
 
   // ---- finds, shrinking and Java ----------------------------------------------------------
