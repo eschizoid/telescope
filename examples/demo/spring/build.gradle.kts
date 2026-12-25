@@ -23,7 +23,7 @@ springBoot {
 dependencies {
     implementation(project(":examples:demo:domain"))
     implementation(project(":spring-boot-starter"))
-    // Writes the bridges and providers of the demo's own @Bridge fields.
+    // Writes the generated code and providers of the demo's own mappers.
     annotationProcessor(project(":codegen"))
 
     implementation("org.springframework.boot:spring-boot-starter-web")

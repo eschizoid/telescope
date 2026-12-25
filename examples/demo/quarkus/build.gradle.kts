@@ -25,7 +25,7 @@ dependencies {
     // mode loads the telescope projects beside it rather than in the reloadable class loader.
     implementation(project(":quarkus"))
     implementation(project(":examples:demo:domain"))
-    // Writes the bridges and providers of the demo's own @Bridge fields.
+    // Writes the generated code and providers of the demo's own mappers.
     annotationProcessor(project(":codegen"))
 
     implementation("io.quarkus:quarkus-arc")

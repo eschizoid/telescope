@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.demo.spring;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
@@ -42,7 +41,7 @@ class OrderController {
   private final Mapper<Order, OrderDto> dto;
   private final Mapper<Order, OrderSummary> summary;
   private final Mapper<Order, OrderV2Dto> v2;
-  private final TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2;
+  private final Mapper<PlaceOrderV2, PlaceOrder> placeV2;
   private final Mapper<ImportedOrder, PlaceOrder> imports;
   private final JsonMapper json;
 
@@ -51,7 +50,7 @@ class OrderController {
     final Mapper<Order, OrderDto> dto,
     final Mapper<Order, OrderSummary> summary,
     final Mapper<Order, OrderV2Dto> v2,
-    final TwoWayMapper<PlaceOrderV2, PlaceOrder> placeV2,
+    final Mapper<PlaceOrderV2, PlaceOrder> placeV2,
     final Mapper<ImportedOrder, PlaceOrder> imports,
     final JsonMapper json
   ) {
@@ -133,7 +132,7 @@ class OrderController {
   /** The mobile app's request shape, mapped to {@link PlaceOrder} before the service places it. */
   @PostMapping("/v2/orders")
   ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
-    final var order = orders.place(placeV2.forward(request));
+    final var order = orders.place(placeV2.map(request));
     return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.map(order));
   }
 }

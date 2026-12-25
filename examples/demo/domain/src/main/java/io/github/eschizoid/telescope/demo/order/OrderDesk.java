@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope.demo.order;
 
-import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
@@ -118,10 +117,10 @@ public final class OrderDesk {
     return orders.save(order);
   }
 
-  /** The order's invoice, merged from the order, its customer, the seller and the totals. */
+  /** The order's invoice, made from the order, the seller and the order's totals. */
   public InvoiceDto invoice(final String number) {
     final var order = get(number);
-    return OrderMappers.INVOICE.map(Sources.of(order, order.getCustomer(), seller, Pricing.totals(order)));
+    return OrderMappers.INVOICE.map(new Billing(order, seller, Pricing.totals(order)));
   }
 
   private static void require(final Order order, final OrderStatus status, final String action) {

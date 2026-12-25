@@ -1,8 +1,5 @@
 # A day at the shop, as a native image
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](../../../docs/mapping.md) explains.
-
 The order service as one command that starts in milliseconds: it imports a partner's orders, takes a mobile-app order,
 applies a PATCH, takes an order through payment and shipping, and prints the views and an invoice, checking each answer.
 Compiled ahead of time, every mapper still has to work without the JVM's run-time class generation, which is why this
@@ -22,7 +19,7 @@ The output ends like this, one line per step:
 PASS  the public view hides what only the shop sees, through OrderMappers.DTO
 PASS  a PATCH changes only what it sends, written into the entity in place
 ...
-ALL 25 STEPS PASSED
+ALL 26 STEPS PASSED
 ```
 
 This module compiles the [order-service demo](../README.md) to a GraalVM native image. It is a command, not a server, so
@@ -38,19 +35,15 @@ The run has two parts.
 The first part opens the shop with its two sample orders and runs the service over its own generated mappers, hop by
 hop:
 
-1. **REST ↔ service.** The public, summary, dashboard and version 2 views go through the `@Bridge` fields of
-   `OrderMappers`; the mobile app's version 2 order maps to the service's request; the partner's map binds through the
-   generated `ImportedOrderFromMap`, the import's trace builds the same binding at run time and finds each line's binder
-   through `ServiceLoader`, and the partner's JSON text reads through telescope-jackson's streaming binder.
-2. **Service.** The PATCH lays the client's changes over the order's state with `patch`, an order is paid and shipped
-   and only then shows its tracking number through the `when` row, a shipped order refuses a cancel, the invoice is
-   merged from four sources and the total is computed.
-3. **Service ↔ entity.** A new order's lines are added through `addLine`, and the PATCH refills the entity's own list of
-   lines in place with `into`.
-
-`RequestMappers.V2` is a two-way `TwoWayMapper` though the service only maps forward. The native run also calls its
-`backward` and `patch`, so the gate covers a generated two-way field over records with no registration in all three
-directions.
+1. **REST ↔ service.** The public, summary, dashboard and version 2 views go through the mapper fields of
+   `OrderMappers`; the mobile app's version 2 order maps to the service's request, and back through a second mapper; the
+   partner's map binds through the generated `ImportedOrderFromMap`, the import's trace builds the same binding at run
+   time and finds each line's binder through `ServiceLoader`, and the partner's JSON text reads through
+   telescope-jackson's streaming binder.
+2. **Service.** An order is paid and shipped and only then shows its tracking number, a shipped order refuses a cancel,
+   the invoice is made from the one object the desk gathers and the total is computed.
+3. **Service ↔ entity.** A new order's lines are added through `addLine`, and the PATCH writes only what the client sent
+   into the entity's own list of lines, in place, with `update`.
 
 ## Native coverage beyond the service
 
@@ -62,9 +55,8 @@ a class. These are the capabilities the earlier native verifier checked, kept so
 
 ## What the image needs
 
-The generated bridges and binders are plain method calls and need nothing. A mapper field's `path`, `compute` and
-navigator rows are built when the class initialises, though, and the steps on the runtime path read types by reflection,
-so these need the reachability metadata any GraalVM application ships for its own types, in
+The generated mappers and binders are plain method calls and need nothing. The steps on the runtime path read types by
+reflection, though, so they need the reachability metadata any GraalVM application ships for its own types, in
 [`reflect-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/reflect-config.json)
 and
 [`serialization-config.json`](src/main/resources/META-INF/native-image/io.github.eschizoid/telescope-demo-native/serialization-config.json):
@@ -76,9 +68,9 @@ and
 - in `serialization-config.json`, every class that holds a method reference read back at run time: `OrderRun`,
   `OrderMappers` and the generated navigators.
 
-Two steps run over types neither file names. The version 2 request and its items are converted only by the bridge
-generated from `RequestMappers.V2`, whose rows are never read back. The pick list is rebuilt only through the setters
-the navigators generate. A mapper that fell back to the runtime path would fail those steps.
+Two steps run over types neither file names. The version 2 request and its items are converted only by the code
+generated for `RequestMappers.V2` and the mapper back, whose words are never read back. The pick list is rebuilt only
+through the setters the navigators generate. A mapper that fell back to the runtime path would fail those steps.
 [docs/native-image.md](../../docs/native-image.md) explains each requirement.
 
 ## Tests

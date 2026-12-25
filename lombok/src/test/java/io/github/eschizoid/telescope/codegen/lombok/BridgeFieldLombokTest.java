@@ -10,15 +10,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A {@code @Bridge} field over a Lombok-annotated source: its rows name getters only Lombok writes,
- * so the processor reads them once Lombok has patched the class, and the field's mapper runs the
- * bridge generated from them. Compiled by Gradle's own pipeline, where Lombok's hooks install.
+ * A mapper over a Lombok-annotated source: its words name getters only Lombok writes, so the
+ * processor reads them once Lombok has patched the class, and the field's mapper runs the code
+ * generated from them. Compiled by Gradle's own pipeline, where Lombok's hooks install.
  */
 class BridgeFieldLombokTest {
 
   @Test
-  @DisplayName("a field over a @Data source runs its generated bridge, renaming and converting")
-  void aFieldOverALombokSourceRunsItsBridge() {
+  @DisplayName("a mapper over a @Data source runs its generated code, renaming and converting")
+  void aMapperOverALombokSourceRunsItsGeneratedCode() {
     final var mapper = LombokFieldMappers.USER;
     assertTrue(mapper.explain().generated());
     final var view = mapper.map(new FieldBridgedLombokUser("ada", "Ada@Example.COM"));
