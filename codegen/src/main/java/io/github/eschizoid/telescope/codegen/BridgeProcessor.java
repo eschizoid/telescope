@@ -163,11 +163,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   private final Set<String> fieldCarriers = new HashSet<>();
 
   /**
-   * For each top-level class whose {@code @Bridge} fields this round has met, by qualified name,
-   * the first class with a supertype the compilation does not have yet that one of them reaches, or
-   * empty where none does. Decided once per class each round.
+   * For each top-level class whose {@code @Bridge} fields and chains this round has met, by
+   * qualified name, what keeps them from being read ({@link FieldRows#classUnread}), or empty where
+   * nothing does. Decided once per class each round.
    */
-  private final Map<String, Optional<TypeElement>> unwrittenSupertypes = new HashMap<>();
+  private final Map<String, Optional<FieldRows.Unread>> unwrittenSupertypes = new HashMap<>();
 
   /**
    * Refuses, in each class declaring a {@code @Bridge} field within {@code analysed}, every call
@@ -997,7 +997,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // A class whose supertype a later round writes lacks every method it inherits through it, so
       // its steps are named once the supertype exists, or not at all where it never does.
       final var stepRows = new FieldRows(processingEnv, stepTrees);
-      if (stepRows.classUnwrittenSupertype(outermost(owner)) != null) continue;
+      if (stepRows.classUnread(outermost(owner)) != null) continue;
       final var refused = stepRows.unknownSteps(
         (VariableElement) element,
         owner.getSimpleName() + "." + element.getSimpleName()
@@ -1540,6 +1540,68 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /** Whether {@link #process} has been called in this compilation. */
   private boolean called;
 
+  /**
+   * Whether {@code field}, a {@code @Bridge} field or a chain declared in {@code carrier}, is read
+   * in this round, judged by what keeps the fields of its outermost class from being read ({@link
+   * FieldRows#classUnread}). Before the final round, a field of a class with a field reaching a
+   * type a later round may write waits for it: read before then, a class lacks every member it
+   * inherits through a missing supertype, and a property of a missing type has none to read. A
+   * field reaching a type that stays missing, as one a class file names does, is refused by name,
+   * and so, in the final round, is one reaching a type still missing, except a supertype a source
+   * names: javac reports that one as not found, a class written in the final round included, since
+   * no source entered before then can name one as a supertype. A field beside a refused one is not
+   * read either.
+   */
+  private FieldRows.Ready readiness(
+    final VariableElement field,
+    final TypeElement carrier,
+    final FieldRows rows,
+    final boolean last,
+    final boolean chained
+  ) {
+    final var outermost = outermost(carrier);
+    final var reached = unwrittenSupertypes.computeIfAbsent(outermost.getQualifiedName().toString(), unused ->
+      Optional.ofNullable(rows.classUnread(outermost))
+    );
+    if (reached.isEmpty()) return FieldRows.Ready.NOW;
+    if (!last && reached.get().awaited()) return FieldRows.Ready.LATER;
+    final var own = rows.unread(field, rows.initializerCall(field));
+    if (own == null || (own.awaited() && own.property() == null)) return FieldRows.Ready.NEVER;
+    final var label = (chained ? "" : "@Bridge field ") + carrier.getSimpleName() + "." + field.getSimpleName();
+    final var declaring = own.declaring().getQualifiedName();
+    final var generated = chained ? "mapper" : "bridge";
+    error(
+      field,
+      own.property() == null
+        ? label +
+          " reaches " +
+          declaring +
+          ", whose supertype " +
+          own.missing() +
+          " is not on the class path, so the processor cannot read what " +
+          declaring +
+          " inherits and generates no " +
+          generated +
+          "; put " +
+          own.missing() +
+          " on the class path"
+        : label +
+          " reaches " +
+          declaring +
+          ", whose " +
+          own.property() +
+          " is a " +
+          own.missing() +
+          ", a class neither the sources nor the class path declare, so the processor cannot read it and" +
+          " generates no " +
+          generated +
+          "; declare " +
+          own.missing() +
+          " or put it on the class path"
+    );
+    return FieldRows.Ready.NEVER;
+  }
+
   /** Writes the code of the mappers declared by {@code apply(...).to(...)}. */
   private ApplyEmitter applyEmitter;
 
@@ -1547,6 +1609,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (applyEmitter == null) applyEmitter = new ApplyEmitter(
       processingEnv,
       this::carriesLombokTrigger,
+      (field, last) ->
+        readiness(
+          field,
+          (TypeElement) field.getEnclosingElement(),
+          new FieldRows(processingEnv, Trees.instance(processingEnv)),
+          last,
+          true
+        ),
       bridgeProviders,
       this::recordBridgeField
     );
@@ -1883,48 +1953,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       fieldRetries.add(key);
       return;
     }
-    // A field reaching a class whose supertype a later round writes, or declared in a class with
-    // such a field, is read once the supertype exists: read before then, the class lacks every
-    // member it inherits through it. A field still waiting in the final round is left unread. Where
-    // a class of this compilation's sources declares the missing supertype, javac reports it as not
-    // found, a class written in the final round included, since no source entered before then can
-    // name one as a supertype; where a class file declares it, javac reports it only where code
-    // uses
-    // a member it would bring, so the field is refused here.
-    final var outermost = outermost(carrier);
-    final var reached = unwrittenSupertypes.computeIfAbsent(outermost.getQualifiedName().toString(), unused ->
-      Optional.ofNullable(rows.classUnwrittenSupertype(outermost))
-    );
-    if (reached.isPresent()) {
-      if (!roundEnv.processingOver()) fieldRetries.add(key);
-      else {
-        final var own = rows.unwrittenSupertype(field, initializer);
-        final var missing = ScopedTypes.missing(own != null ? own : reached.get());
-        if (missing != null && trees.getTree(missing.declaring()) == null) {
-          final var declaring = missing.declaring().getQualifiedName();
-          processingEnv
-            .getMessager()
-            .printMessage(
-              Diagnostic.Kind.ERROR,
-              (chained ? "" : "@Bridge field ") +
-                carrier.getSimpleName() +
-                "." +
-                field.getSimpleName() +
-                " reaches " +
-                declaring +
-                ", whose supertype " +
-                missing.supertype() +
-                " is not on the class path, so the processor cannot read what " +
-                declaring +
-                " inherits and generates no " +
-                (chained ? "mapper" : "bridge") +
-                "; put " +
-                missing.supertype() +
-                " on the class path",
-              field
-            );
-        }
-      }
+    final var ready = readiness(field, carrier, rows, roundEnv.processingOver(), chained);
+    if (ready != FieldRows.Ready.NOW) {
+      if (ready == FieldRows.Ready.LATER) fieldRetries.add(key);
       return;
     }
     final var read = rows.read(field);

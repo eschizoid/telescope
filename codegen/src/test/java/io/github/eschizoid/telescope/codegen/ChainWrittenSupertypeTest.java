@@ -40,6 +40,12 @@ import org.junit.jupiter.api.Test;
  * error alone, and a class file whose supertype is missing from the class path is refused on the
  * chain that reaches it, naming the supertype. Every case names its classes with a prefix of its
  * own.
+ *
+ * <p>An {@code apply} chain waits by the same rule, and so does a chain pairing a property whose
+ * type is the written class itself; one typed by a class nothing writes is refused by name in the
+ * final round. A class file's missing supertype stays missing, so it keeps a chain from being
+ * generated only where the chain reads what the class inherits: one passed across unchanged is
+ * generated as any other.
  */
 class ChainWrittenSupertypeTest {
 
@@ -49,6 +55,12 @@ class ChainWrittenSupertypeTest {
     package io.github.eschizoid.telescope.codegen;
     import static io.github.eschizoid.telescope.Telescope.map;
     import io.github.eschizoid.telescope.conversion.Mapper;
+    """;
+
+  private static final String APPLY_IMPORTS = """
+    package io.github.eschizoid.telescope.codegen;
+    import static io.github.eschizoid.telescope.Telescope.apply;
+    import io.github.eschizoid.telescope.conversion.Updater;
     """;
 
   @Test
@@ -368,6 +380,207 @@ class ChainWrittenSupertypeTest {
     }
   }
 
+  @Test
+  @DisplayName("a class file whose interface is not on the class path, passed across unchanged, is generated")
+  void aClassFileWithAMissingInterfacePassedAcross() throws Exception {
+    final var compilation = compile(
+      Map.of(),
+      true,
+      List.of(
+        "-classpath",
+        libraryWithoutItsInterface("cwli") + File.pathSeparator + System.getProperty("java.class.path")
+      ),
+      ProcessorHarness.source(
+        PACKAGE + ".CwLiMappers",
+        IMPORTS +
+          """
+          import java.util.List;
+          record CwLiOrder(cwli.Money price, List<cwli.Money> paid, String name) {}
+          record CwLiOrderDto(cwli.Money price, List<cwli.Money> paid, String name) {}
+          public final class CwLiMappers {
+            static final Mapper<CwLiOrder, CwLiOrderDto> M = map(CwLiOrder.class).to(CwLiOrderDto.class);
+          }
+          """
+      )
+    );
+    assertTrue(compilation.success(), compilation::errorMessages);
+    assertTrue(
+      compilation
+        .generated()
+        .keySet()
+        .stream()
+        .anyMatch(name -> name.endsWith("CwLiMappers_M")),
+      () -> "no mapper was generated: " + compilation.generated().keySet()
+    );
+  }
+
+  @Test
+  @DisplayName("an apply chain whose sent class extends a class another processor writes changes what it inherits")
+  void anApplyChainReachingAWrittenClass() throws Exception {
+    final var answers = bothRuns(
+      Map.of(PACKAGE + ".CwApPerson", "package " + PACKAGE + "; public class CwApPerson extends CwApBase {}"),
+      "CwApMappers",
+      namedBean("CwApBase"),
+      ProcessorHarness.source(
+        PACKAGE + ".CwApMappers",
+        APPLY_IMPORTS +
+          """
+          class CwApSent extends CwApPerson {}
+          class CwApHeld {
+            private String name;
+            public String getName() { return name; }
+            public void setName(String v) { name = v; }
+          }
+          public final class CwApMappers {
+            static final Updater<CwApSent, CwApHeld> M = apply(CwApSent.class).to(CwApHeld.class);
+            static String run() {
+              final CwApSent sent = new CwApSent();
+              sent.setName("Ada");
+              return M.update(new CwApHeld(), sent).getName();
+            }
+          }
+          """
+      )
+    );
+    assertEquals(List.of("Ada", "Ada"), answers);
+  }
+
+  @Test
+  @DisplayName("an apply chain whose step a class inherits from a class another processor writes converts")
+  void anApplyStepInheritedFromAWrittenClass() throws Exception {
+    final var answers = bothRuns(
+      Map.of(
+        PACKAGE + ".CwAsTexts",
+        "package " +
+          PACKAGE +
+          "; public class CwAsTexts { public static String upper(String s) { return s.toUpperCase(); } }"
+      ),
+      "CwAsMappers",
+      ProcessorHarness.source(
+        PACKAGE + ".CwAsMappers",
+        APPLY_IMPORTS +
+          """
+          class CwAsCase extends CwAsTexts {}
+          record CwAsSent(String name) {}
+          class CwAsHeld {
+            private String name;
+            public String getName() { return name; }
+            public void setName(String v) { name = v; }
+          }
+          public final class CwAsMappers {
+            static final Updater<CwAsSent, CwAsHeld> M = apply(CwAsSent.class).to(CwAsHeld.class)
+              .set(CwAsHeld::getName).from(CwAsSent::name, CwAsCase::upper);
+            static String run() { return M.update(new CwAsHeld(), new CwAsSent("ada")).getName(); }
+          }
+          """
+      )
+    );
+    assertEquals(List.of("ADA", "ADA"), answers);
+  }
+
+  @Test
+  @DisplayName(
+    "a property typed by a class another processor writes, or by a supertype's argument naming one, converts"
+  )
+  void aPropertyTypedByAWrittenClass() throws Exception {
+    final var written = Map.of(
+      PACKAGE + ".CwPtPerson",
+      "package " + PACKAGE + "; public class CwPtPerson extends CwPtBase {}"
+    );
+    final var squad = bothRuns(
+      written,
+      "CwPtMappers",
+      namedBean("CwPtBase"),
+      ProcessorHarness.source(
+        PACKAGE + ".CwPtMappers",
+        IMPORTS +
+          """
+          record CwPtSquad(CwPtPerson lead) {}
+          record CwPtLeadDto(String name) {}
+          record CwPtSquadDto(CwPtLeadDto lead) {}
+          public final class CwPtMappers {
+            static final Mapper<CwPtSquad, CwPtSquadDto> M = map(CwPtSquad.class).to(CwPtSquadDto.class);
+            static String run() {
+              final CwPtPerson lead = new CwPtPerson();
+              lead.setName("Ada");
+              return String.valueOf(M.map(new CwPtSquad(lead)));
+            }
+          }
+          """
+      )
+    );
+    assertEquals(
+      List.of("CwPtSquadDto[lead=CwPtLeadDto[name=Ada]]", "CwPtSquadDto[lead=CwPtLeadDto[name=Ada]]"),
+      squad
+    );
+    final var held = bothRuns(
+      written,
+      "CwPtHeldMappers",
+      namedBean("CwPtBase"),
+      ProcessorHarness.source(
+        PACKAGE + ".CwPtHeldMappers",
+        IMPORTS +
+          """
+          class CwPtHolder<X> {
+            private X lead;
+            public X getLead() { return lead; }
+            public void setLead(X v) { lead = v; }
+          }
+          class CwPtTeam extends CwPtHolder<CwPtPerson> {}
+          record CwPtMember(String name) {}
+          record CwPtTeamDto(CwPtMember lead) {}
+          public final class CwPtHeldMappers {
+            static final Mapper<CwPtTeam, CwPtTeamDto> M = map(CwPtTeam.class).to(CwPtTeamDto.class);
+            static String run() {
+              final CwPtPerson lead = new CwPtPerson();
+              lead.setName("Bo");
+              final CwPtTeam team = new CwPtTeam();
+              team.setLead(lead);
+              return String.valueOf(M.map(team));
+            }
+          }
+          """
+      )
+    );
+    assertEquals(List.of("CwPtTeamDto[lead=CwPtMember[name=Bo]]", "CwPtTeamDto[lead=CwPtMember[name=Bo]]"), held);
+  }
+
+  @Test
+  @DisplayName("a property typed by a class nothing writes is refused on the chain, naming the class")
+  void aPropertyTypedByAClassNothingWrites() {
+    final var compilation = compile(
+      Map.of(),
+      true,
+      List.of(),
+      ProcessorHarness.source(
+        PACKAGE + ".CwGoneMappers",
+        IMPORTS +
+          """
+          record CwGoneSquad(CwGoneLead lead) {}
+          record CwGoneLeadDto(String name) {}
+          record CwGoneSquadDto(CwGoneLeadDto lead) {}
+          final class CwGoneMappers {
+            static final Mapper<CwGoneSquad, CwGoneSquadDto> M = map(CwGoneSquad.class).to(CwGoneSquadDto.class);
+          }
+          """
+      )
+    );
+    final var found = errors(compilation);
+    assertTrue(
+      found
+        .stream()
+        .anyMatch(error -> error.contains("CwGoneMappers.M reaches") && error.contains("whose lead is a CwGoneLead")),
+      found::toString
+    );
+    assertTrue(
+      compilation
+        .diagnostics()
+        .stream()
+        .noneMatch(d -> d.getMessage(Locale.ROOT).contains("created in the last round")),
+      compilation::errorMessages
+    );
+  }
+
   /**
    * {@code sources} compiled after a processor writing {@code written}, once with every processor a
    * build finds and once with none other, and what {@code mappers.M} converts {@code
@@ -379,6 +592,38 @@ class ChainWrittenSupertypeTest {
     final String mappers,
     final JavaFileObject... sources
   ) throws ReflectiveOperationException {
+    final var compiled = compiledBoth(written, mappers, sources);
+    return List.of(sample(compiled.getFirst(), mappers), sample(compiled.getLast(), mappers));
+  }
+
+  /**
+   * {@code sources} compiled as {@link #bothPaths} compiles them, and what {@code mappers.run()}
+   * answers on each path, the generated path first.
+   */
+  private static List<String> bothRuns(
+    final Map<String, String> written,
+    final String mappers,
+    final JavaFileObject... sources
+  ) throws ReflectiveOperationException {
+    final var answers = new ArrayList<String>();
+    for (final var compilation : compiledBoth(written, mappers, sources)) {
+      final var run = loadedApart(compilation).get(PACKAGE + "." + mappers).getDeclaredMethod("run");
+      run.setAccessible(true);
+      answers.add(String.valueOf(run.invoke(null)));
+    }
+    return answers;
+  }
+
+  /**
+   * {@code sources} compiled after a processor writing {@code written}, with every processor a
+   * build finds and then with none other, each owed to succeed, the first owed a class generated
+   * for {@code mappers.M}.
+   */
+  private static List<Compilation> compiledBoth(
+    final Map<String, String> written,
+    final String mappers,
+    final JavaFileObject... sources
+  ) {
     final var generated = compile(written, true, List.of(), sources);
     final var plain = compile(written, false, List.of(), sources);
     assertTrue(generated.success(), generated::errorMessages);
@@ -391,7 +636,7 @@ class ChainWrittenSupertypeTest {
         .anyMatch(name -> name.endsWith(mappers + "_M")),
       () -> "no mapper was generated for " + mappers + ".M: " + generated.generated().keySet()
     );
-    return List.of(sample(generated, mappers), sample(plain, mappers));
+    return List.of(generated, plain);
   }
 
   @SuppressWarnings("unchecked")
@@ -470,6 +715,39 @@ class ChainWrittenSupertypeTest {
         simpleName +
         "[\" + name + \"]\"; }\n}\n"
     );
+  }
+
+  /**
+   * A directory of class files holding {@code library}{@code .Money}, which implements {@code
+   * library}{@code .Opt}, without the class file of {@code Opt}.
+   */
+  private static Path libraryWithoutItsInterface(final String library) throws IOException {
+    final var sources = Files.createTempDirectory(library + "-src");
+    final var classes = Files.createTempDirectory(library + "-classes");
+    final var opt = sources.resolve("Opt.java");
+    final var money = sources.resolve("Money.java");
+    Files.writeString(
+      opt,
+      "package " + library + "; public interface Opt { default String currency() { return \"EUR\"; } }"
+    );
+    Files.writeString(
+      money,
+      "package " + library + "; public class Money implements Opt { public String amount() { return \"5\"; } }"
+    );
+    assertEquals(
+      0,
+      ToolProvider.getSystemJavaCompiler().run(
+        null,
+        null,
+        null,
+        "-d",
+        classes.toString(),
+        opt.toString(),
+        money.toString()
+      )
+    );
+    Files.delete(classes.resolve(library).resolve("Opt.class"));
+    return classes;
   }
 
   /**
