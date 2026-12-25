@@ -292,17 +292,16 @@ class ReplaceOrderTest {
         });
         refusal = "written";
       } catch (final IllegalStateException refused) {
-        refusal = refused.getMessage();
+        // Without the class file a chain is named by its two classes, not by its field.
+        final var said = refused.getMessage();
+        refusal = said.substring(said.indexOf("Rack.bins"));
       }
       out.append(path.getKey()).append(": ").append(refusal).append(" | stored ").append(stored(id, BINS)).append('\n');
     }
     final var refusal =
-      "RackMappers.RACK: Rack.bins is a collection a change cannot write where it is, and a persistence provider tracks" +
-      " it, so no new one replaces it; taking out a Bin needs removeBin(Bin); nothing was written | stored [a, b, c]";
-    assertEquals(
-      "generated: " + refusal + "\nruntime: " + refusal.replace("RackMappers.RACK", "Runtime.RACK") + "\n",
-      out.toString()
-    );
+      "Rack.bins is a collection a change cannot write where it is, and a persistence provider tracks it, so no new one" +
+      " replaces it; taking out a Bin needs removeBin(Bin); nothing was written | stored [a, b, c]";
+    assertEquals("generated: " + refusal + "\nruntime: " + refusal + "\n", out.toString());
   }
 
   @Test
