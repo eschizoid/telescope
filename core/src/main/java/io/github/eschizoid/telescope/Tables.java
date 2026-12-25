@@ -121,7 +121,11 @@ final class Tables {
       case FROM -> fromWords(comes, about) + orElse(comes);
       case BEAN -> comes.bean() +
       ", asked " +
-      (comes.reads().isEmpty() && about.changes() ? "at every change" : "for each " + comes.source()) +
+      (comes.once()
+        ? "for a new one only"
+        : comes.reads().isEmpty() && about.changes()
+          ? "at every change"
+          : "for each " + comes.source()) +
       note(comes) +
       orElse(comes);
       case FIXED -> "always " + (comes.value() != null ? comes.value() : "a fixed text");
@@ -153,7 +157,7 @@ final class Tables {
       case CASE -> caseText(comes);
       case NOT_READ, NOT_SEEN, NEVER_WRITTEN -> String.join(", ", comes.reads());
     };
-    if (!comes.once()) return text;
+    if (!comes.once() || comes.kind() == Kind.BEAN) return text;
     // A value sent for a held element that differs from the one it holds is refused.
     final var refused = comes.kind() == Kind.FROM || comes.kind() == Kind.BY_NAME;
     return text + ", for a new one only" + (refused ? "; another value for a held one is refused" : "");
