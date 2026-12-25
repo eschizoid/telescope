@@ -105,6 +105,7 @@ final class TelescopeFixups {
     final Reflective beanRefl,
     final Set<String> leftToWords
   ) {
+    final var inPlace = PathWrites.inPlace(target, tgtRefl);
     final var plans = new Plans(
       new IdentityHashMap<>(),
       new IdentityHashMap<>(),
@@ -135,16 +136,19 @@ final class TelescopeFixups {
       if (sourcePlan != null) plans.source().put(fx, sourcePlan);
       final var targetPlan = written == null ? null : PathWrites.plan(written, target);
       if (targetPlan != null) plans.target().put(fx, targetPlan);
-      // A word writing one property its pair's build left to it writes the value in place, through
-      // the setter, as generated code writes it after the properties of one name.
+      // A word writing one property of a bean built through its setters writes its value into the
+      // bean built, through that setter, as generated code writes it after the properties of one
+      // name; a rebuild would drop what the bean holds through members no rebuild writes, such as
+      // a list its adders filled. A property its pair's build left to the word is the word's alone.
       if (
+        inPlace &&
         raw == fx &&
         targetPlan != null &&
         targetPlan.names().length == 1 &&
-        leftToWords.contains(targetPlan.names()[0]) &&
         (fx instanceof Constant<?, ?, ?> || fx instanceof Compute<?, ?, ?> || fx instanceof ComputeFromSource<?, ?, ?>)
       ) {
-        plans.inPlace().put(fx, new InPlace(target, targetPlan.names()[0]));
+        final var name = targetPlan.names()[0];
+        plans.inPlace().put(fx, new InPlace(target, name, leftToWords.contains(name)));
       }
     }
     return Iso.of(
@@ -179,18 +183,44 @@ final class TelescopeFixups {
 
   /**
    * The write of property {@code name} of a bean of class {@code owner}, through its setter, in
-   * place: a value the setter does not take is refused naming the property, and a null into a
-   * primitive setter is not written, as the setters writer leaves it.
+   * place, the property left to the word by the bean's build where {@code leftToWord}: a value the
+   * setter does not take is refused naming the property.
    */
-  private record InPlace(Class<?> owner, String name, BiConsumer<Object, Object> setter, Class<?> takes) {
-    InPlace(final Class<?> owner, final String name) {
-      this(owner, name, Beans.capturedWriter(owner, name), Beans.setterParameter(owner, name));
+  private record InPlace(
+    Class<?> owner,
+    String name,
+    boolean leftToWord,
+    BiConsumer<Object, Object> setter,
+    Class<?> takes
+  ) {
+    InPlace(final Class<?> owner, final String name, final boolean leftToWord) {
+      this(owner, name, leftToWord, Beans.capturedWriter(owner, name), Beans.setterParameter(owner, name));
     }
 
-    void write(final Object bean, final Object value) {
-      if (takes == null || (value == null && takes.isPrimitive())) return;
+    /**
+     * {@code bean} with {@code value} written: in place, but a null into a primitive setter, which
+     * a property left to the word does not write, as the setters writer leaves it, and any other
+     * rebuilds through {@code path}, leaving the bean's own value.
+     */
+    @SuppressWarnings("unchecked")
+    <T> T write(final T bean, final Object value, final Telescope<?, ?> path) {
+      if (takes != null && value == null && takes.isPrimitive()) {
+        return leftToWord ? bean : ((Telescope<T, Object>) path).set(bean, value);
+      }
+      if (takes == null) return bean;
       setter.accept(bean, ResultCheck.checked(value, MethodType.methodType(takes).wrap().returnType(), owner, name));
+      return bean;
     }
+  }
+
+  /** The path a constant, compute or compute-from-source row writes through. */
+  private static Telescope<?, ?> wordTarget(final Mapping<?, ?> row) {
+    return switch (row) {
+      case Constant<?, ?, ?> r -> r.targetTelescope();
+      case Compute<?, ?, ?> r -> r.targetTelescope();
+      case ComputeFromSource<?, ?, ?> r -> r.targetTelescope();
+      default -> throw new IllegalStateException(row.getClass().getSimpleName() + " writes no single property");
+    };
   }
 
   /**
@@ -234,7 +264,7 @@ final class TelescopeFixups {
     for (final var rawFx : fixups) {
       final var inPlace = plans.inPlace().get(rawFx);
       if (inPlace != null && t != null) {
-        inPlace.write(t, wordValue(rawFx, s));
+        t = inPlace.write(t, wordValue(rawFx, s), wordTarget(rawFx));
         continue;
       }
       // Conditional<A, B>(predicate, inner) gates the inner row's forward effect by the source

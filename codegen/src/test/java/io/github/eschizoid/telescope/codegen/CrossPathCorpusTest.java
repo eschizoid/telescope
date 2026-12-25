@@ -16801,6 +16801,22 @@ class CrossPathCorpusTest {
     return all;
   }
 
+  /**
+   * As {@link #addersPair}, with a mapper whose one row writes the target's id: a word beside the
+   * lines the adder fills.
+   */
+  private static List<String> wordedAddersPair(final String target) {
+    final var row = MAPPING + "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::getId, \"k\")";
+    return List.of(
+      LINED_SOURCE.get(0),
+      LINED_SOURCE.get(1),
+      TARGET_LINE,
+      target,
+      plainField(false, row),
+      plainRuntime(false, row)
+    );
+  }
+
   /** A bean {@code %1$sTgtLine} with a sku and a setter for the {@code %1$sTgt} it belongs to. */
   private static final String OWNER_TYPED_LINE = sampledBean(
     "%1$sTgtLine",
@@ -16855,6 +16871,9 @@ class CrossPathCorpusTest {
   }
 
   private static final String WIRED = "#0(id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])";
+
+  /** As {@link #WIRED}, with the id a word writes. */
+  private static final String WIRED_WORDED = "#0(id=\"k\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])";
 
   private static final List<ContainerRow> CONTAINER_ROWS = containerRows();
 
@@ -17050,6 +17069,25 @@ class CrossPathCorpusTest {
         "lines",
         Call.FORWARD,
         WIRED
+      ),
+      new ContainerRow(
+        "a list filled through its adder by forward, beside a word filling another property",
+        wordedAddersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
+        "lines",
+        Call.FORWARD,
+        WIRED_WORDED
+      ),
+      new ContainerRow(
+        "a list filled through its adder and handed out as a view, by forward, beside a word filling another property",
+        wordedAddersPair(
+          adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale").replace(
+            "getLines() { return lines; }",
+            "getLines() { return java.util.Collections.unmodifiableList(lines); }"
+          )
+        ),
+        "lines",
+        Call.FORWARD,
+        WIRED_WORDED
       ),
       new ContainerRow(
         "a list filled through its adder by into",
