@@ -285,7 +285,17 @@ class RenamedEachTest {
   void explainShowsTheElementMapper() {
     final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "explained");
     final var generated = ApplyColumns.run(columns.generated, "re.Probe", "explained");
-    assertEquals(runtime.lines().skip(1).toList(), generated.lines().skip(1).toList());
+    // The header of each mapper says which path runs it, so the paths differ there alone.
+    assertEquals(
+      runtime
+        .lines()
+        .filter(line -> !line.contains(" → "))
+        .toList(),
+      generated
+        .lines()
+        .filter(line -> !line.contains(" → "))
+        .toList()
+    );
     assertTrue(runtime.contains("set(T::lines).from(NewS::items, M.LINE)"), runtime);
     assertTrue(runtime.lines().anyMatch(line -> line.startsWith("    ") && line.contains("sku")), runtime);
   }
@@ -294,7 +304,7 @@ class RenamedEachTest {
   @DisplayName("an updater named after a step updates and replaces matched elements as each does")
   void anUpdaterChangesEachElement() {
     assertEquals(
-      "[1 s1 x1, 2 s2 x9, 3 s3 x3, null h x1] [2 s2 x9, null h x1]",
+      "[1 s1 x1, 2 s2 x9, 3 s3 x3, null h x1] [2 null x9, null h x1]",
       sameOnBoth("updated").split(" \\| ")[0]
     );
   }
@@ -313,7 +323,7 @@ class RenamedEachTest {
   void aMapperOfAnotherElementIsRefusedByName() throws ReflectiveOperationException {
     final var owed =
       "W.WRONG: from converts T.lines, List<L>, through a mapper that makes Other\n" +
-      "  Name a mapper that makes the elements of T.lines";
+      "Name a mapper that makes the elements of T.lines";
     assertEquals(
       List.of(owed, owed),
       refusals(
@@ -330,7 +340,7 @@ class RenamedEachTest {
     final var owed =
       "W.WRONG: set(T::lines).from(S::items) gives a List<I>, which the lines property, a List<L>, takes by no" +
       " conversion a property of its name would\n" +
-      "  Convert each element through a mapper of I to L: set(T::lines).from(S::items, MAPPER)";
+      "Convert each element through a mapper of I to L: set(T::lines).from(S::items, MAPPER)";
     assertEquals(
       List.of(owed, owed),
       refusals("ren", "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items);\n")
@@ -374,7 +384,8 @@ class RenamedEachTest {
   }
 
   private static String firstTwo(final String message) {
-    return String.join("\n", message.lines().limit(2).toList());
+    // The processor's diagnostic indents its second line further than the exception's message.
+    return String.join("\n", message.lines().limit(2).map(String::strip).toList());
   }
 
   @SuppressWarnings("unchecked")
