@@ -205,7 +205,7 @@ public final class ChainRules<T> {
       if (!named.contains(constant) && !targetConstants.contains(constant)) missing.add(constant);
     }
     if (missing.isEmpty()) return null;
-    return ChainWording.constantsUnsaid(field, props.simpleName(source), props.simpleName(target), missing);
+    return ChainWording.constantsUnsaid(field, props.simpleName(source), props.simpleName(target), missing, props.enumConstants(target));
   }
 
   /**
@@ -360,6 +360,7 @@ public final class ChainRules<T> {
     final var cases = new ArrayList<PairWalk.Pair<T>>();
     final String[] caseRefusal = { null };
     final String[] typesRefusal = { null };
+    final List<ChainWording.TypesAt> typesAt = new ArrayList<>(1);
     final String[] referenceRefusal = { null };
     final var walk = new PairWalk<>(props).walk(
       source,
@@ -410,8 +411,16 @@ public final class ChainRules<T> {
         }
 
         @Override
-        public void refused(final String refusal) {
-          if (typesRefusal[0] == null) typesRefusal[0] = refusal;
+        public void refused(
+          final String refusal,
+          final T s,
+          final Property<T> read,
+          final T t,
+          final Property<T> written
+        ) {
+          if (typesRefusal[0] != null) return;
+          typesRefusal[0] = refusal;
+          if (read != null) typesAt.add(typesAt(refusal, s, read, t, written, rootSource, rootTarget));
         }
 
         @Override
@@ -490,7 +499,10 @@ public final class ChainRules<T> {
     // words,
     // before either path builds anything.
     if (typesRefusal[0] != null) {
-      return new Checked<>(ChainWording.inChainWords(field, typesRefusal[0]), List.copyOf(cases));
+      return new Checked<>(
+        ChainWording.inChainWords(field, typesRefusal[0], typesAt.isEmpty() ? null : typesAt.getFirst()),
+        List.copyOf(cases)
+      );
     }
     if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
     if (walk.open()) return new Checked<>(null, List.copyOf(cases));
@@ -577,6 +589,7 @@ public final class ChainRules<T> {
             props.simpleName(pair.target()),
             name,
             ChainWording.accessor(name, record, primitiveBoolean),
+            shown(property.declared()),
             top
           ),
           List.copyOf(cases)
@@ -821,11 +834,10 @@ public final class ChainRules<T> {
     final var mapperField = ChainWording.mapperFieldFor(fromName);
     return ChainWording.enumUnsaid(
       field,
-      sourceOwner,
-      property,
       fromName,
       toName,
       missing,
+      props.enumConstants(props.rawType(to)),
       mapperField,
       word.apply(mapperField),
       held == Held.OPTIONAL ? "an Optional" : "the values of a map"
@@ -1856,15 +1868,11 @@ public final class ChainRules<T> {
     for (final var name : filledTargets) {
       if (seen.add(name)) continue;
       final var property = propertyOf(target, name);
-      final var primitiveBoolean =
-        property != null &&
-        props.isPrimitive(property.declared()) &&
-        props.simpleName(property.declared()).equals("boolean");
       return ChainWording.filledTwice(
         field,
         props.simpleName(target),
         name,
-        ChainWording.accessor(name, props.isRecordType(target), primitiveBoolean)
+        property == null ? "" : shown(property.declared())
       );
     }
     return null;
@@ -1942,6 +1950,37 @@ public final class ChainRules<T> {
       props.simpleName(mapperTarget)
     );
     return null;
+  }
+
+  /**
+   * Where the types of {@code read} of {@code source} and {@code written} of {@code target} met,
+   * refused as {@code refusal}: at the chain's own pair where the two classes are {@code
+   * rootSource} and {@code rootTarget}, and at the elements of two containers where the refusal
+   * names the property's elements.
+   */
+  private ChainWording.TypesAt typesAt(
+    final String refusal,
+    final T source,
+    final Property<T> read,
+    final T target,
+    final Property<T> written,
+    final T rootSource,
+    final T rootTarget
+  ) {
+    final var primitiveBoolean =
+      props.isPrimitive(written.declared()) && props.simpleName(written.declared()).equals("boolean");
+    return new ChainWording.TypesAt(
+      props.simpleName(source),
+      read.name(),
+      props.simpleName(target),
+      written.name(),
+      shown(read.declared()),
+      shown(written.declared()),
+      read.reader(),
+      ChainWording.accessor(written.name(), props.isRecordType(target), primitiveBoolean),
+      props.sameType(props.rawType(source), rootSource) && props.sameType(props.rawType(target), rootTarget),
+      refusal.contains("'" + read.name() + "[*]")
+    );
   }
 
   /** {@code type} as a message shows it, by simple names, as {@code List<CartItem>}. */

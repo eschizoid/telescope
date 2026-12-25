@@ -320,10 +320,11 @@ final class ChainColumn {
 
   /**
    * How a refusal names the chain it refuses, once for each chain it passes through on the way: by
-   * the field holding it, {@code OrderMappers.RECEIPT: }, or by its words where no field is known.
+   * the field holding it, {@code OrderMappers.RECEIPT: }, or by its words where no field is known;
+   * or, once, before what the chain cannot do, {@code OrderMappers.RECEIPT cannot fill}.
    */
   private static final String LEAD =
-    "(?:(?:[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\)): )+";
+    "(?:(?:[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))(?:: | (?=(?:cannot|fills|does not) )))+";
 
   private static final Pattern FIELD_LED = Pattern.compile("^" + LEAD);
 
@@ -488,8 +489,11 @@ final class ChainColumn {
   }
 
   private static boolean unfilled(final String answer) {
-    return answer.startsWith(REFUSED) && answer.contains("nothing fills");
+    return answer.startsWith(REFUSED) && NOTHING_FILLS.matcher(answer).find();
   }
+
+  /** How a refusal of a target property nothing fills says so: {@code cannot fill giftNote: Order has no giftNote}. */
+  private static final Pattern NOTHING_FILLS = Pattern.compile(" cannot fill ([\\w$]+): [\\w$.]+ has no \\1\\b");
 
   /** {@code said} with every {@code from} prefix written as {@code to}, for the runtime column. */
   private static ChainForm.Said respell(final ChainForm.Said said, final String from, final String to) {

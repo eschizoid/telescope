@@ -16,6 +16,9 @@ public final class ChainWording {
 
   private ChainWording() {}
 
+  /** What a line to write holds where the reader has to choose a method, a name or a value. */
+  public static final String UNKNOWN = RefusalLayout.UNKNOWN;
+
   /**
    * The head of the word filling property {@code accessor} of {@code target}, as {@code
    * set(Receipt::day)}: what a failure in that word names as its place, after the mapper, and what
@@ -34,8 +37,9 @@ public final class ChainWording {
   }
 
   /**
-   * A target property of {@code target} nothing fills from {@code source}. At the chain's own pair
-   * ({@code top}) a {@code set} can fill it; below it only the classes can change.
+   * A target property of {@code target} nothing fills from {@code source}, declared as {@code
+   * declared}. At the chain's own pair ({@code top}) a {@code set} can fill it; below it only the
+   * classes can change.
    */
   public static String unfilled(
     final String field,
@@ -43,32 +47,20 @@ public final class ChainWording {
     final String target,
     final String property,
     final String accessor,
+    final String declared,
     final boolean top
   ) {
-    return (
-      field +
-      ": nothing fills " +
-      target +
-      "." +
-      property +
-      " from " +
-      source +
-      "\n  Add " +
-      property +
-      " to " +
-      source +
-      (top
-        ? ", or set(" +
-          target +
-          "::" +
-          accessor +
-          ").from(...)\n  To leave it empty on purpose: set(" +
-          target +
-          "::" +
-          accessor +
-          ").to(null)"
-        : ", or remove " + property + " from " + target)
-    );
+    final var layout = RefusalLayout.of(field + " cannot fill " + property + ": " + source + " has no " + property)
+      .side(source, "has no " + property)
+      .side(target + "." + property, declared);
+    if (top) return layout
+      .write(
+        "." + setWord(target, accessor) + ".from(" + RefusalLayout.UNKNOWN + ")",
+        "the property of " + source + " that holds it"
+      )
+      .write("." + setWord(target, accessor) + ".to(null)", "left empty on purpose")
+      .text();
+    return layout.write(declared + " " + property, "in " + source).write("take " + property + " out of " + target, "").text();
   }
 
   /**
@@ -362,22 +354,33 @@ public final class ChainWording {
    * and the chain's own words are offered instead.
    */
   public static String inChainWords(final String field, final String message) {
+    return inChainWords(field, message, null);
+  }
+
+  /**
+   * {@code message} in the chain's words, as {@link #inChainWords(String, String)}, where a refusal
+   * of a property's two types names the classes and types {@code at} holds, or none where it is
+   * null.
+   */
+  public static String inChainWords(final String field, final String message, final TypesAt at) {
     final var unled = BRIDGE_LEAD.matcher(message).replaceFirst("");
     final var narrowed = NARROWING.matcher(unled);
-    if (narrowed.lookingAt()) return narrowing(field, narrowed.group(1), narrowed.group(2), narrowed.group(3));
+    if (narrowed.lookingAt()) return narrowing(field, narrowed.group(1), narrowed.group(2), narrowed.group(3), at);
     final var unformatted = TEXT_NEEDS_FORMAT.matcher(unled);
     if (unformatted.lookingAt()) return textNeedsFormat(
       field,
       unformatted.group(1),
       unformatted.group(2),
-      unformatted.group(3)
+      unformatted.group(3),
+      at
     );
     final var mismatched = SHAPES_DIFFER.matcher(unled);
     if (mismatched.lookingAt()) return noRuleConverts(
       field,
       mismatched.group(1),
       mismatched.group(2),
-      mismatched.group(3)
+      mismatched.group(3),
+      at
     );
     final var abstractTarget = ABSTRACT_TARGET.matcher(unled);
     if (abstractTarget.lookingAt()) return cannotMake(field, simple(abstractTarget.group(1)), "abstract");
@@ -475,20 +478,77 @@ public final class ChainWording {
   }
 
   /**
-   * A property read as {@code from} and written as {@code to}, two types no built-in rule turns one
-   * into the other.
+   * Where a property's two types met, for a refusal of them: the property {@code read} of the class
+   * {@code source}, read by its method {@code reader} and declared as {@code sourceType}, written
+   * as the property {@code written} of {@code target}, which the chain names by {@code writer} and
+   * which is declared as {@code targetType}. {@code top} where the two classes are the chain's own,
+   * so a word of it can fill the property; {@code element} where the refused types are what the
+   * two containers hold.
    */
-  public static String noRuleConverts(final String field, final String property, final String from, final String to) {
-    return (
+  public record TypesAt(
+    String source,
+    String read,
+    String target,
+    String written,
+    String sourceType,
+    String targetType,
+    String reader,
+    String writer,
+    boolean top,
+    boolean element
+  ) {}
+
+  /**
+   * The refusal of the types of a property, {@code head} its first line, laid out with the sides
+   * {@code at} names where it is known, and the line to write: at the chain's own pair a step in
+   * {@code from}, {@code step}, or a method {@code note} describes where {@code step} is null;
+   * below it, one type on both sides.
+   */
+  private static String typesRefused(final String head, final TypesAt at, final String step, final String note) {
+    final var unknown = RefusalLayout.UNKNOWN;
+    final var layout = RefusalLayout.of(head);
+    if (at == null) return layout.write(".set(" + unknown + ").from(" + unknown + ", " + unknown + ")", note).text();
+    layout.side(at.source() + "." + at.read(), at.sourceType()).side(at.target() + "." + at.written(), at.targetType());
+    if (!at.top()) return layout.write(at.sourceType() + " " + at.written(), "in " + at.target()).text();
+    final var written = step == null || at.element() ? unknown : step;
+    return layout
+      .write(
+        "." + setWord(at.target(), at.writer()) + ".from(" + at.source() + "::" + at.reader() + ", " + written + ")",
+        at.element() ? "a method of yours that makes the " + at.targetType() : note
+      )
+      .text();
+  }
+
+  /**
+   * The property a refusal of its types names in its first line: the one written, where {@code at}
+   * is known, else {@code property}, the one read, without the {@code [*]} of its elements.
+   */
+  private static String filledAt(final String property, final TypesAt at) {
+    return at != null ? at.written() : property.replace("[*]", "");
+  }
+
+  /**
+   * A property read as {@code from} and written as {@code to}, two types no built-in rule turns one
+   * into the other, met where {@code at} says, or at a place not known where it is null.
+   */
+  public static String noRuleConverts(
+    final String field,
+    final String property,
+    final String from,
+    final String to,
+    final TypesAt at
+  ) {
+    return typesRefused(
       field +
-      ": " +
-      property +
-      " is " +
+      " cannot fill " +
+      filledAt(property, at) +
+      ": nothing turns " +
       withArticle(simple(from)) +
-      " in the source and " +
-      withArticle(simple(to)) +
-      " in the target, and no rule turns one into the other" +
-      "\n  Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type"
+      " into " +
+      withArticle(simple(to)),
+      at,
+      null,
+      "a method of yours that takes " + withArticle(simple(from))
     );
   }
 
@@ -528,43 +588,54 @@ public final class ChainWording {
 
   /**
    * A number read as {@code from} that would be written into {@code property} as {@code to}, which
-   * does not hold every value of {@code from}.
+   * does not hold every value of {@code from}, met where {@code at} says, or at a place not known
+   * where it is null.
    */
-  public static String narrowing(final String field, final String property, final String from, final String to) {
-    return (
+  public static String narrowing(
+    final String field,
+    final String property,
+    final String from,
+    final String to,
+    final TypesAt at
+  ) {
+    final var exact = from.equals("long") && to.equals("int");
+    return typesRefused(
       field +
+      " cannot fill " +
+      filledAt(property, at) +
       ": " +
-      property +
-      " is " +
       withArticle(simple(from)) +
-      " in the source and " +
-      withArticle(simple(to)) +
-      " in the target, which cannot hold every value of it" +
-      "\n  Convert it with a step in from that says what happens when it does not fit, as Math::toIntExact for a" +
-      " long into an int, or give both sides one type"
+      " may not fit " +
+      withArticle(simple(to)),
+      at,
+      exact ? "Math::toIntExact" : null,
+      exact ? "throws when it does not fit" : "a method that says what happens when it does not fit"
     );
   }
 
   /**
    * A property read as {@code from} and written as {@code to}, one of them text and the other a
-   * date or time, whose text has no one format.
+   * date or time, whose text has no one format, met where {@code at} says, or at a place not known
+   * where it is null.
    */
-  public static String textNeedsFormat(final String field, final String property, final String from, final String to) {
-    final var fromText = from.equals("java.lang.String");
-    return (
+  public static String textNeedsFormat(
+    final String field,
+    final String property,
+    final String from,
+    final String to,
+    final TypesAt at
+  ) {
+    final var head =
       field +
+      " cannot fill " +
+      filledAt(property, at) +
       ": " +
-      property +
-      " is " +
       withArticle(simple(from)) +
-      " in the source and " +
-      withArticle(simple(to)) +
-      " in the target, and text holds a date or time only in a format you name" +
-      (fromText
-        ? "\n  Read it with a step in from, as " + simple(to) + "::parse or a method of a DateTimeFormatter constant"
-        : "\n  Write it with a step in from, as DAY::format on a DateTimeFormatter constant DAY") +
-      ", or give both sides one type"
-    );
+      " needs a format to become " +
+      withArticle(simple(to));
+    return from.equals("java.lang.String")
+      ? typesRefused(head, at, null, "a method that reads your format, as " + simple(to) + "::parse")
+      : typesRefused(head, at, RefusalLayout.UNKNOWN + "::format", "a DateTimeFormatter constant of yours");
   }
 
   /** {@code name}, and each type it names, without its package. */
@@ -610,30 +681,17 @@ public final class ChainWording {
     );
   }
 
-  /** Two words of a chain filling one target property. */
+  /** Two words of a chain filling one target property, declared as {@code declared}. */
   public static String filledTwice(
     final String field,
     final String target,
     final String property,
-    final String accessor
+    final String declared
   ) {
-    return (
-      field +
-      ": " +
-      target +
-      "." +
-      property +
-      " is filled twice" +
-      "\n  Keep one set(" +
-      target +
-      "::" +
-      accessor +
-      ") or each(" +
-      target +
-      "::" +
-      accessor +
-      ", ...)"
-    );
+    return RefusalLayout.of(field + " fills " + property + " twice")
+      .side(target + "." + property, declared, "filled by two words")
+      .write("one of the two", "")
+      .text();
   }
 
   /**
@@ -772,23 +830,27 @@ public final class ChainWording {
   }
 
   /**
-   * {@code word}, as {@code set(Receipt::label)}, naming {@code accessor}, a method of {@code
-   * owner} that is no property of it: neither a record component nor a {@code getX()} or {@code
-   * isX()}.
+   * A word naming {@code method}, a method of {@code owner} that is no property of it: neither a
+   * record component nor a {@code getX()} or {@code isX()}. {@code verb} says what the word does
+   * with it, as {@code set}; {@code write} is the word with {@code …} for the property, as {@code
+   * .set(Receipt::…)}. {@code properties} are those {@code owner} has, in the order a record
+   * declares them where {@code declared}, else sorted here, since a bean's getters have no order
+   * both paths read alike.
    */
-  public static String notAProperty(final String field, final String word, final String accessor, final String owner) {
-    return (
-      field +
-      ": " +
-      word +
-      " names " +
-      accessor +
-      ", which is no property of " +
-      owner +
-      "\n  Name a record component of " +
-      owner +
-      ", or a getX() or isX() method"
-    );
+  public static String notAProperty(
+    final String field,
+    final String verb,
+    final String method,
+    final String owner,
+    final List<String> properties,
+    final boolean declared,
+    final String write
+  ) {
+    final var listed = new ArrayList<>(properties);
+    if (!declared) listed.sort(null);
+    final var layout = RefusalLayout.of(field + " cannot " + verb + " " + method + ": it is no property of " + owner);
+    if (listed.isEmpty()) return layout.side(owner, "has no properties").text();
+    return layout.side(owner, String.join(", ", listed)).write(write, "one of those").text();
   }
 
   /**
@@ -938,26 +1000,26 @@ public final class ChainWording {
 
   /**
    * Constants of the enum {@code source}, {@code missing}, that neither a constant of the enum
-   * {@code target} of the same name nor a {@code set(...).from(...)} sends anywhere.
+   * {@code target}, whose constants are {@code constants}, of the same name nor a {@code
+   * set(...).from(...)} sends anywhere.
    */
   public static String constantsUnsaid(
     final String field,
     final String source,
     final String target,
-    final List<String> missing
+    final List<String> missing,
+    final List<String> constants
   ) {
-    return (
-      field +
-      ": nothing says what " +
-      qualified(source, missing) +
-      (missing.size() == 1 ? " becomes" : " become") +
-      "\n  Add " +
-      listed(missing) +
-      " to " +
-      target +
-      ", or " +
-      constantWord(source, target, missing)
-    );
+    final var led = new ArrayList<String>(missing.size());
+    for (final var constant : missing) led.add(source + "." + constant);
+    return RefusalLayout.of(
+      field + " cannot map " + qualified(source, missing) + ": " + target + " has no " + listedOr(missing)
+    )
+      .side(String.join(", ", led))
+      .side(target, String.join(", ", constants))
+      .write("." + constantWord(source, target, missing), "the constant " + (missing.size() == 1 ? "it becomes" : "each becomes"))
+      .write(String.join(", ", missing), "in " + target)
+      .text();
   }
 
   /** A constant of the enum {@code source} that the {@code from}s of a chain name twice. */
@@ -1088,63 +1150,50 @@ public final class ChainWording {
   }
 
   /**
-   * The enum {@code from} a property {@code property} of {@code source} holds, converted by name to
-   * the enum {@code to}, where a constant, {@code missing}, has no counterpart. {@code word} is the
-   * word naming a mapper for it, as {@code set(OrderView::status).from(Order::getStatus, STATUS)},
-   * or null where no mapper can be named there; {@code where} then says what holds the enums, as
+   * The enum {@code from} converted by name to the enum {@code to}, whose constants are {@code
+   * constants}, where the constants {@code missing} have no counterpart. {@code word} is the word
+   * naming a mapper for it, as {@code set(OrderView::status).from(Order::getStatus, STATUS)}, or
+   * null where no mapper can be named there; {@code where} then says what holds the enums, as
    * {@code an Optional}. {@code mapperField} is the name offered for the mapper to declare.
    */
   public static String enumUnsaid(
     final String field,
-    final String source,
-    final String property,
     final String from,
     final String to,
     final List<String> missing,
+    final List<String> constants,
     final String mapperField,
     final String word,
     final String where
   ) {
-    final var head =
-      field +
-      ": " +
-      source +
-      "." +
-      property +
-      " maps " +
-      from +
-      " to " +
-      to +
-      " by name, and nothing says what " +
-      qualified(from, missing) +
-      (missing.size() == 1 ? " becomes" : " become");
-    if (word == null) return (
-      head +
-      "\n  Add " +
-      listed(missing) +
-      " to " +
-      to +
-      ": no mapper can be named for the enums in " +
-      where +
-      ", which convert by name"
+    final var layout = RefusalLayout.of(
+      field + " cannot map " + qualified(from, missing) + ": " + to + " has no " + listedOr(missing)
     );
-    return (
-      head +
-      "\n  Declare Mapper<" +
-      from +
-      ", " +
-      to +
-      "> " +
-      mapperField +
-      " = map(" +
-      from +
-      ".class).to(" +
-      to +
-      ".class)." +
-      constantWord(from, to, missing) +
-      ", and write " +
-      word
-    );
+    final var led = new ArrayList<String>(missing.size());
+    for (final var constant : missing) led.add(from + "." + constant);
+    if (word == null) layout.side(String.join(", ", led), "in " + where);
+    else layout.side(String.join(", ", led));
+    layout.side(to, String.join(", ", constants));
+    if (word == null) return layout.write(String.join(", ", missing), "in " + to).text();
+    return layout
+      .write("." + word, "")
+      .with(
+        "Mapper<" +
+        from +
+        ", " +
+        to +
+        "> " +
+        mapperField +
+        " = map(" +
+        from +
+        ".class).to(" +
+        to +
+        ".class)." +
+        constantWord(from, to, missing),
+        "the constant " + (missing.size() == 1 ? "it becomes" : "each becomes")
+      )
+      .write(String.join(", ", missing), "in " + to)
+      .text();
   }
 
   /**
@@ -1306,7 +1355,7 @@ public final class ChainWording {
   }
 
   /**
-   * {@code set(Target....).from(Source.A, Source.B)}, the word sending {@code missing} somewhere.
+   * {@code set(Target.…).from(Source.A, Source.B)}, the word sending {@code missing} somewhere.
    */
   private static String constantWord(final String source, final String target, final List<String> missing) {
     final var named = new StringBuilder();
@@ -1314,7 +1363,7 @@ public final class ChainWording {
       if (!named.isEmpty()) named.append(", ");
       named.append(source).append('.').append(constant);
     }
-    return "set(" + target + "....).from(" + named + ")";
+    return "set(" + target + "." + UNKNOWN + ").from(" + named + ")";
   }
 
   /** {@code constants} each led by {@code owner}, as {@code Status.A, Status.B and Status.C}. */
@@ -1333,13 +1382,26 @@ public final class ChainWording {
   /** {@code message}, a refusal made where the chain was built, led by the field holding it. */
   public static String named(final String field, final String message) {
     // A refusal of another chain this one names is led by that chain's field already.
-    return message.startsWith(field + ": ") || LED_BY_FIELD.matcher(message).lookingAt()
-      ? message
-      : field + ": " + message;
+    return ledBy(field, message) || LED_BY_FIELD.matcher(message).lookingAt() ? message : field + ": " + message;
   }
 
-  /** The start of a refusal led by the field holding a chain, as {@code OrderMappers.STATUS: }. */
-  private static final Pattern LED_BY_FIELD = Pattern.compile("[\\w$]+\\.[\\w$]+: ");
+  /**
+   * Whether {@code message} is a refusal of the mapper {@code field} names, led by it: as {@code
+   * OrderMappers.RECEIPT: }, or as {@code OrderMappers.RECEIPT cannot fill}, a first line that says
+   * what the mapper cannot do.
+   */
+  public static boolean ledBy(final String field, final String message) {
+    return message.startsWith(field + ": ") || (message.startsWith(field + " ") && SAYS_WHAT.matcher(message).region(field.length() + 1, message.length()).lookingAt());
+  }
+
+  /** How a first line goes on after the mapper it names: with what the mapper cannot do. */
+  private static final Pattern SAYS_WHAT = Pattern.compile("(?:cannot|fills|does not) ");
+
+  /**
+   * The start of a refusal led by the field holding a chain, as {@code OrderMappers.STATUS: } or
+   * {@code OrderMappers.STATUS cannot }.
+   */
+  private static final Pattern LED_BY_FIELD = Pattern.compile("[\\w$]+\\.[\\w$]+(?:: | (?:cannot|fills|does not) )");
 
   /**
    * The method reference a chain names the property {@code property} of a record ({@code record})
@@ -1807,92 +1869,90 @@ public final class ChainWording {
   }
 
   /**
-   * The step {@code step} of a {@code from} of the mapper {@code field}, which does not take what
-   * the step before it gives, {@code given} with its article, from {@code before}, the step written
-   * before it, or null where it is the first; {@code fix} is the second line, what to write.
+   * The step {@code step} of a {@code from} of the mapper {@code field}, filling {@code property},
+   * which takes {@code taken} and is handed {@code given}, both simple names: what the mapper reads
+   * where it is the first step, else what the step before it gives. {@code word} is the word as
+   * written, as {@code .set(Receipt::customerName).from(Customer::getName)}; {@code write} the word
+   * to write instead, holding {@code …} where {@code note} says what goes there.
    */
   public static String stepNotTaking(
     final String field,
-    final String step,
-    final String before,
-    final String given,
-    final String fix
-  ) {
-    return (
-      field +
-      ": " +
-      step +
-      " does not take what " +
-      (before == null ? "the mapper reads" : before + " gives") +
-      ", " +
-      given +
-      "\n  " +
-      fix
-    );
-  }
-
-  /** The line to write where one property of the value given leads to the step: {@code line}. */
-  public static String writeLine(final String line) {
-    return "Write " + line;
-  }
-
-  /**
-   * What to write where {@code step} takes {@code taken}, which the class of the value given,
-   * {@code given}, holds as several properties, {@code properties}.
-   */
-  public static String stepAmong(
+    final String property,
     final String step,
     final String taken,
     final String given,
-    final List<String> properties
+    final String word,
+    final String write,
+    final String note
   ) {
-    return (
+    return RefusalLayout.of(
+      field +
+      " cannot read " +
+      property +
+      ": " +
       step +
       " takes " +
       withArticle(taken) +
-      ", which " +
-      given +
-      " holds as " +
-      listed(properties) +
-      ": write the step for the one you mean before it"
-    );
-  }
-
-  /** What to write where {@code step} takes {@code taken} and nothing of {@code given} is one. */
-  public static String stepFromNothing(final String step, final String taken, final String given) {
-    return (
-      step +
-      " takes " +
-      withArticle(taken) +
-      ": write the step that turns " +
-      withArticle(given) +
-      " into one before it"
-    );
+      ", and is handed " +
+      withArticle(given)
+    )
+      .side(word)
+      .write(write, note)
+      .text();
   }
 
   /**
-   * The first step {@code written} of a {@code from} of the mapper {@code field}, which reads
-   * {@code target}, the class the mapper fills, where a {@code from} reads {@code source}; {@code
-   * line} is the line to write, or null where none is sure.
+   * What goes where the word to write for a step that takes {@code taken} holds {@code …}, where
+   * the class of the value given, {@code given}, holds one as several properties, {@code
+   * properties}.
+   */
+  public static String stepAmong(final String taken, final String given, final List<String> properties) {
+    return "the property of " + given + " that holds " + withArticle(taken) + ": " + listedOr(properties);
+  }
+
+  /**
+   * What goes where the word to write for a step that takes {@code taken} holds {@code …}, where
+   * nothing of {@code given} is one.
+   */
+  public static String stepFromNothing(final String taken, final String given) {
+    return "a step that turns " + withArticle(given) + " into " + withArticle(taken);
+  }
+
+  /** {@code names} as a sentence offers them, as {@code A, B or C}. */
+  private static String listedOr(final List<String> names) {
+    if (names.size() == 1) return names.getFirst();
+    return String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
+  }
+
+  /**
+   * The first step {@code step} of a {@code from} of the mapper {@code field}, filling {@code
+   * property}, which reads {@code target}, the class the mapper fills, where a {@code from} reads
+   * {@code source}. {@code word} is the word as written; {@code write} the word to write, or null
+   * where none is sure.
    */
   public static String stepReadsTarget(
     final String field,
-    final String written,
+    final String property,
+    final String step,
     final String target,
     final String source,
-    final String line
+    final String word,
+    final String write,
+    final String writeUnsure
   ) {
-    return (
+    final var layout = RefusalLayout.of(
       field +
+      " cannot read " +
+      property +
       ": " +
-      written +
+      step +
       " reads " +
-      target +
-      ", the class the mapper fills; a from reads " +
-      source +
-      "\n  " +
-      (line == null ? "Start it at a method of " + source : "Write " + line)
-    );
+      withArticle(target) +
+      ", the class the mapper fills"
+    ).side(word);
+    return write != null
+      ? layout.write(write, "").text()
+      : layout.write(writeUnsure, "a method of " + source).text();
   }
 
   /**
@@ -1927,28 +1987,26 @@ public final class ChainWording {
 
   /**
    * The {@code orElse} {@code written} of the mapper {@code field}, giving {@code given}, which the
-   * property {@code property}, of type {@code type}, cannot hold.
+   * property {@code property} of {@code target}, declared as {@code type}, cannot hold.
    */
   public static String orElseNotHeld(
     final String field,
     final String written,
     final String given,
+    final String target,
     final String property,
     final String type
   ) {
-    return (
-      field +
-      ": " +
-      written +
-      " gives " +
-      withArticle(given) +
-      ", which the " +
-      property +
-      " property, " +
-      withArticle(type) +
-      ", cannot hold\n  Give orElse " +
-      withArticle(type)
-    );
+    return RefusalLayout.of(field + " cannot use " + written + " for " + property + ": it is " + withArticle(type))
+      .side(target + "." + property, type)
+      .side(written, given)
+      .write(".orElse(" + UNKNOWN + ")", withArticle(type))
+      .text();
+  }
+
+  /** {@code name}, a type's name, and each type it names, without its package. */
+  public static String simpleNames(final String name) {
+    return simple(name);
   }
 
   /**

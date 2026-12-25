@@ -132,6 +132,22 @@ public final class PairWalk<T> {
     default void refused(final String refusal) {}
 
     /**
+     * Told of each pair of types the shared decision refuses, as {@link #refused(String)}, with the
+     * property it was met at: {@code read} of the class {@code source} and {@code written} of the
+     * class {@code target}, or all four null where it was met at no property, as a case of a sealed
+     * interface is.
+     */
+    default void refused(
+      final String refusal,
+      final T source,
+      final Property<T> read,
+      final T target,
+      final Property<T> written
+    ) {
+      refused(refusal);
+    }
+
+    /**
      * Whether the target property {@code written} of {@code target} is written as a reference to
      * another entity from the source property {@code read} of {@code source}, which the walk then
      * does not follow: asked of each property of one name the walk pairs, before the pair of their
@@ -475,6 +491,9 @@ public final class PairWalk<T> {
     // next.
     private final ArrayList<Via<T>> vias = new ArrayList<>();
     private Via<T> reaching;
+
+    /** The property the walk is deciding the types of, or null between properties. */
+    private Site<T> site;
     private final List<Pair<T>> inward = around.reversed();
     private boolean open;
 
@@ -581,11 +600,14 @@ public final class PairWalk<T> {
         target
       );
       final var before = reaching;
+      final var beforeSite = site;
       reaching = new Via<>(target, targetProperty.name());
+      site = new Site<>(source, sourceProperty, target, targetProperty);
       try {
         types(paired.source(), paired.target(), sourceProperty.name());
       } finally {
         reaching = before;
+        site = beforeSite;
       }
     }
 
@@ -607,7 +629,8 @@ public final class PairWalk<T> {
         );
         case PairDecision.Incompatible<T> refused -> {
           open = true;
-          decisions.refused(refused.message());
+          if (site == null) decisions.refused(refused.message(), null, null, null, null);
+          else decisions.refused(refused.message(), site.source(), site.read(), site.target(), site.written());
         }
         default -> {
         }
@@ -634,4 +657,7 @@ public final class PairWalk<T> {
       return all;
     }
   }
+
+  /** The property {@code read} of {@code source} written as {@code written} of {@code target}. */
+  private record Site<T>(T source, Property<T> read, T target, Property<T> written) {}
 }
