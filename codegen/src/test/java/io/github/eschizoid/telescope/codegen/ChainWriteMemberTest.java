@@ -136,7 +136,9 @@ class ChainWriteMemberTest {
     // runtime path binds it through a private lookup, which asks nothing of the caller's package.
     final var answers = columns(PACKAGE + ".cws", join(ELSEWHERE, holderIn("demo")), "$.demo.M");
     assertTrue(
-      answers.get(0).startsWith(REFUSED) && answers.get(0).contains("cannot build Tgt") && answers.get(1).equals("x"),
+      answers.get(0).startsWith(REFUSED) &&
+        answers.get(0).contains("$.other.Tgt has no no-argument constructor a rebuild can call") &&
+        answers.get(1).equals("x"),
       answers::toString
     );
   }
