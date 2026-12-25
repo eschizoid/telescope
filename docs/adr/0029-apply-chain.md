@@ -136,11 +136,15 @@ compilation names the updater or the class contains itself.
 
 A refused value names an element of a sent list by its index in the list sent, counting an element an `update` passes
 over as sending nothing, and an element of a sent set by the set alone (`tags.quantity`), since a set keeps no order a
-client can count by. A held class that is sealed is refused by name: an updater changes an object of one class. An
-abstract held class is refused by name where the updater has a `matching`, which makes new objects; one with no
-`matching` changes the object held. A word writing a `@Version` is refused, in an updater and in a mapper of `map`, and
-a version sent is named in `except`, the only word the refusal offers for it: the service compares it, the owner's and
-an element's alike, and telescope compares none. A value carrying an identifier, sent for a reference, that carries none
-is refused naming the identifier (`product.id`). An `each` naming an updater declared after its own field is refused by
-the processor as the runtime path refuses the null it is handed. `explain()` says which path runs and each service a
-word calls, its own and those of the updaters it names, once.
+client can count by. A held class that is sealed and abstract, an interface or an abstract class, is refused by name: an
+updater changes an object of one class; a sealed class with instances of its own is a class like any other. An abstract
+held class is refused by name where the updater has a `matching`, which makes new objects; one with no `matching`
+changes the object held. A word writing a `@Version` is refused, in an updater and in a mapper of `map`, and a version
+sent is named in `except`, the only word the refusal offers for it: the service compares it, the owner's and an
+element's alike, and telescope compares none. A value carrying an identifier, sent for a reference, that carries none is
+refused naming the identifier (`product.id`). An `each` naming an updater declared after its own field is refused by the
+processor as the runtime path refuses the null it is handed. `explain()` says which path runs and each service a word
+calls, its own and those of the updaters it names, once. A property no change converts by name is refused offering the
+`from` with the step that converts it, as `set(H::getC).from(X::c, Co::valueOf)`. A list whose order the persistence
+mapping stores, as an `@OrderColumn` does, is changed by a `replace` that only reorders it, and the owner's version
+moves as for a change of its members.
