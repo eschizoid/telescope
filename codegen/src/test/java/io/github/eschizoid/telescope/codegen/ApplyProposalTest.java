@@ -378,7 +378,21 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", \"2\")"
       ),
-      "M.U: H.count is an int and S.count a String\n  Make the two of one type, or take count out of S"
+      "M.U: H.count is an int and S.count a String\n  Write set(H::getCount).from(S::count, Integer::valueOf), or take count" +
+        " out of S"
+    );
+    works(
+      program(
+        COUNTED.replace(
+            "public int getCount() { return count; }",
+            "public int getCount() { return count; }\n    public void setCount(int v) { count = v; }"
+          ) +
+          "  public record S(String name, String count) {}\n",
+        "apply(C.S.class).to(C.H.class).set(C.H::getCount).from(C.S::count, Integer::valueOf)",
+        "new H()",
+        "new S(\"new\", \"2\")"
+      ),
+      "new 2"
     );
     works(
       program(
