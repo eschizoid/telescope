@@ -3112,7 +3112,7 @@ class CrossPathCorpusTest {
       "package-private name-matched constructor",
       "AUTO",
       "public class %1$sTgt {\n  %1$sTgt(final String name) { this.name = name; }\n" + FINAL_NAME + "}\n",
-      REFUSED + "cannot be built by name"
+      REFUSED + "has no constructor taking its fields a rebuild can call"
     ),
     new Construction(
       "package-private static builder()",
@@ -3122,7 +3122,7 @@ class CrossPathCorpusTest {
         FINAL_NAME +
         TGT_BUILDER +
         "}\n",
-      REFUSED + "cannot be built by name"
+      REFUSED + "has no builder() a rebuild can call"
     ),
     new Construction(
       "package-private static builder(), builder asked for",

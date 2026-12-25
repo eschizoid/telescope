@@ -424,22 +424,6 @@ final class ChainColumnRegisters {
   /** Cells a chain answers otherwise than the older form owes. */
   static final Map<String, Difference> DIFFERENCES = Map.ofEntries(
     Map.entry(
-      "CONSTRUCTIONS: package-private name-matched constructor",
-      new Difference(
-        "refused: $SrcChain.CHAIN: the mapper cannot build $Tgt, which has no builder, no constructor whose parameters are named after its fields, and no setters",
-        "refused: IllegalStateException: io.github.eschizoid.telescope.codegen.$Tgt cannot be built by name — needs a static builder(), a no-arg constructor with setters, or exactly one public constructor whose arity matches the property count (1), whose parameter names are known, and whose parameter names line up with the getter-derived properties. Primary fix: compile the target class with javac -parameters or -g so its constructor arguments can be matched by name; inside a native image only -parameters keeps them. Or make it in a step, set(...).from(..., step).",
-        "FIND: the processor says the target has no builder, no constructor named after its fields and no setters, though it has one only its own package reaches, and the runtime path refuses in words no chain leads"
-      )
-    ),
-    Map.entry(
-      "CONSTRUCTIONS: package-private static builder()",
-      new Difference(
-        "refused: $SrcChain.CHAIN: the mapper cannot build $Tgt, which has no builder, no constructor whose parameters are named after its fields, and no setters",
-        "refused: IllegalStateException: io.github.eschizoid.telescope.codegen.$Tgt cannot be built by name — needs a static builder(), a no-arg constructor with setters, or exactly one public constructor whose arity matches the property count (1), whose parameter names are known, and whose parameter names line up with the getter-derived properties. Primary fix: compile the target class with javac -parameters or -g so its constructor arguments can be matched by name; inside a native image only -parameters keeps them. Or make it in a step, set(...).from(..., step).",
-        "FIND: the processor says the target has no builder, no constructor named after its fields and no setters, though it has one only its own package reaches, and the runtime path refuses in words no chain leads"
-      )
-    ),
-    Map.entry(
       "FORMAT_CELLS: a date pattern the JDK does not compile is refused by name",
       new Difference(
         "refused: IllegalArgumentException: Pattern includes reserved character: '{'",

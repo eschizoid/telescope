@@ -2194,6 +2194,38 @@ public final class PairingMessages {
     );
   }
 
+  /**
+   * A class whose only {@code builder()} is neither public nor private, which no rebuild in another
+   * package can call.
+   */
+  public static String noReachableBuilder(final String declared) {
+    return (
+      "Deep map: " +
+      declared +
+      " has no builder() a rebuild can call. A public one is called from anywhere, and a package-private" +
+      " or protected one only by a rebuild generated into its own package. Declare one, or build it in a" +
+      " step, " +
+      STEP +
+      "."
+    );
+  }
+
+  /**
+   * A class whose only constructor taking its fields is neither public nor private, which no
+   * rebuild in another package can call.
+   */
+  public static String noReachableFieldsConstructor(final String declared) {
+    return (
+      "Deep map: " +
+      declared +
+      " has no constructor taking its fields a rebuild can call. A public one is called from anywhere, and" +
+      " a package-private or protected one only by a rebuild generated into its own package. Declare one," +
+      " or build it in a step, " +
+      STEP +
+      "."
+    );
+  }
+
   /** A container built from the class of its keys, declared without naming one. */
   public static String noKeyClass(final String declared) {
     return (

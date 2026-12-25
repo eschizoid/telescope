@@ -13725,11 +13725,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                 !c.getModifiers().contains(Modifier.PUBLIC) &&
                 !c.getModifiers().contains(Modifier.PRIVATE)
             );
+        // A builder() or a constructor taking every field that is neither public nor private is one
+        // the runtime path cannot call either, which both refuse in the same words.
+        final var auto = writeStrategy == null || "AUTO".equals(writeStrategy);
+        final var hiddenBuilder =
+          auto &&
+          ElementFilter.methodsIn(to.getEnclosedElements())
+            .stream()
+            .anyMatch(m -> m.getSimpleName().contentEquals("builder") && m.getParameters().isEmpty() && hidden(m));
+        final var hiddenFieldsConstructor =
+          auto &&
+          !toFields.isEmpty() &&
+          ElementFilter.constructorsIn(to.getEnclosedElements())
+            .stream()
+            .anyMatch(c -> c.getParameters().size() == toFields.size() && hidden(c));
         error(
           annotationSite,
           unreachable
             ? PairingMessages.noReachableConstructor(toFq)
-            : noStrategyMessage(annotationSite, toFq, writeStrategy)
+            : hiddenBuilder
+              ? ledForTheLane(PairingMessages.noReachableBuilder(toFq))
+              : hiddenFieldsConstructor
+                ? ledForTheLane(PairingMessages.noReachableFieldsConstructor(toFq))
+                : noStrategyMessage(annotationSite, toFq, writeStrategy)
         );
         return null;
       }
@@ -14864,6 +14882,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       (wildcard.getSuperBound() == null || writableFrom(wildcard.getSuperBound(), bridgePkg));
       default -> type.getKind().isPrimitive();
     };
+  }
+
+  /**
+   * {@code message} as this lane reports it: as it is for a chain, whose refusals are put in its
+   * words, and led by {@code @Bridge:} for an annotated bridge, as its other refusals are.
+   */
+  private String ledForTheLane(final String message) {
+    return chainLane() ? message : "@Bridge: " + message;
+  }
+
+  /** Whether {@code member} is neither public nor private: only its own package calls it. */
+  private static boolean hidden(final Element member) {
+    return !member.getModifiers().contains(Modifier.PUBLIC) && !member.getModifiers().contains(Modifier.PRIVATE);
   }
 
   /**

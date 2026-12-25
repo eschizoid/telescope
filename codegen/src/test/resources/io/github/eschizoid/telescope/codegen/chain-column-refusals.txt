@@ -42,6 +42,10 @@ BUILT_IN_CELLS: a narrowing on a forward-only mapper
 BUILT_IN_CELLS: an Iterable holding a list, against a list of numbers, is refused
     $SrcChain.CHAIN: ids is an Iterable<String> in the source and a List<Integer> in the target, and no rule turns one into the other
       Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONSTRUCTIONS: package-private name-matched constructor
+    $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Tgt has no constructor taking its fields a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONSTRUCTIONS: package-private static builder()
+    $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Tgt has no builder() a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
 CONTAINER_CLASS_PAIRS: a collection that is neither a list, a set nor a queue
     $SrcChain.CHAIN: items is a $SA in the source and a $TB in the target, and no rule turns one into the other
       Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
