@@ -1702,6 +1702,26 @@ public final class ChainRules<T> {
         ? lost + ", and add it as a step: " + open + ", " + method + ")"
         : lost + ".\n  " + wholeSource(word, source, held, property);
     }
+    // A container of objects read alone converts each element through a mapper named after its
+    // step, as each does for the source property of its name.
+    final var givenView = steps == 1 ? rules.containerViewOf(given) : null;
+    final var heldView = givenView == null ? null : rules.containerViewOf(held);
+    if (
+      heldView != null &&
+      givenView.elementType() != null &&
+      heldView.elementType() != null &&
+      buildable(heldView.elementType())
+    ) {
+      return (
+        "Convert each element through a mapper of " +
+        shown(givenView.elementType()) +
+        " to " +
+        shown(heldView.elementType()) +
+        ": " +
+        open +
+        ", MAPPER)"
+      );
+    }
     if (buildable(held)) {
       return steps == 1
         ? "Convert it through a mapper of " + givenName + " to " + heldName + ": " + open + ", MAPPER)"

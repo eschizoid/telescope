@@ -311,6 +311,37 @@ class RenamedEachTest {
   @Test
   @DisplayName("a mapper making another element class is refused by name, on both paths in the same words")
   void aMapperOfAnotherElementIsRefusedByName() throws ReflectiveOperationException {
+    final var owed =
+      "W.WRONG: from converts T.lines, List<L>, through a mapper that makes Other\n" +
+      "  Name a mapper that makes the elements of T.lines";
+    assertEquals(
+      List.of(owed, owed),
+      refusals(
+        "rew",
+        "  Mapper<I, Other> OTHER = map(I.class).to(Other.class);\n" +
+          "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items, OTHER);\n"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a list of objects read under another name with no mapper is refused, proposing one named after it")
+  void aRenamedListWithNoMapperProposesOne() throws ReflectiveOperationException {
+    final var owed =
+      "W.WRONG: set(T::lines).from(S::items) gives a List<I>, which the lines property, a List<L>, takes by no" +
+      " conversion a property of its name would\n" +
+      "  Convert each element through a mapper of I to L: set(T::lines).from(S::items, MAPPER)";
+    assertEquals(
+      List.of(owed, owed),
+      refusals("ren", "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items);\n")
+    );
+  }
+
+  /**
+   * The first two lines of the refusal of the field {@code WRONG} declared among {@code fields}, as
+   * the processor reports it and as the runtime path throws it.
+   */
+  private static List<String> refusals(final String name, final String fields) throws ReflectiveOperationException {
     final var files = new String[] {
       "$.I",
       "public record I(String sku) {}",
@@ -326,45 +357,28 @@ class RenamedEachTest {
       "import static io.github.eschizoid.telescope.Telescope.map;\n" +
       "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
       "public interface W {\n" +
-      "  Mapper<I, Other> OTHER = map(I.class).to(Other.class);\n" +
-      "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items, OTHER);\n" +
+      fields +
       "}\n",
     };
-    final var q = CrossPathCorpusTest.PACKAGE + ".rew";
+    final var q = CrossPathCorpusTest.PACKAGE + "." + name;
     final var processed = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
       List.of(),
       CrossPathCorpusTest.sourcesOf(q, files)
     );
-    assertFalse(processed.success(), "the processor refuses a mapper making another element class");
-    final var compiled = processed.errors().getFirst().getMessage(Locale.ROOT);
+    assertFalse(processed.success(), "the processor refuses the mapper");
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
     assertTrue(plain.success(), plain::errorMessages);
     final var classes = CrossPathCorpusTest.loadedApart(plain);
-    final var thrown = refusal(classes, q);
-    final var owed =
-      "W.WRONG: from converts T.lines, List<L>, through a mapper that makes Other\n" +
-      "  Name a mapper that makes the elements of T.lines";
-    assertEquals(
-      owed,
-      compiled
-        .lines()
-        .limit(2)
-        .reduce((a, b) -> a + "\n" + b)
-        .orElse("")
-    );
-    assertEquals(
-      owed,
-      thrown
-        .lines()
-        .limit(2)
-        .reduce((a, b) -> a + "\n" + b)
-        .orElse("")
-    );
+    return List.of(firstTwo(processed.errors().getFirst().getMessage(Locale.ROOT)), firstTwo(thrown(classes, q)));
+  }
+
+  private static String firstTwo(final String message) {
+    return String.join("\n", message.lines().limit(2).toList());
   }
 
   @SuppressWarnings("unchecked")
-  private static String refusal(final Map<String, Class<?>> classes, final String q)
+  private static String thrown(final Map<String, Class<?>> classes, final String q)
     throws ReflectiveOperationException {
     final var mapper = (Mapper<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
     try {
