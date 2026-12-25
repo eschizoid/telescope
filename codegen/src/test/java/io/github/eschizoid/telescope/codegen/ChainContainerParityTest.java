@@ -187,11 +187,74 @@ class ChainContainerParityTest {
     @SuppressWarnings("unchecked")
     final var chain = (Mapper<Object, Object>) classes.get(q + ".M").getField("R").get(null);
     final var thrown = thrownBy(chain, source);
-    assertTrue(thrown instanceof IllegalArgumentException, () -> "not a refusal: " + thrown);
+    assertTrue(thrown instanceof IllegalStateException, () -> "not the application's failure: " + thrown);
     final var message = thrown.getMessage();
     assertTrue(message.startsWith("items: ") && message.contains(q + ".Throwing could not be built"), message);
     assertTrue(thrown.getCause() instanceof IllegalStateException, () -> "its cause: " + thrown.getCause());
     assertEquals("this container refuses to be built", thrown.getCause().getMessage());
+  }
+
+  @Test
+  @DisplayName(
+    "check throws a container constructor's failure in a mapper a lambda or a step calls, never as a refused" + " value"
+  )
+  void checkThrowsAThrowingConstructor() throws ReflectiveOperationException {
+    final var files = join(
+      CLASSES,
+      new String[] {
+        "$.Src",
+        "public record Src(java.util.List<A> items) {}",
+        "$.Tgt",
+        "public record Tgt(Throwing<B> items) {}",
+        "$.Outer",
+        "public record Outer(Src v) {}",
+        "$.OuterDto",
+        "public record OuterDto(Tgt v) {}",
+        "$.Conv",
+        "public final class Conv { public static Tgt tgt(final Src s) { return M.R.map(s); } }",
+      },
+      holder(
+        "M",
+        "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n" +
+          "  Mapper<Outer, OuterDto> LAMBDA = map(Outer.class).to(OuterDto.class)" +
+          ".set(OuterDto::v).from(Outer::v, s -> R.map(s));\n" +
+          "  Mapper<Outer, OuterDto> STEP = map(Outer.class).to(OuterDto.class)" +
+          ".set(OuterDto::v).from(Outer::v, Conv::tgt);\n"
+      )
+    );
+    final var q = PACKAGE + ".ccpc";
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
+    assertTrue(processed.success(), processed::errorMessages);
+    final var classes = loadedApart(processed);
+    final var a = classes.get(q + ".A").getConstructors()[0].newInstance("x");
+    final var src = classes.get(q + ".Src").getConstructors()[0].newInstance(List.of(a));
+    final var outer = classes.get(q + ".Outer").getConstructors()[0].newInstance(src);
+    for (final var field : List.of("LAMBDA", "STEP")) {
+      @SuppressWarnings("unchecked")
+      final var chain = (Mapper<Object, Object>) classes.get(q + ".M").getField(field).get(null);
+      final String answer = checked(chain, outer);
+      assertTrue(
+        answer.contains(q + ".Throwing could not be built") && !answer.contains("a value is needed here"),
+        () -> field + ": " + answer
+      );
+    }
+  }
+
+  /**
+   * What {@code check} of {@code chain} answers for {@code source}: the refusal's problems it
+   * gives, or each message of what it throws and of its causes and suppressed exceptions.
+   */
+  private static String checked(final Mapper<Object, Object> chain, final Object source) {
+    try {
+      return "checked: " + chain.check(source);
+    } catch (final RuntimeException e) {
+      final var messages = new StringBuilder("threw:");
+      for (Throwable t = e; t != null; t = t.getCause()) {
+        messages.append(' ').append(t.getClass().getSimpleName()).append(": ").append(t.getMessage()).append(';');
+        for (final var suppressed : t.getSuppressed()) messages.append(" suppressed ").append(suppressed.getMessage());
+      }
+      return messages.toString();
+    }
   }
 
   /** What {@code chain} throws converting {@code source}, or null where it converts it. */

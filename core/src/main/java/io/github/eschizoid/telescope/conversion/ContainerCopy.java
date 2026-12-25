@@ -6,6 +6,7 @@ import io.github.eschizoid.telescope.internal.pairing.Allocation;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
+import io.github.eschizoid.telescope.internal.pairing.ContainerNotBuilt;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
@@ -1272,19 +1273,20 @@ public final class ContainerCopy {
 
   /**
    * The failure a generated mapper throws where the constructor of a container class it builds as
-   * itself threw {@code thrown}: the refusal naming the class, with {@code thrown} as its cause,
-   * which the conversion of the property holding the container names by the property as it travels
-   * out. The runtime path calls the constructor when it builds the mapper, and refuses the mapper
+   * itself threw {@code thrown}: one naming the class, with {@code thrown} as its cause, which the
+   * conversion of the property holding the container names by the property as it travels out. It is
+   * the application's failure, never a refused value, so {@code check} throws it as it throws any
+   * other. The runtime path calls the constructor when it builds the mapper, and refuses the mapper
    * with what it threw instead.
    *
    * <p>Codegen-support seam: a generated mapper calls it in the handler around the constructor.
    *
    * @param thrown what the constructor threw
    * @param container the container class
-   * @return the refusal, to be thrown
+   * @return the failure, to be thrown
    */
   public static RuntimeException notBuilt(final RuntimeException thrown, final Class<?> container) {
-    return ValueRefused.unbuilt(container.getCanonicalName(), thrown);
+    return new ContainerNotBuilt(container.getCanonicalName(), thrown);
   }
 
   /**
@@ -1315,6 +1317,8 @@ public final class ContainerCopy {
       throw refused.under(property);
     } catch (final ValueRefused refused) {
       throw refused.under(property);
+    } catch (final ContainerNotBuilt failure) {
+      throw failure.under(property);
     } finally {
       made.leave();
     }
@@ -1370,6 +1374,8 @@ public final class ContainerCopy {
       throw refused.under(property);
     } catch (final ValueRefused refused) {
       throw refused.under(property);
+    } catch (final ContainerNotBuilt failure) {
+      throw failure.under(property);
     }
   }
 
