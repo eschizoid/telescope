@@ -283,6 +283,18 @@ class ChainSortedOrderTest {
       (classes, column) -> items(classes, column, leavesOf(classes, column), refusal, true)
     );
     assertEquals(List.of("[LeafDto[v=a], LeafDto[v=b]]", "[LeafDto[v=a], LeafDto[v=b]]"), converted);
+    // A comparator of the source orders the class converted away from, so it cannot order the
+    // converted elements, and dropping it would change their order in silence.
+    final var reordered = bothColumns(
+      PACKAGE + ".csex",
+      leaves("java.util.SortedSet<Leaf>", "java.util.SortedSet<LeafDto>", true),
+      (classes, column) -> {
+        final var leaves = new TreeSet<Object>(Comparator.comparing(Object::toString).reversed());
+        leaves.addAll((TreeSet<?>) leavesOf(classes, column));
+        return items(classes, column, leaves, "cannot be reused with changed element types", false);
+      }
+    );
+    assertEquals(List.of(REFUSED, REFUSED), reordered);
   }
 
   /** The refusal of a key a sorted map cannot order, which names the map, the key and the cast. */

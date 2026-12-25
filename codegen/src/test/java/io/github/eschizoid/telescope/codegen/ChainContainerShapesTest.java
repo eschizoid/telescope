@@ -29,7 +29,12 @@ import org.junit.jupiter.api.Test;
  */
 class ChainContainerShapesTest {
 
-  private static final String REFUSED = "refused";
+  private static final String REFUSED = "refused: ";
+
+  /** A refusal both paths owe, in telescope's words, holding {@code words}. */
+  private static String refused(final String words) {
+    return REFUSED + words;
+  }
 
   private static final String[] CHAIN = holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n");
 
@@ -50,7 +55,26 @@ class ChainContainerShapesTest {
    * One shape: the declarations besides the two records and the chain, the property types, the
    * source's container, and the target and its container's class owed, or {@link #REFUSED}.
    */
-  private record Case(String name, String[] declarations, String srcField, String tgtField, Input input, String owed) {}
+  private record Case(
+    String name,
+    String[] declarations,
+    String srcField,
+    String tgtField,
+    Input input,
+    String owed,
+    String runtimeOwed
+  ) {
+    Case(
+      final String name,
+      final String[] declarations,
+      final String srcField,
+      final String tgtField,
+      final Input input,
+      final String owed
+    ) {
+      this(name, declarations, srcField, tgtField, input, owed, owed);
+    }
+  }
 
   private static Case of(final String name, final String src, final String tgt, final Input input, final String owed) {
     return new Case(name, LEAVES, src, tgt, input, owed);
@@ -164,14 +188,14 @@ class ChainContainerShapesTest {
       "java.util.List<java.util.Map<String, Leaf>>",
       "java.util.List<java.util.Map<Integer, LeafDto>>",
       (classes, column) -> list(map("k", leaf(classes, column, "a"))),
-      REFUSED
+      refused("has incompatible Map key types")
     ),
     of(
       "inner elements that cannot pair",
       "java.util.List<java.util.List<String>>",
       "java.util.List<java.util.List<LeafDto>>",
       (classes, column) -> list(list("a")),
-      REFUSED
+      refused("no rule turns one into the other")
     ),
     of(
       "a lower-bounded element into a list class",
@@ -188,6 +212,11 @@ class ChainContainerShapesTest {
       (classes, column) -> list("a", "b"),
       "Tgt[items=[a, b]] in $.C"
     ),
+    // Elements pass across unconverted only where both sides declare the same type, and a
+    // wildcard
+    // is the same type only as the same wildcard: ? is ? extends Object, while ? super String
+    // is
+    // neither ? nor ? super Integer, and no conversion takes a wildcard to another.
     of(
       "an unbounded element into one bounded by Object",
       "java.util.List<?>",
@@ -200,14 +229,14 @@ class ChainContainerShapesTest {
       "java.util.List<? super String>",
       "java.util.ArrayList<? super Integer>",
       (classes, column) -> list("a", "b"),
-      REFUSED
+      refused("no rule turns one into the other")
     ),
     of(
       "a lower bound into an unbounded element",
       "java.util.List<? super String>",
       "java.util.ArrayList<?>",
       (classes, column) -> list("a", "b"),
-      REFUSED
+      refused("no rule turns one into the other")
     ),
     new Case(
       "a sorted set class of an upper-bounded element into a sorted set",
@@ -269,7 +298,7 @@ class ChainContainerShapesTest {
       "java.util.List<Leaf>",
       "CopyList<LeafDto>",
       (classes, column) -> list(leaf(classes, column, "a")),
-      REFUSED
+      refused("has no no-argument constructor a rebuild can call")
     ),
     new Case(
       "a list class whose one constructor takes an ArrayList",
@@ -281,7 +310,7 @@ class ChainContainerShapesTest {
       "java.util.List<String>",
       "Narrow<String>",
       (classes, column) -> list("a"),
-      REFUSED
+      refused("has no no-argument constructor a rebuild can call")
     ),
     new Case(
       "a list class whose one constructor takes a size",
@@ -296,7 +325,7 @@ class ChainContainerShapesTest {
       "java.util.List<Leaf>",
       "Sized<LeafDto>",
       (classes, column) -> list(leaf(classes, column, "a")),
-      REFUSED
+      refused("has no no-argument constructor a rebuild can call")
     ),
     new Case(
       "an abstract list class reached through its builder, its elements converted",
@@ -398,7 +427,23 @@ class ChainContainerShapesTest {
       "java.util.List<String>",
       "Sealed<String>",
       (classes, column) -> list("a"),
-      REFUSED
+      refused("has no no-argument constructor a rebuild can call")
+    ),
+    new Case(
+      // Generated code calls a constructor from its own package, which this one is closed
+      // to; the
+      // runtime path binds it through a private lookup, which asks nothing of the caller's
+      // package.
+      "a list class of another package whose no-argument constructor is package-private, refused by generated code",
+      new String[] {
+        "$.elsewhere.Hidden",
+        "@SuppressWarnings(\"serial\") public class Hidden<T> extends java.util.ArrayList<T> { Hidden() {} }",
+      },
+      "java.util.List<String>",
+      "$.elsewhere.Hidden<String>",
+      (classes, column) -> list("a"),
+      refused("has no no-argument constructor a rebuild can call"),
+      "Tgt[items=[a]] in $.elsewhere.Hidden"
     )
   );
 
@@ -427,15 +472,29 @@ class ChainContainerShapesTest {
           final var items = out.getClass().getMethod("items").invoke(out);
           return (out + " in " + items.getClass().getName()).replace(column + ".", "$.");
         } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
-          return REFUSED;
+          var cause = (Throwable) e;
+          while (cause.getCause() != null && !(cause instanceof IllegalStateException)) cause = cause.getCause();
+          // A refusal is telescope's, by its words; anything else thrown is no refusal.
+          return cause instanceof IllegalStateException || cause instanceof IllegalArgumentException
+            ? REFUSED + String.valueOf(cause.getMessage()).replace(column + ".", "$.")
+            : cause.getClass().getSimpleName() + ": " + cause.getMessage();
         }
       });
-      final var refused = answers.stream().allMatch(answer -> answer.startsWith(REFUSED));
-      if (c.owed().equals(REFUSED) ? !refused : !answers.equals(List.of(c.owed(), c.owed()))) {
+      if (!owes(c.owed(), answers.get(0)) || !owes(c.runtimeOwed(), answers.get(1))) {
         failures.add(c.name() + ": " + answers);
       }
     }
     assertTrue(failures.isEmpty(), () -> failures.size() + " case(s) failed:\n  " + String.join("\n  ", failures));
+  }
+
+  /**
+   * Whether {@code answer} is {@code owed}: a refusal in telescope's words holding its words, or
+   * the value.
+   */
+  private static boolean owes(final String owed, final String answer) {
+    return owed.startsWith(REFUSED)
+      ? answer.startsWith(REFUSED) && answer.contains(owed.substring(REFUSED.length()))
+      : owed.equals(answer);
   }
 
   /**
