@@ -707,8 +707,9 @@ generated providers `ServiceLoader` lists, every field but a private one, which 
 the field as its class writes it (`OrderMappers.EDITS`) where no other field of the application gives that name, and by
 its class's binary name (`shop.OrderMappers.EDITS`) where one does, so two classes of one simple name never fail
 startup. A field whose rows call a service, its own or through a mapper it converts through, holds the field's mapper
-bound to the container's one bean of each service and is built at startup; any other field's bean is the field's own
-value, built only when something uses it, whatever its type. Spring registers the definitions in
+bound to the container's one bean of each service; any other field's bean is the field's own value. Spring registers
+every field's definition lazy, so a bean is built with the first bean that injects it, at startup for a singleton, and a
+library's field nothing injects is never built and looks up no service. Spring registers the definitions in
 `TelescopeBridgeFields`, a static `BeanDefinitionRegistryPostProcessor` reading the bean class loader: each calls the
 static factory `field(String, ConfigurableListableBeanFactory)` or, with services,
 `bound(String, String, ConfigurableListableBeanFactory)`, handed the field's binary name as a string and never a class

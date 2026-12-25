@@ -206,8 +206,10 @@ A row can call a bean of the application, `compute(OrderLine::getUnitPrice, serv
 field stays a `static final` declaration. The bean of a field whose rows call a service, its own or through a mapper it
 converts through, holds the field's mapper bound to the context's bean of each service.
 
-- Each such bean is built with the other singletons at startup. No bean of a service type, or two with none `@Primary`,
-  fails startup naming the field, the row and the service.
+- Each such bean is built at startup with the first bean that injects it, a controller or a service of yours. No bean of
+  a service type, or two with none `@Primary`, then fails startup naming the field, the row and the service. A field
+  nothing injects, as most of a library's mappers, is never built and asks for no service; one reached only through a
+  `@Lazy` injection point or an `ObjectProvider` is built, and refused, at its first use.
 - The field's bean holds the service bean the context hands it at startup, once. A `@RequestScope` or `@SessionScope`
   bean is handed as its scoped proxy, so each call reaches the instance of the current request or session. A `prototype`
   bean is created once, for the field's bean, and every call goes through that one instance; a service that has to be

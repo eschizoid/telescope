@@ -1,7 +1,9 @@
 package io.github.eschizoid.telescope.spring.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.codegen.BridgeProcessor;
@@ -21,7 +23,8 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 /**
  * A {@code map(...).to(...)} mapper asking a bean the application does not declare, or declares
  * twice with none primary, fails startup naming the mapper, the word and the bean, in a mapper's
- * words. The model is compiled with the processor into a loader of its own.
+ * words, where a bean built at startup injects it; where nothing injects it, it is never built and
+ * fails nothing. The model is compiled with the processor into a loader of its own.
  */
 class ChainFieldBeansTest {
 
@@ -43,6 +46,22 @@ class ChainFieldBeansTest {
 
       public interface ShopMappers {
         Mapper<Line, Priced> PRICED = map(Line.class).to(Priced.class).set(Priced::price).using(Catalog::price);
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "cf.Pricing",
+      """
+      package cf;
+
+      import io.github.eschizoid.telescope.conversion.Mapper;
+
+      public class Pricing {
+        final Mapper<Line, Priced> priced;
+
+        public Pricing(final Mapper<Line, Priced> priced) {
+          this.priced = priced;
+        }
       }
       """
     )
@@ -96,29 +115,42 @@ class ChainFieldBeansTest {
   @Test
   @DisplayName("a bean the mapper asks for and the application lacks fails startup in a mapper's words")
   void missingBeanFailsStartup() throws ClassNotFoundException {
-    runner().run(context -> {
-      final var failure = context.getStartupFailure();
-      assertNotNull(failure);
-      assertEquals(
-        "The mapper ShopMappers.PRICED needs a bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
-          " the application declares none. Declare a bean of cf.Catalog.",
-        rootMessage(failure)
-      );
-    });
+    runner()
+      .withUserConfiguration(loader.loadClass("cf.Pricing"))
+      .run(context -> {
+        final var failure = context.getStartupFailure();
+        assertNotNull(failure);
+        assertEquals(
+          "The mapper ShopMappers.PRICED needs a bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
+            " the application declares none. Declare a bean of cf.Catalog.",
+          rootMessage(failure)
+        );
+      });
   }
 
   @Test
   @DisplayName("two beans the mapper could take, with none primary, fail startup naming both")
   void ambiguousBeansFailStartup() throws ClassNotFoundException {
-    runner("catalog", "spare").run(context -> {
-      final var failure = context.getStartupFailure();
-      assertNotNull(failure);
-      assertEquals(
-        "The mapper ShopMappers.PRICED needs one bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
-          " the application declares 2, catalog and spare, with none primary. Mark one primary, or keep one bean" +
-          " of cf.Catalog.",
-        rootMessage(failure)
-      );
+    runner("catalog", "spare")
+      .withUserConfiguration(loader.loadClass("cf.Pricing"))
+      .run(context -> {
+        final var failure = context.getStartupFailure();
+        assertNotNull(failure);
+        assertEquals(
+          "The mapper ShopMappers.PRICED needs one bean of Catalog, for set(Priced::price).using(Catalog::price), and" +
+            " the application declares 2, catalog and spare, with none primary. Mark one primary, or keep one bean" +
+            " of cf.Catalog.",
+          rootMessage(failure)
+        );
+      });
+  }
+
+  @Test
+  @DisplayName("a mapper nothing injects is never built, and fails nothing though the bean it asks for is missing")
+  void mapperNothingInjectsFailsNothing() throws ClassNotFoundException {
+    runner().run(context -> {
+      assertNull(context.getStartupFailure());
+      assertFalse(context.getBeanFactory().containsSingleton("ShopMappers.PRICED"));
     });
   }
 }

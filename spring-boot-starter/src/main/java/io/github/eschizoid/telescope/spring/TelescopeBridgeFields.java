@@ -26,19 +26,23 @@ import org.springframework.core.ResolvableType;
  * {@code EditMapper<OrderChanges, Order>}, {@code Mapper<Order, OrderDto>} or {@code
  * TwoWayMapper<Order, OrderDto>}. Where the field's rows call a service, their own or through a
  * mapper they convert through, the bean holds the field's mapper bound to the one bean of each
- * service, and is built with the other singletons at startup; any other field's bean is the field's
- * own value, built only when something injects it. The fields are the ones the {@code @Bridge}
- * processor recorded in its generated providers, which {@code ServiceLoader} finds; the field's
- * value is read from its provider, so nothing is scanned or read reflectively. A private field has
- * no bean, since no provider can read it.
+ * service; any other field's bean is the field's own value. Every such bean is lazy: it is built
+ * when a bean that injects it is, which for a singleton the context builds at startup is startup,
+ * and never where nothing injects it, so a library's mapper the application does not use costs
+ * nothing and asks for no service. The fields are the ones the {@code @Bridge} processor recorded
+ * in its generated providers, which {@code ServiceLoader} finds; the field's value is read from its
+ * provider, so nothing is scanned or read reflectively. A private field has no bean, since no
+ * provider can read it.
  *
  * <p>Each bean is named after the field as its class writes it, {@code OrderMappers.EDITS}, where
  * no other field of the application gives that name, and by its class's binary name, {@code
  * shop.OrderMappers.EDITS}, where one does; the binary name is always an alias. Either name is what
  * a {@code @Qualifier} takes. It is an ordinary bean of its type: another bean of that type, a
  * second field's or the application's own, makes an unqualified injection point ambiguous. A
- * service with no bean, or with two beans and none primary, fails startup naming the field, the row
- * and the service.
+ * service with no bean, or with two beans and none primary, fails the building of the field's bean
+ * naming the field, the row and the service, so it fails startup where a bean built at startup
+ * injects the field, and the first use where only a lazy injection point or an {@code
+ * ObjectProvider} reaches it.
  *
  * <p>Each definition calls a static factory method of this class with the field's binary name as a
  * string, never a class literal, so Spring AOT writes code for it whatever the access of the class
@@ -84,9 +88,9 @@ public final class TelescopeBridgeFields
       final var arguments = definition.getConstructorArgumentValues();
       arguments.addIndexedArgumentValue(0, BridgeRegistry.fullBeanName(provider));
       definition.setAutowireMode(AutowireCapableBeanFactory.AUTOWIRE_CONSTRUCTOR);
+      definition.setLazyInit(true);
       if (provider.services().isEmpty()) {
         definition.setFactoryMethodName("field");
-        definition.setLazyInit(true);
       } else {
         definition.setFactoryMethodName("bound");
         arguments.addIndexedArgumentValue(1, name);

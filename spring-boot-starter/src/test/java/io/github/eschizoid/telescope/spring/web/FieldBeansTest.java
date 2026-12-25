@@ -52,14 +52,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Pins the beans the starter registers for {@code @Bridge} fields: one per field, of the field's
- * own type and named after it. A field whose rows call a service is bound to the context's bean of
- * each service, and a service with no bean, or two with none primary, fails startup naming the
- * field, the row and the service; any other field's bean is the field's own value, built only when
- * something injects it, a {@code Mapper} field's too; a private field has none; two fields of one
- * pair are two beans, each injected by its name; a bean of the same type the application declares
- * stands beside the field's; and a controller that injects the field's bean converts through it
- * bound. The model is compiled with the processor into a loader of its own, so no other test's
- * context sees its fields.
+ * own type and named after it, built only when something injects it. A field whose rows call a
+ * service is bound to the context's bean of each service, and a service with no bean, or two with
+ * none primary, fails startup naming the field, the row and the service where a bean built at
+ * startup injects the field, and nothing where nothing does; any other field's bean is the field's
+ * own value, a {@code Mapper} field's too; a private field has none; two fields of one pair are two
+ * beans, each injected by its name; a bean of the same type the application declares stands beside
+ * the field's; and a controller that injects the field's bean converts through it bound. The model
+ * is compiled with the processor into a loader of its own, so no other test's context sees its
+ * fields.
  */
 class FieldBeansTest {
 
@@ -535,7 +536,6 @@ class FieldBeansTest {
       final var factory = context.getBeanFactory();
       assertTrue(factory.getBeanDefinition("Notes.NOTE").isLazyInit());
       assertFalse(factory.containsSingleton("Notes.NOTE"));
-      assertFalse(factory.getBeanDefinition("Shop.LINE").isLazyInit());
       final var type = ResolvableType.forClassWithGenerics(Mapper.class, type("Note"), type("NoteDto"));
       assertSame(field("Notes", "NOTE"), context.getBeanProvider(type).getObject());
       assertTrue(factory.containsSingleton("Notes.NOTE"));
@@ -697,35 +697,57 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("a service with no bean fails startup naming the field, the row and the service")
-  void missingServiceFailsStartup() {
+  @DisplayName(
+    "a field calling a service is built only when injected, so one nothing injects fails nothing though its service" +
+      " has no bean"
+  )
+  void fieldNothingInjectsNeedsNoService() {
     runner("labels:Labels").run(context -> {
-      final var failure = context.getStartupFailure();
-      assertNotNull(failure);
-      assertTrue(
-        causes(failure).contains(
-          "The bean of the @Bridge field Shop.LINE needs a bean of fx.Catalog for compute(Line::getPrice," +
-            " service(Catalog::price)), and the application declares none. Declare one."
-        ),
-        () -> causes(failure)
-      );
+      assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
+      final var factory = context.getBeanFactory();
+      assertTrue(factory.getBeanDefinition("Shop.LINE").isLazyInit());
+      assertFalse(factory.containsSingleton("Shop.LINE"));
+      assertTrue(factory.containsSingleton("labels"));
     });
+  }
+
+  @Test
+  @DisplayName(
+    "a service with no bean fails startup naming the field, the row and the service, where a controller injects the" +
+      " field"
+  )
+  void missingServiceFailsStartup() {
+    runner("labels:Labels")
+      .withUserConfiguration(type("LineApi"))
+      .run(context -> {
+        final var failure = context.getStartupFailure();
+        assertNotNull(failure);
+        assertTrue(
+          causes(failure).contains(
+            "The bean of the @Bridge field Shop.LINE needs a bean of fx.Catalog for compute(Line::getPrice," +
+              " service(Catalog::price)), and the application declares none. Declare one."
+          ),
+          () -> causes(failure)
+        );
+      });
   }
 
   @Test
   @DisplayName("two beans of a service with none primary fail startup naming both")
   void ambiguousServiceFailsStartup() {
-    runner("catalog:Catalog", "spare:Catalog", "labels:Labels").run(context -> {
-      final var failure = context.getStartupFailure();
-      assertNotNull(failure);
-      assertTrue(
-        causes(failure).contains(
-          "The bean of the @Bridge field Shop.LINE needs one bean of fx.Catalog for compute(Line::getPrice," +
-            " service(Catalog::price)), and the application declares 2, catalog and spare, with none primary."
-        ),
-        () -> causes(failure)
-      );
-    });
+    runner("catalog:Catalog", "spare:Catalog", "labels:Labels")
+      .withUserConfiguration(type("LineApi"))
+      .run(context -> {
+        final var failure = context.getStartupFailure();
+        assertNotNull(failure);
+        assertTrue(
+          causes(failure).contains(
+            "The bean of the @Bridge field Shop.LINE needs one bean of fx.Catalog for compute(Line::getPrice," +
+              " service(Catalog::price)), and the application declares 2, catalog and spare, with none primary."
+          ),
+          () -> causes(failure)
+        );
+      });
   }
 
   @Test
