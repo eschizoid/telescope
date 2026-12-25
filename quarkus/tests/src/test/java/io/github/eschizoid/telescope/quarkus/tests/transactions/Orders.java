@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.quarkus.tests.transactions;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Uni;
@@ -32,6 +33,9 @@ public class Orders {
 
   @Inject
   EditMapper<OrderChanges, Order> edits;
+
+  @Inject
+  Updater<DeliveryChange, Order> changes;
 
   @Inject
   Mapper<Order, OrderDto> dto;
@@ -69,6 +73,14 @@ public class Orders {
   @Transactional
   public OrderDto changeUnflushed(@PathParam("number") final String number, final OrderChanges changes) {
     return dto.map(edits.patchInto(find(number), changes));
+  }
+
+  /** Writes the change through the updater and maps it before the transaction's own flush. */
+  @PATCH
+  @Path("{number}/updated-unflushed")
+  @Transactional
+  public OrderDto updateUnflushed(@PathParam("number") final String number, final DeliveryChange sent) {
+    return dto.map(changes.update(find(number), sent));
   }
 
   /**

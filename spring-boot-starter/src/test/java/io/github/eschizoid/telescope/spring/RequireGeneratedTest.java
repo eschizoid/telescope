@@ -213,6 +213,67 @@ class RequireGeneratedTest {
     )
   );
 
+  // An updater of one pair, two updaters of another declared in two classes, and a bean asking for
+  // a forward mapper of each pair.
+  private static final List<JavaFileObject> CHAINS = List.of(
+    ProcessorHarness.source(
+      "nu.Shelf",
+      """
+      package nu;
+      public class Shelf {
+        private String name;
+        public String getName() { return name; }
+        public void setName(final String v) { name = v; }
+      }
+      """
+    ),
+    ProcessorHarness.source("nu.Rename", "package nu; public record Rename(String name) {}"),
+    ProcessorHarness.source("nu.Restock", "package nu; public record Restock(String name) {}"),
+    ProcessorHarness.source(
+      "nu.Shelves",
+      """
+      package nu;
+      import static io.github.eschizoid.telescope.Telescope.apply;
+      import io.github.eschizoid.telescope.conversion.Updater;
+      public interface Shelves {
+        Updater<Rename, Shelf> RENAME = apply(Rename.class).to(Shelf.class);
+        Updater<Restock, Shelf> RESTOCK = apply(Restock.class).to(Shelf.class);
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "nu.MoreShelves",
+      """
+      package nu;
+      import static io.github.eschizoid.telescope.Telescope.apply;
+      import io.github.eschizoid.telescope.conversion.Updater;
+      public interface MoreShelves {
+        Updater<Restock, Shelf> RESTOCK = apply(Restock.class).to(Shelf.class);
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "nu.WantsRename",
+      """
+      package nu;
+      import io.github.eschizoid.telescope.conversion.Mapper;
+      public class WantsRename {
+        public WantsRename(final Mapper<Rename, Shelf> shelves) {}
+      }
+      """
+    ),
+    ProcessorHarness.source(
+      "nu.WantsRestock",
+      """
+      package nu;
+      import io.github.eschizoid.telescope.conversion.Mapper;
+      public class WantsRestock {
+        public WantsRestock(final Mapper<Restock, Shelf> shelves) {}
+      }
+      """
+    )
+  );
+
   private static final String COINS_PROVIDER = """
     package nm;
     import io.github.eschizoid.telescope.conversion.BridgeProvider;
@@ -272,11 +333,13 @@ class RequireGeneratedTest {
   private static Path threeFields;
   private static Path processed;
   private static Path unregistered;
+  private static Path chains;
 
   @BeforeAll
   static void compile() throws IOException {
     unprocessed = compiled(UNPROCESSED, List.of());
     processed = compiled(PROCESSED, List.of(new BridgeProcessor()));
+    chains = compiled(CHAINS, List.of(new BridgeProcessor()));
     unregistered = compiled(PROCESSED, List.of(new BridgeProcessor()));
     Files.delete(unregistered.resolve("META-INF/services/" + BridgeProvider.class.getName()));
     twoFields = compiled(TWO_FIELDS, List.of());
@@ -462,6 +525,51 @@ class RequireGeneratedTest {
           );
           assertEquals(
             "Inject EditMapper<Coin, CoinDto>, or declare nr.Coins.COIN as a Mapper<Coin, CoinDto>.",
+            analysis.getAction()
+          );
+        });
+    }
+  }
+
+  @Test
+  @DisplayName("a forward mapper asked of a pair an updater changes names the updater and its type")
+  void anUpdaterOfThePairIsNamed() throws Exception {
+    try (final var loader = loader(chains)) {
+      final var factory = new AtomicReference<BeanFactory>();
+      runner(loader, "nu.WantsRename")
+        .withInitializer(context -> factory.set(context.getBeanFactory()))
+        .run(context -> {
+          final var analysis = analysis(context.getStartupFailure(), factory.get());
+          assertEquals(
+            "Parameter 0 of constructor in nu.WantsRename required a bean of type" +
+              " 'io.github.eschizoid.telescope.conversion.Mapper<nu.Rename, nu.Shelf>' that could not be" +
+              " found.\n\nThe mapper nu.Shelves.RENAME converts Rename → Shelf, and its bean is of type" +
+              " Updater<Rename, Shelf>.",
+            analysis.getDescription()
+          );
+          assertEquals("Inject Updater<Rename, Shelf>.", analysis.getAction());
+        });
+    }
+  }
+
+  @Test
+  @DisplayName("a forward mapper asked of a pair two updaters change names both, picked by bean name")
+  void severalUpdatersOfThePairAreNamedTogether() throws Exception {
+    try (final var loader = loader(chains)) {
+      final var factory = new AtomicReference<BeanFactory>();
+      runner(loader, "nu.WantsRestock")
+        .withInitializer(context -> factory.set(context.getBeanFactory()))
+        .run(context -> {
+          final var analysis = analysis(context.getStartupFailure(), factory.get());
+          assertEquals(
+            "Parameter 0 of constructor in nu.WantsRestock required a bean of type" +
+              " 'io.github.eschizoid.telescope.conversion.Mapper<nu.Restock, nu.Shelf>' that could not be" +
+              " found.\n\nThe mappers MoreShelves.RESTOCK (Updater<Restock, Shelf>) and Shelves.RESTOCK" +
+              " (Updater<Restock, Shelf>) convert Restock → Shelf, and none is a Mapper<Restock, Shelf>.",
+            analysis.getDescription()
+          );
+          assertEquals(
+            "Inject the type of one of them with @Qualifier and its bean name, as @Qualifier(\"MoreShelves.RESTOCK\").",
             analysis.getAction()
           );
         });

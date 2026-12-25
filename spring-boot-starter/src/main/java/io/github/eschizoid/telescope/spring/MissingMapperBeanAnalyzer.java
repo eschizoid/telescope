@@ -101,20 +101,28 @@ public final class MissingMapperBeanAnalyzer
       final var each = new ArrayList<String>();
       final var held = new HashSet<Class<?>>();
       var shared = false;
+      var chains = true;
       for (final var field : fields.entrySet()) {
         each.add(field.getValue() + " (" + mapperName(field.getKey().fieldType(), source, target) + ")");
         shared |= !held.add(field.getKey().fieldType());
+        chains &= field.getKey().chain();
       }
+      // A field of a chain is declared as its chain's own type, so only the injection can change.
+      final var pick = shared
+        ? "Inject the type of one of them with @Qualifier and its bean name, as @Qualifier(\"" +
+          fields.values().iterator().next() +
+          "\")"
+        : "Inject the type of one of them";
       return new FailureAnalysis(
-        missing + "The @Bridge fields " + listed(each) + " convert " + pair + ", and none is a " + asked + ".",
-        (shared
-            ? "Inject the type of one of them with @Qualifier and its bean name, as @Qualifier(\"" +
-              fields.values().iterator().next() +
-              "\"), or"
-            : "Inject the type of one of them, or") +
-          " declare one of them as a " +
+        missing +
+          (chains ? "The mappers " : "The @Bridge fields ") +
+          listed(each) +
+          " convert " +
+          pair +
+          ", and none is a " +
           asked +
           ".",
+        pick + (chains ? "." : ", or declare one of them as a " + asked + "."),
         cause
       );
     }
