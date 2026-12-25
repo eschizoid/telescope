@@ -301,12 +301,44 @@ class ChainUnnameableContainerTest {
       return log + " " + out;
     });
     final var owed = "c;v; Dst[items=[a], c=CDto[n=b]]";
-    // A find: the generated mapper names the step's result type, which its package cannot name, so
-    // javac refuses the generated file. Once it compiles, this owes the order on both paths.
-    assertTrue(
-      !answers.get(0).equals(owed) && answers.get(0).contains("inaccessible") && answers.get(1).equals(owed),
-      () -> "the generated mapper compiles now; owe " + owed + " on both paths: " + answers
-    );
+    assertTrue(answers.equals(List.of(owed, owed)), answers::toString);
+  }
+
+  /**
+   * A target filled by two steps, the first of which gives a container nested in a class that is
+   * not public, which the second reads.
+   */
+  private static final String[] THROUGH = {
+    "$.q.Hid",
+    "class Hid { public static class Bag<E> extends java.util.ArrayList<E> {" +
+    " private static final long serialVersionUID = 1L; } }",
+    "$.q.ToBag",
+    "@SuppressWarnings(\"exports\") public final class ToBag { public static Hid.Bag<String> bag(final" +
+    " java.util.List<String> in) { final var out = new Hid.Bag<String>(); out.addAll(in); return out; }" +
+    " public static int size(final Hid.Bag<String> bag) { return bag.size(); } }",
+    "$.p.Src",
+    "public record Src(java.util.List<String> items) {}",
+    "$.p.Dst",
+    "public record Dst(int n) {}",
+    "$.p.M",
+    "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+    "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
+    "public interface M {\n" +
+    "  Mapper<Src, Dst> R = map(Src.class).to(Dst.class).set(Dst::n).from(Src::items, $.q.ToBag::bag," +
+    " $.q.ToBag::size);\n" +
+    "}",
+  };
+
+  @Test
+  @DisplayName("a step's value the generated mapper's package cannot name is handed to the next step")
+  void anUnnameableStepValueReachesTheNextStep() throws ReflectiveOperationException {
+    final var answers = ChainColumnEdgesTest.bothColumns(PACKAGE + ".cucs", THROUGH, (classes, column) -> {
+      final var source = classes.get(column + ".p.Src").getConstructors()[0].newInstance(List.of("a", "b"));
+      @SuppressWarnings("unchecked")
+      final var chain = (Mapper<Object, Object>) classes.get(column + ".p.M").getField("R").get(null);
+      return String.valueOf(chain.map(source));
+    });
+    assertTrue(answers.equals(List.of("Dst[n=2]", "Dst[n=2]")), answers::toString);
   }
 
   /**

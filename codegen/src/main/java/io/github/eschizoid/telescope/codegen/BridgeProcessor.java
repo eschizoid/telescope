@@ -14733,7 +14733,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * argument ahead of every inline one that calls or creates something: once an argument that does
    * has to stay inline, every argument after it stays inline too. A local is declared with the
    * argument's type, or with its erasure where the type names a type variable the static method
-   * does not declare; an argument stays inline when the bridge's package cannot name that.
+   * does not declare; an argument stays inline when the bridge's package cannot name that. Where a
+   * chain's words come last, a local whose type the package cannot name has its type inferred.
    */
   private String construct(final TypeElement to, final List<CtorSlot> slots, final String hoistInto) {
     final var toFq = to.getQualifiedName().toString();
@@ -14747,11 +14748,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       for (final var slot : ordered) {
         if (!CALL_OR_NEW.matcher(slot.expr()).find()) continue;
         final var local = mirrorProps().mentionsTypeVariable(slot.type()) ? types.erasure(slot.type()) : slot.type();
-        if (!writableFrom(local, hoistInto)) {
-          localTypes.clear();
-          break;
-        }
-        localTypes.put(slot.name(), local);
+        localTypes.put(slot.name(), writableFrom(local, hoistInto) ? local : null);
       }
     }
     if (hoistInto != null && localTypes.isEmpty()) {
@@ -14780,7 +14777,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var exprs = new HashMap<String, String>();
     for (final var slot : slots) exprs.put(slot.name(), slot.expr());
     for (final var local : localTypes.entrySet()) {
-      sb.append("final ").append(local.getValue()).append(" __cv_").append(local.getKey()).append(" = ");
+      final var declared = local.getValue() == null ? "var" : local.getValue().toString();
+      sb.append("final ").append(declared).append(" __cv_").append(local.getKey()).append(" = ");
       sb.append(exprs.get(local.getKey())).append("; ");
     }
     return sb.append("return ").append(call).append("; }").toString();

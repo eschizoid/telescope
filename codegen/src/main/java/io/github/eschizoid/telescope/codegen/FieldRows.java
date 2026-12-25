@@ -3246,7 +3246,10 @@ final class FieldRows {
      * A {@code from} whose steps are not all properties, filling the target property {@code tgtArg}
      * names: a static method of the generated mapper calling each step on what the one before gave,
      * directly, and giving null where a step gave null, then passing the value through {@code
-     * helper}, the word's orElse, where it has one.
+     * helper}, the word's orElse, where it has one. Where the generated mapper's package cannot
+     * name the property's type, no method can return it, so the same calls are written in place as
+     * a block giving the value, and a step's value that package cannot name is held in a local
+     * whose type is inferred, as Java written there by hand would hold it.
      */
     private Refused stepsCalled(
       final MethodInvocationTree word,
@@ -3273,6 +3276,8 @@ final class FieldRows {
         emptyAnswered && t.type().getKind().isPrimitive()
           ? env.getTypeUtils().boxedClass((PrimitiveType) t.type()).asType()
           : t.type();
+      final var inPlace = !accessible(returned);
+      final var give = inPlace ? "yield " : "return ";
       var value = SOURCE;
       for (var i = 0; i < args.size(); i++) {
         final var step = chainStep(args.get(i), value, written);
@@ -3282,23 +3287,26 @@ final class FieldRows {
           if (emptyAnswered) {
             body
               .append("    final ")
-              .append(typeText(lastGives))
+              .append(localType(lastGives))
               .append(" __last = ")
               .append(call)
-              .append(";\n    if (__last == null || __last.isEmpty()) return null;\n");
+              .append(";\n    if (__last == null || __last.isEmpty()) ")
+              .append(give)
+              .append("null;\n");
             body
-              .append("    return ")
+              .append("    ")
+              .append(give)
               .append(conversion == null ? "__last" : conversion.formatted("__last"))
               .append(";\n");
             break;
           }
-          body.append("    return ").append(conversion == null ? call : conversion.formatted(call)).append(";\n");
+          body.append("    ").append(give).append(conversion == null ? call : conversion.formatted(call)).append(";\n");
           break;
         }
         final var local = "__s" + (i + 1);
         body
           .append("    final ")
-          .append(typeText(stepGives(args.get(i))))
+          .append(localType(stepGives(args.get(i))))
           .append(' ')
           .append(local)
           .append(" = ")
@@ -3306,10 +3314,12 @@ final class FieldRows {
           .append(";\n")
           .append("    if (")
           .append(local)
-          .append(" == null) return null;\n");
+          .append(" == null) ")
+          .append(give)
+          .append("null;\n");
         value = local;
       }
-      chainMethods.add(
+      if (!inPlace) chainMethods.add(
         (conversion == null ? "" : "  @SuppressWarnings(\"unchecked\")\n") +
           "  private static " +
           typeText(returned) +
@@ -3323,7 +3333,7 @@ final class FieldRows {
           body +
           "  }\n"
       );
-      final var called = method + "(" + SOURCE + ")";
+      final var called = inPlace ? "switch (0) { default -> {\n" + body + "    } }" : method + "(" + SOURCE + ")";
       final var filled = defaultedOr(called, helper);
       final var into = writtenPrimitive(t);
       final var valueText = into != null ? intoPrimitive(filled, t, readField(args.getFirst(), t), into) : filled;
@@ -3655,6 +3665,22 @@ final class FieldRows {
         }
         default -> type.getKind().isPrimitive();
       };
+    }
+
+    /**
+     * Whether code in the generated mapper's package can name the class {@code type} erases to:
+     * {@link #reachable} asked of the erasure, so a type variable is asked of its bound.
+     */
+    private boolean accessible(final TypeMirror type) {
+      return type.getKind().isPrimitive() || reachable(env.getTypeUtils().erasure(type));
+    }
+
+    /**
+     * The type a local of the generated mapper holding a value of {@code type} is declared with:
+     * {@link #typeText}, or {@code var} where the generated mapper's package cannot name the class.
+     */
+    private String localType(final TypeMirror type) {
+      return accessible(type) ? typeText(type) : "var";
     }
 
     /** {@code called}, passed through {@code helper} where it is not null. */
