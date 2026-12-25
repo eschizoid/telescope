@@ -217,18 +217,15 @@ class ApplyReferencesTest {
       final var stock = new Stock();
       stock.left.set(9);
       final var first = new ItemLine(null, products[1], 1);
+      final var second = new ItemLine(null, -5L, 2);
       final var refused = store.inSession(session -> {
         final var held = session.find(Basket.class, basket);
         return assertThrows(RefusedValueException.class, () ->
-          path.getValue().with(session, stock).update(held, new BasketLines(List.of(first, new ItemLine(null, -5L, 2))))
+          path.getValue().with(session, stock).update(held, new BasketLines(List.of(first, second)))
         );
       });
-      assertEquals("items[1].product: no Product with id -5", refused.getMessage(), path.getKey());
-      assertEquals(
-        List.of(first),
-        stock.asked,
-        path.getKey() + ": the first item asked once, the second refused first"
-      );
+      assertEquals("items[1].product: no Product has this id", refused.getMessage(), path.getKey());
+      assertEquals(List.of(first, second), stock.asked, path.getKey() + ": each item asked once, in order");
     }
   }
 

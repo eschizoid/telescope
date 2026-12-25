@@ -1194,8 +1194,8 @@ public final class ContainerCopy {
      * or the value at key {@code position} of the map sent as it.
      *
      * @param property the sent collection's or map's name
-     * @param position the element's index, or the value's key; null for an element of a set,
-     *     which a refusal names by the set alone
+     * @param position the element's index, or the value's key; null for an element of a set, which
+     *     a refusal names by the set alone
      */
     public void enterElement(final String property, final Object position) {
       under(property);

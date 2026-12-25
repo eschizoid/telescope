@@ -597,7 +597,7 @@ class ApplyGuaranteesTest {
   )
   void anAssignedKeyIsSentUnderAnotherName() {
     assertEquals(
-      "a:5 b:2 RefusedValueException: spots[0].code: Bay.spots holds no Spot whose code is c; nothing was written",
+      "a:5 b:2 RefusedValueException: spots[0].code: Bay.spots holds no Spot of this code; nothing was written",
       both("assignedKeys")
     );
   }
