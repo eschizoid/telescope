@@ -219,7 +219,9 @@ final class Applying implements ApplyCode<Object, Object> {
                 null,
                 null,
                 false,
-                null
+                null,
+                Set.of(),
+                from.steps().size() == 1 && from.orElse() == null
               )
             );
             case ChainWord.Through through -> {

@@ -408,17 +408,26 @@ final class LawsGenerator {
     String lines = null;
     for (var i = 0; i < count && !pool.isEmpty(); i++) {
       final var name = pool.remove(random.nextInt(pool.size()));
-      final var props = heldProp(name);
-      held.add(props[0]);
+      var props = heldProp(name);
       var sentName = name;
-      if (
-        props[0].ty() instanceof Scalar &&
-        LawsModel.boxed(props[0].ty()).equals(LawsModel.boxed(props[1].ty())) &&
-        chance(25)
-      ) {
+      // Any pair but the one an each writes may be renamed: a renamed property changes as its
+      // namesake would, nested objects, lists, sets and maps included.
+      final var renamable =
+        props[0].ty() instanceof Scalar
+          ? LawsModel.boxed(props[0].ty()).equals(LawsModel.boxed(props[1].ty()))
+          : !name.equals("lines");
+      if (renamable && chance(35)) {
         sentName = name + "Sent";
         renames.put(name, sentName);
+        // A from(...) takes only a value the held property can hold, so a renamed object or
+        // container is sent as the held class; an object as NB, N with no primitive, since a sent
+        // class holds none.
+        if (!(props[0].ty() instanceof Scalar)) {
+          final var same = boxedNested(props[0].ty());
+          props = new Prop[] { new Prop(name, same), new Prop(name, same) };
+        }
       }
+      held.add(props[0]);
       sent.add(new Prop(sentName, props[1].ty()));
       if (name.equals("lines")) lines = name;
     }
@@ -482,6 +491,25 @@ final class LawsGenerator {
     return new Prop[] { new Prop(name, held), new Prop(name, sent) };
   }
 
+  /** {@code ty} with N, the nested class holding a primitive, replaced by NB, which holds none. */
+  private Ty boxedNested(final Ty ty) {
+    return switch (ty) {
+      case Obj o when o.cls().equals("N") -> {
+        classes.put(
+          "NB",
+          new Cls(
+            "NB",
+            false,
+            List.of(new Prop("a", Scalar.STRING), new Prop("b", Scalar.INTEGER), new Prop("c", Scalar.INTEGER))
+          )
+        );
+        yield new Obj("NB");
+      }
+      case MapOf mp -> new MapOf(boxedNested(mp.value()));
+      default -> ty;
+    };
+  }
+
   private void innerClasses() {
     if (classes.containsKey("N")) return;
     classes.put(
@@ -531,15 +559,15 @@ final class LawsGenerator {
     if (ty != Scalar.INT && chance(20)) return null;
     return switch (ty) {
       case Scalar s -> scalar(s, "");
-      case Obj o -> new ObjV("N").put("a", "a0").put("b", 1).put("c", 2);
+      case Obj o -> new ObjV(o.cls()).put("a", "a0").put("b", 1).put("c", 2);
       case ListOf l -> new ArrayList<>(List.of("t1", "t2"));
       case SetOf s -> new SetV(new ArrayList<>(List.of("s1")));
       case MapOf mp -> {
         final var out = new LinkedHashMap<String, Object>();
-        out.put("k1", mp.value() instanceof Obj ? new ObjV("N").put("a", "r").put("b", 3).put("c", 4) : "v1");
+        out.put("k1", mp.value() instanceof Obj o ? new ObjV(o.cls()).put("a", "r").put("b", 3).put("c", 4) : "v1");
         if (chance(50)) out.put(
           "k2",
-          mp.value() instanceof Obj ? new ObjV("N").put("a", "q").put("b", 5).put("c", 6) : "v2"
+          mp.value() instanceof Obj o ? new ObjV(o.cls()).put("a", "q").put("b", 5).put("c", 6) : "v2"
         );
         yield out;
       }
@@ -576,7 +604,7 @@ final class LawsGenerator {
   private Object sent(final Ty ty, final String heldName, final ObjV held) {
     return switch (ty) {
       case Scalar s -> scalar(s, "");
-      case Obj o -> nx();
+      case Obj o -> nx(o.cls());
       case ListOf l when l.element() instanceof Obj -> lineChanges(held == null ? null : (List<?>) held.get(heldName));
       case ListOf l -> {
         final var n = random.nextInt(3);
@@ -590,7 +618,7 @@ final class LawsGenerator {
         final var n = random.nextInt(3);
         for (var i = 0; i < n; i++) out.put(
           "k" + (1 + random.nextInt(3)),
-          chance(20) ? null : mp.value() instanceof Obj ? nx() : "w" + i
+          chance(20) ? null : mp.value() instanceof Obj o ? nx(o.cls()) : "w" + i
         );
         yield out;
       }
@@ -598,11 +626,15 @@ final class LawsGenerator {
     };
   }
 
-  private ObjV nx() {
-    return new ObjV("NX")
+  /**
+   * A sent nested object of class {@code cls}: NX, or N where a renamed property sends the held
+   * class.
+   */
+  private ObjV nx(final String cls) {
+    return new ObjV(cls)
       .put("a", chance(50) ? null : "a9")
       .put("b", chance(50) ? null : 9)
-      .put("c", chance(50) ? null : 8);
+      .put("c", cls.equals("N") ? (Object) (chance(50) ? 0 : 8) : chance(50) ? null : 8);
   }
 
   private Object lineChanges(final List<?> held) {

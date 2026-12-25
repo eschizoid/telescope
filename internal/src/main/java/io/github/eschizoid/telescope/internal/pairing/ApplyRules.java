@@ -62,7 +62,9 @@ public final class ApplyRules<T> {
    * where its first step is a method of the sent class that is no property. An {@code each} names
    * the classes its mapper changes, whether that mapper has a {@code matching}, and the mapper as a
    * message names it; a {@code using} names in {@code mapper} the method it calls, as {@code
-   * Catalog::price}.
+   * Catalog::price}. A {@code from} is {@code alone} where its one step reads {@code reads} and no
+   * {@code orElse} follows it: the held property is then written as from a sent property of its own
+   * name.
    */
   public record Word<T>(
     Kind kind,
@@ -73,7 +75,8 @@ public final class ApplyRules<T> {
     T elementHeld,
     boolean elementKeyed,
     String mapper,
-    Set<String> elementExcepted
+    Set<String> elementExcepted,
+    boolean alone
   ) {
     public Word {
       elementExcepted = Set.copyOf(elementExcepted);
@@ -90,7 +93,22 @@ public final class ApplyRules<T> {
       final boolean elementKeyed,
       final String mapper
     ) {
-      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, Set.of());
+      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, Set.of(), false);
+    }
+
+    /** A word that is no {@code from} of one step alone. */
+    public Word(
+      final Kind kind,
+      final String property,
+      final String written,
+      final String reads,
+      final T elementSent,
+      final T elementHeld,
+      final boolean elementKeyed,
+      final String mapper,
+      final Set<String> elementExcepted
+    ) {
+      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, elementExcepted, false);
     }
   }
 
@@ -311,6 +329,26 @@ public final class ApplyRules<T> {
         if (!facts.setter(held, name)) {
           refusals.add(ApplyWording.noSetter(field, heldName + "." + name, heldName, setter(name), null));
           continue;
+        }
+        // A from reading one sent property alone changes the held object, collection or map as
+        // that property would if it had the held one's name; a value is written by the word.
+        if (word.kind() == Kind.FROM && word.alone() && word.reads() != null && !name.equals(declared.keyHeld())) {
+          final var renamed = renamed(
+            field,
+            heldName,
+            sentName,
+            held,
+            sent,
+            property,
+            sentProps.get(word.reads()),
+            pairs,
+            excepted
+          );
+          if (renamed != null) {
+            read.add(word.reads());
+            steps.add(renamed);
+            continue;
+          }
         }
         if (word.reads() != null) read.add(word.reads());
         steps.add(new Worded<>(name, at, property.member(), name.equals(declared.keyHeld())));
@@ -545,6 +583,58 @@ public final class ApplyRules<T> {
       return;
     }
     steps.add(new Each<>(name, name, at));
+  }
+
+  /**
+   * The step writing held {@code property} of {@code held} from {@code sentProperty}, as from a
+   * sent property of the held one's name: a nested object, a collection or a map, or a reference;
+   * null where that writes a value, or would be refused, which the word then writes. The plans of
+   * nested pairs it makes are kept only where it gives a step.
+   */
+  private Step<T> renamed(
+    final String field,
+    final String heldName,
+    final String sentName,
+    final T held,
+    final T sent,
+    final Property<T> property,
+    final Property<T> sentProperty,
+    final Map<String, Plan<T>> pairs,
+    final Set<String> excepted
+  ) {
+    if (sentProperty == null) return null;
+    final var refusals = new ArrayList<String>();
+    final var steps = new ArrayList<Step<T>>();
+    final var tried = new LinkedHashMap<>(pairs);
+    final var name = property.name();
+    final var as = new Property<T>(name, sentProperty.member(), sentProperty.declared());
+    pair(
+      field,
+      heldName,
+      sentName,
+      held,
+      sent,
+      property,
+      Map.of(name, as),
+      null,
+      null,
+      refusals,
+      steps,
+      new HashSet<>(),
+      tried,
+      excepted
+    );
+    if (!refusals.isEmpty() || steps.size() != 1) return null;
+    final var sentAs = sentProperty.name();
+    final Step<T> step = switch (steps.getFirst()) {
+      case Nested<T> nested -> new Nested<>(name, sentAs, nested.pair());
+      case Values<T> values -> new Values<>(name, sentAs, values.type());
+      case Entries<T> entries -> new Entries<>(name, sentAs, entries.type(), entries.pair());
+      case Refer<T> refer -> new Refer<>(name, sentAs, refer.reference(), refer.carried());
+      default -> null;
+    };
+    if (step != null) pairs.putAll(tried);
+    return step;
   }
 
   /**

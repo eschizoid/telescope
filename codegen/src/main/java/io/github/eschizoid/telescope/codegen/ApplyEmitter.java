@@ -259,7 +259,8 @@ final class ApplyEmitter {
             : word.service() != null
               ? word.service().getSimpleName() + "::" + word.serviceMethod()
               : null,
-          word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent())
+          word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent()),
+          word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() == null
         )
       );
     }

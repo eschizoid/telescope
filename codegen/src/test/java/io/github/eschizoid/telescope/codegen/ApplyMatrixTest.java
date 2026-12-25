@@ -627,6 +627,35 @@ class ApplyMatrixTest {
     );
   }
 
+  /**
+   * What a from of one sent property alone writes, sending the word's value where it differs from
+   * the value sent by name, held null, full and fixed, on update and then on replace.
+   */
+  private static final Map<String, List<String>> FROM_ALONE = Map.of(
+    "matchedList",
+    List.of("ArrayList[5:w]", "ArrayList[5:w]", "ArrayList[5:w]", "ArrayList[5:w]", "ArrayList[5:w]", "ArrayList[5:w]"),
+    "matchedSet",
+    List.of(
+      "LinkedHashSet[5:w]",
+      "LinkedHashSet[5:w]",
+      "LinkedHashSet[5:w]",
+      "LinkedHashSet[5:w]",
+      "LinkedHashSet[5:w]",
+      "LinkedHashSet[5:w]"
+    ),
+    "nestedMap",
+    List.of(
+      "LinkedHashMap{k2=N(z)}",
+      "HashMap{k=N(a), k2=N(z)}",
+      "LinkedHashMap{k=N(a), k2=N(z)}",
+      "LinkedHashMap{k2=N(z)}",
+      "HashMap{k2=N(z)}",
+      "LinkedHashMap{k2=N(z)}"
+    ),
+    "sortedNull",
+    List.of("TreeSet[x, y]", "TreeSet[y, x]", "TreeSet[y, x]", "TreeSet[x, y]", "TreeSet[y, x]", "TreeSet[y, x]")
+  );
+
   /** The words a column writes the property with. */
   private static final List<String> COLUMNS = List.of("byName", "from", "fromStep", "using", "to", "orElse");
 
@@ -645,6 +674,15 @@ class ApplyMatrixTest {
     final var held = row.held(holding);
     final var at = HOLDINGS.indexOf(holding);
     final var cell = "M" + cell(row, column) + ".U";
+    // A from of one sent property alone changes a collection or a map as that property would by
+    // name; where it sends the value a change by name sends, the answer is the answer by name, and
+    // elsewhere what the rules of values give for the value the word sends, held null, full and
+    // fixed, on update and then on replace.
+    if (column.equals("from") && (row.kind() == Kind.VALUES || row.kind() == Kind.MATCHED)) {
+      if (row.sentWord().equals(row.sentByName())) return expected(row, "byName", update, holding, sending);
+      if (!sending) return ok(update ? held : row.cleared().get(at));
+      return ok(FROM_ALONE.get(row.name()).get((update ? 0 : 3) + at));
+    }
     return switch (column) {
       case "byName" -> {
         if (!sending) {
