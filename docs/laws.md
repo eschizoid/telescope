@@ -102,8 +102,8 @@ word or named in `except`. This law waits for `mapAll` (branch `feat/map-all`).
 assertEquals(Set.of(), unread(mapAll(S.class).to(T.class).except(S::note)));
 ```
 
-**`set(x).to(null)` leaves a property empty on purpose.** Every other property is still filled. This law waits for the
-branch that takes `to(null)`; on `main`, `to(null)` is refused.
+**`set(x).to(null)` leaves a property empty on purpose.** Every other property is still filled; a primitive takes its
+default.
 
 ```java
 assertNull(map(S.class).to(T.class).set(T::giftNote).to(null).map(s).giftNote());
@@ -197,8 +197,8 @@ hands out as a view, which is never replaced only to reorder it, and a `@OneToMa
 
 Not true by design in three places, where the two rules disagree:
 
-- A primitive sent null: `map` writes its default, `replace` refuses the change. Inside `apply` itself the two meet: a
-  new element built from a change with a null for a primitive holds `0`, while `replace` of a held element refuses.
+- A primitive sent null: `map` writes its default, while `apply` refuses the change, on `replace` and for every new
+  element, which is complete.
 - A collection or map sent null: `map` gives null; `replace` empties the held container and keeps the instance, and
   leaves a held null as null, since a replace leaves no element that was not sent and never takes a held container away.
   "A null is not sent" is the rule of `update` alone. Sent empty, any collection or map becomes an empty one, also where
@@ -213,21 +213,19 @@ held one; an empty list of matched elements removes nothing; an empty map merges
 U.update(h, new X(List.of())); assertEquals(List.of(), h.getTags());
 ```
 
-On `main` an empty list or set of values changes nothing, so nobody can clear one; the decided rule waits for the branch
-that implements it (`TELESCOPE_LAWS_EMPTY_VALUES_CLEAR` in the environment switches the machine to it). Its siblings,
-each one way of saying "nothing" or "clear" in a change:
+Its siblings, each one way of saying "nothing" or "clear" in a change:
 
-| Sent on `update`              | What it does                                         | Can it clear?                     |
-| ----------------------------- | ---------------------------------------------------- | --------------------------------- |
-| `null` for any property       | nothing                                              | no                                |
-| `""` for a text               | writes `""`                                          | to blank, never to null           |
-| `Optional.empty()`            | writes `Optional.empty()`                            | yes                               |
-| `{}` for a nested object      | nothing, and none is built where none is held        | no                                |
-| `[]` for a list of values     | nothing on `main`; empties it under the decided rule | under the decided rule            |
-| `[null]` for a list of values | writes `[null]`; a sorted set refuses it             | no                                |
-| `[]` for matched elements     | nothing                                              | no: removing is the service's job |
-| `{}` or `{k: null}` for a map | nothing                                              | no: an entry is never removed     |
-| `0` for a number              | writes `0`                                           | a primitive is never "not set"    |
+| Sent on `update`              | What it does                                  | Can it clear?                     |
+| ----------------------------- | --------------------------------------------- | --------------------------------- |
+| `null` for any property       | nothing                                       | no                                |
+| `""` for a text               | writes `""`                                   | to blank, never to null           |
+| `Optional.empty()`            | writes `Optional.empty()`                     | yes                               |
+| `{}` for a nested object      | nothing, and none is built where none is held | no                                |
+| `[]` for a list of values     | empties it                                    | yes                               |
+| `[null]` for a list of values | writes `[null]`; a sorted set refuses it      | no                                |
+| `[]` for matched elements     | nothing                                       | no: removing is the service's job |
+| `{}` or `{k: null}` for a map | nothing                                       | no: an entry is never removed     |
+| `0` for a number              | writes `0`                                    | a primitive is never "not set"    |
 
 **`update` and `replace` agree on what is sent.** For a scalar property sent with a value, both write the same.
 
@@ -256,7 +254,7 @@ without it.
 var id = h.getId(); U.replace(h, x); assertEquals(id, h.getId());
 ```
 
-**The words that change.** Under the rule decided for the updater:
+**The words of an updater.**
 
 - `set(H::x).using(Bean::m)` and `set(H::x).to(v)` run on every change, `update` and `replace` alike: after any change,
   `x` holds what the word gives. `assertEquals(v, U.update(h, NOTHING).getX());`
@@ -265,8 +263,30 @@ var id = h.getId(); U.replace(h, x); assertEquals(id, h.getId());
 - `protect(...)` becomes an optional guard: a property it names is never written, and naming it is no longer required of
   a held property nothing writes.
 
-These laws wait for the branch that implements the words; on `main`, `using` and `to` write a new element only, and an
-updater refuses a held property that is neither written nor protected.
+A held property nothing sent names, and no word writes, is not written, and needs no word: what is sent says what may be
+written. A protected property is a guard: what is sent never names it, and an updater whose sent class names it is
+refused.
+
+**A setOnce property is the one an element was made with.** Sent again for a held element, the same value changes
+nothing and another is refused before anything is written. Nothing sent changes nothing, whatever `orElse` would give a
+new element. Two `BigDecimal`s are the same by `compareTo`, so `1.5` is `1.50`, and any other value by `equals`; a
+`setOnce(...).from(...)` of a class with no `equals` of its own is refused when the updater is declared.
+
+```java
+assertThrows(RefusedValueException.class, () -> U.update(h, lineWithAnotherSku)); assertEquals(before, h);
+```
+
+**A list of values goes through the class's adder and remover.** Where the class has them, a value held and not sent is
+taken out through the remover and a value sent and not held added through the adder, so a rule the class puts there
+holds.
+
+**Every property of a made element is given.** An updater with a `matching` makes elements, so each property of a new
+one is sent, given by a word, or named in `protect`, what the persistence mapping fills and the owner's back-reference
+aside; `setOnce(H::x).to(null)` leaves it empty on purpose. An updater giving a new element none of these is refused.
+
+```java
+assertFalse(U.update(h, x).getLines().stream().anyMatch(made -> nothingGave(made)));
+```
 
 ## Running the machine
 

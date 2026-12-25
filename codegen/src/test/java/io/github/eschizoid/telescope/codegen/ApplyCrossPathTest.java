@@ -15,11 +15,17 @@ class ApplyCrossPathTest {
 
   private static ApplyColumns game;
   private static ApplyColumns shop;
+  private static ApplyColumns priceEachTime;
 
   @BeforeAll
   static void compile() {
     game = new ApplyColumns(ApplyModels.game());
     shop = new ApplyColumns(
+      ApplyModels.shop(
+        "    .matching(OrderLine::getId)\n    .setOnce(OrderLine::getUnitPrice)\n    .using(Catalog::price)\n"
+      )
+    );
+    priceEachTime = new ApplyColumns(
       ApplyModels.shop(
         "    .matching(OrderLine::getId)\n    .set(OrderLine::getUnitPrice)\n    .using(Catalog::price)\n"
       )
@@ -67,8 +73,9 @@ class ApplyCrossPathTest {
       "same p1 Ada bio=plays chess level=7 settings=light/sound badges=[first win]",
       both(game, "game.Scenarios", "updateTheme")
     );
+    // An empty list of values was sent, and empties the held one; a null was not sent.
     assertEquals(
-      "same p1 Ada bio=plays chess level=7 settings=dark/sound badges=[first win]",
+      "same p1 Ada bio=plays chess level=7 settings=dark/sound badges=[]",
       both(game, "game.Scenarios", "updateEmptyBadges")
     );
     assertEquals(
@@ -101,11 +108,20 @@ class ApplyCrossPathTest {
   }
 
   @Test
-  @DisplayName("an update leaves a property a using writes as it is, even where what the bean reads was sent")
-  void updateLeavesUsingAlone() {
+  @DisplayName("an update leaves a property setOnce writes as it is, even where what the bean reads was sent")
+  void updateLeavesSetOnceAlone() {
     assertEquals(
       "same A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:mugx2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "updateLeavesUsingAlone")
+    );
+  }
+
+  @Test
+  @DisplayName("set(...).using(...) writes on every change: an update asks the bean again for a held line")
+  void setUsingRunsOnUpdate() {
+    assertEquals(
+      "same A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:mugx2@4.50, 3:teax3@3.00]",
+      both(priceEachTime, "shop.Scenarios", "updateLeavesUsingAlone")
     );
   }
 
@@ -128,10 +144,13 @@ class ApplyCrossPathTest {
   }
 
   @Test
-  @DisplayName("a replace makes the list sent the list, removing held lines not sent, in the collection held")
+  @DisplayName(
+    "a replace makes the list sent the list, removing held lines not sent, in the collection held; a held line keeps" +
+      " the price setOnce gave it"
+  )
   void replaceMakesTheList() {
     assertEquals(
-      "A-1 ada v3 2 Side St note=null [2:mugx9@4.50, null:teax1@3.00]",
+      "A-1 ada v3 2 Side St note=null [2:mugx9@2.00, null:teax1@3.00]",
       both(shop, "shop.Scenarios", "replaceLines")
     );
   }

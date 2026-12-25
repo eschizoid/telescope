@@ -40,6 +40,12 @@ public final class ApplyRules<T> {
     /** Whether {@code owner} has a constructor taking nothing that a change can call. */
     boolean buildable(T owner);
 
+    /**
+     * Whether values of {@code type} say whether they are the same: a primitive, or a class with an
+     * {@code equals} of its own or of a class or interface it extends, not {@code Object}'s.
+     */
+    boolean ownEquals(T type);
+
     /** The accessor a message names {@code property} of {@code owner} by, as {@code getNote}. */
     String accessor(T owner, String property);
   }
@@ -78,13 +84,16 @@ public final class ApplyRules<T> {
     String mapper,
     Set<String> elementExcepted,
     boolean alone,
-    boolean aloneOrElse
+    boolean aloneOrElse,
+    boolean once
   ) {
     public Word {
       elementExcepted = Set.copyOf(elementExcepted);
     }
 
-    /** A word whose mapper, for an {@code each}, names nothing of the element in {@code except}. */
+    /**
+     * A word written with {@code set}, which runs on every change, whose mapper excepts nothing.
+     */
     public Word(
       final Kind kind,
       final String property,
@@ -95,7 +104,20 @@ public final class ApplyRules<T> {
       final boolean elementKeyed,
       final String mapper
     ) {
-      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, Set.of(), false, false);
+      this(
+        kind,
+        property,
+        written,
+        reads,
+        elementSent,
+        elementHeld,
+        elementKeyed,
+        mapper,
+        Set.of(),
+        false,
+        false,
+        false
+      );
     }
 
     /** A word that is no {@code from} of one step alone. */
@@ -120,6 +142,7 @@ public final class ApplyRules<T> {
         elementKeyed,
         mapper,
         elementExcepted,
+        false,
         false,
         false
       );
@@ -216,7 +239,7 @@ public final class ApplyRules<T> {
    * The held property, of {@code type}, written by word {@code word} of the chain; where it is the
    * {@code key} a {@code matching} names, only on a new object, so a matched one keeps its key.
    */
-  public record Worded<T>(String property, int word, T type, boolean key) implements Step<T> {}
+  public record Worded<T>(String property, int word, T type, boolean key, boolean once) implements Step<T> {}
 
   /**
    * The held property, renamed by a {@code from} with an {@code orElse}: changed by {@code step}
@@ -302,17 +325,10 @@ public final class ApplyRules<T> {
         );
         continue;
       }
-      // An updater with a matching builds new elements, which a using or a to writes; one with none
-      // runs them on replace alone, so update would never run the word written.
-      if (declared.keyHeld() == null && (word.kind() == Kind.USING || word.kind() == Kind.TO)) {
-        refusals.add(
-          ApplyWording.neverOnUpdate(
-            field,
-            "set(" + word.written() + ")." + (word.kind() == Kind.USING ? "using(" + word.mapper() + ")" : "to(...)"),
-            word.written()
-          )
-        );
-      }
+      // A setOnce writes an object a change makes. With no matching, every run writes either the
+      // held object, or on replace and in a map's each only new ones, so it never tells apart two
+      // cases a reader could see.
+      if (word.once() && declared.keyHeld() == null) refusals.add(ApplyWording.onceUnmatched(field, word.written()));
       written.put(word.property(), i);
     }
     final var excepted = new HashSet<String>();
@@ -356,12 +372,13 @@ public final class ApplyRules<T> {
           refusals.add(ApplyWording.noSetter(field, heldName + "." + name, heldName, setter(name), null));
           continue;
         }
-        // A from reading one sent property alone changes the held object, collection or map as
-        // A from reading one sent property alone changes the held object, collection or map as
-        // that property would if it had the held one's name, and is refused where that one is; a
-        // value is written by the word, and so is the default where nothing was sent.
+        // A set(...).from(...) reading one sent property alone changes the held object, collection
+        // or map as that property would if it had the held one's name, and is refused where that
+        // one is; a value is written by the word, and so is the default where nothing was sent. A
+        // setOnce writes only an object the change makes, so it is a word like any other.
         if (
           word.kind() == Kind.FROM &&
+          !word.once() &&
           (word.alone() || word.aloneOrElse()) &&
           word.reads() != null &&
           !name.equals(declared.keyHeld())
@@ -382,14 +399,22 @@ public final class ApplyRules<T> {
             read.add(word.reads());
             if (renamed.step() == null) refusals.addAll(renamed.refusals());
             else if (word.aloneOrElse()) steps.add(
-              new Defaulted<>(renamed.step(), new Worded<>(name, at, property.member(), false), word.reads())
+              new Defaulted<>(renamed.step(), new Worded<>(name, at, property.member(), false, false), word.reads())
             );
             else steps.add(renamed.step());
             continue;
           }
         }
+        // A setOnce sent again for a held element compares the value sent with the one held, which
+        // a class with no equals of its own cannot answer.
         if (word.reads() != null) read.add(word.reads());
-        steps.add(new Worded<>(name, at, property.member(), name.equals(declared.keyHeld())));
+        if (word.once() && word.kind() == Kind.FROM && !facts.ownEquals(property.member())) {
+          refusals.add(
+            ApplyWording.noOwnEquals(field, word.written(), name, props.simpleName(props.erasure(property.member())))
+          );
+          continue;
+        }
+        steps.add(new Worded<>(name, at, property.member(), name.equals(declared.keyHeld()), word.once()));
         continue;
       }
       if (name.equals(declared.keyHeld())) {
@@ -425,6 +450,32 @@ public final class ApplyRules<T> {
         excepted
       );
     }
+    // An updater that can make an element says, for each property of it, where a new one gets it:
+    // sent, a word, or named in protect; what the persistence mapping fills and the owner's
+    // back-reference aside.
+    if (declared.keyHeld() != null) {
+      for (final var property : heldProps.values()) {
+        final var name = property.name();
+        if (
+          protectedHeld.containsKey(name) ||
+          written.containsKey(name) ||
+          sentProps.containsKey(name) ||
+          name.equals(declared.keyHeld()) ||
+          facts.generated(held, name) ||
+          !facts.setter(held, name) ||
+          EntityFacts.pointsBack(props, facts, held, name)
+        ) continue;
+        refusals.add(
+          ApplyWording.newGetsNone(
+            field,
+            heldName,
+            name,
+            heldName + "::" + facts.accessor(held, name),
+            facts.buildable(held)
+          )
+        );
+      }
+    }
     for (final var name : written.keySet()) {
       final var word = words.get(written.get(name));
       if (!heldProps.containsKey(name)) refusals.add(
@@ -438,18 +489,23 @@ public final class ApplyRules<T> {
         )
       );
     }
+    // A protect guards its property: what is sent never names it.
+    final var guarded = new HashSet<String>();
+    for (final var entry : protectedHeld.entrySet()) {
+      if (same || !sentProps.containsKey(entry.getKey())) continue;
+      guarded.add(entry.getKey());
+      refusals.add(ApplyWording.protectedSent(field, sentName + "." + entry.getKey(), entry.getValue(), sentName));
+    }
     for (final var property : sentProps.values()) {
       final var name = property.name();
+      if (guarded.contains(name)) continue;
       final var except = !read.contains(name) && excepted.contains(exceptKey(sent, name));
       if (props.isPrimitive(property.member()) && !name.equals(keySent) && !except) refusals.add(
         ApplyWording.primitiveSent(field, sentName + "." + name, props.simpleName(property.member()))
       );
       if (read.contains(name) || protectedSent.contains(name) || except) continue;
       final var accessor = sentName + "::" + name(sent, name);
-      if (protectedHeld.containsKey(name)) refusals.add(
-        ApplyWording.unreadProtected(field, sentName + "." + name, sentName, protectedHeld.get(name), accessor)
-      );
-      else refusals.add(ApplyWording.unread(field, sentName + "." + name, accessor, accessor, sentName));
+      refusals.add(ApplyWording.unread(field, sentName + "." + name, accessor, accessor, sentName));
     }
     if (!refusals.isEmpty()) {
       final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), List.of());
@@ -711,18 +767,14 @@ public final class ApplyRules<T> {
     final var path = heldPath + "." + name;
     final var sentProperty = sentProps.get(name);
     final var sentName = props.simpleName(sent);
-    if (sentProperty == null) {
-      if (!facts.setter(held, name) && !collection(property.member())) return;
-      refusals.add(
-        ApplyWording.unhandled(field, path, name, sentName, top == null ? handOver : "protect(" + top + ")")
-      );
-      return;
-    }
+    // What is sent says what may be written: a held property nothing sent names is not written.
+    if (sentProperty == null) return;
     // The sent property read, which a renamed held property reads under another name.
     final var sentKey = sentProperty.name();
     read.add(sentKey);
-    // At the mapper's own pair, protecting the held property also leaves its sent namesake unread.
-    final var protect = top == null ? handOver : "protect(" + top + ") and take " + sentKey + " out of " + sentName;
+    // At the mapper's own pair, a held property its sent namesake cannot write is left as it is by
+    // taking the namesake out of what is sent.
+    final var protect = top == null ? handOver : "take " + sentKey + " out of " + sentName;
     final var heldType = property.member();
     final var sentType = sentProperty.member();
     final var sentAt = sentPath + "." + sentKey;

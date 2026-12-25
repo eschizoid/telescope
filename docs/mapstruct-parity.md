@@ -562,7 +562,8 @@ Mapper<Order, Receipt> RECEIPT = map(Order.class)
 `orElse` fills the property wherever the word gives null, whichever step gave it, and has the target property's type.
 `to(value)` and `orElse(value)` take a value made once, where the chain is declared. The generated mapper writes a
 literal, an enum constant and a `static final` field as they are, and reads any other value from the chain the field
-holds, so both paths use the one object; `orElse(null)` and `to(null)` are refused.
+holds, so both paths use the one object; `orElse(null)` is refused, and `to(null)` leaves the property empty: null, or a
+primitive's default.
 
 <sub>Evidence: codegen/src/test/java/io/github/eschizoid/telescope/codegen/CrossPathCorpusTest.java, the tests 'a
 map(...).to(...) chain converts the same way on both paths' and 'a map(...).to(...) chain is refused in the same words

@@ -227,6 +227,19 @@ final class MirrorLinks {
   }
 
   /**
+   * The qualified name of the element class collection {@code property} of {@code owner} declares,
+   * or null where it names none.
+   */
+  String elementOf(final TypeElement owner, final String property) {
+    for (final var candidate : props.properties(owner.asType())) {
+      if (!candidate.name().equals(property) || !writes.linked(candidate.member())) continue;
+      final var element = classOf(writes.elementOf(candidate.member()));
+      return element == null ? null : element.getQualifiedName().toString();
+    }
+    return null;
+  }
+
+  /**
    * The adder and remover of each collection of {@code owner}, as {@link CollectionLinks} picks.
    */
   private Map<String, CollectionLinks.Members<ExecutableElement>> members(final TypeElement owner) {

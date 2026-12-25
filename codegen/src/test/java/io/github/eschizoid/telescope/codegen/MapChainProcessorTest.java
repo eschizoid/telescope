@@ -471,6 +471,499 @@ class MapChainProcessorTest {
   }
 
   @Test
+  @DisplayName(
+    "set(...).to(null) leaves a property empty on purpose, null, a primitive's default or an empty optional, whatever" +
+      " the class initializes it to, on both paths"
+  )
+  void toNullLeavesItEmpty() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source("empty.Placed", "package empty; public record Placed(String number) {}"),
+      ProcessorHarness.source(
+        "empty.Slip",
+        "package empty; public record Slip(String number, String giftNote, int boxes, Integer bags," +
+          " java.util.Optional<String> tracking) {}"
+      ),
+      ProcessorHarness.source(
+        "empty.Mappers",
+        """
+        package empty;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.Mapper;
+        public interface Mappers {
+          Mapper<Placed, Slip> SLIP = map(Placed.class).to(Slip.class)
+              .set(Slip::giftNote).to(null)
+              .set(Slip::boxes).to(null)
+              .set(Slip::bags).to((Integer) null)
+              .set(Slip::tracking).to(null);
+          Mapper<Placed, Label> LABEL = map(Placed.class).to(Label.class)
+              .set(Label::getNote).to(null)
+              .set(Label::getBoxes).to(null)
+              .set(Label::getTracking).to(null);
+          static String slip() { return SLIP.map(new Placed("A-1")).toString(); }
+          static String label() { return LABEL.map(new Placed("A-1")).toString(); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "empty.Label",
+        """
+        package empty;
+        public class Label {
+          private String number; private String note = "held"; private int boxes = 3;
+          private java.util.Optional<String> tracking = java.util.Optional.of("held");
+          public String getNumber() { return number; } public void setNumber(String v) { number = v; }
+          public String getNote() { return note; } public void setNote(String v) { note = v; }
+          public int getBoxes() { return boxes; } public void setBoxes(int v) { boxes = v; }
+          public java.util.Optional<String> getTracking() { return tracking; }
+          public void setTracking(java.util.Optional<String> v) { tracking = v; }
+          public String toString() { return number + ":" + note + ":" + boxes + ":" + tracking; }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals(
+        "A-1:null:0:Optional.empty",
+        ApplyColumns.run(column, "empty.Mappers", "label"),
+        column == columns.runtime ? "runtime" : "generated"
+      );
+    }
+    final var expected = "Slip[number=A-1, giftNote=null, boxes=0, bags=null, tracking=Optional.empty]";
+    assertEquals(expected, ApplyColumns.run(columns.runtime, "empty.Mappers", "slip"));
+    assertEquals(expected, ApplyColumns.run(columns.generated, "empty.Mappers", "slip"));
+    assertTrue(
+      columns.processed.generated().containsKey("empty.Mappers_SLIP"),
+      columns.processed.generated().keySet()::toString
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "setOnce(...).to(null) writes a new element's property empty, null, a primitive's default or an empty optional" +
+      " whatever the class initializes it to, and leaves a held one as it is, on both paths"
+  )
+  void setOnceToNullLeavesANewElementEmpty() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source("once.LineEdit", "package once; public record LineEdit(Long id, String sku) {}"),
+      ProcessorHarness.source("once.Changes", "package once; public record Changes(java.util.List<LineEdit> lines) {}"),
+      ProcessorHarness.source(
+        "once.Line",
+        """
+        package once;
+        public class Line {
+          private Long id; private String sku; private String note = "held"; private int boxes = 3;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public String getNote() { return note; } public void setNote(String v) { note = v; }
+          public int getBoxes() { return boxes; } public void setBoxes(int v) { boxes = v; }
+          private java.util.Optional<String> tag = java.util.Optional.of("held");
+          public java.util.Optional<String> getTag() { return tag; }
+          public void setTag(java.util.Optional<String> v) { tag = v; }
+          public String toString() { return id + ":" + sku + ":" + note + ":" + boxes + ":" + tag; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Order",
+        """
+        package once;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Mappers",
+        """
+        package once;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .setOnce(Line::getNote).to(null)
+              .setOnce(Line::getBoxes).to(null)
+              .setOnce(Line::getTag).to(null);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static String lines() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("BAG");
+            final var order = new Order();
+            order.getLines().add(held);
+            ORDER.update(order, new Changes(List.of(new LineEdit(1L, "PEN"), new LineEdit(null, "HAT"))));
+            return order.getLines().toString();
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals(
+        "[1:PEN:held:3:Optional[held], null:HAT:null:0:Optional.empty]",
+        ApplyColumns.run(column, "once.Mappers", "lines"),
+        column == columns.runtime ? "runtime" : "generated"
+      );
+    }
+    assertTrue(columns.processed.generated().containsKey("once.Mappers_LINE"));
+  }
+
+  @Test
+  @DisplayName(
+    "a list of values changes through the class's adder and remover, on update and replace, in the order sent," +
+      " on both paths"
+  )
+  void valuesGoThroughTheAdderAndTheRemover() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "tags.TagChanges",
+        "package tags; public record TagChanges(java.util.List<String> tags) {}"
+      ),
+      ProcessorHarness.source(
+        "tags.Tagged",
+        """
+        package tags;
+        import java.util.ArrayList;
+        import java.util.List;
+        public class Tagged {
+          public static final List<String> CALLS = new ArrayList<>();
+          private final List<String> tags = new ArrayList<>(List.of("gift"));
+          public List<String> getTags() { return tags; }
+          public void addTag(String tag) { CALLS.add("+" + tag); if (!tags.contains(tag)) tags.add(tag); }
+          public void removeTag(String tag) { CALLS.add("-" + tag); tags.remove(tag); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "tags.Mappers",
+        """
+        package tags;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        public interface Mappers {
+          Updater<TagChanges, Tagged> TAGS = apply(TagChanges.class).to(Tagged.class);
+          static String run() {
+            final var updated = TAGS.update(new Tagged(), new TagChanges(List.of("rush", "gift", "rush")));
+            final var first = updated.getTags() + " " + Tagged.CALLS;
+            Tagged.CALLS.clear();
+            final var replaced = TAGS.replace(new Tagged(), new TagChanges(List.of()));
+            final var second = replaced.getTags() + " " + Tagged.CALLS;
+            Tagged.CALLS.clear();
+            return first + " | " + second;
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals("[rush, gift] [+rush, +rush] | [] [-gift]", ApplyColumns.run(column, "tags.Mappers", "run"));
+    }
+    assertTrue(columns.processed.generated().containsKey("tags.Mappers_TAGS"));
+  }
+
+  @Test
+  @DisplayName(
+    "setOnce(...).from(...) writes a property when an element is made; sent again for a held one, the same value" +
+      " is fine and another is refused before anything is written, on both paths"
+  )
+  void setOnceFromRefusesAnotherValueForAHeldElement() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "once.LineEdit",
+        "package once; public record LineEdit(Long id, String sku, Integer quantity) {}"
+      ),
+      ProcessorHarness.source("once.Changes", "package once; public record Changes(java.util.List<LineEdit> lines) {}"),
+      ProcessorHarness.source(
+        "once.Line",
+        """
+        package once;
+        public class Line {
+          private Long id; private String sku; private int quantity;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public int getQuantity() { return quantity; } public void setQuantity(int v) { quantity = v; }
+          public String toString() { return id + ":" + sku + "x" + quantity; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Order",
+        """
+        package once;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Mappers",
+        """
+        package once;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .setOnce(Line::getSku).from(LineEdit::sku);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static Order order() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("PEN");
+            held.setQuantity(2);
+            final var order = new Order();
+            order.getLines().add(held);
+            return order;
+          }
+          static String run() {
+            final var same = ORDER.update(order(), new Changes(List.of(new LineEdit(1L, "PEN", 9), new LineEdit(null, "BAG", 1))));
+            final var refused = order();
+            String answer;
+            try {
+              ORDER.replace(refused, new Changes(List.of(new LineEdit(1L, "BAG", 9))));
+              answer = "not refused";
+            } catch (RefusedValueException e) {
+              answer = e.getField() + ": " + e.getReason();
+            }
+            return same.getLines() + " | " + answer + " | " + refused.getLines();
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals(
+        "[1:PENx9, null:BAGx1] | lines[0].sku: only a new element takes a sku | [1:PENx2]",
+        ApplyColumns.run(column, "once.Mappers", "run")
+      );
+    }
+    assertTrue(columns.processed.generated().containsKey("once.Mappers_LINE"));
+  }
+
+  @Test
+  @DisplayName(
+    "setOnce(...).from(...) on a held element: nothing sent keeps it whatever orElse gives a new one, a BigDecimal is" +
+      " the same by compareTo, and another value is refused, on update and replace, on both paths"
+  )
+  void setOnceFromComparesWhatWasSent() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "same.LineEdit",
+        "package same; public record LineEdit(Long id, String sku, java.math.BigDecimal price) {}"
+      ),
+      ProcessorHarness.source("same.Changes", "package same; public record Changes(java.util.List<LineEdit> lines) {}"),
+      ProcessorHarness.source(
+        "same.Line",
+        """
+        package same;
+        public class Line {
+          private Long id; private String sku; private java.math.BigDecimal price;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public java.math.BigDecimal getPrice() { return price; } public void setPrice(java.math.BigDecimal v) { price = v; }
+          public String toString() { return id + ":" + sku + "@" + price; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "same.Order",
+        """
+        package same;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+          public String toString() { return lines.toString(); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "same.Mappers",
+        """
+        package same;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.math.BigDecimal;
+        import java.util.List;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .setOnce(Line::getSku).from(LineEdit::sku).orElse("none")
+              .setOnce(Line::getPrice).from(LineEdit::price);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static Order order() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("PEN");
+            held.setPrice(new BigDecimal("1.50"));
+            final var order = new Order();
+            order.getLines().add(held);
+            return order;
+          }
+          static String change(final boolean replace, final LineEdit... lines) {
+            final var order = order();
+            try {
+              if (replace) ORDER.replace(order, new Changes(List.of(lines)));
+              else ORDER.update(order, new Changes(List.of(lines)));
+              return order.toString();
+            } catch (RefusedValueException e) {
+              return e.getField() + ": " + e.getReason() + " " + order;
+            }
+          }
+          static String keptOnReplace() {
+            return change(true, new LineEdit(1L, null, new BigDecimal("1.5")), new LineEdit(null, null, BigDecimal.ONE));
+          }
+          static String keptOnUpdate() {
+            return change(false, new LineEdit(1L, null, new BigDecimal("1.500")));
+          }
+          static String anotherPriceOnReplace() {
+            return change(true, new LineEdit(1L, "PEN", new BigDecimal("2")));
+          }
+          static String anotherPriceOnUpdate() {
+            return change(false, new LineEdit(1L, null, new BigDecimal("1.51")));
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      final var path = column == columns.runtime ? "runtime" : "generated";
+      assertEquals("[1:PEN@1.50, null:none@1]", ApplyColumns.run(column, "same.Mappers", "keptOnReplace"), path);
+      assertEquals("[1:PEN@1.50]", ApplyColumns.run(column, "same.Mappers", "keptOnUpdate"), path);
+      assertEquals(
+        "lines[0].price: only a new element takes a price [1:PEN@1.50]",
+        ApplyColumns.run(column, "same.Mappers", "anotherPriceOnReplace"),
+        path
+      );
+      assertEquals(
+        "lines[0].price: only a new element takes a price [1:PEN@1.50]",
+        ApplyColumns.run(column, "same.Mappers", "anotherPriceOnUpdate"),
+        path
+      );
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "a new element sent a null for a primitive is refused before anything is written, on update and replace and" +
+      " through a map's each, a held one keeps its own on update, and an orElse gives the value, on both paths"
+  )
+  void aNewElementIsComplete() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "whole.LineEdit",
+        "package whole; public record LineEdit(Long id, String sku, Integer quantity) {}"
+      ),
+      ProcessorHarness.source(
+        "whole.Changes",
+        "package whole; public record Changes(java.util.List<LineEdit> lines) {}"
+      ),
+      ProcessorHarness.source(
+        "whole.Line",
+        """
+        package whole;
+        public class Line {
+          private Long id; private String sku; private int quantity = 3;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public int getQuantity() { return quantity; } public void setQuantity(int v) { quantity = v; }
+          public String toString() { return id + ":" + sku + "x" + quantity; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "whole.Order",
+        """
+        package whole;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+          public String toString() { return lines.toString(); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "whole.Mappers",
+        """
+        package whole;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        import java.util.function.Supplier;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class).matching(Line::getId);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          Updater<LineEdit, Line> ONE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .set(Line::getQuantity).from(LineEdit::quantity).orElse(1);
+          Updater<Changes, Order> ORDER_ONE = apply(Changes.class).to(Order.class).each(Order::getLines, ONE);
+          Mapper<Changes, Order> PLACE = map(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static Order order() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("PEN");
+            held.setQuantity(2);
+            final var order = new Order();
+            order.getLines().add(held);
+            return order;
+          }
+          static String refused(final Order order, final Supplier<Object> change) {
+            try {
+              return change.get().toString();
+            } catch (RefusedValueException e) {
+              return e.getField() + ": " + e.getReason() + " " + order;
+            }
+          }
+          static String update() {
+            final var order = order();
+            return refused(order, () -> ORDER.update(order, new Changes(List.of(new LineEdit(1L, null, null), new LineEdit(null, "HAT", null)))));
+          }
+          static String replace() {
+            final var order = order();
+            return refused(order, () -> ORDER.replace(order, new Changes(List.of(new LineEdit(1L, "PEN", 2), new LineEdit(null, "HAT", null)))));
+          }
+          static String heldKeepsItsOwn() {
+            return ORDER.update(order(), new Changes(List.of(new LineEdit(1L, null, null), new LineEdit(null, "HAT", 4)))).toString();
+          }
+          static String orElse() {
+            return ORDER_ONE.update(order(), new Changes(List.of(new LineEdit(null, "HAT", null)))).toString();
+          }
+          static String placed() {
+            return refused(new Order(), () -> PLACE.map(new Changes(List.of(new LineEdit(null, "HAT", null)))));
+          }
+        }
+        """
+      )
+    );
+    final var reason = "null was sent, and replace needs a value here (Line.quantity is an int); nothing was written";
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      final var path = column == columns.runtime ? "runtime" : "generated";
+      assertEquals(
+        "lines[1].quantity: " + reason + " [1:PENx2]",
+        ApplyColumns.run(column, "whole.Mappers", "update"),
+        path
+      );
+      assertEquals(
+        "lines[1].quantity: " + reason + " [1:PENx2]",
+        ApplyColumns.run(column, "whole.Mappers", "replace"),
+        path
+      );
+      assertEquals("[1:PENx2, null:HATx4]", ApplyColumns.run(column, "whole.Mappers", "heldKeepsItsOwn"), path);
+      assertEquals("[1:PENx2, null:HATx1]", ApplyColumns.run(column, "whole.Mappers", "orElse"), path);
+      assertEquals("lines[0].quantity: " + reason + " []", ApplyColumns.run(column, "whole.Mappers", "placed"), path);
+    }
+  }
+
+  @Test
   @DisplayName("what the generated mapper cannot repeat is refused by the processor alone, naming what to write")
   void unrepeatableWordsAreRefused() {
     final var refusals = new TreeMap<String, String>();

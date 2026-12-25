@@ -51,6 +51,6 @@ class UpdaterBeansTest {
     assertThat(shelves.replace(shelf, new ShelfChanges(null, "mug", 2))).isSameAs(shelf);
     assertThat(shelf.getPrice()).isEqualTo(6);
     assertThat(shelves.update(shelf, new ShelfChanges(null, null, 5)).getQuantity()).isEqualTo(5);
-    assertThat(shelf.getPrice()).isEqualTo(6);
+    assertThat(shelf.getPrice()).isEqualTo(15);
   }
 }

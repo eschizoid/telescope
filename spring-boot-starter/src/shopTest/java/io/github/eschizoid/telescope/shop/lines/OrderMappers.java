@@ -9,11 +9,12 @@ interface OrderMappers {
   Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class)
     .to(OrderLine.class)
     .matching(OrderLine::getId)
-    .set(OrderLine::getUnitPrice)
+    .setOnce(OrderLine::getSku)
+    .from(LineEdit::sku)
+    .setOnce(OrderLine::getUnitPrice)
     .using(Catalog::price);
 
   Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
     .to(Order.class)
-    .each(Order::getLines, ORDER_LINE)
-    .protect(Order::getNumber, Order::getCustomer);
+    .each(Order::getLines, ORDER_LINE);
 }
