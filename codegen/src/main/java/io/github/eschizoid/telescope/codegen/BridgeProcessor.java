@@ -7659,6 +7659,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String parentPkg
   ) {
     nestedElements.clear();
+    builtInNeeded.clear();
+    builtInBoxed.clear();
     referenceElements.clear();
     viaElementMethods.clear();
     threadedRefs.clear();
@@ -8489,6 +8491,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       !srcType.getKind().isPrimitive() &&
       writesPrimitive(target, fieldTarget)
     ) builtInNeeded.put(name, nullIntoPrimitive(target, fieldTarget, tgtType, fieldSource));
+    // A primitive property a chain writes through a wrapper's setter, constructor parameter or
+    // builder member is handed the null, as the runtime path hands it.
+    if (
+      chainLane() &&
+      tgtType.getKind().isPrimitive() &&
+      !srcType.getKind().isPrimitive() &&
+      !writesPrimitive(target, fieldTarget)
+    ) builtInBoxed.add(name);
     return name;
   }
 
@@ -8507,6 +8517,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * gives for a null into a primitive: the refusal, by the class's name.
    */
   private final Map<String, String> builtInNeeded = new HashMap<>();
+
+  /**
+   * The nested classes of a built-in conversion in a chain's lane whose forward direction gives the
+   * primitive's wrapper, and null for a null, for a property written through the wrapper.
+   */
+  private final Set<String> builtInBoxed = new HashSet<>();
 
   /** The source and target property being planned, set beside {@link #fieldComponent}. */
   private String fieldSource;
@@ -8837,8 +8853,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       } else if (plan.kind() == FieldPlan.Kind.CONVERT) {
         final var component = builtInComponents.get(entry.getKey());
         final var needed = builtInNeeded.get(entry.getKey());
-        emitConvertDirection(out, "forward", element.src(), element.tgt(), component, false, needed);
-        emitConvertDirection(out, "backward", element.tgt(), element.src(), component, true, null);
+        final var boxedNull = builtInBoxed.contains(entry.getKey());
+        emitConvertDirection(out, "forward", element.src(), element.tgt(), component, false, needed, boxedNull);
+        emitConvertDirection(out, "backward", element.tgt(), element.src(), component, true, null, false);
       } else if (plan.kind() == FieldPlan.Kind.RESHAPE) {
         emitReshapeDirection(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
         emitReshapeDirection(out, "backward", element.tgt(), element.src(), plan.subBridgeName(), bridgePkg);
@@ -8979,6 +8996,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * of a widening, which only a forward-only bridge has, refuses, as the runtime's does. {@code
    * backward} is true for that direction, whose {@code from} is the pair's target. {@code needed},
    * where not null, is what a null gives in place of the primitive's default: a chain's refusal.
+   * Where {@code boxedNull}, the direction gives the wrapper of {@code to}, and null for a null.
    */
   private void emitConvertDirection(
     final PrintWriter out,
@@ -8987,13 +9005,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror to,
     final String component,
     final boolean backward,
-    final String needed
+    final String needed,
+    final boolean boxedNull
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
     if (chainLane() && "backward".equals(direction)) return;
     final var in = rules.scalarOf(from);
     final var outScalar = rules.scalarOf(to);
-    out.println("    static " + scalarTypeName(to) + " " + direction + "(final " + scalarTypeName(from) + " in) {");
+    final var gives = boxedNull
+      ? processingEnv.getTypeUtils().boxedClass((PrimitiveType) to).getQualifiedName().toString()
+      : scalarTypeName(to);
+    out.println("    static " + gives + " " + direction + "(final " + scalarTypeName(from) + " in) {");
     if (backward && in != Scalar.STRING && outScalar != Scalar.STRING) {
       final var props = mirrorProps();
       out.println(
@@ -9007,7 +9029,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (!from.getKind().isPrimitive()) {
       out.println(
         "      if (in == null) return " +
-          (needed != null ? needed : primitiveDefaultLiteral(to.getKind()).orElse("null")) +
+          (needed != null ? needed : boxedNull ? "null" : primitiveDefaultLiteral(to.getKind()).orElse("null")) +
           ";"
       );
     }
