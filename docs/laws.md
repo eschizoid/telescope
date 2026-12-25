@@ -70,10 +70,10 @@ property by property into an object of another class; renamed it is refused sayi
 `set(T::x).from(S::y, MAPPER)`. `FromAgainstByNameTest` holds every pair of scalar types, containers and `Optional`s of
 them.
 
-**A null never becomes 0 or false; a nullable value into an `Optional` gives an empty one.** A null, or an empty
-`Optional`, that a primitive would have to take is refused with an `IllegalArgumentException` naming where it was read,
-whichever word or rule of one name reads it; an `orElse` gives the value instead, and `set(x).to(null)` writes the
-default on purpose.
+**A null never becomes 0 or false; a nullable value into an `Optional` gives an empty one, and an empty `Optional` into
+a nullable value gives null.** A null, or an empty `Optional`, that a primitive would have to take is refused with an
+`IllegalArgumentException` naming where it was read, whichever word or rule of one name reads it; an `orElse` gives the
+value instead, and `set(x).to(null)` writes the default on purpose.
 
 ```java
 assertThrows(IllegalArgumentException.class, () -> MAP.map(new S(null))); assertEquals(Optional.empty(), MAP.map(new S(null)).author());

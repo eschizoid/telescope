@@ -254,7 +254,7 @@ final class LawsGenerator {
 
   /** A pair of non-scalar types of one name: a nested class, a container, an Optional. */
   private Ty[] pair(final int depth) {
-    final var kind = random.nextInt(11);
+    final var kind = random.nextInt(12);
     final Scalar[] scalars = boxedPair();
     return switch (kind) {
       case 0, 1 -> {
@@ -273,6 +273,11 @@ final class LawsGenerator {
         final var n = nested(depth);
         // A nullable value maps into an Optional of another class.
         yield new Ty[] { new Obj(n[0].name()), new Opt(new Obj(n[1].name())) };
+      }
+      case 10 -> {
+        final var n = nested(depth);
+        // An Optional of an object maps into a nullable object of another class.
+        yield new Ty[] { new Opt(new Obj(n[0].name())), new Obj(n[1].name()) };
       }
       // Containers in containers, their elements converted.
       case 8 -> new Ty[] { new ListOf(new ListOf(scalars[0])), new ListOf(new ListOf(scalars[1])) };
