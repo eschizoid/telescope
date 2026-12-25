@@ -24,10 +24,11 @@ assertEquals(run(RUNTIME, MAP, s), run(GENERATED, MAP, s));
 ```
 
 Not true by design: the processor sees the module it compiles and the runtime path sees only the mapper. So the
-processor alone refuses a chain that leaves unnamed another chain of a pair it converts (the runtime path converts that
-pair by name), a value given to `to` or `orElse` that it would have to read from a `private` field, a lambda with a
-block body, and a method of anything but a constant. A chain in a nested class or built in a method runs on the runtime
-path on purpose. Each of these is a compile error with the line to write.
+processor alone refuses a chain that leaves unnamed another chain of a pair it converts, a class mapped to itself
+included (the runtime path converts that pair by name, or copies the class as it is), a value given to `to` or `orElse`
+that it would have to read from a `private` field, a lambda with a block body, and a method of anything but a constant.
+A chain in a nested class or built in a method runs on the runtime path on purpose. Each of these is a compile error
+with the line to write.
 
 **Each property holds what its rule says.** A word fills its property; every other property is filled from the source
 property of its name, by the conversions of [what maps itself](mapping.md#what-maps-itself).

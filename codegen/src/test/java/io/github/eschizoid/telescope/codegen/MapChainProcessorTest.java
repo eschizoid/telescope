@@ -1652,17 +1652,60 @@ class MapChainProcessorTest {
   }
 
   @Test
-  @DisplayName("an enum of one type on both sides is handed across, whatever chain maps the enum to itself")
-  void sameEnumIsHandedAcross() {
-    final var compiled = enums(
+  @DisplayName(
+    "an enum of one type on both sides, which a chain of the same class maps to itself, is refused until a word names" +
+      " the chain or copies it, and a copying word hands it across"
+  )
+  void sameEnumMappedBesideIsNamedOrCopied() {
+    final var refused = enums(
       STATUS +
         "Mapper<Status, Status> TIDY = map(Status.class).to(Status.class)" +
         ".set(Status.ARCHIVED).from(Status.DELETED);\n" +
         "Mapper<Same, SameView> SAME = map(Same.class).to(SameView.class);\n"
     );
-    assertTrue(compiled.success(), compiled::errorMessages);
-    final var same = compiled.generated().get("e.OrderMappers_SAME");
+    assertFalse(refused.success());
+    assertTrue(
+      refused
+        .errorMessages()
+        .contains("OrderMappers.SAME: Same.status is copied as it is, though TIDY maps Status to Status"),
+      refused::errorMessages
+    );
+    final var copied = enums(
+      STATUS +
+        "Mapper<Status, Status> TIDY = map(Status.class).to(Status.class)" +
+        ".set(Status.ARCHIVED).from(Status.DELETED);\n" +
+        "Mapper<Same, SameView> SAME = map(Same.class).to(SameView.class).set(SameView::status).from(Same::status).set(SameView::byCode).from(Same::byCode);\n"
+    );
+    assertTrue(copied.success(), copied::errorMessages);
+    final var same = copied.generated().get("e.OrderMappers_SAME");
     assertFalse(same.contains("OrderMappers_TIDY"), same);
+    final var named = enums(
+      STATUS +
+        "Mapper<Status, Status> TIDY = map(Status.class).to(Status.class)" +
+        ".set(Status.ARCHIVED).from(Status.DELETED);\n" +
+        "Mapper<Same, SameView> SAME = map(Same.class).to(SameView.class)" +
+        ".set(SameView::status).from(Same::status, TIDY).each(SameView::byCode, TIDY);\n"
+    );
+    assertTrue(named.success(), named::errorMessages);
+    assertTrue(named.generated().get("e.OrderMappers_SAME").contains("OrderMappers_TIDY"));
+    final var sources = new ArrayList<>(
+      List.of(enumSources(STATUS + "Mapper<Same, SameView> SAME = map(Same.class).to(SameView.class);\n"))
+    );
+    sources.add(
+      ProcessorHarness.source(
+        "e.Others",
+        "package e;\nimport static io.github.eschizoid.telescope.Telescope.map;\nimport io.github.eschizoid.telescope.conversion.Mapper;\n" +
+          "public interface Others {\n  Mapper<Status, Status> TIDY = map(Status.class).to(Status.class)" +
+          ".set(Status.ARCHIVED).from(Status.DELETED);\n}\n"
+      )
+    );
+    final var elsewhere = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      sources.toArray(JavaFileObject[]::new)
+    );
+    assertTrue(elsewhere.success(), elsewhere::errorMessages);
+    assertFalse(elsewhere.generated().get("e.OrderMappers_SAME").contains("Others_TIDY"));
   }
 
   @Test

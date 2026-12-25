@@ -74,10 +74,16 @@ public final class ChainRules<T> {
   }
 
   /**
-   * Another mapper of a pair, as a refusal names it: {@code label} as {@code M.INNER}, and {@code
-   * field}, the name a chain writes to name it, or null where no field holds it.
+   * Another mapper of a pair, as a refusal names it: {@code label} as {@code M.INNER}, {@code
+   * field}, the name a chain writes to name it, or null where no field holds it, and {@code
+   * carrier}, the binary name of the class declaring it, or null where it is not known.
    */
-  public record Declared(String label, String field) {}
+  public record Declared(String label, String field, String carrier) {
+    /** A mapper whose declaring class is not known. */
+    public Declared(final String label, final String field) {
+      this(label, field, null);
+    }
+  }
 
   /**
    * A chain's {@code set(Target.X).from(Source.A, Source.B)}, by the constants' names: the target
@@ -93,16 +99,54 @@ public final class ChainRules<T> {
   private final PairingRules<T> rules;
   private final Predicate<String> taken;
   private final EntityFacts<T> entities;
+  private final String carrier;
 
   public ChainRules(final PropertySystem<T> props) {
-    this(props, name -> false, null);
+    this(props, name -> false, null, null);
   }
 
-  private ChainRules(final PropertySystem<T> props, final Predicate<String> taken, final EntityFacts<T> entities) {
+  private ChainRules(
+    final PropertySystem<T> props,
+    final Predicate<String> taken,
+    final EntityFacts<T> entities,
+    final String carrier
+  ) {
     this.props = props;
     this.rules = new PairingRules<>(props);
     this.taken = taken;
     this.entities = entities;
+    this.carrier = carrier;
+  }
+
+  /**
+   * These rules, for a chain declared in the class of binary name {@code carrier}: a mapper is the
+   * chain's class's own when it is declared there, compared by binary name, so two classes of one
+   * simple name in two packages are told apart.
+   */
+  public ChainRules<T> inClass(final String carrier) {
+    return new ChainRules<>(props, taken, entities, carrier);
+  }
+
+  /** Whether {@code other} is declared in the class of the chain labelled {@code field}. */
+  private boolean own(final Declared other, final String field) {
+    if (carrier != null && other.carrier() != null) return carrier.equals(other.carrier());
+    return other.label().startsWith(field.substring(0, field.indexOf('.') + 1));
+  }
+
+  /** The simple name of the field holding {@code other}, without the class its label names. */
+  private static String fieldName(final Declared other) {
+    return other.label().substring(other.label().indexOf('.') + 1);
+  }
+
+  /**
+   * How the chain labelled {@code field} names {@code other}, a mapper of another class: by its
+   * label, or, where that class's simple name is the chain's class's own, by its full name.
+   */
+  private String otherName(final Declared other, final String field) {
+    final var ownSimple = field.substring(0, field.indexOf('.'));
+    if (other.carrier() == null || other.field() == null) return other.label();
+    final var simple = other.carrier().substring(other.carrier().lastIndexOf('.') + 1).replace('$', '.');
+    return simple.equals(ownSimple) ? other.carrier().replace('$', '.') + "." + other.field() : other.label();
   }
 
   /**
@@ -110,7 +154,7 @@ public final class ChainRules<T> {
    * field of a name, so a mapper a refusal proposes to declare there takes another.
    */
   public ChainRules<T> namesTaken(final Predicate<String> taken) {
-    return new ChainRules<>(props, taken, entities);
+    return new ChainRules<>(props, taken, entities, carrier);
   }
 
   /**
@@ -122,7 +166,7 @@ public final class ChainRules<T> {
    * reference.
    */
   public ChainRules<T> withEntities(final EntityFacts<T> entities) {
-    return new ChainRules<>(props, taken, entities);
+    return new ChainRules<>(props, taken, entities, carrier);
   }
 
   /**
@@ -421,6 +465,8 @@ public final class ChainRules<T> {
       rootTarget
     );
     if (enumRefusal != null) return new Checked<>(enumRefusal, List.copyOf(cases));
+    final var copiedRefusal = copiedRefusal(field, walk, byName, rootKey, claimedBy(rows, target), declaredBy);
+    if (copiedRefusal != null) return new Checked<>(copiedRefusal, List.copyOf(cases));
     // A property of one name whose two types nothing converts is refused here, in the chain's
     // words,
     // before either path builds anything.
@@ -767,6 +813,106 @@ public final class ChainRules<T> {
     );
   }
 
+  /**
+   * The refusal of a property of one class on both sides, one value or the elements of two
+   * containers, paired by name and so copied as it is, though another mapper of the chain's own
+   * class maps that class to itself, or null: a mapper declared for a pair the chain converts is
+   * named, equal classes included, and a word copying the property says the copy is meant.
+   */
+  private String copiedRefusal(
+    final String field,
+    final PairWalk.Walk<T> walk,
+    final Map<String, Set<String>> byName,
+    final String rootKey,
+    final Set<String> claimedAtTop,
+    final BiFunction<T, T, List<Declared>> declaredBy
+  ) {
+    if (declaredBy == null) return null;
+    for (final var pair : walk.visited()) {
+      final var key = key(pair.source(), pair.target());
+      final var names = byName.getOrDefault(key, Set.of());
+      for (final var written : props.properties(pair.target())) {
+        final var name = written.name();
+        if (!names.contains(name) || (key.equals(rootKey) && claimedAtTop.contains(name))) continue;
+        final var read = propertyOf(pair.source(), name);
+        if (read == null) continue;
+        // The class held on both sides, through every container the two types hold it in, of one
+        // kind or two, as a list into a set.
+        T readType = read.member();
+        T writtenType = written.member();
+        ContainerView.Kind first = null;
+        var depth = 0;
+        var arrayed = false;
+        while (true) {
+          if (props.isArrayType(readType) && props.isArrayType(writtenType)) {
+            // An array's elements have no word; they are converted in a lambda.
+            arrayed = true;
+            depth++;
+            readType = props.componentType(readType);
+            writtenType = props.componentType(writtenType);
+            continue;
+          }
+          final var view = rules.containerViewOf(readType);
+          final var other = rules.containerViewOf(writtenType);
+          if (view == null || other == null || view.elementType() == null || other.elementType() == null) break;
+          if (first == null) first = view.kind();
+          depth++;
+          readType = view.elementType();
+          writtenType = other.elementType();
+        }
+        if (!props.sameType(props.rawType(readType), props.rawType(writtenType))) continue;
+        final var held = props.rawType(readType);
+        // Only a mapper the chain's own class declares, other than the chain, is one its writer
+        // meant for the class; a mapper elsewhere leaves a copy what one expects.
+        final var declared = declaredBy.apply(held, held);
+        final var others =
+          declared == null
+            ? List.<Declared>of()
+            : declared
+                .stream()
+                .filter(o -> own(o, field) && !(o.field() != null && field.endsWith("." + o.field())))
+                .toList();
+        if (others.isEmpty()) continue;
+        final var label = others.getFirst().label();
+        final var mapper = others.getFirst().field() != null ? others.getFirst().field() : label;
+        final var sourceOwner = props.simpleName(props.rawType(pair.source()));
+        final var targetOwner = props.simpleName(props.rawType(pair.target()));
+        final var targetAccessor = ChainWording.accessor(name, props.isRecordType(pair.target()), false);
+        final var sourceAccessor = ChainWording.accessor(name, props.isRecordType(pair.source()), false);
+        final var copy =
+          "set(" + targetOwner + "::" + targetAccessor + ").from(" + sourceOwner + "::" + sourceAccessor + ")";
+        // One value or one container of the class is named by a word; the elements of a container
+        // held in another have no word, and are converted in a lambda.
+        final var named =
+          depth > 1 || arrayed
+            ? null
+            : depth == 0
+              ? "set(" +
+                targetOwner +
+                "::" +
+                targetAccessor +
+                ").from(" +
+                sourceOwner +
+                "::" +
+                sourceAccessor +
+                ", " +
+                mapper +
+                ")"
+              : naming(sourceOwner, targetOwner, sourceAccessor, targetAccessor, first, mapper);
+        return ChainWording.copiedThoughMapped(
+          field,
+          sourceOwner + "." + name,
+          mapper,
+          props.simpleName(held),
+          key.equals(rootKey) ? named : null,
+          key.equals(rootKey) ? copy : null,
+          key.equals(rootKey) && named == null
+        );
+      }
+    }
+    return null;
+  }
+
   /** Whether {@code from} and {@code to} are two different enums. */
   private boolean differentEnums(final T from, final T to) {
     return (props.isEnumType(from) && props.isEnumType(to) && !props.sameType(props.rawType(from), props.rawType(to)));
@@ -884,12 +1030,12 @@ public final class ChainRules<T> {
     for (final var other : others) {
       labels.add(other.label());
       if (other.field() == null || word == null) continue;
-      final var own = other.label().startsWith(ownClass);
-      final var simple = own ? other.label().substring(ownClass.length()) : other.field();
+      final var own = own(other, field);
+      final var simple = own ? fieldName(other) : other.field();
       // A field of the same class declared after the chain, which the caller names by its label, is
       // null when the chain is declared: a lambda reads it when it maps, so the lambda names it by
       // its class, which it may; any other word names it once it is moved before the chain.
-      final var named = qualified ? other.label() : own ? simple : other.label();
+      final var named = own ? (qualified ? other.label() : simple) : otherName(other, field);
       if (own) taken.add(simple);
       if (own && !qualified && other.field().equals(other.label())) declaredAfter.add(simple);
       final var said = word.apply(named);
@@ -1061,8 +1207,8 @@ public final class ChainRules<T> {
         null
       );
     }
-    final var own = named.label().startsWith(ownClass);
-    final var mapper = own ? named.label().substring(ownClass.length()) : named.label();
+    final var own = own(named, field);
+    final var mapper = own ? fieldName(named) : otherName(named, field);
     final var moved = own && named.field().equals(named.label()) ? mapper : null;
     final var words = namings(sourceOwner, targetOwner, s, t, mapper);
     final var names = new HashSet<String>(

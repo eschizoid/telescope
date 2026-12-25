@@ -1143,6 +1143,49 @@ public final class ChainWording {
   }
 
   /**
+   * The refusal of property {@code property}, of class {@code held} on both sides, copied as it is
+   * by name though {@code mapper} maps that class to itself, with the word naming the mapper,
+   * {@code named}, and the one copying it, {@code copy}, where the chain's own words reach it; the
+   * elements of containers held in containers through a lambda where {@code inLambda}; else where
+   * to name it.
+   */
+  public static String copiedThoughMapped(
+    final String field,
+    final String property,
+    final String mapper,
+    final String held,
+    final String named,
+    final String copy,
+    final boolean inLambda
+  ) {
+    final var out = new StringBuilder(field)
+      .append(": ")
+      .append(property)
+      .append(" is copied as it is, though ")
+      .append(mapper)
+      .append(" maps ")
+      .append(held)
+      .append(" to ")
+      .append(held);
+    if (named != null) {
+      out.append("\n  Write ").append(named).append(", or ").append(copy).append(" to copy it");
+    } else if (inLambda) {
+      out
+        .append("\n  Convert its elements through ")
+        .append(mapper)
+        .append(" in a lambda, or write ")
+        .append(copy)
+        .append(" to copy it");
+    } else {
+      out
+        .append("\n  Name ")
+        .append(mapper)
+        .append(" for it in a mapper of the pair holding it, or copy it there with a word of its own");
+    }
+    return out.toString();
+  }
+
+  /**
    * The line after a refusal naming mappers {@code later}, fields of the chain's class declared
    * after the chain {@code chain}: a chain holds each mapper it names when it is declared, so each
    * is moved before it.
