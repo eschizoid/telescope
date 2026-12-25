@@ -709,9 +709,10 @@ its class's binary name (`shop.OrderMappers.EDITS`) where one does, so two class
 startup. On Spring the application's own fields, those of its auto-configuration packages, are named among themselves
 first, and a library's field takes its short name only where it is free, so a library renames none of the application's
 beans. A field whose rows call a service, its own or through a mapper it converts through, holds the field's mapper
-bound to the container's one bean of each service; any other field's bean is the field's own value. Spring registers
-every field's definition lazy, so a bean is built with the first bean that injects it, at startup for a singleton, and a
-library's field nothing injects is never built and looks up no service. Spring registers the definitions in
+bound to the container's one bean of each service and is built at startup; any other field's bean is the field's own
+value, built only when something uses it, whatever its type. On Spring a field outside the auto-configuration packages,
+as one of a library, is lazy whatever its rows, so it is built with the first bean that injects it and never where
+nothing does; where no packages are recorded every field is the application's. Spring registers the definitions in
 `TelescopeBridgeFields`, a static `BeanDefinitionRegistryPostProcessor` reading the bean class loader: each calls the
 static factory `field(String, ConfigurableListableBeanFactory)` or, with services,
 `bound(String, String, ConfigurableListableBeanFactory)`, handed the field's binary name as a string and never a class

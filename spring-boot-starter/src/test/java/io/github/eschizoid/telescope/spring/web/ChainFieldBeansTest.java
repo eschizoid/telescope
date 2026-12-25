@@ -18,13 +18,16 @@ import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 
 /**
  * A {@code map(...).to(...)} mapper asking a bean the application does not declare, or declares
  * twice with none primary, fails startup naming the mapper, the word and the bean, in a mapper's
- * words, where a bean built at startup injects it; where nothing injects it, it is never built and
- * fails nothing. The model is compiled with the processor into a loader of its own.
+ * words; a library's mapper, outside the application's auto-configuration packages, fails so where
+ * a bean built at startup injects it, and where nothing injects it is never built and fails
+ * nothing. The model is compiled with the processor into a loader of its own.
  */
 class ChainFieldBeansTest {
 
@@ -113,9 +116,12 @@ class ChainFieldBeansTest {
   }
 
   @Test
-  @DisplayName("a bean the mapper asks for and the application lacks fails startup in a mapper's words")
+  @DisplayName(
+    "a bean a library's mapper, injected at startup, asks for and the application lacks fails startup in a mapper's words"
+  )
   void missingBeanFailsStartup() throws ClassNotFoundException {
     runner()
+      .withInitializer(context -> AutoConfigurationPackages.register((BeanDefinitionRegistry) context, "app"))
       .withUserConfiguration(loader.loadClass("cf.Pricing"))
       .run(context -> {
         final var failure = context.getStartupFailure();
@@ -146,11 +152,25 @@ class ChainFieldBeansTest {
   }
 
   @Test
-  @DisplayName("a mapper nothing injects is never built, and fails nothing though the bean it asks for is missing")
-  void mapperNothingInjectsFailsNothing() throws ClassNotFoundException {
-    runner().run(context -> {
-      assertNull(context.getStartupFailure());
-      assertFalse(context.getBeanFactory().containsSingleton("ShopMappers.PRICED"));
-    });
+  @DisplayName(
+    "a library's mapper nothing injects is never built, and fails nothing though the bean it asks for is missing"
+  )
+  void libraryMapperNothingInjectsFailsNothing() throws ClassNotFoundException {
+    runner()
+      .withInitializer(context -> AutoConfigurationPackages.register((BeanDefinitionRegistry) context, "app"))
+      .run(context -> {
+        assertNull(context.getStartupFailure());
+        assertFalse(context.getBeanFactory().containsSingleton("ShopMappers.PRICED"));
+      });
+  }
+
+  @Test
+  @DisplayName(
+    "a mapper of the application's own packages whose bean is missing fails startup though nothing injects it"
+  )
+  void ownMapperFailsStartupUninjected() throws ClassNotFoundException {
+    runner()
+      .withInitializer(context -> AutoConfigurationPackages.register((BeanDefinitionRegistry) context, "cf"))
+      .run(context -> assertNotNull(context.getStartupFailure()));
   }
 }

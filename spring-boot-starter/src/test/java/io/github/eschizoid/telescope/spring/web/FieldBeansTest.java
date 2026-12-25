@@ -53,15 +53,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Pins the beans the starter registers for {@code @Bridge} fields: one per field, of the field's
- * own type and named after it, built only when something injects it. A field whose rows call a
- * service is bound to the context's bean of each service, and a service with no bean, or two with
- * none primary, fails startup naming the field, the row and the service where a bean built at
- * startup injects the field, and nothing where nothing does; any other field's bean is the field's
- * own value, a {@code Mapper} field's too; a private field has none; two fields of one pair are two
- * beans, each injected by its name; a bean of the same type the application declares stands beside
- * the field's; and a controller that injects the field's bean converts through it bound. The model
- * is compiled with the processor into a loader of its own, so no other test's context sees its
- * fields.
+ * own type and named after it. A field whose rows call a service is bound to the context's bean of
+ * each service, and a service with no bean, or two with none primary, fails startup naming the
+ * field, the row and the service; a library's field, outside the application's auto-configuration
+ * packages, fails so only where a bean built at startup injects it, and nothing where nothing does;
+ * any other field's bean is the field's own value, built only when something injects it, a {@code
+ * Mapper} field's too; a private field has none; two fields of one pair are two beans, each
+ * injected by its name; a bean of the same type the application declares stands beside the field's;
+ * and a controller that injects the field's bean converts through it bound. The model is compiled
+ * with the processor into a loader of its own, so no other test's context sees its fields.
  */
 class FieldBeansTest {
 
@@ -454,6 +454,13 @@ class FieldBeansTest {
     }
   }
 
+  /**
+   * Records {@code root} as {@code context}'s auto-configuration package, as an application does.
+   */
+  private static void applicationIn(final ConfigurableApplicationContext context, final String root) {
+    AutoConfigurationPackages.register((BeanDefinitionRegistry) context, root);
+  }
+
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static WebApplicationContextRunner runner(final String... services) {
     var runner = WebMvcTestSupport.runner().withClassLoader(loader);
@@ -537,6 +544,7 @@ class FieldBeansTest {
       final var factory = context.getBeanFactory();
       assertTrue(factory.getBeanDefinition("Notes.NOTE").isLazyInit());
       assertFalse(factory.containsSingleton("Notes.NOTE"));
+      assertFalse(factory.getBeanDefinition("Shop.LINE").isLazyInit());
       final var type = ResolvableType.forClassWithGenerics(Mapper.class, type("Note"), type("NoteDto"));
       assertSame(field("Notes", "NOTE"), context.getBeanProvider(type).getObject());
       assertTrue(factory.containsSingleton("Notes.NOTE"));
@@ -630,7 +638,7 @@ class FieldBeansTest {
   )
   void theApplicationKeepsItsShortName() {
     runner("catalog:Catalog", "labels:Labels")
-      .withInitializer(context -> AutoConfigurationPackages.register((BeanDefinitionRegistry) context, "pa"))
+      .withInitializer(context -> applicationIn(context, "pa"))
       .run(context -> {
         assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
         assertSame(field("pa.Mappers", "DTO"), context.getBean("Mappers.DTO"));
@@ -716,26 +724,41 @@ class FieldBeansTest {
 
   @Test
   @DisplayName(
-    "a field calling a service is built only when injected, so one nothing injects fails nothing though its service" +
-      " has no bean"
+    "a library's field calling a service is built only when injected, so one nothing injects fails nothing though" +
+      " its service has no bean"
   )
-  void fieldNothingInjectsNeedsNoService() {
-    runner("labels:Labels").run(context -> {
-      assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
-      final var factory = context.getBeanFactory();
-      assertTrue(factory.getBeanDefinition("Shop.LINE").isLazyInit());
-      assertFalse(factory.containsSingleton("Shop.LINE"));
-      assertTrue(factory.containsSingleton("labels"));
-    });
+  void libraryFieldNothingInjectsNeedsNoService() {
+    runner("labels:Labels")
+      .withInitializer(context -> applicationIn(context, "app"))
+      .run(context -> {
+        assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
+        final var factory = context.getBeanFactory();
+        assertTrue(factory.getBeanDefinition("Shop.LINE").isLazyInit());
+        assertFalse(factory.containsSingleton("Shop.LINE"));
+        assertTrue(factory.containsSingleton("labels"));
+      });
   }
 
   @Test
   @DisplayName(
-    "a service with no bean fails startup naming the field, the row and the service, where a controller injects the" +
-      " field"
+    "a field whose service has no bean fails startup though nothing injects it, in the application's packages or" +
+      " where no packages are known"
+  )
+  void ownFieldFailsStartupUninjected() {
+    runner("labels:Labels").run(context -> assertTrue(causes(context.getStartupFailure()).contains("Shop.LINE")));
+    runner("labels:Labels")
+      .withInitializer(context -> applicationIn(context, "fx"))
+      .run(context -> assertTrue(causes(context.getStartupFailure()).contains("Shop.LINE")));
+  }
+
+  @Test
+  @DisplayName(
+    "a library's field whose service has no bean fails startup naming the field, the row and the service, where a" +
+      " controller injects it"
   )
   void missingServiceFailsStartup() {
     runner("labels:Labels")
+      .withInitializer(context -> applicationIn(context, "app"))
       .withUserConfiguration(type("LineApi"))
       .run(context -> {
         final var failure = context.getStartupFailure();

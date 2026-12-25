@@ -2,12 +2,14 @@
 
 **Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04 and 2026-12-25; the registry removed 2026-12-24)
 
-> **Amendment (2026-12-25, a field nothing injects is never built).** A field's bean whose rows call a service is built
-> at startup when the application injects it, so a missing service fails startup naming the field and the word, and a
-> library's field the application does not inject is never built and looks up no service. Spring registers every field's
-> definition lazy, so it is built with the first bean that injects it, at startup for a singleton the context builds
-> then, and at first use where only a lazy injection point or an `ObjectProvider` reaches it. The Quarkus extension
-> builds at startup each field bean with services it registers.
+> **Amendment (2026-12-25, a library's field nothing injects is never built).** A field's bean whose rows call a service
+> is built at startup when it is the application's own or the application injects it, so a missing service fails startup
+> naming the field and the word, and a library's field the application does not inject is never built and looks up no
+> service. On Spring a field is the application's own when its class is in the auto-configuration packages or below, or
+> wherever none are recorded; a library's field is registered lazy, so it is built with the first bean that injects it,
+> at startup for a singleton the context builds then, and at first use where only a lazy injection point or an
+> `ObjectProvider` reaches it. On Quarkus a field is the application's own when its class is in the application's index,
+> and a field outside it is registered only where an injection point names its type.
 
 > **Registry removed (2026-12-24, ADR-0030).** `TelescopeMapperRegistry`, its setting `telescope.registry.fail-fast` and
 > its refusal of two `Mapper` beans for one pair are gone from both starters. Two mappers of one pair are ordinary, a
@@ -153,11 +155,11 @@ handler stays one call.
      synthetic bean per field of a class in the application's index, typed by the field's declared type. A field the
      processor never saw has no provider and no bean, and is bound with `with`. A field whose rows call a service is
      declared package-private or wider, since its provider reads it.
-   - **Resolved once, at startup.** Each bean is a singleton built at startup: Spring builds it with the first bean
-     built at startup that injects it, and the Quarkus extension creates each one when the application starts rather
-     than on first use. No bean of a service type, or two with none primary, fails startup with the field, the row and
-     the service named, and the two bean names, in words `EndpointMappers` holds for both starters. The Quarkus
-     deployment marks the service beans it looks up as unremovable.
+   - **Resolved once, at startup.** Each bean is a singleton built at startup: Spring builds it with the other
+     singletons, and the Quarkus extension creates each one when the application starts rather than on first use. No
+     bean of a service type, or two with none primary, fails startup with the field, the row and the service named, and
+     the two bean names, in words `EndpointMappers` holds for both starters. The Quarkus deployment marks the service
+     beans it looks up as unremovable.
    - **Matched by type, then by the field's name.** An injection point of the field's generic type takes the field's
      bean. The bean is named, and qualified, by the field as its class writes it, `OrderMappers.EDITS`: a Spring bean
      name usable with `@Qualifier`, a CDI `@Named`. One declaration per pair is allowed in a compilation, so two beans

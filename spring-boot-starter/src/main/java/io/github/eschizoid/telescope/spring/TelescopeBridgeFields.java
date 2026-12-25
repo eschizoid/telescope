@@ -33,22 +33,25 @@ import org.springframework.core.ResolvableType;
  * {@code EditMapper<OrderChanges, Order>}, {@code Mapper<Order, OrderDto>} or {@code
  * TwoWayMapper<Order, OrderDto>}. Where the field's rows call a service, their own or through a
  * mapper they convert through, the bean holds the field's mapper bound to the one bean of each
- * service; any other field's bean is the field's own value. Every such bean is lazy: it is built
- * when a bean that injects it is, which for a singleton the context builds at startup is startup,
- * and never where nothing injects it, so a library's mapper the application does not use costs
- * nothing and asks for no service. The fields are the ones the {@code @Bridge} processor recorded
- * in its generated providers, which {@code ServiceLoader} finds; the field's value is read from its
- * provider, so nothing is scanned or read reflectively. A private field has no bean, since no
- * provider can read it.
+ * service, and is built with the other singletons at startup; any other field's bean is the field's
+ * own value, built only when something injects it. Where the context records its auto-configuration
+ * packages, a field of a class outside them, as one of a library, is lazy whatever its rows: it is
+ * built when a bean that injects it is, which for a singleton the context builds at startup is
+ * startup, and never where nothing injects it, so a library's mapper the application does not use
+ * costs nothing and asks for no service. The fields are the ones the {@code @Bridge} processor
+ * recorded in its generated providers, which {@code ServiceLoader} finds; the field's value is read
+ * from its provider, so nothing is scanned or read reflectively. A private field has no bean, since
+ * no provider can read it.
  *
  * <p>Each bean is named as {@link #beanNames} names it, after the field as its class writes it,
  * {@code OrderMappers.EDITS}, or by its class's binary name, {@code shop.OrderMappers.EDITS}; the
  * binary name is always an alias. Either name is what a {@code @Qualifier} takes. It is an ordinary
  * bean of its type: another bean of that type, a second field's or the application's own, makes an
  * unqualified injection point ambiguous. A service with no bean, or with two beans and none
- * primary, fails the building of the field's bean naming the field, the row and the service, so it
- * fails startup where a bean built at startup injects the field, and the first use where only a
- * lazy injection point or an {@code ObjectProvider} reaches it.
+ * primary, fails the building of the field's bean naming the field, the row and the service: at
+ * startup for a field of the application, and for a library's field where a bean built at startup
+ * injects it, and at the first use where only a lazy injection point or an {@code ObjectProvider}
+ * reaches a library's field.
  *
  * <p>Each definition calls a static factory method of this class with the field's binary name as a
  * string, never a class literal, so Spring AOT writes code for it whatever the access of the class
@@ -79,6 +82,7 @@ public final class TelescopeBridgeFields
   @Override
   public void postProcessBeanDefinitionRegistry(final BeanDefinitionRegistry registry) throws BeansException {
     final var lines = new StringBuilder();
+    final var packages = applicationPackages(registry);
     for (final var named : beanNames(BridgeRegistry.fields(loader), registry).entrySet()) {
       final var provider = named.getKey();
       final var name = named.getValue();
@@ -94,7 +98,7 @@ public final class TelescopeBridgeFields
       final var arguments = definition.getConstructorArgumentValues();
       arguments.addIndexedArgumentValue(0, BridgeRegistry.fullBeanName(provider));
       definition.setAutowireMode(AutowireCapableBeanFactory.AUTOWIRE_CONSTRUCTOR);
-      definition.setLazyInit(true);
+      definition.setLazyInit(provider.services().isEmpty() || !inside(provider, packages));
       if (provider.services().isEmpty()) {
         definition.setFactoryMethodName("field");
       } else {
@@ -119,15 +123,12 @@ public final class TelescopeBridgeFields
    * field is named by {@link BridgeRegistry#beanNames}. Iterates in the order of {@code fields}.
    */
   static Map<BridgeProvider, String> beanNames(final List<BridgeProvider> fields, final Object factory) {
-    if (!(factory instanceof BeanFactory beans) || !AutoConfigurationPackages.has(beans)) {
-      return BridgeRegistry.beanNames(fields);
-    }
-    final var packages = AutoConfigurationPackages.get(beans);
+    final var packages = applicationPackages(factory);
+    if (packages == null) return BridgeRegistry.beanNames(fields);
     final var own = new ArrayList<BridgeProvider>();
     final var others = new HashMap<String, Integer>();
     for (final var field : fields) {
-      final var in = field.declaringType().getPackageName();
-      if (packages.stream().anyMatch(root -> in.equals(root) || in.startsWith(root + "."))) own.add(field);
+      if (inside(field, packages)) own.add(field);
       else others.merge(BridgeRegistry.beanName(field), 1, Integer::sum);
     }
     final var named = BridgeRegistry.beanNames(own);
@@ -145,6 +146,20 @@ public final class TelescopeBridgeFields
       );
     }
     return names;
+  }
+
+  // The auto-configuration packages factory records, or null where it records none.
+  private static List<String> applicationPackages(final Object factory) {
+    if (!(factory instanceof BeanFactory beans) || !AutoConfigurationPackages.has(beans)) return null;
+    return AutoConfigurationPackages.get(beans);
+  }
+
+  // Whether field's class is the application's own: in one of packages or below, or anywhere where
+  // packages is null, since then nothing tells a library's field apart.
+  private static boolean inside(final BridgeProvider field, final List<String> packages) {
+    if (packages == null) return true;
+    final var in = field.declaringType().getPackageName();
+    return packages.stream().anyMatch(root -> in.equals(root) || in.startsWith(root + "."));
   }
 
   @Override
