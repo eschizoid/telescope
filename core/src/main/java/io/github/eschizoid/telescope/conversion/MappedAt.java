@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.conversion;
 
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.io.Serial;
 
 /**
@@ -23,7 +24,7 @@ public final class MappedAt extends RuntimeException {
    * added as a suppressed exception, to be thrown again by the caller.
    */
   public static RuntimeException at(final RuntimeException failure, final String where) {
-    if (failure instanceof RefusedValueException) return failure;
+    if (failure instanceof RefusedValueException || failure instanceof ValueRefused) return failure;
     // One exception thrown again and again, as a constant, carries each place once and few of them.
     var notes = 0;
     for (final var suppressed : failure.getSuppressed()) {

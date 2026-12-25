@@ -1,6 +1,6 @@
 # ADR-0028: A mapper declared as a chain, `map(Source.class).to(Target.class)`
 
-**Status:** Accepted · **Date:** 2026-12-23 · **Amended:** 2026-12-24
+**Status:** Accepted · **Date:** 2026-12-23 · **Amended:** 2026-12-24, 2026-12-25
 
 ## Context
 
@@ -206,6 +206,34 @@ static method stays on its line. A `from` is one lambda, or method references, a
    as it is.
 6. **A lambda that captures a local** exists only in a chain built in a method or a static block, which runs on the
    runtime path; the warning that chain logs says so.
+
+## Amendment (2026-12-25): a null never becomes 0 or false
+
+A chain refuses a null that would have to be written into a primitive, where it wrote the primitive's default in
+silence:
+
+```
+items[1].quantity: a value is needed here (Item.quantity is an int)
+```
+
+1. **Every way in.** A property of one name, a renamed one, steps and a null on the way through them, a lambda, a bean's
+   answer, a mapper's answer and an empty `Optional`, at every depth, in lists, sets and maps, on both paths. Java's
+   containers hold no primitive, and an array is handed across as it is, so no element is refused. With an `orElse` on
+   the word, its value fills the property; `set(x).to(null)` still writes the default on purpose.
+2. **The place.** The refusal names where the value was read, as a refused value of `apply` does: the source property,
+   or the target property where a word reads none, after the properties and positions of the objects it was read
+   through. The sentence is `apply`'s too, which refuses a null for a primitive on `replace` and for a new element and
+   ends it with `; nothing was written`.
+3. **An `IllegalArgumentException`, not a `RefusedValueException`.** What `map` maps comes from code one trusts, so a
+   null there is a defect, a 500 in a web application, as a text that is no number is; `RefusedValueException` stays
+   with `apply`, for what a client sent. The exception carries its path as it travels out, the same way through the same
+   levels as a refused value, so whatever collects refused values of a field reads it with no step of its own.
+4. **What it costs.** A mapping that works pays one test of a value already read: the generated mapper tests the local
+   it unboxes, and the runtime path tests what the slot's conversion gives on the composed handle, which keeps its
+   slots. Nothing more is allocated.
+
+Only chains: `mapperForward`, `mapper`, `@Bridge` fields and `edits` share the engine and keep the default, and
+`fromMap`, `@FromMap` and `JsonBinder` keep their own rule for a missing key.
 
 ## Rejected
 

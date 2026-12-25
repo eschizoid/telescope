@@ -101,7 +101,7 @@ class ApplyCrossPathTest {
   @DisplayName("a replace sending null for a primitive is refused before anything is written")
   void replaceRefusesNullPrimitive() {
     assertEquals(
-      "settings.sound: null was sent, and replace needs a value here (Settings.sound is a boolean);" +
+      "settings.sound: a value is needed here (Settings.sound is a boolean);" +
         " nothing was written | p1 Ada bio=plays chess level=7 settings=dark/sound badges=[first win]",
       both(game, "game.Scenarios", "replaceRefusesNullSound")
     );
@@ -264,14 +264,13 @@ class ApplyCrossPathTest {
   @DisplayName("a value an element refuses is named where the client sent it, two levels deep")
   void anElementsRefusalNamesWhereItWasSent() {
     assertEquals(
-      "lines[0].quantity: null was sent, and replace needs a value here (OrderLine.quantity is an int); nothing" +
+      "lines[0].quantity: a value is needed here (OrderLine.quantity is an int); nothing" +
         " was written | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "replaceNullQuantity")
     );
     final var guild = new ApplyColumns(ApplyModels.guild());
     assertEquals(
-      "quests[0].reward.points: null was sent, and replace needs a value here (Reward.points is an int);" +
-        " nothing was written | owls 5",
+      "quests[0].reward.points: a value is needed here (Reward.points is an int);" + " nothing was written | owls 5",
       both(guild, "guild.Scenarios", "replaceNullPoints")
     );
   }

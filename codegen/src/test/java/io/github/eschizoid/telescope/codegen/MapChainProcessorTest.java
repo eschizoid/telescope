@@ -944,7 +944,7 @@ class MapChainProcessorTest {
         """
       )
     );
-    final var reason = "null was sent, and replace needs a value here (Line.quantity is an int); nothing was written";
+    final var reason = "a value is needed here (Line.quantity is an int); nothing was written";
     for (final var column : List.of(columns.runtime, columns.generated)) {
       final var path = column == columns.runtime ? "runtime" : "generated";
       assertEquals(

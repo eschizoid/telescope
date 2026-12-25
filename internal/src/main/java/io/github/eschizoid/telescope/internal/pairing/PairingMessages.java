@@ -2946,6 +2946,18 @@ public final class PairingMessages {
     return "aeiouAEIOU".indexOf(noun.charAt(0)) >= 0 ? "an " : "a ";
   }
 
+  /**
+   * Why a null is refused where it would have to be written into a primitive, {@code property} of
+   * type {@code type}: {@code a value is needed here (Item.quantity is an int)}. {@code map} and
+   * {@code apply} refuse it in these words, after the place the value was read from.
+   *
+   * @param property the primitive property, as {@code Item.quantity}
+   * @param type the primitive, as {@code int}
+   */
+  public static String valueNeeded(final String property, final String type) {
+    return "a value is needed here (" + property + " is " + article(type) + type + ")";
+  }
+
   /** The head every refusal of a formatted row starts with: the row and the property it formats. */
   private static String formattedRow(final String row, final String property) {
     return "Mapping." + row + "(...) on '" + property + "': ";

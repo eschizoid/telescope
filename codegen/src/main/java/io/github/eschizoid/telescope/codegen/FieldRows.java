@@ -2278,9 +2278,7 @@ final class FieldRows {
       );
       final var called = method + "(" + SOURCE + ")";
       final var filled = defaultedOr(called, helper);
-      final var valueText = t.primitive()
-        ? "java.util.Objects.requireNonNullElse(" + filled + ", " + primitiveDefault(shown(t).getKind()) + ")"
-        : filled;
+      final var valueText = t.primitive() ? intoPrimitive(filled, t, readField(args.getFirst(), t)) : filled;
       if (!writes(word, t.property()) || computes.containsKey(t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
@@ -2484,9 +2482,7 @@ final class FieldRows {
       if (env.getElementUtils().getTypeElement(via) == null) awaits.add(via);
       final var called = via + ".forward(" + SOURCE + ")";
       final var filled = defaultedOr(called, (String) helper);
-      final var valueText = t.primitive()
-        ? "java.util.Objects.requireNonNullElse(" + filled + ", " + primitiveDefault(shown(t).getKind()) + ")"
-        : filled;
+      final var valueText = t.primitive() ? intoPrimitive(filled, t, t.property()) : filled;
       if (!writes(word, t.property()) || computes.containsKey(t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
@@ -3332,6 +3328,45 @@ final class FieldRows {
       return arg instanceof MemberReferenceTree reference ? reference.getName().toString() : "";
     }
 
+    /**
+     * {@code filled}, a word's value of a wrapper class, as it is written into the primitive {@code
+     * t}: in a chain, refused where it is null, named by {@code field}, as the runtime path refuses
+     * it; for other rows, the primitive's default where it is null.
+     */
+    private String intoPrimitive(final String filled, final Accessor t, final String field) {
+      if (chainField == null) {
+        return "java.util.Objects.requireNonNullElse(" + filled + ", " + primitiveDefault(shown(t).getKind()) + ")";
+      }
+      return (
+        "io.github.eschizoid.telescope.ChainValues.present(" +
+        filled +
+        ", " +
+        javaLiteral(simple(target) + "." + t.property()) +
+        ", " +
+        javaLiteral(shown(t).toString()) +
+        ", " +
+        javaLiteral(field) +
+        ")"
+      );
+    }
+
+    /**
+     * Where a word whose first step is {@code first} reads its value, as a refusal names it: the
+     * source property that step reads, or else the target property {@code t}, as the runtime path
+     * names it.
+     */
+    private String readField(final ExpressionTree first, final Accessor t) {
+      if (!(first instanceof MemberReferenceTree)) return t.property();
+      final var method = methodName(first);
+      final var field = source.getKind() == ElementKind.RECORD ? method : PropertyNames.property(method);
+      for (final var property : new MirrorProps(env.getTypeUtils(), env.getElementUtils()).properties(
+        source.asType()
+      )) {
+        if (property.name().equals(field)) return field;
+      }
+      return t.property();
+    }
+
     Parsed parsed() {
       return new Parsed(
         source,
@@ -3838,11 +3873,7 @@ final class FieldRows {
         );
       }
       final var value = t.primitive()
-        ? "java.util.Objects.requireNonNullElse(" +
-          defaulted(s.expression()) +
-          ", " +
-          primitiveDefault(shown(t).getKind()) +
-          ")"
+        ? intoPrimitive(defaulted(s.expression()), t, t.property())
         : defaulted(s.expression());
       if (!writes(row, t.property()) || computes.containsKey(t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
@@ -5587,11 +5618,7 @@ final class FieldRows {
       // as a conversion's result does on both paths.
       final var value =
         t.primitive() && !gives.getKind().isPrimitive()
-          ? "java.util.Objects.requireNonNullElse(" +
-            defaulted(called) +
-            ", " +
-            primitiveDefault(shown(t).getKind()) +
-            ")"
+          ? intoPrimitive(defaulted(called), t, readField(arg, t))
           : defaulted(called);
       if (!writes(row, t.property()) || computes.containsKey(t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));

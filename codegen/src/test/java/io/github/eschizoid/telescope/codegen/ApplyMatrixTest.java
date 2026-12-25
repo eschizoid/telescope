@@ -738,7 +738,7 @@ class ApplyMatrixTest {
     return (
       "RefusedValueException: " +
       field +
-      ": null was sent, and replace needs a value here (H.v is " +
+      ": a value is needed here (H.v is " +
       article(row.held()) +
       "); nothing was written | " +
       held
@@ -1550,9 +1550,9 @@ class ApplyMatrixTest {
       // A refused value names the field of the value sent, at every depth, and the class holding
       // it.
       assertEquals(
-        "shipping.floor: null was sent, and replace needs a value here (Ad.floor is an int); nothing was written" +
+        "shipping.floor: a value is needed here (Ad.floor is an int); nothing was written" +
           " | 1/1 1>1>1\n" +
-          "node.next.next.n: null was sent, and replace needs a value here (Node.n is an int); nothing was" +
+          "node.next.next.n: a value is needed here (Node.n is an int); nothing was" +
           " written | 1/1 1>1>1\n" +
           "ok 2/3 4>5",
         ApplyColumns.run(loader, "structures.Structures", "paths")

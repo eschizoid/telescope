@@ -194,8 +194,12 @@ method reference to a method that takes nothing, and the method is called only w
 Two more rules:
 
 - A null source gives a null result: `RECEIPT.map(null)` is null.
-- A null written into a primitive gives its default. A `null` `Integer` fills an `int` with `0`, and a null `Boolean`
-  fills a `boolean` with `false`. An empty `Optional` written into a primitive gives its default too.
+- A null never becomes 0 or false. Say the default with `orElse`. A `null` `Integer` that would fill an `int`, whether
+  by name, through a renamed property, steps, a lambda, an object of yours or a mapper, stops the mapping with an
+  `IllegalArgumentException` naming where it was read,
+  `items[1].quantity: a value is needed here (Item.quantity is an int)`. An empty `Optional` counts as a null.
+  `set(Item::quantity).from(CartItem::quantity).orElse(0)` gives 0 where the cart item has none, and
+  `set(Item::quantity).to(null)` writes 0 on purpose.
 
 `orElse(null)` stops the build, because a field nothing else fills is null already. A field the source has nothing for
 is refused unless you say so: `set(Receipt::giftNote).to(null)` leaves it empty on purpose.

@@ -8,8 +8,10 @@ import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
+import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Cases;
 import io.github.eschizoid.telescope.mapping.Compute;
@@ -776,7 +778,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Using using -> {
-          rows.add(using(using, place(name, tgt)));
+          rows.add(using(using, place(name, tgt), orElse(using.orElse(), written, written)));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Fixed fixed -> {
@@ -789,10 +791,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           rows.add(
             Mapping.compute(
               (Accessor) through.target(),
-              new ChainWord.Whole(
-                (Mapper<Object, Object>) through.mapper(),
-                through.orElse() == null ? null : through.orElse().fallback()
-              )
+              new ChainWord.Whole((Mapper<Object, Object>) through.mapper(), orElse(through.orElse(), written, written))
             )
           );
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
@@ -805,7 +804,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
               read,
               (Accessor<B, ?>) through.target(),
               through.mapper(),
-              through.orElse() == null ? null : through.orElse().fallback()
+              // The slot reading the source property names it as a refusal travels out.
+              orElse(through.orElse(), written, null)
             )
           );
           keyed.add(
@@ -972,10 +972,16 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var steps = from.steps();
     final Accessor tgt = from.target();
     final var convert = converted(name, from, written);
+    final var first = LambdaIntrospection.isLambda(steps.getFirst()) ? null : firstProperty(from);
+    final var orElse = orElse(
+      from.orElse(),
+      written,
+      first != null && propertyType(source, first) != null ? first : written
+    );
     final Mapping.FromSource<Object, Object> function =
-      steps.size() == 1 && from.orElse() == null && convert == null
+      steps.size() == 1 && orElse == null && convert == null
         ? (Mapping.FromSource<Object, Object>) steps.getFirst()
-        : new ChainWord.Steps(steps, from.orElse() == null ? null : from.orElse().fallback(), convert);
+        : new ChainWord.Steps(steps, orElse, convert);
     return Mapping.compute(tgt, new ChainWord.Placed(function, place));
   }
 
@@ -1041,6 +1047,25 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return source.isRecord() ? method : PropertyNames.property(method);
   }
 
+  /**
+   * What fills target property {@code written} where its word gives null: what {@code given}, the
+   * word's {@code orElse}, gives, or null where it has none. Into a primitive, a null is refused
+   * instead, named by {@code field} where it is not null, the source property the word reads or the
+   * target property, as {@code quantity: a value is needed here (Item.quantity is an int)}.
+   */
+  private Supplier<?> orElse(final ChainWord.Default given, final String written, final String field) {
+    final var fallback = given == null ? null : given.fallback();
+    if (!(propertyType(target, written) instanceof Class<?> type) || !type.isPrimitive()) return fallback;
+    final var property = PairingMessages.className(target) + "." + written;
+    final var primitive = type.getName();
+    return () -> {
+      final var value = fallback == null ? null : fallback.get();
+      if (value != null) return value;
+      final var refused = ValueRefused.needed(property, primitive);
+      throw field == null ? refused : refused.under(field);
+    };
+  }
+
   /** What a {@code to(null)} writes into target property {@code name}. */
   private Object empty(final String name) {
     return emptyOf(propertyType(target, name));
@@ -1069,16 +1094,15 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * The row a {@code using} stands for: the method of the bean, and where an {@code orElse}
-   * follows, what it gives where the method gives null.
+   * The row a {@code using} stands for: the method of the bean, and {@code fallback}, what fills
+   * the property where the method gives null, where there is one.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static Mapping<?, ?> using(final ChainWord.Using using, final String place) {
+  private static Mapping<?, ?> using(final ChainWord.Using using, final String place, final Supplier<?> fallback) {
     final Accessor tgt = using.target();
     final Mapping<?, ?> row = using.supplier()
       ? Mapping.compute(tgt, Mapping.service((Mapping.FromService) using.method()))
       : Mapping.compute(tgt, Mapping.service((Mapping.WithService) using.method()));
-    final var fallback = using.orElse() == null ? null : using.orElse().fallback();
     return switch (row) {
       case ComputeFromSource c when c.function() instanceof Served.Value value -> new ComputeFromSource(
         c.targetTelescope(),
