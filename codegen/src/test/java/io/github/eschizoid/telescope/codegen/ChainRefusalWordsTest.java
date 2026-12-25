@@ -177,7 +177,7 @@ class ChainRefusalWordsTest {
           final var chain = (Mapper<Object, Object>) classes.get(column + ".M").getField("R").get(null);
           return "converted: " + chain.map(c.input().of(classes, column));
         } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
-          var cause = (Throwable) e;
+          Throwable cause = e;
           while (cause.getCause() != null && !(cause instanceof IllegalStateException)) cause = cause.getCause();
           return "refused: " + cause.getMessage();
         }
