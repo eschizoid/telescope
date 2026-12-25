@@ -764,6 +764,10 @@ at build time, so its recipient is filled only when ServiceLoader finds the gene
 
 Telescope's classes target Java 21, and CI builds every module on JDK 25.
 
+`./gradlew quick` compiles every source set, checks formatting and runs the `:internal`, `:core` and `:jackson` unit
+suites, in two to three minutes after an edit to core. It does not run `:codegen`'s processor tests, the image and
+module-less reruns, telescope-lombok, telescope-jpa or the Spring and Quarkus applications; `check` on CI runs those.
+
 ### `:core` tests (`core/src/test/java/io/github/eschizoid/telescope/`)
 
 Plain JUnit 5, no special harness: the DSL surface, the indexed traversal, the effectful update variants, the `iso`

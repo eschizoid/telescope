@@ -57,72 +57,98 @@ jobs:
           fi
           echo "Every install snippet pins ${VERSION}"
 
+  # The gate runs as jobs at once, one per group of modules, each on a runner of its own. The last
+  # group is `check` less every task the others run, so a module added later is checked there
+  # until it is given a group; a task named in a group and left off that list runs twice, never
+  # not at all. Each job restores the build cache, so a module whose inputs did not change comes
+  # from it.
   build:
+    name: build (${{ matrix.id }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: codegen
+            tasks: >-
+              :codegen:check :codegen:javadoc :codegen:jacocoTestReport -Ptelescope.codegenTestForks=3
+            reports: |
+              ./codegen/build/reports/jacoco/test/jacocoTestReport.xml
+          - id: core
+            tasks: >-
+              :internal:check :core:check :jpa:check :jackson:check
+              :internal:javadoc :core:javadoc :jpa:javadoc :jackson:javadoc
+              :internal:jacocoTestReport :core:jacocoTestReport :jpa:jacocoTestReport :jackson:jacocoTestReport
+            reports: |
+              ./internal/build/reports/jacoco/test/jacocoTestReport.xml
+              ./core/build/reports/jacoco/test/jacocoTestReport.xml
+              ./jpa/build/reports/jacoco/test/jacocoTestReport.xml
+              ./jackson/build/reports/jacoco/test/jacocoTestReport.xml
+          - id: spring-lombok
+            tasks: >-
+              :spring-boot-starter:check :examples:demo:spring:check :lombok:check
+              :spring-boot-starter:javadoc :lombok:javadoc
+              :spring-boot-starter:jacocoTestReport :lombok:jacocoTestReport
+            reports: |
+              ./spring-boot-starter/build/reports/jacoco/test/jacocoTestReport.xml
+              ./lombok/build/reports/jacoco/test/jacocoTestReport.xml
+          - id: quarkus
+            tasks: >-
+              :quarkus:check :telescope-quarkus-deployment:check :telescope-quarkus-tests:check
+              :examples:demo:quarkus:check
+              :quarkus:javadoc :telescope-quarkus-deployment:javadoc
+              :quarkus:jacocoTestReport :telescope-quarkus-deployment:jacocoTestReport
+            reports: |
+              ./quarkus/build/reports/jacoco/test/jacocoTestReport.xml
+              ./quarkus/deployment/build/reports/jacoco/test/jacocoTestReport.xml
+            devMode: true
+          - id: others
+            tasks: >-
+              check
+              -x :codegen:check
+              -x :internal:check -x :core:check -x :jpa:check -x :jackson:check
+              -x :spring-boot-starter:check -x :examples:demo:spring:check -x :lombok:check
+              -x :quarkus:check -x :telescope-quarkus-deployment:check -x :telescope-quarkus-tests:check
+              -x :examples:demo:quarkus:check
 
     steps:
+      # axion-release reads the version from the tags, and on a shallow clone it fetches the whole
+      # history itself, inside the Gradle build; a full checkout is the faster way to the same history.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
+      # setup-gradle restores the Gradle User Home, its build cache included, only when that home
+      # does not exist yet; setup-java's own `cache: gradle` creates it first, so it is left off.
       - name: Set up JDK 25
         uses: actions/setup-java@v6
         with:
           java-version: "25"
           distribution: temurin
-          cache: gradle
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      # One invocation per job configures the build once, and javadoc and the coverage reports run
+      # beside the tests rather than after them. The javadoc tasks check the cross-module links.
       - name: Build and test
-        run: ./gradlew check --no-daemon --stacktrace
+        run: ./gradlew --no-daemon --stacktrace ${{ matrix.tasks }}
 
       # The demo's tests catch a telescope project loaded apart from the extension. Only a running
       # quarkusDev shows dev mode's own class loading and Dev UI's reading of the extension descriptor.
       - name: Quarkus dev mode serves a mapped endpoint
+        if: ${{ matrix.devMode }}
         timeout-minutes: 10
         run: .github/scripts/quarkus-dev-mode.sh
 
-      - name: Verify javadoc (cross-module link integrity)
-        run: |
-          ./gradlew --no-daemon --stacktrace --rerun-tasks \
-            :internal:javadoc \
-            :core:javadoc \
-            :jpa:javadoc \
-            :jackson:javadoc \
-            :codegen:javadoc \
-            :lombok:javadoc \
-            :quarkus:javadoc \
-            :telescope-quarkus-deployment:javadoc \
-            :spring-boot-starter:javadoc
-
-      - name: Jacoco
-        run: |
-          ./gradlew :internal:jacocoTestReport \
-            :core:jacocoTestReport \
-            :jpa:jacocoTestReport \
-            :jackson:jacocoTestReport \
-            :codegen:jacocoTestReport \
-            :lombok:jacocoTestReport \
-            :spring-boot-starter:jacocoTestReport \
-            :quarkus:jacocoTestReport \
-            :telescope-quarkus-deployment:jacocoTestReport
-
       - name: Upload coverage to Codecov
+        if: ${{ matrix.reports }}
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           slug: eschizoid/telescope
-          files: |
-            ./internal/build/reports/jacoco/test/jacocoTestReport.xml
-            ./core/build/reports/jacoco/test/jacocoTestReport.xml
-            ./jpa/build/reports/jacoco/test/jacocoTestReport.xml
-            ./jackson/build/reports/jacoco/test/jacocoTestReport.xml
-            ./codegen/build/reports/jacoco/test/jacocoTestReport.xml
-            ./lombok/build/reports/jacoco/test/jacocoTestReport.xml
-            ./spring-boot-starter/build/reports/jacoco/test/jacocoTestReport.xml
-            ./quarkus/build/reports/jacoco/test/jacocoTestReport.xml
-            ./quarkus/deployment/build/reports/jacoco/test/jacocoTestReport.xml
+          files: ${{ matrix.reports }}
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() }}
@@ -137,6 +163,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-report
+          name: test-report (${{ matrix.id }})
           path: "**/build/reports/tests/"
           retention-days: 7

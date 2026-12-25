@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.codegen;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.lang.invoke.MethodHandles;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -12,15 +13,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
+import javax.tools.DiagnosticListener;
 import javax.tools.FileObject;
 import javax.tools.ForwardingJavaFileManager;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileManager;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
+import javax.tools.StandardJavaFileManager;
 import javax.tools.StandardLocation;
 import javax.tools.ToolProvider;
 
@@ -34,6 +38,37 @@ import javax.tools.ToolProvider;
 public final class ProcessorHarness {
 
   private ProcessorHarness() {}
+
+  private static final JavaCompiler COMPILER = ToolProvider.getSystemJavaCompiler();
+
+  /**
+   * Options that change what the platform's classes are, which a file manager may hold for every
+   * task it serves; any one of them gets a file manager of its own.
+   */
+  private static final Set<String> PLATFORM_OPTIONS = Set.of(
+    "--release",
+    "-source",
+    "--source",
+    "-target",
+    "--target",
+    "--system",
+    "--enable-preview"
+  );
+
+  /**
+   * Where the shared file manager reports, set to the running compilation's collector before each
+   * task, so a file manager diagnostic lands where it would with a file manager per task.
+   */
+  private static final RoutingListener SHARED_LISTENER = new RoutingListener();
+
+  /**
+   * One standard file manager for every compilation on the test JVM's own paths. A standard file
+   * manager opens and indexes each jar of the class path on first use and keeps that index until it
+   * is closed, so one per task pays it per task and holds every jar's index until the collector
+   * reclaims it.
+   */
+  private static final StandardJavaFileManager SHARED =
+    COMPILER == null ? null : COMPILER.getStandardFileManager(SHARED_LISTENER, Locale.ROOT, StandardCharsets.UTF_8);
 
   /**
    * Compile {@code sources} with the single {@code processor} attached, capturing generated source
@@ -106,13 +141,7 @@ public final class ProcessorHarness {
     final boolean lint,
     final JavaFileObject... sources
   ) {
-    final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-    if (compiler == null) throw new IllegalStateException("no system Java compiler available (need a JDK, not a JRE)");
-
-    final var diagnostics = new DiagnosticCollector<JavaFileObject>();
-    final var capturing = new CapturingFileManager(
-      compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)
-    );
+    if (COMPILER == null) throw new IllegalStateException("no system Java compiler available (need a JDK, not a JRE)");
 
     // -proc:only runs annotation processing without emitting .class files (nothing leaks into the
     // working tree, no read-back compile round); the full pipeline routes class output into the
@@ -121,7 +150,39 @@ public final class ProcessorHarness {
     if (procOnly) options.add("-proc:only");
     if (lint) options.add("-Xlint:all,-processing");
     options.addAll(extraOptions);
-    final JavaCompiler.CompilationTask task = compiler.getTask(
+
+    // A path option is applied to the file manager and stays there for every later task, and a
+    // platform option can change the classes it serves, so either gets a file manager of its own.
+    final boolean shared = options
+      .stream()
+      .noneMatch(option -> PLATFORM_OPTIONS.contains(option) || SHARED.isSupportedOption(option) >= 0);
+    final var diagnostics = new DiagnosticCollector<JavaFileObject>();
+    if (!shared) {
+      try (var own = COMPILER.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
+        return run(own, diagnostics, options, processors, sources);
+      } catch (final IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+    synchronized (SHARED) {
+      SHARED_LISTENER.target = diagnostics;
+      try {
+        return run(SHARED, diagnostics, options, processors, sources);
+      } finally {
+        SHARED_LISTENER.target = null;
+      }
+    }
+  }
+
+  private static Compilation run(
+    final StandardJavaFileManager fileManager,
+    final DiagnosticCollector<JavaFileObject> diagnostics,
+    final List<String> options,
+    final List<? extends Processor> processors,
+    final JavaFileObject... sources
+  ) {
+    final var capturing = new CapturingFileManager(fileManager);
+    final JavaCompiler.CompilationTask task = COMPILER.getTask(
       null,
       capturing,
       diagnostics,
@@ -139,6 +200,18 @@ public final class ProcessorHarness {
       capturing.generatedResources(),
       capturing.compiledClasses()
     );
+  }
+
+  /** Hands each diagnostic to the collector of the compilation running now. */
+  private static final class RoutingListener implements DiagnosticListener<JavaFileObject> {
+
+    private DiagnosticListener<? super JavaFileObject> target;
+
+    @Override
+    public void report(final Diagnostic<? extends JavaFileObject> diagnostic) {
+      if (target != null) target.report(diagnostic);
+      else System.err.println(diagnostic);
+    }
   }
 
   public static JavaFileObject source(final String fqcn, final String code) {
@@ -268,6 +341,11 @@ public final class ProcessorHarness {
     CapturingFileManager(final JavaFileManager delegate) {
       super(delegate);
     }
+
+    // The delegate belongs to whoever handed it in and is closed by them, so a shared one
+    // outlives every task it serves.
+    @Override
+    public void close() {}
 
     @Override
     public JavaFileObject getJavaFileForOutput(
