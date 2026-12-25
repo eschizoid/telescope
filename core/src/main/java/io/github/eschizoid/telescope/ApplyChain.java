@@ -204,8 +204,9 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     /**
      * Writes {@code value}, made once, when the mapper is declared, into the property: on every
      * change after {@code set}, and only into an object a change makes after {@code setOnce}. After
-     * {@code setOnce}, null leaves a new object's property empty on purpose, and a primitive at its
-     * default; after {@code set} it is refused, since a property nothing names is left as it is.
+     * {@code setOnce}, null writes the empty value, whatever the class initializes the property to:
+     * null, 0 or false for a primitive, an empty {@code Optional}; after {@code set} it is refused,
+     * since a property nothing names is left as it is.
      */
     public ApplyChain<P, E> to(final X value) {
       return chain.and(held(new ChainWord.Fixed(target, value)));
@@ -372,9 +373,9 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   /**
    * Names the held property {@code target}, written by the word after it only where a change makes
    * an object: a new element of an {@code each}, or an element a {@code map}'s {@code each} builds
-   * through this updater. {@code setOnce(target).to(null)} leaves a new object's property empty on
-   * purpose, and a primitive at its default. A held object keeps what it holds, on {@code update}
-   * and {@code replace}. Its pair is {@link #set}, which writes on every change:
+   * through this updater. {@code setOnce(target).to(null)} writes a new object's property empty:
+   * null, 0 or false for a primitive, an empty {@code Optional}. A held object keeps what it holds,
+   * on {@code update} and {@code replace}. Its pair is {@link #set}, which writes on every change:
    *
    * <pre>{@code
    * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made

@@ -1118,14 +1118,11 @@ final class Applying implements ApplyCode<Object, Object> {
           null
         );
       }
-      // A new object's primitive left empty on purpose keeps the default its class gives it.
-      case ChainWord.Fixed fixed when fixed.value() == null && primitive -> new Op() {
-        @Override
-        public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {}
-
-        @Override
-        public void build(final Object made, final Object s, final Writes writes) {}
-      };
+      // to(null) writes the empty value: null, a primitive's default or an empty optional.
+      case ChainWord.Fixed fixed when fixed.value() == null -> {
+        final var empty = MapChain.emptyOf(worded.type());
+        yield written(worded, write, holds, s -> empty, v -> v, false, primitive, null, null);
+      }
       case ChainWord.Fixed fixed -> written(
         worded,
         write,
