@@ -389,7 +389,7 @@ mapper, and sits in the package of the interface or class that declares the mapp
 `build/generated/sources/annotationProcessor`, Maven under `target/generated-sources/annotations`. You never call it:
 the constant runs it.
 
-Without the processor the mappers still run, at 1.1 to 1.8 times MapStruct's time, and nothing is checked until one is
+Without the processor the mappers still run, at 1.04 to 3.5 times MapStruct's time, and nothing is checked until one is
 first used. The same mistakes are refused then, in the same words. Each mapper logs a warning once:
 
 ```text

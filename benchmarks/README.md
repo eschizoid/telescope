@@ -1,25 +1,31 @@
 # telescope benchmarks
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](../docs/mapping.md) explains.
+The `benchmarks` module holds the JMH micro-benchmarks for telescope. They compare the class telescope-codegen writes
+for a mapper, the same mapper on the runtime path, hand-written Java, and MapStruct on the same fixtures. The module is
+not published.
 
-The `benchmarks` module holds the JMH micro-benchmarks for telescope. They compare telescope's runtime path, its
-generated code, hand-written Java, and MapStruct on the same fixtures. The module is not published.
+The benchmarks live in the `jmh` source set, which depends on `:core`, `:jackson` and a copy of `:jpa` without its
+service registrations. The source set runs the `:codegen` and MapStruct 1.6.3 annotation processors, so the benchmarks
+measure the navigators, mappers and updaters those processors emit. The `check` task depends on `jmhClasses`, so every
+build compiles the benchmarks without running them. A benchmark that no longer matches the code it measures fails the
+build instead of failing later in a manual run.
 
-The benchmarks live in the `jmh` source set, which depends on `:core` and `:spring-boot-starter`. The source set runs
-the `:codegen` and MapStruct 1.6.3 annotation processors, so the benchmarks measure the navigators, bridges and Spring
-beans those processors emit. The `check` task depends on `jmhClasses`, so every build compiles the benchmarks without
-running them. A benchmark that no longer matches the code it measures fails the build instead of failing later in a
-manual run.
+## Generated and runtime rows
+
+A benchmark of a mapper or an updater has two telescope rows. The `generated` row calls a chain held by a static field,
+which runs the class telescope-codegen writes for that field. The `runtime` row calls the same chain declared in a
+nested class named `Runtime`, for which no code is generated, so it works out each conversion as it runs, as a chain
+does in a module compiled without the processor. Each setup asks every mapper's `explain()` which path runs it, through
+`CodePaths`, and stops the run when a row would measure the other path under its name.
 
 ## Running the benchmarks
 
 Numbers you cite should come from the `Benchmarks` GitHub Actions workflow and not from a laptop. A developer machine
 with other work in the background gives numbers that change from run to run, and two CI runs can land on runners of
-different speed. Most benchmark classes therefore have a control row, such as a hand-written loop, an untouched path, or
-MapStruct's own row. If the control moved between two runs, the runners differ in speed. In that case, divide each ratio
-by the control's change, or run again. Allocation per call, from the `gc` profiler, doesn't depend on runner speed, so
-it is the steadier evidence.
+different speed. Every benchmark class of a mapper therefore has a control row, such as a hand-written loop or an
+untouched path. If the control moved between two runs, the runners differ in speed. In that case, divide each ratio by
+the control's change, or run again. Allocation per call, from the `gc` profiler, doesn't depend on runner speed, so it
+is the steadier evidence.
 
 ### Running in CI
 
@@ -67,37 +73,51 @@ Every run uses one thread and reports average time in nanoseconds per operation.
 `benchmarks/build/results/jmh/results.txt`. A short smoke run of one class looks like this:
 
 ```
-./gradlew :benchmarks:jmh -Pjmh.includes=MatchDispatchBenchmark \
+./gradlew :benchmarks:jmh -Pjmh.includes=FillBenchmark \
   -Pjmh.warmup=1 -Pjmh.iterations=1 -Pjmh.warmupTime=1s -Pjmh.timeOnIteration=1s
 ```
 
 ## Benchmark classes
 
 The classes build their paths and mappers once, outside the measured loop, so a row measures the cost of using them and
-not of building them. The exceptions are `MapperConstructionBenchmark`, which measures building a mapper, and
+not of building them. The exceptions are `MapperConstructionBenchmark`, which measures building a chain, and
 `NavigatorFluencyBenchmark`, which measures navigating a generated navigator inside the loop.
 
-### Conversion
+### Mapping
 
-| Class                          | What it covers                                                                                                                                                                                                                                            |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MapStructComparisonBenchmark` | MapStruct against telescope's generated bridge and runtime mapper on flat, nested, deep, Set and Map shapes. See [MapStruct comparison](#mapstruct-comparison).                                                                                           |
-| `TelescopeBenchmark`           | A three-level record and bean update by runtime path, by hand-built `field(getter, setter)` constants, and by hand. Also runtime conversions record to record, bean to bean, bean to record, bean to a builder or constructor bean, and a `@Bridge` read. |
-| `ContainerAllocationBenchmark` | A reused runtime mapper over a container of 0 to 4096 elements, forward and backward, for List, copy-on-write list, Map, Set, sorted Set, and a sorted Set converted to a plain one.                                                                      |
-| `SameTypedContainerBenchmark`  | A same-typed List, Set or Map component copied by runtime mapper and by generated bridge, against a hand-written share and a hand-written copy.                                                                                                           |
-| `RawContainerBenchmark`        | Generated conversion of raw container subtypes across 1 to 4096 elements. Run it with `-Pjmh.profilers=gc`.                                                                                                                                               |
-| `CycleGuardBenchmark`          | A self-referencing type converted as a chain and as a ring, by generated bridge and runtime mapper, against a hand-written recursive copy.                                                                                                                |
-| `PatchBenchmark`               | `patch` with an all-null partial and with a one-field partial, generated and runtime, against a hand-written copy.                                                                                                                                        |
-| `IntoBenchmark`                | `TwoWayMapper.into` against `forward` on the same pair, at five and twenty properties.                                                                                                                                                                    |
-| `MapperConstructionBenchmark`  | The cost of building a flat and a deep runtime mapper.                                                                                                                                                                                                    |
-| `MergeBenchmark`               | `Telescope.merge` with explicit rows and with `auto()` rows, against a hand-written merge.                                                                                                                                                                |
-| `FromMapBenchmark`             | `Telescope.fromMap` into a record and a bean, and the `@FromMap` generated binder, against hand-written positional binds.                                                                                                                                 |
-| `HolderDispatchBenchmark`      | Field lookup and runtime mapping on `@Focus` types, which use the generated `<X>FieldOptics` constants, against the same shapes without the annotation.                                                                                                   |
+| Class                          | What it covers                                                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MapStructComparisonBenchmark` | A bean into a record by hand, by MapStruct, by a generated chain and by the same chain at run time, on flat, nested, deep, Set and Map shapes.      |
+| `BuiltInConversionBenchmark`   | Text converted with no word into a `long`, a `BigDecimal`, an enum, a `boolean`, an `int` and a set of `Long`s, against MapStruct and code by hand. |
+| `FormatBenchmark`              | A date and an amount written as text through steps of `from`, against MapStruct's `dateFormat` and `numberFormat` and code by hand.                 |
+| `NestedPathBenchmark`          | Two values read two objects down through steps, with every object there and with the first missing, against code by hand.                           |
+| `FillBenchmark`                | A property filled by `to(value)` and another by `orElse(value)`, against code by hand.                                                              |
+| `NamedMapperBenchmark`         | A list mapped through a mapper `each` names, at 1 and 16 elements, against a loop by hand.                                                          |
+| `ServiceBenchmark`             | A property filled by `using`, a method of a bound bean, against one filled by a static method, and against code by hand.                            |
+| `NullIntoPrimitiveBenchmark`   | Three `Integer`s written into `int`s, each checked for null, against a record built by hand.                                                        |
+| `CycleGuardBenchmark`          | A type that reaches itself mapped as a chain and as a ring of 8 and 64, against a recursive copy by hand.                                           |
+| `ContainerAllocationBenchmark` | A container whose elements change type, 0 to 4096 of them, for List, copy-on-write list, Map, Set and sorted Set, against a loop by hand.           |
+| `SameTypedContainerBenchmark`  | A same-typed List, Set or Map component, against a hand-written share and a hand-written copy.                                                      |
+| `RawContainerBenchmark`        | Raw container subtypes across 1 to 4096 elements. Run it with `-Pjmh.profilers=gc`.                                                                 |
+| `ChainPolicyBenchmark`         | A chain whose target holds no entity, with telescope-jpa's container policy registered and without it, against code by hand.                        |
+| `MapperConstructionBenchmark`  | Building a flat and a deep chain on the runtime path, against using the same chain built once.                                                      |
+| `HolderDispatchBenchmark`      | Field lookup and runtime mapping on `@Focus` types, which use the generated `<X>FieldOptics` constants, against the same shapes without it.         |
+| `FromMapBenchmark`             | `Telescope.fromMap` into a record and a bean, and the `@FromMap` generated binder, against hand-written positional binds.                           |
+| `JsonBindBenchmark`            | One JSON order read by telescope-jackson's binder, its generated binder, Jackson databind and a loop by hand over the same parser.                  |
+| `LoadCheckBenchmark`           | What telescope-jpa's container policy adds to a same-typed copy: the load check, against the standard copy.                                         |
+
+### Changing an object held
+
+| Class                       | What it covers                                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `UpdateBenchmark`           | `apply(...).to(...).update` writing five and twenty sent properties into a bean held, against one setter call per property.   |
+| `UpdateCollectionBenchmark` | `update` of 10 to 1000 lines matched by `id`, and of a list of values, against a loop by hand that indexes the lines by `id`. |
 
 ### Navigation and update
 
 | Class                         | What it covers                                                                                                                                      |
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TelescopeBenchmark`          | A three-level record and bean update by runtime path, by hand-built `field(getter, setter)` constants, and by hand.                                 |
 | `ContainerWriteBenchmark`     | `.each(...)` updates over a Set and `.eachValue(...)` updates over a Map, across sizes on both sides of each power-of-two band, against hand loops. |
 | `MultiEditBenchmark`          | `Telescope.all(over(...))` with one to four edits, through hand-written and generated navigator paths, against hand-fused single rebuilds.          |
 | `ReadFoldBenchmark`           | The `toList`, `count`, `exists`, `read` and `find` terminals over 100 elements, against hand loops.                                                 |
@@ -105,61 +125,46 @@ not of building them. The exceptions are `MapperConstructionBenchmark`, which me
 | `NavigatorFluencyBenchmark`   | Navigating a generated navigator per call, at one and three hops, against the same path built once.                                                 |
 | `FieldByNameBenchmark`        | `fieldByName(...)` reads and writes against the typed `.field(...)` path.                                                                           |
 | `ObservationBenchmark`        | `observe` on a path, with a synchronous observer and with a queued one, against the same path unobserved.                                           |
-| `MatchDispatchBenchmark`      | `Match` dispatch over a sealed hierarchy against a pattern-matching `switch`.                                                                       |
 
 ### Dispatch internals
 
-| Class                             | What it covers                                                                                                                                           |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `LmfBenchmark`                    | One record component read, bean getter read or bean setter call through the `LambdaMetafactory` accessors, against `Method.invoke` and a direct call.    |
-| `MethodHandleChainSpikeBenchmark` | The runtime mapper's composed `MethodHandle` conversion against the same handle built by hand and a direct constructor call. Kept as a regression guard. |
-| `ContainerLoopSpikeBenchmark`     | The runtime container loop shapes over a three-element list, against a hand-written loop. Kept as a regression guard.                                    |
+| Class                             | What it covers                                                                                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LmfBenchmark`                    | One record component read, bean getter read or bean setter call through the `LambdaMetafactory` accessors, against `Method.invoke` and a direct call. |
+| `MethodHandleChainSpikeBenchmark` | A chain on the runtime path against the composed `MethodHandle` it should compile down to and a direct constructor call. Kept as a regression guard.  |
+| `ContainerLoopSpikeBenchmark`     | The runtime container loop shapes over a three-element list, against a hand-written loop. Kept as a regression guard.                                 |
 
 ## MapStruct comparison
 
-`MapStructComparisonBenchmark` runs MapStruct and telescope on the same fixture instances, so the conversion path is the
-only difference between rows of one tier. It has five shapes:
+`MapStructComparisonBenchmark` runs MapStruct and telescope on the same objects, so the mapping is the only difference
+between the rows of one tier. It has five shapes:
 
-- flat, a bean of five scalar fields converted to a record
-- nested, two scalars and one nested `Address`
-- deep, three levels with two `List` hops, `Company` to `List<Department>` to `List<Team>`
+- flat, a bean of five scalar properties mapped into a record
+- nested, two scalars and one nested object
+- deep, three levels with two `List`s, `Company` to `List<Department>` to `List<Team>`
 - Set and Map, a component holding 100 elements, which is past the size where a hash table built from an element count
   has to resize
 
-Forward converts the bean to the record, and backward converts the record to the bean. Telescope is measured through
-these call shapes:
+Each tier has a `_handwritten` row, the control, a `_mapstruct` row, MapStruct's `INSTANCE`, and the
+`_telescope_generated` and `_telescope_runtime` rows described [above](#generated-and-runtime-rows).
 
-| Row suffix                | Call shape                                          | Tiers                                                   |
-| ------------------------- | --------------------------------------------------- | ------------------------------------------------------- |
-| `_telescope_codegen_*`    | `<Source>Bridge.BRIDGE.read`, and `BRIDGE.set` back | every tier                                              |
-| `_codegen_bridgefn_*`     | `<Source>Bridge.BRIDGE_FN.forward`, and `backward`  | forward on flat, nested, deep; backward on flat, nested |
-| `_codegen_static_forward` | static `<Source>Bridge.forward`                     | flat, nested, deep                                      |
-| `_telescope_field_*`      | the mapper a `@Bridge` field declares               | flat, nested                                            |
-| `_telescope_runtime_*`    | `Telescope.mapper(...)`, `forward` and `backward`   | every tier, forward only on Set and Map                 |
+The current figures come from Actions run 51850317408, which measured every class with 1 fork of 3 measured iterations
+and the `gc` profiler. Each figure is the row's time divided by the hand-written row's time on that run, with bytes per
+call after it:
 
-The `_mapstruct_*` rows call the MapStruct mapper `INSTANCE`, and they are the control within a run. The
-`flat_handwritten_*` rows write the reads and the constructor call by hand, and no change to telescope moves them, so
-they are the control for comparing one run with another.
+| Tier   | MapStruct  | telescope, generated | telescope, runtime |
+| ------ | ---------- | -------------------- | ------------------ |
+| flat   | 0.70, 1.00 | 0.74, 1.00           | 2.43, 1.00         |
+| nested | 0.63, 1.00 | 0.66, 1.00           | 1.74, 1.00         |
+| deep   | 1.02, 1.00 | 1.02, 1.00           | 1.49, 1.00         |
+| Set    | 1.10, 1.00 | 1.08, 1.004          | 1.36, 1.004        |
+| Map    | 1.04, 1.00 | 1.04, 1.00           | 1.08, 1.004        |
 
-The current figures come from Run 12, two GitHub Actions runs on `main` with 5 forks of 10 measured iterations each and
-the `gc` profiler: 43253695278 measured flat and nested, and 43253711409 measured deep, Map and Set. Each carries its
-own MapStruct rows. Each figure is telescope's time divided by MapStruct's time on the run that measured it, so a figure
-below 1 means telescope was faster. Where the error bands of the two rows overlap, the table gives a range.
-
-| Tier   | forward, `@Bridge` field | forward, `BRIDGE_FN` | forward, `BRIDGE.read` | backward, `BRIDGE.set` | forward, runtime mapper | bytes per call, generated and MapStruct |
-| ------ | ------------------------ | -------------------- | ---------------------- | ---------------------- | ----------------------- | --------------------------------------- |
-| flat   | 1.00 to 1.01             | 1.00 to 1.01         | 1.01                   | 1.00 to 1.01           | 1.79                    | 32                                      |
-| nested | 1.00 to 1.01             | 1.00 to 1.01         | 0.99 to 1.00           | 0.98                   | 1.34                    | 48                                      |
-| deep   | not measured             | 0.94                 | 0.94                   | 0.88                   | 1.20                    | 376                                     |
-| Map    | not measured             | not measured         | 0.96 to 1.07           | 0.93                   | 1.07                    | 7,528                                   |
-| Set    | not measured             | not measured         | 0.94 to 1.04           | 0.98                   | 1.07                    | 7,544 or 7,576 a fork, on both sides    |
-
-The hand-written flat rows measured 5.18 ns forward and 5.19 ns backward, slower than MapStruct and every generated call
-shape on that run. No flat or nested row split across forks. On the deep and container run MapStruct's deep rows split,
-one fork on each side of Set forward ran slow, and so did one of telescope's Map forward forks. The per-fork figures,
-the control comparison with earlier runs, the runtime backward ratios, the earlier runs and the methodology are in
-[`docs/perf-mapstruct-comparison.md`](../docs/perf-mapstruct-comparison.md#run-12-2026-11-12-five-forks-in-two-halves).
-The `ContainerAllocationBenchmark` measurements are in
+The generated chain takes 0.97 to 1.06 times MapStruct's time; the runtime path takes 1.04 to 3.47 times. The
+hand-written flat and nested rows are slower than MapStruct's, and the nested one's error band is as wide as its value.
+The error bands, the other classes and the comparison with earlier runs are in
+[`docs/perf-mapstruct-comparison.md`](../docs/perf-mapstruct-comparison.md), and the `ContainerAllocationBenchmark`,
+`SameTypedContainerBenchmark` and `RawContainerBenchmark` figures in
 [`docs/perf-runtime-collections.md`](../docs/perf-runtime-collections.md).
 
 ## Measuring a change
