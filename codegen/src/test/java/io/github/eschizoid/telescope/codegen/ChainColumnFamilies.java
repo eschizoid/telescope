@@ -467,6 +467,8 @@ final class ChainColumnFamilies {
       }
     }
     failures.addAll(ChainColumnRegisters.unreached(family.name(), seen));
+    failures.addAll(ChainColumnRefusals.unreached(family.name()));
+    ChainColumnRefusals.written(family.name());
     return failures;
   }
 }
