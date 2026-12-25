@@ -747,6 +747,120 @@ class MapChainProcessorTest {
   }
 
   @Test
+  @DisplayName(
+    "a new element sent a null for a primitive is refused before anything is written, on update and replace and" +
+      " through a map's each, a held one keeps its own on update, and an orElse gives the value, on both paths"
+  )
+  void aNewElementIsComplete() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "whole.LineEdit",
+        "package whole; public record LineEdit(Long id, String sku, Integer quantity) {}"
+      ),
+      ProcessorHarness.source(
+        "whole.Changes",
+        "package whole; public record Changes(java.util.List<LineEdit> lines) {}"
+      ),
+      ProcessorHarness.source(
+        "whole.Line",
+        """
+        package whole;
+        public class Line {
+          private Long id; private String sku; private int quantity = 3;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public int getQuantity() { return quantity; } public void setQuantity(int v) { quantity = v; }
+          public String toString() { return id + ":" + sku + "x" + quantity; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "whole.Order",
+        """
+        package whole;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+          public String toString() { return lines.toString(); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "whole.Mappers",
+        """
+        package whole;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        import java.util.function.Supplier;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class).matching(Line::getId);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          Updater<LineEdit, Line> ONE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .set(Line::getQuantity).from(LineEdit::quantity).orElse(1);
+          Updater<Changes, Order> ORDER_ONE = apply(Changes.class).to(Order.class).each(Order::getLines, ONE);
+          Mapper<Changes, Order> PLACE = map(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static Order order() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("PEN");
+            held.setQuantity(2);
+            final var order = new Order();
+            order.getLines().add(held);
+            return order;
+          }
+          static String refused(final Order order, final Supplier<Object> change) {
+            try {
+              return change.get().toString();
+            } catch (RefusedValueException e) {
+              return e.getField() + ": " + e.getReason() + " " + order;
+            }
+          }
+          static String update() {
+            final var order = order();
+            return refused(order, () -> ORDER.update(order, new Changes(List.of(new LineEdit(1L, null, null), new LineEdit(null, "HAT", null)))));
+          }
+          static String replace() {
+            final var order = order();
+            return refused(order, () -> ORDER.replace(order, new Changes(List.of(new LineEdit(1L, "PEN", 2), new LineEdit(null, "HAT", null)))));
+          }
+          static String heldKeepsItsOwn() {
+            return ORDER.update(order(), new Changes(List.of(new LineEdit(1L, null, null), new LineEdit(null, "HAT", 4)))).toString();
+          }
+          static String orElse() {
+            return ORDER_ONE.update(order(), new Changes(List.of(new LineEdit(null, "HAT", null)))).toString();
+          }
+          static String placed() {
+            return refused(new Order(), () -> PLACE.map(new Changes(List.of(new LineEdit(null, "HAT", null)))));
+          }
+        }
+        """
+      )
+    );
+    final var reason = "null was sent, and replace needs a value here (Line.quantity is an int); nothing was written";
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      final var path = column == columns.runtime ? "runtime" : "generated";
+      assertEquals(
+        "lines[1].quantity: " + reason + " [1:PENx2]",
+        ApplyColumns.run(column, "whole.Mappers", "update"),
+        path
+      );
+      assertEquals(
+        "lines[1].quantity: " + reason + " [1:PENx2]",
+        ApplyColumns.run(column, "whole.Mappers", "replace"),
+        path
+      );
+      assertEquals("[1:PENx2, null:HATx4]", ApplyColumns.run(column, "whole.Mappers", "heldKeepsItsOwn"), path);
+      assertEquals("[1:PENx2, null:HATx1]", ApplyColumns.run(column, "whole.Mappers", "orElse"), path);
+      assertEquals("lines[0].quantity: " + reason + " []", ApplyColumns.run(column, "whole.Mappers", "placed"), path);
+    }
+  }
+
+  @Test
   @DisplayName("what the generated mapper cannot repeat is refused by the processor alone, naming what to write")
   void unrepeatableWordsAreRefused() {
     final var refusals = new TreeMap<String, String>();

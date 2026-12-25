@@ -277,7 +277,7 @@ final class LawsInterpreter {
             if (replace) held.put(name, null);
           } else if (cur == null) {
             // An update sending an object of nulls only builds none.
-            if (replace || !nothing((ObjV) sv)) held.put(name, whole(m, (ObjV) sv, m.cls(o.cls())));
+            if (replace || !nothing((ObjV) sv)) held.put(name, whole(m, (ObjV) sv, m.cls(o.cls()), false));
           } else into(m, (ObjV) cur, m.cls(o.cls()), (ObjV) sv, replace, false);
         }
         case ListOf l -> held.put(name, values(cur, (List<?>) sv, replace, false));
@@ -358,7 +358,7 @@ final class LawsInterpreter {
         final var was = held == null ? null : (ObjV) held.get(key);
         if (was == null) {
           // An update sending an object of nulls only under a new key builds none.
-          if (replace || !nothing((ObjV) v)) out.put(key, whole(m, (ObjV) v, m.cls(o.cls())));
+          if (replace || !nothing((ObjV) v)) out.put(key, whole(m, (ObjV) v, m.cls(o.cls()), false));
         } else {
           into(m, was, m.cls(o.cls()), (ObjV) v, replace, false);
           out.put(key, was);
@@ -396,7 +396,7 @@ final class LawsInterpreter {
     if (!replace && cur != null) out.addAll(cur);
     for (final var e : sent) {
       final var id = ((ObjV) e).get("id");
-      if (id == null) out.add(whole(m, (ObjV) e, ln));
+      if (id == null) out.add(whole(m, (ObjV) e, ln, true));
       else {
         final var was = held(cur, id);
         into(m, was, ln, (ObjV) e, replace, false);
@@ -413,16 +413,23 @@ final class LawsInterpreter {
     return null;
   }
 
-  /** A new object built whole from what was sent: a null leaves a primitive at its default. */
-  private static ObjV whole(final ApplyModel m, final ObjV sent, final Cls h) throws Refused {
+  /**
+   * A new object built whole from what was sent. A new element, an {@code element}, is complete: a
+   * null for a primitive other than its key is refused, as a replace refuses it. Any other new
+   * object leaves the primitive at its default.
+   */
+  private static ObjV whole(final ApplyModel m, final ObjV sent, final Cls h, final boolean element) throws Refused {
     final var out = new ObjV(h.name());
     for (final var hp : h.props()) {
       final var sv = sent.get(hp.name());
+      if (element && sv == null && hp.ty() == Scalar.INT && !hp.name().equals("id")) throw new Refused(
+        "a new element needs a value for " + hp.name()
+      );
       out.put(
         hp.name(),
         switch (hp.ty()) {
           case Scalar s -> sv == null ? (s == Scalar.INT ? 0 : null) : scalar(sv, sentScalar(sv), s);
-          case Obj o -> sv == null ? null : whole(m, (ObjV) sv, m.cls(o.cls()));
+          case Obj o -> sv == null ? null : whole(m, (ObjV) sv, m.cls(o.cls()), false);
           case ListOf l -> sv == null ? null : values(null, (List<?>) sv, true, false);
           case SetOf s -> sv == null ? null : values(null, (List<?>) sv, true, true);
           case MapOf mp -> sv == null ? null : map(m, mp, null, (Map<?, ?>) sv, true);

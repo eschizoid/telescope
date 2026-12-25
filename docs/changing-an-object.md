@@ -201,7 +201,9 @@ lines[0].quantity: null was sent, and replace needs a value here (OrderLine.quan
 ```
 
 The first does not say whether another order holds such a line. A key sent twice and a null among the lines are refused
-too. Only `replace` refuses a null for a primitive, which it would have to write; a new line sent with none holds `0`.
+too. `replace` refuses a null for a primitive, which it would have to write, and so does every change for a line it
+makes, on `update` too, since a new line is complete; an `orElse` on its word gives the value instead. A held line sent
+with none keeps its own on `update`.
 
 **What is sent and not read** stops the build. Every property sent is written or named in `except`. One your service
 reads on its own, as the version the client read, is named in `except(OrderChanges::version)`: sent, and not read here

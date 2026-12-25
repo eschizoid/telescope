@@ -98,7 +98,20 @@ public final class ApplyRules<T> {
       final boolean elementKeyed,
       final String mapper
     ) {
-      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, Set.of(), false, false, false);
+      this(
+        kind,
+        property,
+        written,
+        reads,
+        elementSent,
+        elementHeld,
+        elementKeyed,
+        mapper,
+        Set.of(),
+        false,
+        false,
+        false
+      );
     }
 
     /** A word that is no {@code from} of one step alone. */
@@ -353,12 +366,13 @@ public final class ApplyRules<T> {
           refusals.add(ApplyWording.noSetter(field, heldName + "." + name, heldName, setter(name), null));
           continue;
         }
-        // A from reading one sent property alone changes the held object, collection or map as
-        // A from reading one sent property alone changes the held object, collection or map as
-        // that property would if it had the held one's name, and is refused where that one is; a
-        // value is written by the word, and so is the default where nothing was sent.
+        // A set(...).from(...) reading one sent property alone changes the held object, collection
+        // or map as that property would if it had the held one's name, and is refused where that
+        // one is; a value is written by the word, and so is the default where nothing was sent. A
+        // setOnce writes only an object the change makes, so it is a word like any other.
         if (
           word.kind() == Kind.FROM &&
+          !word.once() &&
           (word.alone() || word.aloneOrElse()) &&
           word.reads() != null &&
           !name.equals(declared.keyHeld())
@@ -379,7 +393,7 @@ public final class ApplyRules<T> {
             read.add(word.reads());
             if (renamed.step() == null) refusals.addAll(renamed.refusals());
             else if (word.aloneOrElse()) steps.add(
-              new Defaulted<>(renamed.step(), new Worded<>(name, at, property.member(), false), word.reads())
+              new Defaulted<>(renamed.step(), new Worded<>(name, at, property.member(), false, false), word.reads())
             );
             else steps.add(renamed.step());
             continue;
