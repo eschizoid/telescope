@@ -63,30 +63,25 @@ value. It is `DEFAULTS` for every other field it writes, which takes its type de
 prints the value found under its key, and a slot an absent key left at its default prints as
 `(absent) → field value (default)`.
 
-## Auto-logging — flip a level, see every mapping
+## Logging — what a mapper does, never what it was given
 
-You don't have to call `explain()` / `trace()` by hand. Each mapper logs its own introspection through
-`java.lang.System.Logger` (java.base — zero dependency, routes to whatever backend your app already runs):
+Each mapper logs its `explain()` through `java.lang.System.Logger` (java.base, so no dependency, routed to whatever
+backend your app already runs) at `DEBUG`, once for each mapper: when it is built, or for a mapper of
+`map(...).to(...)`, `mapAll` or `apply(...).to(...)`, when it is first used. A trace prints the values a mapper is
+given, so no level turns one on: call `trace(value)` in a test or a debugger.
 
-- **`DEBUG`** — `explain()` once, when the mapper is built.
-- **`TRACE`** — `trace(input)` on every `forward()`.
-
-Loggers are named by type pair, so you enable one mapper or the whole library from your existing config — no code
+Loggers are named by type pair, so you enable one mapper or the whole library from your existing config, with no code
 change. In Spring Boot `application.properties`:
 
 ```properties
-logging.level.io.github.eschizoid.telescope.mapper.UserDto.User=TRACE   # one mapper, values per conversion
-logging.level.io.github.eschizoid.telescope.mapper=DEBUG                 # every mapper's structure at build
+logging.level.io.github.eschizoid.telescope.mapper=DEBUG   # every mapper's structure, once
 ```
 
 or directly in `logback.xml`:
 
 ```xml
-<logger name="io.github.eschizoid.telescope.mapper.UserDto.User" level="TRACE"/>
-<logger name="io.github.eschizoid.telescope.mapper" level="DEBUG"/>
+<logger name="io.github.eschizoid.telescope.mapper.UserDto.User" level="DEBUG"/>
 ```
 
-The log calls are always present and gated purely by level, so they cost nothing when off (guarded before the message is
-ever built). `<Source>` / `<Target>` are simple class names. One backend nuance: through Spring Boot's default
-`jul-to-slf4j` bridge both lines render at `DEBUG` (the bridge maps `System.Logger.TRACE` onto SLF4J `DEBUG`); the level
-threshold still separates them — `DEBUG` shows structure, `TRACE` adds the per-conversion values.
+The log calls are gated by level, so they cost nothing when off: the text is never worked out. `<Source>` / `<Target>`
+are simple class names.

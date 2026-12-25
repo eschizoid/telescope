@@ -124,7 +124,7 @@ public final class ChainValues {
    * lambda steps; a generated class another one calls directly asks it on its first call.
    */
   public static void build(final Mapper<?, ?> chain) {
-    if (chain instanceof MapChain<?, ?> words) words.explain();
+    if (chain instanceof MapChain<?, ?> words) words.built();
   }
 
   /**

@@ -48,7 +48,13 @@ class ReferenceFieldBeanTest {
   @DisplayName("the injected updater is bound to the EntityManager and moves an item with one UPDATE")
   void theInjectedMapperMakesTheReference() {
     assertThat(items.needs()).containsExactly(EntityManager.class);
-    assertThat(items.explain().toString()).contains("Item.shelf: reference to Shelf by id, EntityManager bound");
+    assertThat(items.explain().toString()).isEqualTo(
+      """
+      ItemMappers.ITEMS  ItemChanges → Item  generated code, io.github.eschizoid.telescope.quarkus.tests.references.ItemMappers_ITEMS
+        count          by name
+        shelf          by name, a reference to Shelf by id through EntityManager, EntityManager bound
+        never written  id"""
+    );
     final var ids = QuarkusTransaction.requiringNew().call(() -> {
       final var top = new Shelf("top");
       final var bottom = new Shelf("bottom");

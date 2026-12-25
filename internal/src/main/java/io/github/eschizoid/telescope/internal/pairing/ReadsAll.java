@@ -208,8 +208,28 @@ public final class ReadsAll<T> {
     );
   }
 
+  /**
+   * The places of {@code source} its words and pairs, reading {@code reads}, leave unread, each as
+   * {@code check} names it, as {@code Order.internalNote}, in the order it names them: with {@code
+   * excepted} empty, every place read by no word, below a place read through; otherwise only those
+   * of the places an {@code except} names that no word reads.
+   */
+  public List<String> unread(final T source, final Reads<T> reads, final List<ExceptRules.Named<T>> excepted) {
+    final var walk = new Walk(reads, excepted);
+    walk.listExcepted = !excepted.isEmpty();
+    walk.visit(source, "", null, props.simpleName(props.rawType(source)), true, new HashSet<>());
+    walk.unread.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
+    final var names = new ArrayList<String>(walk.unread.size());
+    for (final var each : walk.unread) names.add(each[0]);
+    return List.copyOf(names);
+  }
+
   /** One walk of the source's places. */
   private final class Walk {
+
+    // Whether the walk lists the places an except names that no word reads, rather than the
+    // places no word reads and no except names.
+    private boolean listExcepted;
 
     private final Map<String, Kind> marks = new HashMap<>();
     private final Map<String, String> words = new HashMap<>();
@@ -291,10 +311,13 @@ public final class ReadsAll<T> {
       if (props.isPrimitive(raw) || jdk(raw) || props.isEnumType(raw)) return;
       if (props.isSealedInterfaceType(raw)) {
         // A case's place names the case, as S.payment[Card].number, so a property read under one
-        // case is not read under another; a read naming no case counts for each.
+        // case is not read under another; a read naming no case counts for each. The interface is
+        // walked once on a path, so a case holding the interface again is not followed into it.
+        final var below = new HashSet<>(path);
+        below.add(props.typeName(raw));
         for (final var each : props.permittedSubclasses(raw)) {
           final var name = "[" + props.simpleName(props.rawType(each)) + "]";
-          visit(each, join(key, name), alias == null ? key : join(alias, name), shown + name, byName, path);
+          visit(each, join(key, name), alias == null ? key : join(alias, name), shown + name, byName, below);
         }
         return;
       }
@@ -362,14 +385,27 @@ public final class ReadsAll<T> {
             )
           );
         }
-        if (excepts(raw, name)) continue;
+        final var exceptedHere = excepts(raw, name);
         if (kind == null) {
           // A container read only for its size is named whole: what it holds is not read.
           final var listedAs =
             sized.contains(at) || (also != null && sized.contains(also)) ? place + " beyond its size" : place;
-          unread.add(new String[] { listedAs, props.simpleName(raw) + "::" + property.reader() });
+          if (exceptedHere == listExcepted) unread.add(
+            new String[] { listedAs, props.simpleName(raw) + "::" + property.reader() }
+          );
+          // A place whose read is not seen, as a lambda's on the runtime path, still holds the
+          // places an except names below it, which are known without seeing any read.
+          if (listExcepted && !exceptedHere) {
+            for (final var each : held) {
+              if (path.contains(props.typeName(props.rawType(each)))) continue;
+              final var below = new HashSet<>(path);
+              below.add(ownerName);
+              visit(each, at, also, place, false, below);
+            }
+          }
           continue;
         }
+        if (exceptedHere) continue;
         if (kind == Kind.WHOLE) continue;
         for (final var each : held) {
           final var heldName = props.typeName(props.rawType(each));
@@ -526,15 +562,16 @@ public final class ReadsAll<T> {
       final var parameters = props.typeParameters(raw);
       final var arguments = props.typeArguments(type);
       if (parameters.isEmpty() || parameters.size() != arguments.size()) return member;
-      // A wildcard with no bound stands for its parameter's bound, as Box<?> for Box<X extends Ad>.
+      // A wildcard stands for its bound, as Box<? extends Ad> for Box<Ad>, and one with none for
+      // its
+      // parameter's bound, as Box<?> for Box<X extends Ad>.
       final var given = new ArrayList<T>(arguments.size());
       for (var i = 0; i < arguments.size(); i++) {
         final var argument = arguments.get(i);
         final var bounds = props.upperBounds(parameters.get(i));
+        final var bound = props.isWildcard(argument) ? props.upperBound(argument) : null;
         given.add(
-          props.isWildcard(argument) && props.upperBound(argument) == null && !bounds.isEmpty()
-            ? bounds.getFirst()
-            : argument
+          bound != null ? bound : props.isWildcard(argument) && !bounds.isEmpty() ? bounds.getFirst() : argument
         );
       }
       return props.substitute(member, parameters, given);

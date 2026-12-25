@@ -146,18 +146,44 @@ class ApplyReferencesTest {
   @Test
   @DisplayName("explain() and needs() name the reference and the EntityManager it is made through, bound or not")
   void explainNamesTheReference() {
+    final var said = """
+      ReferenceMappers.ITEM  ItemChanges → BasketItem
+        product        by name, a reference to Product by id through EntityManager, no EntityManager bound
+        quantity       by name
+        never written  id, basket""";
+    // The first line says how each path runs; inside a native image a chain on the runtime path
+    // finds no field holding it, and names itself by its words.
+    final var howItRuns = "  (generated code, |at run time: ).*";
+    assertTrue(
+      ReferenceMappers.ITEM.explain()
+        .toString()
+        .startsWith(
+          "ReferenceMappers.ITEM  ItemChanges → BasketItem  generated code," +
+            " io.github.eschizoid.telescope.jpa.fixtures.apply.ReferenceMappers_ITEM\n"
+        ),
+      ReferenceMappers.ITEM.explain()::toString
+    );
     for (final var path : Map.of("generated", ReferenceMappers.ITEM, "runtime", Runtime.ITEM).entrySet()) {
       assertEquals(List.of(EntityManager.class), path.getValue().needs(), path.getKey());
-      final var unbound = path.getValue().explain().toString();
-      assertTrue(
-        unbound.contains("BasketItem.product: reference to Product by id, no EntityManager bound"),
-        path.getKey() + ": " + unbound
+      final var unbound = path
+        .getValue()
+        .explain()
+        .toString()
+        .replace("Runtime.ITEM", "ReferenceMappers.ITEM")
+        .replace("apply(ItemChanges.class).to(BasketItem.class)", "ReferenceMappers.ITEM")
+        .replaceAll(howItRuns, "");
+      assertEquals(said, unbound, path.getKey());
+      final var bound = store.inSession(session ->
+        path
+          .getValue()
+          .with(session)
+          .explain()
+          .toString()
+          .replace("Runtime.ITEM", "ReferenceMappers.ITEM")
+          .replace("apply(ItemChanges.class).to(BasketItem.class)", "ReferenceMappers.ITEM")
+          .replaceAll(howItRuns, "")
       );
-      final var bound = store.inSession(session -> path.getValue().with(session).explain().toString());
-      assertTrue(
-        bound.contains("BasketItem.product: reference to Product by id, EntityManager bound"),
-        path.getKey() + ": " + bound
-      );
+      assertEquals(said.replace("no EntityManager bound", "EntityManager bound"), bound, path.getKey());
       final var refused = assertThrows(IllegalStateException.class, () ->
         path.getValue().update(new BasketItem(), new ItemChanges(new ProductRef(1L, null), null))
       );

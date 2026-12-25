@@ -250,7 +250,7 @@ class ChainModulePathTest {
         "demo.Probe",
         "package demo;\npublic final class Probe {\n  private Probe() {}\n  public static String run() {\n" +
           "    final var out = Mappers.RECORDS.map(new Outer(new Inner(\"Austin\"), \"ada\"));\n" +
-          "    return Mappers.RECORDS.explain().declared().map(d -> String.valueOf(d.runs())).orElse(\"undeclared\")" +
+          "    return (Mappers.RECORDS.explain().generated() ? \"GENERATED\" : \"RUNTIME\")" +
           " + \" \" + out;\n  }\n}\n"
       )
     );

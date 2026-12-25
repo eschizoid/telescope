@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.codegen.lombok.apply;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -13,7 +14,6 @@ import io.github.eschizoid.telescope.codegen.lombok.apply.Requests.OrderChanges;
 import io.github.eschizoid.telescope.codegen.lombok.apply.Requests.PlaceOrder;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -46,8 +46,8 @@ class ApplyLombokTest {
   @Test
   @DisplayName("the updaters over Lombok entities run their generated code")
   void updatersRunGenerated() {
-    assertEquals(OpticNode.Runs.GENERATED, OrderMappers.ORDER_LINE.explain().declared().orElseThrow().runs());
-    assertEquals(OpticNode.Runs.GENERATED, OrderMappers.ORDER_CHANGES.explain().declared().orElseThrow().runs());
+    assertTrue(OrderMappers.ORDER_LINE.explain().generated());
+    assertTrue(OrderMappers.ORDER_CHANGES.explain().generated());
   }
 
   @Test
@@ -113,8 +113,8 @@ class ApplyLombokTest {
     "a set of Lombok @Data tags takes them again where a change moves a hash, and puts a clash back before refusing it"
   )
   void setOfDataElements() {
-    assertEquals(OpticNode.Runs.GENERATED, OrderMappers.SHELF.explain().declared().orElseThrow().runs());
-    assertEquals(OpticNode.Runs.RUNTIME, Runtime.SHELF.explain().declared().orElseThrow().runs());
+    assertTrue(OrderMappers.SHELF.explain().generated());
+    assertFalse(Runtime.SHELF.explain().generated());
     for (final var updater : List.of(OrderMappers.SHELF, Runtime.SHELF)) {
       final var shelf = shelf();
       updater.update(shelf, new Shelf.ShelfChanges(List.of(new Shelf.TagEdit(1L, null, 5))));

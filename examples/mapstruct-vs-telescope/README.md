@@ -168,16 +168,16 @@ The runtime `Order` mapper's `trace(order)` shows each field of one conversion w
 • lines     [LineItem[sku=sku-1, quantity=2, price=10.00], LineItem[sku=sku-2, quantity=1, price=5.00]] → lines [LineItemDto[sku=sku-1, quantity=2, price=10.00], LineItemDto[sku=sku-2, quantity=1, price=5.00]]
 ```
 
-Every mapper also logs both reports through `java.lang.System.Logger`, so you can turn them on with a log level instead
-of a code change. It logs `explain()` at `DEBUG` once, when the mapper is built, and `trace(input)` at `TRACE` on every
-`forward(...)`. The logger for a mapper is named `io.github.eschizoid.telescope.mapper.<Source>.<Target>`, with simple
-class names. With the JDK's default backend, `System.Logger` writes to `java.util.logging`, where `TRACE` maps to
-`FINER`. The handler needs a low enough level as well, as in this `logging.properties`:
+Every mapper also logs its `explain()` through `java.lang.System.Logger`, so you can turn it on with a log level instead
+of a code change. It logs at `DEBUG` once, when the mapper is built; no level logs a trace, which holds the values a
+mapper is given. The logger for a mapper is named `io.github.eschizoid.telescope.mapper.<Source>.<Target>`, with simple
+class names. With the JDK's default backend, `System.Logger` writes to `java.util.logging`, where `DEBUG` maps to
+`FINE`. The handler needs a low enough level as well, as in this `logging.properties`:
 
 ```properties
 handlers = java.util.logging.ConsoleHandler
-java.util.logging.ConsoleHandler.level = FINER
-io.github.eschizoid.telescope.mapper.Order.OrderDto.level = FINER
+java.util.logging.ConsoleHandler.level = FINE
+io.github.eschizoid.telescope.mapper.Order.OrderDto.level = FINE
 ```
 
 [docs/introspection.md](../../docs/introspection.md) covers the Spring Boot and Logback settings.

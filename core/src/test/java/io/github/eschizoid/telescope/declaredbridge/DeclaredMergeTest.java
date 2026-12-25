@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Audit;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Customer;
 import io.github.eschizoid.telescope.declaredbridge.MergeFixtures.Declared;
@@ -46,8 +47,8 @@ class DeclaredMergeTest {
     assertEquals(before + 1, MergeFixtures.CALLS.get());
     assertEquals(runtime().map(sources), built);
     assertEquals(new Profile("c-1", "Ada", "sys"), built);
-    assertEquals(OpticNode.Runs.GENERATED, Declared.PROFILE.explain().declared().orElseThrow().runs());
-    assertTrue(runtime().explain().declared().isEmpty());
+    assertEquals(OpticNode.Runs.GENERATED, Reports.of(Declared.PROFILE.explain()).declared().orElseThrow().runs());
+    assertTrue(Reports.of(runtime().explain()).declared().isEmpty());
   }
 
   @Test
@@ -66,7 +67,7 @@ class DeclaredMergeTest {
     final var before = MergeFixtures.CALLS.get();
     assertEquals(new Profile("c-1", "Ada", "sys"), OtherKinds.PROFILE.map(Sources.of(CUSTOMER, AUDIT)));
     assertEquals(before, MergeFixtures.CALLS.get());
-    final var declared = OtherKinds.PROFILE.explain().declared().orElseThrow();
+    final var declared = Reports.of(OtherKinds.PROFILE.explain()).declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertTrue(
       declared
@@ -84,7 +85,7 @@ class DeclaredMergeTest {
     final var before = MergeFixtures.CALLS.get();
     assertEquals(new Profile("c-1", "Ada", "Ada"), OtherAccessors.PROFILE.map(Sources.of(CUSTOMER, AUDIT)));
     assertEquals(before, MergeFixtures.CALLS.get());
-    final var declared = OtherAccessors.PROFILE.explain().declared().orElseThrow();
+    final var declared = Reports.of(OtherAccessors.PROFILE.explain()).declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertTrue(declared.why().contains("name>by"), declared.why());
   }

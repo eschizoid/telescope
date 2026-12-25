@@ -32,8 +32,16 @@ sealed interface ChainWord {
    */
   record Using(Accessor<?, ?> target, Serializable method, boolean supplier, Default orElse) implements ChainWord {}
 
-  /** {@code each(target, mapper)} of a {@code map} chain. */
-  record EachOf(Accessor<?, ?> target, Mapper<?, ?> mapper) implements ChainWord {}
+  /**
+   * {@code each(target, mapper)} of a {@code map} chain; {@code named} is what the word names, the
+   * mapper itself or the updater it builds each element through.
+   */
+  record EachOf(Accessor<?, ?> target, Mapper<?, ?> mapper, Object named) implements ChainWord {
+    /** {@code each(target, mapper)}, naming {@code mapper} itself. */
+    EachOf(final Accessor<?, ?> target, final Mapper<?, ?> mapper) {
+      this(target, mapper, mapper);
+    }
+  }
 
   /** {@code each(target, mapper)} of an {@code apply} chain. */
   record EachEdit(Accessor<?, ?> target, Updater<?, ?> mapper) implements ChainWord {}

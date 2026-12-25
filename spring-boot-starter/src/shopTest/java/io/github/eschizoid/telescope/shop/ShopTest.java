@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
@@ -133,10 +132,7 @@ class ShopTest {
       OrderMappers.ORDER,
       OrderMappers.STATUS
     )) {
-      assertThat(mapper.explain().declared())
-        .as(mapper.toString())
-        .map(OpticNode.Declared::runs)
-        .contains(OpticNode.Runs.GENERATED);
+      assertThat(mapper.explain().generated()).as(mapper.toString()).isTrue();
     }
   }
 

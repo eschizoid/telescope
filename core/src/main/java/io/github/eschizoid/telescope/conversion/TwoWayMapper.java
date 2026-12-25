@@ -147,10 +147,6 @@ public class TwoWayMapper<A, B> {
   // don't alter the field mapping).
   private final List<OpticNode> explainTrail;
 
-  // Whether a value trace would show a field: a trail of only the node naming the generated bridge
-  // a mapper runs has none, so its forward skips the logger as a bridge called directly does.
-  private final boolean traced;
-
   // The generated bridge this mapper converts through, when it is one with no hooks, which the
   // class generated for a @Bridge field may then specialise. Null for every other mapper.
   private final BridgeFn<A, B> generated;
@@ -179,15 +175,11 @@ public class TwoWayMapper<A, B> {
     }
   }
 
-  private static boolean traced(final List<OpticNode> trail) {
-    for (final var node : trail) if (!(node instanceof OpticNode.Declared)) return true;
-    return false;
-  }
-
   // Zero-dependency observability via java.base's System.Logger: the structure (explain) is logged
-  // once at DEBUG on construction, and the per-conversion value trace at TRACE on each forward().
-  // Both use lazy Supplier overloads, so nothing renders unless the level is enabled — a single
-  // isLoggable check when off. Named by type pair so one mapper can be enabled from the app's
+  // once at DEBUG on construction, through the lazy Supplier overload, so nothing renders unless
+  // the
+  // level is enabled. No level logs a conversion's values, which only a trace someone asks for
+  // shows. Named by type pair so one mapper can be enabled from the app's
   // logging config without touching code (e.g. io.github.eschizoid.telescope.mapper.UserDto.User).
   // The pair uses simple class names for readable, greppable logger names; two pairs sharing a
   // simple name across different packages collide onto one logger (no independent level control) —
@@ -247,7 +239,6 @@ public class TwoWayMapper<A, B> {
     this.preBackward = preBackward;
     this.postBackward = postBackward;
     this.explainTrail = List.copyOf(explainTrail);
-    this.traced = traced(this.explainTrail);
     this.generated =
       iso instanceof GeneratedIso<A, B> bridge &&
       preForward == null &&
@@ -300,7 +291,6 @@ public class TwoWayMapper<A, B> {
     this.preBackward = null;
     this.postBackward = null;
     this.explainTrail = built.explainTrail;
-    this.traced = built.traced;
     this.generated = built.generated;
     this.logger = built.logger;
     this.services = built.services;
@@ -322,7 +312,6 @@ public class TwoWayMapper<A, B> {
     this.preBackward = from.preBackward;
     this.postBackward = from.postBackward;
     this.explainTrail = from.explainTrail;
-    this.traced = from.traced;
     this.generated = from.generated;
     this.logger = from.logger;
     this.services = services;
@@ -828,15 +817,7 @@ public class TwoWayMapper<A, B> {
     // both pre and post hooks are skipped.
     if (a1 == null) return null;
     final B b = iso.to(a1);
-    final B result = postForward == null ? b : postForward.apply(a1, b);
-    // Value trace at TRACE, from the already-computed result (never re-running forward, which would
-    // recurse). Gate with isLoggable BEFORE building the Supplier so the hot path is
-    // allocation-free
-    // when off, and skip trail-less shells (their trace is empty). Both checks are cheap.
-    if (traced && logger.isLoggable(Level.TRACE)) logger.log(Level.TRACE, () ->
-      MappingTraces.of(a, result, explainTrail).toString()
-    );
-    return result;
+    return postForward == null ? b : postForward.apply(a1, b);
   }
 
   /**

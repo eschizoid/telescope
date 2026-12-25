@@ -125,18 +125,19 @@ public class MapStructComparisonBenchmark {
     );
     // A _field_ row measures the generated bridge only while the field's mapper runs it; a mapper
     // left on the runtime path would measure something else under the same name.
-    for (final var field : List.of(
-      McFieldMappers.FLAT.explain(),
-      McFieldMappers.NESTED.explain(),
+    for (final var field : List.of(McFieldMappers.FLAT.explain(), McFieldMappers.NESTED.explain())) {
+      if (field.declared().map(OpticNode.Declared::runs).orElse(null) != OpticNode.Runs.GENERATED) {
+        throw new IllegalStateException("a generated mapper runs on the runtime path: " + field);
+      }
+    }
+    for (final var chain : List.of(
       McChainMappers.FLAT.explain(),
       McChainMappers.NESTED.explain(),
       McChainMappers.DEEP.explain(),
       McChainMappers.SET.explain(),
       McChainMappers.MAP.explain()
     )) {
-      if (field.declared().map(OpticNode.Declared::runs).orElse(null) != OpticNode.Runs.GENERATED) {
-        throw new IllegalStateException("a generated mapper runs on the runtime path: " + field);
-      }
+      if (!chain.generated()) throw new IllegalStateException("a generated mapper runs on the runtime path: " + chain);
     }
 
     // Deep tier — 2 departments × 3 teams = 6 leaf records / beans.

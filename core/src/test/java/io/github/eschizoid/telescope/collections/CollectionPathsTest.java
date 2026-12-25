@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.ArrayList;
@@ -133,6 +134,11 @@ class CollectionPathsTest {
   }
 
   private static List<String> collections(final Mapper<?, ?> mapper) {
-    return mapper.explain().collections().stream().map(OpticNode.CollectionWrite::toString).sorted().toList();
+    return Reports.of(mapper.explain())
+      .collections()
+      .stream()
+      .map(OpticNode.CollectionWrite::toString)
+      .sorted()
+      .toList();
   }
 }

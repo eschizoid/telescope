@@ -243,8 +243,7 @@ class ChainWordsTest {
     ) {
       final var m = loader.loadClass(pkg + ".M");
       final var mapper = (Mapper<?, ?>) m.getField("X").get(null);
-      final var runs = mapper.explain().declared().orElseThrow().runs();
-      assertEquals(processed ? "GENERATED" : "RUNTIME", runs.name());
+      assertEquals(processed, mapper.explain().generated());
       return String.valueOf(m.getMethod("run").invoke(null));
     } catch (final ReflectiveOperationException e) {
       throw new IllegalStateException(e);

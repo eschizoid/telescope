@@ -45,7 +45,6 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -477,12 +476,10 @@ public final class OrderRun {
     shelf.setBin("A4");
     final var tag = WarehouseMappers.TAG.map(shelf);
     expect(new ShelfTag("mug-01", 12, "A4").equals(tag), "tag: " + tag);
-    final var runs = WarehouseMappers.TAG.explain().declared().map(OpticNode.Declared::runs).orElse(null);
-    expect(runs == OpticNode.Runs.GENERATED, "runs: " + runs);
+    expect(WarehouseMappers.TAG.explain().generated(), "the tag mapper is not on the generated path");
     final var lambdaTag = WarehouseMappers.LAMBDA_TAG.map(shelf);
     expect(new ShelfTag("MUG-01", 12, "A4-12").equals(lambdaTag), "lambda tag: " + lambdaTag);
-    final var lambdaRuns = WarehouseMappers.LAMBDA_TAG.explain().declared().map(OpticNode.Declared::runs).orElse(null);
-    expect(lambdaRuns == OpticNode.Runs.GENERATED, "lambda runs: " + lambdaRuns);
+    expect(WarehouseMappers.LAMBDA_TAG.explain().generated(), "the lambda tag mapper is not on the generated path");
   }
 
   // Envelope declares its payload with a type variable, so each row reads it as the class its type
@@ -548,16 +545,8 @@ public final class OrderRun {
   }
 
   private static void shelfRestock() {
-    final var stockRuns = ShelfEdits.STOCK.explain().declared().map(OpticNode.Declared::runs);
-    expect(
-      stockRuns.equals(Optional.of(OpticNode.Runs.GENERATED)),
-      "the stock mapper is not on the generated path: " + ShelfEdits.STOCK.explain()
-    );
-    final var restockRuns = ShelfEdits.RESTOCK.explain().declared().map(OpticNode.Declared::runs);
-    expect(
-      restockRuns.equals(Optional.of(OpticNode.Runs.GENERATED)),
-      "the restock updater is not on the generated path: " + ShelfEdits.RESTOCK.explain()
-    );
+    expect(ShelfEdits.STOCK.explain().generated(), "the stock mapper is not on the generated path");
+    expect(ShelfEdits.RESTOCK.explain().generated(), "the restock updater is not on the generated path");
     expect(ShelfEdits.STOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.STOCK.needs());
     expect(ShelfEdits.RESTOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.RESTOCK.needs());
     final var bins = new Bins("A3");

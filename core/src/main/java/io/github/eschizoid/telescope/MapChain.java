@@ -1,6 +1,8 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.BridgeFn;
+import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.Beans;
@@ -9,6 +11,7 @@ import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
+import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -24,6 +27,8 @@ import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serializable;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.lang.reflect.Array;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
@@ -446,6 +451,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private final List<ChainWord> words;
   private final Reading reading;
   private volatile Mapper<A, B> built;
+  // How the chain runs, as explain()'s first line says it, once it is built.
+  private volatile Explaining.Runs runs;
+  private volatile Explanation explanation;
+  private volatile Explanation boundExplanation;
+  // The generated code's bridge, which holds the text of each lambda; null on the runtime path.
+  private volatile BridgeFn<?, ?> generatedFn;
 
   /**
    * Whether the chain insists every source property is read, as {@code mapAll} does, and what its
@@ -461,7 +472,13 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final Reading reading,
     final Holder<A, B> holder
   ) {
-    super(source, target, () -> holder.chain.built());
+    super(
+      source,
+      target,
+      () -> holder.chain.built(),
+      () -> holder.chain.explanation(),
+      () -> holder.chain.boundExplanation()
+    );
     holder.chain = this;
     this.source = source;
     this.target = target;
@@ -629,7 +646,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return and(
       new ChainWord.EachOf(
         Objects.requireNonNull(target, "target"),
-        ApplyChain.builder(Objects.requireNonNull(mapper, "mapper"))
+        ApplyChain.builder(Objects.requireNonNull(mapper, "mapper")),
+        mapper
       )
     );
   }
@@ -684,9 +702,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return field != null ? caller.getSimpleName() + "." + field : unheldName();
   }
 
-  private Mapper<A, B> built() {
+  /**
+   * The mapper of this chain's words, the generated one or the runtime path's, built the first time
+   * it is needed and refused then; at DEBUG, the chain says what it does once it is built.
+   */
+  Mapper<A, B> built() {
     var known = built;
     if (known == null) {
+      var first = false;
       synchronized (this) {
         known = built;
         if (known == null) {
@@ -695,15 +718,147 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           refuseMapperDeclaredLater(name);
           known = generated(field);
           if (known == null) {
-            if (caller != null && capturesValue()) RuntimePaths.capturedValue(caller, source, target, name);
-            else if (caller != null && field == null) RuntimePaths.unheldChain(caller, source, target, name);
+            if (caller != null && capturesValue()) {
+              RuntimePaths.capturedValue(caller, source, target, name);
+              runs = Explaining.Runs.runtime("a lambda of its from captures a local value");
+            } else if (caller != null && field == null) {
+              RuntimePaths.unheldChain(caller, source, target, name);
+              runs = Explaining.Runs.runtime("no static field holds it");
+            }
             known = build(field, name);
           }
           built = known;
+          first = true;
         }
       }
+      final var logger = logger();
+      if (first && logger.isLoggable(Level.DEBUG)) logger.log(Level.DEBUG, this::logged);
     }
     return known;
+  }
+
+  /**
+   * What the chain logs at DEBUG once it is built: what {@code explain()} says, or, where saying it
+   * fails, why, so a log level never stops a conversion.
+   */
+  private String logged() {
+    try {
+      return explanation().toString();
+    } catch (final RuntimeException failure) {
+      return label() + ": explain() failed: " + failure;
+    }
+  }
+
+  /** The logger a mapper of this chain's pair logs at, as every mapper's is named. */
+  private Logger logger() {
+    return System.getLogger(
+      "io.github.eschizoid.telescope.mapper." + source.getSimpleName() + "." + target.getSimpleName()
+    );
+  }
+
+  /** What {@code explain()} says of this chain, worked out the first time it is asked for. */
+  Explanation explanation() {
+    var known = explanation;
+    if (known == null) {
+      built();
+      known = Explaining.of(this, false);
+      explanation = known;
+    }
+    return known;
+  }
+
+  /** What {@code explain()} says of a copy of this chain bound to its services. */
+  Explanation boundExplanation() {
+    var known = boundExplanation;
+    if (known == null) {
+      built();
+      known = Explaining.of(this, true);
+      boundExplanation = known;
+    }
+    return known;
+  }
+
+  /**
+   * The text of the lambda at {@code step} among the steps of {@code from}, a word of this chain,
+   * as the source writes it, which only the generated code holds; null on the runtime path.
+   */
+  String lambdaText(final ChainWord.FromSource from, final int step) {
+    built();
+    final var fn = generatedFn;
+    if (fn == null) return null;
+    var place = 0;
+    for (final var word : words) {
+      if (word == from) return fn.lambdaText(place + step);
+      if (word instanceof ChainWord.FromSource each) place += each.steps().size();
+    }
+    return null;
+  }
+
+  /**
+   * The places of its source this chain reads nowhere, as the processor worked them out for its
+   * generated code, a lambda's reads included; null on the runtime path.
+   */
+  List<String> generatedUnread() {
+    built();
+    final var fn = generatedFn;
+    return fn == null ? null : fn.unread();
+  }
+
+  /**
+   * The methods the processor saw this chain's words hand the whole source to, whose reads nobody
+   * sees, as {@code Texts.greeting}; empty on the runtime path.
+   */
+  List<String> generatedUnseen() {
+    built();
+    final var fn = generatedFn;
+    return fn == null ? List.of() : fn.unseen();
+  }
+
+  /**
+   * The text the source writes for the value a {@code to} or an {@code orElse} of this chain was
+   * given, keyed as {@code to:shop} or {@code orElse:customerName}, where the generated code holds
+   * it: a literal or a constant's name; null on the runtime path, which holds only the value.
+   */
+  String valueText(final String key) {
+    built();
+    final var fn = generatedFn;
+    return fn == null ? null : fn.valueText(key);
+  }
+
+  /** How the chain runs, once it is built. */
+  Explaining.Runs runs() {
+    built();
+    return runs;
+  }
+
+  /** The class the chain maps from. */
+  Class<A> source() {
+    return source;
+  }
+
+  /** The class the chain makes. */
+  Class<B> target() {
+    return target;
+  }
+
+  /** The class whose static initialiser started the chain, or null. */
+  Class<?> caller() {
+    return caller;
+  }
+
+  /** The chain's words after {@code to}, as written. */
+  List<ChainWord> words() {
+    return words;
+  }
+
+  /** Whether the chain is a {@code mapAll}, which insists every source property is read. */
+  boolean readsAll() {
+    return reading.all();
+  }
+
+  /** What the chain's {@code except} words name. */
+  List<Accessor<?, ?>> excepted() {
+    return reading.excepted();
   }
 
   /**
@@ -720,11 +875,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       generatedMiss = declaration.node();
       return null;
     }
+    runs = Explaining.Runs.generated(declaration.provider().getClass().getName().replaceFirst("Provider$", ""));
     // Every step of every from, in order; the generated class keeps those it calls as functions,
     // which the processor knows by place, so nothing here decodes a step.
     final var steps = new ArrayList<Object>();
     for (final var word : words) if (word instanceof ChainWord.FromSource from) steps.addAll(from.steps());
-    Telescope.bridgeFnOf(declaration.provider().bridge()).withFunctions(steps);
+    final var fn = Telescope.bridgeFnOf(declaration.provider().bridge());
+    fn.withFunctions(steps);
+    generatedFn = fn;
     return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0]);
   }
 
@@ -838,6 +996,18 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
     final var lambdas = new boolean[1];
     final var reads = byName.and(wordReads(name, lambdas, new HashSet<>()));
+    final var verdict = READS.check(name, source, reads, exceptNamed(), !lambdas[0]).into(
+      name,
+      source.getName(),
+      target.getName()
+    );
+    for (final var note : verdict.notes()) RuntimePaths.mapAllNote(caller, source, note);
+    if (verdict.refusal() != null) throw new IllegalStateException(verdict.refusal());
+    if (lambdas[0]) RuntimePaths.lambdaReadsUnseen(caller, source, target, name);
+  }
+
+  /** What the chain's {@code except} words name, as {@link ReadsAll} takes them. */
+  List<ExceptRules.Named<Type>> exceptNamed() {
     final var named = new ArrayList<ExceptRules.Named<Type>>();
     for (final var accessor : reading.excepted()) {
       final Class<?> owner = LambdaIntrospection.receiverClassOf(accessor);
@@ -847,14 +1017,44 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         new ExceptRules.Named<>(owner, property == null ? method : property, owner.getSimpleName() + "::" + method)
       );
     }
-    final var verdict = READS.check(name, source, reads, named, !lambdas[0]).into(
-      name,
-      source.getName(),
-      target.getName()
+    return named;
+  }
+
+  /**
+   * What this chain's words and its pairs of one name read, as {@link ReadsAll} counts it, for
+   * {@code explain()}: {@code lambdas} is set where a word is a lambda, whose reads the running
+   * program cannot see.
+   */
+  ReadsAll.Reads<Type> reads(final boolean[] lambdas) {
+    final var name = label();
+    final var keyed = new ArrayList<PairWalk.KeyedRow<Type>>(words.size());
+    for (final var word : words) {
+      if (word instanceof ChainWord.Constants) continue;
+      final var tgt = LambdaIntrospection.methodNameOf(word.target());
+      keyed.add(
+        switch (word) {
+          case ChainWord.Through through when through.step() != null -> new PairWalk.KeyedRow<Type>(
+            source,
+            target,
+            PairWalk.RowKind.CONVERTING,
+            LambdaIntrospection.methodNameOf(through.step()),
+            tgt
+          );
+          case ChainWord.EachOf each -> new PairWalk.KeyedRow<Type>(
+            source,
+            target,
+            PairWalk.RowKind.CONVERTING,
+            property(each.target(), target),
+            tgt
+          );
+          default -> new PairWalk.KeyedRow<Type>(source, target, PairWalk.RowKind.KEEP, null, tgt);
+        }
+      );
+    }
+    final var checked = RULES.check(name, source, target, keyed, (owner, property) ->
+      Beans.noWriteMember((Class<?>) owner, property)
     );
-    for (final var note : verdict.notes()) RuntimePaths.mapAllNote(caller, source, note);
-    if (verdict.refusal() != null) throw new IllegalStateException(verdict.refusal());
-    if (lambdas[0]) RuntimePaths.lambdaReadsUnseen(caller, source, target, name);
+    return checked.byName().and(wordReads(name, lambdas, new HashSet<>()));
   }
 
   /**
@@ -1204,7 +1404,19 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     refuseUnread(name, checked.byName());
     try {
+      if (generatedMiss == null && field != null && target.isSealed() && source.isSealed() && compiled(field)) {
+        // The processor compiled the class; a mapper whose own pair is two sealed interfaces runs
+        // at run time all the same, which is what its first line then says.
+        generatedMiss = new OpticNode.Declared(
+          caller.getName(),
+          OpticNode.Runs.RUNTIME,
+          "telescope-codegen compiled " +
+            caller.getName() +
+            ", and a mapper whose own pair is two sealed interfaces converts at run time"
+        );
+      }
       final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
+      ranAt(node);
       final var all = inDeclaredOrder(rows, filled);
       for (final var pair : checked.casePairs())
         all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
@@ -1266,12 +1478,39 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       becomes[i] = (B) Enum.valueOf((Class) target, table.get(((Enum<?>) sourceConstants[i]).name()));
     }
     final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
+    ranAt(node);
     return Mapper.create(
       value -> becomes[((Enum<?>) value).ordinal()],
       source,
       target,
       node == null ? List.of() : List.of(node)
     );
+  }
+
+  /**
+   * Records why the chain runs on the runtime path, as {@code node} says it, where nothing recorded
+   * a reason before.
+   */
+  private void ranAt(final OpticNode.Declared node) {
+    if (runs != null) return;
+    runs = Explaining.Runs.runtime(node != null ? node.why() : "no static field holds it");
+  }
+
+  /** Whether the processor wrote a class for the chain {@code field} holds. */
+  private boolean compiled(final String field) {
+    if (caller == null) return false;
+    final var declaring = new ArrayList<String>();
+    for (var type = caller; type != null; type = type.getEnclosingClass()) declaring.addFirst(type.getSimpleName());
+    try {
+      Class.forName(
+        GeneratedNames.qualified(caller.getPackageName(), declaring, field),
+        false,
+        caller.getClassLoader()
+      );
+      return true;
+    } catch (final ClassNotFoundException | LinkageError e) {
+      return false;
+    }
   }
 
   /** The name of {@code constant}, a constant a chain names, as written after the enum's name. */
@@ -1328,7 +1567,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * it.
    */
   private String place(final String name, final String accessor) {
-    return "in " + name + ", set(" + target.getSimpleName() + "::" + accessor + ")";
+    return ChainWording.place(name, ChainWording.setWord(target.getSimpleName(), accessor));
   }
 
   /**

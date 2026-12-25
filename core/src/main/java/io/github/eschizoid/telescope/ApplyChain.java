@@ -5,13 +5,14 @@ import io.github.eschizoid.telescope.Telescope.MapAccessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Changes;
+import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Mapping;
+import java.lang.System.Logger.Level;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -328,6 +329,8 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   private final Bound bound;
   private volatile Built built;
   private volatile ApplyCode<P, E> code;
+  private volatile Explanation explanation;
+  private volatile Applying.Plan plan;
 
   private ApplyChain(
     final Class<P> sent,
@@ -337,7 +340,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     final ServiceNeeds needs,
     final Holder<P, E> holder
   ) {
-    super(sent, held, needs != null ? needs : unbound(sent, held, holder), () -> holder.chain.built().trail());
+    super(sent, held, needs != null ? needs : unbound(sent, held, holder), () -> holder.chain.explanation());
     holder.chain = this;
     this.sent = sent;
     this.held = held;
@@ -348,7 +351,12 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
   /** {@code origin}, bound to {@code binding}'s services. */
   private ApplyChain(final ApplyChain<P, E> origin, final ServiceNeeds.Binding binding) {
-    super(origin.sent, origin.held, binding.needs(), () -> origin.built().trail());
+    this(origin, binding, new Holder<>());
+  }
+
+  private ApplyChain(final ApplyChain<P, E> origin, final ServiceNeeds.Binding binding, final Holder<P, E> holder) {
+    super(origin.sent, origin.held, binding.needs(), () -> holder.chain.explanation());
+    holder.chain = this;
     this.sent = origin.sent;
     this.held = origin.held;
     this.caller = origin.caller;
@@ -582,30 +590,83 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
   /**
    * What the chain's words come to, worked out once and shared by every copy bound from it: the
-   * field holding it, the code generated for it or the runtime path's plan, what it needs and what
-   * {@code explain()} reports.
+   * field holding it, the code generated for it or the runtime path's plan, what it needs and how
+   * it runs, as {@code explain()}'s first line says it.
    */
   record Built(
     String name,
     ApplyCode<?, ?> generated,
     Applying.Plan plan,
     List<ServiceNeeds.Need> needs,
-    List<OpticNode> trail
+    Explaining.Runs runs
   ) {}
 
+  /**
+   * What the chain's words come to, worked out the first time it is needed and refused then; at
+   * DEBUG, the updater says what it does once it is worked out.
+   */
   Built built() {
     if (bound != null) return bound.origin().built();
     var known = built;
     if (known == null) {
+      var first = false;
       synchronized (this) {
         known = built;
         if (known == null) {
           known = build();
           built = known;
+          first = true;
         }
       }
+      final var logger = System.getLogger(
+        "io.github.eschizoid.telescope.mapper." + sent.getSimpleName() + "." + held.getSimpleName()
+      );
+      if (first && logger.isLoggable(Level.DEBUG)) logger.log(Level.DEBUG, this::logged);
     }
     return known;
+  }
+
+  /**
+   * What the updater logs at DEBUG once it is worked out: what {@code explain()} says, or, where
+   * saying it fails, why, so a log level never stops a change.
+   */
+  private String logged() {
+    try {
+      return explanation().toString();
+    } catch (final RuntimeException failure) {
+      return built().name() + ": explain() failed: " + failure;
+    }
+  }
+
+  /** What {@code explain()} says of this updater, worked out the first time it is asked for. */
+  Explanation explanation() {
+    var known = explanation;
+    if (known == null) {
+      built();
+      known = Explaining.of(this);
+      explanation = known;
+    }
+    return known;
+  }
+
+  /**
+   * The plan of the chain's words, the runtime path's own, or, where generated code runs it, the
+   * same plan worked out the first time {@code explain()} asks for it.
+   */
+  Applying.Plan plan() {
+    final var shared = built();
+    if (shared.plan() != null) return shared.plan();
+    var known = plan;
+    if (known == null) {
+      known = Applying.plan(shared.name(), sent, held, words);
+      plan = known;
+    }
+    return known;
+  }
+
+  /** The class whose static initialiser started the chain, or null. */
+  Class<?> caller() {
+    return caller;
   }
 
   private Built build() {
@@ -616,24 +677,12 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
         : "apply(" + sent.getSimpleName() + ".class).to(" + held.getSimpleName() + ".class)";
     final var generated = field == null ? null : generated(field);
     if (generated != null) {
-      final var node = new OpticNode.Declared(
-        caller.getName(),
-        OpticNode.Runs.GENERATED,
-        "the class " + generatedName(field) + ", generated by telescope-codegen"
-      );
-      return new Built(name, generated, null, generated.needs(), List.of(node));
+      return new Built(name, generated, null, generated.needs(), Explaining.Runs.generated(generatedName(field)));
     }
     final var found = RuntimePaths.onChainRuntimePath(caller, sent, held, null, field);
-    final var node =
-      found != null
-        ? found
-        : new OpticNode.Declared(
-            caller == null ? held.getName() : caller.getName(),
-            OpticNode.Runs.RUNTIME,
-            "no field the processor compiled holds it"
-          );
+    final var runs = Explaining.Runs.runtime(found != null ? found.why() : "no static field holds it");
     final var plan = Applying.plan(name, sent, held, words);
-    return new Built(name, null, plan, plan.needs(), List.of(node));
+    return new Built(name, null, plan, plan.needs(), runs);
   }
 
   /**

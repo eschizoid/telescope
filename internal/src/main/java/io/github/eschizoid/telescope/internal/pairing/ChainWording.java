@@ -17,6 +17,23 @@ public final class ChainWording {
   private ChainWording() {}
 
   /**
+   * The head of the word filling property {@code accessor} of {@code target}, as {@code
+   * set(Receipt::day)}: what a failure in that word names as its place, after the mapper, and what
+   * {@code explain()} and {@code trace} key the word's line by.
+   */
+  public static String setWord(final String target, final String accessor) {
+    return "set(" + target + "::" + accessor + ")";
+  }
+
+  /**
+   * Where a failure of the word {@code word} of the mapper {@code field} happened, as {@code in
+   * Mappers.RECEIPT, set(Receipt::day)}.
+   */
+  public static String place(final String field, final String word) {
+    return "in " + field + ", " + word;
+  }
+
+  /**
    * A target property of {@code target} nothing fills from {@code source}. At the chain's own pair
    * ({@code top}) a {@code set} can fill it; below it only the classes can change.
    */

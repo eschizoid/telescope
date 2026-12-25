@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.example.mapstruct.domain.Customer;
 import io.github.eschizoid.telescope.example.mapstruct.domain.LineItem;
 import io.github.eschizoid.telescope.example.mapstruct.domain.Order;
@@ -159,11 +160,13 @@ class MapStructVsTelescopeTest {
 
     // The same rows built at run time list every pair they decide. The rename is a row of data
     // here, not a string inside generated OrderMapStructMapperImpl.java.
-    final var report = Telescope.mapperForward(
-      Customer.class,
-      CustomerDto.class,
-      to(Customer::email, CustomerDto::getContactEmail)
-    ).explain();
+    final var report = Reports.of(
+      Telescope.mapperForward(
+        Customer.class,
+        CustomerDto.class,
+        to(Customer::email, CustomerDto::getContactEmail)
+      ).explain()
+    );
     assertFalse(report.isEmpty(), "the mapper describes its own structure");
     assertTrue(
       report

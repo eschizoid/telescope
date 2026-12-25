@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.RuntimeWalk;
 import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode.Dispatched;
 import io.github.eschizoid.telescope.mapping.Cases;
@@ -279,13 +280,13 @@ class SealedRootsTest {
         new Dispatched("", SrCircle.class, SrCircleDto.class),
         new Dispatched("", SrSquare.class, SrSquareDto.class)
       ),
-      mapper.explain().dispatched()
+      Reports.of(mapper.explain()).dispatched()
     );
     assertTrue(mapper.explain().toString().contains("Cases:"), () -> mapper.explain().toString());
     final var trace = mapper.trace(SQUARE).toString();
     assertTrue(trace.contains("SrCircleDto (not taken)"), trace);
     assertTrue(trace.contains("✓ SrSquare"), trace);
-    final var nested = RuntimeWalk.walked(SrDrawing.class, SrDrawingDto.class).explain().dispatched();
+    final var nested = Reports.of(RuntimeWalk.walked(SrDrawing.class, SrDrawingDto.class).explain()).dispatched();
     assertTrue(nested.contains(new Dispatched("main", SrCircle.class, SrCircleDto.class)), nested::toString);
   }
 }

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.declaredbridge.PathFixtures.Declared;
 import io.github.eschizoid.telescope.declaredbridge.PathFixtures.Mid;
 import io.github.eschizoid.telescope.declaredbridge.PathFixtures.Src;
@@ -23,7 +24,7 @@ class DeclaredPathTest {
   @Test
   @DisplayName("a field of path rows runs the bridge generated from the same paths")
   void aFieldOfPathRowsRunsItsBridge() {
-    assertEquals(OpticNode.Runs.GENERATED, Declared.PATHS.explain().declared().orElseThrow().runs());
+    assertEquals(OpticNode.Runs.GENERATED, Reports.of(Declared.PATHS.explain()).declared().orElseThrow().runs());
     assertEquals(new Tgt(null, "generated"), Declared.PATHS.map(new Src(new Mid("n", 1), "k")));
   }
 
@@ -32,7 +33,7 @@ class DeclaredPathTest {
   void aZipOfTheSamePathsIsPassedOver() {
     // An image compares row kinds only; the accessors are read on the JVM.
     assumeTrue(System.getProperty("org.graalvm.nativeimage.imagecode") == null);
-    final var declared = Zipped.PATHS.explain().declared().orElseThrow();
+    final var declared = Reports.of(Zipped.PATHS.explain()).declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertTrue(
       declared

@@ -2,14 +2,15 @@ package io.github.eschizoid.telescope.jpa;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Account;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.AccountChanges;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.AccountChanges.ProfileChanges;
@@ -131,8 +132,42 @@ class ApplyEntitiesTest {
   @Test
   @DisplayName("the shop's mappers run their generated code, and the nested ones the runtime path")
   void eachPathRunsItsOwn() {
-    assertEquals(OpticNode.Runs.GENERATED, OrderMappers.ORDER_CHANGES.explain().declared().orElseThrow().runs());
-    assertEquals(OpticNode.Runs.RUNTIME, Runtime.ORDER_CHANGES.explain().declared().orElseThrow().runs());
+    assertTrue(OrderMappers.ORDER_CHANGES.explain().generated());
+    assertFalse(Runtime.ORDER_CHANGES.explain().generated());
+  }
+
+  @Test
+  @DisplayName(
+    "explain() shows a matching on a generated identifier and who sets the back-reference, the same on both paths"
+  )
+  void explainsTheKeyAndTheBackReference() {
+    final var fixtures = "io.github.eschizoid.telescope.jpa.fixtures.apply.";
+    final var generated = """
+      OrderMappers.ORDER_CHANGES  OrderChanges → Order  generated code, %1$sOrderMappers_ORDER_CHANGES
+        number         protect(Order::getNumber)
+        address        by name
+        customer       by name, a reference to Customer by id through EntityManager, no EntityManager bound
+        lines          each(Order::getLines, OrderMappers.ORDER_LINE)
+                         OrderMappers.ORDER_LINE  LineEdit → OrderLine  generated code, %1$sOrderMappers_ORDER_LINE
+                           id         matching(OrderLine::getId)
+                           sku        by name
+                           quantity   by name
+                           unitPrice  setOnce(OrderLine::getUnitPrice).using(Catalog::price), no Catalog bound
+                           order      set by Order.lines, to the Order holding it
+        never written  id, version""".formatted(fixtures);
+    assertEquals(generated, OrderMappers.ORDER_CHANGES.explain().toString());
+    // The runtime path says the same of its own fields, but for how each runs. Inside a native
+    // image a chain on the runtime path finds no field holding it, and names itself by its words.
+    final var howItRuns = "  (generated code, |at run time: ).*";
+    assertEquals(
+      generated.replaceAll(howItRuns, ""),
+      Runtime.ORDER_CHANGES.explain()
+        .toString()
+        .replace("Runtime.", "OrderMappers.")
+        .replace("apply(OrderChanges.class).to(Order.class)", "OrderMappers.ORDER_CHANGES")
+        .replace("apply(LineEdit.class).to(OrderLine.class)", "OrderMappers.ORDER_LINE")
+        .replaceAll(howItRuns, "")
+    );
   }
 
   @Test
@@ -357,7 +392,7 @@ class ApplyEntitiesTest {
       " in place after"
   )
   void nestedEntity() {
-    assertEquals(OpticNode.Runs.GENERATED, AccountMappers.ACCOUNT.explain().declared().orElseThrow().runs());
+    assertTrue(AccountMappers.ACCOUNT.explain().generated());
     for (final var path : Map.of("generated", AccountMappers.ACCOUNT, "runtime", Runtime.ACCOUNT).entrySet()) {
       final long id = store.inSession(session -> {
         final var account = new Account();

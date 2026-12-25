@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.introspection.OpticNode.Mapped;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,7 +22,7 @@ class MappingTelescopeIntrospectionTest {
   @Test
   @DisplayName("mapper(...).explain() surfaces the same-name field rows")
   void mapperExplainSurfacesRows() {
-    final var report = Telescope.mapperForward(Source.class, Target.class).explain();
+    final var report = Reports.of(Telescope.mapperForward(Source.class, Target.class).explain());
     assertTrue(report.mapped().contains(new Mapped("name", "name")), report::toString);
     assertTrue(report.mapped().contains(new Mapped("city", "city")), report::toString);
     assertTrue(report.skipped().isEmpty(), report::toString);
