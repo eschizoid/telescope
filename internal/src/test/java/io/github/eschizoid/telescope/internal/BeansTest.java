@@ -1279,7 +1279,7 @@ class BeansTest {
     @DisplayName("autoWriter refuses ambiguous multi-ctor POJO with a descriptive message")
     void autoRefusesAmbiguousCtor() {
       final var ex = assertThrows(IllegalStateException.class, () -> Beans.autoWriter(TwoCtorsSameArity.class));
-      assertTrue(ex.getMessage().contains("writeBean") || ex.getMessage().contains("name-based"), ex.getMessage());
+      assertTrue(ex.getMessage().contains("TwoCtorsSameArity cannot be built by name"), ex.getMessage());
     }
 
     @Test
