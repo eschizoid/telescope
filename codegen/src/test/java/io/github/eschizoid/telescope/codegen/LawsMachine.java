@@ -15,7 +15,9 @@ import io.github.eschizoid.telescope.codegen.LawsValues.Bridge;
 import io.github.eschizoid.telescope.codegen.LawsValues.EnumV;
 import io.github.eschizoid.telescope.codegen.LawsValues.ObjV;
 import io.github.eschizoid.telescope.codegen.LawsValues.SetV;
+import io.github.eschizoid.telescope.conversion.Checked;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -63,6 +65,11 @@ final class LawsMachine {
     Map.entry("map.null", "null gives null"),
     Map.entry("map.twice", "mapping twice gives equal results"),
     Map.entry("map.fault", "a step or a bean that fails reaches the caller as itself, and leaves no trace"),
+    Map.entry(
+      "map.check",
+      "check accepts exactly where map succeeds, with an equal object, and refuses where map refuses, first with" +
+        " the value map refuses"
+    ),
     Map.entry(
       "map.processor",
       "the processor refuses a model only where the runtime path refuses it, in the same words"
@@ -250,6 +257,54 @@ final class LawsMachine {
     return new Run(result, before, after, LawsFaults.calls(), LawsFaults.thrown(), caught);
   }
 
+  /**
+   * What {@code check} gave for {@code source}, read as {@link #runMap} reads {@code map}: the
+   * object accepted, {@code ?} and the first problem for a refusal, or what was thrown.
+   */
+  private static String runCheck(final ClassLoader column, final MapModel m, final ObjV source) {
+    final var bridge = new Bridge(m.classes(), column, m.pkg());
+    LawsFaults.stop();
+    final var built = source == null ? null : bridge.build(source, new Obj(m.source()));
+    try {
+      @SuppressWarnings("unchecked")
+      var mapper = (Mapper<Object, Object>) field(column, m.pkg(), "MAP");
+      if (m.usesBean()) mapper = mapper.with(bridge.type("Labels").getConstructor().newInstance());
+      return switch (mapper.check(built)) {
+        case Checked.Accepted<Object>(var made) -> LawsValues.show(bridge.read(made, new Obj(m.target())));
+        case Checked.Refused<Object>(var problems) -> "?" + problems.getFirst();
+      };
+    } catch (final Throwable e) {
+      return "!" + describe(e);
+    }
+  }
+
+  /**
+   * Whether {@code checked}, what {@code check} gave, is what {@code mapped}, what {@code map}
+   * gave, says it must be: the same object, the same failure, or a refusal whose first problem is
+   * the value {@code map} refused.
+   */
+  private static boolean checkAgrees(final Run mapped, final String checked) {
+    if (!mapped.refused()) return checked.equals(mapped.result());
+    if (checked.equals(mapped.result())) return true;
+    if (!checked.startsWith("?")) return false;
+    final var first = checked.substring(1);
+    final var caught = mapped.caught();
+    if (caught instanceof RefusedValueException refused) return first.equals(refused.problems().getFirst().toString());
+    final var message = caught == null ? null : caught.getMessage();
+    if (!(caught instanceof IllegalArgumentException) || message == null) return false;
+    // A null refused for a primitive names its place before a colon, as the problem does.
+    if (!message.startsWith("'")) {
+      final var place = message.indexOf(": ");
+      return place > 0 && first.startsWith(message.substring(0, place) + ": ");
+    }
+    // A refusal of text names the property holding it, and the position of an element after it.
+    final var named = message.substring(1, message.indexOf('\'', 1)).replaceAll("\\[[^]]*]", "");
+    final var colon = first.indexOf(": ");
+    if (colon < 0) return false;
+    final var field = first.substring(0, colon).replaceAll("\\[[^]]*]", "");
+    return field.equals(named) || field.endsWith("." + named);
+  }
+
   private void checkMap(
     final long seed,
     final MapModel m,
@@ -319,6 +374,17 @@ final class LawsMachine {
         m.pkg(),
         source,
         shown + "\nsource before: " + run.before() + "\nsource after:  " + run.after()
+      );
+    }
+    for (final var run : List.of(rt, gen)) {
+      final var checked = runCheck(run == rt ? columns.runtime() : columns.generated(), m, value);
+      if (!checkAgrees(run, checked)) holds &= fail(
+        report,
+        "map.check",
+        seed,
+        m.pkg(),
+        source,
+        shown + "\n" + (run == rt ? "runtime" : "generated") + " check: " + checked
       );
     }
     if (!rt.result().equals(gen.result())) {

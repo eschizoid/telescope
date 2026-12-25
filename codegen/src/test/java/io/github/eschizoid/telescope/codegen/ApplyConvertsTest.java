@@ -222,7 +222,7 @@ class ApplyConvertsTest {
             } catch (RefusedValueException e) {
               final var out = new StringBuilder(e.getMessage());
               for (final var problem : e.problems()) out.append("\\n").append(problem.field()).append(" = ").append(problem.reason());
-              for (final var failure : e.getSuppressed()) out.append("\\nsuppressed ").append(failure.getClass().getSimpleName());
+              for (final var failure : e.getSuppressed()) out.append("\\nsuppressed ").append(failure.getMessage().substring(failure.getMessage().lastIndexOf('.') + 1));
               return out + "\\nunchanged " + before.equals(order.toString());
             }
           }

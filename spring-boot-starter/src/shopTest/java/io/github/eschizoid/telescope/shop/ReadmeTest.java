@@ -92,7 +92,7 @@ class ReadmeTest {
     final var own = ownLines(mappers);
     assertInOrder(own.subList(1, own.size()), squashed(block), "ShippingMappers");
     assertThat(readme.replaceAll("\\s+", " ")).contains(
-      "Seven words write any mapper: `map`, `to`, `set`, `from`, `using`, `each` and `orElse`."
+      "A handful of words write any mapper: `map`, `to`, `set`, `from`, `using`, `each` and `orElse`."
     );
   }
 
@@ -297,7 +297,7 @@ class ReadmeTest {
   static List<String> warningsWithoutTheProcessor() throws Exception {
     final var sources = new ArrayList<JavaFileObject>();
     try (Stream<Path> files = Files.list(SHOP)) {
-      for (final var file : files.sorted().toList()) {
+      for (final var file : files.filter(Files::isRegularFile).sorted().toList()) {
         final var name = file.getFileName().toString().replace(".java", "");
         if (name.equals("Checkouts")) continue;
         // In a package of its own, so the processed classes on this class path do not stand in for
@@ -520,7 +520,7 @@ class ReadmeTest {
   ) throws IOException {
     final var sources = new ArrayList<JavaFileObject>(extra);
     try (Stream<Path> files = Files.list(SHOP)) {
-      for (final var file : files.sorted().toList()) {
+      for (final var file : files.filter(Files::isRegularFile).sorted().toList()) {
         final var name = file.getFileName().toString().replace(".java", "");
         if (name.equals("Checkouts")) continue;
         var text = Files.readString(file);

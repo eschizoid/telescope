@@ -287,10 +287,10 @@ A mapper uses another mapper only where you name it. The README's order names th
 
 <!-- prettier-ignore -->
 ```java
-Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
+Mapper<CartItem, Item> ITEM = mapAll(CartItem.class).to(Item.class)
     .set(Item::getPrice).using(Catalog::price);
 
-Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
+Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
     .each(Order::getItems, ITEM)
     .set(Order::getMargin).using(Pricing::margin);
 ```
@@ -440,7 +440,11 @@ not fit.
 
 ```text
 'quantity' got "three", not an int
+    If a client sent this value, call check in place of map: it names the field in a 422
 ```
+
+Where the value came from a client, `check` gives every such value at once, each named by its field:
+[every problem at once](checking.md).
 
 **A forgotten step.** The receipt reads the customer's name through the order's customer, and the first step is left
 out:

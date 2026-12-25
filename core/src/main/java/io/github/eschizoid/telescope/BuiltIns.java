@@ -1,8 +1,10 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.internal.optics.Iso;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
+import java.io.Serial;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.function.Function;
@@ -25,11 +27,37 @@ final class BuiltIns {
   private BuiltIns() {}
 
   /**
+   * Text a built-in conversion of the conversion {@code check} runs cannot read as the {@code
+   * wanted} it parses into, which {@code check} records as a problem worded by that type. The
+   * conversion {@code map} runs throws a plain {@link IllegalArgumentException} instead.
+   */
+  static final class NotAValue extends IllegalArgumentException {
+
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    private final transient Class<?> wanted;
+
+    NotAValue(final String message, final Throwable cause, final Class<?> wanted) {
+      super(message, cause);
+      this.wanted = wanted;
+    }
+
+    /** Why the text was refused, worded by the type it was to become, without the text. */
+    String reason() {
+      return CheckWording.reason(wanted);
+    }
+  }
+
+  /**
    * The conversion between a property of {@code source}, the scalar {@code from}, and one of {@code
    * target}, the scalar {@code to}. A pair the spec converts forward only, a widening, has a
    * backward that refuses, which no forward-only mapper calls. {@code enumName} is the name in
    * source of the enum on either side, or null where neither is one. Where {@code nullStays}, a
    * null converts to null into a primitive too, for a chain, which refuses it where it is written.
+   * Where {@code clientValues}, as in the mapper of a chain, a refusal of text says under it that
+   * {@code check} names the value's field instead. Where {@code checks}, as in the conversion
+   * {@code check} runs, it is a {@link NotAValue}.
    */
   static Iso<Object, Object> iso(
     final Class<?> source,
@@ -38,9 +66,11 @@ final class BuiltIns {
     final Scalar to,
     final String componentName,
     final String enumName,
-    final boolean nullStays
+    final boolean nullStays,
+    final boolean clientValues,
+    final boolean checks
   ) {
-    final var forward = direction(source, target, from, to, componentName, enumName, nullStays);
+    final var forward = direction(source, target, from, to, componentName, enumName, nullStays, clientValues, checks);
     if (from != Scalar.STRING && to != Scalar.STRING) {
       return Iso.of(forward, value -> {
         throw new UnsupportedOperationException(
@@ -48,7 +78,10 @@ final class BuiltIns {
         );
       });
     }
-    return Iso.of(forward, direction(target, source, to, from, componentName, enumName, nullStays));
+    return Iso.of(
+      forward,
+      direction(target, source, to, from, componentName, enumName, nullStays, clientValues, checks)
+    );
   }
 
   /** One direction: from a value of {@code in}, the scalar {@code from}, to {@code out}'s. */
@@ -59,12 +92,21 @@ final class BuiltIns {
     final Scalar to,
     final String componentName,
     final String enumName,
-    final boolean nullStays
+    final boolean nullStays,
+    final boolean clientValues,
+    final boolean checks
   ) {
     final Object onNull = out.isPrimitive() && !nullStays ? Placeholders.primitiveDefault(out) : null;
     final Function<Object, Object> convert;
     if (from == Scalar.STRING) {
-      convert = parse(out, to, componentName, PairingMessages.scalarPhrase(to, out.isPrimitive(), enumName));
+      convert = parse(
+        out,
+        to,
+        componentName,
+        PairingMessages.scalarPhrase(to, out.isPrimitive(), enumName),
+        clientValues,
+        checks
+      );
     } else if (to == Scalar.STRING) {
       convert = from == Scalar.ENUM ? value -> ((Enum<?>) value).name() : String::valueOf;
     } else {
@@ -79,7 +121,9 @@ final class BuiltIns {
     final Class<?> out,
     final Scalar to,
     final String componentName,
-    final String what
+    final String what,
+    final boolean clientValues,
+    final boolean checks
   ) {
     final Function<String, Object> parse = switch (to) {
       case BYTE -> Byte::parseByte;
@@ -100,7 +144,9 @@ final class BuiltIns {
         return parse.apply(text);
       } catch (final IllegalArgumentException e) {
         // NumberFormatException is one, and so is what Enum.valueOf throws for an unknown name.
-        throw new IllegalArgumentException(PairingMessages.notAValue(componentName, text, what), e);
+        final var refusal = PairingMessages.notAValue(componentName, text, what);
+        if (checks) throw new NotAValue(refusal, e, out);
+        throw new IllegalArgumentException(clientValues ? refusal + "\n    " + CheckWording.clientSent() : refusal, e);
       }
     };
   }

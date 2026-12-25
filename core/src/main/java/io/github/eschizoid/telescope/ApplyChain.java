@@ -525,6 +525,37 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     return code().forward(sent, values());
   }
 
+  /**
+   * The new {@code E} the runtime path makes of {@code sent}, as {@code check} makes an element an
+   * {@code each} names this updater for: its steps refuse text they cannot parse while a check
+   * runs, which generated code calls directly and throws as {@code map} does.
+   */
+  @SuppressWarnings("unchecked")
+  E makeChecked(final P sent) {
+    requireBound();
+    var known = checking;
+    if (known == null) {
+      final var shared = built();
+      // Where code was generated the runtime path's plan was never worked out: work it out here.
+      final var runtime =
+        shared.plan() != null
+          ? shared
+          : new Built(
+              shared.name(),
+              null,
+              Applying.plan(shared.name(), this.sent, held, words),
+              shared.needs(),
+              shared.trail()
+            );
+      known = (ApplyCode<P, E>) Applying.of(runtime, this, bound == null ? null : bound.byClass());
+      checking = known;
+    }
+    return known.forward(sent, values());
+  }
+
+  // The runtime path's code, which check makes an element with; built the first time it is needed.
+  private volatile ApplyCode<P, E> checking;
+
   @Override
   public E update(final E held, final P sent) {
     Objects.requireNonNull(held, "held");
@@ -550,7 +581,10 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   @SuppressWarnings("unchecked")
   static <P, E> Mapper<P, E> builder(final Updater<P, E> updater) {
     final var chain = (ApplyChain<P, E>) updater;
-    final var plain = Mapper.create(chain::make, chain.sourceClass(), chain.targetClass());
+    final var plain = Mapper.withChecker(
+      Mapper.create(chain::make, chain.sourceClass(), chain.targetClass()),
+      ignored -> chain::makeChecked
+    );
     return Mapper.withServiceNeeds(
       plain,
       ServiceNeeds.of(chain).rebuilt(chain, bound -> builder((Updater<P, E>) bound))

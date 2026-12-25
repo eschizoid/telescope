@@ -5,7 +5,9 @@ import io.github.eschizoid.telescope.internal.optics.Getter;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
 import io.github.eschizoid.telescope.introspection.Trace;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -27,6 +29,10 @@ import java.util.function.Supplier;
  * conversion property by property, {@link #andThen(Mapper)} runs another mapper on what it makes,
  * and {@link #with} hands it the objects its {@code using} words call, which {@link #needs()}
  * lists.
+ *
+ * <p>{@link #map} is for objects you trust, and a value it cannot convert is a bug, thrown. {@link
+ * #check} is for what someone sent, and a value it cannot convert is their mistake: it gives the
+ * object, or every value refused, each with the place it was sent and a reason a person can read.
  */
 public class Mapper<A, B> implements Function<A, B> {
 
@@ -48,6 +54,11 @@ public class Mapper<A, B> implements Function<A, B> {
   // For a mapper declared as a chain, the mapper of its words, built the first time it is needed;
   // null for every other mapper.
   private final Supplier<Mapper<A, B>> chain;
+  // For the mapper of a chain's words, what builds the conversion check runs, given the services
+  // the mapper is bound to; null for every other mapper, whose check runs map.
+  private final Function<Map<Class<?>, Object>, Function<A, B>> checker;
+  // The conversion check runs, built the first time it is needed.
+  private volatile Function<A, B> checking;
 
   // For a mapper declared as a chain, and every copy of it bound to its services, what explain()
   // says, worked out when it is asked for, and what it says of a copy bound to its services; null
@@ -80,6 +91,7 @@ public class Mapper<A, B> implements Function<A, B> {
     this.chain = null;
     this.explained = null;
     this.explainedBound = null;
+    this.checker = null;
     this.forward = forward;
     this.sourceClass = sourceClass;
     this.targetClass = targetClass;
@@ -113,6 +125,7 @@ public class Mapper<A, B> implements Function<A, B> {
     this.chain = null;
     this.explained = built.explained;
     this.explainedBound = built.explainedBound;
+    this.checker = built.checker;
   }
 
   /**
@@ -143,22 +156,24 @@ public class Mapper<A, B> implements Function<A, B> {
     this.chain = built;
     this.explained = explained;
     this.explainedBound = explainedBound;
+    this.checker = null;
   }
 
   /** {@code from}, holding {@code services}. */
   private Mapper(final Mapper<A, B> from, final ServiceNeeds services) {
-    this(from, services, from.explained, from.explainedBound);
+    this(from, services, from.explained, from.explainedBound, from.checker);
   }
 
   /**
-   * {@code from}, holding {@code services}, explained as {@code explained} says, and bound copies
-   * of it as {@code explainedBound} says.
+   * {@code from}, holding {@code services}, explained as {@code explained} says, bound copies of it
+   * as {@code explainedBound} says, and checked through what {@code checker} builds.
    */
   private Mapper(
     final Mapper<A, B> from,
     final ServiceNeeds services,
     final Supplier<Explanation> explained,
-    final Supplier<Explanation> explainedBound
+    final Supplier<Explanation> explainedBound,
+    final Function<Map<Class<?>, Object>, Function<A, B>> checker
   ) {
     this.forward = from.forward;
     this.sourceClass = from.sourceClass;
@@ -169,6 +184,19 @@ public class Mapper<A, B> implements Function<A, B> {
     this.chain = null;
     this.explained = explained;
     this.explainedBound = explainedBound;
+    this.checker = checker;
+  }
+
+  /**
+   * <b>Module-internal seam — NOT public API.</b> {@code mapper}, whose {@link #check} runs the
+   * conversion {@code checker} builds, handed the services the mapper is bound to, or null where it
+   * is bound to none.
+   */
+  public static <A, B> Mapper<A, B> withChecker(
+    final Mapper<A, B> mapper,
+    final Function<Map<Class<?>, Object>, Function<A, B>> checker
+  ) {
+    return new Mapper<>(mapper, mapper.services, mapper.explained, mapper.explainedBound, checker);
   }
 
   /**
@@ -207,7 +235,7 @@ public class Mapper<A, B> implements Function<A, B> {
     if (chain != null) {
       // The bound copy says what the chain says, its words, bound.
       final var bound = chain.get().with(services);
-      return new Mapper<>(bound, bound.services, explainedBound, explainedBound);
+      return new Mapper<>(bound, bound.services, explainedBound, explainedBound, bound.checker);
     }
     if (this.services == null) {
       ServiceNeeds.refuseAny(
@@ -218,7 +246,7 @@ public class Mapper<A, B> implements Function<A, B> {
     }
     final var bound = (Mapper<A, B>) this.services.bind(this, services);
     // A copy of a chain bound again still says what the chain says.
-    return explainedBound == null ? bound : new Mapper<>(bound, bound.services, explainedBound, explainedBound);
+    return explainedBound == null ? bound : new Mapper<>(bound, bound.services, explainedBound, explainedBound, bound.checker);
   }
 
   /**
@@ -254,6 +282,21 @@ public class Mapper<A, B> implements Function<A, B> {
   ) {
     final Getter<A, B> getter = bridge::forward;
     return new Mapper<>(getter, sourceClass, targetClass, explainTrail, true);
+  }
+
+  /**
+   * <b>Module-internal seam — NOT public API.</b> As {@link #ofGenerated(BridgeFn, Class, Class,
+   * List)}, checked through what {@code checker} builds, as {@link #withChecker} describes.
+   */
+  public static <A, B> Mapper<A, B> ofGenerated(
+    final BridgeFn<A, B> bridge,
+    final Class<A> sourceClass,
+    final Class<B> targetClass,
+    final List<OpticNode> explainTrail,
+    final Function<Map<Class<?>, Object>, Function<A, B>> checker
+  ) {
+    final var plain = ofGenerated(bridge, sourceClass, targetClass, explainTrail);
+    return checker == null ? plain : new Mapper<>(plain, null, plain.explained, plain.explainedBound, checker);
   }
 
   /**
@@ -325,6 +368,78 @@ public class Mapper<A, B> implements Function<A, B> {
   @Override
   public final B apply(final A a) {
     return map(a);
+  }
+
+  /**
+   * The {@code B} this mapper makes of {@code a}, or every value of {@code a} it cannot take: what
+   * {@link #map} gives, for a source someone sent. Each problem names the source property holding
+   * the value, with the position of an element, as {@code items[1].sku}, and says why in words a
+   * person can read, never repeating the value.
+   *
+   * <p>It collects text a built-in conversion cannot read, a {@link RefusedValueException} thrown
+   * anywhere in a word, and an {@link IllegalArgumentException} or a {@link
+   * java.time.DateTimeException} a step of {@code from} throws for the text it was handed, as
+   * {@code LocalDate::parse} does; a {@code from} of one lambda, for a {@link
+   * NumberFormatException} or a {@link java.time.format.DateTimeParseException}. Anything else is a
+   * bug, thrown as {@code map} throws it. Every word runs, so a bean a {@code using} asks is asked
+   * even where a word before it refused a value. A mapper that is not a chain is asked as {@code
+   * map} asks it, and the refusal it throws is the problems.
+   *
+   * <pre>{@code
+   * switch (CUSTOMER.check(row)) {
+   *   case Accepted(var customer) -> accepted.add(customer);
+   *   case Refused(var problems) -> report.add(line, problems);
+   * }
+   * }</pre>
+   *
+   * @return the object {@code map} makes, or every problem, in the order {@code map} meets them
+   * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
+   *     lists and was handed none, naming the word that calls it
+   */
+  public final Checked<B> check(final A a) {
+    if (chain != null) return chain.get().check(a);
+    requireBound();
+    if (a == null) return new Checked.Accepted<>(null);
+    return Checks.run(checking(), a);
+  }
+
+  /**
+   * {@link #check} for each of {@code sources}, as one answer: every object, or every problem, each
+   * field starting with the position of its source in the list, as {@code [16].birthDate}.
+   *
+   * @return the objects made, in order, or every problem
+   * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
+   *     lists and was handed none, naming the word that calls it
+   */
+  public final Checked<List<B>> checkEach(final List<? extends A> sources) {
+    if (chain != null) return chain.get().checkEach(sources);
+    requireBound();
+    return Checks.runEach(checking(), sources);
+  }
+
+  /**
+   * The conversion {@link #check} runs: one recording each value it cannot take into the check
+   * running on the thread, where this mapper is a chain's, and {@link #map} for any other.
+   */
+  final Function<A, B> checking() {
+    if (chain != null) return chain.get().checking();
+    if (checker == null) return this::map;
+    var known = checking;
+    if (known == null) {
+      known = checker.apply(boundServices());
+      checking = known;
+    }
+    return known;
+  }
+
+  /** The services this mapper is bound to, by class, or null where it is bound to none. */
+  private Map<Class<?>, Object> boundServices() {
+    if (services == null || !services.isBound()) return null;
+    final var classes = services.classes();
+    final var values = services.values();
+    final var bound = new LinkedHashMap<Class<?>, Object>();
+    for (var i = 0; i < classes.size(); i++) bound.put(classes.get(i), values[i]);
+    return bound;
   }
 
   /**

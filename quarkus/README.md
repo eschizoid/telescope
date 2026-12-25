@@ -99,7 +99,7 @@ public class OrderService {
   public List<Order> list(int page) { return orders.findAll().page(page, 20).list(); }
 
   public Order create(PlaceOrder order) {
-    final var placed = place.map(order);
+    final var placed = place.check(order).orElseThrow();
     orders.persist(placed);
     return placed;
   }

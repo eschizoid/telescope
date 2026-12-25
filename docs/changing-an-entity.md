@@ -209,7 +209,8 @@ public record PlaceOrder(@NotBlank String number, @NotNull Long customer, // the
 public record LineRequest(String sku, int quantity) implements Priced {}
 ```
 
-The service calls `place.map(order)`, and `PLACE` says how a new `Order` is built from the request:
+The service calls `place.check(order).orElseThrow()`, which answers one 422 naming every value of the request it cannot
+take, and `PLACE` says how a new `Order` is built from the request:
 
 <!-- prettier-ignore -->
 ```java
@@ -387,7 +388,7 @@ public class OrderService {
 
   public Page<Order> list(Pageable page) { return orders.findAll(page); }
 
-  public Order create(PlaceOrder order) { return orders.save(place.map(order)); }
+  public Order create(PlaceOrder order) { return orders.save(place.check(order).orElseThrow()); }
 
   public Optional<Order> change(String number, OrderChanges sent) {
     return orders.findByNumber(number).map(order -> {

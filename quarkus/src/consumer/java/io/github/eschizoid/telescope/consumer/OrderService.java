@@ -29,7 +29,7 @@ public class OrderService {
   }
 
   public Order create(final PlaceOrder order) {
-    final var placed = place.map(order);
+    final var placed = place.check(order).orElseThrow();
     orders.persist(placed);
     return placed;
   }

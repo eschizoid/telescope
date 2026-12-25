@@ -4,6 +4,9 @@
       "name": "io.github.eschizoid.telescope.demo.nativeimage.OrderRun"
     },
     {
+      "name": "io.github.eschizoid.telescope.demo.nativeimage.WarehouseMappers"
+    },
+    {
       "name": "io.github.eschizoid.telescope.demo.order.OrderMappers"
     },
     {

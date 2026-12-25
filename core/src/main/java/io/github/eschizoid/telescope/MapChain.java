@@ -883,7 +883,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var fn = Telescope.bridgeFnOf(declaration.provider().bridge());
     fn.withFunctions(steps);
     generatedFn = fn;
-    return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0]);
+    final var name = field != null && caller != null ? caller.getSimpleName() + "." + field : unheldName();
+    return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0], services ->
+      checkConversion(name, services)
+    );
   }
 
   /**
@@ -1297,6 +1300,35 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (
       !target.isInterface() && !target.isEnum() && Modifier.isAbstract(target.getModifiers())
     ) throw new IllegalStateException(ChainWording.cannotMake(name, target.getSimpleName(), "abstract"));
+    final var all = rows(name, false);
+    try {
+      if (generatedMiss == null && field != null && target.isSealed() && source.isSealed() && compiled(field)) {
+        // The processor compiled the class; a mapper whose own pair is two sealed interfaces runs
+        // at run time all the same, which is what its first line then says.
+        generatedMiss = new OpticNode.Declared(
+          caller.getName(),
+          OpticNode.Runs.RUNTIME,
+          "telescope-codegen compiled " +
+            caller.getName() +
+            ", and a mapper whose own pair is two sealed interfaces converts at run time"
+        );
+      }
+      final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
+      ranAt(node);
+      return DeepMap.resolveChainMapper(source, target, all, rows(name, true), node, name);
+    } catch (final IllegalStateException | IllegalArgumentException refused) {
+      if (refused.getMessage() == null || refused.getMessage().startsWith(name + ": ")) throw refused;
+      throw new IllegalStateException(ChainWording.inChainWords(name, refused.getMessage()), refused);
+    }
+  }
+
+  /**
+   * The rows this chain's words stand for, in the order the target declares the properties they
+   * fill, each refused here where a word cannot be used; where {@code checks}, for the conversion
+   * {@code check} runs, whose conversions of a value a {@code from} gives record what they refuse.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private MapStep[] rows(final String name, final boolean checks) {
     final var rows = new ArrayList<MapStep>(words.size());
     final var keyed = new ArrayList<PairWalk.KeyedRow<Type>>(words.size());
     final var filled = new ArrayList<String>(words.size());
@@ -1311,7 +1343,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       final var tgt = LambdaIntrospection.methodNameOf(word.target());
       switch (word) {
         case ChainWord.FromSource from -> {
-          rows.add(fromSource(name, from, written, place(name, tgt)));
+          rows.add(fromSource(name, from, written, place(name, tgt), checks));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Using using -> {
@@ -1403,28 +1435,20 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     refuseUnread(name, checked.byName());
-    try {
-      if (generatedMiss == null && field != null && target.isSealed() && source.isSealed() && compiled(field)) {
-        // The processor compiled the class; a mapper whose own pair is two sealed interfaces runs
-        // at run time all the same, which is what its first line then says.
-        generatedMiss = new OpticNode.Declared(
-          caller.getName(),
-          OpticNode.Runs.RUNTIME,
-          "telescope-codegen compiled " +
-            caller.getName() +
-            ", and a mapper whose own pair is two sealed interfaces converts at run time"
-        );
-      }
-      final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
-      ranAt(node);
-      final var all = inDeclaredOrder(rows, filled);
-      for (final var pair : checked.casePairs())
-        all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
-      return DeepMap.resolveChainMapper(source, target, all.toArray(MapStep[]::new), node, name);
-    } catch (final IllegalStateException | IllegalArgumentException refused) {
-      if (refused.getMessage() == null || refused.getMessage().startsWith(name + ": ")) throw refused;
-      throw new IllegalStateException(ChainWording.inChainWords(name, refused.getMessage()), refused);
-    }
+    final var all = inDeclaredOrder(rows, filled);
+    for (final var pair : checked.casePairs()) all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
+    return all.toArray(MapStep[]::new);
+  }
+
+  /**
+   * The conversion {@code check} runs for this chain's mapper where its code was generated, bound
+   * to {@code services} where that is not null. It is built from the chain's words on the runtime
+   * path, as the runtime mapper is, so both paths check through one conversion and the generated
+   * code {@code map} runs stays as it is.
+   */
+  private Function<A, B> checkConversion(final String name, final Map<Class<?>, Object> services) {
+    final var all = rows(name, true);
+    return DeepMap.checkConversion(source, target, services == null ? all : ServiceRows.bind(all, services), services);
   }
 
   /**
@@ -1544,11 +1568,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final String name,
     final ChainWord.FromSource from,
     final String written,
-    final String place
+    final String place,
+    final boolean checks
   ) {
     final var steps = from.steps();
     final Accessor tgt = from.target();
-    final var convert = converted(name, from, written);
+    final var convert = converted(name, from, written, checks);
     final var first = LambdaIntrospection.isLambda(steps.getFirst()) ? null : firstProperty(from);
     final var orElse = orElse(
       from.orElse(),
@@ -1575,7 +1600,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * built-in conversions a property of the same name takes, or null where it fits as it is or what
    * its last step gives is not known; refused where no rule converts it.
    */
-  private Function<Object, Object> converted(final String name, final ChainWord.FromSource from, final String written) {
+  private Function<Object, Object> converted(
+    final String name,
+    final ChainWord.FromSource from,
+    final String written,
+    final boolean checks
+  ) {
     // A last step bound through an overload taking a Computed is one Java checked against the
     // property, as it is.
     if (from.steps().getLast() instanceof Computed<?, ?>) return null;
@@ -1603,7 +1633,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var decided = RULES.fromValue(name, word, source, from.steps().size(), receiver, holds, target, written);
     return switch (decided) {
       case ChainRules.Fits __ -> null;
-      case ChainRules.Converts __ -> ChainValues.converter(receiver, holds, written);
+      case ChainRules.Converts __ -> checks
+        ? ChainValues.checkingConverter(receiver, holds, written)
+        : ChainValues.converter(receiver, holds, written);
       case ChainRules.Refers __ -> new ChainWord.Refer(
         target,
         written,
@@ -1681,7 +1713,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /** The type of property {@code name} of {@code owner}, or null where it has none of that name. */
-  private static Type propertyType(final Class<?> owner, final String name) {
+  static Type propertyType(final Class<?> owner, final String name) {
     for (final var property : PROPS.properties(owner)) if (property.name().equals(name)) return property.member();
     return null;
   }

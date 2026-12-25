@@ -16,4 +16,9 @@ public interface WarehouseMappers {
     .from(s -> s.getBin() + "-" + s.getCount())
     .set(ShelfTag::sku)
     .from(s -> s.getSku().toUpperCase());
+
+  Mapper<ShelfCount, ShelfTag> COUNTED = map(ShelfCount.class)
+    .to(ShelfTag.class)
+    .set(ShelfTag::label)
+    .from(ShelfCount::bin);
 }

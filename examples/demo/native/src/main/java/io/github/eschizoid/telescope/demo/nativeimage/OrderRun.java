@@ -4,6 +4,8 @@ import static io.github.eschizoid.telescope.Edit.over;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.Checked;
+import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
@@ -137,6 +139,7 @@ public final class OrderRun {
     results.add(step("a shipment notice is mapped at run time, record to record", OrderRun::shipmentNotice));
     results.add(step("a warehouse ticket is mapped at run time onto a bean's setters", OrderRun::warehouseTicket));
     results.add(step("a carrier label is mapped at run time through a builder", OrderRun::carrierLabel));
+    results.add(step("check names a count typed as a word, and accepts what map makes", OrderRun::shelfCheck));
     results.add(step("a parcel converts through the constant its class-level @Bridge generates", OrderRun::parcelView));
     results.add(step("a pick list is cleaned by navigator paths alone, with no registration", OrderRun::pickList));
     results.add(step("a shelf tag converts through the mapper generated from its chain", OrderRun::shelfTag));
@@ -480,6 +483,17 @@ public final class OrderRun {
     final var lambdaTag = WarehouseMappers.LAMBDA_TAG.map(shelf);
     expect(new ShelfTag("MUG-01", 12, "A4-12").equals(lambdaTag), "lambda tag: " + lambdaTag);
     expect(WarehouseMappers.LAMBDA_TAG.explain().generated(), "the lambda tag mapper is not on the generated path");
+  }
+
+  // check runs the conversion the runtime path builds from the chain's words, so the classes it
+  // reads and builds are registered for reflection, and the chain's class for its method
+  // references.
+  private static void shelfCheck() {
+    final var counted = new ShelfCount("mug-01", "12", "A4");
+    final var accepted = WarehouseMappers.COUNTED.check(counted);
+    expect(accepted.equals(new Checked.Accepted<>(WarehouseMappers.COUNTED.map(counted))), "accepted: " + accepted);
+    final var refused = WarehouseMappers.COUNTED.check(new ShelfCount("mug-01", "twelve", "A4"));
+    expect(refused.equals(new Checked.Refused<>(List.of(new Problem("count", "not a number")))), "refused: " + refused);
   }
 
   // Envelope declares its payload with a type variable, so each row reads it as the class its type

@@ -326,7 +326,8 @@ class ApplyProblemsTest {
               return (
                 e.getMessage() +
                 " | suppressed " +
-                e.getSuppressed()[0].getClass().getSimpleName() +
+                // kept by its class, as its message, and its stack, never its own message
+                e.getSuppressed()[0].getMessage().substring(e.getSuppressed()[0].getMessage().lastIndexOf('.') + 1) +
                 ", unchanged " +
                 before.equals(order.toString())
               );

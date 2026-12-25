@@ -167,7 +167,8 @@ class MappingGuideRunsTest {
     assertThat(defaulted.map(new Counted("BAG-04", null)).quantity()).isZero();
     assertThat(map(Typed.class).to(Picking.class).map(new Typed("BAG-04", "3")).quantity()).isEqualTo(3);
     assertThatThrownBy(() -> map(Typed.class).to(Picking.class).map(new Typed("BAG-04", "three"))).hasMessage(
-      "'quantity' got \"three\", not an int"
+      "'quantity' got \"three\", not an int\n" +
+        "    If a client sent this value, call check in place of map: it names the field in a 422"
     );
   }
 }

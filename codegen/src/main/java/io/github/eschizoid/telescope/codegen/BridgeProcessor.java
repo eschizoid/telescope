@@ -18,6 +18,7 @@ import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
@@ -8692,12 +8693,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         " + in + " +
         literal(
           PairingMessages.notAValueTail(
-            PairingMessages.scalarPhrase(
-              outScalar,
-              to.getKind().isPrimitive(),
-              outScalar == Scalar.ENUM ? rules.nameInMessage(to) : null
-            )
-          )
+              PairingMessages.scalarPhrase(
+                outScalar,
+                to.getKind().isPrimitive(),
+                outScalar == Scalar.ENUM ? rules.nameInMessage(to) : null
+              )
+            ) +
+            // A chain's mapper may be handed what a client sent, which check names
+            // instead.
+            (chainLane() ? "\n    " + CheckWording.clientSent() : "")
         );
       if (outScalar == Scalar.BOOLEAN) {
         out.println("      if (in.equalsIgnoreCase(\"true\")) return true;");

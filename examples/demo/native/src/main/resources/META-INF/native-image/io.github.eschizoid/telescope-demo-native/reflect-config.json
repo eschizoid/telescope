@@ -58,6 +58,18 @@
     "allDeclaredMethods": true
   },
   {
+    "name": "io.github.eschizoid.telescope.demo.nativeimage.ShelfCount",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
+    "name": "io.github.eschizoid.telescope.demo.nativeimage.ShelfTag",
+    "allDeclaredConstructors": true,
+    "allDeclaredMethods": true,
+    "allDeclaredFields": true
+  },
+  {
     "name": "io.github.eschizoid.telescope.demo.nativeimage.Address",
     "allDeclaredConstructors": true,
     "allDeclaredMethods": true,

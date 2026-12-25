@@ -103,10 +103,10 @@ abstract class OrderMapper {
 
 <!-- prettier-ignore -->
 ```java
-Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
+Mapper<CartItem, Item> ITEM = mapAll(CartItem.class).to(Item.class)
     .set(Item::getPrice).using(Catalog::price);
 
-Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
+Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
     .each(Order::getItems, ITEM)
     .set(Order::getMargin).using(Pricing::margin);
 ```

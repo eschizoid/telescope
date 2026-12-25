@@ -157,7 +157,10 @@ class MapLawFindsTest {
           "}\n"
       )
     );
-    assertEquals("'a' got \"x1\", not an Integer", both(columns, "c.Mappers"));
+    assertEquals(
+      "'a' got \"x1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422",
+      both(columns, "c.Mappers")
+    );
   }
 
   @Test
@@ -306,8 +309,8 @@ class MapLawFindsTest {
       )
     );
     assertEquals(
-      "'b' got \"b1\", not an Integer | 'a' got \"x1\", not an Integer" +
-        " | 'b' got \"b1\", not an Integer | 'a' got \"x1\", not an Integer",
+      "'b' got \"b1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422 | 'a' got \"x1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422" +
+        " | 'b' got \"b1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422 | 'a' got \"x1\", not an Integer\n    If a client sent this value, call check in place of map: it names the field in a 422",
       both(columns, "o.Mappers")
     );
   }
