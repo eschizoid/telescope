@@ -321,6 +321,30 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
   }
 
+  /**
+   * In a chain's lane, {@code value}, read for {@code property} of {@code owner} with a getter that
+   * gives a reference, refused where it is null if what writes it, {@code written}, is a primitive,
+   * as the runtime path refuses it; as it is elsewhere, and for a transform's result, which {@link
+   * #writtenResult} decides.
+   */
+  private String boxedIntoPrimitive(
+    final String value,
+    final TypeMirror gives,
+    final TypeMirror written,
+    final TypeElement owner,
+    final List<Field> fields,
+    final String property
+  ) {
+    if (!chainLane() || gives != null || written == null || !written.getKind().isPrimitive()) return value;
+    final var field = fields
+      .stream()
+      .filter(f -> f.name().equals(property))
+      .findFirst()
+      .orElse(null);
+    if (field == null || field.type().getKind().isPrimitive()) return value;
+    return presentInto(value, owner, property, written);
+  }
+
   /** For each target property a path fills, the first source property it reads. */
   private final Map<String, String> pathFields = new HashMap<>();
 
@@ -4339,6 +4363,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final Function<String, String> readPaired = targetName -> {
       final var srcName = reverseRenames.getOrDefault(targetName, targetName);
+      pathFields.putIfAbsent(targetName, srcName);
       final var sf = fieldByName(paired.source(), srcName);
       final var local = "__fs_" + srcName;
       forwardLocals.putIfAbsent(
@@ -13724,7 +13749,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         for (final var pa : rebuild.constructor().getParameters()) {
           final var name = pa.getSimpleName().toString();
           final var gives = transformed.contains(name) ? transformGives.get(name) : null;
-          final var value = read.apply(name);
+          final var value = boxedIntoPrimitive(read.apply(name), gives, pa.asType(), to, toFields, name);
           final var held = heldAs(pa.asType());
           final var checked = writtenResult(value, gives, held, to, name);
           slots.add(new CtorSlot(name, pa.asType(), checked));
@@ -13758,7 +13783,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           final var gives = transformed.contains(f.name()) ? transformGives.get(f.name()) : null;
           final var argument =
             gives == null
-              ? read.apply(f.name())
+              ? boxedIntoPrimitive(
+                  read.apply(f.name()),
+                  null,
+                  writeSlotType(to, rebuild, f.name(), null, null),
+                  to,
+                  toFields,
+                  f.name()
+                )
               : resultArgument(
                   read.apply(f.name()),
                   gives,
@@ -13872,12 +13904,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             !mirrorProps().mentionsTypeVariable(f.type())
           ) {
             // A reference value bound for a primitive parameter is skipped when null, as the
-            // runtime writer skips it, and otherwise unboxed into the chosen parameter's type.
+            // runtime writer skips it, and otherwise unboxed into the chosen parameter's type; a
+            // chain refuses the null.
             sb
               .append("{ final ")
               .append(boxedType(f.type()))
               .append(" __tv = ")
-              .append(value)
+              .append(chainLane() ? presentInto(value, to, f.name(), choice.argument()) : value)
               .append("; if (__tv != null) { final ")
               .append(choice.argumentText())
               .append(" __arg = __tv; out.")

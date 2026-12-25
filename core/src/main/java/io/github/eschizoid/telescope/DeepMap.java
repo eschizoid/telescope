@@ -3864,8 +3864,8 @@ public final class DeepMap {
     // primitive setter); backward boxes via the wrapper's static valueOf. Matches MapStruct's
     // behaviour for these pairs (it silently autoboxes and uses 0/false/etc. for null).
     if (decision instanceof PairDecision.PrimitiveWrapper) {
-      // A chain refuses a null into a primitive where its slot is written, so it unboxes alone.
-      if (cache instanceof PairCache chained && chained.chain) return Iso.of(v -> v, v -> v);
+      // A chain hands the value across as it is, and refuses a null where the primitive is written.
+      if (cache instanceof PairCache chained && chained.chain) return Iso.identity();
       return primitiveWrapperIso((Class<?>) srcType, (Class<?>) tgtType);
     }
 
@@ -4781,8 +4781,7 @@ public final class DeepMap {
     // branches inside).
     final var srcNames = srcRefl.names(source);
     final var tgtNames = tgtRefl.names(target);
-    final var needed = chain ? primitivesNeeded(byTargetName, source, target, srcRefl, tgtRefl, tgtNames) : null;
-    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit, referencesOpen, needed);
+    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit, referencesOpen);
     final Iso<Object, Object> identity = Iso.identity();
 
     // Composed-handle leaf for record/bean pairs: a direction is one (S)→T or (T)→S MethodHandle —
@@ -4803,6 +4802,10 @@ public final class DeepMap {
     // one.
     final var targetWriter = ties.forwardWriter() != null ? ties.forwardWriter() : tgtRefl.writerFor(target);
     final var sourceWriter = ties.backwardWriter() != null ? ties.backwardWriter() : srcRefl.writerFor(source);
+    // A chain refuses a null a primitive would have to take, where the writers write the default.
+    final var needed = chain
+      ? primitivesNeeded(byTargetName, source, target, srcRefl, tgtRefl, tgtNames, targetWriter)
+      : null;
     final var composeForward = MhIso.composesBuild(source, target, targetWriter);
     final var composeBackward = MhIso.composesBuild(target, source, sourceWriter);
     final Iso<S, T> arrayLeaf =
@@ -4818,7 +4821,8 @@ public final class DeepMap {
             slotMaps,
             identity,
             targetWriter,
-            sourceWriter
+            sourceWriter,
+            needed
           );
     if (!composeForward && !composeBackward) return arrayLeaf;
     @SuppressWarnings("unchecked")
@@ -4838,7 +4842,8 @@ public final class DeepMap {
       sourceWriter,
       // A chain converts the arguments of a constructor in the order the class declares its
       // properties, as its generated mapper does.
-      chain
+      chain,
+      needed
     );
   }
 
@@ -4857,7 +4862,8 @@ public final class DeepMap {
     final SlotMaps slotMaps,
     final Iso<Object, Object> identity,
     final Beans.BeanWriter<?> targetWriter,
-    final Beans.BeanWriter<?> sourceWriter
+    final Beans.BeanWriter<?> sourceWriter,
+    final MhIso.Needed[] needed
   ) {
     // A slot whose property the writer does not write — a builder with no member for it, a setter
     // writer with no setter — is neither read nor converted, as the composed build leaves it out.
@@ -4894,6 +4900,11 @@ public final class DeepMap {
           final var v = sp < 0 ? null : srcReaders[sp].apply(s);
           final var iso = slotMaps.fwdIso()[i];
           tgtArr[i] = iso == identity ? v : iso.to(v);
+          if (tgtArr[i] == null && needed != null && needed[i] != null) {
+            throw ValueRefused.needed(needed[i].property(), primitiveWritten(target, tgtNames[i], targetWriter)).under(
+              needed[i].field()
+            );
+          }
         }
         return tgtBuilderFn.apply(tgtArr);
       },
@@ -4941,8 +4952,7 @@ public final class DeepMap {
     final String[] srcNames,
     final String[] tgtNames,
     final boolean edit,
-    final boolean referencesOpen,
-    final Needed[] needed
+    final boolean referencesOpen
   ) {
     final var srcIndex = indexMap(srcNames);
     final var tgtIndex = indexMap(tgtNames);
@@ -4959,10 +4969,7 @@ public final class DeepMap {
       } else {
         final var srcPos = step.sourceName == null ? null : srcIndex.get(step.sourceName);
         fwdSrcPos[i] = srcPos == null ? -1 : srcPos;
-        final var converts =
-          needed == null || needed[i] == null || step.iso == identity || step.iso == MhIso.UNWRITTEN
-            ? (Iso<Object, Object>) step.iso
-            : needed((Iso<Object, Object>) step.iso, needed[i]);
+        final var converts = (Iso<Object, Object>) step.iso;
         fwdIso[i] =
           edit && step.sourceName != null && converts != identity
             ? locating(converts, step.sourceName, referencesOpen)
@@ -5004,53 +5011,42 @@ public final class DeepMap {
   }
 
   /**
-   * For each target slot of a chain's pair writing a primitive, that property as a refusal of a
-   * null names it, {@code Item.quantity}, and its type; null for every other slot. A slot reading a
-   * primitive source property is never handed null, and keeps its unboxed read.
+   * For each target slot of a chain's pair reading a source property into a primitive, the property
+   * as a refusal of a null names it, {@code Item.quantity}, and the source property it reads; null
+   * for every other slot. What is written decides, the record component, the constructor parameter,
+   * the builder member or the setter, whatever the getter gives.
    */
-  private static Needed[] primitivesNeeded(
+  private static MhIso.Needed[] primitivesNeeded(
     final Map<String, FieldStep> byTargetName,
     final Class<?> source,
     final Class<?> target,
     final Reflective srcRefl,
     final Reflective tgtRefl,
-    final String[] tgtNames
+    final String[] tgtNames,
+    final Beans.BeanWriter<?> writer
   ) {
-    final var needed = new Needed[tgtNames.length];
+    final var needed = new MhIso.Needed[tgtNames.length];
     final var srcNames = List.of(srcRefl.names(source));
     for (var i = 0; i < tgtNames.length; i++) {
       final var step = byTargetName.get(tgtNames[i]);
-      if (step == null) continue;
-      final var type = rawClassOf(tgtRefl.genericType(target, tgtNames[i]));
-      if (type == null || !type.isPrimitive()) continue;
-      if (step.sourceName != null && srcNames.contains(step.sourceName)) {
-        final var read = rawClassOf(srcRefl.genericType(source, step.sourceName));
-        if (read != null && read.isPrimitive()) continue;
-      }
-      needed[i] = new Needed(PairingMessages.className(target) + "." + tgtNames[i], type.getName());
+      if (step == null || step.sourceName == null || !srcNames.contains(step.sourceName)) continue;
+      final var written =
+        target.isRecord() || writer == null
+          ? rawClassOf(tgtRefl.genericType(target, tgtNames[i]))
+          : Beans.writtenClass(writer, tgtNames[i]);
+      if (written == null || !written.isPrimitive()) continue;
+      needed[i] = new MhIso.Needed(PairingMessages.className(target) + "." + tgtNames[i], step.sourceName);
     }
     return needed;
   }
 
-  /** A primitive property a slot writes, as a refusal of a null names it, and its type. */
-  private record Needed(String property, String type) {}
-
-  /**
-   * {@code converts}, the conversion of a slot writing the primitive {@code needed} names, refusing
-   * the null it gives where the slot's property would otherwise take the primitive's default. A
-   * value that converts pays one test.
-   */
-  private static Iso<Object, Object> needed(final Iso<Object, Object> converts, final Needed needed) {
-    final var property = needed.property();
-    final var type = needed.type();
-    return Iso.of(
-      value -> {
-        final var given = converts.to(value);
-        if (given == null) throw ValueRefused.needed(property, type);
-        return given;
-      },
-      converts::from
-    );
+  /** The name of the primitive {@code writer} writes property {@code name} of {@code target} as. */
+  private static String primitiveWritten(final Class<?> target, final String name, final Beans.BeanWriter<?> writer) {
+    final var written =
+      target.isRecord() || writer == null
+        ? rawClassOf(Reflective.of(target).genericType(target, name))
+        : Beans.writtenClass(writer, name);
+    return written == null ? "?" : written.getName();
   }
 
   private record SlotMaps(

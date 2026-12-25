@@ -95,6 +95,23 @@ class NullIntoPrimitiveTest {
           "  @Override public String toString() { return sku + \"x\" + quantity; }\n" +
           "}\n"
       ),
+      ProcessorHarness.source("np.Flag", "package np;\n\npublic record Flag(Boolean on, Integer n, Integer m) {}\n"),
+      ProcessorHarness.source(
+        "np.OnBean",
+        "package np;\n\npublic class OnBean {\n" +
+          "  private boolean on = true;\n" +
+          "  public Boolean getOn() { return on; }\n  public void setOn(final boolean on) { this.on = on; }\n" +
+          "  @Override public String toString() { return \"on=\" + on; }\n" +
+          "}\n"
+      ),
+      ProcessorHarness.source(
+        "np.BoxedMade",
+        "package np;\n\npublic final class BoxedMade {\n" +
+          "  private final Integer n;\n" +
+          "  public BoxedMade(final int n) { this.n = n; }\n  public Integer getN() { return n; }\n" +
+          "  @Override public String toString() { return \"n=\" + n; }\n" +
+          "}\n"
+      ),
       ProcessorHarness.source(
         "np.Cart",
         "package np;\n\nimport java.util.*;\n\n" +
@@ -132,6 +149,9 @@ class NullIntoPrimitiveTest {
           "  Mapper<Line, ItemBuilt> BUILDER = map(Line.class).to(ItemBuilt.class);\n" +
           "  Mapper<Line, ItemMade> CONSTRUCTOR = map(Line.class).to(ItemMade.class);\n" +
           "  Mapper<Cart, CartView> CART = map(Cart.class).to(CartView.class);\n" +
+          "  Mapper<Flag, OnBean> BOXED_SETTER = map(Flag.class).to(OnBean.class);\n" +
+          "  Mapper<Flag, BoxedMade> BOXED_CONSTRUCTOR = map(Flag.class).to(BoxedMade.class);\n" +
+          "  Mapper<Flag, BoxedMade> BOXED_WORD = map(Flag.class).to(BoxedMade.class).set(BoxedMade::getN).from(Flag::m);\n" +
           "}\n"
       ),
       ProcessorHarness.source(
@@ -199,6 +219,16 @@ class NullIntoPrimitiveTest {
           "      shown(() -> Mappers.BUILDER.map(line)),\n" +
           "      shown(() -> Mappers.CONSTRUCTOR.map(line)),\n" +
           "      shown(() -> Mappers.SETTERS.map(new Line(\"PEN\", 2)))\n" +
+          "    ));\n" +
+          "  }\n\n" +
+          "  public static String boxedGetters() {\n" +
+          "    final var none = new Flag(null, null, null);\n" +
+          "    return String.join(\"\\n\", List.of(\n" +
+          "      shown(() -> Mappers.BOXED_SETTER.map(none)),\n" +
+          "      shown(() -> Mappers.BOXED_CONSTRUCTOR.map(none)),\n" +
+          "      shown(() -> Mappers.BOXED_WORD.map(none)),\n" +
+          "      shown(() -> Mappers.BOXED_SETTER.map(new Flag(false, 1, 2))),\n" +
+          "      shown(() -> Mappers.BOXED_WORD.map(new Flag(null, null, 2)))\n" +
           "    ));\n" +
           "  }\n\n" +
           "  public static String nested() {\n" +
@@ -306,6 +336,24 @@ class NullIntoPrimitiveTest {
         "PENx2"
       ),
       both("targets")
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "what writes decides, not the getter: a boxed getter with a primitive setter, constructor or word refuses"
+  )
+  void boxedGetters() {
+    assertEquals(
+      String.join(
+        "\n",
+        "refused: on: a value is needed here (OnBean.on is a boolean)",
+        "refused: n: a value is needed here (BoxedMade.n is an int)",
+        "refused: m: a value is needed here (BoxedMade.n is an int)",
+        "on=false",
+        "n=2"
+      ),
+      both("boxedGetters")
     );
   }
 
