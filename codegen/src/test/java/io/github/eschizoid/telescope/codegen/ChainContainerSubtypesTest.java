@@ -10,20 +10,24 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
  * Containers whose class is a subtype, on either side: an interface into a JDK class, a class of
- * the model's into a JDK class, two subtypes of one kind into each other, an {@code EnumMap} built
- * from the key class it names, and a container class the mapper cannot build. Each case is the
- * chain {@code map(Src.class).to(Tgt.class)} over records holding the container as {@code items},
- * compiled with the processor and without it, and owes the target and the class its container is
- * built as on both paths, or a refusal naming the class on both.
+ * the model's into a JDK class, two subtypes of one kind into each other, a class copied into
+ * itself handed across as it is, a comparator carried into a class taking one, elements ordered by
+ * a superclass's {@code Comparable}, an {@code EnumMap} built from the key class it names, and a
+ * container class the mapper cannot build. Each case is the chain {@code
+ * map(Src.class).to(Tgt.class)} over records holding the container as {@code items}, compiled with
+ * the processor and without it, and owes the target and the class its container is built as on both
+ * paths, or a refusal naming the class on both.
  */
 class ChainContainerSubtypesTest {
 
@@ -55,6 +59,16 @@ class ChainContainerSubtypesTest {
     "@SuppressWarnings(\"serial\") public class Words extends java.util.ArrayList<String> {}",
     "$.LinkedWords",
     "@SuppressWarnings(\"serial\") public class LinkedWords extends java.util.LinkedList<String> {}",
+    "$.Reversible",
+    "@SuppressWarnings(\"serial\") public class Reversible extends java.util.TreeSet<String> {" +
+    " public Reversible() {} public Reversible(java.util.Comparator<? super String> order) { super(order); } }",
+    "$.Base",
+    "public abstract class Base implements Comparable<Base> { public abstract String getV();" +
+    " public int compareTo(Base other) { return getV().compareTo(other.getV()); } }",
+    "$.Ranked",
+    "public class Ranked extends Base { private String v; public Ranked() {}" +
+    " public String getV() { return v; } public void setV(String v) { this.v = v; }" +
+    " public String toString() { return v; } }",
     "$.Glossary",
     "@SuppressWarnings(\"serial\") public class Glossary extends java.util.TreeMap<String, String> {}",
     "$.OtherGlossary",
@@ -169,14 +183,14 @@ class ChainContainerSubtypesTest {
       "java.util.List<Leaf>",
       "Unbuilt<LeafDto>",
       (classes, q) -> List.of(leaf(classes, q, "a")),
-      REFUSED + " Unbuilt"
+      REFUSED + " no no-argument constructor"
     ),
     new Case(
       "a list class into itself, its elements of one class",
       "Urls",
       "Urls",
       (classes, q) -> filled(classes, q + ".Urls", leaf(classes, q, "a")),
-      "Tgt[items=[Leaf[v=a]]] in $.Urls"
+      "Tgt[items=[Leaf[v=a]]] in $.Urls, the source's own"
     ),
     new Case(
       "a list class into another of the same element",
@@ -198,6 +212,24 @@ class ChainContainerSubtypesTest {
       "LinkedWords",
       (classes, q) -> filled(classes, q + ".Words", "a", "b"),
       "Tgt[items=[a, b]] in $.LinkedWords"
+    ),
+    new Case(
+      "a sorted set with a comparator into a TreeSet class taking one",
+      "java.util.SortedSet<String>",
+      "Reversible",
+      (classes, q) -> {
+        final var set = new TreeSet<String>(Comparator.reverseOrder());
+        set.addAll(List.of("a", "b"));
+        return set;
+      },
+      "Tgt[items=[b, a]] in $.Reversible"
+    ),
+    new Case(
+      "converted elements whose Comparable a superclass declares, into a sorted set",
+      "java.util.List<Leaf>",
+      "java.util.SortedSet<Ranked>",
+      (classes, q) -> List.of(leaf(classes, q, "b"), leaf(classes, q, "a")),
+      "Tgt[items=[a, b]] in java.util.TreeSet"
     ),
     new Case(
       "a sorted map class into another",
@@ -230,7 +262,8 @@ class ChainContainerSubtypesTest {
           @SuppressWarnings("unchecked")
           final var out = ((Mapper<Object, Object>) classes.get(q + ".M").getField("R").get(null)).map(source);
           final var items = out.getClass().getMethod("items").invoke(out);
-          return (out + " in " + items.getClass().getName()).replace(q + ".", "$.");
+          final var own = items == source.getClass().getMethod("items").invoke(source) ? ", the source's own" : "";
+          return (out + " in " + items.getClass().getName() + own).replace(q + ".", "$.");
         } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
           Throwable cause = e;
           while (cause.getCause() != null && cause != cause.getCause()) cause = cause.getCause();

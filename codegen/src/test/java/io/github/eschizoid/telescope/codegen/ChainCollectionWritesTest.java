@@ -59,6 +59,17 @@ class ChainCollectionWritesTest {
     " public java.util.List<Line> getLines() { return lines; } public void addLine(Line l) { lines.add(l); }" +
     " public String toString() { return \"Order[lines=\" + lines + \"]\"; } }";
 
+  /**
+   * An order with no setter, an adder named for its lines and another method taking a line: the
+   * name decides which one fills the lines.
+   */
+  private static final String NAMED_ADDER =
+    "public class Order { private final java.util.List<Line> lines = new java.util.ArrayList<>();" +
+    " public final java.util.List<Line> other = new java.util.ArrayList<>(); public Order() {}" +
+    " public java.util.List<Line> getLines() { return lines; } public void addLine(Line l) { lines.add(l); }" +
+    " public void addBackup(Line l) { other.add(l); }" +
+    " public String toString() { return \"Order[lines=\" + lines + \", other=\" + other + \"]\"; } }";
+
   private static final String[] SENT = {
     "$.OrderDto",
     "public record OrderDto(java.util.List<LineDto> lines) {}",
@@ -178,6 +189,13 @@ class ChainCollectionWritesTest {
   void aBeanWithOnlyAnAdderIsBuiltThroughIt() throws ReflectiveOperationException {
     final var owed = new Answer("[a, b] Order[lines=[a, b]]", List.of());
     assertEquals(List.of(owed, owed), bothPaths(PACKAGE + ".ccw2", ONLY_AN_ADDER));
+  }
+
+  @Test
+  @DisplayName("of two methods taking a line, the one named for the collection is its adder")
+  void theAdderNamedForTheCollectionIsTaken() throws ReflectiveOperationException {
+    final var owed = new Answer("[a, b] Order[lines=[a, b], other=[]]", List.of());
+    assertEquals(List.of(owed, owed), bothPaths(PACKAGE + ".ccw4", NAMED_ADDER));
   }
 
   /** An order whose adder and remover keep each line's back-reference and record each call. */
