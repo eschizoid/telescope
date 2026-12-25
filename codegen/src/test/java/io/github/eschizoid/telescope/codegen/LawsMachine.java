@@ -403,6 +403,8 @@ final class LawsMachine {
     final var parts = parts(bridge, m.cls(m.held()), h);
     // A view of the lines is a new instance at each read; the list behind it is not in sight.
     if (m.linesView()) parts.remove(m.lines());
+    // A default is a new object, given where nothing is sent.
+    for (final var defaulted : m.defaulted()) parts.remove(defaulted);
     String result;
     var identity = "";
     try {
@@ -448,6 +450,22 @@ final class LawsMachine {
     final String refusedAtCompile,
     final LawsGenerator invent
   ) {
+    if (m.refusedTwin()) {
+      // A renamed object whose twin by name is refused is refused too, on both paths alike.
+      final var held = invent.heldValue(m);
+      final var rt = runApply(columns.runtime(), m, held, LawsGenerator.nothing(m), false, 0, false);
+      if (refusedAtCompile == null || !sameRefusal(refusedAtCompile, rt.result())) find(
+        "apply.rule",
+        seed,
+        m.pkg(),
+        source,
+        "a renamed object whose twin by name is refused is not refused alike:\n  processor: " +
+          refusedAtCompile +
+          "\n  runtime path: " +
+          rt.result()
+      );
+      return;
+    }
     if (refusedAtCompile != null) {
       final var held = invent.heldValue(m);
       final var rt = runApply(columns.runtime(), m, held, LawsGenerator.nothing(m), false, 0, false);

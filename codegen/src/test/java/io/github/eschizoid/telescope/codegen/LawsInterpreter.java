@@ -271,7 +271,12 @@ final class LawsInterpreter {
           }
         }
         case Obj o -> {
-          if (sv == null) {
+          if (sv == null && root && replace && m.defaulted().contains(name)) {
+            // The orElse of a renamed object gives a new one where nothing is sent, on replace.
+            final var made = new ObjV(o.cls());
+            for (final var p : m.cls(o.cls()).props()) made.put(p.name(), null);
+            held.put(name, made);
+          } else if (sv == null) {
             if (replace) held.put(name, null);
           } else if (cur == null) {
             // An update sending an object of nulls only builds none.

@@ -238,6 +238,18 @@ assertEquals(U.update(copy(h), x).getName(), U.replace(copy(h), x).getName());
 Not true by design for a map (merged, or made the map sent), matched elements (kept, or removed when not sent) and a
 nested object (its properties not sent kept, or cleared).
 
+**A renamed property changes as one of the same name.** `set(H::x).from(S::y)` alone changes `x` as a sent property `x`
+would: a nested object in the one held, a list or set of values by the rules of values, a map by key.
+
+```java
+assertEquals(BY_NAME.update(held(), new X(v)), RENAMED.update(held(), new Z(v)));
+```
+
+Where by name the change is refused, the renamed one is refused in the same words, except for a held record or a class
+of the JDK, which the word hands across as a value: a mutable object of the sender's never becomes part of the held
+object without a step that makes it. An `orElse` gives its default only where nothing is sent; what is sent merges as
+without it.
+
 **A protected property is never written.** Neither `update` nor `replace` writes it, nor a new element's build.
 
 ```java
