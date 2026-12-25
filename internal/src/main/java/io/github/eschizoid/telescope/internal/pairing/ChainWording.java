@@ -384,7 +384,7 @@ public final class ChainWording {
    * {@code noun}, a type's simple name, led by {@code a} or {@code an} as it is said: {@code an
    * Item}, {@code a UUID}, {@code a User}, {@code an Unknown}, {@code an HTTPHeader}.
    */
-  static String withArticle(final String noun) {
+  public static String withArticle(final String noun) {
     return (vowelSound(noun) ? "an " : "a ") + noun;
   }
 
@@ -1319,6 +1319,139 @@ public final class ChainWording {
       " as read, since it hands the whole source to " +
       mapper +
       ", whose reads it cannot see"
+    );
+  }
+
+  /**
+   * The step {@code step} of a {@code from} of the mapper {@code field}, which does not take what
+   * the step before it gives, {@code given} with its article, from {@code before}, the step written
+   * before it, or null where it is the first; {@code fix} is the second line, what to write.
+   */
+  public static String stepNotTaking(
+    final String field,
+    final String step,
+    final String before,
+    final String given,
+    final String fix
+  ) {
+    return (
+      field +
+      ": " +
+      step +
+      " does not take what " +
+      (before == null ? "the mapper reads" : before + " gives") +
+      ", " +
+      given +
+      "\n  " +
+      fix
+    );
+  }
+
+  /** The line to write where one property of the value given leads to the step: {@code line}. */
+  public static String writeLine(final String line) {
+    return "Write " + line;
+  }
+
+  /**
+   * What to write where {@code step} takes {@code taken}, which the class of the value given,
+   * {@code given}, holds as several properties, {@code properties}.
+   */
+  public static String stepAmong(final String step, final String taken, final String given, final List<String> properties) {
+    return (
+      step +
+      " takes " +
+      withArticle(taken) +
+      ", which " +
+      given +
+      " holds as " +
+      listed(properties) +
+      ": write the step for the one you mean before it"
+    );
+  }
+
+  /** What to write where {@code step} takes {@code taken} and nothing of {@code given} is one. */
+  public static String stepFromNothing(final String step, final String taken, final String given) {
+    return step + " takes " + withArticle(taken) + ": write the step that turns " + withArticle(given) + " into one before it";
+  }
+
+  /**
+   * The first step {@code written} of a {@code from} of the mapper {@code field}, which reads
+   * {@code target}, the class the mapper fills, where a {@code from} reads {@code source}; {@code
+   * line} is the line to write, or null where none is sure.
+   */
+  public static String stepReadsTarget(
+    final String field,
+    final String written,
+    final String target,
+    final String source,
+    final String line
+  ) {
+    return (
+      field +
+      ": " +
+      written +
+      " reads " +
+      target +
+      ", the class the mapper fills; a from reads " +
+      source +
+      "\n  " +
+      (line == null ? "Start it at a method of " + source : "Write " + line)
+    );
+  }
+
+  /**
+   * The step {@code written} of a {@code from} of the mapper {@code field}, naming a method its
+   * class {@code owner} does not have; {@code line} is the line to write where one property of that
+   * class is near the name, else null, and {@code properties} the class's properties.
+   */
+  public static String stepUnknown(
+    final String field,
+    final String written,
+    final String owner,
+    final String method,
+    final String line,
+    final List<String> properties
+  ) {
+    return (
+      field +
+      ": " +
+      owner +
+      " has no method " +
+      method +
+      ", which " +
+      written +
+      " names\n  " +
+      (line != null
+        ? "Write " + line
+        : properties.isEmpty()
+          ? "Name a method of " + owner
+          : "Name one of its properties: " + String.join(", ", properties))
+    );
+  }
+
+  /**
+   * The {@code orElse} {@code written} of the mapper {@code field}, giving {@code given}, which
+   * the property {@code property}, of type {@code type}, cannot hold.
+   */
+  public static String orElseNotHeld(
+    final String field,
+    final String written,
+    final String given,
+    final String property,
+    final String type
+  ) {
+    return (
+      field +
+      ": " +
+      written +
+      " gives " +
+      withArticle(given) +
+      ", which the " +
+      property +
+      " property, " +
+      withArticle(type) +
+      ", cannot hold\n  Give orElse " +
+      withArticle(type)
     );
   }
 

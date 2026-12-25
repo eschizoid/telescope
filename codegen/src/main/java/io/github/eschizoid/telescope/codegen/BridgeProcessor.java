@@ -881,6 +881,27 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (firstRoundMissed(roots)) roots.addAll(sourceTypesHeld());
     }
     chainFieldsOf(roots, elements);
+    // A step naming a method its class lacks is refused before anything attributes the chain,
+    // which would have javac report the name first.
+    Trees stepTrees = null;
+    try {
+      stepTrees = Trees.instance(processingEnv);
+    } catch (final IllegalArgumentException e) {
+      // Without the javac tree API no chain is read, and javac reports the name.
+    }
+    for (final var element : stepTrees == null ? List.<Element>of() : elements) {
+      if (element.getKind() != ElementKind.FIELD) continue;
+      final var owner = (TypeElement) element.getEnclosingElement();
+      final var key = owner.getQualifiedName() + "#" + element.getSimpleName();
+      if (!chainFields.contains(key) || refusedSteps.contains(key)) continue;
+      final var refused = new FieldRows(processingEnv, stepTrees).unknownSteps(
+        (VariableElement) element,
+        owner.getSimpleName() + "." + element.getSimpleName()
+      );
+      if (refused == null) continue;
+      refusedSteps.add(key);
+      errorAt(stepTrees, (VariableElement) element, refused.at(), refused.message());
+    }
     for (final var element : elements) {
       if (
         element.getKind() == ElementKind.FIELD &&
@@ -1578,6 +1599,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<TypePair> seen
   ) {
     final var carrier = (TypeElement) field.getEnclosingElement();
+    if (refusedSteps.contains(carrier.getQualifiedName() + "#" + field.getSimpleName())) return;
     final var chained = chainFields.contains(carrier.getQualifiedName() + "#" + field.getSimpleName());
     if (carrier.getNestingKind() != NestingKind.TOP_LEVEL) {
       if (chained) chainLeftToRuntime(field, carrier, carrier);
@@ -12183,6 +12205,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * rounds.
    */
   private final Set<String> notedReads = new HashSet<>();
+
+  /** The chain fields refused for a step naming a method its class lacks, not read again. */
+  private final Set<String> refusedSteps = new HashSet<>();
 
   /**
    * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map},

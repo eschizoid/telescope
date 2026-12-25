@@ -1,5 +1,7 @@
 package io.github.eschizoid.telescope.codegen;
 
+import java.util.Optional;
+import io.github.eschizoid.telescope.internal.pairing.Property;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ExpressionTree;
@@ -1022,6 +1024,109 @@ final class FieldRows {
     List<String> notes
   ) {}
 
+  /**
+   * The refusal of a step of a {@code from} of the chain {@code field} holds, named {@code label},
+   * that names a method its class does not have, read from the names written in {@code unit} before
+   * anything attributes the chain, which would have javac report the name first; null where every
+   * step names one, or where a class is not certain.
+   */
+  Refused unknownSteps(final VariableElement field, final String label) {
+    final var path = trees.getPath(field);
+    if (path == null || !(path.getLeaf() instanceof VariableTree variable)) return null;
+    final var chain = chainOf(variable.getInitializer());
+    if (chain == null) return null;
+    for (final var word : chain.words()) {
+      if (!selectedName(word).equals("from")) continue;
+      final var args = word.getArguments().stream().map(FieldRows::unwrappedArgument).toList();
+      final var refused = unknownStep(path.getCompilationUnit(), field, label, args);
+      if (refused != null) return refused;
+    }
+    return null;
+  }
+
+  /** {@code arg} without the parentheses around it. */
+  private static ExpressionTree unwrappedArgument(final ExpressionTree arg) {
+    var at = arg;
+    while (at instanceof ParenthesizedTree parenthesized) at = parenthesized.getExpression();
+    return at;
+  }
+
+  /**
+   * The refusal of the first step of {@code args}, method references of a {@code from} of the
+   * chain {@code field} holds in {@code unit}, named {@code label}, that names a method its class,
+   * resolved by the names in scope, does not have; null where every step names one, or where a
+   * class is not certain.
+   */
+  private Refused unknownStep(
+    final CompilationUnitTree unit,
+    final VariableElement field,
+    final String label,
+    final List<? extends ExpressionTree> args
+  ) {
+    if (!args.stream().allMatch(MemberReferenceTree.class::isInstance)) return null;
+    final var written = args.stream().map(Object::toString).toList();
+    for (var i = 0; i < args.size(); i++) {
+      final var reference = (MemberReferenceTree) args.get(i);
+      if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) return null;
+      final var owner = ScopedTypes.resolve(
+        env.getElementUtils(),
+        unit,
+        reference.getQualifierExpression().toString(),
+        (TypeElement) field.getEnclosingElement()
+      );
+      if (owner == null) return null;
+      final var name = reference.getName().toString();
+      final var named = ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))
+        .stream()
+        .anyMatch(method -> method.getSimpleName().contentEquals(name));
+      if (!named) return new Refused(reference, unknownStep(owner, name, written, i, label));
+    }
+    return null;
+  }
+
+    /**
+     * The refusal of the step {@code written[at]}, a method {@code owner} lacks: the line with the
+     * one property of that class near the name, or the class's properties.
+     */
+    private String unknownStep(
+      final TypeElement owner,
+      final String method,
+      final List<String> written,
+      final int at,
+      final String label
+    ) {
+      final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+      final var readers = new ArrayList<String>();
+      for (final var property : props.properties(owner.asType())) readers.add(property.reader());
+      if (readers.isEmpty()) for (final var property : props.interfaceReaders(owner.asType())) readers.add(property.reader());
+      final var near = readers.stream().filter(reader -> distance(reader, method) <= 2).toList();
+      String line = null;
+      if (near.size() == 1) {
+        final var fixed = new ArrayList<>(written);
+        fixed.set(at, owner.getSimpleName() + "::" + near.getFirst());
+        line = "from(" + String.join(", ", fixed) + ")";
+      }
+      return ChainWording.stepUnknown(label, written.get(at), owner.getSimpleName().toString(), method, line, readers);
+    }
+
+    /** The edit distance of {@code a} and {@code b}, case ignored. */
+    private static int distance(final String a, final String b) {
+      final var x = a.toLowerCase(Locale.ROOT);
+      final var y = b.toLowerCase(Locale.ROOT);
+      var row = new int[y.length() + 1];
+      for (var j = 0; j <= y.length(); j++) row[j] = j;
+      for (var i = 1; i <= x.length(); i++) {
+        final var next = new int[y.length() + 1];
+        next[0] = i;
+        for (var j = 1; j <= y.length(); j++) {
+          final var swap = x.charAt(i - 1) == y.charAt(j - 1) ? 0 : 1;
+          next[j] = Math.min(Math.min(next[j - 1] + 1, row[j] + 1), row[j - 1] + swap);
+        }
+        row = next;
+      }
+      return row[y.length()];
+    }
+
   /** Whether {@code field} is declared as a mapper. */
   static boolean mapperTyped(final VariableElement field) {
     return (
@@ -1163,6 +1268,13 @@ final class FieldRows {
     rows.chain = new ArrayList<>();
     rows.chainField = field;
     rows.readsAll = selectedName(chain.start()).equals("mapAll");
+    // A step naming a method its class lacks is refused from the names written, before anything
+    // attributes the chain, which would have javac report it first.
+    for (final var word : chain.words()) {
+      if (!selectedName(word).equals("from")) continue;
+      final var unknown = unknownStep(unit, field, fieldName, word.getArguments().stream().map(Rows::unwrapped).toList());
+      if (unknown != null) return unknown;
+    }
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     final var filled = new ArrayList<String>();
     final var words = new ArrayList<MethodInvocationTree>();
@@ -2229,6 +2341,8 @@ final class FieldRows {
     Refused chainFrom(final MethodInvocationTree word, final ExpressionTree tgtArg, final MethodInvocationTree orElse) {
       order++;
       final List<? extends ExpressionTree> args = word.getArguments().stream().map(Rows::unwrapped).toList();
+      final var mistake = stepMistake(args, orElse, tgtArg);
+      if (mistake != null) return mistake;
       final var tgtMethod = methodName(tgtArg);
       final var lambdaLast = args.getLast() instanceof LambdaExpressionTree;
       if (args.size() == 2 && !(args.get(1) instanceof MemberReferenceTree) && !lambdaLast) {
@@ -2327,6 +2441,197 @@ final class FieldRows {
       recordChainWord("From", named);
       chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, tgtMethod));
       return null;
+    }
+
+    /**
+     * The refusal of a {@code from} whose steps, method references, javac would refuse with a page
+     * of overloads, in one line where the processor is sure of the mistake: a step that does not
+     * take what the step before it gives, the line with the forgotten step where one property leads
+     * to it; a first step of the class the mapper fills; a method its class does not have; and an
+     * {@code orElse} the property cannot hold. Null where the steps fit, or where the processor is
+     * not sure, so javac speaks.
+     */
+    private Refused stepMistake(
+      final List<? extends ExpressionTree> args,
+      final MethodInvocationTree orElse,
+      final ExpressionTree tgtArg
+    ) {
+      if (args.isEmpty() || !args.stream().allMatch(MemberReferenceTree.class::isInstance)) return null;
+      final var types = env.getTypeUtils();
+      final var written = args.stream().map(Object::toString).toList();
+      TypeMirror given = source.asType();
+      for (var i = 0; i < args.size(); i++) {
+        final var reference = (MemberReferenceTree) args.get(i);
+        if (reference.getMode() != MemberReferenceTree.ReferenceMode.INVOKE) return null;
+        // The qualifier is resolved by the names in scope, attributing nothing: attributing the
+        // chain would have javac report what it cannot resolve before this refusal does.
+        final var owner = chainField == null
+          ? null
+          : ScopedTypes.resolve(
+            env.getElementUtils(),
+            unit,
+            reference.getQualifierExpression().toString(),
+            (TypeElement) chainField.getEnclosingElement()
+          );
+        if (owner == null) return null;
+        final var name = reference.getName().toString();
+        final var named = ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))
+          .stream()
+          .filter(method -> method.getSimpleName().contentEquals(name))
+          .toList();
+        if (named.isEmpty()) return null;
+        final var gives = stepGives(named, owner, given);
+        if (gives == null) return null;
+        if (gives.isPresent()) {
+          given = gives.get();
+          continue;
+        }
+        final var ownerType = types.erasure(owner.asType());
+        if (i == 0 && types.isSameType(ownerType, types.erasure(target.asType()))) {
+          final var read = new ReadsAll<>(new MirrorProps(types, env.getElementUtils())).propertyRead(source.asType(), name);
+          return new Refused(
+            reference,
+            ChainWording.stepReadsTarget(
+              fieldName,
+              "from(" + written.getFirst() + ")",
+              simple(target),
+              simple(source),
+              read == null ? null : "from(" + simple(source) + "::" + name + ")"
+            )
+          );
+        }
+        return new Refused(reference, wrongStep(owner, written, i, given));
+      }
+      return orElseMistake(orElse, tgtArg);
+    }
+
+    /**
+     * What the step, any of the methods {@code named} of {@code owner}, gives applied to a value of
+     * {@code given}: the type, empty where none of them takes it, or null where the processor is not
+     * sure, as for a generic method, a varargs one or a type left to a variable.
+     */
+    private Optional<TypeMirror> stepGives(
+      final List<ExecutableElement> named,
+      final TypeElement owner,
+      final TypeMirror given
+    ) {
+      final var types = env.getTypeUtils();
+      if (given.getKind() == TypeKind.ERROR || given.getKind() == TypeKind.VOID) return null;
+      final var value = given.getKind().isPrimitive() ? types.boxedClass((PrimitiveType) given).asType() : given;
+      TypeMirror gives = null;
+      for (final var method : named) {
+        if (!method.getTypeParameters().isEmpty() || method.isVarArgs()) return null;
+        final TypeMirror result;
+        if (!method.getModifiers().contains(Modifier.STATIC) && method.getParameters().isEmpty()) {
+          if (!types.isAssignable(types.erasure(value), types.erasure(owner.asType()))) continue;
+          result = memberReturn(method, value);
+        } else if (method.getModifiers().contains(Modifier.STATIC) && method.getParameters().size() == 1) {
+          final var parameter = method.getParameters().getFirst().asType();
+          if (mentionsVariable(parameter)) return null;
+          if (!types.isAssignable(given, parameter) && !types.isAssignable(value, parameter)) continue;
+          result = method.getReturnType();
+        } else {
+          continue;
+        }
+        if (result == null || mentionsVariable(result) || result.getKind() == TypeKind.VOID) return null;
+        if (gives != null && !types.isSameType(gives, result)) return null;
+        gives = result;
+      }
+      return Optional.ofNullable(gives);
+    }
+
+    /** What the instance {@code method} gives called on a value of {@code value}, or null. */
+    private TypeMirror memberReturn(final ExecutableElement method, final TypeMirror value) {
+      if (!(value instanceof DeclaredType declared)) return method.getReturnType();
+      try {
+        return ((ExecutableType) env.getTypeUtils().asMemberOf(declared, method)).getReturnType();
+      } catch (final IllegalArgumentException e) {
+        return null;
+      }
+    }
+
+    /** Whether {@code type} names a type variable anywhere in it. */
+    private static boolean mentionsVariable(final TypeMirror type) {
+      return switch (type) {
+        case TypeVariable __ -> true;
+        case ArrayType array -> mentionsVariable(array.getComponentType());
+        case WildcardType wildcard -> (wildcard.getExtendsBound() != null && mentionsVariable(wildcard.getExtendsBound())) ||
+        (wildcard.getSuperBound() != null && mentionsVariable(wildcard.getSuperBound()));
+        case DeclaredType declared -> declared.getTypeArguments().stream().anyMatch(Rows::mentionsVariable);
+        default -> false;
+      };
+    }
+
+    /**
+     * The refusal of the step {@code written[at]}, a method of {@code owner} that takes nothing of
+     * {@code given}: the line with the forgotten step where one property of the given value is one
+     * the step takes, else what the step takes and what is given.
+     */
+    private String wrongStep(final TypeElement owner, final List<String> written, final int at, final TypeMirror given) {
+      final var types = env.getTypeUtils();
+      final var props = new MirrorProps(types, env.getElementUtils());
+      final var givenName = given instanceof DeclaredType declared
+        ? declared.asElement().getSimpleName().toString()
+        : given.toString();
+      final var leading = new ArrayList<Property<TypeMirror>>();
+      if (given instanceof DeclaredType) {
+        var listed = props.properties(types.erasure(given));
+        if (listed.isEmpty()) listed = props.interfaceReaders(types.erasure(given));
+        for (final var property : listed) {
+          final var member = property.member();
+          final var held = member.getKind().isPrimitive()
+            ? types.boxedClass((PrimitiveType) member).asType()
+            : member;
+          if (types.isAssignable(types.erasure(held), types.erasure(owner.asType()))) leading.add(property);
+        }
+      }
+      final var step = written.get(at);
+      final String fix;
+      if (leading.size() == 1) {
+        final var fixed = new ArrayList<>(written);
+        fixed.add(at, givenName + "::" + leading.getFirst().reader());
+        fix = ChainWording.writeLine("from(" + String.join(", ", fixed) + ")");
+      } else if (leading.size() > 1) {
+        fix = ChainWording.stepAmong(
+          step,
+          owner.getSimpleName().toString(),
+          givenName,
+          leading.stream().map(Property::name).toList()
+        );
+      } else {
+        fix = ChainWording.stepFromNothing(step, owner.getSimpleName().toString(), givenName);
+      }
+      return ChainWording.stepNotTaking(
+        fieldName,
+        step,
+        at == 0 ? null : written.get(at - 1),
+        ChainWording.withArticle(givenName),
+        fix
+      );
+    }
+
+    /**
+     * The refusal of {@code orElse}, a value the property {@code tgtArg} names cannot hold, as
+     * {@code orElse(5)} into text; null for any other.
+     */
+    private Refused orElseMistake(final MethodInvocationTree orElse, final ExpressionTree tgtArg) {
+      if (orElse == null || orElse.getArguments().size() != 1) return null;
+      final var arg = orElse.getArguments().getFirst();
+      if (arg instanceof LambdaExpressionTree || arg instanceof MemberReferenceTree) return null;
+      if (!(accessor(tgtArg, target) instanceof Accessor t)) return null;
+      final var types = env.getTypeUtils();
+      final var given = trees.getTypeMirror(TreePath.getPath(unit, arg));
+      if (given == null || given.getKind() == TypeKind.ERROR || given.getKind() == TypeKind.NULL) return null;
+      final var held = t.type().getKind().isPrimitive() ? types.boxedClass((PrimitiveType) t.type()).asType() : t.type();
+      if (mentionsVariable(held) || types.isAssignable(given, held)) return null;
+      final var givenName = given instanceof DeclaredType declared
+        ? declared.asElement().getSimpleName().toString()
+        : given.toString();
+      final var heldName = held instanceof DeclaredType declared ? declared.asElement().getSimpleName().toString() : held.toString();
+      return new Refused(
+        arg,
+        ChainWording.orElseNotHeld(fieldName, "orElse(" + arg + ")", givenName, t.property(), heldName)
+      );
     }
 
     /**
