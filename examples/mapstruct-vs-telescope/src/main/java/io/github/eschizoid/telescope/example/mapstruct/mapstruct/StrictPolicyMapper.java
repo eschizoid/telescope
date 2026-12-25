@@ -14,10 +14,10 @@ import org.mapstruct.factory.Mappers;
  * <p>Under {@code ERROR}, the {@link SilentDropMapper} shape does not compile: the unmapped {@code
  * region} target is a build failure, not a warning. The remedy is an explicit decision in source —
  * here {@code @Mapping(target = "region", ignore = true)} — so the drop is visible and reviewed
- * rather than silent. That is the honest comparison: telescope's strict {@code mapper(...)} refuses
- * unmapped fields at construction <em>by default</em> (an explicit {@code drop(...)} row is the
- * remedy); MapStruct reaches the same safety with this one line of configuration. The difference is
- * the default, not the ceiling.
+ * rather than silent. That is the honest comparison: telescope's {@code map(...).to(...)} refuses a
+ * target field nothing fills <em>by default</em> (a {@code set(...)} word fills it, and {@code
+ * to(null)} leaves it empty on purpose); MapStruct reaches the same safety with this one line of
+ * configuration. The difference is the default, not the ceiling.
  */
 @Mapper(unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface StrictPolicyMapper {

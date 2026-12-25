@@ -25,6 +25,8 @@ public final class CpDrive implements Supplier<Object> {
     final var lines = new ArrayList<CpLine>();
     for (var i = 0; i < 3; i++) lines.add(new CpLine("sku-" + i, i));
     order = new CpOrder("SO-1", new CpCustomer("Ada Lovelace"), List.copyOf(lines));
+    if (mode.equals("generated")) CodePaths.generated(CpMappers.RECEIPT.explain());
+    if (mode.equals("runtime")) CodePaths.runtime(CpMappers.Runtime.RECEIPT.explain());
   }
 
   /**

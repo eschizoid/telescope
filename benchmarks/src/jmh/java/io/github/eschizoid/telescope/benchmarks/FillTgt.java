@@ -1,11 +1,10 @@
 package io.github.eschizoid.telescope.benchmarks;
 
 /**
- * The target {@link FillRowBenchmark} fills from {@link FillSrc}.
+ * The target {@link FillBenchmark} fills from {@link FillSrc}.
  *
  * @param id read from the source
  * @param region read from the source, or its default
- * @param channel a literal
- * @param stamp the value {@link FillStamp} gives
+ * @param channel the same value on every call
  */
-public record FillTgt(String id, String region, String channel, String stamp) {}
+public record FillTgt(String id, String region, String channel) {}

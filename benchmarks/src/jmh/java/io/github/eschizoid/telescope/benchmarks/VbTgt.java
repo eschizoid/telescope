@@ -2,5 +2,5 @@ package io.github.eschizoid.telescope.benchmarks;
 
 import java.util.List;
 
-/** The target of {@link ViaRowBenchmark}'s pairs. */
+/** The target {@link NamedMapperBenchmark} maps into. */
 public record VbTgt(List<VbItemDto> items) {}

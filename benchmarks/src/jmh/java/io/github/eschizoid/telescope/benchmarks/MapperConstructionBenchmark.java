@@ -1,38 +1,30 @@
 package io.github.eschizoid.telescope.benchmarks;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Mode;
 import org.openjdk.jmh.annotations.OutputTimeUnit;
 import org.openjdk.jmh.annotations.Scope;
+import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * Measures what every other conversion benchmark hides in {@code @Setup}: the cost of BUILDING a
- * mapper. {@code Telescope.mapper(A, B)} walks the pair tree, runs pairing decisions, and composes
- * the MethodHandle conversion leaf per type pair — and the per-call {@code TypePair → Iso} cache is
- * local to one factory invocation, so a caller constructing in a request path pays all of it every
- * time.
+ * What every other mapping benchmark leaves out: building a chain on the runtime path. A chain is
+ * built the first time it is used, so {@code build*} declares {@code map(...).to(...)} and maps one
+ * value with it, which walks the pairs, checks every target is filled and composes the conversion,
+ * every call. {@code use*} maps the same value with the same chain built once, in a field of {@link
+ * McChainMappers.Runtime}; the gap between the two is the build.
  *
- * <p>Two shapes: the flat 5-field pair and the deep 3-level container tree (the same domains the
- * MapStruct comparison uses). The deep tree is built a second time with a row keyed to its
- * innermost pair, which a mapper walks its pairs to check it visits; a mapper given no rows keyed
- * below its own pair walks nothing, so the gap between the two deep shapes is that walk. None of
- * the three is a control: run a benchmark that builds no mapper beside them, such as the MapStruct
- * comparison's {@code mapstruct} rows, and read each run against it. The harness reports ns/op;
- * expect microsecond-to-millisecond scale. Read the number against the forward call it amortizes —
- * a construction cost of N µs versus a ~tens-of-ns forward means the break-even is N×30-ish calls,
- * which is the "build once, hold it in a static" guidance quantified. This benchmark is a
- * measurement, not a target: whether to memoize sub-Isos globally is a separate decision that
- * starts from these numbers.
+ * <p>Two shapes: the flat pair and the deep tree of the MapStruct comparison. Read a build against
+ * the use it pays for once: a build of N µs beside a use of tens of nanoseconds is why a mapper is
+ * a constant, built once and held in a static field.
  *
  * <pre>{@code
- * ./gradlew :benchmarks:jmh -Pjmh.includes=MapperConstructionBenchmark -Pjmh.fork=3   # fork >= 3 for gating reads
+ * ./gradlew :benchmarks:jmh -Pjmh.includes=MapperConstructionBenchmark -Pjmh.profilers=gc
  * }</pre>
  */
 @State(Scope.Benchmark)
@@ -40,18 +32,38 @@ import org.openjdk.jmh.annotations.State;
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 public class MapperConstructionBenchmark {
 
-  @Benchmark
-  public TwoWayMapper<McFlatRec, McFlatBean> constructFlat() {
-    return Telescope.mapper(McFlatRec.class, McFlatBean.class);
+  private McFlatBean flat;
+  private McCompanyBean deep;
+
+  @Setup
+  public void setup() {
+    flat = new McFlatBean(42L, "alice@example.com", "Alice", 30, true);
+    final var teams = List.of(new McTeamBean("Platform", 8), new McTeamBean("Tools", 5));
+    deep = new McCompanyBean("Acme", List.of(new McDeptBean("Engineering", teams)));
+    CodePaths.runtime(
+      map(McFlatBean.class).to(McFlatRec.class).explain(),
+      McChainMappers.Runtime.FLAT.explain(),
+      McChainMappers.Runtime.DEEP.explain()
+    );
   }
 
   @Benchmark
-  public TwoWayMapper<McCompanyRec, McCompanyBean> constructDeep() {
-    return Telescope.mapper(McCompanyRec.class, McCompanyBean.class);
+  public McFlatRec buildFlat() {
+    return map(McFlatBean.class).to(McFlatRec.class).map(flat);
   }
 
   @Benchmark
-  public TwoWayMapper<McCompanyRec, McCompanyBean> constructDeepKeyedBelow() {
-    return Telescope.mapper(McCompanyRec.class, McCompanyBean.class, to(McTeamRec::name, McTeamBean::getName));
+  public McFlatRec useFlat() {
+    return McChainMappers.Runtime.FLAT.map(flat);
+  }
+
+  @Benchmark
+  public McCompanyRec buildDeep() {
+    return map(McCompanyBean.class).to(McCompanyRec.class).map(deep);
+  }
+
+  @Benchmark
+  public McCompanyRec useDeep() {
+    return McChainMappers.Runtime.DEEP.map(deep);
   }
 }

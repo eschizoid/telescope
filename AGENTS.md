@@ -790,8 +790,10 @@ The build wires `testAnnotationProcessor(libs.lombok)` + `testAnnotationProcesso
 
 ## Module: `:benchmarks`
 
-JMH micro-benchmarks. Build wires `jmhAnnotationProcessor(project(":codegen"))` so `@Focus` / `@BeanFocus` / `@Bridge`
-are processed on the JMH source set, which means generated navigators and bridges are exercised as real emitted code.
+JMH micro-benchmarks. Build wires `jmhAnnotationProcessor(project(":codegen"))`, so the navigators and the classes of
+every chain and updater field are generated on the JMH source set and measured as real emitted code. A benchmark of a
+mapper has one row for the generated class and one for the same chain declared in a nested `Runtime` class, for which
+nothing is generated, and its setup refuses to run when either row would run the other path (`CodePaths`).
 
 **Run them from CI, not locally.** The `Benchmarks` workflow (`.github/workflows/benchmarks.yaml`, `workflow_dispatch`)
 takes a JMH filter, warmup and measurement iteration counts, the time per iteration for each, a fork count, an optional
@@ -810,29 +812,32 @@ Allocation (`-Pjmh.profilers=gc`) is deterministic and does not have this proble
 
 ### What each class covers
 
-| Benchmark                                                        | Covers                                                                                                          |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `MapStructComparisonBenchmark`                                   | codegen and runtime against MapStruct at flat / nested / deep tiers                                             |
-| `TelescopeBenchmark`                                             | record and bean field updates, mapper reads, hand-rolled baselines                                              |
-| `ReadFoldBenchmark`                                              | multi-focus read terminals, and the `read` / `find` head-grab against a loop floor                              |
-| `ContainerAllocationBenchmark`                                   | mapper container conversion across cardinality                                                                  |
-| `SameTypedContainerBenchmark`                                    | same-typed List, Set and Map copies by mapper and bridge, against two controls                                  |
-| `CycleGuardBenchmark`                                            | a self-referencing type by bridge and mapper, chain and ring, against a plain copy                              |
-| `ContainerWriteBenchmark`                                        | `.each()` / `.eachValue()` rebuilds across cardinality                                                          |
-| `IntoBenchmark`                                                  | `TwoWayMapper.into` runtime and generated, against `forward` and a setter sequence                              |
-| `LmfBenchmark`                                                   | the dispatch substrate: LMF vs reflection vs hand-rolled                                                        |
-| `EffectfulTraversalBenchmark`                                    | `updateOptional` and `updateValidated` against a pure update                                                    |
-| `MergeBenchmark`, `FromMapBenchmark`, `MultiEditBenchmark`       | the positional-bind and fusion engines                                                                          |
-| `MapperConstructionBenchmark`                                    | what building a mapper costs, separate from using one                                                           |
-| `FieldByNameBenchmark`, `HolderDispatchBenchmark`                | the string-keyed escape hatch, and the codegen-holder probe                                                     |
-| `MatchDispatchBenchmark`                                         | sealed-root dispatch                                                                                            |
-| `ContainerLoopSpikeBenchmark`, `MethodHandleChainSpikeBenchmark` | spikes kept for the record; not gates                                                                           |
-| `NavigatorFluencyBenchmark`                                      | navigating a generated navigator, per call                                                                      |
-| `RawContainerBenchmark`                                          | the default implementation a raw-container helper allocates                                                     |
-| `ObservationBenchmark`                                           | `observe` on a path, against the same path unobserved                                                           |
-| `NullIntoPrimitiveBenchmark`                                     | a chain writing three `Integer`s into `int`s, generated and runtime, against a hand-written record              |
-| `ChainPolicyBenchmark`                                           | a chain with no reference, with telescope-jpa's policy registered and without, against a hand-written control   |
-| `ChainDispatchBenchmark`                                         | a call through a `map(...).to(...)` chain on the flat pair alone, against the field form, MapStruct and holders |
+| Benchmark                                                        | Covers                                                                                                   |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `MapStructComparisonBenchmark`                                   | a bean into a record by hand, MapStruct, generated chain and runtime chain: flat, nested, deep, Set, Map |
+| `BuiltInConversionBenchmark`, `FormatBenchmark`                  | text converted by name, and formatted through steps, against MapStruct and code by hand                  |
+| `NestedPathBenchmark`, `FillBenchmark`                           | `from` through steps with a null on the way, and `to` / `orElse`, against code by hand                   |
+| `NamedMapperBenchmark`, `ServiceBenchmark`                       | a list through a mapper `each` names, and a bean `using` calls, against code by hand                     |
+| `NullIntoPrimitiveBenchmark`                                     | a chain writing three `Integer`s into `int`s, generated and runtime, against a hand-written record       |
+| `CycleGuardBenchmark`                                            | a self-referencing type by generated and runtime chain, chain and ring, against a plain copy             |
+| `ContainerAllocationBenchmark`                                   | a container whose elements change type, generated and runtime, across cardinality                        |
+| `SameTypedContainerBenchmark`                                    | same-typed List, Set and Map copies by generated and runtime chain, against two controls                 |
+| `RawContainerBenchmark`                                          | raw container subtypes by generated and runtime chain, across cardinality                                |
+| `UpdateBenchmark`                                                | `apply(...).update` into a held bean of five and twenty properties, against setter calls                 |
+| `UpdateCollectionBenchmark`                                      | `update` of lines matched by key and of a list of values, across size, against hand loops                |
+| `ChainPolicyBenchmark`, `LoadCheckBenchmark`                     | telescope-jpa's container policy: a chain with and without it, and its load check                        |
+| `MapperConstructionBenchmark`                                    | building a chain on the runtime path, against using one built once                                       |
+| `FromMapBenchmark`, `JsonBindBenchmark`                          | `fromMap` and `@FromMap`, and the JSON binder, against hand-written binds                                |
+| `TelescopeBenchmark`                                             | record and bean field updates through a path, against hand-rolled copies                                 |
+| `ReadFoldBenchmark`                                              | multi-focus read terminals, and the `read` / `find` head-grab against a loop floor                       |
+| `ContainerWriteBenchmark`                                        | `.each()` / `.eachValue()` rebuilds across cardinality                                                   |
+| `MultiEditBenchmark`                                             | the fusion engine behind `Telescope.all(over(...))`                                                      |
+| `LmfBenchmark`                                                   | the dispatch substrate: LMF vs reflection vs hand-rolled                                                 |
+| `EffectfulTraversalBenchmark`                                    | `updateOptional` and `updateValidated` against a pure update                                             |
+| `FieldByNameBenchmark`, `HolderDispatchBenchmark`                | the string-keyed escape hatch, and the codegen-holder probe                                              |
+| `NavigatorFluencyBenchmark`                                      | navigating a generated navigator, per call                                                               |
+| `ObservationBenchmark`                                           | `observe` on a path, against the same path unobserved                                                    |
+| `ContainerLoopSpikeBenchmark`, `MethodHandleChainSpikeBenchmark` | spikes kept for the record; not gates                                                                    |
 
 The table lists what exists on `main`. A benchmark added by an open PR is not here until it lands.
 

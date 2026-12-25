@@ -142,15 +142,13 @@ Both write into an object you already hold. MapStruct marks a parameter `@Mappin
 
 ## Speed
 
-The code telescope generates took 0.94 to 1.07 times MapStruct's time on every shape measured: flat, nested, three
-levels deep, and a `Set` and a `Map` of 100 entries. It allocated the same bytes per call on every shape but the `Set`,
-where single runs of either side differed by 32 bytes. The figures, the method and every run are in
+The code telescope generates for a `map(...).to(...)` mapper took 0.97 to 1.06 times MapStruct's time on every shape
+measured: flat, nested, three levels deep, and a `Set` and a `Map` of 100 entries. It allocated the same bytes per call
+on every shape but the `Set`, where it allocated 32 bytes more. The figures and the method are in
 [the benchmark results](perf-mapstruct-comparison.md), measured on GitHub Actions against MapStruct 1.6.3 on JDK 25.
-They measure mappers declared in the older form; a `map(...).to(...)` mapper generates the same statements, which the
-README's test checks.
 
-Without the processor a mapper is slower. In the same runs, the older form working without generated code took 1.79
-times MapStruct's time on a flat object, 1.34 on a nested one and 1.20 three levels deep.
+Without the processor a mapper is slower. In the same run, a chain with no generated code took 3.47 times MapStruct's
+time on a flat object, 2.78 on a nested one, 1.46 three levels deep, 1.23 on the `Set` and 1.04 on the `Map`.
 
 ## Which to pick
 

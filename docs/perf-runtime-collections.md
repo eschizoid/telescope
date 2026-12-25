@@ -1,15 +1,64 @@
-# Runtime collection mapping measurements
+# Collection mapping measurements
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](mapping.md) explains.
+`ContainerAllocationBenchmark` maps a record holding one container of `CaValue(int)` into one holding the same kind of
+container of `CaValueDto(int)`, so every element changes type, at 0, 16, 256 and 4,096 elements. Each kind has three
+rows: the class telescope-codegen writes for a `map(...).to(...)` chain, the same chain on the runtime path with no
+generated code, and a loop written by hand into a container sized for its elements, which is the control. Each mapper is
+built once in the setup, so the rows measure using it.
 
-This benchmark isolates a reused `Telescope.mapper(...)` runtime mapper. Mapper construction is excluded: each JMH state
-creates one mapper in `@Setup`, then measures `forward` and `backward`. The fixture maps a container of `Value(int)` to
-`ValueDto(int)` with runtime structural mapping.
+The figures come from [Actions run 51850317408](https://github.com/eschizoid/telescope/actions/runs/51850317408), which
+measured every benchmark class with 1 fork of 2 warmup and 3 measured iterations of 2 s each and `-Pjmh.profilers=gc`.
+[Telescope vs MapStruct](perf-mapstruct-comparison.md#the-run) describes the run. Ratios are read within it. These
+figures stand until a run after the work on the runtime path and the generated copy-on-write list.
 
-The benchmark runs collection cardinalities 0, 1, 16, 256, and 4096 for `List`, `CopyOnWriteArrayList`, `Set`, and
-`Map`. It reports average time and allocation per operation. The functional regressions are in
-`RuntimeMappingRegressionTest`; they exercise the default fused path, the Java-loop path, and the legacy array leaf.
+## Results
+
+Time in nanoseconds and allocation in bytes per call, at 16, 256 and 4,096 elements:
+
+| Container              |  Size | generated (ns) | runtime (ns) | by hand (ns) | generated (B) | runtime (B) | by hand (B) |
+| ---------------------- | ----: | -------------: | -----------: | -----------: | ------------: | ----------: | ----------: |
+| `List`                 |    16 |             81 |           98 |           81 |           376 |         376 |         376 |
+| `List`                 |   256 |          1,190 |        1,119 |        1,184 |         5,176 |       5,208 |       5,176 |
+| `List`                 | 4,096 |         19,545 |       18,851 |       19,469 |        81,976 |      82,008 |      81,976 |
+| `CopyOnWriteArrayList` |    16 |            272 |           92 |           79 |         1,144 |         496 |         496 |
+| `CopyOnWriteArrayList` |   256 |         11,882 |        1,081 |          943 |       140,344 |       6,280 |       6,256 |
+| `CopyOnWriteArrayList` | 4,096 |      2,527,199 |       17,554 |       15,567 |    33,701,953 |      98,440 |      98,416 |
+| `Map`                  |    16 |            314 |          342 |          254 |         1,120 |       1,120 |       1,120 |
+| `Map`                  |   256 |          4,508 |        5,114 |        4,473 |        16,480 |      16,512 |      16,480 |
+| `Map`                  | 4,096 |         51,624 |       59,570 |       50,634 |       262,240 |     262,272 |     262,240 |
+| `Set`                  |    16 |            313 |          386 |          315 |         1,136 |       1,136 |       1,136 |
+| `Set`                  |   256 |          4,716 |        6,062 |        4,722 |        16,496 |      16,528 |      16,528 |
+| `Set`                  | 4,096 |         54,742 |       87,159 |       55,833 |       262,288 |     262,288 |     262,288 |
+| `SortedSet`            |    16 |            289 |          415 |          298 |           976 |         976 |         976 |
+| `SortedSet`            |   256 |         10,264 |       11,325 |       10,182 |        14,448 |      14,448 |      14,448 |
+| `SortedSet`            | 4,096 |        368,200 |      385,973 |      366,624 |       229,489 |     229,489 |     229,489 |
+
+What the run shows:
+
+- **The generated copy-on-write list is quadratic.** It copies the list's backing array on every element it adds, so at
+  4,096 elements it takes 162 times the hand-written loop's time and allocates 33.7 MB where the loop allocates 98 KB.
+  The runtime path fills a list sized for the elements and copies it once, within 13 percent of the loop and 24 bytes
+  above it. This is a defect of the generated code, not of the benchmark.
+- On `List`, `Map`, `Set` and `SortedSet` the generated chain runs within the hand-written loop's error band and
+  allocates what it allocates; at 256 elements of `Set` the loop allocates 32 bytes more than the generated chain.
+- The runtime path runs within the loop's band on `List`, and costs 13 to 23 percent more on `Map` and up to 56 percent
+  more on `Set` at 4,096 elements. It allocates 32 bytes more than the loop on `List` and `Map`.
+- Every `SortedSet` row at 4,096 elements has an error band twice its value, so those three rows say nothing about one
+  another; allocation, the same on all three, is the figure to read there.
+- An empty container costs the runtime path 22 to 31 ns against 4 to 10 for the generated chain and the loop.
+
+## Same-typed and raw containers
+
+`SameTypedContainerBenchmark` maps a component whose container type is the same on both sides, at 16 and 4,096 elements.
+Where the source holds an unmodifiable `List.copyOf`, `Set.copyOf` or `Map.copyOf`, both paths hand the same container
+across: the generated chain in 5.6 to 6.6 ns and the runtime path in 14.5 to 16 ns at either size, allocating only the
+record, 16 bytes, where a copy by hand costs a full copy. Where the source holds a mutable container, both paths copy
+it, in the time a copy constructor takes; the generated chain allocates 32 bytes more than the copy constructor on `Map`
+and `Set` of 16.
+
+`RawContainerBenchmark` maps raw container subtypes, `class RawListA extends ArrayList<RawUrlA>`, which no mapper can
+size from the source. The two paths take the same time at 16 and 4,096 elements; at 1 element the runtime path takes 1.8
+times the generated chain's time, and at 256, 1.26 times. The runtime path allocates 32 bytes more at every size.
 
 ## Reproducing
 
@@ -28,32 +77,3 @@ python3 benchmarks/compare-runtime-benchmarks.py before.json after.json --check
 
 The comparator rejects differing JMH settings, material timing regressions with non-overlapping 99.9% confidence
 intervals, allocation regressions, and less than 5% allocation improvement for container cases of size 16 or more.
-
-## Measured result
-
-Baseline and updated artifacts were measured on an Apple M5 Pro, macOS 27.0, OpenJDK 25.0.3, JMH 1.36,
-`-Xms256m -Xmx256m`; every row used three forks, three warmups, five measurements, and 500 ms iterations. The table
-shows forward mapping; backward has the same allocation shape.
-
-| Container              |  Size | Before ns/op | After ns/op | Before B/op | After B/op |
-| ---------------------- | ----: | -----------: | ----------: | ----------: | ---------: |
-| `List`                 |    16 |        65.46 |       55.12 |         536 |        376 |
-| `List`                 |   256 |       893.88 |      789.03 |       8,688 |      5,208 |
-| `List`                 | 4,096 |    14,745.29 |   12,728.47 |     115,824 |     82,008 |
-| `CopyOnWriteArrayList` |    16 |       150.41 |       61.39 |       1,144 |        496 |
-| `CopyOnWriteArrayList` |   256 |     4,443.70 |      792.34 |     140,368 |      6,280 |
-| `CopyOnWriteArrayList` | 4,096 | 1,170,473.53 |   12,655.12 |  33,701,969 |     98,440 |
-| `Map`                  | 4,096 |    40,030.68 |   31,404.33 |     262,336 |    229,488 |
-| `Set`                  | 4,096 |    37,893.88 |   30,352.16 |     295,136 |    262,288 |
-
-Empty and singleton copy-on-write lists retain the previous allocation shape (56 B/op and 96 B/op); singleton inputs pay
-roughly 10 ns of finish-check overhead on some hardware — trivial in absolute terms, but not indistinguishable. The
-large copy-on-write result comes from mapping into a temporary pre-sized collection and performing one bulk copy into
-the final copy-on-write container, rather than copying its backing array after every `add`.
-
-A CI reproduction on GitHub Actions `ubuntu-latest` (same protocol, `gc` profiler) confirmed the shape: copy-on-write at
-4,096 elements improved 115× with the same 99.7% allocation cut, lists 1.3–1.75× with 29–40% less allocation, maps and
-sets 1.3–1.75× with 7–12% less.
-
-Treat the exact nanoseconds as machine-specific. The allocation reduction and the quadratic copy-on-write behavior are
-the durable result; rerun the command above on the target JVM and hardware before publishing a performance claim.

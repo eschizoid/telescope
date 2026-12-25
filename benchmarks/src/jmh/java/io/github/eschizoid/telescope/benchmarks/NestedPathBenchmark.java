@@ -10,13 +10,14 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
 /**
- * Mappers reading two objects down a path and writing through it, against the same chain written by
- * hand. The {@code hand*} rows never change, so a run is normalised against them. The {@code
- * mapper*} rows call the mapper {@link NpOrder}'s {@code @Bridge} field holds, which reads through
- * a source path forward and writes back through it backward; the {@code target*} rows call the one
- * {@link NpOrderDto}'s field holds, which writes through a target path forward and reads back
- * through it backward. Each is the generated bridge where the processor compiles the path, and the
- * runtime mapper where it does not.
+ * A chain reading two values two objects down through steps, from an order whose objects are all
+ * there and from one with no customer, where the first step gives null and the steps after it are
+ * skipped.
+ *
+ * <p>The {@code generated*} rows run the class telescope-codegen writes for {@link NpMappers#DTO},
+ * and the {@code runtime*} rows the same chain on the runtime path. The {@code hand*} rows read the
+ * same values with a null check per object, written out; no change to telescope moves them, so a
+ * run is read against them.
  *
  * <pre>{@code
  * ./gradlew :benchmarks:jmh -Pjmh.includes=NestedPathBenchmark -Pjmh.profilers=gc
@@ -29,43 +30,39 @@ public class NestedPathBenchmark {
 
   private NpOrder full;
   private NpOrder missing;
-  private NpOrderDto flat;
 
   @Setup
   public void setup() {
     full = new NpOrder(new NpCustomer(new NpAddress("Paris", 75001), "ada"), 3);
     missing = new NpOrder(null, 3);
-    flat = new NpOrderDto("Rome", 118, 2);
+    CodePaths.generated(NpMappers.DTO.explain());
+    CodePaths.runtime(NpMappers.Runtime.DTO.explain());
+    for (final var order : new NpOrder[] { full, missing }) {
+      final var expected = read(order);
+      if (
+        !expected.equals(NpMappers.DTO.map(order)) || !expected.equals(NpMappers.Runtime.DTO.map(order))
+      ) throw new IllegalStateException("a chain reads " + order + " otherwise than by hand");
+    }
   }
 
   @Benchmark
-  public NpOrderDto mapperRead() {
-    return NpOrder.DTO.forward(full);
+  public NpOrderDto generatedRead() {
+    return NpMappers.DTO.map(full);
   }
 
   @Benchmark
-  public NpOrderDto mapperReadNull() {
-    return NpOrder.DTO.forward(missing);
+  public NpOrderDto generatedReadNull() {
+    return NpMappers.DTO.map(missing);
   }
 
   @Benchmark
-  public NpOrder mapperWrite() {
-    return NpOrder.DTO.backward(flat);
+  public NpOrderDto runtimeRead() {
+    return NpMappers.Runtime.DTO.map(full);
   }
 
   @Benchmark
-  public NpOrder targetWrite() {
-    return NpOrderDto.ORDER.forward(flat);
-  }
-
-  @Benchmark
-  public NpOrderDto targetRead() {
-    return NpOrderDto.ORDER.backward(full);
-  }
-
-  @Benchmark
-  public NpOrderDto targetReadNull() {
-    return NpOrderDto.ORDER.backward(missing);
+  public NpOrderDto runtimeReadNull() {
+    return NpMappers.Runtime.DTO.map(missing);
   }
 
   @Benchmark
@@ -76,12 +73,6 @@ public class NestedPathBenchmark {
   @Benchmark
   public NpOrderDto handReadNull() {
     return read(missing);
-  }
-
-  @Benchmark
-  public NpOrder handWrite() {
-    final var dto = flat;
-    return new NpOrder(new NpCustomer(new NpAddress(dto.city(), dto.zip()), null), dto.qty());
   }
 
   private static NpOrderDto read(final NpOrder order) {

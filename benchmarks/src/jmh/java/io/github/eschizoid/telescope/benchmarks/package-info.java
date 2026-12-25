@@ -1,18 +1,13 @@
 /**
- * JMH micro-benchmarks for the telescope DSL. Lives in its own sub-package so it can declare a
- * dedicated {@code module-info.java} without colliding with the {@code
- * io.github.eschizoid.telescope} package already exported by the core module (JPMS forbids split
- * packages).
+ * JMH micro-benchmarks for telescope. Lives in its own sub-package so it can declare a dedicated
+ * {@code module-info.java} without colliding with the {@code io.github.eschizoid.telescope} package
+ * already exported by the core module (JPMS forbids split packages).
  *
- * <ul>
- *   <li>{@link io.github.eschizoid.telescope.benchmarks.TelescopeBenchmark} — measures the three
- *       update paths against each other: reflective {@code .field(...)}, reflection-free {@code
- *       field(getter, setter)} constants, and the generated {@code <X>Path<R>} navigator / {@code
- *       <X>Bridge.BRIDGE} constants emitted by the {@code :codegen} processor.
- *   <li>{@link io.github.eschizoid.telescope.benchmarks.BenchUserA} / {@link
- *       io.github.eschizoid.telescope.benchmarks.BenchUserB} — top-level POJO fixtures used by the
- *       generated-{@code @Bridge} benchmark (must be top-level because {@code @Bridge} generates a
- *       sibling class).
- * </ul>
+ * <p>A benchmark of a mapper or an updater has one row for the class telescope-codegen writes for a
+ * field holding it, and one for the same chain on the runtime path, declared in a nested class
+ * named {@code Runtime}, for which no code is written. {@link
+ * io.github.eschizoid.telescope.benchmarks.CodePaths} stops a setup whose row would run the other
+ * path. A chain whose source or target is a nested class gets no generated code either, so the
+ * classes a generated row maps are top-level.
  */
 package io.github.eschizoid.telescope.benchmarks;

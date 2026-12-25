@@ -1,14 +1,12 @@
 package io.github.eschizoid.telescope.example.mapstruct;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
+import static io.github.eschizoid.telescope.Telescope.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.example.mapstruct.domain.Customer;
 import io.github.eschizoid.telescope.example.mapstruct.domain.LineItem;
 import io.github.eschizoid.telescope.example.mapstruct.domain.Order;
@@ -18,7 +16,6 @@ import io.github.eschizoid.telescope.example.mapstruct.mapstruct.OrderMapStructM
 import io.github.eschizoid.telescope.example.mapstruct.mapstruct.SilentDropMapper;
 import io.github.eschizoid.telescope.example.mapstruct.mapstruct.StrictPolicyMapper;
 import io.github.eschizoid.telescope.example.mapstruct.telescope.TelescopeMappings;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.math.BigDecimal;
@@ -36,10 +33,10 @@ import org.junit.jupiter.api.TestMethodOrder;
  * {@code @Mapping} string fails to compile) is a documented manual step in the README — a compile
  * failure can't also be a passing test.
  *
- * <p>Methods run in narrated order (Act 1 → bidirectional → footgun → Act 2 → Act 3) via
- * {@code @Order} (fully qualified at each site — the simple name collides with the domain {@code
- * Order} record), so the logged walkthrough reads as the README's story top-to-bottom rather than
- * JUnit's default hash order.
+ * <p>Methods run in narrated order (Act 1 → footgun → Act 2 → Act 3) via {@code @Order} (fully
+ * qualified at each site — the simple name collides with the domain {@code Order} record), so the
+ * logged walkthrough reads as the README's story top-to-bottom rather than JUnit's default hash
+ * order.
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class MapStructVsTelescopeTest {
@@ -61,7 +58,7 @@ class MapStructVsTelescopeTest {
     final var order = sampleOrder();
 
     final var viaMapStruct = OrderMapStructMapper.INSTANCE.toDto(order);
-    final var viaTelescope = TelescopeMappings.ORDER_MAPPER.forward(order);
+    final var viaTelescope = TelescopeMappings.ORDER_MAPPER.map(order);
 
     assertEquals(viaMapStruct, viaTelescope, "both frameworks map the same Order to the same OrderDto");
     assertEquals(
@@ -74,16 +71,6 @@ class MapStructVsTelescopeTest {
       "Act 1 — both frameworks produce the identical OrderDto (no strawman):",
       "MapStruct: " + viaMapStruct + "\ntelescope: " + viaTelescope
     );
-  }
-
-  @Test
-  @org.junit.jupiter.api.Order(2)
-  @DisplayName("telescope mapping is bidirectional for free — backward(forward(order)) == order")
-  void telescopeMapperRoundTrips() {
-    final var order = sampleOrder();
-    final var roundTripped = TelescopeMappings.ORDER_MAPPER.backward(TelescopeMappings.ORDER_MAPPER.forward(order));
-    assertEquals(order, roundTripped, "one mapper(...) value gives both directions; MapStruct needs a second method");
-    log("Bidirectional for free — backward(forward(order)) == order:", roundTripped);
   }
 
   @Test
@@ -109,7 +96,8 @@ class MapStructVsTelescopeTest {
   void mapStructStrictPolicyMakesTheDropExplicit() {
     // The same mapper shape under ReportingPolicy.ERROR does not compile until the unmapped
     // target gets an explicit decision (here: ignore = true). Serious MapStruct setups run this
-    // config; the difference vs telescope's strict mapper(...) is the default, not the ceiling.
+    // config; the difference vs telescope's strict map(...).to(...) is the default, not the
+    // ceiling.
     final var dto = StrictPolicyMapper.INSTANCE.toContactDto(new Customer("Ada", "ada@example.com"));
 
     assertEquals("ada@example.com", dto.getContactEmail(), "the mapped field is fine");
@@ -144,49 +132,40 @@ class MapStructVsTelescopeTest {
 
   @Test
   @org.junit.jupiter.api.Order(6)
-  @DisplayName("Act 3: a field's mapper names the class it runs, and its rows explain and trace themselves")
+  @DisplayName("Act 3: a mapper names the class it runs, and explains and traces itself")
   void introspectionExposesWhatTheMapperDoes() {
     final var order = sampleOrder();
 
-    // The field's mapper says which code runs it: the class generated from its rows.
+    // The field's mapper says which code runs it: the class generated for the field.
     final var declared = TelescopeMappings.CUSTOMER_MAPPER.explain();
-    assertEquals(
-      OpticNode.Runs.GENERATED,
-      declared.declared().map(OpticNode.Declared::runs).orElse(null),
-      () -> "the @Bridge field does not run its generated bridge:\n" + declared
-    );
-    assertTrue(declared.toString().contains("CustomerToCustomerDtoBridge"), declared::toString);
-    log("Act 3 — CUSTOMER_MAPPER.explain() (which code runs the field):", declared);
+    assertTrue(declared.generated(), () -> "the field does not run its generated class:\n" + declared);
+    assertTrue(declared.toString().contains("TelescopeMappings_CUSTOMER_MAPPER"), declared::toString);
+    log("Act 3 — CUSTOMER_MAPPER.explain() (which code runs the field, and the word for each property):", declared);
 
-    // The same rows built at run time list every pair they decide. The rename is a row of data
-    // here, not a string inside generated OrderMapStructMapperImpl.java.
-    final var report = Reports.of(
-      Telescope.mapperForward(
-        Customer.class,
-        CustomerDto.class,
-        to(Customer::email, CustomerDto::getContactEmail)
-      ).explain()
-    );
-    assertFalse(report.isEmpty(), "the mapper describes its own structure");
+    // The same words with no generated code, as a chain no static field holds, say the same of
+    // each property, as data rather than as a string inside generated
+    // OrderMapStructMapperImpl.java.
+    final var customer = map(Customer.class)
+      .to(CustomerDto.class)
+      .set(CustomerDto::getContactEmail)
+      .from(Customer::email);
+    final var report = customer.explain();
+    assertFalse(report.generated(), () -> "a chain no field holds runs no generated code:\n" + report);
     assertTrue(
-      report
-        .mapped()
-        .stream()
-        .anyMatch(m -> m.from().equals("email") && m.to().equals("contactEmail")),
-      () -> "the email -> contactEmail rename is enumerable data, not opaque generated code:\n" + report
+      report.toString().contains("Customer::email"),
+      () -> "the email -> contactEmail rename is a line of the explanation:\n" + report
     );
-    log("Act 3 — the same rows at run time, explain() (structure as data; MapStruct has no equivalent):", report);
+    log("Act 3 — the same words at run time, explain() (structure as data; MapStruct has no equivalent):", report);
 
-    // Per-conversion values: the rows with the actual Order data filled in, whole graph deep.
-    final var trace = Telescope.mapperForward(
-      Order.class,
-      OrderDto.class,
-      to(Customer::email, CustomerDto::getContactEmail)
-    )
+    // Per-conversion values: the words with the actual Order data filled in, whole graph deep.
+    final var trace = map(Order.class)
+      .to(OrderDto.class)
+      .set(OrderDto::getCustomer)
+      .from(Order::customer, customer)
       .trace(order)
       .toString();
     assertTrue(trace.contains("o-1"), () -> "the trace shows the real values flowing through:\n" + trace);
-    log("Act 3 — the same rows at run time, trace(order) (per-conversion values, nested graph and all):", trace);
+    log("Act 3 — the same words at run time, trace(order) (per-conversion values, nested graph and all):", trace);
   }
 
   // Narrate what each act proves when the suite runs, through java.lang.System.Logger — the same
