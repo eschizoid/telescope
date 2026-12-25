@@ -486,7 +486,7 @@ public final class Changes {
         return;
       }
       writes.add(() -> {
-        matched.changed(owner, property, base);
+        matched.changed(owner, property, base, false);
         return () -> {};
       });
       return;
@@ -540,7 +540,7 @@ public final class Changes {
         unpoint(pointBack, pointsAt, element, owner);
       if (through || all || adder == null) if (pointBack != null) for (final var element : made)
         pointBack.accept(element, owner);
-      matched.changed(owner, property, through ? next : current);
+      matched.changed(owner, property, through ? next : current, order != null);
       return () -> {
         if (through) setter.accept(owner, current);
         else if (current != null) {

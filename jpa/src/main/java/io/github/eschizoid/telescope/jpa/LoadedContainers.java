@@ -137,6 +137,11 @@ public final class LoadedContainers implements ContainerCopy.Policy {
   }
 
   @Override
+  public boolean orderStored(final Class<?> owner, final String property) {
+    return OrderColumns.of(owner, property);
+  }
+
+  @Override
   public boolean reorderable(final Class<?> owner, final String property) {
     return !JoinTableOrder.of(owner, property);
   }
