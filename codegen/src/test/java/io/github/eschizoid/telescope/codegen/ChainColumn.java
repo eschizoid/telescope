@@ -5,7 +5,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -271,7 +270,7 @@ final class ChainColumn {
     } else if (cell.owesRefusal()) {
       // A refusal of the older form is worded in its rows and the chain's in its words, so the
       // older words are not owed; that the chain refuses for the cell's own reason is.
-      refusal = notItsOwn(cell, generated, runtime, owed, generatedPrefix, said, javacRefused(processed));
+      refusal = notItsOwn(cell, generated, runtime, generatedPrefix, javacRefused(processed));
       verdict = refusal == null ? Verdict.HELD : Verdict.DIFFERS;
     } else if (generated.equals(owed) && runtime.equals(owed)) {
       verdict = Verdict.HELD;
@@ -329,19 +328,17 @@ final class ChainColumn {
 
   /**
    * Why two refusals of a cell that owes one are not its own refusal, or null where they are: each
-   * path refuses in telescope's words, led by the field of a chain or by the engine's {@code Deep
-   * map:}, or as a refused value, never in javac's words or as an exception of the JDK; the refusal
-   * names a property or a class the cell's own refusal names, or the cell's pair where that names
-   * neither; and both paths give one reason, unless {@link ChainColumnRegisters#WORDS_DIFFER} says
-   * why the two rightly differ for this cell.
+   * path refuses in telescope's words, led by the chain it refuses or by the engine's {@code Deep
+   * map}, or as a refused value, never in javac's words or as an exception of the JDK; both paths
+   * give one reason, unless {@link ChainColumnRegisters#WORDS_DIFFER} says why the two rightly
+   * differ for this cell; and that reason is the text {@link ChainColumnRefusals} pins for the
+   * cell, the generated path's where the two differ.
    */
   private static String notItsOwn(
     final Cell cell,
     final String generated,
     final String runtime,
-    final String owed,
     final String prefix,
-    final ChainForm.Said said,
     final boolean javac
   ) {
     if (!generated.startsWith(REFUSED) || !runtime.startsWith(REFUSED)) return "a path converts";
@@ -349,15 +346,11 @@ final class ChainColumn {
     for (final var answer : List.of(generated, runtime)) {
       if (!own(answer)) return "not telescope's words: " + answer;
     }
-    final var subjects = subjects(cell, owed, prefix, said);
-    for (final var answer : List.of(generated, runtime)) {
-      if (!names(reason(answer), subjects)) return "names none of " + subjects + ": " + answer;
-    }
     final var differ = ChainColumnRegisters.WORDS_DIFFER.containsKey(cell.key());
     final var same = reason(generated).equals(reason(runtime));
     if (!same && !differ) return "the paths give different reasons";
     if (same && differ) return "registered as giving different reasons, yet both give one";
-    return null;
+    return ChainColumnRefusals.differs(cell.key(), unprefixed(reason(generated), prefix));
   }
 
   /**
@@ -399,68 +392,6 @@ final class ChainColumn {
    */
   static String unled(final String text) {
     return LEADS.matcher(text).replaceAll("");
-  }
-
-  /**
-   * What the cell's own refusal is about: the properties it names, in quotes or after {@code
-   * component}, {@code property} or {@code field}, and the classes of the cell it names; where it
-   * names none of these, the cell's classes and their properties.
-   */
-  private static Set<String> subjects(
-    final Cell cell,
-    final String owed,
-    final String prefix,
-    final ChainForm.Said said
-  ) {
-    // A cell may owe a refusal without words of its own, as the container grid owes one.
-    final var body = owed.startsWith(REFUSED) ? owed.substring(REFUSED.length()) : "";
-    final var out = new LinkedHashSet<String>();
-    final var quoted = Pattern.compile("'([^']+)'").matcher(body);
-    while (quoted.find()) {
-      final var word = Pattern.compile("[A-Za-z_$][\\w$]*").matcher(quoted.group(1));
-      while (word.find()) out.add(word.group());
-    }
-    final var led = Pattern.compile("\\b(?:component|property|field|Property) '?([\\w$]+)").matcher(body);
-    while (led.find()) out.add(led.group(1));
-    final var holder = said.holder().substring(said.holder().lastIndexOf('.') + 1);
-    final var classes = Pattern.compile(Pattern.quote(prefix) + "[\\w$]*").matcher(body);
-    while (classes.find()) if (!classes.group().equals(holder)) out.add(classes.group());
-    if (out.isEmpty()) {
-      out.add(cell.rootSource().apply(prefix));
-      out.add(cell.rootTarget().apply(prefix));
-      for (final var source : said.sources()) {
-        final var text = ChainForm.text(source);
-        final var named = Pattern.compile(
-          "\\b(?:class|record|interface|enum) (" + Pattern.quote(prefix) + "[\\w$]*)"
-        ).matcher(text);
-        while (named.find()) if (!named.group(1).equals(holder)) out.add(named.group(1));
-        final var components = Pattern.compile("\\brecord [\\w$]+(?:<[^>]*>)?\\(([^)]*)\\)").matcher(text);
-        while (components.find()) {
-          for (final var component : components.group(1).split(",")) {
-            final var words = component.strip().split("\\s+");
-            if (words.length > 1) out.add(words[words.length - 1]);
-          }
-        }
-        final var getters = Pattern.compile("\\b(?:get|is)([A-Z][\\w$]*)\\(\\)").matcher(text);
-        while (getters.find()) {
-          out.add(Character.toLowerCase(getters.group(1).charAt(0)) + getters.group(1).substring(1));
-        }
-      }
-    }
-    return out;
-  }
-
-  /**
-   * Whether {@code reason} names one of {@code subjects} as a word. A name of one letter is a word
-   * of English too, so it counts only where no word follows it but a verb or a preposition.
-   */
-  private static boolean names(final String reason, final Set<String> subjects) {
-    for (final var subject : subjects) {
-      final var tail =
-        subject.length() == 1 ? "(?![\\w$])(?!\\s+(?!is\\b|in\\b|of\\b|from\\b|into\\b)[A-Za-z])" : "(?![\\w$])";
-      if (Pattern.compile("(?<![\\w$])" + Pattern.quote(subject) + tail).matcher(reason).find()) return true;
-    }
-    return false;
   }
 
   /**
