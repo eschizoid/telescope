@@ -9,20 +9,20 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  * each path is held whichever declaration reaches it. A chain built here, in a method, runs on the
  * runtime path.
  */
-enum Declared {
+public enum Declared {
   FACTORY {
     @Override
-    <A, B> Mapper<A, B> of(final Class<A> source, final Class<B> target) {
+    public <A, B> Mapper<A, B> of(final Class<A> source, final Class<B> target) {
       return Telescope.mapperForward(source, target);
     }
   },
   CHAIN {
     @Override
-    <A, B> Mapper<A, B> of(final Class<A> source, final Class<B> target) {
+    public <A, B> Mapper<A, B> of(final Class<A> source, final Class<B> target) {
       return Telescope.map(source).to(target);
     }
   };
 
   /** A mapper of {@code source} into {@code target}, declared this way. */
-  abstract <A, B> Mapper<A, B> of(Class<A> source, Class<B> target);
+  public abstract <A, B> Mapper<A, B> of(Class<A> source, Class<B> target);
 }

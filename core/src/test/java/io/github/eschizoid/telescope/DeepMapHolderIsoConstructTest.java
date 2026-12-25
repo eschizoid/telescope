@@ -119,9 +119,7 @@ class DeepMapHolderIsoConstructTest {
 
   @ParameterizedTest
   @EnumSource(Declared.class)
-  @DisplayName(
-    "mixed: one side annotated, the other plain — holder construct used on annotated side, fallback on plain"
-  )
+  @DisplayName("mixed: the array leaf builds one side through its holder, the other reflectively")
   void mixedAnnotatedAndPlainRoundTrip(final Declared declared) {
     final var mapper = declared.of(HolderIsoPlainSrc.class, HolderIsoDst.class);
     final var src = new HolderIsoPlainSrc("gina", 33);
