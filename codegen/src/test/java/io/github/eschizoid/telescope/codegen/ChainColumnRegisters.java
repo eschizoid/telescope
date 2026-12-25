@@ -1709,10 +1709,12 @@ final class ChainColumnRegisters {
         " map($Mid.class).to($MidDto.class): set($MidDto::getBack).from($Mid::getBack, ...) is handed null for" +
         " its mapper, which a mapper field holds until its class has set it: one declared after" +
         " map($Mid.class).to($MidDto.class), map($Mid.class).to($MidDto.class) itself, or one of a class whose" +
-        " initialisation started map($Mid.class).to($MidDto's",
-      "GAP: a chain the cycle hands its mapper before the class holding that mapper has set it is resolved on" +
-        " the JVM by reading the field once it is set, and the runtime path cannot read a field inside a native" +
-        " image; the refusal also writes the chain's words where its sentence wants the class holding it"
+        " initialisation started the initialisation of the class declaring it",
+      "GAP: the two classes holding the mappers of the cycle name each other's fields, so the word reads its" +
+        " mapper as null where the other class's initialisation has not finished, which depends on the class a" +
+        " run touches first and not on the substrate: run alone, the cell is refused on the JVM as well. The" +
+        " runtime path is handed only the null, so it cannot read the field later as the generated mapper does," +
+        " and refuses in the words of the order to declare instead"
     )
   );
 
