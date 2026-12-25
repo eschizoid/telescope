@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.internal;
 
 import io.github.eschizoid.telescope.internal.optics.Iso;
+import io.github.eschizoid.telescope.internal.pairing.SetterFit;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -51,6 +52,12 @@ import java.util.function.Function;
  * optic lattice. This sharpens the leaf; it does not bypass the lattice.
  */
 public final class MhIso {
+
+  /**
+   * The conversion of a property a bean built through its setters leaves unwritten while it is
+   * built: its fold calls no setter for it, and the array leaf hands {@link Beans#UNWRITTEN}.
+   */
+  public static final Iso<Object, Object> UNWRITTEN = Iso.of(__ -> Beans.UNWRITTEN, __ -> Beans.UNWRITTEN);
 
   /**
    * Constructor-parameter ceiling for {@code filterArguments}/{@code permuteArguments} composition
@@ -193,6 +200,9 @@ public final class MhIso {
   // (BiFunction, RuntimeException, Object, Object) -> Object : throws a failure a map loop names by
   // the entry's key.
   private static final MethodHandle THROW_AT_KEY;
+  // (Object, Class, Class, String) -> Object : ResultCheck.checked, naming the property a value
+  // its setter does not take was meant for.
+  private static final MethodHandle CHECKED;
 
   static {
     try {
@@ -200,6 +210,11 @@ public final class MhIso {
       ISO_TO = lk.findVirtual(Iso.class, "to", MethodType.methodType(Object.class, Object.class));
       ISO_FROM = lk.findVirtual(Iso.class, "from", MethodType.methodType(Object.class, Object.class));
       NON_NULL = lk.findStatic(Objects.class, "nonNull", MethodType.methodType(boolean.class, Object.class));
+      CHECKED = lk.findStatic(
+        ResultCheck.class,
+        "checked",
+        MethodType.methodType(Object.class, Object.class, Class.class, Class.class, String.class)
+      );
       ITERABLE_ITERATOR = lk
         .findVirtual(Iterable.class, "iterator", MethodType.methodType(Iterator.class))
         .asType(MethodType.methodType(Iterator.class, Object.class));
@@ -878,8 +893,13 @@ public final class MhIso {
     final String[] props = Beans.propertyNames(beanCls);
     MethodHandle mk = MethodHandles.dropArguments(Beans.beanNoArgCtorHandle(beanCls), 0, srcCls);
     for (var i = 0; i < props.length; i++) {
+      if (slotIso[i] == UNWRITTEN) continue;
       final MethodHandle discovered = Beans.beanSetterHandle(beanCls, props[i]);
-      final Class<?> slotType = discovered.type().parameterType(1);
+      final Class<?> parameter = discovered.type().parameterType(1);
+      // A setter taking a class narrower than its getter's is handed the value as an Object and
+      // checks it, so one it does not take is refused naming the property.
+      final var narrows = !parameter.isPrimitive() && Beans.setterChoice(beanCls, props[i]).fit() == SetterFit.NARROWS;
+      final Class<?> slotType = narrows ? Object.class : parameter;
       // An inherited setter (declared on a superclass) is unreflected against its DECLARING class,
       // so
       // its receiver type is that superclass, not beanCls. The fold produces a beanCls instance and
@@ -889,7 +909,16 @@ public final class MhIso {
       // Fluent / chained setters (Lombok @Accessors(chain=true), builder-style beans) return the
       // bean rather than void. foldArguments needs a void combiner, so drop any returned value via
       // asType(void) — a plain void setter is unchanged by this.
-      final MethodHandle setter = rawSetter.asType(rawSetter.type().changeReturnType(void.class));
+      final MethodHandle voidSetter = rawSetter.asType(rawSetter.type().changeReturnType(void.class));
+      final MethodHandle setter = narrows
+        ? MethodHandles.filterArguments(
+            voidSetter,
+            1,
+            MethodHandles.insertArguments(CHECKED, 1, parameter, beanCls, props[i]).asType(
+              MethodType.methodType(parameter, Object.class)
+            )
+          )
+        : voidSetter;
       final MethodHandle setFromS = setterFromSource(
         srcCls,
         beanCls,

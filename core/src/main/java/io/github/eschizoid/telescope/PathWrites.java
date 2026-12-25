@@ -3,7 +3,9 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.optics.Lens;
+import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
@@ -108,6 +110,16 @@ final class PathWrites {
     final Reflective beanRefl
   ) {
     return writeAt(plan, 0, root, value, rootRefl, beanRefl);
+  }
+
+  /**
+   * Whether a {@code cls} that {@code refl} builds is a bean built through its setters, into which
+   * a word writes its property in place, through its setter, once it is built.
+   */
+  static boolean inPlace(final Class<?> cls, final Reflective refl) {
+    if (cls.isRecord() || cls.isInterface() || Modifier.isAbstract(cls.getModifiers())) return false;
+    final var writer = refl.writerFor(cls);
+    return writer != null && Beans.strategyOf(writer) == BeanWriteStrategy.SETTERS;
   }
 
   private static Object writeAt(

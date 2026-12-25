@@ -2279,6 +2279,9 @@ public final class DeepMap {
       // instance for the row to write into. A path through properties alone builds a null object
       // itself, so a target field only such paths write starts at its null value.
       final var defaultTreeTgt = new HashSet<String>();
+      // Properties only an unconditional value row writes, through the property alone: a bean
+      // built through its setters takes each of them in place, after it is built.
+      final var onceTgt = new HashSet<String>();
       // The source fields rows read through a path one field hop long, outside a `when`. Such a
       // path reads that one field, as an accessor does, so the field does not pair by name.
       final var pathReadsSrc = new HashSet<String>();
@@ -2453,7 +2456,8 @@ public final class DeepMap {
             final var firstTgtHop = cRow.targetTelescope().firstHopName();
             if (firstTgtHop != null) telescopeWritesTgt.add(tgtRefl.normalize(firstTgtHop));
             else unknownTgtWrite = true;
-            if (firstTgtHop != null) defaultTreeTgt.add(tgtRefl.normalize(firstTgtHop));
+            if (rawRow == row && cRow.targetTelescope().readsOneProperty()) onceTgt.add(tgtRefl.normalize(firstTgtHop));
+            else if (firstTgtHop != null) defaultTreeTgt.add(tgtRefl.normalize(firstTgtHop));
             telescopeFixups.add(rawRow);
             yield false;
           }
@@ -2461,7 +2465,10 @@ public final class DeepMap {
             final var firstTgtHop = cpRow.targetTelescope().firstHopName();
             if (firstTgtHop != null) telescopeWritesTgt.add(tgtRefl.normalize(firstTgtHop));
             else unknownTgtWrite = true;
-            if (firstTgtHop != null) defaultTreeTgt.add(tgtRefl.normalize(firstTgtHop));
+            if (rawRow == row && cpRow.targetTelescope().readsOneProperty()) onceTgt.add(
+              tgtRefl.normalize(firstTgtHop)
+            );
+            else if (firstTgtHop != null) defaultTreeTgt.add(tgtRefl.normalize(firstTgtHop));
             telescopeFixups.add(rawRow);
             yield false;
           }
@@ -2470,6 +2477,7 @@ public final class DeepMap {
           case ComputeFromSource<?, ?, ?> cfRow -> {
             // Built from an accessor alone, so its target path always names its first property.
             telescopeWritesTgt.add(tgtRefl.normalize(cfRow.targetTelescope().firstHopName()));
+            if (rawRow == row) onceTgt.add(tgtRefl.normalize(cfRow.targetTelescope().firstHopName()));
             // A row under a when(...) keeps its gate: only a row of its own makes a reference.
             telescopeFixups.add(
               rawRow == cfRow && cache instanceof PairCache walked ? referring(cfRow, tgtRefl, walked) : rawRow
@@ -2897,6 +2905,13 @@ public final class DeepMap {
             //   - a primitive: its JLS default (0 / false / etc.), so canonical-constructor
             //     reflection doesn't NPE unboxing a null Object.
             //   - everything else: NULLING_ISO, a null reference.
+            // A property a constant or a computed value writes, into a bean built through its
+            // setters, is written once, in place, once the bean is built, so the build leaves its
+            // setter uncalled.
+            if (onceTgt.contains(name) && !defaultTreeTgt.contains(name) && PathWrites.inPlace(target, tgtRefl)) {
+              byTargetName.putIfAbsent(name, new FieldStep(null, name, MhIso.UNWRITTEN));
+              continue;
+            }
             final var fieldType = rawClassOf(tgtRefl.genericType(target, name));
             byTargetName.putIfAbsent(
               name,
@@ -3010,6 +3025,16 @@ public final class DeepMap {
           addDispatched(trailOut, name, autoSrcType, autoTgtType, sealedCases);
         }
       }
+      // A property one unconditional word writes, into a bean built through its setters, is left to
+      // that word even where a source property of its name pairs with it, so its setter runs once.
+      // A mapper with a patch keeps the pairing, which its patch writes from.
+      if (lenient && !editPair && !onceTgt.isEmpty() && PathWrites.inPlace(target, tgtRefl)) {
+        for (final var name : onceTgt) {
+          if (!defaultTreeTgt.contains(name) && byTargetName.containsKey(name)) {
+            byTargetName.put(name, new FieldStep(null, name, MhIso.UNWRITTEN));
+          }
+        }
+      }
 
       for (final var name : srcNames) {
         if (claimedSrc.contains(name)) continue;
@@ -3112,7 +3137,16 @@ public final class DeepMap {
         ties.pointingBack(
           telescopeFixups.isEmpty()
             ? baseIso
-            : TelescopeFixups.wrap(baseIso, telescopeFixups, srcRefl, source, tgtRefl, target, beanRefl)
+            : TelescopeFixups.wrap(
+                baseIso,
+                telescopeFixups,
+                srcRefl,
+                source,
+                tgtRefl,
+                target,
+                beanRefl,
+                leftToWords(byTargetName)
+              )
         )
       );
       // A pair whose rows write through a path is not written element by element in place.
@@ -4865,6 +4899,13 @@ public final class DeepMap {
     final var taken = new boolean[names.length];
     for (var i = 0; i < names.length; i++) taken[i] = writer == null || writer.writes(names[i]);
     return taken;
+  }
+
+  /** The properties a pair's build leaves to the words writing them in place. */
+  private static Set<String> leftToWords(final Map<String, FieldStep> byTargetName) {
+    final var names = new HashSet<String>();
+    for (final var step : byTargetName.values()) if (step.iso == MhIso.UNWRITTEN) names.add(step.targetName);
+    return Set.copyOf(names);
   }
 
   /**

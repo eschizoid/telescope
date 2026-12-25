@@ -51,6 +51,7 @@ import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.ArrayType;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.IntersectionType;
 import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
@@ -4002,7 +4003,19 @@ final class FieldRows {
       final var t = (Accessor) tgt;
       final var leaf = (Accessor) hops.getLast();
       final var types = env.getTypeUtils();
-      if (!types.isAssignable(leaf.type(), t.type())) {
+      // A chain maps the class its property is declared in, used raw, so a property typed by a type
+      // variable holds what the variable's bound holds, as the runtime path reads it: the bound
+      // with
+      // its arguments, or its erasure where the bound names a type variable itself or is several
+      // bounds, each of which the runtime path holds the value to.
+      final var holds =
+        chain != null && t.type() instanceof TypeVariable variable
+          ? (variable.getUpperBound() instanceof IntersectionType ||
+            MirrorProps.typeVariableIn(variable.getUpperBound())
+              ? types.erasure(variable)
+              : variable.getUpperBound())
+          : t.type();
+      if (!types.isAssignable(leaf.type(), holds)) {
         return new Refused(
           args.get(0),
           "the path reads " +

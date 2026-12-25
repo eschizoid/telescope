@@ -33,6 +33,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
+import io.github.eschizoid.telescope.internal.pairing.SetterFit;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
 import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.io.IOException;
@@ -1547,6 +1548,25 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return reachable;
   }
 
+  /**
+   * {@code others} as a word of the chain {@code chain} names them: a field of the chain's class
+   * declared after it by its class and name, since the chain's initializer may not name a field
+   * declared after it by its simple name.
+   */
+  private List<ChainRules.Declared> namedFrom(final VariableElement chain, final List<ChainRules.Declared> others) {
+    if (others == null) return null;
+    final var members = chain.getEnclosingElement().getEnclosedElements();
+    final var at = members.indexOf(chain);
+    final var named = new ArrayList<ChainRules.Declared>(others.size());
+    for (final var other : others) {
+      final var field = declaredFields.get(other);
+      final var later =
+        field != null && field.getEnclosingElement().equals(chain.getEnclosingElement()) && members.indexOf(field) > at;
+      named.add(later ? new ChainRules.Declared(other.label(), other.label()) : other);
+    }
+    return named;
+  }
+
   /** Whether code in {@code carrier} can name {@code field}. */
   private boolean reaches(final TypeElement carrier, final Element field) {
     final var elements = processingEnv.getElementUtils();
@@ -1770,7 +1790,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           parsed.target().asType(),
           parsed.chain(),
           (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property),
-          (from, to) -> reachableFrom(carrier, otherMapperOf(types, from, to))
+          (from, to) -> namedFrom(field, reachableFrom(carrier, otherMapperOf(types, from, to)))
         );
       if (checked.unnamed().size() > 1) {
         for (final var unnamed : checked.unnamed()) error(field, unnamed);
@@ -4567,6 +4587,27 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     forwardWritten.addAll(gatedForward.keySet());
     final var forwardResults = new HashMap<>(forwardGives);
     forwardResults.putAll(gatedForward);
+    // A chain writes a value of the property's type, by a word or from the source property of its
+    // name, through a setter that takes a class narrower than the getter's with a cast, as the
+    // runtime writer passes the value to that setter and fails as it does where the value is of
+    // another class. A property typed with type arguments is a container or an Optional, which the
+    // generated mapper rebuilds as its own type, so its setter keeps the refusal.
+    if (chainLane()) {
+      for (final var filled : targetFields) {
+        final var name = filled.name();
+        if (
+          forwardWritten.contains(name) ||
+          setterRefusal(target, name, false) == null ||
+          setterRefusal(target, name, true) != null ||
+          setterChoice(target, name).fit() != SetterFit.NARROWS ||
+          (filled.type() instanceof DeclaredType declared && !declared.getTypeArguments().isEmpty())
+        ) {
+          continue;
+        }
+        forwardWritten.add(name);
+        forwardResults.put(name, filled.type());
+      }
+    }
     final var backwardWritten = new HashSet<>(transformedSources);
     backwardWritten.addAll(gatedBackward.keySet());
     final var backwardResults = new HashMap<>(backwardGives);
@@ -11766,6 +11807,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       for (final var imp : new TreeSet<>(imports)) out.println("import " + imp + ";");
       out.println();
       out.println("/** " + javadoc + " */");
+      // A chain's class names the classes of its pair and the types of its steps as written, a
+      // generic class used raw among them, and casts a value a step gives to a narrower setter.
+      if (chainLane()) out.println("@SuppressWarnings({\"unchecked\", \"rawtypes\"})");
       out.println("public final class " + simpleName + " {");
       out.println();
       out.println("  private " + simpleName + "() {}");
@@ -13339,7 +13383,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           // a transformed value only has to fit the member, which the transform check decided.
           final var refusal = setterRefusal(to, f.name(), transformed.contains(f.name()));
           if (refusal != null) {
-            error(annotationSite, "@Bridge: " + refusal);
+            // A chain is refused in its own words, which name no annotation.
+            error(annotationSite, chainLane() ? refusal : "@Bridge: " + refusal);
             return null;
           }
           final var setter = setterName(to, f.name());

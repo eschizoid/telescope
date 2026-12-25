@@ -60,6 +60,36 @@ final class ChainForm {
       return unsayable == null;
     }
 
+    /**
+     * The sources with {@code declaration}, a mapper written as {@code Mapper<A, B> NAME =
+     * map(...)...}, declared in the class of the chain {@code holderField} names, as {@code X.F},
+     * right before that chain.
+     */
+    Said declare(final String holderField, final String declaration) {
+      final var dot = holderField.lastIndexOf('.');
+      final var marker = "/*chain:" + holderField.substring(0, dot) + "." + holderField.substring(dot + 1) + "*/";
+      final var declared =
+        "public static final io.github.eschizoid.telescope.conversion." +
+        declaration.replaceFirst(" = map\\(", " = io.github.eschizoid.telescope.Telescope.map(") +
+        ";\n  ";
+      final var out = new ArrayList<JavaFileObject>();
+      var changed = false;
+      for (final var source : sources) {
+        final var code = text(source);
+        final var at = code.indexOf(marker);
+        final var start = at < 0 ? -1 : code.lastIndexOf("public static final", at);
+        if (start < 0) {
+          out.add(source);
+          continue;
+        }
+        out.add(
+          ProcessorHarness.source(binaryName(source), code.substring(0, start) + declared + code.substring(start))
+        );
+        changed = true;
+      }
+      return changed ? new Said(out, holder, field(), null) : null;
+    }
+
     /** The root chain as written, from its {@code map} to its last word. */
     String chain() {
       if (holder == null) return "";

@@ -30,14 +30,6 @@ final class ChainColumnRegisters {
       "GAP: compute from a supplier: a chain has to(value), made once, and using for a bean's method, and no word calls a supplier for each value"
     ),
     Map.entry(
-      "CYCLES: a nested pair on the cycle whose own bridge renames the property leading back",
-      "GAP: a mapper below the chain's own pair is named only by a chain of the pair holding it, which would have to be declared for every pair between"
-    ),
-    Map.entry(
-      "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
-      "GAP: a mapper below the chain's own pair is named only by a chain of the pair holding it, which would have to be declared for every pair between"
-    ),
-    Map.entry(
       "DEFAULT_UNBUILT: a writeBeans BUILDER default on a target with no builder",
       "OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can"
     ),
@@ -56,10 +48,6 @@ final class ChainColumnRegisters {
     Map.entry(
       "DEFAULT_UNBUILT: a writeBeans SETTERS default on the source of a two-way mapper, built only by its builder",
       "OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can"
-    ),
-    Map.entry(
-      "ENUM_CELLS: an enum pair two levels below a sub-pair a lenient bridge shares, where the lower pair's own bridge converts it",
-      "GAP: a mapper below the chain's own pair is named only by a chain of the pair holding it, which would have to be declared for every pair between"
     ),
     Map.entry(
       "FORMAT_CELLS: a date formats forward and parses back",
@@ -376,10 +364,6 @@ final class ChainColumnRegisters {
     Map.entry(
       "ROW_FILLED_NAMESAKES: a compute row filling a target property the source also has",
       "RIGHT_REFUSAL: javac refuses a step whose parameter does not take the value, which the older row cast at run time"
-    ),
-    Map.entry(
-      "SEALED_CELLS: a cycle through a case of a sealed field held by a nested pair with its own bridge",
-      "GAP: a mapper below the chain's own pair is named only by a chain of the pair holding it, which would have to be declared for every pair between"
     ),
     Map.entry(
       "SETTERS_DROPS: a compute row filling a target property its writeBeans SETTERS default has no setter for",
@@ -818,9 +802,25 @@ final class ChainColumnRegisters {
     Map.entry(
       "CYCLES: a nested pair on the cycle whose own bridge fills a constant",
       new Difference(
-        "#0(h=#1(back=null, tag=\"k\"))",
-        "refused: IllegalStateException: $HolderCarrier.MAPPER: set($HolderDto::getBack).from($Holder::getBack, ...) is handed null for its mapper, which a mapper field holds until its class has set it: one declared after $HolderCarrier.MAPPER, $HolderCarrier.MAPPER itself, or one of a class whose initialisation started $HolderCarrier's",
-        "GAP: a pair on a cycle with words of its own can be named only by its own field, which is null while that field is initialised; the processor's refusal of the chain suggests that very word"
+        "refused: StackOverflowError",
+        "refused: StackOverflowError",
+        "GAP: a pair on a cycle with words of its own is named through a lambda calling its mapper, which maps a graph leading back to an object being mapped outside the cycle guard, so the graph is walked until the stack overflows"
+      )
+    ),
+    Map.entry(
+      "CYCLES: a nested pair on the cycle whose own bridge renames the property leading back",
+      new Difference(
+        "refused: $GroupCarrier.MAPPER: set($GroupDto::getChild).from($Group::getNode) gives a $Holder, which the child property, a $HolderDto, takes by no conversion a property of its name would",
+        "refused: IllegalStateException: $GroupCarrier.MAPPER: set($GroupDto::getChild).from($Group::getNode) gives a $Holder, which the child property, a $HolderDto, takes by no conversion a property of its name would",
+        "GAP: a word giving an object of one class of the cell into a property of another converts it only through a mapper it names, where the older rename converted the nested pair by name; the chain needs a mapper of that pair declared and named"
+      )
+    ),
+    Map.entry(
+      "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
+      new Difference(
+        "refused: StackOverflowError",
+        "refused: StackOverflowError",
+        "GAP: a pair on a cycle with words of its own is named through a lambda calling its mapper, which maps a graph leading back to an object being mapped outside the cycle guard, so the graph is walked until the stack overflows"
       )
     ),
     Map.entry(
@@ -853,14 +853,6 @@ final class ChainColumnRegisters {
         "#0(items=[])",
         "#0(items=[])",
         "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
-      )
-    ),
-    Map.entry(
-      "ENUM_CELLS: an enum pair below a sub-pair whose own bridge transforms it, where the sub-pair reaches back to the parent",
-      new Difference(
-        "#0(m=#1(status=Eb.A, back=[]))",
-        "refused: IllegalStateException: $MidCarrier.MAPPER: each($MidDto::back, ...) is handed null for its mapper, which a mapper field holds until its class has set it: one declared after $MidCarrier.MAPPER, $MidCarrier.MAPPER itself, or one of a class whose initialisation started $MidCarrier's",
-        "GAP: a pair on a cycle with words of its own can be named only by its own field, which is null while that field is initialised; the processor's refusal of the chain suggests that very word"
       )
     ),
     Map.entry(
@@ -1016,27 +1008,11 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "RAW_WRITES: a transform result into a generic record with a second constructor of the same arity",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a CharSequence, which the value property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a CharSequence, which the value property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
-      )
-    ),
-    Map.entry(
       "RENAMED_CONVERSIONS: a fan-out through a transform giving a wider type, into a record",
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::x).from($Src::n, $Fn::forward) gives an Object, which the x property, a String, takes by no conversion a property of its name would",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::x).from($Src::n, $Fn::forward) gives an Object, which the x property, a String, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
-      )
-    ),
-    Map.entry(
-      "RENAMED_CONVERSIONS: a fan-out through a transform into a bean whose first target's setter takes the getter's type and the second's the result's",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: @Bridge: Property 'y' of $Tgt is read as java.lang.CharSequence, but its setter setY(java.lang.String) takes java.lang.String, so a value of the property's type cannot be written through it. Declare the setter with the getter's type, or write the property through a conversion that produces java.lang.String.",
-        "#0(x=\"#7\", y=\"S:#7\")",
-        "DEFECT: the generated mapper refuses a setter taking a narrower class than its getter gives, in the older form's words naming @Bridge, while the runtime path writes through it as the older form does"
       )
     ),
     Map.entry(
@@ -1069,14 +1045,6 @@ final class ChainColumnRegisters {
         "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives a CharSequence, which the value property, a String, takes by no conversion a property of its name would",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives a CharSequence, which the value property, a String, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
-      )
-    ),
-    Map.entry(
-      "RENAMED_CONVERSIONS: the same fan-out with its rows given the other way round",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: @Bridge: Property 'y' of $Tgt is read as java.lang.CharSequence, but its setter setY(java.lang.String) takes java.lang.String, so a value of the property's type cannot be written through it. Declare the setter with the getter's type, or write the property through a conversion that produces java.lang.String.",
-        "#0(x=\"#7\", y=\"S:#7\")",
-        "DEFECT: the generated mapper refuses the chain in the older form's words, naming @Bridge, where the runtime path, applying its words in the order the target declares them, writes the property once"
       )
     ),
     Map.entry(
@@ -1189,6 +1157,14 @@ final class ChainColumnRegisters {
         "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an Integer, takes by no conversion a property of its name would",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an Integer, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
+      )
+    ),
+    Map.entry(
+      "SEALED_CELLS: a cycle through a case of a sealed field held by a nested pair with its own bridge",
+      new Difference(
+        "refused: $X.MAPPER: set($XDto::getShape).from($X::getS) gives a $Shape, which the shape property, a $ShapeDto, takes by no conversion a property of its name would",
+        "refused: IllegalStateException: $X.MAPPER: set($XDto::getShape).from($X::getS) gives a $Shape, which the shape property, a $ShapeDto, takes by no conversion a property of its name would",
+        "GAP: a word giving an object of one class of the cell into a property of another converts it only through a mapper it names, where the older rename converted the nested pair by name; the chain needs a mapper of that pair declared and named"
       )
     ),
     Map.entry(
@@ -1448,75 +1424,11 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "VARIABLE_TRANSFORMS: a bean property typed by the bean's variable, both ways",
+      "VIA_NEVER_FITS: a mapper whose backward returns a class the source's fixed property does not take, on a variable the target passes through",
       new Difference(
-        "#0(value=\"<7>\") (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>])",
-        "#0(value=\"<7>\")",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a bean property written and read through generic methods, into a backward taking a parameterized class",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a List<String>, which the value property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a List<String>, which the value property, a T, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a source list of the source's variable, both ways",
-      new Difference(
-        "#0(value=\"2:[1, 2]\") (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>, /io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:12: found raw type: java.util.List   missing type arguments for generic class java.util.List<E>, /io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:14: unchecked method invocation: method forward in class io.github.eschizoid.telescope.codegen.$Fn is applied to given types   required: java.util.List<java.lang.Object>   found:    java.util.List, /io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:14: unchecked conversion   required: java.util.List<java.lang.Object>   found:    java.util.List])",
-        "#0(value=\"2:[1, 2]\")",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a source list of the source's variable, through the transform's overload for a list",
-      new Difference(
-        "#0(value=2) (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>, /io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:12: found raw type: java.util.List   missing type arguments for generic class java.util.List<E>, /io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:14: unchecked method invocation: method forward in class io.github.eschizoid.telescope.codegen.$Fn is applied to given types   required: java.util.List<java.lang.Object>   found:    java.util.List, /io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:14: unchecked conversion   required: java.util.List<java.lang.Object>   found:    java.util.List])",
-        "#0(value=2)",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a source property typed by a variable bounded by Number, both ways",
-      new Difference(
-        "#0(value=\"8\") (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<T>])",
-        "#0(value=\"8\")",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a source property typed by the source's variable, both ways",
-      new Difference(
-        "#0(value=\"<7>\") (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>])",
-        "#0(value=\"<7>\")",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a source property typed by the source's variable, forward only",
-      new Difference(
-        "#0(value=\"<7>\") (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>])",
-        "#0(value=\"<7>\")",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a target property typed by the target's variable, both ways",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives an Object, which the value property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives an Object, which the value property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
-      )
-    ),
-    Map.entry(
-      "VARIABLE_TRANSFORMS: a target property typed by the target's variable, into a backward taking a parameterized class",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a List<String>, which the value property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a List<String>, which the value property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
+        "#0(child=#1(name=\"a\"))",
+        "#0(child=#1(name=\"a\"))",
+        "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
       )
     ),
     Map.entry(
@@ -1532,15 +1444,7 @@ final class ChainColumnRegisters {
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $Named, which the child property, a $Label, takes by no conversion a property of its name would",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $Named, which the child property, a $Label, takes by no conversion a property of its name would",
-        "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a property both sides pass through, to a mapper whose forward takes its own variable",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
+        "GAP: a word giving an object of one class of the cell into a property of another converts it only through a mapper it names, where the older rename converted the nested pair by name; the chain needs a mapper of that pair declared and named"
       )
     ),
     Map.entry(
@@ -1549,62 +1453,6 @@ final class ChainColumnRegisters {
         "child=ChDto:o:$Ch[name=a]",
         "child=ChDto:o:$Ch[name=a]",
         "RIGHT: javac chooses the overload a method reference names by the type the step before gives, Object through a generic method here, where the older row chose the overload by the value"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a property the source fixes and the target passes through, to a backward returning an interface",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a property the source fixes and the target passes through, to a backward returning another class",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a property the source fixes to the child and the target passes through",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $ChDto, which the child property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a source record typed by a variable bounded by the child, to a mapper overloaded for Object",
-      new Difference(
-        "child=ChDto:A (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>])",
-        "child=ChDto:A",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a source record typed by a variable bounded by the child, to a mapper overloaded for String",
-      new Difference(
-        "child=ChDto:A (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>])",
-        "child=ChDto:A",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a source record typed by its own variable bounded by the child",
-      new Difference(
-        "child=ChDto:A (generated code warns: [/io/github/eschizoid/telescope/codegen/$SrcCarrier_MAPPER.java:11: found raw type: io.github.eschizoid.telescope.codegen.$Src   missing type arguments for generic class io.github.eschizoid.telescope.codegen.$Src<X>])",
-        "child=ChDto:A",
-        "DEFECT: the generated mapper of a chain over a generic class used raw warns about raw types, which fails a build compiling generated code with -Werror; the older form generates none"
-      )
-    ),
-    Map.entry(
-      "VIA_VARIABLES: a target record typed by its own variable",
-      new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) gives a $ChDto, which the child property, an Object, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) gives a $ChDto, which the child property, a Y, takes by no conversion a property of its name would",
-        "DEFECT: a step giving a value of a class is refused for a property typed Object or by a type variable, which can hold any value"
       )
     ),
     Map.entry(

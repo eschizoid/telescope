@@ -78,6 +78,12 @@ public final class Beans {
 
   private Beans() {}
 
+  /**
+   * The value of a property a bean built through its setters leaves unwritten while it is built,
+   * since a mapper writes it into the bean in place afterwards: its setter is not called.
+   */
+  public static final Object UNWRITTEN = new Object();
+
   private static final ReflectionProps PROPS = new ReflectionProps();
 
   private static final PairingRules<Type> RULES = new PairingRules<>(PROPS);
@@ -688,6 +694,15 @@ public final class Beans {
     return reader.apply(pojo);
   }
 
+  /**
+   * The class the setter {@link #capturedWriter} writes property {@code name} of {@code cls}
+   * through takes, or null where it writes through none.
+   */
+  public static Class<?> setterParameter(final Class<?> cls, final String name) {
+    final var choice = setterChoice(cls, name);
+    return choice.method() == null || !choice.fit().reflects() ? null : choice.method().getParameterTypes()[0];
+  }
+
   @SuppressWarnings("unchecked")
   private static BiConsumer<Object, Object> buildSetterInvoker(final Class<?> cls, final String name) {
     return setterInvoker(cls, name, false);
@@ -732,7 +747,7 @@ public final class Beans {
       // target property unchanged, not NPE at the unbox — TwoWayMapper.into must not crash on the
       // input
       // TwoWayMapper.forward silently defaults (same-mapper symmetry).
-      return adapted(base, choice);
+      return adapted(base, choice, cls, name);
     } catch (final Throwable t) {
       throw new RuntimeException("Failed to set '" + name + "' on " + cls.getName(), t);
     }
@@ -2102,7 +2117,12 @@ public final class Beans {
    * variable-arity setter the value reaches only as its one element takes it wrapped in a
    * one-element array.
    */
-  private static BiConsumer<Object, Object> adapted(final BiConsumer<Object, Object> base, final SetterChoice choice) {
+  private static BiConsumer<Object, Object> adapted(
+    final BiConsumer<Object, Object> base,
+    final SetterChoice choice,
+    final Class<?> cls,
+    final String name
+  ) {
     final var parameter = choice.method().getParameterTypes()[0];
     if (choice.spreads()) {
       final var component = parameter.getComponentType();
@@ -2113,6 +2133,11 @@ public final class Beans {
         Array.set(array, 0, value);
         base.accept(pojo, array);
       };
+    }
+    // A setter taking a class narrower than its getter's checks each value, so one it does not take
+    // is refused naming the property.
+    if (!parameter.isPrimitive() && choice.fit() == SetterFit.NARROWS) {
+      return (pojo, value) -> base.accept(pojo, ResultCheck.checked(value, parameter, cls, name));
     }
     if (!parameter.isPrimitive()) return base;
     final var widening = choice.fit() == SetterFit.CONVERTS ? widening(choice.readClass(), parameter) : null;
@@ -2806,8 +2831,10 @@ public final class Beans {
       }
       for (final var name : names) {
         final var adder = adders.get(name);
-        if (adder == null) setterFor(name).accept(pojo, valueByName.apply(name));
-        else if (valueByName.apply(name) instanceof Iterable<?> elements) AdderCalls.add(pojo, name, elements, adder);
+        if (adder == null) {
+          final var value = valueByName.apply(name);
+          if (value != UNWRITTEN) setterFor(name).accept(pojo, value);
+        } else if (valueByName.apply(name) instanceof Iterable<?> elements) AdderCalls.add(pojo, name, elements, adder);
       }
       return pojo;
     }
@@ -2884,7 +2911,7 @@ public final class Beans {
         // kept to lock the contract against future code paths that may legitimately deliver null to
         // a primitive setter (e.g. autoboxing-relaxation work). When the parameter type is a
         // primitive, skip on null so the field stays at its JLS default rather than crashing.
-        return adapted(baseSetter, setterChoice(cls, name));
+        return adapted(baseSetter, setterChoice(cls, name), cls, name);
       } catch (final Throwable t) {
         throw new RuntimeException("Failed to set '" + name + "' on " + cls.getName(), t);
       }

@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -285,6 +286,114 @@ class ChainColumnEdgesTest {
       answer(classes, q + ".M", "COPY", classes.get(q + ".S").getConstructor().newInstance())
     );
     final var owed = "T[note=null, n=0]";
+    assertEquals(List.of(owed, owed), answers);
+  }
+
+  /**
+   * A bean whose setter of {@code a} clears {@code b}, logging each setter it runs, so the order
+   * the setters run in shows in its value.
+   */
+  private static final String[] CLEARING = {
+    "$.Ad",
+    "public record Ad(String city) {}",
+    "$.S",
+    "public record S(Ad who, String a, String b) {}",
+    "$.T",
+    "public class T { public static final StringBuilder LOG = new StringBuilder(); private String a, b;" +
+    " public String getA() { return a; } public void setA(String v) { LOG.append(\"setA \"); a = v; b = null; }" +
+    " public String getB() { return b; } public void setB(String v) { LOG.append(\"setB \"); b = v; }" +
+    " public String toString() { return a + b + \" \" + LOG.toString().strip(); } }",
+  };
+
+  @Test
+  @DisplayName(
+    "a bean whose setter changes another property comes out the same on both paths, a word or a name filling each"
+  )
+  void aSetterChangingAnotherPropertyAgreesOnBothPaths() throws ReflectiveOperationException {
+    final var chains = List.of(
+      "  Mapper<S, T> R = map(S.class).to(T.class).set(T::getA).from(S::who, Ad::city);\n",
+      "  Mapper<S, T> R = map(S.class).to(T.class).set(T::getB).from(S::a).set(T::getA).from(S::b);\n"
+    );
+    for (var i = 0; i < chains.size(); i++) {
+      final var answers = bothColumns(PACKAGE + ".ceso" + i, join(CLEARING, holder("M", chains.get(i))), (classes, q) ->
+        answer(classes, q + ".M", "R", record(classes, q + ".S", record(classes, q + ".Ad", "c"), "A", "B"))
+      );
+      assertEquals(answers.get(0), answers.get(1), chains.get(i));
+    }
+  }
+
+  /** A pair on a cycle through the chain's own pair, with words of its own. */
+  private static final String[] ON_A_CYCLE = {
+    "$.Src",
+    "public record Src(Holder h) {}",
+    "$.Tgt",
+    "public record Tgt(HolderDto h) {}",
+    "$.Holder",
+    "public record Holder(Src back) {}",
+    "$.HolderDto",
+    "public record HolderDto(String tag, Tgt back) {}",
+  };
+
+  /** What the refusal {@code message} says to write, after its {@code Write}. */
+  private static String proposed(final String message) {
+    final var write = WRITE.matcher(message);
+    assertTrue(write.find(), message);
+    return write.group(1);
+  }
+
+  private static final Pattern WRITE = Pattern.compile("(?s)\\n\\s*Write (.+?) to convert it through");
+
+  @Test
+  @DisplayName("a refusal naming a mapper on a cycle proposes a lambda, which compiles and maps")
+  void aRefusalOnACycleProposesALambda() throws ReflectiveOperationException {
+    final var q = PACKAGE + ".cerc";
+    final var refused = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      sourcesOf(
+        q,
+        join(
+          ON_A_CYCLE,
+          holder(
+            "M",
+            "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n",
+            "  Mapper<Holder, HolderDto> H = map(Holder.class).to(HolderDto.class).set(HolderDto::tag).to(\"k\");\n"
+          )
+        )
+      )
+    );
+    assertTrue(!refused.success(), "the chain naming no mapper on its cycle is refused");
+    final var lines = new ArrayList<String>();
+    for (final var error : refused.errors()) lines.add(proposed(error.getMessage(Locale.ROOT)));
+    assertEquals(
+      List.of("set(Tgt::h).from(s -> M.H.map(s.h()))", "set(HolderDto::back).from(s -> M.R.map(s.back()))"),
+      lines
+    );
+    final var answers = bothColumns(
+      q + "f",
+      join(
+        ON_A_CYCLE,
+        holder(
+          "M",
+          "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class)." + lines.get(0) + ";\n",
+          "  Mapper<Holder, HolderDto> H = map(Holder.class).to(HolderDto.class).set(HolderDto::tag).to(\"k\")." +
+            lines.get(1) +
+            ";\n"
+        )
+      ),
+      (classes, column) ->
+        answer(
+          classes,
+          column + ".M",
+          "R",
+          record(
+            classes,
+            column + ".Src",
+            record(classes, column + ".Holder", record(classes, column + ".Src", (Object) null))
+          )
+        )
+    );
+    final var owed = "Tgt[h=HolderDto[tag=k, back=Tgt[h=null]]]";
     assertEquals(List.of(owed, owed), answers);
   }
 }
