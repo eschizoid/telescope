@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.Edit;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
@@ -75,7 +74,6 @@ public sealed interface Mapping<A, B>
     Compute,
     ComputeFromSource,
     Conditional,
-    Keep,
     Each
 {
   /** {@link WriteStrategy#BUILDER}, here so the import that brings the rows brings it. */
@@ -886,26 +884,6 @@ public sealed interface Mapping<A, B>
   }
 
   /**
-   * Nested correspondence converted by an {@link EditMapper}, for a row of another edit mapper: the
-   * property, or each element of a {@code List}, {@code Set}, {@code Optional} or the values of a
-   * {@code Map}, is converted by {@code elements}' {@code forward}, which runs its {@code compute}
-   * and {@code constant} rows on the way in. A collection of entities whose elements convert this
-   * way is written element by element in place where a container policy matches them, as the one
-   * {@code telescope-jpa} registers does by {@code @Id}, so a matched element is updated rather
-   * than replaced.
-   *
-   * <pre>{@code
-   * via(OrderChanges::lines, Order::getLines, LINE) // LINE = edits(LineDto.class, OrderLine.class, ...)
-   * }</pre>
-   *
-   * <p>Only {@link Telescope#edits} accepts the row; every other factory refuses it by name, since
-   * an edit mapper converts in one direction and has no {@code backward}.
-   */
-  static <A, B> Mapping<A, B> via(final Accessor<A, ?> src, final Accessor<B, ?> tgt, final EditMapper<?, ?> elements) {
-    return new Via<>(src, tgt, EditMapper.engineOf(Objects.requireNonNull(elements, "elements")), elements);
-  }
-
-  /**
    * Nested correspondence converted by two methods written by hand: {@code forward} turns a source
    * value into a target value, and {@code backward} turns it back. As with {@link #via(Accessor,
    * Accessor, TwoWayMapper)}, the two may convert one element, and the row then converts a {@code
@@ -1008,7 +986,7 @@ public sealed interface Mapping<A, B>
    * #drop(Accessor)} keys it, to the top-level pair.
    *
    * <pre>{@code
-   * edits(LineDto.class, OrderLine.class,
+   * mapperForward(LineDto.class, OrderLine.class,
    *     compute(OrderLine::getUnitPrice, service(Catalog::price)),
    *     drop(LineDto::unitPrice, LineDto::note)); // neither is written into the line
    * }</pre>
@@ -1034,47 +1012,6 @@ public sealed interface Mapping<A, B>
       PairingMessages.severalAccessorsNotReferences(row, position, argument.taken().getSimpleName())
     );
     return accessor;
-  }
-
-  /**
-   * Keep a property of an edit mapper's target: no operation writes it. {@code into} and {@code
-   * patchInto} leave the value the target holds, {@code patch} the value the base holds, and {@code
-   * forward} the value a new target is built with. An edit mapper is strict, so a target property
-   * that no row fills and no source property of its name fills fails the build until a row fills it
-   * or a {@code keep} names it.
-   *
-   * <pre>{@code
-   * edits(OrderChanges.class, Order.class,
-   *     keep(Order::getNumber),       // a PATCH never changes the number
-   *     keep(Order::getCustomer));
-   * }</pre>
-   *
-   * <p>The row names the target side, so it reads the same when the edit's two classes are one.
-   * Only {@link Telescope#edits} accepts it; every other factory refuses it by name, and so does an
-   * edit mapper given a {@code keep} beside a row that writes the same property.
-   */
-  static <A, B, X> Mapping<A, B> keep(final Accessor<B, X> tgt) {
-    return new Keep<>(Objects.requireNonNull(tgt, "tgt"));
-  }
-
-  /**
-   * Keep several properties of an edit mapper's target in one row: {@code keep(Order::getNumber,
-   * Order::getCustomer)} reads as {@code keep(Order::getNumber)} and {@code
-   * keep(Order::getCustomer)} written one after the other, and the mapper, the generated bridge and
-   * the verifier refuse each property by its own name. The accessors name properties of one class
-   * or of the classes it extends, whatever type each returns.
-   *
-   * <pre>{@code
-   * edits(OrderChanges.class, Order.class,
-   *     keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
-   * }</pre>
-   */
-  @SafeVarargs
-  static <B> MapStep keep(final Accessor<B, ?> tgt, final Accessor<B, ?>... more) {
-    final var rows = new ArrayList<Mapping<?, ?>>(more.length + 1);
-    rows.add(keep(referenceOf("keep", 1, tgt)));
-    for (final var next : more) rows.add(keep(referenceOf("keep", rows.size() + 1, next)));
-    return new Rows(rows);
   }
 
   /**

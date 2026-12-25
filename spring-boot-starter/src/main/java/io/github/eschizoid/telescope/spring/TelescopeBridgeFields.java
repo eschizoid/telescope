@@ -30,7 +30,7 @@ import org.springframework.core.ResolvableType;
 
 /**
  * Registers, for every {@code @Bridge} field, one singleton bean of the field's declared type,
- * {@code EditMapper<OrderChanges, Order>}, {@code Mapper<Order, OrderDto>} or {@code
+ * {@code Updater<OrderChanges, Order>}, {@code Mapper<Order, OrderDto>} or {@code
  * TwoWayMapper<Order, OrderDto>}. Where the field's rows call a service, their own or through a
  * mapper they convert through, the bean holds the field's mapper bound to the one bean of each
  * service, and is built with the other singletons at startup; any other field's bean is the field's

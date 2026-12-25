@@ -21,10 +21,10 @@ import java.util.Set;
  *
  * <ul>
  *   <li>An element's identifier is read from the converted element, so whatever the element
- *       conversion writes into it is what is matched. Where it carries none, as an edit mapper
- *       writes no generated identifier, it is read from the source's element it was converted from,
- *       its property of the identifier's name. An element with neither, or with a primitive
- *       identifier at its default, is new.
+ *       conversion writes into it is what is matched. Where it carries none, as a conversion that
+ *       leaves a generated identifier to the provider does, it is read from the source's element it
+ *       was converted from, its property of the identifier's name. An element with neither, or with
+ *       a primitive identifier at its default, is new.
  *   <li>A non-null identifier that matches nothing is new where the identifier is assigned, and
  *       refused where it is generated, since the provider assigns a new row's generated identifier.
  *       Two converted elements carrying one identifier are refused, and so are two sent elements
@@ -196,7 +196,7 @@ final class IdMerge {
     ) return null;
     // Each converted element beside the source's element it was converted from. A list converted
     // into a list of as many elements lines up element by element; elsewhere, where no converted
-    // element carries an identifier, as no edit mapper writes a generated one, each sent element
+    // element carries an identifier, as none does whose identifier is generated, each sent element
     // is converted again beside the one it came from, and where one does, as an assigned identifier
     // is written, each converted element is paired with the sent element naming the same one.
     List<?> elements = incoming instanceof List<?> list ? list : List.copyOf(withoutNulls(incoming));
@@ -252,8 +252,8 @@ final class IdMerge {
 
   /**
    * The identifier {@code converted} is matched by: the one it carries, else the value {@code
-   * sent}, the source's element it was converted from, has for each identifier property, which no
-   * conversion of an edit mapper writes into it. Null where neither has one.
+   * sent}, the source's element it was converted from, has for each identifier property, where the
+   * conversion writes none into it. Null where neither has one.
    */
   private static Object keyOf(
     final ContainerCopy.Refill refill,

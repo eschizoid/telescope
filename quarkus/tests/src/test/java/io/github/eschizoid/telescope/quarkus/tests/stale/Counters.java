@@ -1,8 +1,9 @@
 package io.github.eschizoid.telescope.quarkus.tests.stale;
 
-import static io.github.eschizoid.telescope.Telescope.edits;
+import static io.github.eschizoid.telescope.Telescope.apply;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
@@ -16,15 +17,18 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 /**
- * PATCHes a counter through an edit mapper, in the transaction the call runs in, and raises an
- * optimistic-locking failure of its own, as a flush past the version check would.
+ * PATCHes a counter through an updater, in the transaction the call runs in, refusing a change made
+ * against a version the counter no longer holds, and raises an optimistic-locking failure of its
+ * own, as a flush past that check would.
  */
 @Path("/counters")
 @Produces(MediaType.APPLICATION_JSON)
 @Consumes(MediaType.APPLICATION_JSON)
 public class Counters {
 
-  static final EditMapper<CounterChanges, Counter> EDITS = edits(CounterChanges.class, Counter.class);
+  static final Updater<CounterChanges, Counter> CHANGES = apply(CounterChanges.class)
+    .to(Counter.class)
+    .except(CounterChanges::version);
 
   @Inject
   EntityManager entityManager;
@@ -33,7 +37,11 @@ public class Counters {
   @Path("{id}")
   @Transactional
   public Counter change(@PathParam("id") final long id, final CounterChanges changes) {
-    return EDITS.patchInto(entityManager.find(Counter.class, id), changes);
+    final var counter = entityManager.find(Counter.class, id);
+    if (changes.version() != null && !changes.version().equals(counter.getVersion())) {
+      throw new StaleEditException(counter, counter.getVersion(), changes.version());
+    }
+    return CHANGES.update(counter, changes);
   }
 
   @POST

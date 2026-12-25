@@ -1,29 +1,23 @@
 package io.github.eschizoid.telescope.spring.web.it.transactions;
 
-import static io.github.eschizoid.telescope.Telescope.edits;
+import static io.github.eschizoid.telescope.Telescope.apply;
 import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.Telescope.path;
-import static io.github.eschizoid.telescope.mapping.Mapping.keep;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 
-/** The edits a PATCH makes, and the response a handler maps an order to. */
+/** The change a PATCH makes, and the response a handler maps an order to. */
 public final class OrderMappers {
 
   private OrderMappers() {}
 
-  @Bridge
-  public static final EditMapper<OrderChanges, Order> EDITS = edits(
-    OrderChanges.class,
-    Order.class,
-    keep(Order::getNumber, Order::getCustomer)
-  );
-
-  @Bridge
-  public static final EditMapper<LineDto, OrderLine> LINE = edits(LineDto.class, OrderLine.class);
+  /** What a PATCH writes of an order, its version left to the handler. */
+  public static final Updater<DeliveryChange, Order> CHANGES = apply(DeliveryChange.class)
+    .to(Order.class)
+    .except(DeliveryChange::version);
 
   @Bridge
   public static final Mapper<Order, OrderDto> DTO = mapperForward(

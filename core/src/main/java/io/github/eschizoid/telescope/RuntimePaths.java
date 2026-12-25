@@ -3,7 +3,6 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -59,7 +58,6 @@ final class RuntimePaths {
     TwoWayMapper.class,
     Mapper.class,
     MapChain.class,
-    EditMapper.class,
     Updater.class
   );
 

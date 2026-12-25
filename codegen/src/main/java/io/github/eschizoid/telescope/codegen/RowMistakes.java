@@ -115,7 +115,7 @@ final class RowMistakes {
     final boolean reads;
     if (SOURCE_THEN_TARGET.contains(name) && index < 2) reads = index == 0;
     else if (name.equals("drop")) reads = true;
-    else if (name.equals("keep") || (TARGET_FIRST.contains(name) && index == 0)) reads = false;
+    else if (TARGET_FIRST.contains(name) && index == 0) reads = false;
     else return null;
     final var side = reads ? source : target;
     final var called = calledOnParameter(lambda);
@@ -238,7 +238,7 @@ final class RowMistakes {
         converting +
         ". To convert one way, write " +
         oneWay +
-        " in a mapper Telescope.mapperForward or Telescope.edits builds"
+        " in a mapper Telescope.mapperForward builds"
     );
   }
 

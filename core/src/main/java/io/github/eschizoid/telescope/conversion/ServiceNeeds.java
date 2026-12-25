@@ -173,7 +173,7 @@ public final class ServiceNeeds {
     return at < 0 ? null : bound[at];
   }
 
-  /** The type the mapper is declared as, as {@code EditMapper<OrderChanges, Order>}. */
+  /** The type the mapper is declared as, as {@code Updater<OrderChanges, Order>}. */
   public String type() {
     return type;
   }
@@ -324,7 +324,7 @@ public final class ServiceNeeds {
   }
 
   /**
-   * {@code mapper}, a {@code TwoWayMapper}, {@code Mapper} or {@code EditMapper}, bound to {@code
+   * {@code mapper}, a {@code TwoWayMapper}, {@code Mapper} or {@code Updater}, bound to {@code
    * values} through its {@code with}, which a container integration calls with its beans.
    *
    * @throws IllegalArgumentException as {@code with} refuses, or for a value that is not a mapper
@@ -333,7 +333,6 @@ public final class ServiceNeeds {
     return switch (mapper) {
       case TwoWayMapper<?, ?> m -> m.with(values);
       case Mapper<?, ?> m -> m.with(values);
-      case EditMapper<?, ?> m -> m.with(values);
       case Updater<?, ?> m -> m.with(values);
       case null, default -> throw new IllegalArgumentException("not a mapper: " + mapper);
     };
@@ -352,7 +351,6 @@ public final class ServiceNeeds {
     return switch (mapper) {
       case TwoWayMapper<?, ?> m -> m.serviceNeeds();
       case Mapper<?, ?> m -> m.serviceNeeds();
-      case EditMapper<?, ?> m -> m.serviceNeeds();
       case Updater<?, ?> m -> m.serviceNeeds();
       case null, default -> null;
     };

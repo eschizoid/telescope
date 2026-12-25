@@ -20,7 +20,7 @@ class MissingMapperBeanRefusedTest {
     .withApplicationRoot(jar -> jar.addPackage(NeedsMapper.class.getPackage()))
     .assertException(
       refusedWith(
-        "No bean of type EditMapper<Change, Target> for parameter 'edits' of" +
+        "No bean of type TwoWayMapper<Change, Target> for parameter 'mapper' of" +
           " io.github.eschizoid.telescope.quarkus.tests.nobean.NeedsMapper constructor: telescope registers a bean" +
           " for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for" +
           " Change → Target. Mark the static final field holding it with @Bridge, and put telescope-codegen on the" +

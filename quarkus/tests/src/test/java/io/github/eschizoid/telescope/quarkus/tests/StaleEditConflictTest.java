@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * In an application that maps no exception a stale edit is an instance of, a PATCH an edit mapper
+ * In an application that maps no exception a stale edit is an instance of, a PATCH the service
  * refuses as stale answers 409 with a problem detail naming the kind of entity and both versions,
  * and leaves the row as it was; a current one is written; and an optimistic-locking failure the
  * application raises itself is answered as Quarkus REST answers any exception no mapper takes, 500.

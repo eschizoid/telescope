@@ -9,7 +9,6 @@ import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
-import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -151,16 +150,15 @@ public final class ContainerCopy {
 
     /**
      * Whether property {@code property} of {@code owner} holds a value its persistence mapping
-     * generates, such as an identifier the database assigns or a version the provider increments.
-     * An edit mapper counts such a property as accounted for, and none of its operations writes it,
-     * into a target it is handed or a new one it builds; a policy matches a sent element against a
-     * held one by the value its source sends under the property's name, as {@link
-     * Elements#sentValue} reads it. A persistence module answers for an identifier with a generator
-     * and for a version. The standard behavior answers false.
+     * generates, such as an identifier the database assigns or a version the provider increments. A
+     * chain leaves such a property to the provider unless a word writes it, and a policy matches a
+     * sent element against a held one by the value its source sends under the property's name, as
+     * {@link Elements#sentValue} reads it. A persistence module answers for an identifier with a
+     * generator and for a version. The standard behavior answers false.
      *
      * @param owner the class holding the property
      * @param property the name of the property
-     * @return whether no edit writes it
+     * @return whether it is generated
      */
     default boolean generated(final Class<?> owner, final String property) {
       return false;
@@ -168,11 +166,9 @@ public final class ContainerCopy {
 
     /**
      * Whether property {@code property} of {@code owner} is the version its persistence provider
-     * increments on every update, one of the properties {@link #generated} answers for. Where an
-     * edit's source sends a value of its name, an edit writing into an entity it holds compares
-     * that value with the entity's version before it writes anything, and refuses the edit with
-     * {@link #staleVersion} where they differ. A persistence module answers for a version. The
-     * standard behavior answers false.
+     * increments on every update, one of the properties {@link #generated} answers for. A chain
+     * refuses a word that writes it. A persistence module answers for a version. The standard
+     * behavior answers false.
      *
      * @param owner the class holding the property
      * @param property the name of the property
@@ -180,39 +176,6 @@ public final class ContainerCopy {
      */
     default boolean version(final Class<?> owner, final String property) {
       return false;
-    }
-
-    /**
-     * The identifier of {@code entity}, as its persistence mapping declares it, for a message to
-     * name it by; null where it has none or it is not known. The standard behavior answers null.
-     *
-     * @param entity an entity an edit writes into
-     * @return its identifier, or null
-     */
-    default Object identifier(final Object entity) {
-      return null;
-    }
-
-    /**
-     * The refusal of an edit made against version {@code sent} of {@code entity}, which holds
-     * version {@code held}: the entity changed after the client read it. {@code message} says so,
-     * naming the entity, its identifier and both versions. A persistence module answers with its
-     * own optimistic-locking exception. The standard behavior answers an {@link
-     * IllegalStateException}.
-     *
-     * @param entity the entity the edit writes into
-     * @param held the version it holds
-     * @param sent the version the edit sends, never null
-     * @param message what the refusal says
-     * @return the exception to throw
-     */
-    default RuntimeException staleVersion(
-      final Object entity,
-      final Object held,
-      final Object sent,
-      final String message
-    ) {
-      return new IllegalStateException(message);
     }
 
     /**
@@ -425,8 +388,8 @@ public final class ContainerCopy {
     /**
      * The value {@code sent}, an element of the collection the source holds, has for its property
      * {@code property}, or null where it has no property of that name: what an element is matched
-     * to a held one by where its conversion writes no such property, as an edit mapper writes no
-     * generated identifier.
+     * to a held one by where its conversion writes no such property, as a chain writes no generated
+     * identifier.
      *
      * @param sent the source's element
      * @param property the name of the property
@@ -846,11 +809,11 @@ public final class ContainerCopy {
 
   /**
    * Whether the registered {@link Policy} answers that property {@code property} of {@code owner}
-   * holds a value its persistence mapping generates, which no edit writes into a held target.
+   * holds a value its persistence mapping generates.
    *
    * @param owner the class holding the property
    * @param property the name of the property
-   * @return whether no edit writes it
+   * @return whether it is generated
    */
   public static boolean generated(final Class<?> owner, final String property) {
     return POLICY.generated(owner, property);
@@ -866,38 +829,6 @@ public final class ContainerCopy {
    */
   public static boolean version(final Class<?> owner, final String property) {
     return POLICY.version(owner, property);
-  }
-
-  /**
-   * Refuses an edit made against version {@code sent} of {@code entity} where {@code entity} holds
-   * another, {@code held}, with what the registered {@link Policy#staleVersion} answers; a null
-   * {@code sent} sends no version, and nothing is compared. Called before the edit writes anything
-   * into {@code entity}.
-   *
-   * <p>Codegen-support seam: a generated bridge checks a sent version through it, as the runtime
-   * mapper does.
-   *
-   * @param entity the entity the edit writes into
-   * @param property the name of its version property
-   * @param held the version {@code entity} holds
-   * @param sent the version the edit sends, or null
-   * @throws RuntimeException what the policy answers, where the two differ
-   */
-  public static void checkVersion(final Object entity, final String property, final Object held, final Object sent) {
-    if (VersionChecks.current(held, sent)) return;
-    final var identifier = POLICY.identifier(entity);
-    throw POLICY.staleVersion(
-      entity,
-      held,
-      sent,
-      PairingMessages.staleVersion(
-        PairingMessages.className(Beans.persistentClassOf(entity)),
-        identifier == null ? null : String.valueOf(identifier),
-        property,
-        held,
-        sent
-      )
-    );
   }
 
   /**
@@ -1112,8 +1043,8 @@ public final class ContainerCopy {
    * with nothing converted again.
    *
    * <p>Codegen-support seam: a generated bridge whose conversion makes a reference, itself or
-   * through a bridge it calls, opens one around its {@code forward}, as the runtime edit mapper
-   * does, and its element loops enter each element's position:
+   * through a bridge it calls, opens one around its {@code forward}, as the runtime path does, and
+   * its element loops enter each element's position:
    *
    * <pre>{@code
    * final var made = ContainerCopy.references();
@@ -1342,8 +1273,8 @@ public final class ContainerCopy {
    * {@link #refusedAt} adds it. While the references of an edit are open, the property is where a
    * reference made inside the conversion was sent, as {@link References} records it.
    *
-   * <p>Codegen-support seam: a generated edit bridge converts each nested property through it, as
-   * the runtime edit mapper does.
+   * <p>Codegen-support seam: a generated bridge converts each nested property through it, as the
+   * runtime path does.
    *
    * @param value the source's property value
    * @param convert its conversion
@@ -1425,8 +1356,8 @@ public final class ContainerCopy {
    * A refusal of the value {@code refused} refuses, inside the element at {@code position} of a
    * list, or the value at key {@code position} of a map, to throw on in its place.
    *
-   * <p>Codegen-support seam: the element loop of a generated edit bridge names the element whose
-   * conversion refused a value through it, as the runtime edit mapper does.
+   * <p>Codegen-support seam: the element loop of a generated bridge names the element whose
+   * conversion refused a value through it, as the runtime path does.
    *
    * @param refused the refusal travelling out
    * @param position the element's index, or the value's key

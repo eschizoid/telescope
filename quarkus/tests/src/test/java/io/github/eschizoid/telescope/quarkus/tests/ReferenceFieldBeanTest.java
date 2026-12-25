@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.quarkus.tests;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.tests.references.Item;
 import io.github.eschizoid.telescope.quarkus.tests.references.ItemChanges;
 import io.github.eschizoid.telescope.quarkus.tests.references.ItemMappers;
@@ -19,9 +19,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * The extension registers the bean of an edit mapper field that makes a reference bound to the
+ * The extension registers the bean of an updater field that makes a reference bound to the
  * application's {@code EntityManager}, the Hibernate ORM extension's, as it binds any service: the
- * injected mapper writes the shelf a client names by identifier as a reference, checked by one
+ * injected updater writes the shelf a client names by identifier as a reference, checked by one
  * query, in the persistence context of the transaction the call runs in.
  */
 class ReferenceFieldBeanTest {
@@ -39,13 +39,13 @@ class ReferenceFieldBeanTest {
     .overrideConfigKey("quarkus.hibernate-orm.statistics", "true");
 
   @Inject
-  EditMapper<ItemChanges, Item> items;
+  Updater<ItemChanges, Item> items;
 
   @Inject
   EntityManager entityManager;
 
   @Test
-  @DisplayName("the injected edit mapper is bound to the EntityManager and moves an item with one UPDATE")
+  @DisplayName("the injected updater is bound to the EntityManager and moves an item with one UPDATE")
   void theInjectedMapperMakesTheReference() {
     assertThat(items.needs()).containsExactly(EntityManager.class);
     assertThat(items.explain().toString()).contains("Item.shelf: reference to Shelf by id, EntityManager bound");
@@ -64,7 +64,7 @@ class ReferenceFieldBeanTest {
     QuarkusTransaction.requiringNew().run(() -> {
       final var item = entityManager.find(Item.class, ids[1]);
       statistics.clear();
-      items.patchInto(item, new ItemChanges(ids[0], null));
+      items.update(item, new ItemChanges(ids[0], null));
       assertThat(Hibernate.isInitialized(item.getShelf())).as("the shelf is a reference").isFalse();
       entityManager.flush();
       assertThat(statistics.getEntityLoadCount()).as("nothing is loaded").isZero();

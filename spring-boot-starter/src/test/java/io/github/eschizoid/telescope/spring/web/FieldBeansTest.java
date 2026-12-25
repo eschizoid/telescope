@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.github.eschizoid.telescope.codegen.BridgeProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.spring.TelescopeBridgeFields;
 import java.io.ByteArrayOutputStream;
@@ -68,7 +67,6 @@ class FieldBeansTest {
   private static final String SHOP = """
     package fx;
 
-    import static io.github.eschizoid.telescope.Telescope.edits;
     import static io.github.eschizoid.telescope.Telescope.mapperForward;
     import static io.github.eschizoid.telescope.Telescope.mapperForward;
     import static io.github.eschizoid.telescope.mapping.Mapping.compute;
@@ -76,7 +74,6 @@ class FieldBeansTest {
     import static io.github.eschizoid.telescope.mapping.Mapping.toOrElseGet;
 
     import io.github.eschizoid.telescope.annotations.Bridge;
-    import io.github.eschizoid.telescope.conversion.EditMapper;
     import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.Mapper;
 
@@ -84,7 +81,7 @@ class FieldBeansTest {
       private Shop() {}
 
       @Bridge
-      public static final EditMapper<LineChanges, Line> LINE = edits(
+      public static final Mapper<LineChanges, Line> LINE = mapperForward(
         LineChanges.class,
         Line.class,
         compute(Line::getPrice, service(Catalog::price))
@@ -152,25 +149,24 @@ class FieldBeansTest {
       """
       package fx;
 
-      import io.github.eschizoid.telescope.conversion.EditMapper;
-      import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.Mapper;
       import org.springframework.web.bind.annotation.GetMapping;
       import org.springframework.web.bind.annotation.PathVariable;
       import org.springframework.web.bind.annotation.RestController;
 
       @RestController
       public class LineApi {
-        private final EditMapper<LineChanges, Line> lines;
+        private final Mapper<LineChanges, Line> lines;
         private final Mapper<Line, LineView> view;
 
-        public LineApi(final EditMapper<LineChanges, Line> lines, final Mapper<Line, LineView> view) {
+        public LineApi(final Mapper<LineChanges, Line> lines, final Mapper<Line, LineView> view) {
           this.lines = lines;
           this.view = view;
         }
 
         @GetMapping("/lines/{sku}")
         public LineView line(@PathVariable("sku") final String sku) {
-          return view.map(lines.forward(new LineChanges(sku)));
+          return view.map(lines.map(new LineChanges(sku)));
         }
       }
       """
@@ -200,14 +196,14 @@ class FieldBeansTest {
       "fx.Orders",
       """
       package fx;
-      import static io.github.eschizoid.telescope.Telescope.edits;
+      import static io.github.eschizoid.telescope.Telescope.mapperForward;
       import static io.github.eschizoid.telescope.mapping.Mapping.via;
       import io.github.eschizoid.telescope.annotations.Bridge;
-      import io.github.eschizoid.telescope.conversion.EditMapper;
+      import io.github.eschizoid.telescope.conversion.Mapper;
       public final class Orders {
         private Orders() {}
         @Bridge
-        public static final EditMapper<OrderChanges, Order> EDITS = edits(
+        public static final Mapper<OrderChanges, Order> EDITS = mapperForward(
           OrderChanges.class, Order.class, via(OrderChanges::lines, Order::getLines, Shop.LINE));
       }
       """
@@ -480,10 +476,10 @@ class FieldBeansTest {
   void fieldBeansAreBound() {
     runner("catalog:Catalog", "labels:Labels").run(context -> {
       assertTrue(context.getStartupFailure() == null, () -> String.valueOf(context.getStartupFailure()));
-      final var edits = (EditMapper<Object, Object>) context
-        .getBeanProvider(ResolvableType.forClassWithGenerics(EditMapper.class, type("LineChanges"), type("Line")))
+      final var edits = (Mapper<Object, Object>) context
+        .getBeanProvider(ResolvableType.forClassWithGenerics(Mapper.class, type("LineChanges"), type("Line")))
         .getObject();
-      final var line = edits.forward(type("LineChanges").getConstructors()[0].newInstance("abc"));
+      final var line = edits.map(type("LineChanges").getConstructors()[0].newInstance("abc"));
       assertEquals(30, type("Line").getMethod("getPrice").invoke(line));
       assertNotNull(context.getBean("Shop.LINE"));
       assertNotNull(context.getBean("Shop.VIEW", Mapper.class));
@@ -701,8 +697,8 @@ class FieldBeansTest {
       running.refresh();
       assertSame(field("pd.Ms", "PLAIN"), running.getBean("Ms.PLAIN"));
       assertSame(running.getBean("Notes.NOTE"), running.getBean("fx.Notes.NOTE"));
-      final var edits = (EditMapper<Object, Object>) running.getBean("Shop.LINE");
-      final var line = edits.forward(type("LineChanges").getConstructors()[0].newInstance("abc"));
+      final var edits = (Mapper<Object, Object>) running.getBean("Shop.LINE");
+      final var line = edits.map(type("LineChanges").getConstructors()[0].newInstance("abc"));
       assertEquals(30, type("Line").getMethod("getPrice").invoke(line));
     }
   }

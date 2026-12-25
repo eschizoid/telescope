@@ -144,6 +144,31 @@ class ApplyReferencesTest {
   }
 
   @Test
+  @DisplayName("explain() and needs() name the reference and the EntityManager it is made through, bound or not")
+  void explainNamesTheReference() {
+    for (final var path : Map.of("generated", ReferenceMappers.ITEM, "runtime", Runtime.ITEM).entrySet()) {
+      assertEquals(List.of(EntityManager.class), path.getValue().needs(), path.getKey());
+      final var unbound = path.getValue().explain().toString();
+      assertTrue(
+        unbound.contains("BasketItem.product: reference to Product by id, no EntityManager bound"),
+        path.getKey() + ": " + unbound
+      );
+      final var bound = store.inSession(session -> path.getValue().with(session).explain().toString());
+      assertTrue(
+        bound.contains("BasketItem.product: reference to Product by id, EntityManager bound"),
+        path.getKey() + ": " + bound
+      );
+      final var refused = assertThrows(IllegalStateException.class, () ->
+        path.getValue().update(new BasketItem(), new ItemChanges(new ProductRef(1L, null), null))
+      );
+      assertTrue(
+        refused.getMessage().contains("for BasketItem.product, a reference to Product by id, and none is bound"),
+        path.getKey() + ": " + refused.getMessage()
+      );
+    }
+  }
+
+  @Test
   @DisplayName("a depot whose identifier a generic superclass declares is referred to by its Long, with no load")
   void anIdentifierOfAGenericSuperclassIsTheEntitys() {
     for (final var path : Map.of("generated", ReferenceMappers.BIN, "runtime", Runtime.BIN).entrySet()) {

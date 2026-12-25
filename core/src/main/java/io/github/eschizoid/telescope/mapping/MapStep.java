@@ -8,8 +8,8 @@ import io.github.eschizoid.telescope.Telescope;
  * write-strategy override), a {@link NullHint} (per-mapper null-source-value strategy), a {@link
  * Cases} (which case of a sealed target a case of a sealed source converts to), a {@link
  * BackReference} (the property through which a collection's elements point back at their owner), or
- * a {@link Rows} (one {@code keep} or {@code drop} naming several properties, which each factory
- * reads as a row per property).
+ * a {@link Rows} (one {@code drop} naming several properties, which each factory reads as a row per
+ * property).
  *
  * <p>Sealed to the six row kinds so the deep-mapping engine can partition a single varargs into the
  * relevant buckets without runtime cost. Users never name this type — they static-import the

@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.FromMapProvider;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ProxyResolver;
@@ -85,7 +84,6 @@ class TelescopeProcessor {
     MAPPER,
     DotName.createSimple(Mapper.class),
     DotName.createSimple(MapChain.class),
-    DotName.createSimple(EditMapper.class),
     DotName.createSimple(Updater.class)
   );
   // The service ArC fires the startup event in, which builds the startup beans.
@@ -387,7 +385,7 @@ class TelescopeProcessor {
 
   /**
    * Fails the build, in place of the container's own report, when an injection point asks for a
-   * {@code TwoWayMapper}, {@code Mapper} or {@code EditMapper} of a pair and no bean has a type the
+   * {@code TwoWayMapper}, {@code Mapper} or {@code Updater} of a pair and no bean has a type the
    * container's own rules make assignable to it, wildcards included, saying why: the extension
    * registers a bean only for a mapper or updater field that telescope-codegen compiled, of the
    * field's own type, so it names every such field of the pair declared as another of the mapper

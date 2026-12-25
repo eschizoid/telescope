@@ -1,7 +1,27 @@
 # ADR-0026: A mapper whose direction is the edit's
 
-**Status:** Accepted, amended · **Date:** 2026-11-26 · **Accepted:** 2026-11-26 · **Amended:** 2026-11-26, 2026-12-03,
-2026-12-18
+**Status:** Superseded by [ADR-0029](0029-apply-chain.md) in 2.6.0 · **Date:** 2026-11-26 · **Accepted:** 2026-11-26 ·
+**Amended:** 2026-11-26, 2026-12-03, 2026-12-18
+
+> **Superseded (2026-12-25).** `Telescope.edits(...)` and `EditMapper` are removed in 2.6.0. What replaced each
+> decision:
+>
+> 1. `EditMapper<P, E>` is an updater of `apply(P.class).to(E.class)`: `update(held, sent)` for a PATCH and
+>    `replace(held, sent)` for a PUT. A new `E` is built by a mapper of `map(P.class).to(E.class)`; there is no copy
+>    `patch`.
+> 2. Rows from `P` to `E` are the chain's words: `set(...).from(...)`, `set(...).to(...)`, `setOnce` and `except`.
+> 3. A value from outside the partial is `set(...).using(Bean::method)`, a bean the starters bind (ADR-0027).
+> 4. A collection is `each(E::getLines, UPDATER)`, the updater naming its key with `matching`; an update keeps the
+>    elements it is not sent.
+> 5. The processor writes the class of an updater field, `<Declaring>_<FIELD>`, as ADR-0029 says.
+> 6. ADR-0024's edit rows were not built.
+> 7. The migration is the 2.6.0 breaking note and `docs/upgrading-to-2.6.md`.
+> 8. The README's example is an updater.
+>
+> Of the amendments: a generated identifier and a version are still the provider's under `map` and `apply`; a reference
+> sent by identifier is still made through `EntityManager.getReference` and checked before anything is written; and a
+> version the client sends is named in `except` and compared by the service, which throws `StaleEditException`, still
+> answered with 409 by both starters.
 
 ## Context
 

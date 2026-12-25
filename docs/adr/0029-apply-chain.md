@@ -2,6 +2,10 @@
 
 **Status:** Accepted · **Date:** 2026-12-24
 
+> **Note (2026-12-25).** `EditMapper` and `Telescope.edits(...)` are removed in 2.6.0, so the updater no longer stands
+> beside them. Decision 9's comparison with what `edits` issued for the same change is history: the statement counts are
+> held by their own numbers in `ApplyEntitiesTest` and `MapEntitiesTest`.
+
 ## Context
 
 `Telescope.edits(P.class, E.class, rows...)` (ADR-0026) writes a change into an entity, but its words are the rows of a

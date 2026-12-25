@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.jpa;
 
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
-import io.github.eschizoid.telescope.internal.Beans;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
@@ -11,20 +10,18 @@ import java.util.Set;
  * The container policy this module registers. A same-typed container the persistence provider
  * reports as not loaded is shared rather than copied, so mapping an entity never loads a lazy
  * collection, and never throws for one outside its session; a loaded container is copied as core
- * copies it. A collection of entities {@code into} or {@code patchInto} writes into one the target
- * holds is merged by identifier: a converted element matching a held one by identifier is written
- * into it in place, a new one is added and a held one nothing matches is removed, so a row that did
- * not change is not written. The back-reference of a collection's elements is the property
+ * copies it. A collection of entities {@code into} writes into one the target holds is merged by
+ * identifier: a converted element matching a held one by identifier is written into it in place, a
+ * new one is added and a held one nothing matches is removed, so a row that did not change is not
+ * written. The back-reference of a collection's elements is the property
  * {@code @OneToMany(mappedBy)} names on it, which a write sets to the owner where no adder does and
  * clears on an element it takes out where the owner has no remover. A write that changes the
  * members of such a collection increments its owner's version, which the provider does not do for a
- * collection its elements map. An identifier with a generator and a version are what an edit mapper
- * never writes into an entity it is handed; a version the edit sends is compared with the one that
- * entity holds, and a mismatch refused with a {@code StaleEditException} before anything is
- * written. A many-to-one or an owning one-to-one that cascades no persist is written as a reference
- * to the entity the edit names by identifier, made through {@code EntityManager.getReference}.
- * Every mapper and every generated bridge copies and writes through {@link ContainerCopy}, so the
- * runtime and generated paths take this policy alike.
+ * collection its elements map. An identifier with a generator and a version are what a chain never
+ * writes unless a word names it. A many-to-one or an owning one-to-one that cascades no persist is
+ * written as a reference to the entity the source names by identifier, made through {@code
+ * EntityManager.getReference}. Every mapper and every generated bridge copies and writes through
+ * {@link ContainerCopy}, so the runtime and generated paths take this policy alike.
  *
  * <p>A shared container is the provider's own. Reading it after its session has closed throws, as
  * reading the entity's property would: the policy changes when a collection loads, not whether
@@ -78,22 +75,6 @@ public final class LoadedContainers implements ContainerCopy.Policy {
   @Override
   public boolean version(final Class<?> owner, final String property) {
     return Identifiers.version(owner, property);
-  }
-
-  @Override
-  public Object identifier(final Object entity) {
-    final var identifier = Identifiers.of(Beans.persistentClassOf(entity));
-    return identifier == Identifiers.NONE ? null : identifier.of(entity);
-  }
-
-  @Override
-  public RuntimeException staleVersion(
-    final Object entity,
-    final Object held,
-    final Object sent,
-    final String message
-  ) {
-    return StaleEdits.refusal(entity, held, sent, message);
   }
 
   @Override

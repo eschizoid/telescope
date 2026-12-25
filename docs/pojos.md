@@ -96,11 +96,10 @@ violations surface as compile errors with the identical diagnostic text
 unused-hint checks stay at construction time (both still eager and loud).
 
 A getter the class derives from its other state, such as a `getFull()` joining two names, has no setter, no builder
-member and no constructor parameter of its name. A strict two-way mapper leaves it out of the pairing on either side. An
-edit mapper leaves it out on the side it writes, at its own pair and at every pair it converts below it, so `into`,
-`patchInto`, `patch` and an element merged by `@Id` leave it as the class derives it. Both hold on both paths and in the
-verifier: nothing could write the getter, so the mapper asks for no row or `keep` for it. A getter-only property that a
-builder member or a constructor parameter writes is refused like any other property nothing pairs with.
+member and no constructor parameter of its name. A strict two-way mapper leaves it out of the pairing on either side, so
+`into`, `patch` and an element merged by `@Id` leave it as the class derives it. This holds on both paths and in the
+verifier: nothing could write the getter, so the mapper asks for no row for it. A getter-only property that a builder
+member or a constructor parameter writes is refused like any other property nothing pairs with.
 
 `TwoWayMapper.into(target, source)` updates, in place, the properties the mapper writes, through the setters of the
 object it is handed, whatever strategy `forward` builds a new one with. A bean built by a builder or a constructor may
@@ -129,9 +128,9 @@ assert managed.getLines() == lines; // the same list, now holding dto's lines
 ```
 
 **Adders, removers and back-references.** No row says how a collection is written. A mapper writing a collection
-property of a bean, through `forward`, `backward`, `into` or an edit mapper's `patchInto`, ties each converted element
-to the owner by the rule below, read from what the classes declare, and `patch` builds its result through the same
-adders. A property's type alone decides nothing. The same rule runs on the runtime and the generated path.
+property of a bean, through `forward`, `backward` or `into`, ties each converted element to the owner by the rule below,
+read from what the classes declare, and `patch` builds its result through the same adders. A property's type alone
+decides nothing. The same rule runs on the runtime and the generated path.
 
 | Step                                    | What decides it                                                                                                                                                                                                                                                                                                                                                               | What the write does                                                                                                                                                                                                                |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -204,9 +203,9 @@ Collections
   • Team.members: refilled in place
 ```
 
-`refilled in place` is what `into` and `patchInto` do; a new owner `forward` builds gets the converted collection
-through its setter. With `-Atelescope.verify=warn` the verifier prints the same line for each collection as a
-compile-time note; a default build prints none.
+`refilled in place` is what `into` does; a new owner `forward` builds gets the converted collection through its setter.
+With `-Atelescope.verify=warn` the verifier prints the same line for each collection as a compile-time note; a default
+build prints none.
 
 Coming from the `ADDERS` write strategy: delete the `writeBean(X.class, ADDERS)` row, since the adder is now found by
 its type. A bean with a no-argument constructor and an adder is built through its setters and adders with no row, also
@@ -251,11 +250,8 @@ Telescope.of(Page.class)                  // Page is a record holding List<Legac
 `TwoWayMapper<A, B>` exposing `forward` / `backward` / `read` / `patch` / `asTelescope` / `liftList` / `liftSet` /
 `liftOptional` / `liftMapValues`. `patch(base, partial)` overlays non-null fields of `partial` onto `base` — useful for
 sparse JSON / form updates. It always returns a new object, even when `partial` changes nothing, and never changes
-`base`. The PATCH of a managed entity is an edit mapper's: `Telescope.edits(Changes.class, Entity.class, rows...)`
-builds an `EditMapper`, whose rows run from the partial into the entity and whose `patchInto(target, partial)` writes
-into `target` only what the partial sends, the way `into` writes, so a field the partial leaves null keeps its value and
-a `Collection` or `Map` the target holds is refilled in place. It returns `target`. A `compute` or `constant` row runs
-on the way in, and `keep(Entity::getX)` names a property no edit writes.
+`base`. The PATCH of a managed entity is an updater's: `apply(Changes.class).to(Entity.class)` writes into the entity
+only what the change sends, as [changing an object](changing-an-object.md) explains.
 [type-conversion.md](type-conversion.md#which-factory) says which factory each job takes. `asTelescope()` returns the
 mapper as a `Telescope<A, B>` for `.then(...)` composition into a longer typed path (bridging record-side navigation
 into entity-side leaves, or vice versa). The `lift*` methods promote an element-level mapper to a container-level mapper

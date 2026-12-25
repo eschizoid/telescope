@@ -53,68 +53,12 @@ public final class Unpaired {
     final Predicate<String> targetUnwritable,
     final Predicate<String> sourceUnwritable
   ) {
-    return refusals(sides, sourceNames, match, filled, read, targetUnwritable, sourceUnwritable, false);
-  }
-
-  /**
-   * The refusals of an edit mapper, which is strict on both sides as a mapper that converts both
-   * ways is: as {@link #refusals}, with {@code filled} also holding the target properties no edit
-   * writes, those a {@code keep} names, those whose persistence mapping generates them and the
-   * back-reference a collection write sets, and each target property refused in words that offer
-   * {@code keep}.
-   */
-  public static List<String> editRefusals(
-    final Sides sides,
-    final List<String> sourceNames,
-    final PairingRules.MatchResult match,
-    final Set<String> filled,
-    final Set<String> read,
-    final Predicate<String> targetUnwritable,
-    final Predicate<String> sourceUnwritable
-  ) {
-    return refusals(sides, sourceNames, match, filled, read, targetUnwritable, sourceUnwritable, true);
-  }
-
-  /**
-   * Whether a target property nothing pairs with by name is a getter its class derives from its
-   * other state, which the mapper leaves out of every write. It is where an edit mapper writes the
-   * pair, its own pair or one it converts below it ({@code editWrites}), or where a mapper that
-   * converts both ways decides the pair's properties ({@code strictBothWays}); where no row writes
-   * the property ({@code rowWritten} false); and where {@code targetUnwritable} answers that its
-   * class has no setter, builder member or constructor parameter to write it. Nothing fills such a
-   * property and nothing could, so {@code forward} takes no step for it, and {@code into}, {@code
-   * patchInto}, {@code patch} and the in-place write of a merged element leave it as the target
-   * derives it. {@code targetUnwritable} is asked only of a property the facts before it leave in
-   * question.
-   */
-  public static boolean derivedLeftOut(
-    final boolean editWrites,
-    final boolean strictBothWays,
-    final boolean rowWritten,
-    final BooleanSupplier targetUnwritable
-  ) {
-    return (editWrites || strictBothWays) && !rowWritten && targetUnwritable.getAsBoolean();
-  }
-
-  private static List<String> refusals(
-    final Sides sides,
-    final List<String> sourceNames,
-    final PairingRules.MatchResult match,
-    final Set<String> filled,
-    final Set<String> read,
-    final Predicate<String> targetUnwritable,
-    final Predicate<String> sourceUnwritable,
-    final boolean edits
-  ) {
     final var refusals = new ArrayList<String>();
     final var namesakes = new HashSet<>(sourceNames);
     if (filled != null) {
       for (final var name : match.unmatchedTargets()) {
         if (filled.contains(name) || targetUnwritable.test(name)) continue;
-        if (edits) refusals.add(
-          PairingMessages.editUnfilled(sides.source(), sides.target(), sides.tgtSlot(), name, namesakes.contains(name))
-        );
-        else refusals.add(
+        refusals.add(
           namesakes.contains(name)
             ? PairingMessages.sameNameSourceRead(sides.source(), sides.target(), sides.tgtSlot(), sides.srcSlot(), name)
             : PairingMessages.noSameNameSource(sides.source(), sides.target(), sides.tgtSlot(), sides.srcSlot(), name)
@@ -130,6 +74,24 @@ public final class Unpaired {
       }
     }
     return refusals;
+  }
+
+  /**
+   * Whether a target property nothing pairs with by name is a getter its class derives from its
+   * other state, which the mapper leaves out of every write. It is where a mapper that converts
+   * both ways decides the pair's properties ({@code strictBothWays}); where no row writes the
+   * property ({@code rowWritten} false); and where {@code targetUnwritable} answers that its class
+   * has no setter, builder member or constructor parameter to write it. Nothing fills such a
+   * property and nothing could, so {@code forward} takes no step for it, and {@code into}, {@code
+   * patch} and the in-place write of a merged element leave it as the target derives it. {@code
+   * targetUnwritable} is asked only of a property the facts before it leave in question.
+   */
+  public static boolean derivedLeftOut(
+    final boolean strictBothWays,
+    final boolean rowWritten,
+    final BooleanSupplier targetUnwritable
+  ) {
+    return strictBothWays && !rowWritten && targetUnwritable.getAsBoolean();
   }
 
   /**

@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One row naming several properties, built by {@link Mapping#keep(Accessor, Accessor[])} and {@link
- * Mapping#drop(Accessor, Accessor[])}: the {@code keep} or {@code drop} of each property it names,
- * in the order it names them. Every factory reads it as those rows written one by one, so a mapper,
- * its generated bridge and the verifier refuse each property by its own name.
+ * One row naming several properties, built by {@link Mapping#drop(Accessor, Accessor[])}: the
+ * {@code drop} of each property it names, in the order it names them. Every factory reads it as
+ * those rows written one by one, so a mapper, its generated bridge and the verifier refuse each
+ * property by its own name.
  *
  * <p>Internal: users build it through those factories and never name this type.
  *

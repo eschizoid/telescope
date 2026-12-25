@@ -4,16 +4,16 @@ import io.github.eschizoid.telescope.internal.Beans;
 import jakarta.persistence.OptimisticLockException;
 
 /**
- * The refusal of an edit made against a version of an entity that the entity no longer holds: the
- * source of an edit mapper sends a value under the name of the entity's {@code @Version}, and the
- * entity the edit writes into holds another, so it changed after the client read it. Thrown by
- * {@code into}, {@code patchInto} and {@code patch}, and by the write of an element merged by
- * identifier, before anything is written. {@link #getEntity()} is the entity written into.
+ * The refusal of a change made against a version of an entity that the entity no longer holds: the
+ * client sends the version it read, and the entity holds another, so it changed after the client
+ * read it. A service compares the two before it writes anything and throws this, which both
+ * telescope starters answer with {@code 409 Conflict}. {@link #getEntity()} is the entity the
+ * change was meant for.
  *
  * <p>A subclass of the persistence API's own exception, so code that handles an optimistic-locking
- * failure handles this one, and a handler for this class handles only telescope's refusal. A
- * conflict that reaches the database past this check, a concurrent update committed between the
- * check and the flush, is the persistence provider's own exception, not this one.
+ * failure handles this one, and a handler for this class handles only this refusal. A conflict that
+ * reaches the database past the comparison, a concurrent update committed between it and the flush,
+ * is the persistence provider's own exception, not this one.
  */
 public class StaleEditException extends OptimisticLockException {
 
@@ -23,12 +23,13 @@ public class StaleEditException extends OptimisticLockException {
   private final transient Object sentVersion;
 
   /**
-   * Made by telescope-jpa when it refuses an edit; not meant to be thrown by hand.
+   * The refusal of a change made against version {@code sentVersion} of {@code entity}, in words of
+   * one's own.
    *
-   * @param message what the refusal says, naming the entity, its identifier and both versions
-   * @param entity the entity the edit writes into
+   * @param message what the refusal says
+   * @param entity the entity the change writes into
    * @param heldVersion the version the entity holds
-   * @param sentVersion the version the edit sends
+   * @param sentVersion the version the client read
    */
   public StaleEditException(
     final String message,

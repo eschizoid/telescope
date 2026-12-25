@@ -104,8 +104,8 @@ public interface BridgeProvider {
 
   /**
    * For a bridge a field declared, the field's raw type, {@code TwoWayMapper}, {@code Mapper} or
-   * {@code EditMapper}, whose type arguments are {@link #sourceType()} and {@link #targetType()};
-   * null where {@link #fieldName()} is.
+   * {@code Updater}, whose type arguments are {@link #sourceType()} and {@link #targetType()}; null
+   * where {@link #fieldName()} is.
    */
   default Class<?> fieldType() {
     return null;
@@ -171,11 +171,6 @@ public interface BridgeProvider {
 
   /** As {@link #mapper}, for a {@code Telescope.mapperForward} call and its forward mapper. */
   default Mapper<?, ?> forwardMapper(final Mapper<?, ?> built, final BridgeGrant grant) {
-    return built;
-  }
-
-  /** As {@link #mapper}, for a {@code Telescope.edits} call and its edit mapper. */
-  default EditMapper<?, ?> editMapper(final EditMapper<?, ?> built, final BridgeGrant grant) {
     return built;
   }
 }

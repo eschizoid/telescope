@@ -3,7 +3,6 @@ package io.github.eschizoid.telescope.spring;
 import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -25,8 +24,8 @@ import org.springframework.core.Ordered;
 
 /**
  * Explains a startup that failed because no bean at all has the type a {@code TwoWayMapper<A, B>},
- * {@code Mapper<A, B>} or {@code EditMapper<A, B>} injection point asks for. The starter registers
- * a bean only for a mapper field marked {@code @Bridge} that telescope-codegen compiled, so a field
+ * {@code Mapper<A, B>} or {@code Updater<A, B>} injection point asks for. The starter registers a
+ * bean only for a mapper field marked {@code @Bridge} that telescope-codegen compiled, so a field
  * without the annotation, or a module whose build lost the processor, leaves the injection point
  * with nothing to take; and a {@code @Bridge} field of the pair declared as another of the three
  * types is a bean of that type, which the analysis names, every such field by its binary name.
@@ -45,7 +44,6 @@ public final class MissingMapperBeanAnalyzer
     TwoWayMapper.class,
     Mapper.class,
     MapChain.class,
-    EditMapper.class,
     Updater.class
   );
 

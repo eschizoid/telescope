@@ -552,3 +552,64 @@ class OrderController {
 ```
 
 </details>
+
+## From edits to apply
+
+`Telescope.edits(...)` and `EditMapper` are gone in 2.6.0.
+
+First the change that touches data. 2.5.0 replaced all of an order's lines with those a PATCH sent. With
+`matching(OrderLine::getId)`, a client that does not send the ids yet adds every line again, with each PATCH. Until
+every client sends them, clear the held lines in the service where the change sends lines, then update:
+
+```java
+if (sent.lines() != null) order.getLines().clear(); // this client's lines carry no id: they are all of them
+CHANGES.update(order, sent);
+```
+
+An order holding three lines, sent two with no id, then holds the two sent, not five; sent no `lines`, only a new
+address, it keeps its three; and sent an empty list, it holds none, as 2.5.0 left it (`ApplyEntitiesTest`).
+
+Each line written with `edits` has a line of its own now:
+
+| With `edits` (2.5)                                                                                                 | With `apply` (2.6)                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@Bridge EditMapper<OrderChanges, Order> CHANGES = edits(OrderChanges.class, Order.class, keep(Order::getNumber))` | `Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class).protect(Order::getNumber)`, with no `@Bridge`: left on the field, it fails the build |
+| `changes.patchInto(order, sent)`                                                                                   | `changes.update(order, sent)`                                                                                                                                          |
+| `changes.into(order, sent)`                                                                                        | `changes.replace(order, sent)`                                                                                                                                         |
+| `changes.forward(sent)`                                                                                            | a mapper of `map(OrderChanges.class).to(Order.class)`, `.map(sent)`                                                                                                    |
+| `PLACE = edits(PlaceOrder.class, Order.class, ...)`, a create request                                              | `PLACE = map(PlaceOrder.class).to(Order.class)`, then `PLACE.map(sent)`                                                                                                |
+| `keep(Order::getTrackingNumber)` on a mapper that creates the order                                                | `set(Order::getTrackingNumber).to(null)` in the `map` chain                                                                                                            |
+| `record OrderChanges(int quantity)`                                                                                | `record OrderChanges(Integer quantity)`: an updater refuses an `int` sent, which cannot say it was left out                                                            |
+| `changes.patch(order, sent)`, a copy                                                                               | none: copy the order yourself, then `update` the copy                                                                                                                  |
+| `drop(OrderChanges::note)`                                                                                         | `except(OrderChanges::note)`                                                                                                                                           |
+| `drop(PlaceOrder::note)` on a mapper that creates the order                                                        | nothing in a `map` chain, where a property no word reads needs none and `except` is refused; in a `mapAll` chain, `except(PlaceOrder::note)`                           |
+| `to(LineChanges::code, OrderLine::getSku)`                                                                         | `set(OrderLine::getSku).from(LineChanges::code)`                                                                                                                       |
+| `constant(Order::getStatus, OPEN)`                                                                                 | `set(Order::getStatus).to(OPEN)`, or `setOnce` to write it only on a new line                                                                                          |
+| `compute(OrderLine::getUnitPrice, service(Catalog::price))`                                                        | `set(OrderLine::getUnitPrice).using(Catalog::price)`, which prices a held line again as 2.5.0 did; `setOnce` prices only a new line                                    |
+| `via(OrderChanges::lines, Order::getLines, LINE_EDITS)`                                                            | `each(Order::getLines, LINE)`, `LINE` an updater with `.matching(OrderLine::getId)`                                                                                    |
+| a `version` sent, compared by telescope, 409 on a stale one                                                        | `except(OrderChanges::version)`, and the service compares it and throws `StaleEditException`, still 409 on both starters                                               |
+| `when(Checks::held, compute(...))`                                                                                 | a method that gives null where the condition does not hold                                                                                                             |
+| `backReference(OrderLine::getOrder)`                                                                               | `@OneToMany(mappedBy = "order")`, or set it in the service                                                                                                             |
+| a field bean `EditMapper<OrderChanges, Order>`                                                                     | a field bean `Updater<OrderChanges, Order>`                                                                                                                            |
+
+The service's comparison is one line:
+
+```java
+if (!order.getVersion().equals(sent.version())) throw new StaleEditException(order, order.getVersion(), sent.version());
+```
+
+Six things change with no compile error to say so:
+
+1. An `update` keeps the lines it is not sent. A PATCH with `edits` removed them. Remove a line in the service, or send
+   the whole list with `replace`.
+2. A sent map is merged by key: an entry sent is written, one not sent stays, and a null value changes nothing. `edits`
+   replaced the map.
+3. An empty map, or an empty collection an `each` writes, changes nothing on `update`. On `replace` it empties the held
+   one.
+4. An `update` keeps the lines in the order the entity holds them, whatever order the request sends; `replace` follows
+   the order sent.
+5. An `Optional.empty()` sent clears the property on `update`, where `edits` kept the value.
+6. A property a sent line or nested object leaves out is kept by `update`. On a PATCH, `edits` set it to null:
+   `{"id": 1, "quantity": 7}` erased the line's `sku`.
+
+A bean that answers null leaves the held value as it is, as `edits` did.

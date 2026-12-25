@@ -85,9 +85,6 @@ class RowMistakeErrorsTest {
   private static final String MAPPER =
     "TwoWayMapper<Order, OrderDto> M = Telescope.mapper(Order.class, OrderDto.class,";
 
-  private static final String EDITS =
-    "EditMapper<OrderChanges, OrderEntity> M = Telescope.edits(OrderChanges.class, OrderEntity.class,";
-
   @Test
   @DisplayName("a row converting a property into one of another type is reported on the row, naming both types")
   void wrongTargetType() {
@@ -445,18 +442,6 @@ class RowMistakeErrorsTest {
     assertDocuments("no suitable method found for path(");
     assertTrue(firstError(plain).getMessage(Locale.ROOT).contains("has incompatible bounds"));
     assertDocuments("has incompatible bounds");
-  }
-
-  @Test
-  @DisplayName("a row of an edit naming a property of the wrong side says which side it names")
-  void editRowOnTheWrongSide() {
-    final var mistake = bridge(EDITS, "keep(OrderChanges::note)");
-    assertFirstErrorOnRow(
-      mistake,
-      "this row names OrderChanges::note, a property of the source OrderChanges, where it takes a property of" +
-        " the target OrderEntity"
-    );
-    assertCompiles(bridge(EDITS, "keep(OrderEntity::getNumber)"));
   }
 
   @Test

@@ -183,7 +183,7 @@ final class ChainForm {
   );
   private static final Pattern FIELD = Pattern.compile(
     "@(?:io\\.github\\.eschizoid\\.telescope\\.annotations\\.)?Bridge\\s+" +
-      "((?:(?:public|private|protected|static|final)\\s+)*)(?:[\\w.]+\\.)?(TwoWayMapper|Mapper|EditMapper)\\s*" +
+      "((?:(?:public|private|protected|static|final)\\s+)*)(?:[\\w.]+\\.)?(TwoWayMapper|Mapper)\\s*" +
       "<\\s*([\\w.]+(?:<[^>]*>)?)\\s*,\\s*([\\w.]+(?:<[^>]*>)?)\\s*>\\s+(\\w+)\\s*="
   );
   private static final Pattern FACTORY = Pattern.compile(
@@ -219,7 +219,7 @@ final class ChainForm {
     final var codes = new LinkedHashMap<JavaFileObject, String>();
     for (final var source : sources) codes.put(source, text(source));
     final var all = String.join("\n", codes.values());
-    for (final var older : List.of("Telescope.merge(", "Telescope.edits(", "Telescope.fromMap(")) {
+    for (final var older : List.of("Telescope.merge(", "Telescope.fromMap(")) {
       if (all.contains(older) || all.contains("telescope.Telescope." + older.substring(10))) {
         return unsayable(Kind.OLDER_ONLY, older.substring(10, older.length() - 1) + " has no chain form");
       }
@@ -271,7 +271,6 @@ final class ChainForm {
         final var s = fields.group(3);
         final var t = fields.group(4);
         final var name = fields.group(5);
-        if (fields.group(2).equals("EditMapper")) return unsayable(Kind.OLDER_ONLY, "an edit mapper has no chain form");
         final var factory = FACTORY.matcher(initializer);
         if (!factory.find()) return unsayable(Kind.GAP, "a @Bridge field initialised otherwise than by a factory");
         if (!factory.group(1).equals("mapper") && !factory.group(1).equals("mapperForward")) {

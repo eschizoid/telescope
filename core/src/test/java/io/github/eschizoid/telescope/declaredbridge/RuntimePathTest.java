@@ -53,7 +53,6 @@ class RuntimePathTest {
     import io.github.eschizoid.telescope.Sources;
     import io.github.eschizoid.telescope.Telescope;
     import io.github.eschizoid.telescope.annotations.Bridge;
-    import io.github.eschizoid.telescope.conversion.EditMapper;
     import io.github.eschizoid.telescope.conversion.Mapper;
     import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
@@ -66,8 +65,6 @@ class RuntimePathTest {
       public static final Mapper<Item, ItemDto> DTO = Telescope.mapperForward(Item.class, ItemDto.class);
       @Bridge
       public static final TwoWayMapper<Note, NoteDto> NOTE = Telescope.mapper(Note.class, NoteDto.class);
-      @Bridge
-      public static final EditMapper<ItemDto, Entry> EDITS = Telescope.edits(ItemDto.class, Entry.class);
       @Bridge
       public static final Mapper<Sources, Summary> SUMMARY = Telescope.merge(
         Summary.class, auto(Item.class), auto(Note.class));
@@ -195,7 +192,6 @@ class RuntimePathTest {
       List.of(
         NOT_COMPILED,
         NOT_COMPILED.replace("DTO (Item → ItemDto)", "NOTE (Note → NoteDto)"),
-        NOT_COMPILED.replace("DTO (Item → ItemDto)", "EDITS (ItemDto → Entry)"),
         NOT_COMPILED.replace("DTO (Item → ItemDto)", "SUMMARY (Sources → Summary)")
       ),
       warnings.messages()
@@ -246,10 +242,6 @@ class RuntimePathTest {
     assertEquals(
       List.of(
         NOT_REGISTERED,
-        NOT_REGISTERED.replace("NOTE (Note → NoteDto)", "EDITS (ItemDto → Entry)").replace(
-          "NoteToNoteDto",
-          "ItemDtoToEntry"
-        ),
         NOT_REGISTERED.replace("NOTE (Note → NoteDto)", "SUMMARY (Sources → Summary)").replace(
           "NoteToNoteDto",
           "SourcesToSummary"

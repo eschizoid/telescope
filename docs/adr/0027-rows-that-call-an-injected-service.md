@@ -2,6 +2,10 @@
 
 **Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04 and 2026-12-25; the registry removed 2026-12-24)
 
+> **Note (2026-12-25, `edits` removed).** `Telescope.edits(...)` and `EditMapper` are removed in 2.6.0 (ADR-0029). The
+> `EditMapper<OrderChanges, Order>` fields and beans below read today as updaters of `apply(...).to(...)`, an
+> `Updater<OrderChanges, Order>` bean, whose `set(...).using(Bean::method)` calls a bean as `service(...)` does.
+
 > **Amendment (2026-12-25, a library's field nothing injects is never built).** A field's bean whose rows call a service
 > is built at startup when it is the application's own or the application injects it, so a missing service fails startup
 > naming the field and the word, and a library's field the application does not inject is never built and looks up no

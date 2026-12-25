@@ -1,14 +1,11 @@
 package io.github.eschizoid.telescope.jpa;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
-import static io.github.eschizoid.telescope.Telescope.edits;
-import static io.github.eschizoid.telescope.mapping.Mapping.keep;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -49,8 +46,8 @@ import org.junit.jupiter.api.Test;
  * A mapper of {@code apply(...).to(...)} changing managed entities, on both paths: a generated
  * identifier, a version and a back-reference need no {@code protect}, a new line points back at its
  * order, the managed collection keeps its identity, a change to the lines alone moves the order's
- * version, a customer sent by identifier becomes a reference, and no change issues a statement more
- * than the mapper of {@code edits(...)} writing the same change.
+ * version, and a customer sent by identifier becomes a reference, each change at the statements it
+ * costs.
  */
 class ApplyEntitiesTest {
 
@@ -110,20 +107,6 @@ class ApplyEntitiesTest {
       .each(Delivery::getItems, ITEM);
   }
 
-  /**
-   * The mappers of {@code edits(...)} for the same pairs, whose statements the changes are held to.
-   */
-  static final class Edits {
-
-    static final EditMapper<LineEdit, OrderLine> LINE = edits(
-      LineEdit.class,
-      OrderLine.class,
-      keep(OrderLine::getUnitPrice)
-    );
-
-    static final EditMapper<OrderChanges, Order> ORDER = edits(OrderChanges.class, Order.class, keep(Order::getNumber));
-  }
-
   private static final Catalog CATALOG = new Catalog();
   private static Store store;
 
@@ -171,25 +154,74 @@ class ApplyEntitiesTest {
   }
 
   @Test
-  @DisplayName("updating line 2's quantity writes only it, moves the order's version, and costs what edits costs")
+  @DisplayName(
+    "lines sent with no ids are added beside the held ones, and a service that clears the held lines first is left" +
+      " with the lines sent"
+  )
+  void linesSentWithoutIdentifiers() {
+    final var sent = new OrderChanges(null, null, List.of(new LineEdit(null, "mug", 2), new LineEdit(null, "tea", 1)));
+    for (final var path : paths().entrySet()) {
+      final var added = store.seed();
+      store.withOrder(
+        added[0],
+        session ->
+          order -> {
+            path.getValue().with(CATALOG, session).update(order, sent);
+            return null;
+          }
+      );
+      assertEquals(
+        "[#:mugx1@4.50, #:teax2@3.00, #:teax3@3.00, #:mugx2@4.50, #:teax1@3.00]",
+        lines(store.stored(added[0])),
+        path.getKey()
+      );
+      final var cleared = store.seed();
+      store.withOrder(
+        cleared[0],
+        session ->
+          order -> {
+            if (sent.lines() != null) order.getLines().clear();
+            path.getValue().with(CATALOG, session).update(order, sent);
+            return null;
+          }
+      );
+      assertEquals("[#:mugx2@4.50, #:teax1@3.00]", lines(store.stored(cleared[0])), path.getKey());
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "behind the same guard, a change that sends no lines keeps the three held, and one that sends an empty list" +
+      " leaves none, as a PATCH did before"
+  )
+  void theGuardClearsOnlyWhereLinesAreSent() {
+    for (final var path : paths().entrySet()) {
+      for (final var sent : List.of(
+        new OrderChanges(null, "2 Side St", null),
+        new OrderChanges(null, null, List.<LineEdit>of())
+      )) {
+        final var ids = store.seed();
+        store.withOrder(
+          ids[0],
+          session ->
+            order -> {
+              if (sent.lines() != null) order.getLines().clear();
+              path.getValue().with(CATALOG, session).update(order, sent);
+              return null;
+            }
+        );
+        assertEquals(
+          sent.lines() == null ? "[#:mugx1@4.50, #:teax2@3.00, #:teax3@3.00]" : "[]",
+          lines(store.stored(ids[0])),
+          path.getKey() + " " + sent
+        );
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("updating line 2's quantity writes only it, moves the order's version, and costs two statements")
   void updateOneLine() {
-    final var ids = store.seed();
-    store.withOrder(
-      ids[0],
-      session ->
-        order -> {
-          Edits.ORDER.with(session).into(
-            order,
-            new OrderChanges(
-              ids[4],
-              "1 Main St",
-              List.of(new LineEdit(ids[1], "mug", 1), new LineEdit(ids[2], "tea", 9), new LineEdit(ids[3], "tea", 3))
-            )
-          );
-          return null;
-        }
-    );
-    final var edits = store.statistics().getPrepareStatementCount();
     for (final var path : paths().entrySet()) {
       final var seeded = store.seed();
       store.withOrder(
@@ -210,7 +242,6 @@ class ApplyEntitiesTest {
       final var stored = store.stored(seeded[0]);
       assertEquals("[#:mugx1@4.50, #:teax9@3.00, #:teax3@3.00]", lines(stored), path.getKey());
       assertEquals(1L, stored.getVersion(), path.getKey() + ": a change to the lines alone moves the version");
-      assertEquals(edits, statements, path.getKey() + ": no statement more than edits");
       assertEquals(2L, statements, path.getKey() + ": the line's UPDATE and the order's version");
     }
   }
@@ -296,19 +327,8 @@ class ApplyEntitiesTest {
   }
 
   @Test
-  @DisplayName("a replace removes the held lines not sent, and makes a customer sent by id a reference, as edits costs")
+  @DisplayName("a replace removes the held lines not sent, and makes a customer sent by id a reference")
   void replaceRemovesAndRefers() {
-    final var ids = store.seed();
-    final var full = new OrderChanges(ids[5], "2 Side St", List.of(new LineEdit(ids[2], "tea", 2)));
-    store.withOrder(
-      ids[0],
-      session ->
-        order -> {
-          Edits.ORDER.with(session).into(order, full);
-          return null;
-        }
-    );
-    final var edits = store.statistics().getPrepareStatementCount();
     for (final var path : paths().entrySet()) {
       final var seeded = store.seed();
       store.withOrder(
@@ -327,8 +347,7 @@ class ApplyEntitiesTest {
       assertEquals("[#:teax2@3.00]", lines(stored), path.getKey());
       assertEquals("bo", stored.getCustomer().getName(), path.getKey());
       assertEquals("2 Side St", stored.getAddress(), path.getKey());
-      assertEquals(edits, statements, path.getKey() + ": no statement more than edits");
-      assertEquals(4L, statements, path.getKey() + ": four statements, as edits issues");
+      assertEquals(4L, statements, path.getKey() + ": four statements");
     }
   }
 

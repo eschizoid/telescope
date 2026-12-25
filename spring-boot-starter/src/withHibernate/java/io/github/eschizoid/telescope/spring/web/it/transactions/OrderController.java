@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.spring.web.it.transactions;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.util.concurrent.CompletableFuture;
@@ -26,18 +26,15 @@ public class OrderController {
 
   private final EntityManager entities;
   private final TransactionTemplate transactions;
-  private final EditMapper<OrderChanges, Order> edits;
   private final Mapper<Order, OrderDto> dto;
 
   public OrderController(
     final EntityManagerFactory factory,
     final TransactionTemplate transactions,
-    final EditMapper<OrderChanges, Order> edits,
     final Mapper<Order, OrderDto> dto
   ) {
     this.entities = SharedEntityManagerCreator.createSharedEntityManager(factory);
     this.transactions = transactions;
-    this.edits = edits;
     this.dto = dto;
   }
 
@@ -55,21 +52,19 @@ public class OrderController {
   }
 
   /**
-   * Writes the change, flushes it, then maps, so the answer carries the version the flush wrote.
+   * Writes the change made against the version the order holds, flushes it, then maps, so the
+   * answer carries the version the flush wrote.
    */
   @Transactional
   @PatchMapping("/{number}")
-  public OrderDto change(@PathVariable final String number, @RequestBody final OrderChanges changes) {
-    final var order = edits.patchInto(find(number), changes);
+  public OrderDto change(@PathVariable final String number, @RequestBody final DeliveryChange sent) {
+    final var order = find(number);
+    if (sent.version() != null && !sent.version().equals(order.getVersion())) {
+      throw new StaleEditException(order, order.getVersion(), sent.version());
+    }
+    OrderMappers.CHANGES.update(order, sent);
     entities.flush();
     return dto.map(order);
-  }
-
-  /** Writes the change and maps it before the transaction's own flush. */
-  @Transactional
-  @PatchMapping("/{number}/unflushed")
-  public OrderDto changeUnflushed(@PathVariable final String number, @RequestBody final OrderChanges changes) {
-    return dto.map(edits.patchInto(find(number), changes));
   }
 
   /** Maps in the stage that reads the order, inside its transaction. */

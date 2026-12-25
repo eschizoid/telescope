@@ -48,28 +48,6 @@ class UnpairedTest {
   }
 
   @Test
-  @DisplayName("an edit mapper refuses a target nothing fills in its own words, naming a namesake another row takes")
-  void editRefusalsUseTheEditWords() {
-    final var refusals = Unpaired.editRefusals(
-      SIDES,
-      List.of("a", "c", "y"),
-      match(List.of("b", "c"), List.of("y")),
-      Set.of(),
-      Set.of(),
-      NONE,
-      NONE
-    );
-    assertEquals(
-      List.of(
-        PairingMessages.editUnfilled("Src", "Tgt", "field", "b", false),
-        PairingMessages.editUnfilled("Src", "Tgt", "field", "c", true),
-        PairingMessages.noSameNameTarget("Src", "Tgt", "field", "field", "y")
-      ),
-      refusals
-    );
-  }
-
-  @Test
   @DisplayName("a target a path, constant or compute row fills and a source a path row reads are not refused")
   void filledAndReadPropertiesPass() {
     final var refusals = Unpaired.refusals(
@@ -167,15 +145,14 @@ class UnpairedTest {
 
   @Test
   @DisplayName(
-    "a derived getter is left out where an edit mapper writes the pair or a two-way mapper decides it, unless a row" +
-      " writes it, and never where a lenient forward mapper converts it or a member writes it"
+    "a derived getter is left out where a two-way mapper decides the pair, unless a row writes it, and never where a" +
+      " lenient forward mapper converts it or a member writes it"
   )
   void aDerivedGetterIsLeftOutWhereTheMapperIsStrict() {
-    assertTrue(Unpaired.derivedLeftOut(true, false, false, () -> true), "an edit mapper's pair");
-    assertTrue(Unpaired.derivedLeftOut(false, true, false, () -> true), "a two-way mapper's pair");
-    assertFalse(Unpaired.derivedLeftOut(true, true, false, () -> false), "a member writes it");
-    assertFalse(Unpaired.derivedLeftOut(true, true, true, NOT_ASKED), "a row writes it");
-    assertFalse(Unpaired.derivedLeftOut(false, false, false, NOT_ASKED), "a lenient forward mapper's pair");
+    assertTrue(Unpaired.derivedLeftOut(true, false, () -> true), "a two-way mapper's pair");
+    assertFalse(Unpaired.derivedLeftOut(true, false, () -> false), "a member writes it");
+    assertFalse(Unpaired.derivedLeftOut(true, true, NOT_ASKED), "a row writes it");
+    assertFalse(Unpaired.derivedLeftOut(false, false, NOT_ASKED), "a lenient forward mapper's pair");
   }
 
   // Fails a test that asks a class for its write members when the other facts already decide.

@@ -193,11 +193,11 @@ module of their own, where an injection point of the application asks for its ty
 public class OrderResource {
 
   private final Orders orders;
-  private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, bound to the Catalog bean
+  private final Updater<OrderChanges, Order> changes; // OrderMappers.CHANGES, bound to the Catalog bean
 
-  OrderResource(Orders orders, EditMapper<OrderChanges, Order> edits) {
+  OrderResource(Orders orders, Updater<OrderChanges, Order> changes) {
     this.orders = orders;
-    this.edits = edits;
+    this.changes = changes;
   }
 }
 ```
@@ -209,15 +209,15 @@ public class OrderResource {
   and a field it never compiled has no bean.
 - A field whose rows call no service is a bean holding the field's own value, created when something first uses it, so a
   field nothing injects costs nothing beyond its bean's metadata, whatever the field's type.
-- The bean is `@Named` after the field as its class writes it, `OrderMappers.EDITS`, where no other field of the
-  application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one does, as two classes
-  named `OrderMappers` in two packages do. It also injects by its type alone. A bean of the same type the application
-  produces as well stands beside it, so an injection point of that type with no qualifier fails the build with ArC's
-  ambiguity error, which lists both beans; `@Named("OrderMappers.EDITS")` picks the field's. Remove the producer of your
-  own; the field's bean is the same mapper.
+- The bean is `@Named` after the field as its class writes it, `OrderMappers.CHANGES`, where no other field of the
+  application gives that name, and by its class's binary name, `shop.OrderMappers.CHANGES`, where one does, as two
+  classes named `OrderMappers` in two packages do. It also injects by its type alone. A bean of the same type the
+  application produces as well stands beside it, so an injection point of that type with no qualifier fails the build
+  with ArC's ambiguity error, which lists both beans; `@Named("OrderMappers.CHANGES")` picks the field's. Remove the
+  producer of your own; the field's bean is the same mapper.
 - A CDI bean has one name, so the short name lasts only while it is unique: once another class of the same simple name
-  declares a field of the same name, the bean is named `shop.OrderMappers.EDITS` and an injection point
-  `@Named("OrderMappers.EDITS")` fails the build. Where that can happen, qualify by the full name.
+  declares a field of the same name, the bean is named `shop.OrderMappers.CHANGES` and an injection point
+  `@Named("OrderMappers.CHANGES")` fails the build. Where that can happen, qualify by the full name.
 - Two `map(...).to(...)` fields of one pair, a receipt for the shop and one for the warehouse, are two beans, each
   `@Named` after its field and injected by that name. An injection point of the pair with no name fails the build with
   ArC's ambiguity error, naming both.
@@ -266,11 +266,11 @@ injection point asking for its type fails the build. ArC would report `Unsatisfi
 report that says why:
 
 ```text
-No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
+No bean of type Updater<OrderChanges, Order> for parameter 'changes' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
 ```
 
 A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
-`Mapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one with
+`Mapper` and `Updater`, the report names it, and several such fields together by bean name, saying to pick one with
 `@Named` and its bean name when two share a type:
 
 ```text
@@ -308,9 +308,9 @@ application starts.
   `@Dependent` service is created once, for the field's bean, and lives as long as it does; every call goes through that
   one instance.
 
-Outside a container, `OrderMappers.EDITS.with(catalog)` returns the bound copy a test needs.
+Outside a container, `OrderMappers.CHANGES.with(catalog)` returns the bound copy a test needs.
 
-With `telescope-jpa`, an edit mapper that writes a `@ManyToOne` sent by identifier as a reference needs an
+With `telescope-jpa`, a mapper or an updater that writes a `@ManyToOne` sent by identifier as a reference needs an
 `EntityManager` the same way, and its bean is bound to the Hibernate ORM extension's `EntityManager` of the default
 persistence unit; see [telescope-jpa](../jpa/README.md). No qualifier picks another unit yet, so an application whose
 units are all named is refused at startup with that bean unsatisfied, and a field whose entities only a named unit
@@ -318,12 +318,12 @@ manages is refused when its bean is built, naming the entity the default unit do
 
 ## A stale edit answers 409
 
-An edit mapper with telescope-jpa compares the version a request sends with the one the entity it writes into holds, and
-refuses a stale edit with telescope-jpa's `StaleEditException` before writing anything, as
-[telescope-jpa's README](../jpa/README.md) shows. In an application with Quarkus REST, the extension answers that
-exception `409 Conflict`, with an `application/problem+json` body whose `detail` names the kind of entity and both
-versions, and whose `heldVersion` and `sentVersion` properties carry the two versions. The entity's identifier and the
-name of its version property belong to the database, so they stay in the exception's message, which is what a log shows:
+A service compares the version a request sends with the one the entity holds, and refuses a stale change with
+telescope-jpa's `StaleEditException` before writing anything, as [telescope-jpa's README](../jpa/README.md) shows. In an
+application with Quarkus REST, the extension answers that exception `409 Conflict`, with an `application/problem+json`
+body whose `detail` names the kind of entity and both versions, and whose `heldVersion` and `sentVersion` properties
+carry the two versions. The entity's identifier and the name of its version property belong to the database, so they
+stay in the exception's message, which is what a log shows:
 
 ```json
 {
@@ -350,10 +350,10 @@ application maps it.
 ## A refused value answers 422
 
 A row's function refuses a value it cannot accept by throwing core's `RefusedValueException`, naming the property of
-what it is handed, and an edit mapper with telescope-jpa refuses a reference sent by identifier that names no entity the
-same way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent
-the value: the property of the source holding it, and the position of an element in a list or the key of a value in a
-map. In an application with Quarkus REST, the extension answers it `422 Unprocessable Content`, with an
+what it is handed, and a mapper with telescope-jpa refuses a reference sent by identifier that names no entity the same
+way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent the
+value: the property of the source holding it, and the position of an element in a list or the key of a value in a map.
+In an application with Quarkus REST, the extension answers it `422 Unprocessable Content`, with an
 `application/problem+json` body whose `detail` is the refusal's message, whose `field` property is that path, and whose
 `errors` lists each value refused with its `field` and `reason`:
 
@@ -403,11 +403,11 @@ database's catalog of unique indexes the first time a refusal names a constraint
 }
 ```
 
-The property is the entity's, and names what the request sent where the edit mapper pairs the two by name; nothing
-checks that an edit wrote it. A constraint over several properties, a column two entities of one table map, a name
-another persistence unit gives another property, one Hibernate does not name, one another persistence provider reports,
-and every other refusal of a write, a foreign key or a column that may not be null among them, is answered as it was
-before, 500 unless the application maps it.
+The property is the entity's, and names what the request sent where the mapper pairs the two by name; nothing checks
+that a change wrote it. A constraint over several properties, a column two entities of one table map, a name another
+persistence unit gives another property, one Hibernate does not name, one another persistence provider reports, and
+every other refusal of a write, a foreign key or a column that may not be null among them, is answered as it was before,
+500 unless the application maps it.
 
 Both answers apply at every endpoint of the application: a `persist` of a duplicate in a resource, which answers 500
 without the extension, answers 409, whether the database refuses it at a flush or at the commit. Both come from

@@ -1,9 +1,7 @@
 package io.github.eschizoid.telescope.spring.web.fixtures.stale;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
-import static io.github.eschizoid.telescope.Telescope.edits;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import jakarta.persistence.OptimisticLockException;
@@ -14,13 +12,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * PATCHes a counter held at version 4, as a handler PATCHes the entity it loaded, and raises an
- * optimistic-locking failure of its own, as a flush past the version check would.
+ * PATCHes a counter held at version 4, as a handler PATCHes the entity it loaded, refusing a change
+ * made against another version, and raises an optimistic-locking failure of its own, as a flush
+ * past that check would.
  */
 @RestController
 public class CounterController {
 
-  static final EditMapper<CounterChanges, Counter> EDITS = edits(CounterChanges.class, Counter.class);
+  static final Updater<CounterChanges, Counter> CHANGES = apply(CounterChanges.class)
+    .to(Counter.class)
+    .except(CounterChanges::version);
 
   static final Updater<CounterCount, Counter> COUNT = apply(CounterCount.class)
     .to(Counter.class)
@@ -44,7 +45,11 @@ public class CounterController {
 
   @PatchMapping("/counters/1")
   public Counter change(@RequestBody final CounterChanges changes) {
-    return EDITS.patchInto(new Counter(1L, 4L, 0), changes);
+    final var counter = new Counter(1L, 4L, 0);
+    if (changes.version() != null && !changes.version().equals(counter.getVersion())) {
+      throw new StaleEditException(counter, counter.getVersion(), changes.version());
+    }
+    return CHANGES.update(counter, changes);
   }
 
   /**
