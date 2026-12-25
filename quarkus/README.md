@@ -172,11 +172,21 @@ class Checkouts {
 }
 ```
 
+Mappers kept in a module of their own need no setting: the provider `telescope-codegen` lists in that module's
+`META-INF/services` is enough, with no Jandex index, `beans.xml` or `quarkus.index-dependency`. Ask for such a mapper by
+its type: it has a bean only where an injection point of the application names its type, with no wildcard, directly,
+through `Instance` or as an `@All List`, and with no qualifier but its name. So the mappers of a library that the
+application never injects register no bean, are never built and look up none of their services, and
+`@Any Instance<Mapper<?, ?>>` or `Arc.container().select(...)` finds the application's own mappers alone. Its bean takes
+the name of the field as its class writes it only where no mapper of the application already has that name, else its
+binary name, so a library never renames the application's beans.
+
 [Mappers](../docs/mapping.md#beans-and-testing-without-a-container) shows one that asks a bean of yours. The rest of
 this section is the older form, a `@Bridge` field.
 
 For every `@Bridge` field of a class in the application's index, the extension registers one synthetic `@Singleton` bean
-of the field's declared type. A resource takes it by injection:
+of the field's declared type, and for a field of a module the application does not index, as one of mappers kept in a
+module of their own, where an injection point of the application asks for its type. A resource takes it by injection:
 
 ```java
 @Path("/orders")
@@ -257,14 +267,6 @@ report that says why:
 
 ```text
 No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
-```
-
-A mapper or updater declared in a class the application does not index registers no bean, as one in a module of its own
-that carries no index. The report names it, and the module is indexed with `quarkus.index-dependency` or a
-`META-INF/beans.xml` of its own:
-
-```text
-No bean of type Updater<OrderChanges, Order> for parameter 'changes' of shop.OrderResource constructor: shop.mappers.OrderMappers.CHANGES converts OrderChanges → Order, in a class the application does not index, and telescope registers a bean only for a field of a class it indexes. Index the module holding it, as with quarkus.index-dependency, or give it a META-INF/beans.xml.
 ```
 
 A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,

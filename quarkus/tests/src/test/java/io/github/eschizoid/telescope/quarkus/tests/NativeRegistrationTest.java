@@ -6,6 +6,7 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.RequestMappers;
+import io.github.eschizoid.telescope.quarkus.unindexed.stock.StockMappers;
 import io.quarkus.builder.BuildContext;
 import io.quarkus.builder.BuildStep;
 import io.quarkus.deployment.builditem.FeatureBuildItem;
@@ -25,8 +26,9 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * What the build registers for a native image, so every {@code @Bridge} field's bean runs its
  * generated bridge there: every telescope service provider, which ServiceLoader finds only when
  * registered, the classes whose method references the providers' rows decode, and the generated
- * bridge holders, which {@code Telescope.mapperForward} finds by name. The registrations are read
- * off the build, so the test runs on the JVM.
+ * bridge holders, which {@code Telescope.mapperForward} finds by name. A field of a module that
+ * carries no index is registered as one of the application's own. The registrations are read off
+ * the build, so the test runs on the JVM.
  */
 class NativeRegistrationTest {
 
@@ -112,5 +114,16 @@ class NativeRegistrationTest {
   )
   void methodReferencesAreRegistered() {
     assertThat(registered(LAMBDAS)).contains(RequestMappers.class.getName());
+  }
+
+  @Test
+  @DisplayName(
+    "a field of a module that carries no index has its provider, its lambdas and its class registered, as one of" +
+      " the application's own"
+  )
+  void anUnindexedModulesFieldIsRegistered() {
+    assertThat(registered(PROVIDERS)).contains(StockMappers.class.getName() + "_BINProvider");
+    assertThat(registered(LAMBDAS)).contains(StockMappers.class.getName());
+    assertThat(registered(CLASSES)).contains(StockMappers.class.getName());
   }
 }

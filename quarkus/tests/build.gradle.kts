@@ -49,6 +49,8 @@ dependencies {
     testImplementation("io.rest-assured:rest-assured")
     testImplementation("org.assertj:assertj-core:3.27.7")
     testAnnotationProcessor(project(":codegen"))
+    // Mappers of modules of their own that carry no index, on the class path of every application.
+    testImplementation(project(":telescope-quarkus-unindexed-stock"))
 }
 
 // The entity guide's Quarkus resource as the Quarkus consumer compiles it, which HeroResourceTest runs: the

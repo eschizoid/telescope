@@ -13,6 +13,11 @@ include("telescope-quarkus-deployment")
 project(":telescope-quarkus-deployment").projectDir = file("quarkus/deployment")
 include("telescope-quarkus-tests")
 project(":telescope-quarkus-tests").projectDir = file("quarkus/tests")
+// Two modules of mappers the test applications hold with no Jandex index.
+include("telescope-quarkus-unindexed-pricing")
+project(":telescope-quarkus-unindexed-pricing").projectDir = file("quarkus/unindexed/pricing")
+include("telescope-quarkus-unindexed-stock")
+project(":telescope-quarkus-unindexed-stock").projectDir = file("quarkus/unindexed/stock")
 include("benchmarks")
 
 include("examples:mapstruct-vs-telescope")
