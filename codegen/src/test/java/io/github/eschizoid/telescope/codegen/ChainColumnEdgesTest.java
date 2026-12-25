@@ -53,7 +53,7 @@ class ChainColumnEdgesTest {
   private static final String QUIET = "  Mapper<B, BD> QUIET = map(B.class).to(BD.class);\n";
 
   /** An interface {@code name} holding {@code fields}, each a chain written in place. */
-  private static String[] holder(final String name, final String... fields) {
+  static String[] holder(final String name, final String... fields) {
     return new String[] {
       "$." + name,
       "import static io.github.eschizoid.telescope.Telescope.map;\n" +
@@ -66,7 +66,7 @@ class ChainColumnEdgesTest {
     };
   }
 
-  private static String[] join(final String[]... parts) {
+  static String[] join(final String[]... parts) {
     final var out = new ArrayList<String>();
     for (final var part : parts) out.addAll(List.of(part));
     return out.toArray(String[]::new);
@@ -74,7 +74,7 @@ class ChainColumnEdgesTest {
 
   /** {@code holder.field} applied to {@code input}, as a string, or what refused it. */
   @SuppressWarnings("unchecked")
-  private static String answer(
+  static String answer(
     final Map<String, Class<?>> classes,
     final String holder,
     final String field,
@@ -105,7 +105,7 @@ class ChainColumnEdgesTest {
    * no generated class. A compilation the processor refuses answers with its first error's first
    * line, the package written as {@code $}.
    */
-  private static List<String> bothColumns(final String q, final String[] files, final Column run)
+  static List<String> bothColumns(final String q, final String[] files, final Column run)
     throws ReflectiveOperationException {
     final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
@@ -117,7 +117,7 @@ class ChainColumnEdgesTest {
   }
 
   @FunctionalInterface
-  private interface Column {
+  interface Column {
     String answer(Map<String, Class<?>> classes, String q) throws ReflectiveOperationException;
   }
 
