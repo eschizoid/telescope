@@ -118,10 +118,12 @@ chain of plain words. Changing an object the caller already holds had no such wo
 On `update`, an object of nulls only is nothing sent, at every depth, so none is built where none is held, nested, under
 a new key of a map of objects, or as an element of a matched list sent with no key; `replace` builds such an element as
 sent, and empties a held container sent null, as decision 5 says. On `replace`, a list of matched elements takes the
-order sent, in the list held, setting only the places that hold another element, except where the class writes it
-through an adder and a remover or the container policy says the provider cannot reorder it there or replace it only to
-reorder it, and an empty one sent where none is held leaves an empty one. Every getter is called before the first write,
-and on `update` the getter of a collection an `each` writes is called only where something was sent for it.
+order sent, in the list held, setting only the places that hold another element, except where the container policy says
+the provider cannot reorder it there; a list handed out as a view takes it through the setter only where the class has
+neither an adder nor a remover and the policy lets a new collection replace it, which telescope-jpa refuses for a
+collection the provider stores, not a `@Transient` one, and an element that would need such a replacement is refused
+before the first write. An empty list sent where none is held leaves an empty one. Every getter is called before the
+first write, and on `update` the getter of a collection an `each` writes is called only where something was sent for it.
 
 `set(H::x).from(step, UPDATER)` changes the nested object held through an updater of its own, or makes it where none is
 held, and `each(H::map, UPDATER)` does the same for the objects of a map, the key finding the one held. Such an updater

@@ -3988,7 +3988,13 @@ public final class DeepMap {
         sealedCases,
         forwardOnly
       );
-      return Iso.liftOptionalToNullable(eraseIso(elementIso));
+      final var lifted = Iso.liftOptionalToNullable(eraseIso(elementIso));
+      // An empty Optional into a primitive gives its default, as a null of the same name does.
+      if (d.elementTgt() instanceof Class<?> primitive && primitive.isPrimitive()) {
+        final var primitiveDefault = Placeholders.primitiveDefault(primitive);
+        return lifted.then(Iso.<Object, Object>of(v -> v == null ? primitiveDefault : v, v -> v));
+      }
+      return lifted;
     }
     if (decision instanceof PairDecision.NullableToOptional<Type> d) {
       final var elementIso = autoIso(

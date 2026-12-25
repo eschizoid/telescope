@@ -7067,6 +7067,22 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       );
     }
 
+    // An Optional unwrapped into a primitive: the literal an empty one gives, as a null of the same
+    // name gives it.
+    FieldPlan withForwardDefault(final String literal) {
+      return new FieldPlan(
+        kind,
+        subBridgeName,
+        qualifierMethod,
+        literal,
+        bwdNullDefault,
+        fwdContainerImpl,
+        bwdContainerImpl,
+        false,
+        userSuppliedBridge
+      );
+    }
+
     FieldPlan asRawContainer() {
       return new FieldPlan(
         kind,
@@ -7745,7 +7761,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           parentPkg
         );
         if (subPlan == null) return null;
-        plans.put(sf.name(), subPlan);
+        final var primitiveDefault = primitiveDefaultLiteral(tf.type().getKind()).orElse(null);
+        plans.put(sf.name(), primitiveDefault == null ? subPlan : subPlan.withForwardDefault(primitiveDefault));
         continue;
       }
       if (tgtShape != null && tgtShape.kind() == FieldPlan.Kind.OPTIONAL && srcShape == null) {
@@ -10090,13 +10107,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           readExpr +
           "))"
         : fwdHelper;
+      // A null Optional into a primitive gives its default, as an empty one does.
       case OPTIONAL_TO_NULLABLE -> "(" +
       readExpr +
-      " == null ? null : " +
+      " == null ? " +
+      (plan.fwdNullDefault() == null ? "null" : plan.fwdNullDefault()) +
+      " : " +
       readExpr +
       ".map(" +
       fwdElement +
-      ").orElse(null))";
+      ").orElse(" +
+      (plan.fwdNullDefault() == null ? "null" : plan.fwdNullDefault()) +
+      "))";
       case NULLABLE_TO_OPTIONAL -> "Optional.ofNullable(" + readExpr + ").map(" + fwdElement + ")";
       // Qualifier dispatch: emit a direct {@code UsingClass.methodName(value)} call. Otherwise
       // dispatch through the {@code __tx_<field>} BridgeFn singleton instance (legacy shape).

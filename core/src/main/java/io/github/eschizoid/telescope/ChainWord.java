@@ -9,6 +9,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Type;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -210,8 +211,17 @@ sealed interface ChainWord {
         if (at == null) break;
         at = ((Function<Object, Object>) step).apply(at);
       }
-      if (at != null) return convert == null ? at : convert.apply(at);
-      return orElse == null ? null : orElse.get();
+      // An empty Optional is nothing: the orElse answers it, whatever the property holds.
+      if (orElse != null && at instanceof Optional<?> optional && optional.isEmpty()) return orElse.get();
+      if (at != null) {
+        // A value converting into nothing, as an empty Optional into an object, takes the orElse.
+        final var converted = convert == null ? at : convert.apply(at);
+        if (converted != null || orElse == null) return converted;
+        return orElse.get();
+      }
+      if (orElse != null) return orElse.get();
+      // A null into an Optional converts into an empty one, as a property of the same name does.
+      return convert == null ? null : convert.apply(null);
     }
   }
 }

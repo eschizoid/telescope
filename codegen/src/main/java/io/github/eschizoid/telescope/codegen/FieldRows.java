@@ -2502,12 +2502,37 @@ final class FieldRows {
       final var written = accessorName(tgtArg);
       final var method = "__from_" + t.property();
       final var body = new StringBuilder();
+      // An empty Optional is nothing: with an orElse the method gives null for it, which the orElse
+      // answers, so it returns the property's type boxed.
+      final var lastGives =
+        elementAt(unit, args.getLast()) instanceof ExecutableElement last ? last.getReturnType() : null;
+      final var emptyAnswered =
+        helper != null &&
+        lastGives instanceof DeclaredType gives &&
+        ((TypeElement) gives.asElement()).getQualifiedName().contentEquals("java.util.Optional");
+      final var returned =
+        emptyAnswered && t.type().getKind().isPrimitive()
+          ? env.getTypeUtils().boxedClass((PrimitiveType) t.type()).asType()
+          : t.type();
       var value = SOURCE;
       for (var i = 0; i < args.size(); i++) {
         final var step = chainStep(args.get(i), value, written);
         if (step instanceof Refused refused) return refused;
         final var call = (String) step;
         if (i == args.size() - 1) {
+          if (emptyAnswered) {
+            body
+              .append("    final ")
+              .append(typeText(lastGives))
+              .append(" __last = ")
+              .append(call)
+              .append(";\n    if (__last == null || __last.isEmpty()) return null;\n");
+            body
+              .append("    return ")
+              .append(conversion == null ? "__last" : conversion.formatted("__last"))
+              .append(";\n");
+            break;
+          }
           body.append("    return ").append(conversion == null ? call : conversion.formatted(call)).append(";\n");
           break;
         }
@@ -2528,7 +2553,7 @@ final class FieldRows {
       chainMethods.add(
         (conversion == null ? "" : "  @SuppressWarnings(\"unchecked\")\n") +
           "  private static " +
-          typeText(t.type()) +
+          typeText(returned) +
           " " +
           method +
           "(final " +

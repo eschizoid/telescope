@@ -767,6 +767,28 @@ public final class ApplyWording {
   }
 
   /**
+   * A held collection a change cannot write where it is, which no new collection may replace, with
+   * no {@code method} to add or take out an element.
+   */
+  public static String notReplaceable(final String field, final String path, final String method) {
+    final var element = method.startsWith("remove") ? method.substring(6) : method.substring(3);
+    return (
+      field +
+      ": " +
+      path +
+      " is a collection a change cannot write where it is, and a persistence provider tracks it, so no new one" +
+      " replaces it; " +
+      (method.startsWith("remove") ? "taking out " : "adding ") +
+      article(element) +
+      " needs " +
+      method +
+      "(" +
+      element +
+      "); nothing was written"
+    );
+  }
+
+  /**
    * A held property that refers to another entity, whose sent namesake neither is its identifier
    * nor carries it; {@code identifier} is null where the identifier has several properties.
    */
