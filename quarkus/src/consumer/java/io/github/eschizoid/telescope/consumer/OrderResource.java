@@ -17,9 +17,9 @@ import lombok.RequiredArgsConstructor;
 import org.jboss.resteasy.reactive.RestResponse;
 
 /**
- * The README's Quarkus REST layer, 404 for an order that does not exist. Quarkus closes the session
- * with the transaction, so the resource holds it, and maps each entity the service answers inside
- * it, through the bean of {@code OrderMappers.DTO}.
+ * The entity guide's Quarkus REST layer, 404 for an order that does not exist. Quarkus closes the
+ * session with the transaction, so the resource holds it, and maps each entity the service answers
+ * inside it, through the bean of {@code OrderMappers.DTO}.
  */
 @Path("/orders")
 @Transactional

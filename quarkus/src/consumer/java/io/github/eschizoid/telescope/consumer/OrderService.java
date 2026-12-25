@@ -7,8 +7,8 @@ import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 
 /**
- * The README's Quarkus service layer: the hop between the request types and the entity, in the
- * transaction of the resource that calls it.
+ * The entity guide's Quarkus service layer: the hop between the request types and the entity, in
+ * the transaction of the resource that calls it.
  */
 @ApplicationScoped
 @RequiredArgsConstructor

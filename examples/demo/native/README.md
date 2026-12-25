@@ -1,5 +1,8 @@
 # A day at the shop, as a native image
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../../../docs/mapping.md) explains.
+
 The order service as one command that starts in milliseconds: it imports a partner's orders, takes a mobile-app order,
 applies a PATCH, takes an order through payment and shipping, and prints the views and an invoice, checking each answer.
 Compiled ahead of time, every mapper still has to work without the JVM's run-time class generation, which is why this

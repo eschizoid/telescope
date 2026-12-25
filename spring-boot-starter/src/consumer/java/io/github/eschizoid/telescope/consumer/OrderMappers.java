@@ -13,10 +13,10 @@ import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
- * The README's mapper fields, compiled with the starter alone on the class path: no row names the
- * generated identifiers, the version, the back-reference or the customer sent by its identifier,
- * which telescope-jpa, a dependency of the starter, accounts for at compile time as it does at run
- * time.
+ * The entity guide's mapper fields, compiled with the starter alone on the class path: no row names
+ * the generated identifiers, the version, the back-reference or the customer sent by its
+ * identifier, which telescope-jpa, a dependency of the starter, accounts for at compile time as it
+ * does at run time.
  */
 public final class OrderMappers {
 

@@ -25,10 +25,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The README's controller written without telescope: each handler converts the order the service
- * answers to an {@code OrderDto} itself, and a stale edit is answered with {@code 409} by a handler
- * of its own. It holds the transaction, so each conversion reads the lazy customer and lines inside
- * it.
+ * The entity guide's controller written without telescope: each handler converts the order the
+ * service answers to an {@code OrderDto} itself, and a stale edit is answered with {@code 409} by a
+ * handler of its own. It holds the transaction, so each conversion reads the lazy customer and
+ * lines inside it.
  */
 @RestController
 @RequestMapping("/orders")

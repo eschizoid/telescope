@@ -1,5 +1,8 @@
 # Navigation — the DSL surface & cookbook
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 The full `Telescope<S, A>` method inventory, worked recipes for every path shape, and the null semantics of the whole
 surface. [← back to README](../README.md)
 

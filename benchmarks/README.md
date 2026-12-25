@@ -1,5 +1,8 @@
 # telescope benchmarks
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../docs/mapping.md) explains.
+
 The `benchmarks` module holds the JMH micro-benchmarks for telescope. They compare telescope's runtime path, its
 generated code, hand-written Java, and MapStruct on the same fixtures. The module is not published.
 

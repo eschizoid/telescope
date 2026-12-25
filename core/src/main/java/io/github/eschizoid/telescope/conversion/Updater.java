@@ -25,6 +25,15 @@ import java.util.function.Supplier;
  * Mapper} or {@link EditMapper}: it makes no new object of its own, and a mapper of {@link
  * Telescope#map(Class)} that names it in an {@code each} makes the new elements.
  *
+ * <p>A collection gets its new contents in place where it is the JDK's own kind or one the
+ * persistence provider manages, and its getter gives that same collection again; any other goes
+ * through the setter. A {@code TreeSet}, or a set of elements with an {@code equals} of their own,
+ * has its matched elements written first and is then asked what it makes of them: elements equal by
+ * their key change freely, the set takes its elements again where an order or a hash moved, and
+ * where two have become one, the old values are put back and the change refused. A setter that does
+ * more than set its property is not undone by that. A getter that copies the elements themselves
+ * would lose a change to a matched one, so it is refused.
+ *
  * @param <P> what a change sends
  * @param <E> what it changes
  */

@@ -5,7 +5,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 
 /**
- * The README's resource written by hand, with no telescope mapper and no telescope
+ * The entity guide's resource written by hand, with no telescope mapper and no telescope
  * auto-configuration, held to every answer the resource telescope maps gives, with Open Session In
  * View off as well.
  */

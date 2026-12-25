@@ -20,11 +20,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 /**
- * What the README's order resource answers, on a real server over Hibernate and H2 with Spring
- * Boot's defaults, held alike against the resource telescope maps and the same resource written by
- * hand: each verb's status and body, and what a POST or a PATCH writes, read back in a transaction
- * of its own. Both controllers hold the transaction, so a response reads the lazy customer and
- * lines inside it, with Open Session In View off.
+ * What the entity guide's order resource answers, on a real server over Hibernate and H2 with
+ * Spring Boot's defaults, held alike against the resource telescope maps and the same resource
+ * written by hand: each verb's status and body, and what a POST or a PATCH writes, read back in a
+ * transaction of its own. Both controllers hold the transaction, so a response reads the lazy
+ * customer and lines inside it, with Open Session In View off.
  */
 abstract class OrderResourceContract {
 

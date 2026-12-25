@@ -1,5 +1,8 @@
 # The order-service demo
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../../docs/mapping.md) explains.
+
 A small shop sells mugs, T-shirts, caps and tote bags. Its order service is a REST API over a database: customers place
 orders, pay for them, the warehouse ships them, and an order that has not shipped can be cancelled. The service refuses
 what a shop would refuse: an unpaid order does not ship, a paid order no longer changes, and a shipped order is not

@@ -16,8 +16,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The README's service behind a controller that holds no transaction: the service's transaction has
- * committed by the time a handler maps what it answers, so each response is mapped after it.
+ * The entity guide's service behind a controller that holds no transaction: the service's
+ * transaction has committed by the time a handler maps what it answers, so each response is mapped
+ * after it.
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration
@@ -29,7 +30,7 @@ class ServiceTransactionApplication {
     return new Catalog();
   }
 
-  /** The README's handlers for one order, without {@code @Transactional}. */
+  /** The entity guide's handlers for one order, without {@code @Transactional}. */
   @RestController
   @RequestMapping("/orders")
   @RequiredArgsConstructor

@@ -1,5 +1,8 @@
 # Working with POJOs
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](mapping.md) explains.
+
 Deep-mapping and direct navigation for mutable bean classes — write strategies, `ofBean`, `@Bridge`, and the aliasing
 rules that come with mutability. [← back to README](../README.md)
 

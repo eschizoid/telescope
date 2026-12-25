@@ -32,7 +32,7 @@ dependencies {
     // ORM extension provides.
     implementation("io.quarkus:quarkus-hibernate-orm")
     implementation("io.quarkus:quarkus-jdbc-h2")
-    // The README's Quarkus repository is a Panache one, and its service and resource take Lombok's
+    // The entity guide's Quarkus repository is a Panache one, and its service and resource take Lombok's
     // constructor.
     implementation("io.quarkus:quarkus-hibernate-orm-panache")
     testCompileOnly(libs.lombok)
@@ -51,7 +51,7 @@ dependencies {
     testAnnotationProcessor(project(":codegen"))
 }
 
-// The README's Quarkus resource as the Quarkus consumer compiles it, which HeroResourceTest runs: the
+// The entity guide's Quarkus resource as the Quarkus consumer compiles it, which HeroResourceTest runs: the
 // entities, requests and mapper fields both starters share, with the Quarkus repository, service and
 // resource in place of the Spring ones.
 sourceSets.test {

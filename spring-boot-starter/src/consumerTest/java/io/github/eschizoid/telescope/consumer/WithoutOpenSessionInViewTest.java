@@ -22,11 +22,11 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 
 /**
- * The README's service behind a controller that holds no transaction, with Open Session In View
- * turned off: each response is mapped after the service's transaction has ended, and a response
- * type that reads the lazy customer finds no session to load it from, after a write has already
- * committed. telescope-jpa's README states the requirement this shows, which the README's own
- * controller meets by holding the transaction.
+ * The entity guide's service behind a controller that holds no transaction, with Open Session In
+ * View turned off: each response is mapped after the service's transaction has ended, and a
+ * response type that reads the lazy customer finds no session to load it from, after a write has
+ * already committed. telescope-jpa's README states the requirement this shows, which the entity
+ * guide's own controller meets by holding the transaction.
  */
 @SpringBootTest(
   classes = ServiceTransactionApplication.class,

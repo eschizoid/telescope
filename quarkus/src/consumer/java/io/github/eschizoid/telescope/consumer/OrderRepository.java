@@ -4,7 +4,7 @@ import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Optional;
 
-/** The README's Quarkus repository of orders. */
+/** The entity guide's Quarkus repository of orders. */
 @ApplicationScoped
 public class OrderRepository implements PanacheRepository<Order> {
 

@@ -15,11 +15,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The README's order: a generated identifier, a version, a lazy customer, fields a PATCH may never
- * change, and its lines, with no method that adds one: the back-reference {@code mappedBy} names is
- * set by the mapper's write. Its total is derived from the lines and never stored: with the
- * identifier annotated on its field, Hibernate reads and writes the fields and leaves the getter
- * alone.
+ * The entity guide's order: a generated identifier, a version, a lazy customer, fields a PATCH may
+ * never change, and its lines, with no method that adds one: the back-reference {@code mappedBy}
+ * names is set by the mapper's write. Its total is derived from the lines and never stored: with
+ * the identifier annotated on its field, Hibernate reads and writes the fields and leaves the
+ * getter alone.
  */
 @Entity
 @Table(name = "orders")

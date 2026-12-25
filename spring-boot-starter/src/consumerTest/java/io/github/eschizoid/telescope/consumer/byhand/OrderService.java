@@ -19,8 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The README's service written without telescope: it builds the order a POST sends, writes what a
- * PATCH sends into the order it reads, and prices each line, with no mapper.
+ * The entity guide's service written without telescope: it builds the order a POST sends, writes
+ * what a PATCH sends into the order it reads, and prices each line, with no mapper.
  */
 @Service
 @Transactional

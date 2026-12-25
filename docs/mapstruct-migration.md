@@ -1,108 +1,243 @@
-# Migrating from MapStruct to telescope
+# From MapStruct to telescope
 
-A working recipe for moving an existing MapStruct codebase to telescope **one mapper at a time** — no big-bang rewrite.
-For the feature-by-feature reference (every MapStruct capability, the telescope idiom, and the honest limitations), see
-the [parity matrix](mapstruct-parity.md). For the argument about _why_, run the head-to-head:
-`./gradlew :examples:mapstruct-vs-telescope:test`.
+You can move from MapStruct one mapper at a time. Both annotation processors run in one build, so the MapStruct mappers
+you have not moved keep working beside the ones you have. This page moves the shop from the README, a mapper at a time,
+with the MapStruct mapper first and the telescope mapper that replaces it after. [← back to README](../README.md)
 
-## The shape of the change
+Every mapper on this page, MapStruct's and telescope's, is compiled in one build of the shop, and a test runs both on
+the same input and checks that they give equal results. [Mappers](mapping.md) explains each telescope word in full.
 
-A MapStruct mapper is an annotated interface whose implementation is generated at compile time. A telescope mapper is a
-**value** you build and hold:
+## Both processors in one build
+
+Add telescope beside MapStruct. Nothing else changes:
+
+```kotlin
+implementation("org.mapstruct:mapstruct:1.6.3")
+annotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
+
+implementation("io.github.eschizoid:telescope-spring-boot-starter:2.5.0")
+annotationProcessor("io.github.eschizoid:telescope-codegen:2.5.0")
+```
+
+Then, for each mapper:
+
+1. Write the telescope mapper beside the MapStruct one.
+2. Check that both give the same result for the same input. A test that injects both is enough:
+
+   ```java
+   assertThat(toReceipt.map(order)).isEqualTo(receiptMapper.toReceipt(order));
+   ```
+
+3. Inject the telescope mapper where the MapStruct one was injected. On Spring Boot and Quarkus each telescope mapper is
+   a bean of its own type:
+
+   ```java
+   private final ReceiptMapper receiptMapper; // before
+
+   private final Mapper<Order, Receipt> toReceipt; // after
+   ```
+
+4. Delete the MapStruct mapper and the test. Move on to the next one.
+
+## A receipt
+
+MapStruct names each field in a string. The customer's name comes from inside the customer, the total from a method, and
+each payment case needs its own line:
 
 ```java
-// MapStruct — an annotated interface, implementation generated at compile time
-@Mapper
-public interface CustomerMapper {
-  @Mapping(source = "email", target = "contactEmail")
-  CustomerDto toDto(Customer customer);
+@Mapper(componentModel = "spring")
+interface ReceiptMapper {
+  @Mapping(target = "customerName", source = "customer.name", defaultValue = "walk-in")
+  @Mapping(target = "total", expression = "java(order.total())")
+  Receipt toReceipt(Order order);
 
-  Customer fromDto(CustomerDto dto); // the reverse direction is a second method
+  @SubclassMapping(source = Card.class, target = CardView.class)
+  @SubclassMapping(source = PayPal.class, target = PayPalView.class)
+  @BeanMapping(subclassExhaustiveStrategy = SubclassExhaustiveStrategy.RUNTIME_EXCEPTION)
+  PaymentView toView(Payment payment);
 }
 ```
 
+<!-- prettier-ignore -->
 ```java
-// telescope — one value, both directions
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
-
-TwoWayMapper<Customer, CustomerDto> MAPPER = Telescope.mapper(
-  Customer.class,
-  CustomerDto.class,
-  to(Customer::email, CustomerDto::getContactEmail)
-);
-// MAPPER.forward(customer) and MAPPER.backward(dto) — no second method
+Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+    .set(Receipt::customerName).from(Order::getCustomer, Customer::getName).orElse("walk-in")
+    .set(Receipt::total).from(Order::total);
 ```
 
-Strings become typed method references (the compiler checks them, the IDE refactors them), the reverse direction is
-free, and the mapper can [explain and trace itself](../README.md) — which is also how you _verify_ each migration step
-below.
+- `source = "customer.name"` becomes `from(Order::getCustomer, Customer::getName)`. Rename `getName` in your IDE and the
+  mapper follows.
+- `defaultValue` becomes `orElse`. Both fill the field where the value is null.
+- `expression = "java(order.total())"` becomes `from(Order::total)`. MapStruct does not check an expression, so a
+  mistake in it shows up as an error in the code MapStruct generates. A method reference is checked where you wrote it.
+- The payments need nothing. `Payment` and `PaymentView` are sealed, so each case of one becomes the case of the other
+  whose fields it has. MapStruct asks for a `@SubclassMapping` per case, and because `PaymentView` is an interface it
+  also needs a strategy for a case nobody listed.
 
-## Coexistence: migrate one mapper at a time
+## An item priced by a bean, and the order that holds it
 
-MapStruct and telescope run side by side indefinitely — they don't know about each other:
-
-1. Keep `mapstruct` + its processor on the build; add `telescope-core`.
-2. Pick one MapStruct mapper. Translate it (table below). Expose the telescope `TwoWayMapper<A, B>` wherever the old
-   bean was injected — in Spring / Quarkus, a `@Bridge` field is a bean of its own type, injected by its type or by the
-   field's name.
-3. Delete the MapStruct interface once its call sites are moved. Repeat.
-
-Nothing forces order: leave the long tail on MapStruct as long as you like.
-
-## Translation table
-
-| MapStruct                                                   | telescope                                                                                                                                                                                                                |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| implicit same-name mapping                                  | implicit too — `Telescope.mapper(A.class, B.class)` with zero rows deep-recurses by name                                                                                                                                 |
-| `@Mapping(source = "a", target = "b")`                      | `to(A::a, B::getB)`                                                                                                                                                                                                      |
-| `@Mapping(source = "x.y.z", target = "flat")`               | `to(path(A::x, X::y, Y::z), B::getFlat)`, shorthand for `to(Telescope.of(A.class).field(A::x).field(X::y).field(Y::z), B::getFlat)`                                                                                      |
-| `@Mapping(target = "t", ignore = true)`                     | `drop(A::t)` for a source-side field; a target-only field takes `constant(B::getT, …)` or the lenient `mapperForward(...)`                                                                                               |
-| `@Mapping(expression = "java(...)")`                        | `compute(B::getT, Names::full)` for a value read from the whole source (`static String full(A a)`); `toOneWay(A::src, B::getT, fn)` for one source field — a typed function, not a string of Java                        |
-| `@Mapping(constant = "fixed")` / `defaultValue`             | `constant(B::getT, "fixed")` / `toOrElse(A::x, B::getX, fallback)`                                                                                                                                                       |
-| implicit `String` ↔ number, enum or boolean, `List` ↔ `Set` | implicit too — same-named properties convert both ways on `mapper(...)` and `@Bridge`; a widening (`int` → `long`) converts on `mapperForward(...)` only                                                                 |
-| type conversion (source `String` → target `LocalDate`)      | `to(A::birthDate, B::getBirthDate, LocalDate::parse, LocalDate::toString)` — forward parses, backward formats                                                                                                            |
-| nested type reuse / `@Mapper(uses = …)`                     | `via(A::address, B::getAddress, addressMapper)`                                                                                                                                                                          |
-| `@AfterMapping` / `@BeforeMapping`                          | `mapper.andThen(dst -> …)` / `mapper.compose(src -> …)` — each a `Function`, as the mapper is one                                                                                                                        |
-| `void update(@MappingTarget E e, D d)`                      | `mapper.into(entity, dto)` (through setters; a written property with no setter is refused by name) / `mapper.patch(…)`                                                                                                   |
-| `CustomerDto toDto(Customer c, Address a)`                  | `Telescope.merge(CustomerDto.class, auto(Customer.class), from(Address::city, CustomerDto::getCity))`                                                                                                                    |
-| `unmappedTargetPolicy = ERROR`                              | free — strict `mapper(...)` refuses unmapped fields at construction (and at **compile time** with `telescope-codegen` on the processor path)                                                                             |
-| `unmappedTargetPolicy = WARN` (the default)                 | `Telescope.mapperForward(A.class, B.class)` — lenient one-way like MapStruct's default at runtime (silently, i.e. IGNORE; for a build-time warning instead, keep strict `mapper(...)` and set `-Atelescope.verify=warn`) |
-| `componentModel = "spring"/"cdi"`                           | a `@Bridge` field, which the starter makes a bean of its own type                                                                                                                                                        |
-| generated `…MapperImpl` you read to debug                   | `mapper.explain()` / `mapper.trace(input)` / flip a log level — [introspection](../README.md)                                                                                                                            |
-
-Every mapping row above is expanded — with evidence and limitations — in the [parity matrix](mapstruct-parity.md).
-
-## Verify each step (don't trust the diff, assert it)
-
-telescope's introspection makes each migrated mapper self-checking:
+A MapStruct mapper that needs a bean is an abstract class with the bean injected, and an expression that calls it. The
+order mapper uses it through `uses`:
 
 ```java
-import io.github.eschizoid.telescope.introspection.OpticNode.Mapped;
+@Mapper(componentModel = "spring")
+abstract class ItemMapper {
 
-// the migrated mapper maps everything the old one did — nothing silently dropped
-assertThat(mapper.explain().skipped()).isEmpty();
+  @Autowired
+  Catalog catalog;
 
-// the rename you carried over is real, enumerable data
-assertThat(mapper.explain().mapped()).contains(new Mapped("email", "contactEmail"));
+  @Mapping(target = "price", expression = "java(catalog.price(item))")
+  abstract Item toItem(CartItem item);
+}
 
-// and for one golden input, old and new agree
-assertThat(mapper.forward(sample)).isEqualTo(oldMapStructMapper.toDto(sample));
+@Mapper(componentModel = "spring", uses = ItemMapper.class)
+abstract class OrderMapper {
+
+  @Autowired
+  Pricing pricing;
+
+  @Mapping(target = "margin", expression = "java(pricing.margin(checkout))")
+  abstract Order toOrder(Checkout checkout);
+}
 ```
 
-That last equality assertion — run once per migrated mapper against the still-present MapStruct implementation — is the
-cheapest possible safety net, and you delete it together with the old interface.
+<!-- prettier-ignore -->
+```java
+Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
+    .set(Item::getPrice).using(Catalog::price);
 
-## Gotchas worth knowing up front
+Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
+    .each(Order::getItems, ITEM)
+    .set(Order::getMargin).using(Pricing::margin);
+```
 
-- **Strict vs lenient is a choice, not a default fight.** `Telescope.mapper(...)` is strict (bidirectional, refuses
-  unmapped fields); `Telescope.mapperForward(...)` is lenient one-way and matches MapStruct's default. Migrating a
-  mapper often _surfaces_ fields MapStruct was silently nulling — that's the point, not a regression.
-- **Multiple source parameters** go through `Telescope.merge(...)` with a `Sources` bag — the source-class check happens
-  at `forward(...)` time, not at the method signature (see the matrix row for details).
-- **Row-group reuse** (MapStruct's `@InheritConfiguration`) has no factory of its own: each mapper lists its rows in its
-  own call, and a shared group is plain Java, an array spread into the call. A row keyed to a pair the mapper never
-  visits fails fast when the mapper is built, naming the unreachable pair.
-- **Multi-constructor immutables** (MapStruct's `@Default`) aren't disambiguated — records and single-constructor
-  classes are the supported shapes.
-- **Hot loops:** the runtime path is reflective (fast enough outside hot paths); annotate the pair with
-  `@Focus`/`@Bridge` and the codegen path is reflection-free.
+- The injected bean and its expression become `using(Catalog::price)`. The starter hands the mapper the application's
+  `Catalog` at startup, and a test hands it one with `ITEM.with(new Catalog())`.
+- `uses = ItemMapper.class` becomes `each(Order::getItems, ITEM)`. A telescope mapper uses only the mappers it names, so
+  you can see on the mapper itself which one converts the items.
+
+## An enum
+
+<!-- prettier-ignore -->
+```java
+@Mapper(componentModel = "spring")
+interface StatusMapper {
+  @ValueMapping(source = "ARCHIVED", target = "CLOSED")
+  @ValueMapping(source = "DELETED", target = "CLOSED")
+  StatusView toView(Status status);
+}
+```
+
+<!-- prettier-ignore -->
+```java
+Mapper<Status, StatusView> STATUS = map(Status.class).to(StatusView.class)
+    .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);
+```
+
+Constants with the same name map themselves in both. Both stop the build when a constant has nowhere to go. Telescope
+has no `ANY_REMAINING`: a constant someone adds later has to be given a place, not a default.
+
+## Dates, numbers, defaults, constants and conditions
+
+The shipping email uses most of MapStruct's attributes:
+
+```java
+@Mapper(componentModel = "spring", uses = ReceiptMapper.class)
+interface ShippingEmailMapper {
+  @Mapping(target = "number", source = "order.number")
+  @Mapping(target = "receipt", source = "order")
+  @Mapping(target = "shippedOn", dateFormat = "dd/MM/yyyy")
+  @Mapping(target = "postage", numberFormat = "£#,##0.00")
+  @Mapping(target = "tracking", defaultValue = "not tracked")
+  @Mapping(target = "note", conditionQualifiedByName = "written", defaultValue = "-")
+  @Mapping(target = "sender", constant = "orders@shop.example")
+  ShippingEmail toEmail(Shipment shipment);
+
+  @Condition
+  @Named("written")
+  default boolean written(final String note) {
+    return note != null && !note.isBlank();
+  }
+}
+```
+
+<!-- prettier-ignore -->
+```java
+interface ShippingMappers {
+  DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+  Mapper<Shipment, ShippingEmail> EMAIL = map(Shipment.class).to(ShippingEmail.class)
+      .set(ShippingEmail::number).from(Shipment::order, Order::getNumber)
+      .set(ShippingEmail::receipt).from(Shipment::order, OrderMappers.RECEIPT)
+      .set(ShippingEmail::shippedOn).from(Shipment::shippedOn, DAY::format)
+      .set(ShippingEmail::postage).from(Shipment::postage, Money::show)
+      .set(ShippingEmail::tracking).from(Shipment::tracking).orElse("not tracked")
+      .set(ShippingEmail::note).from(Shipment::note, Notes::unlessBlank).orElse("-")
+      .set(ShippingEmail::sender).to("orders@shop.example");
+}
+```
+
+| MapStruct                                | telescope                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------ |
+| `dateFormat = "dd/MM/yyyy"`              | a `DateTimeFormatter` constant: `from(Shipment::shippedOn, DAY::format)` |
+| `numberFormat = "£#,##0.00"`             | a static method of yours: `from(Shipment::postage, Money::show)`         |
+| `defaultValue = "not tracked"`           | `.orElse("not tracked")`                                                 |
+| `constant = "orders@shop.example"`       | `.to("orders@shop.example")`                                             |
+| a `@Condition` method and `defaultValue` | a method that gives null where the condition fails, and `orElse`         |
+| `source = "order"` with `uses`           | `from(Shipment::order, OrderMappers.RECEIPT)`                            |
+
+A `numberFormat` cannot move as it is, because telescope refuses a `DecimalFormat` held in a constant: a
+`java.text.Format` keeps state while it formats, so one instance is not safe across threads. `Money.show` makes a new
+`NumberFormat` on each call, and gives the same text as the pattern above:
+
+```java
+final class Money {
+
+  static String show(final BigDecimal amount) {
+    return NumberFormat.getCurrencyInstance(Locale.UK).format(amount);
+  }
+}
+```
+
+The condition becomes a method that gives null for a blank note, so `orElse` fills it:
+
+```java
+final class Notes {
+
+  static String unlessBlank(final String note) {
+    return note.isBlank() ? null : note;
+  }
+}
+```
+
+## Word for word
+
+| MapStruct                                      | telescope                                                                  |
+| ---------------------------------------------- | -------------------------------------------------------------------------- |
+| fields with the same name                      | the same: they map themselves, at every depth                              |
+| `@Mapping(target = "x", source = "a.b")`       | `.set(T::x).from(S::getA, A::getB)`                                        |
+| `expression = "java(...)"`                     | `.from(...)` with a method of the source, or a step of your own            |
+| `defaultValue`                                 | `.orElse(value)`                                                           |
+| `constant`                                     | `.to(value)`                                                               |
+| `dateFormat`, `numberFormat`                   | a step: `DAY::format` on a constant, or a static method                    |
+| `@Condition`                                   | a method that gives null, then `.orElse(...)`                              |
+| `uses = OtherMapper.class`                     | `.each(T::xs, MAPPER)` for a collection, `.from(S::x, MAPPER)` for a value |
+| a bean injected into an abstract mapper        | `.set(T::x).using(Bean::method)`                                           |
+| `@ValueMapping`                                | `.set(T.X).from(S.Y, S.Z)`                                                 |
+| `@SubclassMapping` on sealed types             | nothing: the cases match by their fields                                   |
+| `unmappedTargetPolicy = ReportingPolicy.ERROR` | always on: a field nothing fills stops the build                           |
+| `componentModel = "spring"` or `"cdi"`         | each mapper is a bean on the Spring Boot and Quarkus starters              |
+| `@MappingTarget`                               | `Telescope.edits(...)`, in [changing an entity](changing-an-entity.md)     |
+
+## What to leave on MapStruct for now
+
+A telescope mapper cannot yet do these, so keep those mappers on MapStruct until it can:
+
+- **A field left empty on purpose**, as `@Mapping(target = "x", ignore = true)`. Every field of the result is filled.
+- **The other direction**, as `@InheritInverseConfiguration`. A telescope mapper goes one way; write a second one.
+- **`@SubclassMapping` on a hierarchy that is not sealed.**
+- **A `@Context` parameter, several source parameters, `Stream` sources and targets, `@BeforeMapping` and
+  `@AfterMapping`, and nested targets such as `target = "address.city"`.**
+
+A telescope mapper does not match an interface's properties by name yet, as a Spring Data projection's: name each getter
+with a `set`. [The comparison](mapstruct-comparison.md) lists what else differs between the two.

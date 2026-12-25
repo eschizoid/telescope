@@ -1,7 +1,8 @@
 # Type conversion
 
-Converting between types that represent the same data — hand-written conversions with `as(there, back)` and the deep
-recursive `Telescope.mapper(...)` factories. [← back to README](../README.md)
+This page is the reference for the older form of a mapper: the `Telescope.mapper(...)` and `mapperForward(...)`
+factories, their rows, and `@Bridge` fields. New mappers are written as `map(Order.class).to(Receipt.class)`, which
+[mappers](mapping.md) explains. [← back to README](../README.md)
 
 Two records that represent the same data (`Entity ↔ Dto`) convert through a bidirectional conversion that composes into
 longer paths like any other telescope.
@@ -83,136 +84,58 @@ one included, and with `telescope-jpa` a managed collection is merged by `@Id`: 
 nothing, and a changed one exactly one UPDATE. Only `edits` accepts `keep` and a `via` row naming an edit mapper;
 `mapper` and `mapperForward` refuse both by name.
 
-## A chain: `map(A.class).to(B.class)`
+## Rows on a `@Bridge` field
 
-A forward mapper can also be declared as a chain of words, with no annotation:
+A mapper is a `static final` field on any class, often the type it converts.
 
 ```java
-interface OrderMappers {
-  DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-
-  Mapper<Order, Receipt> RECEIPT = map(Order.class)
-    .to(Receipt.class)
-    .set(Receipt::customerName)
-    .from(Order::getCustomer, Customer::getName)
-    .orElse("walk-in")
-    .set(Receipt::status)
-    .from(Order::getStatus, STATUS)
-    .orElse(StatusView.UNKNOWN)
-    .set(Receipt::note)
-    .from(Order::getNote, String::trim)
-    .orElse(Notes::blank)
-    .set(Receipt::tax)
-    .using(TaxService::taxFor)
-    .orElse(BigDecimal.ZERO)
-    .set(Receipt::shop)
-    .to("Main street")
-    .set(Receipt::placedAt)
-    .from(Order::getPlacedAt, DAY::format)
-    .each(Receipt::items, LINE);
+public record Invoice(String id, Customer customer, long totalCents, String internalNote) {
+  @Bridge
+  static final Mapper<Invoice, InvoiceDto> DTO = mapperForward(
+    Invoice.class,
+    InvoiceDto.class,
+    // a renamed field
+    to(Invoice::id, InvoiceDto::number),
+    // a field read through a nested object
+    to(path(Invoice::customer, Customer::email), InvoiceDto::billTo),
+    // a field built from the whole invoice
+    compute(InvoiceDto::total, Money::format),
+    // a field left out on purpose
+    drop(Invoice::internalNote)
+  );
 }
+
+InvoiceDto dto = Invoice.DTO.map(invoice);
 ```
 
-| Word                              | Fills the target property with                                             |
-| --------------------------------- | -------------------------------------------------------------------------- |
-| (none)                            | the source property of its name, at every depth, with the built-in rules   |
-| `set(B::x).from(A::y)`            | one property of the source, or one method of it                            |
-| `set(B::x).from(A::y, step, ...)` | what up to five steps make of it, each taking what the one before gives    |
-| `set(B::x).from(A::y, MAPPER)`    | what `MAPPER` makes of one property of the source                          |
-| `set(B::x).using(Bean::method)`   | a method of a bean, taking the source or nothing, bound as a service is    |
-| `set(B::x).to(value)`             | `value`, made once, where the mapper is declared                           |
-| `.orElse(value)`                  | `value` wherever the `from` or `using` before it gives null                |
-| `.orElse(Owner::method)`          | what a method taking nothing gives, called only where that word gives null |
-| `each(B::xs, MAPPER)`             | each element of the source collection of its name, through `MAPPER`        |
+Fields with the same name on both sides map without a row, nested records included. The generated conversion calls
+`id()`, `customer().email()` and `Money.format(invoice)` directly. Leave the processor off the build and the same field
+runs the same rows at run time instead, with the same result.
 
-A step after the first is any method reference that takes the value so far: a method of the value (`String::trim`), a
-static method taking it (`Money::show`), or a method of a constant (`DAY::format`). A step is never called with null: a
-null skips the steps after it and the word gives null. The generated mapper calls each step directly. A constant is a
-`static final` field the generated mapper can reach; the processor refuses a method of anything else by name, since the
-generated mapper could not call it on the same object. A step bound to a `java.text.Format`, such as a `DecimalFormat`
-or a `SimpleDateFormat`, is refused on both paths, because a `Format` keeps state while it formats and one instance is
-not safe across threads; use a `java.time.format.DateTimeFormatter`, or a static method that makes a `Format` for each
-call.
+Each kind of difference between the two types has one row.
 
-`orElse` comes last on a `from` or `using` line, at most once, and has the target property's type, so after
-`from(Order::getStatus, STATUS)` it takes a `StatusView`. It fills the property wherever the word gave null, whichever
-step gave it. A condition is a method that gives null where it does not hold, followed by `orElse`. `orElse` fills nulls
-and nothing else: a constant of an enum with nowhere to go, or a case of a sealed interface no case takes, is still
-refused. `orElse(null)` and `to(null)` are refused; a property nothing fills is null already. A supplier given to
-`orElse` is written in place as a method reference; one given by a field or a call may be a lambda, which a native image
-cannot read, and the processor refuses it.
+| What differs                                | Row                                                              |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| a field has another name                    | `to(Order::customerName, OrderDto::fullName)`                    |
+| a field has another type                    | `to(Order::placedAt, OrderDto::placedOn, IsoDate.class)`         |
+| a field lives inside a nested object        | `to(path(Order::customer, Customer::city), OrderDto::city)`      |
+| a field is built from the source            | `compute(OrderDto::label, Labels::of)`                           |
+| a field is the same literal every time      | `constant(OrderDto::tenant, "production")`                       |
+| a field falls back to a default             | `toOrElse(Order::region, OrderDto::region, "EMEA")`              |
+| a date or number is written as text         | `toFormatted(Order::shipDate, OrderDto::shipDate, "dd.MM.yyyy")` |
+| a field converts through a mapper you wrote | `via(Order::lines, OrderDto::lines, LineMapper.class)`           |
+| a source field is left out                  | `drop(Order::internalNote)`                                      |
 
-`to(value)` and `orElse(value)` take a value made once, where the mapper is declared. The generated mapper writes a
-literal, an enum constant and a `static final` field it can reach as they are, and reads any other value, as
-`new BigDecimal("0.50")`, from the chain the field holds, the first time it needs it. Both paths then use the one object
-the expression made, so a value with a side effect or an identity behaves the same on both. The processor cannot read a
-private field, so it refuses such a value there and says to make the field package-private or hold the value in a
-`static final` field.
+| Call                           | What it does                                                        |
+| ------------------------------ | ------------------------------------------------------------------- |
+| `forward(source)`              | builds the target from the source                                   |
+| `backward(target)`             | builds the source from the target, the same rows run in reverse     |
+| `patch(base, partial)`         | returns a new object with only the fields the partial sets          |
+| `into(existing, source)`       | writes the source into an object you already hold                   |
+| `patchInto(existing, partial)` | on an `EditMapper`, writes into it only the fields the partial sets |
 
-A chain fills every property of what it builds. A target property nothing fills, at any depth, is refused; a source
-property nothing reads is fine. A property a word fills takes nothing from the source property of its name, so
-`set(Receipt::placedAt).from(Order::getPlacedAt, DAY::format)` turns a `LocalDate` into the `String` the receipt holds.
-Two sealed interfaces convert case by case: a case of the source becomes the one case of the target whose properties are
-all among its own. With the processor the refusal is a compile error on the field; without it the chain runs on the
-runtime path and is refused, in the same words, the first time it is used:
-
-```
-OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
-  Add giftNote to Order, or set(Receipt::giftNote).from(...)
-```
-
-A property of one name whose two types no built-in rule converts is refused the same way, before anything is built, with
-the reason and the words that fill it instead.
-
-A chain never converts through a mapper it does not name: a pair below its own converts by its names, on both paths,
-whatever other mappers exist. Where the processor sees another chain of such a pair, it refuses the chain and shows the
-word that names it, `each(T::many, INNER)` for a collection or `set(T::single).from(Src::single, INNER)` for one value.
-A `@Bridge` field or class never takes part: a chain's generated classes are its own, and a `@Bridge` mapper converts
-the same way with or without a chain beside it. A chain reads its source and never builds one, so a class with no
-constructor the mapper can call, or an abstract class, can be the source, at its own pair and every pair below it; an
-interface cannot yet. A null written into a primitive property gives the primitive's default, `0` or `false`, on both
-paths, as a `@Bridge` field does.
-
-Two words filling one property, an `each` naming a mapper of other elements, a `set` naming a method that is no
-property, and a lambda given to `from`, `using` or `orElse` are refused the same way; write each step as a method
-reference. Where a chain names another chain that is refused, only that refusal is reported. A chain's generated mapper
-converts forward only. A chain held in a nested class, or mapping one, is checked by the processor and runs on the
-runtime path.
-
-### Enum constants
-
-A chain maps one enum into another. Constants of one name map themselves; `set(TARGET).from(SOURCE, ...)` sends each
-source constant it lists to that target constant instead:
-
-```java
-Mapper<Status, StatusView> STATUS = map(Status.class)
-  .to(StatusView.class)
-  .set(StatusView.CLOSED)
-  .from(Status.ARCHIVED, Status.DELETED);
-
-Mapper<Order, OrderView> VIEW = map(Order.class)
-  .to(OrderView.class)
-  .set(OrderView::status)
-  .from(Order::getStatus, STATUS);
-```
-
-Every source constant must go somewhere, and every one that does not is named in one refusal. A target constant nothing
-produces is fine, and null gives null:
-
-```
-OrderMappers.STATUS: nothing says what Status.ARCHIVED becomes
-  Add ARCHIVED to StatusView, or set(StatusView....).from(Status.ARCHIVED)
-```
-
-The generated mapper is one `switch`. A constant the source enum gains after it was generated reaches its `default`,
-which throws, naming the constant and the field, rather than mapping it to anything.
-
-Another chain uses `STATUS` only where it names it: `set(...).from(Order::getStatus, STATUS)` for one value, and
-`each(OrderView::history, STATUS)` for a list or a set of them. Anywhere else a pair of enums converts by name, and
-where its constants do not all match, the refusal shows the mapper to declare and the word that names it. No word names
-a mapper for the enums an `Optional` or a map's values hold, which always convert by name. A map's keys are carried
-across unchanged, so a map keyed by `Status` cannot fill one keyed by `StatusView`, and the chain is refused by the
-property's name.
+A mapper is a value you can hold, pass around and ask questions of. `explain()` lists the fields it pairs, converts or
+skips, and `trace(input)` shows the same for one input, with its values; [introspection](introspection.md) covers both.
 
 ## Rows that call a service
 

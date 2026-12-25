@@ -110,7 +110,7 @@ class RefusalCauseChainTest {
     when(Checks::held, compute(Priced::price, Checks::price))
   );
 
-  /** The {@code Catalog} bean the README resource's line rows call. */
+  /** The {@code Catalog} bean the entity guide resource's line rows call. */
   @Singleton
   public static class Catalogs {
 

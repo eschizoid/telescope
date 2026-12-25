@@ -1,5 +1,8 @@
 # The order service on Quarkus
 
+> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
+> `map(...).to(...)`, which [mappers](../../../docs/mapping.md) explains.
+
 The same order API on Quarkus, with the orders kept in memory. The service, its rules and its mappers are the shared
 domain's, unchanged; what changes is the container. The partner import's SKU cleanup and mapping are interfaces that
 `telescope-codegen` writes as CDI beans here and as Spring beans in the Spring app.
