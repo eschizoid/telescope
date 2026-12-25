@@ -1,10 +1,6 @@
 # telescope-spring-boot-starter
 
-> Most examples on this page show the older form of a mapper, `mapperForward(...)` and `@Bridge` fields. New mappers are
-> written as `map(...).to(...)`, which [mappers](../docs/mapping.md) explains, and are beans with no annotation, as
-> [every mapper field is a bean](#every-mapper-field-is-a-bean) shows.
-
-The Spring Boot starter for [telescope](../README.md) registers every `@Bridge` mapper field as a bean of the field's
+The Spring Boot starter for [telescope](../README.md) registers every mapper and updater field as a bean of the field's
 own type, which you inject like any other. In a Spring MVC application, it answers telescope's refusals of what a
 request sent with 422 and 409.
 
@@ -81,11 +77,8 @@ class Checkouts {
 }
 ```
 
-[Mappers](../docs/mapping.md#beans-and-testing-without-a-container) shows one that asks a bean of yours. The rest of
-this section is the older form, a `@Bridge` field.
-
-For every `@Bridge` field, the starter registers one singleton bean of the field's declared type, so a class takes a
-mapper the way it takes its repository, by constructor injection:
+An updater written as `apply(...).to(...)` is a bean of its own type the same way, so a class takes its mappers the way
+it takes its repository, by constructor injection:
 
 ```java
 @RestController
@@ -98,11 +91,11 @@ class OrderController {
 }
 ```
 
-- The bean is found from the provider the `@Bridge` processor generated for the field, which `ServiceLoader` lists; the
+- The bean is found from the provider `telescope-codegen` generated for the field, which `ServiceLoader` lists; the
   field's value is read through the provider, so nothing is scanned or read reflectively. A field the processor never
   saw has no bean, and neither has a `private` field, which no provider can read.
-- A field whose rows call no service is a bean holding the field's own value, built only when something injects it, so a
-  field nothing injects costs nothing beyond its definition, whatever the field's type.
+- A mapper that asks no bean of yours is a bean holding the field's own value, built only when something injects it, so
+  a field nothing injects costs nothing beyond its definition, whatever the field's type.
 - The bean is named after the field as its class writes it, `OrderMappers.CHANGES`, where no other field of the
   application gives that name, and by its class's binary name, `shop.OrderMappers.CHANGES`, where one does, as two
   classes named `OrderMappers` in two packages do. A field of a library, outside the packages `@SpringBootApplication`
@@ -117,10 +110,10 @@ class OrderController {
   after its field, and each injected by that name with `@Qualifier`. An injection point of the pair with no qualifier is
   Spring's own ambiguity error, naming both.
 - At startup the starter logs the beans at `INFO` under `io.github.eschizoid.telescope.spring.TelescopeBridgeFields`,
-  one line each, as `OrderMappers.CHANGES (OrderChanges → Order), bound to Catalog`, a merge field's sources as
-  `merged sources`. An AOT-processed context registers the beans from the code AOT wrote and logs nothing.
+  one line each, as `OrderMappers.CHANGES (OrderChanges → Order), bound to Catalog`. An AOT-processed context registers
+  the beans from the code AOT wrote and logs nothing.
 - Each bean's definition calls a static factory method with the field's binary name as a string, so Spring AOT writes
-  code for it whatever the access of the field's class, the bound beans of fields whose rows call a service included.
+  code for it whatever the access of the field's class, the bound beans of mappers that ask beans included.
 
 ### Choosing a mapper by class
 
@@ -159,67 +152,62 @@ which names the class, and an event no mapper turns into a message is refused by
 
 ### A mapper with no bean
 
-A mapper `telescope-codegen` did not compile has no bean, and neither has an older-form field without `@Bridge`, so an
-injection point asking for its type fails startup. When no bean at all has the injection point's type, the starter's
-failure analysis says why, in place of Spring Boot's generic missing bean report:
+A mapper `telescope-codegen` did not compile has no bean, so an injection point asking for its type fails startup. When
+no bean at all has the injection point's type, the starter's failure analysis says why, in place of Spring Boot's
+generic missing bean report:
 
 ```text
 Parameter 1 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.Updater<shop.OrderChanges, shop.Order>' that could not be found.
 
-telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order.
+telescope registers a bean for each updater telescope-codegen compiled, and none was registered for OrderChanges → Order.
 
 Action:
 
-Mark the static final field holding the Updater<OrderChanges, Order> with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
+Declare the updater as a static final field initialised by apply(OrderChanges.class).to(Order.class), and put telescope-codegen on the annotation processor path of the module that compiles it.
 ```
 
-A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
-`Mapper` and `Updater`, the report names it, and several such fields together by bean name, saying to pick one with
-`@Qualifier` and its bean name when two share a type:
+A field's bean has the field's own type, so when a field of the pair is declared as the other of `Mapper` and `Updater`,
+the report names it, and several such fields together by bean name, saying to pick one with `@Qualifier` and its bean
+name when two share a type:
 
 ```text
-Parameter 0 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.TwoWayMapper<shop.Order, shop.OrderDto>' that could not be found.
+Parameter 1 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.Mapper<shop.OrderChanges, shop.Order>' that could not be found.
 
-The @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type Mapper<Order, OrderDto>.
+The mapper shop.OrderMappers.CHANGES converts OrderChanges → Order, and its bean is of type Updater<OrderChanges, Order>.
 
 Action:
 
-Inject Mapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
+Inject Updater<OrderChanges, Order>.
 ```
 
 Two beans of the type, or a bean whose qualifier does not match, are reported by Spring Boot as before.
 
 ### Which path each field runs
 
-A `@Bridge` field on the runtime path logs one `WARNING` naming the field and why. Starting the JVM with
-`-Dtelescope.require-generated=true` turns that into a failure for every mapper field on the runtime path, with or
-without `@Bridge`, naming the field, the pair and the fix. It is a JVM switch, not a starter setting, since a class is
-initialised once, often before the context reads its configuration. With it set, the starter initialises, before any
-bean is built, the classes the processor recorded and the class each registered provider declares its field in, so a
-refused field there fails startup rather than the first request. A class the processor never ran on is in neither, so it
-is refused when it is first initialised, as is a field without `@Bridge` in any other class. In a native image the
-listed classes are not registered for reflection, so the startup initialisation can pass them over there, and they are
-refused at their first initialisation. A static mapper field in a test class is refused too, so set it in production JVM
-flags or in a test task of its own. See [Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
+A mapper field `telescope-codegen` generated no code for logs one `WARNING` naming the field and why, the first time it
+is used. Starting the JVM with `-Dtelescope.require-generated=true` turns that into a failure there, naming the field,
+the pair and the fix. It is a JVM switch, not a starter setting. A static mapper field in a test class is refused too,
+so set it in production JVM flags or in a test task of its own. See
+[Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
 
-### Rows that call a service
+### Mappers that ask a bean
 
-A row can call a bean of the application, `compute(OrderLine::getUnitPrice, service(Catalog::price))`, while the mapper
-field stays a `static final` declaration. The bean of a field whose rows call a service, its own or through a mapper it
-converts through, holds the field's mapper bound to the context's bean of each service.
+A word can ask a bean of the application, `set(OrderLine::getUnitPrice).using(Catalog::price)`, while the mapper field
+stays a `static final` declaration. The bean of a mapper that asks beans, its own words or those of a mapper it names,
+holds the field's mapper bound to the context's bean of each.
 
 - Each such bean of your application, a field of a class in the packages `@SpringBootApplication` scans, is built with
-  the other singletons at startup. No bean of a service type, or two with none `@Primary`, fails startup naming the
-  field, the row and the service.
+  the other singletons at startup. No bean of a class it asks for, or two with none `@Primary`, fails startup naming the
+  field, the word and the bean.
 - A library's field, outside those packages, is built at startup with the first bean that injects it, a controller or a
   service of yours, and refused there in the same words; one nothing injects is never built and asks for no service, and
   one reached only through a `@Lazy` injection point or an `ObjectProvider` is built, and refused, at its first use. An
   injection point taking every mapper, as `List<Mapper<?, ?>>`, takes a library's mappers too and builds them, so one
-  whose service you do not declare fails startup there: ask for a library's mapper by its type.
-- The field's bean holds the service bean the context hands it at startup, once. A `@RequestScope` or `@SessionScope`
-  bean is handed as its scoped proxy, so each call reaches the instance of the current request or session. A `prototype`
-  bean is created once, for the field's bean, and every call goes through that one instance; a service that has to be
-  new per call is the wrong shape for a row, and belongs in a `@RequestScope` bean.
+  whose bean you do not declare fails startup there: ask for a library's mapper by its type.
+- The field's bean holds the bean the context hands it at startup, once. A `@RequestScope` or `@SessionScope` bean is
+  handed as its scoped proxy, so each call reaches the instance of the current request or session. A `prototype` bean is
+  created once, for the field's bean, and every call goes through that one instance; a service that has to be new per
+  call is the wrong shape for a word, and belongs in a `@RequestScope` bean.
 
 Outside a container, `OrderMappers.CHANGES.with(catalog)` returns the bound copy a test needs.
 
@@ -255,12 +243,13 @@ Spring answers any exception no handler takes, 500, unless the application maps 
 
 ## A refused value answers 422
 
-A row's function refuses a value it cannot accept by throwing core's `RefusedValueException`, naming the property of
-what it is handed, and a mapper with telescope-jpa refuses a reference sent by identifier that names no entity the same
-way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent the
-value: the property of the source holding it, and the position of an element in a list or the key of a value in a map.
-The starter answers it `422 Unprocessable Content`, with a `ProblemDetail` whose `detail` is the refusal's message,
-whose `field` property is that path, and whose `errors` lists each value refused with its `field` and `reason`:
+A step, a lambda or a bean a mapper or an updater asks refuses a value it cannot accept by throwing core's
+`RefusedValueException`, naming the property of what it is handed, and a mapper with telescope-jpa refuses a reference
+sent by identifier that names no entity the same way, before anything is written. As the refusal travels out of the
+mapper, each level names where the request sent the value: the property of the source holding it, and the position of an
+element in a list or the key of a value in a map. The starter answers it `422 Unprocessable Content`, with a
+`ProblemDetail` whose `detail` is the refusal's message, whose `field` property is that path, and whose `errors` lists
+each value refused with its `field` and `reason`:
 
 ```java
 public BigDecimal price(LineRequest line) {
@@ -378,9 +367,9 @@ The JVM switch `-Dtelescope.require-generated=true` is described under
 ## Example application
 
 [`examples/demo/spring`](../examples/demo/spring/README.md) is an order service built on this starter, with JPA over H2.
-Its handlers map the entities the service answers through the injected beans of `@Bridge` fields, map the version 2
-request before calling the service, and import a partner's orders through a field whose line mapper cleans each SKU.
+Its handlers map the entities the service answers through the injected beans of mapper fields, map the version 2 request
+before calling the service, and import a partner's orders through a mapper whose line mapper cleans each SKU.
 
 ## Quarkus
 
-[`telescope-quarkus`](../quarkus/README.md) registers every `@Bridge` field as a CDI bean there.
+[`telescope-quarkus`](../quarkus/README.md) registers every mapper and updater field as a CDI bean there.
