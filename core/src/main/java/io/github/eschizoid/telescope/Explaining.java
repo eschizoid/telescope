@@ -70,10 +70,34 @@ final class Explaining {
   private static final String GAP = "  ";
 
   /**
-   * A line keyed by a property, and what is shown below it; a line of no key, as a case of a sealed
-   * interface, shows its text alone, and what is below it two columns right.
+   * A line keyed by a property, and the blocks shown below it; a line of no key, as a case of a
+   * sealed interface, shows its text alone, and what is below it two columns right. {@code head} is
+   * what fills the property, as a trace names it: {@code by name}, or the head of the word, as
+   * {@code set(Receipt::day)}; null for a line saying something of the whole mapper, as {@code not
+   * read}, or naming a case.
    */
-  private record Line(String key, String text, List<String> below) {}
+  record Line(String key, String text, List<Block> below, String head) {
+    Line(final String key, final String text, final List<Block> below) {
+      this(key, text, below, null);
+    }
+  }
+
+  /**
+   * What is shown below a line, or a whole mapper: a first line where it names a mapper, a pair or
+   * a case, or none where it is an object mapped by name, then its lines two columns right of that
+   * first line, or at its own column where it has none. {@code raw} holds the lines of a mapper of
+   * the older factories, as its report says them, in place of both.
+   */
+  record Block(String header, List<Line> lines, List<String> raw) {
+    Block(final String header, final List<Line> lines) {
+      this(header, lines, List.of());
+    }
+
+    /** The block saying {@code text} alone: a pair or a mapper met again below itself. */
+    static Block alone(final String text) {
+      return new Block(text, List.of());
+    }
+  }
 
   /**
    * The mappers and updaters being said, so one naming itself, at any depth, is named once, and
@@ -160,8 +184,7 @@ final class Explaining {
       context.named.add(chain);
       final var unread = new ArrayList<String>();
       final var lines = new ArrayList<String>();
-      lines.add(header(chain));
-      lines.addAll(render(mapLines(chain, context, unread, null), 2));
+      lines.addAll(block(new Block(header(chain), mapLines(chain, context, unread, null)), 0));
       final var source = chain.source().getSimpleName() + ".";
       final var places = new ArrayList<String>(unread.size());
       for (final var place : unread) places.add(place.startsWith(source) ? place.substring(source.length()) : place);
@@ -211,7 +234,14 @@ final class Explaining {
       for (final var property : declared(target)) {
         final var word = words.get(property.name());
         if (word != null) {
-          lines.add(new Line(property.name(), mapWord(word, chain, context), belowWord(word, target, context)));
+          lines.add(
+            new Line(
+              property.name(),
+              mapWord(word, chain, context),
+              belowWord(word, target, context),
+              traceHead(word, target, chain.caller())
+            )
+          );
         } else if (byName.contains(property.name())) {
           lines.add(byNameLine(source, sourceProperties.get(property.name()), target, property, pairs));
         } else if (back != null && property.name().equals(back.property())) lines.add(back.line());
@@ -327,8 +357,7 @@ final class Explaining {
       context.named.add(chain);
       final var unread = new ArrayList<String>();
       final var lines = new ArrayList<String>();
-      lines.add(header(chain));
-      lines.addAll(render(applyLines(chain, context, unread, null), 2));
+      lines.addAll(block(new Block(header(chain), applyLines(chain, context, unread, null)), 0));
       return new Said(String.join("\n", lines), unread);
     });
   }
@@ -518,8 +547,8 @@ final class Explaining {
     return new Line(name, text(word, held, sent, chain.caller(), context.bound, null), belowWord(word, held, context));
   }
 
-  /** The lines of the plan of the nested pair {@code pair}, below the property writing it. */
-  private static List<String> nestedPlan(
+  /** The block of the plan of the nested pair {@code pair}, below the property writing it. */
+  private static List<Block> nestedPlan(
     final String pair,
     final ApplyRules.Plan<Type> steps,
     final Applying.Plan plan,
@@ -532,9 +561,9 @@ final class Explaining {
     final var held = (Class<?>) PROPS.erasure(nested.held());
     final var sent = (Class<?>) PROPS.erasure(nested.sent());
     final var key = nested.held() + ">" + nested.sent();
-    if (!pairs.add(key)) return List.of(pair(sent, held) + GAP + "as above");
+    if (!pairs.add(key)) return List.of(Block.alone(pair(sent, held) + GAP + "as above"));
     try {
-      return render(planLines(nested, plan, chain, context, pairs, null), 0);
+      return List.of(new Block(null, planLines(nested, plan, chain, context, pairs, null)));
     } finally {
       pairs.remove(key);
     }
@@ -575,9 +604,9 @@ final class Explaining {
       target
     );
     final var decision = PAIRING.decidePair(paired.source(), paired.target(), read.name(), true);
-    final var below = new ArrayList<String>();
+    final var below = new ArrayList<Block>();
     nested(decision, paired.source(), paired.target(), pairs, below);
-    return new Line(written.name(), "by name" + converted(read, written), below);
+    return new Line(written.name(), "by name" + converted(read, written), below, "by name");
   }
 
   /**
@@ -609,18 +638,12 @@ final class Explaining {
     final Type source,
     final Type target,
     final Set<String> pairs,
-    final List<String> below
+    final List<Block> below
   ) {
     switch (decision) {
-      case PairDecision.RecursePair<Type> __ -> pairBelow(
-        PROPS.rawType(source),
-        PROPS.rawType(target),
-        pairs,
-        below,
-        0
-      );
-      case PairDecision.DispatchCases<Type> __ -> below.addAll(
-        render(cases(PROPS.rawType(source), PROPS.rawType(target), pairs), 0)
+      case PairDecision.RecursePair<Type> __ -> pairBelow(PROPS.rawType(source), PROPS.rawType(target), pairs, below);
+      case PairDecision.DispatchCases<Type> __ -> below.add(
+        new Block(null, cases(PROPS.rawType(source), PROPS.rawType(target), pairs))
       );
       case PairDecision.OptionalToNullable<Type> d -> nested(
         PAIRING.decidePair(d.elementSrc(), d.elementTgt(), "", true),
@@ -650,19 +673,18 @@ final class Explaining {
   }
 
   /**
-   * Adds to {@code below} the lines of the pair of {@code source} and {@code target}, mapped by
-   * name, indented by {@code indent}; a pair met again below itself is named once, as above.
+   * Adds to {@code below} the block of the pair of {@code source} and {@code target}, mapped by
+   * name; a pair met again below itself is named once, as above.
    */
   private static void pairBelow(
     final Type source,
     final Type target,
     final Set<String> pairs,
-    final List<String> below,
-    final int indent
+    final List<Block> below
   ) {
     final var key = key(source, target);
     if (!pairs.add(key)) {
-      below.add(" ".repeat(indent) + pair(source, target) + GAP + "as above");
+      below.add(Block.alone(pair(source, target) + GAP + "as above"));
       return;
     }
     try {
@@ -675,7 +697,7 @@ final class Explaining {
           byNameLine((Class<?>) source, sourceProperties.get(property.name()), (Class<?>) target, property, pairs)
         );
       }
-      below.addAll(render(lines, indent));
+      below.add(new Block(null, lines));
     } finally {
       pairs.remove(key);
     }
@@ -696,12 +718,12 @@ final class Explaining {
         final var cased = (PairWalk.Pair<?>) each;
         final var from = (Type) cased.source();
         final var to = (Type) cased.target();
-        final var below = new ArrayList<String>();
+        final var below = new ArrayList<Block>();
         if (pairs.contains(key(from, to))) {
           lines.add(new Line(null, pair(from, to) + GAP + "as above", List.of()));
           continue;
         }
-        pairBelow(from, to, pairs, below, 0);
+        pairBelow(from, to, pairs, below);
         lines.add(new Line(null, pair(from, to), below));
       }
       return lines;
@@ -794,6 +816,16 @@ final class Explaining {
       case ChainWord.Protect __ -> "protect";
       case ChainWord.Except __ -> "except";
     };
+  }
+
+  /**
+   * What fills a property {@code word} fills, as a trace names it: {@code set(Target::accessor)},
+   * or the {@code each} itself, its mapper named.
+   */
+  private static String traceHead(final ChainWord word, final Class<?> target, final Class<?> caller) {
+    return word instanceof ChainWord.EachOf || word instanceof ChainWord.EachEdit
+      ? text(word, target, null, caller, false, null)
+      : head(word, target);
   }
 
   /**
@@ -893,7 +925,7 @@ final class Explaining {
    * The lines the mapper or updater a word of a chain making or changing an {@code owner} names
    * says, below that word, or none.
    */
-  private static List<String> belowWord(final ChainWord word, final Class<?> owner, final Context context) {
+  private static List<Block> belowWord(final ChainWord word, final Class<?> owner, final Context context) {
     return switch (word) {
       case ChainWord.Once once -> belowWord(once.word(), owner, context);
       case ChainWord.Through through -> namedLines(through.mapper(), context, null);
@@ -918,28 +950,20 @@ final class Explaining {
    * What {@code named}, a mapper or an updater a word names, says; {@code back} is the property an
    * owner naming it sets, or null.
    */
-  private static List<String> namedLines(final Object named, final Context context, final Back back) {
+  private static List<Block> namedLines(final Object named, final Context context, final Back back) {
     if (named == null) return List.of();
-    if (!context.named.add(named)) {
-      return List.of(mapperName(named, null) + GAP + "as above");
-    }
+    if (!context.named.add(named)) return List.of(Block.alone(mapperName(named, null) + GAP + "as above"));
     try {
-      final var lines = new ArrayList<String>();
-      switch (named) {
-        case MapChain<?, ?> chain -> {
-          lines.add(header(chain));
-          lines.addAll(render(mapLines(chain, context, new ArrayList<>(), back), 2));
-        }
-        case ApplyChain<?, ?> chain -> {
-          lines.add(header(chain));
-          lines.addAll(render(applyLines(chain, context, new ArrayList<>(), back), 2));
-        }
-        case Mapper<?, ?> mapper -> lines.addAll(mapper.explain().toString().lines().toList());
-        default -> {
-          // Nothing else is named by a word.
-        }
-      }
-      return lines;
+      return switch (named) {
+        case MapChain<?, ?> chain -> List.of(
+          new Block(header(chain), mapLines(chain, context, new ArrayList<>(), back))
+        );
+        case ApplyChain<?, ?> chain -> List.of(
+          new Block(header(chain), applyLines(chain, context, new ArrayList<>(), back))
+        );
+        case Mapper<?, ?> mapper -> List.of(new Block(null, List.of(), mapper.explain().toString().lines().toList()));
+        default -> List.of();
+      };
     } finally {
       context.named.remove(named);
     }
@@ -960,12 +984,29 @@ final class Explaining {
     for (final var line : lines) {
       if (line.key() == null) {
         out.add(pad + line.text());
-        for (final var below : line.below()) out.add(pad + GAP + below);
+        for (final var below : line.below()) out.addAll(block(below, indent + GAP.length()));
         continue;
       }
       out.add(pad + line.key() + " ".repeat(width - line.key().length()) + GAP + line.text());
-      for (final var below : line.below()) out.add(under + below);
+      for (final var below : line.below()) out.addAll(block(below, under.length()));
     }
+    return out;
+  }
+
+  /**
+   * {@code block} as text, at column {@code column}: its first line there, and its lines two
+   * columns right of it, or there where it has no first line.
+   */
+  private static List<String> block(final Block block, final int column) {
+    final var pad = " ".repeat(column);
+    final var out = new ArrayList<String>();
+    for (final var raw : block.raw()) out.add(pad + raw);
+    if (block.header() == null) {
+      out.addAll(render(block.lines(), column));
+      return out;
+    }
+    out.add(pad + block.header());
+    out.addAll(render(block.lines(), column + GAP.length()));
     return out;
   }
 
