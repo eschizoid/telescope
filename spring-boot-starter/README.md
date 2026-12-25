@@ -105,8 +105,10 @@ class OrderController {
   field nothing injects costs nothing beyond its definition, whatever the field's type.
 - The bean is named after the field as its class writes it, `OrderMappers.EDITS`, where no other field of the
   application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one does, as two classes
-  named `OrderMappers` in two packages do. The binary name is always an alias of the bean, so
-  `@Qualifier("shop.OrderMappers.EDITS")` picks it whatever other fields the application holds.
+  named `OrderMappers` in two packages do. A field of a library, outside the packages `@SpringBootApplication` scans,
+  takes the short name only where no field of the application has it, so a library never renames the application's
+  beans. The binary name is always an alias of the bean, so `@Qualifier("shop.OrderMappers.EDITS")` picks it whatever
+  other fields the application holds.
 - The field's bean is an ordinary bean of its type. A bean of the same type the application declares as well, such as a
   `@Bean Mapper<Order, OrderDto>` returning the field, stands beside it: an injection point of that type with no
   qualifier fails with Spring's own ambiguity error, which names both beans, and the field's name picks the field's.

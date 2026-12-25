@@ -8,9 +8,15 @@ import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.BeanClassLoaderAware;
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.aot.BeanRegistrationAotContribution;
 import org.springframework.beans.factory.aot.BeanRegistrationAotProcessor;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
@@ -19,6 +25,7 @@ import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.BeanDefinitionRegistryPostProcessor;
 import org.springframework.beans.factory.support.RegisteredBean;
 import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.core.ResolvableType;
 
 /**
@@ -34,15 +41,14 @@ import org.springframework.core.ResolvableType;
  * provider, so nothing is scanned or read reflectively. A private field has no bean, since no
  * provider can read it.
  *
- * <p>Each bean is named after the field as its class writes it, {@code OrderMappers.EDITS}, where
- * no other field of the application gives that name, and by its class's binary name, {@code
- * shop.OrderMappers.EDITS}, where one does; the binary name is always an alias. Either name is what
- * a {@code @Qualifier} takes. It is an ordinary bean of its type: another bean of that type, a
- * second field's or the application's own, makes an unqualified injection point ambiguous. A
- * service with no bean, or with two beans and none primary, fails the building of the field's bean
- * naming the field, the row and the service, so it fails startup where a bean built at startup
- * injects the field, and the first use where only a lazy injection point or an {@code
- * ObjectProvider} reaches it.
+ * <p>Each bean is named as {@link #beanNames} names it, after the field as its class writes it,
+ * {@code OrderMappers.EDITS}, or by its class's binary name, {@code shop.OrderMappers.EDITS}; the
+ * binary name is always an alias. Either name is what a {@code @Qualifier} takes. It is an ordinary
+ * bean of its type: another bean of that type, a second field's or the application's own, makes an
+ * unqualified injection point ambiguous. A service with no bean, or with two beans and none
+ * primary, fails the building of the field's bean naming the field, the row and the service, so it
+ * fails startup where a bean built at startup injects the field, and the first use where only a
+ * lazy injection point or an {@code ObjectProvider} reaches it.
  *
  * <p>Each definition calls a static factory method of this class with the field's binary name as a
  * string, never a class literal, so Spring AOT writes code for it whatever the access of the class
@@ -73,7 +79,7 @@ public final class TelescopeBridgeFields
   @Override
   public void postProcessBeanDefinitionRegistry(final BeanDefinitionRegistry registry) throws BeansException {
     final var lines = new StringBuilder();
-    for (final var named : BridgeRegistry.beanNames(BridgeRegistry.fields(loader)).entrySet()) {
+    for (final var named : beanNames(BridgeRegistry.fields(loader), registry).entrySet()) {
       final var provider = named.getKey();
       final var name = named.getValue();
       final var from =
@@ -100,6 +106,45 @@ public final class TelescopeBridgeFields
       if (!full.equals(name)) registry.registerAlias(name, full);
     }
     if (!lines.isEmpty()) LOGGER.log(Level.INFO, () -> "Mapper beans:" + lines);
+  }
+
+  /**
+   * The name of each of {@code fields}' beans. Where {@code factory} records the application's
+   * auto-configuration packages, the fields of classes in them or below are the application's own,
+   * named among themselves by {@link BridgeRegistry#beanNames}: after the field as its class writes
+   * it where no other of them gives that name, and by its class's binary name where one does. Any
+   * other field, as one of a library, takes the name as its class writes it where neither a field
+   * of the application nor another such field takes that name, and its binary name where one does,
+   * so a library renames none of the application's beans. Where {@code factory} records none, every
+   * field is named by {@link BridgeRegistry#beanNames}. Iterates in the order of {@code fields}.
+   */
+  static Map<BridgeProvider, String> beanNames(final List<BridgeProvider> fields, final Object factory) {
+    if (!(factory instanceof BeanFactory beans) || !AutoConfigurationPackages.has(beans)) {
+      return BridgeRegistry.beanNames(fields);
+    }
+    final var packages = AutoConfigurationPackages.get(beans);
+    final var own = new ArrayList<BridgeProvider>();
+    final var others = new HashMap<String, Integer>();
+    for (final var field : fields) {
+      final var in = field.declaringType().getPackageName();
+      if (packages.stream().anyMatch(root -> in.equals(root) || in.startsWith(root + "."))) own.add(field);
+      else others.merge(BridgeRegistry.beanName(field), 1, Integer::sum);
+    }
+    final var named = BridgeRegistry.beanNames(own);
+    final var taken = new HashSet<>(named.values());
+    final var names = new LinkedHashMap<BridgeProvider, String>();
+    for (final var field : fields) {
+      final var simple = BridgeRegistry.beanName(field);
+      names.put(
+        field,
+        named.containsKey(field)
+          ? named.get(field)
+          : others.get(simple) == 1 && !taken.contains(simple)
+            ? simple
+            : BridgeRegistry.fullBeanName(field)
+      );
+    }
+    return names;
   }
 
   @Override

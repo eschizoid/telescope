@@ -41,6 +41,7 @@ import org.springframework.aot.generate.NameGenerator;
 import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
+import org.springframework.boot.autoconfigure.AutoConfigurationPackages;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -620,6 +621,23 @@ class FieldBeansTest {
       // The binary name is an alias of a bean named by its class's simple name.
       assertSame(context.getBean("Notes.NOTE"), context.getBean("fx.Notes.NOTE"));
     });
+  }
+
+  @Test
+  @DisplayName(
+    "a field of the application's auto-configuration package keeps its short name beside a library's field of the" +
+      " same name, which takes its binary name"
+  )
+  void theApplicationKeepsItsShortName() {
+    runner("catalog:Catalog", "labels:Labels")
+      .withInitializer(context -> AutoConfigurationPackages.register((BeanDefinitionRegistry) context, "pa"))
+      .run(context -> {
+        assertTrue(context.getStartupFailure() == null, () -> causes(context.getStartupFailure()));
+        assertSame(field("pa.Mappers", "DTO"), context.getBean("Mappers.DTO"));
+        assertSame(field("pa.Mappers", "DTO"), context.getBean("pa.Mappers.DTO"));
+        assertSame(field("pb.Mappers", "DTO"), context.getBean("pb.Mappers.DTO"));
+        assertSame(context.getBean("Notes.NOTE"), context.getBean("fx.Notes.NOTE"));
+      });
   }
 
   @Test

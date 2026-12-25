@@ -706,7 +706,9 @@ generated providers `ServiceLoader` lists, every field but a private one, which 
 `BridgeProvider.field()`, so nothing is scanned or read reflectively. `BridgeRegistry.beanNames` names each bean after
 the field as its class writes it (`OrderMappers.EDITS`) where no other field of the application gives that name, and by
 its class's binary name (`shop.OrderMappers.EDITS`) where one does, so two classes of one simple name never fail
-startup. A field whose rows call a service, its own or through a mapper it converts through, holds the field's mapper
+startup. On Spring the application's own fields, those of its auto-configuration packages, are named among themselves
+first, and a library's field takes its short name only where it is free, so a library renames none of the application's
+beans. A field whose rows call a service, its own or through a mapper it converts through, holds the field's mapper
 bound to the container's one bean of each service; any other field's bean is the field's own value. Spring registers
 every field's definition lazy, so a bean is built with the first bean that injects it, at startup for a singleton, and a
 library's field nothing injects is never built and looks up no service. Spring registers the definitions in
