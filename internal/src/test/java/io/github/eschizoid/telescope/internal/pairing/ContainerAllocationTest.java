@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.internal.pairing.Allocation.Call;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView.Kind;
 import java.io.Serial;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.AbstractList;
 import java.util.AbstractMap;
@@ -435,6 +436,32 @@ class ContainerAllocationTest {
       assertTrue(ALLOCATION.copiesInPlace(AbstractList.class, Kind.LIST, List.class, null));
       assertFalse(ALLOCATION.copiesInPlace(AbstractSequentialList.class, Kind.LIST, List.class, null));
     }
+  }
+
+  /** Types a builder's build() can give once its arguments are put in. */
+  @SuppressWarnings("unused")
+  private abstract static class Given<B extends ArrayList<String>> {
+
+    List<? extends ArrayList<String>> wildcard;
+
+    List<?> unbounded;
+
+    B variable;
+  }
+
+  @Test
+  @DisplayName("a builder builds the class its build() gives, a wildcard or a type variable read by its bound")
+  void aBuilderGivesTheBoundOfWhatItGives() throws ReflectiveOperationException {
+    final var wildcard = (
+      (ParameterizedType) Given.class.getDeclaredField("wildcard").getGenericType()
+    ).getActualTypeArguments()[0];
+    final var unbounded = (
+      (ParameterizedType) Given.class.getDeclaredField("unbounded").getGenericType()
+    ).getActualTypeArguments()[0];
+    assertEquals(ArrayList.class, ALLOCATION.builderGives(wildcard));
+    assertEquals(Object.class, ALLOCATION.builderGives(unbounded));
+    assertEquals(ArrayList.class, ALLOCATION.builderGives(Given.class.getDeclaredField("variable").getGenericType()));
+    assertEquals(ArrayList.class, ALLOCATION.builderGives(ArrayList.class));
   }
 
   @Test

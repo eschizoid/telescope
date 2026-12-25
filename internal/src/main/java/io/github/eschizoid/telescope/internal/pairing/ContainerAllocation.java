@@ -17,8 +17,8 @@ import io.github.eschizoid.telescope.internal.pairing.PropertySystem.WellKnown;
  *
  * <p>A pair whose elements pass through unchanged can also be built by copy constructor, which
  * {@link #copiesInPlace} decides. A container reached through a static {@code builder()} is not
- * answered here, beyond {@link #builderKeepsPromise}: both worlds try one only where this refuses,
- * so a refusal is final once neither finds a builder.
+ * answered here, beyond {@link #builderKeepsPromise} and {@link #builderGives}: both worlds try one
+ * only where this refuses, so a refusal is final once neither finds a builder.
  *
  * @param <T> the world's type handle
  */
@@ -30,6 +30,19 @@ public final class ContainerAllocation<T> {
   public ContainerAllocation(final PropertySystem<T> props) {
     this.props = props;
     this.rules = new PairingRules<>(props);
+  }
+
+  /**
+   * The class a container's builder builds, read from {@code gives}, the type its {@code build()}
+   * gives once the type arguments of what {@code builder()} returns are put in: a wildcard is read
+   * as its upper bound, a type variable as its bound, and either through its erasure, as Java reads
+   * the result of a call. A raw builder gives its {@code build()} erased. Both worlds judge a
+   * builder by this class before they call it.
+   */
+  public T builderGives(final T gives) {
+    if (!props.isWildcard(gives)) return props.erasure(gives);
+    final var upper = props.upperBound(gives);
+    return upper == null ? props.typeNamed("java.lang.Object") : builderGives(upper);
   }
 
   /**

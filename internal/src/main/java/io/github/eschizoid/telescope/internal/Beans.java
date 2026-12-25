@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.internal.optics.Lens;
 import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
 import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
+import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -88,6 +89,8 @@ public final class Beans {
   private static final ReflectionProps PROPS = new ReflectionProps();
 
   private static final PairingRules<Type> RULES = new PairingRules<>(PROPS);
+
+  private static final ContainerAllocation<Type> ALLOCATION = new ContainerAllocation<>(PROPS);
 
   // Per-class cache of each property's setter choice, filled one property at a time as a write
   // path asks for it, so a lens checking its property on every write pays one map lookup.
@@ -256,7 +259,8 @@ public final class Beans {
    * outside them, generated or written by hand, cannot call a method on it, and that type's public
    * {@code build()} taking nothing gives {@code type} or a subclass, so what it builds is one. What
    * {@code build()} gives is read as the builder's type arguments fix it, as Java reads a call of
-   * it: a {@code Builder<Bag>} whose {@code build()} gives its {@code T} gives a {@code Bag}.
+   * it: a {@code Builder<Bag>} whose {@code build()} gives its {@code T} gives a {@code Bag}, as
+   * {@link ContainerAllocation#builderGives} reads it.
    */
   private static boolean builderRoute(final Class<?> type, final Method builderMethod) {
     final var builder = builderMethod.getReturnType();
@@ -275,7 +279,7 @@ public final class Beans {
       final var at = Arrays.asList(builder.getTypeParameters()).indexOf(variable);
       if (at >= 0) built = given.getActualTypeArguments()[at];
     }
-    return type.isAssignableFrom(erasureOr(built, build.getReturnType()));
+    return type.isAssignableFrom((Class<?>) ALLOCATION.builderGives(built));
   }
 
   /**

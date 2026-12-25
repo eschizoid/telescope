@@ -95,6 +95,43 @@ class ChainContainerBuilderTest {
       "$.C$Impl"
     ),
     new Case(
+      "a generic builder whose argument is a wildcard bounded by the container",
+      abstractWith(
+        "public static Builder<? extends C<%4$s>> builder() { return new Builder<>(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a generic builder whose argument is a type variable bounded by the container",
+      abstractWith(
+        "public static <B extends C<%4$s>> Builder<B> builder() { return new Builder<>(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a builder class fixing a generic builder's argument to the container",
+      abstractWith(
+        "public static BagBuilder builder() { return new BagBuilder(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }" +
+          " public static final class BagBuilder extends Builder<C<%4$s>> {}"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
+      "a generic builder used raw, whose build() gives an Object",
+      abstractWith(
+        "@SuppressWarnings(\"rawtypes\") public static Builder builder() { return new Builder(); }" +
+          " public static class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      REFUSED + NO_INSTANCE
+    ),
+    new Case(
       "a class with a constructor, built through it beside its builder",
       "public class C<%2$s> extends %3$s<%2$s> { private static final long serialVersionUID = 1L; public C() {}" +
         IMPL +

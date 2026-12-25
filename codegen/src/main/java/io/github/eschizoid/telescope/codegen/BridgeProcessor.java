@@ -10231,7 +10231,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (!m.getParameters().isEmpty() || !m.getSimpleName().contentEquals("build")) continue;
       // What build() gives is read as the builder's type arguments fix it, as a call of it is.
       final var gives = ((ExecutableType) types.asMemberOf((DeclaredType) factory.getReturnType(), m)).getReturnType();
-      if (types.isAssignable(types.erasure(gives), types.erasure(container))) {
+      if (types.isAssignable(allocation.builderGives(gives), types.erasure(container))) {
         return el.getQualifiedName().toString();
       }
     }
