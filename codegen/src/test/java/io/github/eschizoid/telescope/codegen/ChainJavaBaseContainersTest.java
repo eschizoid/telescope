@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -29,13 +30,29 @@ import org.junit.jupiter.api.Test;
 /**
  * Every public container class {@code java.base} ships, read from the running image as a target a
  * chain builds: {@code map(S.class).to(T.class)} over records holding the family's interface on the
- * source and the class on the target. Both paths build it, as that class, holding what was sent, or
- * both refuse it, naming it. Two classes of the model's stand beside them: a subclass of {@code
- * Properties} and an abstract subclass of {@code ArrayList}.
+ * source and the class on the target, a map of objects for a {@code Properties}. Both paths build
+ * it, as that class, holding what was sent, or both refuse it, naming it. Two classes of the
+ * model's stand beside them: a subclass of {@code Properties} and an abstract subclass of {@code
+ * ArrayList}.
  */
 class ChainJavaBaseContainersTest {
 
   private static final String REFUSED = "refused: ";
+
+  /** A {@code Properties} target, whose source is a map of objects. */
+  private static final String PROPERTIES = "Properties";
+
+  /** What each kind of source holds, as the container built from it shows it. */
+  private static final Map<String, String> SENT = Map.of(
+    "List",
+    "[A, B]",
+    "Set",
+    "[A]",
+    "Map",
+    "{A=B}",
+    PROPERTIES,
+    "{k=v}"
+  );
 
   /** A family: its interface and the property its source holds. */
   private record Family(String label, Class<?> iface, String sourceField) {}
@@ -122,10 +139,12 @@ class ChainJavaBaseContainersTest {
       final var q = PACKAGE + ".cjb" + family.label().toLowerCase(Locale.ROOT);
       final var targets = new LinkedHashMap<String, String>();
       final var names = new LinkedHashMap<String, String>();
+      final var kinds = new LinkedHashMap<String, String>();
       var index = 0;
       for (final var c : platform) {
         if (!family.iface().isAssignableFrom(c)) continue;
         targets.put("t" + index, declared(c));
+        kinds.put("t" + index, Properties.class.isAssignableFrom(c) ? PROPERTIES : family.label());
         names.put("t" + index++, c.getSimpleName());
       }
       final var extra = new ArrayList<String>(List.of(ENUM));
@@ -134,6 +153,7 @@ class ChainJavaBaseContainersTest {
         extra.add("$." + model.name());
         extra.add(model.source());
         targets.put("t" + index, model.source().contains("<E>") ? "$." + model.name() + "<En>" : "$." + model.name());
+        kinds.put("t" + index, model.source().contains("Properties") ? PROPERTIES : family.label());
         names.put("t" + index++, model.name());
       }
       final var files = new ArrayList<String>(extra);
@@ -142,7 +162,9 @@ class ChainJavaBaseContainersTest {
         files.addAll(
           List.of(
             p + ".S",
-            "import $.En;\npublic record S(" + family.sourceField() + " items) {}",
+            "import $.En;\npublic record S(" +
+              (kinds.get(target.getKey()).equals(PROPERTIES) ? "java.util.Map<Object, Object>" : family.sourceField()) +
+              " items) {}",
             p + ".T",
             "import $.En;\npublic record T(" + target.getValue() + " items) {}",
             p + ".M",
@@ -152,7 +174,7 @@ class ChainJavaBaseContainersTest {
           )
         );
       }
-      final var answers = bothPaths(q, files.toArray(String[]::new), targets.keySet(), family.label());
+      final var answers = bothPaths(q, files.toArray(String[]::new), kinds);
       for (final var target : targets.keySet()) {
         checked++;
         final var generated = answers.get(0).get(target);
@@ -165,7 +187,7 @@ class ChainJavaBaseContainersTest {
             runtime.contains("Exception: ") &&
             generated.contains(name) &&
             runtime.contains(name)
-          : generated.equals(runtime) && !generated.startsWith("built as another class");
+          : generated.equals(runtime) && generated.startsWith(SENT.get(kinds.get(target)) + " in ");
         if (!held) failures.add(family.label() + " " + targets.get(target) + ": [" + generated + ", " + runtime + "]");
       }
     }
@@ -183,9 +205,9 @@ class ChainJavaBaseContainersTest {
   private static List<Map<String, String>> bothPaths(
     final String q,
     final String[] files,
-    final Set<String> targets,
-    final String family
+    final Map<String, String> kinds
   ) throws ReflectiveOperationException {
+    final var targets = kinds.keySet();
     final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
     final var generated = new LinkedHashMap<String, String>();
     for (final var error : processed.errors()) {
@@ -225,13 +247,13 @@ class ChainJavaBaseContainersTest {
           );
       assertTrue(again.success(), again::errorMessages);
       final var classes = loadedApart(again);
-      for (final var target : accepted) generated.put(target, answer(classes, q, target, family));
+      for (final var target : accepted) generated.put(target, answer(classes, q, target, kinds.get(target)));
     }
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
     final var classes = loadedApart(plain);
     final var runtime = new LinkedHashMap<String, String>();
-    for (final var target : targets) runtime.put(target, answer(classes, q + "r", target, family));
+    for (final var target : targets) runtime.put(target, answer(classes, q + "r", target, kinds.get(target)));
     return List.of(generated, runtime);
   }
 
@@ -249,6 +271,7 @@ class ChainJavaBaseContainersTest {
       final Object input = switch (family) {
         case "List" -> new ArrayList<>(List.of(constant(classes, q, "A"), constant(classes, q, "B")));
         case "Set" -> new LinkedHashSet<>(List.of(constant(classes, q, "A")));
+        case PROPERTIES -> new LinkedHashMap<>(Map.of("k", "v"));
         default -> {
           final var map = new LinkedHashMap<Object, Object>();
           map.put(constant(classes, q, "A"), constant(classes, q, "B"));
