@@ -5239,7 +5239,22 @@ public final class DeepMap {
           );
           if (row != null && converted) rows.taken(element, owner, filled.test(row), source(), target());
           final var back = decided.property();
-          final var backRead = back == null ? null : Beans.capturedReader(element, back);
+          final var unset = CollectionLinks.backReferenceUnset(
+            decided,
+            mappedBy,
+            converted,
+            filled,
+            ownerFills,
+            members.adder() != null,
+            owner.getSimpleName(),
+            name,
+            element.getSimpleName()
+          );
+          if (unset != null) throw new IllegalArgumentException(unset);
+          // Writing the back-reference needs its setter alone; a getter only tells, on removal,
+          // whether an element still points at this owner.
+          final var backRead =
+            back == null || !Beans.hasProperty(element, back) ? null : Beans.capturedReader(element, back);
           final var backWrite = back == null ? null : Beans.capturedWriter(element, back);
           ties.put(name, new TwoWayMapper.Tie(throughMembers, backRead, backWrite));
           written.add(new Written(name, element, members, converted, backRead, backWrite));

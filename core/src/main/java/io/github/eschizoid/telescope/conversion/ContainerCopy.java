@@ -710,17 +710,21 @@ public final class ContainerCopy {
 
     /**
      * Unties from {@code owner} each element of {@code before} that {@code after} no longer holds,
-     * as {@link Links} describes it.
+     * as {@link Links} describes it; with no getter for the back-reference, an element the owner
+     * held is taken to point at it.
      */
     void untie(final Object owner, final Object before, final Object after) {
-      if ((remover == null && backRead == null) || !(before instanceof Collection<?> was)) return;
+      if ((remover == null && backWrite == null) || !(before instanceof Collection<?> was)) return;
       final var now = after instanceof Collection<?> c ? c : List.of();
       final var kept = Collections.newSetFromMap(new IdentityHashMap<>());
       kept.addAll(now);
       for (final var element : was) {
         if (element == null || kept.contains(element)) continue;
         if (remover != null && !now.contains(element)) remover.accept(owner, element);
-        else if (backRead != null && backRead.apply(element) == owner) backWrite.accept(element, null);
+        else if (backWrite != null && (backRead == null || backRead.apply(element) == owner)) backWrite.accept(
+          element,
+          null
+        );
       }
     }
   }

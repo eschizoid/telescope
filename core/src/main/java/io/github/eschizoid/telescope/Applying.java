@@ -99,6 +99,21 @@ final class Applying implements ApplyCode<Object, Object> {
     public String accessor(final Type owner, final String property) {
       return getter((Class<?>) PROPS.erasure(owner), property);
     }
+
+    @Override
+    public boolean setterTakes(final Type element, final String property, final Type owner) {
+      return Beans.setterTakes((Class<?>) PROPS.erasure(element), property, (Class<?>) PROPS.erasure(owner));
+    }
+
+    @Override
+    public boolean adder(final Type owner, final String collection) {
+      return Beans.collectionMembers((Class<?>) PROPS.erasure(owner), collection).adder() != null;
+    }
+
+    @Override
+    public boolean remover(final Type owner, final String collection) {
+      return Beans.collectionMembers((Class<?>) PROPS.erasure(owner), collection).remover() != null;
+    }
   };
 
   private static final ApplyRules<Type> RULES = new ApplyRules<>(PROPS, FACTS);
@@ -1569,9 +1584,13 @@ final class Applying implements ApplyCode<Object, Object> {
     final var accessor = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
     final var elementClass = word.mapper().targetClass();
     final var sentElement = word.mapper().sourceClass().getSimpleName();
-    final var backReference = ContainerCopy.backReference(held, each.property());
+    final var backReference = each.backReference();
     final var pointBack = backReference == null ? null : Beans.capturedWriter(elementClass, backReference);
-    final var pointsAt = backReference == null ? null : Beans.capturedReader(elementClass, backReference);
+    // A getter only tells whether an element taken out still points at this owner.
+    final var pointsAt =
+      backReference == null || !Beans.hasProperty(elementClass, backReference)
+        ? null
+        : Beans.capturedReader(elementClass, backReference);
     final var declared = (Class<?>) PROPS.erasure(
       PROPS.properties(held)
         .stream()

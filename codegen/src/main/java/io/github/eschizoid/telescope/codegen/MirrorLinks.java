@@ -176,6 +176,17 @@ final class MirrorLinks {
         filled,
         ownerFills
       );
+      final var unset = CollectionLinks.backReferenceUnset(
+        decided,
+        mappedBy,
+        converted,
+        filled,
+        ownerFills,
+        chosen.adder() != null,
+        owner.getSimpleName().toString(),
+        name,
+        element.getSimpleName().toString()
+      );
       found.put(
         name,
         new Link(
@@ -187,7 +198,7 @@ final class MirrorLinks {
           chosen.remover(),
           signature(owner, chosen.adder()),
           signature(owner, chosen.remover()),
-          chosen.refusal(),
+          chosen.refusal() != null ? chosen.refusal() : unset,
           chosen.warnings(),
           chosen.unused(),
           decided,
@@ -323,6 +334,22 @@ final class MirrorLinks {
       return element == null ? type.toString() : element.getSimpleName().toString();
     }
   };
+
+  /** Whether {@code element} has a public getter {@code get...} for {@code property}. */
+  boolean getterOf(final TypeElement element, final String property) {
+    final var getter = "get" + AbstractTelescopeProcessor.capitalize(property);
+    for (final var m : ElementFilter.methodsIn(elements.getAllMembers(element))) {
+      if (
+        m.getModifiers().contains(Modifier.PUBLIC) &&
+        !m.getModifiers().contains(Modifier.STATIC) &&
+        m.getParameters().isEmpty() &&
+        m.getSimpleName().contentEquals(getter)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /**
    * Whether {@code element} has a public setter for {@code property} that takes an {@code owner}.

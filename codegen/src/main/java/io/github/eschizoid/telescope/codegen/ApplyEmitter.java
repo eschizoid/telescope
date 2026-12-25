@@ -2038,16 +2038,16 @@ final class ApplyEmitter {
 
     /** The setter of the elements' back-reference as a method reference, or null. */
     private String pointBack(final ApplyRules.Each<TypeMirror> each) {
-      final var back = links().backReference(held, each.property());
+      final var back = each.backReference();
       final var element = analysis.read().words().get(each.word()).elementHeld();
       return back == null ? "null" : name(element) + "::" + setter(back);
     }
 
     /** The getter of the elements' back-reference as a method reference, or null. */
     private String pointsAt(final ApplyRules.Each<TypeMirror> each) {
-      final var back = links().backReference(held, each.property());
+      final var back = each.backReference();
       final var element = analysis.read().words().get(each.word()).elementHeld();
-      return back == null ? "null" : name(element) + "::" + getter(element, back);
+      return back == null || !links().getterOf(element, back) ? "null" : name(element) + "::" + getter(element, back);
     }
   }
 
@@ -2342,6 +2342,21 @@ final class ApplyEmitter {
     public String accessor(final TypeMirror owner, final String property) {
       final var type = asElement(owner);
       return type.getKind() == ElementKind.RECORD ? property : getter(type, property);
+    }
+
+    @Override
+    public boolean setterTakes(final TypeMirror element, final String property, final TypeMirror owner) {
+      return links().setterTakes(asElement(element), property, asElement(owner));
+    }
+
+    @Override
+    public boolean adder(final TypeMirror owner, final String collection) {
+      return links().membersOf(asElement(owner), collection).adder() != null;
+    }
+
+    @Override
+    public boolean remover(final TypeMirror owner, final String collection) {
+      return links().membersOf(asElement(owner), collection).remover() != null;
     }
   }
 

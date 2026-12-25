@@ -13958,7 +13958,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           ", " +
           remover +
           ", " +
-          backRead(elementFq, link.mappedBy()) +
+          (mirrorLinks().getterOf(link.element(), link.mappedBy()) ? backRead(elementFq, link.mappedBy()) : "null") +
           ", " +
           backWrite(elementFq, link.mappedBy()) +
           ", null, null)";

@@ -48,6 +48,20 @@ public final class ApplyRules<T> {
 
     /** The accessor a message names {@code property} of {@code owner} by, as {@code getNote}. */
     String accessor(T owner, String property);
+
+    /**
+     * Whether {@code element} has a public setter for {@code property} that takes an {@code owner},
+     * through which a back-reference is written.
+     */
+    boolean setterTakes(T element, String property, T owner);
+
+    /** Whether {@code owner} has an adder for the elements of its collection {@code collection}. */
+    boolean adder(T owner, String collection);
+
+    /**
+     * Whether {@code owner} has a remover for the elements of its collection {@code collection}.
+     */
+    boolean remover(T owner, String collection);
   }
 
   /** What a word of the chain does. */
@@ -300,8 +314,12 @@ public final class ApplyRules<T> {
     }
   }
 
-  /** The held collection, written by the {@code each} at {@code word} from its sent namesake. */
-  public record Each<T>(String property, String sent, int word) implements Step<T> {}
+  /**
+   * The held collection, written by the {@code each} at {@code word} from its sent namesake; {@code
+   * backReference}, the element's property a write points at the owner and clears on an element
+   * taken out, where the elements have a setter for it, else null.
+   */
+  public record Each<T>(String property, String sent, int word, String backReference) implements Step<T> {}
 
   /**
    * The held map of objects, of {@code type}, written by the {@code each} at {@code word} from its
@@ -965,7 +983,34 @@ public final class ApplyRules<T> {
       );
       return;
     }
-    steps.add(new Each<>(name, name, at));
+    // The back-reference @OneToMany(mappedBy) names is set and cleared through the element's own
+    // setter; without one, only the owner's adder and remover can set and clear it.
+    final var mappedBy = facts.mappedBy(held, name);
+    final var element = word.elementHeld();
+    final var writable = mappedBy != null && facts.setterTakes(element, mappedBy, held);
+    if (mappedBy != null && !writable && !(facts.adder(held, name) && facts.remover(held, name))) {
+      final var elementName = props.simpleName(element);
+      refusals.add(
+        ApplyWording.backReferenceUnwritable(
+          field,
+          heldName + "." + name,
+          elementName + "." + mappedBy,
+          setter(mappedBy) + "(" + heldName + ") to " + elementName,
+          "add" +
+            elementName +
+            "(" +
+            elementName +
+            ") and remove" +
+            elementName +
+            "(" +
+            elementName +
+            ") to " +
+            heldName
+        )
+      );
+      return;
+    }
+    steps.add(new Each<>(name, name, at, writable ? mappedBy : null));
   }
 
   /**
