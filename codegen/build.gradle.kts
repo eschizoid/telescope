@@ -57,6 +57,14 @@ tasks.withType<Test>().configureEach {
     // `-Ptelescope.codegenTestForks=N` asks for more: each fork is a JVM of its own, which a laptop
     // running other builds pays for in swap.
     maxParallelForks = providers.gradleProperty("telescope.codegenTestForks").map(String::toInt).getOrElse(1)
+    // `-Ptelescope.chainColumnPin` has the chain column write the refusal texts it meets into the
+    // file that pins them, in place of holding the paths to it.
+    if (providers.gradleProperty("telescope.chainColumnPin").isPresent) {
+        systemProperty(
+            "telescope.chainColumn.pin",
+            file("src/test/resources/io/github/eschizoid/telescope/codegen/chain-column-refusals.txt").absolutePath,
+        )
+    }
     testLogging {
         events("passed", "failed", "skipped")
     }

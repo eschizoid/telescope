@@ -1,0 +1,4 @@
+# The text each cell of the chain column that owes a refusal is refused with, on the generated path
+# and on the runtime path alike: the cell, then its text indented. The chain leading the refusal and
+# the exception's class are left out, and the cell's prefix is written as $. ChainColumnRefusals reads
+# it; a run with -Ptelescope.chainColumnPin writes it again.

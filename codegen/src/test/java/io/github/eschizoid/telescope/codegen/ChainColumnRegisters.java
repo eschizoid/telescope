@@ -464,14 +464,6 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "ALLOCATIONS: a raw EnumMap from a raw map",
-      new Difference(
-        "refused: $SrcChain.CHAIN: java.util.EnumMap is built from the class of its keys, and this declaration names none. Declare its key type, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.EnumMap is built from the class of its keys, and this declaration names none. Declare its key type, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
       "ALLOCATIONS: an abstract class whose family default is not one of it",
       new Difference(
         "refused: $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
