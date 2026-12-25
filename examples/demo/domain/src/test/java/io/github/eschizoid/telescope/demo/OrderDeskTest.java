@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.demo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
@@ -145,6 +146,23 @@ class OrderDeskTest {
       assertThat(line.getUnitPrice()).isEqualByComparingTo("15.00");
       assertThat(line.getOrder()).isSameAs(order);
     });
+  }
+
+  @Test
+  @DisplayName("a PATCH adding a line with no quantity is refused naming it, and writes nothing")
+  void aNewLineNeedsAQuantity() {
+    final var order = desk.get("SO-1001");
+    final var skus = order.getLines().stream().map(OrderLine::getSku).toList();
+    assertThatThrownBy(() ->
+      desk.change(
+        "SO-1001",
+        new OrderChanges(null, null, Delivery.EXPRESS, null, null, List.of(new LineChanges(null, "BAG-04", null)))
+      )
+    ).isInstanceOfSatisfying(RefusedValueException.class, refused ->
+      assertThat(refused.getField()).isEqualTo("lines[0].quantity")
+    );
+    assertThat(order.getDelivery()).isNotEqualTo(Delivery.EXPRESS);
+    assertThat(order.getLines()).extracting(OrderLine::getSku).isEqualTo(skus);
   }
 
   @Test
