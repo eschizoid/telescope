@@ -275,8 +275,8 @@ public BigDecimal price(LineRequest line) {
 }
 ```
 
-A change that refuses several values answers once, with no `field`: `detail` says how many and where, and `errors`
-lists each.
+A change that refuses several values answers once, with no `field`: `detail` says how many and where, and `errors` lists
+each.
 
 A path names each property by its Java name, as the request's class names it, not by the name Jackson writes where the
 two differ; an application that needs the JSON name maps the refusal itself. A set and an `Optional` add no position.

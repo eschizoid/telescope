@@ -352,8 +352,8 @@ what it is handed, and an edit mapper with telescope-jpa refuses a reference sen
 same way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent
 the value: the property of the source holding it, and the position of an element in a list or the key of a value in a
 map. In an application with Quarkus REST, the extension answers it `422 Unprocessable Content`, with an
-`application/problem+json` body whose `detail` is the refusal's message, whose `field` property is that path, and
-whose `errors` lists each value refused with its `field` and `reason`:
+`application/problem+json` body whose `detail` is the refusal's message, whose `field` property is that path, and whose
+`errors` lists each value refused with its `field` and `reason`:
 
 ```java
 public BigDecimal price(LineDto line) {
@@ -375,8 +375,8 @@ public BigDecimal price(LineDto line) {
 }
 ```
 
-A change that refuses several values answers once, with no `field`: `detail` says how many and where, and `errors`
-lists each.
+A change that refuses several values answers once, with no `field`: `detail` says how many and where, and `errors` lists
+each.
 
 A path names each property by its Java name, as the request's class names it, not by the name Jackson writes where the
 two differ; an application that needs the JSON name maps the refusal itself. A set and an `Optional` add no position.
