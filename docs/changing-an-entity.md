@@ -559,14 +559,15 @@ class OrderController {
 
 First the change that touches data. 2.5.0 replaced all of an order's lines with those a PATCH sent. With
 `matching(OrderLine::getId)`, a client that does not send the ids yet adds every line again, with each PATCH. Until
-every client sends them, clear the held lines in the service, then update:
+every client sends them, clear the held lines in the service where the change sends lines, then update:
 
 ```java
-order.getLines().clear(); // the lines this client sends, which carry no id, are all of them
+if (sent.lines() != null) order.getLines().clear(); // this client's lines carry no id: they are all of them
 CHANGES.update(order, sent);
 ```
 
-An order holding three lines, sent two with no id, then holds the two sent, not five (`ApplyEntitiesTest`).
+An order holding three lines, sent two with no id, then holds the two sent, not five; sent no `lines`, only a new
+address, it keeps its three; and sent an empty list, it holds none, as 2.5.0 left it (`ApplyEntitiesTest`).
 
 Each line written with `edits` has a line of its own now:
 
@@ -581,6 +582,7 @@ Each line written with `edits` has a line of its own now:
 | `record OrderChanges(int quantity)`                                                                                | `record OrderChanges(Integer quantity)`: an updater refuses an `int` sent, which cannot say it was left out                                                            |
 | `changes.patch(order, sent)`, a copy                                                                               | none: copy the order yourself, then `update` the copy                                                                                                                  |
 | `drop(OrderChanges::note)`                                                                                         | `except(OrderChanges::note)`                                                                                                                                           |
+| `drop(PlaceOrder::note)` on a mapper that creates the order                                                        | nothing in a `map` chain, where a property no word reads needs none and `except` is refused; in a `mapAll` chain, `except(PlaceOrder::note)`                           |
 | `to(LineChanges::code, OrderLine::getSku)`                                                                         | `set(OrderLine::getSku).from(LineChanges::code)`                                                                                                                       |
 | `constant(Order::getStatus, OPEN)`                                                                                 | `set(Order::getStatus).to(OPEN)`, or `setOnce` to write it only on a new line                                                                                          |
 | `compute(OrderLine::getUnitPrice, service(Catalog::price))`                                                        | `set(OrderLine::getUnitPrice).using(Catalog::price)`, which prices a held line again as 2.5.0 did; `setOnce` prices only a new line                                    |
@@ -596,7 +598,7 @@ The service's comparison is one line:
 if (!order.getVersion().equals(sent.version())) throw new StaleEditException(order, order.getVersion(), sent.version());
 ```
 
-Five things change with no compile error to say so:
+Six things change with no compile error to say so:
 
 1. An `update` keeps the lines it is not sent. A PATCH with `edits` removed them. Remove a line in the service, or send
    the whole list with `replace`.
@@ -607,5 +609,7 @@ Five things change with no compile error to say so:
 4. An `update` keeps the lines in the order the entity holds them, whatever order the request sends; `replace` follows
    the order sent.
 5. An `Optional.empty()` sent clears the property on `update`, where `edits` kept the value.
+6. A property a sent line or nested object leaves out is kept by `update`. On a PATCH, `edits` set it to null:
+   `{"id": 1, "quantity": 7}` erased the line's `sku`.
 
 A bean that answers null leaves the held value as it is, as `edits` did.

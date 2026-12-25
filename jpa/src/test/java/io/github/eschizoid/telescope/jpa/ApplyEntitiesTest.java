@@ -180,12 +180,42 @@ class ApplyEntitiesTest {
         cleared[0],
         session ->
           order -> {
-            order.getLines().clear();
+            if (sent.lines() != null) order.getLines().clear();
             path.getValue().with(CATALOG, session).update(order, sent);
             return null;
           }
       );
       assertEquals("[#:mugx2@4.50, #:teax1@3.00]", lines(store.stored(cleared[0])), path.getKey());
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "behind the same guard, a change that sends no lines keeps the three held, and one that sends an empty list" +
+      " leaves none, as a PATCH did before"
+  )
+  void theGuardClearsOnlyWhereLinesAreSent() {
+    for (final var path : paths().entrySet()) {
+      for (final var sent : List.of(
+        new OrderChanges(null, "2 Side St", null),
+        new OrderChanges(null, null, List.<LineEdit>of())
+      )) {
+        final var ids = store.seed();
+        store.withOrder(
+          ids[0],
+          session ->
+            order -> {
+              if (sent.lines() != null) order.getLines().clear();
+              path.getValue().with(CATALOG, session).update(order, sent);
+              return null;
+            }
+        );
+        assertEquals(
+          sent.lines() == null ? "[#:mugx1@4.50, #:teax2@3.00, #:teax3@3.00]" : "[]",
+          lines(store.stored(ids[0])),
+          path.getKey() + " " + sent
+        );
+      }
     }
   }
 
