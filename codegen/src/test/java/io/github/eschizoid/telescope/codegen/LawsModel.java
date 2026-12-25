@@ -146,7 +146,8 @@ final class LawsModel {
     String held,
     List<String> protect,
     Map<String, String> renames,
-    String lines
+    String lines,
+    boolean linesView
   ) {
     Cls cls(final String name) {
       return classes.get(name);
@@ -378,6 +379,35 @@ final class LawsModel {
   /** The sources of a model of {@code apply}. */
   static List<JavaFileObject> sources(final ApplyModel m) {
     final var files = common(m.pkg(), m.classes());
+    if (m.linesView()) {
+      // The held class hands out a view of its lines, beside a setter, an adder and a remover.
+      final var h = m.cls(m.held());
+      final var text = classSource(h)
+        .replace(
+          "\"get\", \"H." + m.lines() + "\"); return " + m.lines() + "; }",
+          "\"get\", \"H." +
+            m.lines() +
+            "\"); return " +
+            m.lines() +
+            " == null ? null : Collections.unmodifiableList(" +
+            m.lines() +
+            "); }"
+        )
+        .replace(
+          "\n}\n",
+          "\n  public void addLine(final Ln ln) { LawsFaults.tick(\"set\", \"H.addLine\"); if (" +
+            m.lines() +
+            " == null) " +
+            m.lines() +
+            " = new ArrayList<>(); " +
+            m.lines() +
+            ".add(ln); }\n  public void removeLine(final Ln ln) { LawsFaults.tick(\"set\", \"H.removeLine\"); " +
+            m.lines() +
+            ".remove(ln); }\n}\n"
+        );
+      files.removeIf(f -> f.getName().endsWith("/H.java"));
+      files.add(file(m.pkg(), "H", text));
+    }
     final var x = m.cls(m.sent());
     final var h = m.cls(m.held());
     final var body = new StringBuilder("public interface " + mappers(m.pkg()) + " {\n");

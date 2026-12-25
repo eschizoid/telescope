@@ -128,7 +128,10 @@ public final class Matching<H, S> {
      * @throws IllegalStateException for two held elements of one key
      */
     public Matching<H, S> replace(final Collection<? extends H> held, final Collection<? extends S> sent) {
-      return replaced(held, sent).heldIn(held);
+      final var replaced = replaced(held, sent).heldIn(held);
+      replaced.replacing = true;
+      replaced.sentNull = sent == null;
+      return replaced;
     }
 
     private Matching<H, S> replaced(final Collection<? extends H> held, final Collection<? extends S> sent) {
@@ -300,6 +303,8 @@ public final class Matching<H, S> {
   }
 
   private final String collection;
+  private boolean replacing;
+  private boolean sentNull;
   private boolean writesInPlace;
   private boolean selfDeciding;
   private Writes early;
@@ -356,6 +361,32 @@ public final class Matching<H, S> {
     }
     writesInPlace = into.size() > before || into.madeAny();
     if (selfDeciding && writesInPlace) early = into;
+  }
+
+  /** Whether a {@code replace} made this matching. */
+  boolean replacing() {
+    return replacing;
+  }
+
+  /** Whether the collection sent was null. */
+  boolean sentNull() {
+    return sentNull;
+  }
+
+  /**
+   * The elements a {@code replace} leaves, in the order they were sent: each held element a sent
+   * key matches at the sent one's place, and each of {@code made}, built of a sent element with no
+   * key, at that element's place; null for an {@code update}.
+   */
+  @SuppressWarnings("unchecked")
+  <E> List<E> inSentOrder(final List<? extends E> made) {
+    if (!replacing || made.size() != added.size()) return null;
+    final var slots = new Object[matched.size() + added.size()];
+    for (final var pair : matched) slots[pair.index()] = pair.held();
+    for (var i = 0; i < made.size(); i++) slots[addedAt.get(i)] = made.get(i);
+    final var order = new ArrayList<E>(slots.length);
+    for (final var slot : slots) order.add((E) slot);
+    return order;
   }
 
   /** Whether {@link #prepare} added a write into a held element. */

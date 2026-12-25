@@ -401,6 +401,8 @@ final class LawsMachine {
     final var s = bridge.build(sent, new Obj(m.sent()));
     final var before = LawsValues.show(bridge.read(h, heldTy));
     final var parts = parts(bridge, m.cls(m.held()), h);
+    // A view of the lines is a new instance at each read; the list behind it is not in sight.
+    if (m.linesView()) parts.remove(m.lines());
     String result;
     var identity = "";
     try {
@@ -563,10 +565,7 @@ final class LawsMachine {
         final var faulted = runApply(column, m, held, sent, replace, n, false);
         final var thrown = faulted.fault();
         if (thrown == null) continue;
-        final var unchanged =
-          thrown.kind.equals("set") ||
-          faulted.after().equals(faulted.before()) ||
-          (LawsRun.GETTER_AFTER_WRITES && thrown.getMessage().equals("fault at get H." + m.lines()));
+        final var unchanged = thrown.kind.equals("set") || faulted.after().equals(faulted.before());
         if (!faulted.refused() || !unchanged) {
           holds &= fail(
             report,

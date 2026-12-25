@@ -86,27 +86,55 @@ Sent `{"settings": {"theme": "light"}}`, `update` changes the theme and keeps th
 `{beta=on, dark=off}` sent `{"dark": "on"}` hold `{beta=on, dark=on}`. A list of values has no key, so badges
 `[early, gold]` sent `["silver"]` hold `[silver]`. An empty list or map changes nothing, nor does a key sent with null.
 
+## What a change sends
+
+A null is not sent. Anything else is written as it is, empty or not, except what has keys: matched elements and maps are
+merged, so an empty one changes nothing. On `update`:
+
+| Sent                                                       | What it does                                                                              |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| null, or left out                                          | nothing, at every depth                                                                   |
+| a value, `""`, `0`, `false`, `Optional.empty()`            | written as it is                                                                          |
+| a list or set of values with something in it, `[null]` too | becomes the held contents; a sorted set refuses a null                                    |
+| an object of nulls only                                    | nothing: none is built                                                                    |
+| an object with a value                                     | the held one changed, or built where none is held                                         |
+| matched elements                                           | each changes its own or is added; none is removed; one of nulls only with no key, nothing |
+| a map                                                      | merged by key; no entry is removed                                                        |
+
+An empty list or set of values still changes nothing. `replace` writes a null everywhere: it leaves no element that was
+not sent and never takes a held container away, so a collection or map sent null empties the one held, keeping it, and
+leaves a held null as null; an element of nulls only sent with no key is an element, built as sent. A list of matched
+elements takes the order sent, in the list held: only the places holding another element are written, so a list already
+in that order is not written at all. A list the class writes through an adder and a remover keeps its order, even beside
+a setter, since reordering it would take elements out and add them again, and an entity's list is never replaced only to
+reorder it.
+
+A `@OneToMany` in a join table with an `@OrderColumn` keeps its order on `replace`: Hibernate cannot reorder it in
+place.
+
 ## What each word does
 
-| Word                            | `update` writes the property                                              | `replace`                  |
-| ------------------------------- | ------------------------------------------------------------------------- | -------------------------- |
-| (none)                          | where the sent property of its name is not null                           | always; a null writes null |
-| `set(H::x).from(S::y, ...)`     | where `S::y` gives a value; the later steps and `orElse` run then         | always                     |
-| `set(H::x).using(Bean::method)` | of a new element only                                                     | always                     |
-| `set(H::x).to(value)`           | of a new element only                                                     | always                     |
-| `protect(H::x, ...)`            | never                                                                     | never                      |
-| a nested object                 | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it |
-| `each(H::xs, UPDATER)`          | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed |
-| a map                           | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map    |
-| a list or set of values         | its contents replaced where the one sent holds something                  | the list sent is the list  |
+| Word                            | `update` writes the property                                              | `replace`                                              |
+| ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| (none)                          | where the sent property of its name is not null                           | always; a null writes null                             |
+| `set(H::x).from(S::y, ...)`     | where `S::y` gives a value; the later steps and `orElse` run then         | always                                                 |
+| `set(H::x).using(Bean::method)` | of a new element only                                                     | always                                                 |
+| `set(H::x).to(value)`           | of a new element only                                                     | always                                                 |
+| `protect(H::x, ...)`            | never                                                                     | never                                                  |
+| a nested object                 | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it                             |
+| `each(H::xs, UPDATER)`          | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
+| a map                           | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
+| a list or set of values         | its contents replaced where the one sent holds something                  | the list sent is the list                              |
 
-The class a change sends holds no primitive, as an `int` would send 0 when left out; a `matching` key may be one.
+The class a change sends holds no primitive, as an `int` would send 0 when left out; a `matching` key may be one, but 0
+then reads as no key, so an element of nulls only with a key of 0 is new: give the key an `Integer` or `Long`.
 
 ## When a change is refused, nothing is written
 
 An updater works out the whole change first, at every depth: it reads what was sent, asks every bean and builds every
 new line, and only then writes. A bean that throws, as a catalog with no such SKU, leaves the object as it was, and so
-does every refusal. Once the writes start nothing of telescope's can fail; a setter of yours that throws can.
+does every refusal, and so does a getter that throws, since every getter is called before the first write. Once the
+writes start nothing of telescope's can fail; a setter of yours that throws can.
 
 **What the client sent** is refused with a `RefusedValueException`, which both starters answer with `422`:
 

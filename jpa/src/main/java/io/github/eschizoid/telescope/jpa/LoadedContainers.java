@@ -136,6 +136,16 @@ public final class LoadedContainers implements ContainerCopy.Policy {
     return MANAGED.get(container.getClass());
   }
 
+  @Override
+  public boolean reorderable(final Class<?> owner, final String property) {
+    return !JoinTableOrder.of(owner, property);
+  }
+
+  @Override
+  public boolean replaceableToReorder(final Class<?> owner, final String property) {
+    return !Entities.of(owner);
+  }
+
   /**
    * Whether a class is a collection Hibernate manages, named rather than linked: one implementing
    * its {@code PersistentCollection}, anywhere above it.
