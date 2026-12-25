@@ -15,9 +15,13 @@ import java.util.TreeMap;
  * <p>The mapper is strict on both sides, at every depth it reaches through properties of one name.
  * Every held property a change can write is written, by a word at the mapper's own pair or by the
  * sent property of its name, or named in {@code protect}; and every sent property is read, by a
- * word or by the held property of its name, or named in {@code protect}. A held property the
- * persistence mapping generates, an identifier with a generator or a version, is written by no
- * change and needs no {@code protect}. Every refusal is listed, not only the first.
+ * word or by the held property of its name, or named in {@code protect} or, sent and not read here
+ * on purpose, in {@code except} ({@link ExceptRules}). A held property the persistence mapping
+ * generates, an identifier with a generator or a version, is written by no change and needs no
+ * {@code protect}, and neither does a back-reference nothing sends ({@link
+ * EntityFacts#pointsBack}), which an owner's {@code each} fills; one sent at the mapper's own pair
+ * is an ordinary reference, and one an updater named in that {@code each} would write is refused.
+ * Every refusal is listed, not only the first.
  *
  * <p>A held property and its sent namesake of one type are copied; two classes with properties are
  * changed property by property, below the mapper's pair, under the same rules; two collections of
@@ -29,34 +33,16 @@ import java.util.TreeMap;
 public final class ApplyRules<T> {
 
   /** What a world knows of a held class beyond its properties. */
-  public interface Facts<T> {
+  public interface Facts<T> extends EntityFacts<T> {
     /** Whether {@code owner} has a public setter for {@code property} taking its type. */
     boolean setter(T owner, String property);
 
     /** Whether {@code owner} has a constructor taking nothing that a change can call. */
     boolean buildable(T owner);
 
-    /**
-     * Whether {@code property} of {@code owner} holds what its persistence mapping generates, an
-     * identifier with a generator or a version, which no change writes.
-     */
-    boolean generated(T owner, String property);
-
-    /**
-     * How {@code property} of {@code owner} refers to another entity by identifier, or null where
-     * it does not.
-     */
-    Reference<T> reference(T owner, String property);
-
     /** The accessor a message names {@code property} of {@code owner} by, as {@code getNote}. */
     String accessor(T owner, String property);
   }
-
-  /**
-   * A held property that refers to an entity, written from its identifier: the entity, its
-   * identifier property, null where it has several, and that property's type.
-   */
-  public record Reference<T>(T entity, String identifier, T identifierType) {}
 
   /** What a word of the chain does. */
   public enum Kind {
@@ -86,8 +72,27 @@ public final class ApplyRules<T> {
     T elementSent,
     T elementHeld,
     boolean elementKeyed,
-    String mapper
-  ) {}
+    String mapper,
+    Set<String> elementExcepted
+  ) {
+    public Word {
+      elementExcepted = Set.copyOf(elementExcepted);
+    }
+
+    /** A word whose mapper, for an {@code each}, names nothing of the element in {@code except}. */
+    public Word(
+      final Kind kind,
+      final String property,
+      final String written,
+      final String reads,
+      final T elementSent,
+      final T elementHeld,
+      final boolean elementKeyed,
+      final String mapper
+    ) {
+      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, Set.of());
+    }
+  }
 
   /**
    * A {@code protect} argument: the held property, null where the accessor names no property, and
@@ -95,7 +100,11 @@ public final class ApplyRules<T> {
    */
   public record Protect(String property, String written) {}
 
-  /** The chain as written. {@code keyHeld} is null without {@code matching}. */
+  /**
+   * The chain as written. {@code keyHeld} is null without {@code matching}. {@code excepts} are the
+   * properties its {@code except} names, of the sent class or a class it reaches, which are sent
+   * and not read here on purpose.
+   */
   public record Declared<T>(
     String field,
     T sent,
@@ -103,8 +112,26 @@ public final class ApplyRules<T> {
     List<Word<T>> words,
     List<Protect> protects,
     String keyHeld,
-    String keySent
-  ) {}
+    String keySent,
+    List<ExceptRules.Named<T>> excepts
+  ) {
+    public Declared {
+      excepts = List.copyOf(excepts);
+    }
+
+    /** A chain with no {@code except}. */
+    public Declared(
+      final String field,
+      final T sent,
+      final T held,
+      final List<Word<T>> words,
+      final List<Protect> protects,
+      final String keyHeld,
+      final String keySent
+    ) {
+      this(field, sent, held, words, protects, keyHeld, keySent, List.of());
+    }
+  }
 
   /** What writes one held property. */
   public sealed interface Step<T> permits Copy, Nested, Values, Entries, Refer, Worded, Each {
@@ -146,7 +173,12 @@ public final class ApplyRules<T> {
   /**
    * The held property, a reference to an entity, written from the identifier its namesake sends.
    */
-  public record Refer<T>(String property, String sent, Reference<T> reference, String carried) implements Step<T> {}
+  public record Refer<T>(
+    String property,
+    String sent,
+    EntityFacts.Reference<T> reference,
+    String carried
+  ) implements Step<T> {}
 
   /**
    * The held property, of {@code type}, written by word {@code word} of the chain; where it is the
@@ -239,6 +271,8 @@ public final class ApplyRules<T> {
       }
       written.put(word.property(), i);
     }
+    final var excepted = new HashSet<String>();
+    for (final var named : declared.excepts()) excepted.add(exceptKey(named.owner(), named.property()));
     final var read = new HashSet<String>();
     String keySent = null;
     if (declared.keyHeld() != null) {
@@ -271,7 +305,7 @@ public final class ApplyRules<T> {
       if (at != null) {
         final var word = words.get(at);
         if (word.kind() == Kind.EACH) {
-          each(field, word, at, property, sent, sentProps, heldName, sentName, refusals, steps, read);
+          each(field, word, at, held, property, sent, sentProps, heldName, sentName, refusals, steps, read);
           continue;
         }
         if (!facts.setter(held, name)) {
@@ -291,8 +325,29 @@ public final class ApplyRules<T> {
         }
         continue;
       }
+      // At the mapper's own pair a back-reference sent under its name is an ordinary reference,
+      // unless except names what is sent under its name: an owner's each fills it then.
       if (facts.generated(held, name)) continue;
-      pair(field, heldName, sentName, held, sent, property, sentProps, accessor, null, refusals, steps, read, pairs);
+      if (
+        (!sentProps.containsKey(name) || excepted.contains(exceptKey(sent, name))) &&
+        EntityFacts.pointsBack(props, facts, held, name)
+      ) continue;
+      pair(
+        field,
+        heldName,
+        sentName,
+        held,
+        sent,
+        property,
+        sentProps,
+        accessor,
+        null,
+        refusals,
+        steps,
+        read,
+        pairs,
+        excepted
+      );
     }
     for (final var name : written.keySet()) {
       final var word = words.get(written.get(name));
@@ -309,28 +364,73 @@ public final class ApplyRules<T> {
     }
     for (final var property : sentProps.values()) {
       final var name = property.name();
-      if (props.isPrimitive(property.member()) && !name.equals(keySent)) refusals.add(
+      final var except = !read.contains(name) && excepted.contains(exceptKey(sent, name));
+      if (props.isPrimitive(property.member()) && !name.equals(keySent) && !except) refusals.add(
         ApplyWording.primitiveSent(field, sentName + "." + name, props.simpleName(property.member()))
       );
-      if (read.contains(name) || protectedSent.contains(name)) continue;
+      if (read.contains(name) || protectedSent.contains(name) || except) continue;
+      final var accessor = sentName + "::" + name(sent, name);
       if (protectedHeld.containsKey(name)) refusals.add(
-        ApplyWording.unreadProtected(field, sentName + "." + name, sentName, protectedHeld.get(name))
+        ApplyWording.unreadProtected(field, sentName + "." + name, sentName, protectedHeld.get(name), accessor)
       );
-      else refusals.add(
-        ApplyWording.unread(field, sentName + "." + name, sentName + "::" + name(sent, name), sentName)
-      );
+      else refusals.add(ApplyWording.unread(field, sentName + "." + name, accessor, accessor, sentName));
     }
-    if (!refusals.isEmpty()) return new Checked<>(null, String.join("\n", refusals));
+    if (!refusals.isEmpty()) {
+      final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), List.of());
+      if (named != null) refusals.add(named);
+      return new Checked<>(null, String.join("\n", refusals));
+    }
     var zeroIsNone = false;
     if (declared.keyHeld() != null) {
       final var heldKey = heldProps.get(declared.keyHeld());
       final var sentKey = sentProps.get(keySent);
       zeroIsNone = (heldKey != null && props.isPrimitive(heldKey.member())) || props.isPrimitive(sentKey.member());
     }
-    return new Checked<>(
-      new Plan<>(sent, held, List.copyOf(steps), declared.keyHeld(), keySent, zeroIsNone, pairs),
-      null
-    );
+    final var plan = new Plan<>(sent, held, List.copyOf(steps), declared.keyHeld(), keySent, zeroIsNone, pairs);
+    final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), reads(plan, words));
+    if (named != null) return new Checked<>(null, named);
+    return new Checked<>(plan, null);
+  }
+
+  /** The key {@code except} names a property of a class by, as the checks compare it. */
+  private String exceptKey(final T owner, final String property) {
+    return props.typeName(props.erasure(owner)) + "#" + property;
+  }
+
+  /**
+   * Every sent property {@code plan} reads, at its own pair and every pair below it, with what
+   * reads it as a refusal names it: the word, or the held property of its name.
+   */
+  private List<ExceptRules.Read<T>> reads(final Plan<T> plan, final List<Word<T>> words) {
+    final var reads = new ArrayList<ExceptRules.Read<T>>();
+    if (plan.keySent() != null) reads.add(new ExceptRules.Read<>(plan.sent(), plan.keySent(), "matching(...)"));
+    for (final var word : words) {
+      if (word.reads() == null) continue;
+      reads.add(new ExceptRules.Read<>(plan.sent(), word.reads(), "set(" + word.written() + ")"));
+    }
+    final var plans = new ArrayList<Plan<T>>();
+    plans.add(plan);
+    for (final var nested : plan.pairs().values()) if (nested != null) plans.add(nested);
+    for (final var each : plans) {
+      final var heldName = props.simpleName(props.erasure(each.held()));
+      for (final var step : each.steps()) {
+        final var read = switch (step) {
+          case Copy<T> copy -> copy.sent();
+          case Nested<T> nested -> nested.sent();
+          case Values<T> values -> values.sent();
+          case Entries<T> entries -> entries.sent();
+          case Refer<T> refer -> refer.sent();
+          case Each<T> written -> written.sent();
+          case Worded<T> __ -> null;
+        };
+        if (read == null) continue;
+        if (step instanceof Each<T> written) reads.add(
+          new ExceptRules.Read<>(each.sent(), read, "each(" + words.get(written.word()).written() + ", ...)")
+        );
+        else reads.add(new ExceptRules.Read<>(each.sent(), read, heldName + "." + step.property(), true));
+      }
+    }
+    return reads;
   }
 
   /**
@@ -356,6 +456,7 @@ public final class ApplyRules<T> {
     final String field,
     final Word<T> word,
     final int at,
+    final T held,
     final Property<T> property,
     final T sent,
     final Map<String, Property<T>> sentProps,
@@ -424,6 +525,25 @@ public final class ApplyRules<T> {
       );
       return;
     }
+    // Reached through the collection, the back-reference is the owner's to fill: the element's
+    // mapper may not write it from what was sent.
+    final var back = EntityFacts.backReferenceSent(props, facts, held, name, word.elementSent());
+    if (back != null && !word.elementExcepted().contains(back)) {
+      final var sentClass = props.simpleName(word.elementSent());
+      refusals.add(
+        ChainWording.backReferenceSent(
+          field,
+          wordText,
+          word.mapper(),
+          heldName,
+          props.simpleName(word.elementHeld()),
+          back,
+          sentClass,
+          "except(" + sentClass + "::" + name(word.elementSent(), back) + ")"
+        )
+      );
+      return;
+    }
     steps.add(new Each<>(name, name, at));
   }
 
@@ -445,7 +565,8 @@ public final class ApplyRules<T> {
     final List<String> refusals,
     final List<Step<T>> steps,
     final Set<String> read,
-    final Map<String, Plan<T>> pairs
+    final Map<String, Plan<T>> pairs,
+    final Set<String> excepted
   ) {
     final var name = property.name();
     final var path = heldPath + "." + name;
@@ -486,7 +607,7 @@ public final class ApplyRules<T> {
           );
           return;
         }
-        final var key = planPair(field, path, sentAt, heldValue, sentValue, handOver, refusals, pairs);
+        final var key = planPair(field, path, sentAt, heldValue, sentValue, handOver, refusals, pairs, excepted);
         steps.add(new Entries<>(name, name, heldType, key));
         return;
       }
@@ -612,7 +733,8 @@ public final class ApplyRules<T> {
         sentType,
         top != null && props.isAssignable(sentType, heldType) ? across : handOver,
         refusals,
-        pairs
+        pairs,
+        excepted
       );
       steps.add(new Nested<>(name, name, key));
       return;
@@ -633,7 +755,8 @@ public final class ApplyRules<T> {
     final T sent,
     final String handOver,
     final List<String> refusals,
-    final Map<String, Plan<T>> pairs
+    final Map<String, Plan<T>> pairs,
+    final Set<String> excepted
   ) {
     final var key = pairKey(sent, held);
     if (pairs.containsKey(key)) return key;
@@ -656,15 +779,23 @@ public final class ApplyRules<T> {
         refusals,
         nestedSteps,
         nestedRead,
-        pairs
+        pairs,
+        excepted
       );
     }
     for (final var sentOne : nestedSent.values()) {
-      if (props.isPrimitive(sentOne.member())) refusals.add(
+      final var except = !nestedRead.contains(sentOne.name()) && excepted.contains(exceptKey(sent, sentOne.name()));
+      if (props.isPrimitive(sentOne.member()) && !except) refusals.add(
         ApplyWording.primitiveSent(field, sentAt + "." + sentOne.name(), props.simpleName(sentOne.member()))
       );
-      if (!nestedRead.contains(sentOne.name())) refusals.add(
-        ApplyWording.unread(field, sentAt + "." + sentOne.name(), null, props.simpleName(sent))
+      if (!nestedRead.contains(sentOne.name()) && !except) refusals.add(
+        ApplyWording.unread(
+          field,
+          sentAt + "." + sentOne.name(),
+          null,
+          props.simpleName(sent) + "::" + name(sent, sentOne.name()),
+          props.simpleName(sent)
+        )
       );
     }
     pairs.put(key, new Plan<>(sent, held, List.copyOf(nestedSteps), null, null, false, pairs));
@@ -772,7 +903,7 @@ public final class ApplyRules<T> {
     final T sent,
     final String name,
     final T sentType,
-    final Reference<T> reference,
+    final EntityFacts.Reference<T> reference,
     final String top,
     final List<String> refusals,
     final List<Step<T>> steps
@@ -791,20 +922,11 @@ public final class ApplyRules<T> {
       identifierType == null ? null : props.simpleName(identifierType),
       top
     );
-    if (reference.identifier() == null || props.isPrimitive(sentType)) {
-      refusals.add(refused);
-      return;
+    switch (EntityFacts.shape(props, sentType, reference)) {
+      case SENT -> steps.add(new Refer<>(name, name, reference, null));
+      case CARRIED -> steps.add(new Refer<>(name, name, reference, reference.identifier()));
+      case REFUSED -> refusals.add(refused);
     }
-    if (props.sameType(props.boxed(props.erasure(sentType)), identifierType)) {
-      steps.add(new Refer<>(name, name, reference, null));
-      return;
-    }
-    final var carried = byName(props.erasure(sentType)).get(reference.identifier());
-    if (carried != null && props.sameType(props.boxed(props.erasure(carried.member())), identifierType)) {
-      steps.add(new Refer<>(name, name, reference, reference.identifier()));
-      return;
-    }
-    refusals.add(refused);
   }
 
   /**

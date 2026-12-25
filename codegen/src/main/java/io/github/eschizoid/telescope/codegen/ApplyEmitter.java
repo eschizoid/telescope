@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.codegen;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
@@ -242,6 +243,7 @@ final class ApplyEmitter {
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     final var facts = new MirrorFacts(props);
     final var ruleWords = new ArrayList<ApplyRules.Word<TypeMirror>>();
+    final var reader = new ApplyWords(env, trees);
     for (final var word : read.words()) {
       ruleWords.add(
         new ApplyRules.Word<>(
@@ -256,7 +258,8 @@ final class ApplyEmitter {
             ? label(word.element())
             : word.service() != null
               ? word.service().getSimpleName() + "::" + word.serviceMethod()
-              : null
+              : null,
+          word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent())
         )
       );
     }
@@ -268,7 +271,8 @@ final class ApplyEmitter {
         ruleWords,
         read.protects(),
         read.keyHeld(),
-        read.keySent()
+        read.keySent(),
+        read.excepts()
       )
     );
     if (checked.refusal() != null) {
@@ -1750,11 +1754,16 @@ final class ApplyEmitter {
     }
 
     @Override
-    public ApplyRules.Reference<TypeMirror> reference(final TypeMirror owner, final String property) {
+    public EntityFacts.Reference<TypeMirror> reference(final TypeMirror owner, final String property) {
       final var reference = links().reference(asElement(owner), property);
       return reference == null
         ? null
-        : new ApplyRules.Reference<>(reference.entity().asType(), reference.identifier(), reference.identifierType());
+        : new EntityFacts.Reference<>(reference.entity().asType(), reference.identifier(), reference.identifierType());
+    }
+
+    @Override
+    public String mappedBy(final TypeMirror owner, final String collection) {
+      return links().backReference(asElement(owner), collection);
     }
 
     @Override

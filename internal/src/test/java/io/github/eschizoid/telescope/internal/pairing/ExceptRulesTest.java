@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.lang.reflect.Type;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
@@ -50,17 +49,6 @@ class ExceptRulesTest {
     assertEquals(
       Set.of(Visit.class.getTypeName(), Patient.class.getTypeName(), Clinician.class.getTypeName(), "java.lang.String"),
       RULES.reached(Visit.class)
-    );
-    assertEquals(
-      Map.of(
-        Visit.class.getTypeName(),
-        List.of("id", "patient", "team", "captchaToken"),
-        Patient.class.getTypeName(),
-        List.of("name", "mrn", "doctor"),
-        Clinician.class.getTypeName(),
-        List.of("name", "specialty")
-      ),
-      RULES.everyProperty(Visit.class)
     );
   }
 

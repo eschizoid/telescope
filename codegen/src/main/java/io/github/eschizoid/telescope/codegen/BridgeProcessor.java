@@ -21,6 +21,7 @@ import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
+import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.FixedFit;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedProperties;
@@ -1112,7 +1113,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         }
       }
     }
-    if (roundEnv.processingOver()) refuseFinalRoundAwaits(roundEnv.errorRaised());
+    if (roundEnv.processingOver()) {
+      refuseFinalRoundAwaits(roundEnv.errorRaised());
+      // A chain whose elements' back-reference stays null is noted, unless an owner's each in this
+      // compilation names it, whose collection fills the back-reference.
+      for (final var note : elementNotes) {
+        if (!namedByEach.contains(note.key())) {
+          processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, note.text(), note.field());
+        }
+      }
+      elementNotes.clear();
+      namedByEach.clear();
+    }
     // Drain the eager queue, generating bridges for pure record/POJO pairs. Each generate(...) call
     // may discover sub-pairs and add them to `pending` for recursive emission. The `seen` set
     // guards against re-emission (cycle safety + multiple parent bridges sharing the same
@@ -1729,6 +1741,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       final var checked = new ChainRules<>(new MirrorProps(types, processingEnv.getElementUtils()))
         .namesTaken(fields::contains)
+        .withEntities(mirrorLinks().entities())
         .check(
           label,
           parsed.source().asType(),
@@ -1744,6 +1757,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (checked.refusal() != null) {
         error(field, checked.refusal());
         return;
+      }
+      for (final var note : checked.notes())
+        processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
+      namedByEach.addAll(parsed.eachNamed());
+      for (final var note : checked.elementNotes()) {
+        elementNotes.add(new ElementNote(field, carrier.getQualifiedName() + "#" + field.getSimpleName(), note));
       }
       for (final var pair : checked.casePairs()) {
         final var sourceCase = (TypeElement) types.asElement(pair.source());
@@ -1981,8 +2000,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       parsed.edits(),
       Set.copyOf(parsed.keeps())
     );
-    if (!parsed.chainMethods().isEmpty() || !parsed.throughDefaults().isEmpty()) {
-      chainExtras.put(pair, new ChainExtras(parsed.chainMethods(), parsed.throughDefaults()));
+    if (!parsed.chainMethods().isEmpty() || !parsed.throughDefaults().isEmpty() || !parsed.fromReferences().isEmpty()) {
+      chainExtras.put(pair, new ChainExtras(parsed.chainMethods(), parsed.throughDefaults(), parsed.fromReferences()));
     }
     if (
       parsed
@@ -2008,12 +2027,23 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /** The constant words of each chain mapping one enum into another, by its pair. */
   private final Map<TypePair, List<ChainRules.ConstantWord>> enumChains = new HashMap<>();
 
+  /** A note on the chain {@code field}, held to the final round, and the field's key. */
+  private record ElementNote(VariableElement field, String key, String text) {}
+
+  // The element notes of the chains read so far, and the chain fields their each words name.
+  private final List<ElementNote> elementNotes = new ArrayList<>();
+  private final Set<String> namedByEach = new HashSet<>();
+
   /**
    * What the generated mapper of a chain declares for its words beyond what a pair's rows give it:
    * the static methods a {@code from} of steps and an {@code orElse} stand for, and the orElse each
    * {@code from(step, MAPPER)} passes the mapper's value through, by target property.
    */
-  private record ChainExtras(List<String> methods, Map<String, String> throughDefaults) {}
+  private record ChainExtras(
+    List<String> methods,
+    Map<String, String> throughDefaults,
+    List<FieldRows.FromReference> references
+  ) {}
 
   /**
    * The chains' classes that take the functions of their lambda steps, each as its chain's lane and
@@ -3067,6 +3097,30 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         }
         drops.add(name);
       }
+    } else if (thisPair.chain()) {
+      // A chain builds what it writes, at every pair, and leaves a property the persistence
+      // mapping generates to the provider. Its source namesake is left unread.
+      final var rowWritten = new HashSet<>(cfg.renames().values());
+      for (final var extras : cfg.renameFanouts().values()) rowWritten.addAll(extras);
+      rowWritten.addAll(cfg.computes().keySet());
+      rowWritten.addAll(cfg.computedFrom().keySet());
+      for (final var name : GeneratedProperties.unwritten(mirrorLinks().generated(target), rowWritten::contains)) {
+        generatedUnwritten.add(name);
+        final var read =
+          cfg.renames().containsKey(name) || cfg.transforms().containsKey(name) || cfg.viaMappers().containsKey(name);
+        if (hasField(sourceFields, name) && !read) drops.add(name);
+      }
+      // Reached through the owner's collection that points its elements back, a back-reference is
+      // the owner's to fill, so what the source sends under its name is not read. Reached any other
+      // way it is an ordinary reference.
+      final var ownerFilled = ownerFilledPairs.get(thisPair);
+      if (ownerFilled != null) {
+        for (final var name : List.of(ownerFilled)) {
+          final var read =
+            cfg.renames().containsKey(name) || cfg.transforms().containsKey(name) || cfg.viaMappers().containsKey(name);
+          if (hasField(sourceFields, name) && !read) drops.add(name);
+        }
+      }
     }
     final var renames = cfg.renames();
     final var renameFanouts = cfg.renameFanouts();
@@ -3989,7 +4043,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // keyed by SOURCE field name; the target side is looked up via the rename map.
     planningBridge = qualifiedBridge;
     planningEdit = cfg.edits() || editPairs.contains(thisPair);
-    final var locatesRefusals = planningEdit;
+    planningReferences = planningEdit || thisPair.chain();
+    planningOwnChain = thisPair.chain();
+    // An edit mapper, and a chain building what holds references, names a refused value by the
+    // property it was read from and its position in a list; the chain's own pair decides for its
+    // lane.
+    if (thisPair.chain() && chainOwned(cfg)) laneLocates.put(
+      thisPair.lane(),
+      EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType())
+    );
+    planningLocates = planningEdit || (thisPair.chain() && laneLocates.getOrDefault(thisPair.lane(), false));
     planningPinned = cfg.backReferences().get(target.getQualifiedName().toString());
     final var fieldPlans = planFields(
       source,
@@ -4007,6 +4070,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       pkg
     );
     if (fieldPlans == null) return;
+    // A from whose value names the entity its target property refers to makes the reference as a
+    // property of the same name would, through a method of the bridge its own method calls.
+    final var referMethods = new ArrayList<String>();
+    final var fromExtras = chainExtras.get(thisPair);
+    if (fromExtras != null) {
+      for (final var reference : fromExtras.references()) {
+        final var tf = fieldByName(targetFields, reference.property());
+        final var made = planReference(source, target, new Field(reference.read(), reference.type()), tf);
+        if (REFUSED_REFERENCE.equals(made)) return;
+        if (made == null) continue;
+        referMethods.add(
+          "  private static " +
+            tf.type() +
+            " " +
+            FieldRows.referMethod(reference.property()) +
+            "(final " +
+            reference.type() +
+            " v) {\n    return " +
+            made +
+            ".forward(v);\n  }\n"
+        );
+      }
+    }
     final var nested = new LinkedHashMap<>(nestedElements);
     // A pair whose two sides can each reach themselves can be handed an object it is already
     // converting. Its forward and backward carry the path of objects being converted and pass it to
@@ -5109,6 +5195,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             out.println();
           }
         }
+        for (final var method : referMethods) {
+          out.print(method);
+          out.println();
+        }
         // Per computed property: one static instance of the row's Supplier class, named
         // `__cp_<targetField>`. readForward emits `__cp_<field>.get()` for the forward slot.
         if (!computes.isEmpty()) {
@@ -5161,14 +5251,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         // Null in -> null out, matching the runtime structural Iso. Also lets a null container
         // element (subBridge.forward(null) in the container helpers) pass through as null.
         final var pathAccess = guarded ? pathOverloadAccess(source, pkg) : null;
-        if (locatesRefusals) emitReferencingForward(
-          out,
-          forwardSuppression,
-          pathAccess,
-          sourceFq,
-          targetFq,
-          forwardBody
-        );
+        // The references an edit or a chain makes are checked together, once its forward has made
+        // them all, at every depth: the outermost call opens the check, and a chain's own class
+        // may
+        // be the outermost, through the mappers its words name included.
+        if (
+          cfg.edits() ||
+          editPairs.contains(thisPair) ||
+          referenceUses.containsKey(qualifiedBridge) ||
+          (chainOwned(cfg) && EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType()))
+        ) emitReferencingForward(out, forwardSuppression, pathAccess, sourceFq, targetFq, forwardBody);
         else emitDirection(out, forwardSuppression, pathAccess, "forward", sourceFq, targetFq, "s", forwardBody);
         // An edit mapper converts forward alone: its bridge's backward refuses, and it has no
         // patch
@@ -7273,10 +7365,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         continue;
       }
       final var tf = fieldByName(targetFields, renames.getOrDefault(sf.name(), sf.name()));
-      // (0) In an edit mapper, a property the persistence mapping makes a reference to another
-      //     entity is written as the entity its source names by identifier, made through the
-      //     service the reference names, unless the source is a value of the entity's own class.
-      if (planningEdit && lift == null && tf != null) {
+      // (0) In an edit mapper and in a chain, a property the persistence mapping makes a
+      //     reference to another entity is written as the entity its source names by identifier,
+      //     made through the service the reference names, unless the source is a value of the
+      //     entity's own class.
+      if (planningReferences && lift == null && tf != null) {
         final var reference = planReference(source, target, sf, tf);
         if (REFUSED_REFERENCE.equals(reference)) return null;
         if (reference != null) {
@@ -7771,6 +7864,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         editPairs.add(subPair);
         if (!noteElementsThrough(parentSource, parentTarget, fieldName, subPair)) return null;
       }
+      // A chain's collection whose elements point back at the owner: the element pair it reaches
+      // leaves the back-reference to the owner.
+      if (chainLane()) {
+        final var back = mirrorLinks().backReference(parentTarget, fieldName);
+        if (back != null) ownerFilledPairs.put(subPair, back);
+      }
       final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg, subLane);
       threadPathTo(parentSource, parentTarget, subSourceEl, subTargetEl, subBridgeName);
       if (kind == FieldPlan.Kind.LIST || kind == FieldPlan.Kind.SET) elementBridges.add(subBridgeName);
@@ -7952,7 +8051,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * shared rule's words.
    */
   private String planReference(final TypeElement source, final TypeElement target, final Field sf, final Field tf) {
-    final var decided = mirrorLinks().referenceFrom(target, tf.name(), source, sf.name(), sf.type(), planningPinned);
+    final var decided = mirrorLinks().referenceFrom(
+      target,
+      tf.name(),
+      source,
+      sf.name(),
+      sf.type(),
+      planningPinned,
+      planningOwnChain
+    );
     if (decided == null) return null;
     if (decided.shape() instanceof ReferenceShapes.Refused refused) {
       error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refused.message());
@@ -8133,6 +8240,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   // a property the persistence mapping makes a reference is written as one.
   private String planningBridge;
   private boolean planningEdit;
+  // Whether a property the persistence mapping makes a reference is written as one: in an edit
+  // mapper's pairs and in a chain's.
+  private boolean planningReferences;
+  // Whether a value a nested conversion of the pair being planned refuses is named by its property
+  // and position, and for each chain's lane whether its own pair decided so.
+  private boolean planningLocates;
+  private final Map<String, Boolean> laneLocates = new HashMap<>();
+  // Whether the pair being planned is in a chain's lane, where a back-reference the owner's
+  // collection does not fill is an ordinary reference.
+  private boolean planningOwnChain;
+  // For each pair of a chain's lane reached through its owner's collection that points its
+  // elements back, the back-reference it leaves to the owner.
+  private final Map<TypePair, String> ownerFilledPairs = new HashMap<>();
   // The target property a backReference row names as the back-reference of the pair being planned.
   private String planningPinned;
 
@@ -9696,10 +9816,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The forward conversion {@code convert} writes of {@code read}, the local holding source
-   * property {@code property}: at a pair an edit mapper writes, where the conversion is nested, a
-   * refusal of a value it throws is named by the property and the position of the element refused,
-   * through the same core method the runtime edit mapper names it with; the conversion itself
-   * elsewhere.
+   * property {@code property}: at a pair an edit mapper or a chain writes, where the conversion is
+   * nested, a refusal of a value it throws is named by the property and the position of the element
+   * refused, through the same core method the runtime edit mapper names it with; the conversion
+   * itself elsewhere.
    */
   private String located(
     final String property,
@@ -9714,7 +9834,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       case IDENTITY, PRIM_WRAPPER, COPY, ENUM -> plan.userSuppliedBridge();
       default -> true;
     };
-    if (!planningEdit || !nested) return convert.apply(read);
+    if (!planningLocates || !nested) return convert.apply(read);
     return (
       "io.github.eschizoid.telescope.conversion.ContainerCopy.located(" +
       read +
@@ -10958,11 +11078,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Whether the element loops of a container helper in {@code direction} name the position of an
-   * element whose conversion refuses a value: the forward direction of a pair an edit mapper
-   * writes, as the runtime edit mapper names it.
+   * element whose conversion refuses a value: the forward direction of a pair an edit mapper or a
+   * chain writes, as the runtime path names it.
    */
   private boolean refusalPositions(final String direction) {
-    return planningEdit && "forward".equals(direction);
+    return planningLocates && "forward".equals(direction);
   }
 
   /**
@@ -13371,7 +13491,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var links = mirrorLinks();
     final var rows = cfg.backReferences();
     final var rowTypes = cfg.backReferenceTypes();
-    final var targetLinks = links.of(target, forward, viaTargets, rows, rowTypes);
+    final var targetLinks = links.of(target, forward, viaTargets, rows, rowTypes, chainLane());
     final Map<String, MirrorLinks.Link> sourceLinks = lenient
       ? Map.of()
       : links.of(source, backward, viaMappers.keySet(), rows, rowTypes);

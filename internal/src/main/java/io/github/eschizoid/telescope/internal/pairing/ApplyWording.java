@@ -36,27 +36,42 @@ public final class ApplyWording {
 
   /**
    * A sent property nothing reads. {@code path} names it from the mapper's sent class, {@code read}
-   * is the {@code from} that reads it at the mapper's own pair, or null below it, and {@code sent}
-   * the class sending it.
+   * is the {@code from} that reads it at the mapper's own pair, or null below it, {@code except}
+   * the accessor an {@code except} names it by, and {@code sent} the class sending it.
    */
-  public static String unread(final String field, final String path, final String read, final String sent) {
+  public static String unread(
+    final String field,
+    final String path,
+    final String read,
+    final String except,
+    final String sent
+  ) {
     return (
       field +
       ": " +
       path +
       " is sent, and nothing reads it" +
       (read == null
-        ? "\n  Take it out of " + sent + " and hand it to your service on its own"
+        ? "\n  Name it in except(" + except + ") and read it in your service, or take it out of " + sent
         : "\n  Read it with set(...).from(" +
           read +
-          "), or take it out of " +
-          sent +
-          " and hand it to your service on its own")
+          "), or name it in except(" +
+          except +
+          ") and read it in your service")
     );
   }
 
-  /** A sent property whose held namesake {@code protect} names, so nothing reads it. */
-  public static String unreadProtected(final String field, final String path, final String sent, final String protect) {
+  /**
+   * A sent property whose held namesake {@code protect} names, so nothing reads it; {@code except}
+   * is the accessor an {@code except} names it by.
+   */
+  public static String unreadProtected(
+    final String field,
+    final String path,
+    final String sent,
+    final String protect,
+    final String except
+  ) {
     return (
       field +
       ": " +
@@ -64,9 +79,10 @@ public final class ApplyWording {
       " is sent, and nothing reads it, since protect(" +
       protect +
       ") says no change writes the property of its name" +
-      "\n  Take it out of " +
-      sent +
-      " and hand it to your service on its own"
+      "\n  Name it in except(" +
+      except +
+      ") and read it in your service, or take it out of " +
+      sent
     );
   }
 

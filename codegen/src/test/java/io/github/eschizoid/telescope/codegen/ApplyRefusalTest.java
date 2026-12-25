@@ -35,7 +35,7 @@ class ApplyRefusalTest {
 
   /**
    * The refusal of {@code mapper}, the initializer of field {@code M}, over the classes {@code
-   * models} declares, the same on both paths.
+   * models} declares, the same on both paths; or, where both accept it, the services it needs.
    */
   private static String refused(final String mapper, final String... models) {
     final var sources = new ArrayList<JavaFileObject>();
@@ -91,7 +91,13 @@ class ApplyRefusalTest {
     final var errors = new ArrayList<String>();
     // javac indents each line of a message after the first by two spaces.
     for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
-    assertEquals(List.of(atRuntime), errors, "the processor refuses in the runtime path's words");
+    // A mapper the runtime path accepts answers what it needs, and the processor refuses nothing.
+    final var accepted = atRuntime.startsWith("[");
+    assertEquals(
+      accepted ? List.of() : List.of(atRuntime),
+      errors,
+      "the processor refuses in the runtime path's words"
+    );
     return atRuntime;
   }
 
@@ -103,8 +109,8 @@ class ApplyRefusalTest {
       Mappers.M: nothing says what a change does with Order.giftNote
         Add it to OrderChanges, or protect(Order::getGiftNote)
       Mappers.M: OrderChanges.version is sent, and nothing reads it
-        Read it with set(...).from(OrderChanges::version), or take it out of OrderChanges and hand it to your \
-      service on its own""",
+        Read it with set(...).from(OrderChanges::version), or name it in except(OrderChanges::version) and read \
+      it in your service""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
         ORDER,
@@ -201,12 +207,55 @@ class ApplyRefusalTest {
       Mappers.M: OrderChanges.count is an int, so a change cannot leave it out
         Make it an Integer
       Mappers.M: OrderChanges.count is sent, and nothing reads it
-        Read it with set(...).from(OrderChanges::count), or take it out of OrderChanges and hand it to your \
-      service on its own""",
+        Read it with set(...).from(OrderChanges::count), or name it in except(OrderChanges::count) and read it \
+      in your service""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
         ORDER,
         "public record OrderChanges(String note, String giftNote, int count) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a property named in except is sent and not read, which leaves nothing to refuse, a primitive included")
+  void exceptAccounts() {
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
+          ".protect(Order::getId, Order::getGiftNote).except(OrderChanges::version, OrderChanges::count);",
+        ORDER,
+        "public record OrderChanges(String note, Long version, int count) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("except refuses a property the mapper reads, and one of a class the sent class does not reach")
+  void exceptRefusals() {
+    assertEquals(
+      """
+      Mappers.M: except(OrderChanges::note) names a property the mapper reads by name, into Order.note
+        Take it out of except, or out of what is sent""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
+          ".protect(Order::getId, Order::getGiftNote).except(OrderChanges::note);",
+        ORDER,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+    assertEquals(
+      """
+      Mappers.M: except(Point::x) names a property of Point, a class OrderChanges does not reach through its \
+      properties
+        Name a property of OrderChanges, or of a class one of its properties holds""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
+          ".protect(Order::getId, Order::getGiftNote).except(Point::x);",
+        ORDER,
+        "public record OrderChanges(String note) {}",
+        "public record Point(int x) {}"
       )
     );
   }

@@ -130,7 +130,37 @@ public final class PairWalk<T> {
      * walk open.
      */
     default void refused(final String refusal) {}
+
+    /**
+     * Whether the target property {@code written} of {@code target} is written as a reference to
+     * another entity from the source property {@code read} of {@code source}, which the walk then
+     * does not follow: asked of each property of one name the walk pairs, before the pair of their
+     * types is decided.
+     */
+    default boolean refers(final T source, final T target, final Property<T> read, final Property<T> written) {
+      return false;
+    }
+
+    /**
+     * As {@link #refers(Object, Object, Property, Property)}, where {@code via} is how the walk
+     * reached the pair: the target class of the pair above it and the property of that class it
+     * reached the pair through, its elements included; null for the mapper's own pair.
+     */
+    default boolean refers(
+      final T source,
+      final T target,
+      final Property<T> read,
+      final Property<T> written,
+      final Via<T> via
+    ) {
+      return refers(source, target, read, written);
+    }
   }
+
+  /**
+   * How a walk reached a pair: through property {@code property} of {@code owner}, a target class.
+   */
+  public record Via<T>(T owner, String property) {}
 
   /**
    * What a walk found.
@@ -441,6 +471,10 @@ public final class PairWalk<T> {
     private final List<KeyedRow<T>> interfaceRows = new ArrayList<>();
     // The pairs being walked, the outermost first; read innermost first through `inward`.
     private final ArrayList<Pair<T>> around = new ArrayList<>();
+    // How the walk reached each pair being walked, the outermost first, and how it reaches the
+    // next.
+    private final ArrayList<Via<T>> vias = new ArrayList<>();
+    private Via<T> reaching;
     private final List<Pair<T>> inward = around.reversed();
     private boolean open;
 
@@ -469,6 +503,8 @@ public final class PairWalk<T> {
       final var pair = new Pair<>(source, target);
       visited.put(key, pair);
       around.add(pair);
+      vias.add(reaching);
+      reaching = null;
       try {
         final var sourceProperties = props.properties(source);
         final var targetProperties = props.properties(target);
@@ -499,10 +535,13 @@ public final class PairWalk<T> {
           final var name = targetProperty.name();
           if (!byName.contains(name)) continue;
           decisions.fills(source, target, name, name);
-          property(source, named(sourceProperties, name), target, targetProperty);
+          final var sourceProperty = named(sourceProperties, name);
+          if (decisions.refers(source, target, sourceProperty, targetProperty, vias.getLast())) continue;
+          property(source, sourceProperty, target, targetProperty);
         }
       } finally {
         around.removeLast();
+        vias.removeLast();
       }
     }
 
@@ -541,7 +580,13 @@ public final class PairWalk<T> {
         source,
         target
       );
-      types(paired.source(), paired.target(), sourceProperty.name());
+      final var before = reaching;
+      reaching = new Via<>(target, targetProperty.name());
+      try {
+        types(paired.source(), paired.target(), sourceProperty.name());
+      } finally {
+        reaching = before;
+      }
     }
 
     /** Follows the shared decision for one pair of types to the pairs it leads to. */

@@ -156,7 +156,8 @@ OrderMappers.ORDER_CHANGES: nothing says what a change does with Order.giftNote
 
 The build stops as well, each time with the line to write, for:
 
-- a property sent that nothing reads, or a primitive in the class a change sends;
+- a property sent that nothing reads, or a primitive in the class a change sends. One your service reads on its own, as
+  the version the client read, is named in `except(OrderChanges::version)`: sent, and not read here on purpose;
 - a property a change writes with no setter, or a record to change;
 - two keys that are never equal, as a `Long` held and a `String` sent;
 - a `using` or a `to(value)` in an updater with no `matching`, which builds nothing new: set that property in your
@@ -171,7 +172,7 @@ Both starters bring `telescope-jpa`. With it, an identifier with a generator and
 change writes them. Managed entities are changed as plain beans are, with what a database adds:
 
 - a new line is pointed back at its order, through the property `@OneToMany(mappedBy)` names. The order's `each` writes
-  it, not a change of the line, so the line updater protects it: `.protect(OrderLine::getOrder)`;
+  it, not a change of the line, so the line updater needs no word for it;
 - the collection the order holds stays the same collection, so Hibernate sees it change rather than replaced. Without
   the module one that gains or loses a line is replaced through the setter, which Hibernate refuses at the flush for a
   collection with `orphanRemoval`, so an application on Hibernate needs it;
@@ -179,12 +180,14 @@ change writes them. Managed entities are changed as plain beans are, with what a
 - a `@ManyToOne` sent by identifier, as `Long customer`, becomes a reference made with `getReference`, checked to exist
   before anything is written. The `EntityManager` is a bean the updater asks for, handed to it as any other.
 
-The version the client read is not sent to the updater. Your service compares it, and both starters answer `409`:
+The version the client read travels with the change, named in `except(OrderChanges::version)` so the updater leaves it
+to your service. The service compares it, and both starters answer `409`:
 
 ```java
-Order change(String number, long version, OrderChanges changes) {
+Order change(String number, OrderChanges changes) {
   final var order = orders.byNumber(number);
-  if (order.getVersion() != version) throw new StaleEditException(order, order.getVersion(), version);
+  final var sent = changes.version();
+  if (!order.getVersion().equals(sent)) throw new StaleEditException(order, order.getVersion(), sent);
   return ORDER_CHANGES.update(order, changes);
 }
 ```

@@ -360,9 +360,26 @@ public final class CollectionLinks {
     final boolean converted,
     final Predicate<String> filled
   ) {
+    return backReference(row, mappedBy, mappedByWritable, converted, filled, false);
+  }
+
+  /**
+   * As {@link #backReference(String, String, boolean, boolean, Predicate)}, where {@code
+   * ownerFills} holds for a mapper of {@code map(...).to(...)}: reached through its owner's
+   * collection, the back-reference {@code mappedBy} names is the owner's to fill, whatever the
+   * element is converted from.
+   */
+  public static BackReference backReference(
+    final String row,
+    final String mappedBy,
+    final boolean mappedByWritable,
+    final boolean converted,
+    final Predicate<String> filled,
+    final boolean ownerFills
+  ) {
     if (!converted) return BackReference.NONE;
     if (row != null) return new BackReference(row, Source.ROW);
-    if (mappedBy != null && mappedByWritable && !filled.test(mappedBy)) {
+    if (mappedBy != null && mappedByWritable && (ownerFills || !filled.test(mappedBy))) {
       return new BackReference(mappedBy, Source.MAPPED_BY);
     }
     return BackReference.NONE;

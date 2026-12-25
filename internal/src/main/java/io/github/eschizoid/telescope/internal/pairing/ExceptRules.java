@@ -1,11 +1,8 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -34,10 +31,16 @@ public final class ExceptRules<T> {
   public record Named<T>(T owner, String property, String written) {}
 
   /**
-   * A property the mapper reads, of the class {@code owner}, and the word that reads it as written,
-   * as {@code set(Account::email).from(Signup::email)}.
+   * A property the mapper reads, of the class {@code owner}, and what reads it: the word as
+   * written, as {@code set(Account::email).from(Signup::email)}, or, where {@code byName}, the
+   * property of its name it is written into, as {@code Account.email}.
    */
-  public record Read<T>(T owner, String property, String word) {}
+  public record Read<T>(T owner, String property, String word, boolean byName) {
+    /** A property a word reads. */
+    public Read(final T owner, final String property, final String word) {
+      this(owner, property, word, false);
+    }
+  }
 
   /**
    * The refusal of the {@code except} of the mapper {@code field}, whose source is {@code source},
@@ -63,7 +66,9 @@ public final class ExceptRules<T> {
           props.typeName(props.rawType(reading.owner())).equals(props.typeName(owner)) &&
           reading.property().equals(each.property())
         ) {
-          return ChainWording.exceptRead(field, each.written(), reading.word());
+          return reading.byName()
+            ? ChainWording.exceptReadByName(field, each.written(), reading.word())
+            : ChainWording.exceptRead(field, each.written(), reading.word());
         }
       }
     }
@@ -88,7 +93,8 @@ public final class ExceptRules<T> {
       final var at = props.rawType(queue.poll());
       if (!reached.add(props.typeName(at))) continue;
       if (!props.isRecordType(at) && props.properties(at).isEmpty()) continue;
-      if (props.packageName(at).startsWith("java")) continue;
+      final var pkg = props.packageName(at);
+      if (pkg.startsWith("java.") || pkg.startsWith("javax.")) continue;
       for (final var property : props.properties(at)) {
         final var member = property.member();
         final var view = rules.containerViewOf(member);
@@ -98,32 +104,5 @@ public final class ExceptRules<T> {
       }
     }
     return reached;
-  }
-
-  /**
-   * The properties of {@code source} and of every class it reaches, by class, in the order met:
-   * what a mapper that reads everything must read or name in its {@code except}.
-   */
-  public Map<String, List<String>> everyProperty(final T source) {
-    final var every = new LinkedHashMap<String, List<String>>();
-    final var queue = new ArrayDeque<T>();
-    queue.add(props.rawType(source));
-    final var seen = new HashSet<String>();
-    while (!queue.isEmpty()) {
-      final var at = props.rawType(queue.poll());
-      if (!seen.add(props.typeName(at))) continue;
-      if (props.packageName(at).startsWith("java")) continue;
-      final var names = new ArrayList<String>();
-      for (final var property : props.properties(at)) {
-        names.add(property.name());
-        final var member = property.member();
-        final var view = rules.containerViewOf(member);
-        final var held = view != null && view.elementType() != null ? view.elementType() : member;
-        if (props.isArrayType(held)) queue.add(props.componentType(held));
-        else if (!props.isPrimitive(held) && !props.isTypeVariable(held)) queue.add(held);
-      }
-      if (!names.isEmpty()) every.put(props.typeName(at), names);
-    }
-    return every;
   }
 }

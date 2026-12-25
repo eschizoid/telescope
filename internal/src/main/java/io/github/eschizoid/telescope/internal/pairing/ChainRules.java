@@ -45,9 +45,25 @@ public final class ChainRules<T> {
    * @param refusal the first refusal, or null
    * @param casePairs each case of a sealed source and the case of the sealed target it becomes, for
    *     every pair of sealed interfaces the chain reaches, in the order met
+   * @param notes what the chain leaves to the persistence mapping that a reader may not expect, as
+   *     the processor notes it at compile time
+   * @param elementNotes the back-references at the chain's own pair it leaves null, which the
+   *     processor notes unless an owner's {@code each} in the compilation names the chain, whose
+   *     collection fills them
    * @param <T> the world's type handle
    */
-  public record Checked<T>(String refusal, List<PairWalk.Pair<T>> casePairs, List<String> unnamed) {
+  public record Checked<T>(
+    String refusal,
+    List<PairWalk.Pair<T>> casePairs,
+    List<String> unnamed,
+    List<String> notes,
+    List<String> elementNotes
+  ) {
+    /** What a check found where another mapper's pairs are refused, with no notes. */
+    public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> unnamed) {
+      this(refusal, casePairs, unnamed, List.of(), List.of());
+    }
+
     /** What a check found where no pair below the chain is another mapper's. */
     public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs) {
       this(refusal, casePairs, List.of());
@@ -73,15 +89,17 @@ public final class ChainRules<T> {
   private final PropertySystem<T> props;
   private final PairingRules<T> rules;
   private final Predicate<String> taken;
+  private final EntityFacts<T> entities;
 
   public ChainRules(final PropertySystem<T> props) {
-    this(props, name -> false);
+    this(props, name -> false, null);
   }
 
-  private ChainRules(final PropertySystem<T> props, final Predicate<String> taken) {
+  private ChainRules(final PropertySystem<T> props, final Predicate<String> taken, final EntityFacts<T> entities) {
     this.props = props;
     this.rules = new PairingRules<>(props);
     this.taken = taken;
+    this.entities = entities;
   }
 
   /**
@@ -89,7 +107,36 @@ public final class ChainRules<T> {
    * field of a name, so a mapper a refusal proposes to declare there takes another.
    */
   public ChainRules<T> namesTaken(final Predicate<String> taken) {
-    return new ChainRules<>(props, taken);
+    return new ChainRules<>(props, taken, entities);
+  }
+
+  /**
+   * These rules, where {@code entities} answers what a persistence mapping says of each class: a
+   * generated property and a back-reference ({@link EntityFacts#pointsBack}) need no word, and a
+   * property that refers to another entity is written from the identifier its source namesake
+   * sends, or a value carrying it ({@link EntityFacts#shape}); reached through the owner's
+   * collection, a back-reference is the owner's to fill, and reached any other way an ordinary
+   * reference.
+   */
+  public ChainRules<T> withEntities(final EntityFacts<T> entities) {
+    return new ChainRules<>(props, taken, entities);
+  }
+
+  /**
+   * Whether {@code property} of {@code owner} holds what the persistence mapping generates, which a
+   * chain never writes from the source; false where these rules know nothing of one.
+   */
+  private boolean generated(final T owner, final String property) {
+    return entities != null && entities.generated(owner, property);
+  }
+
+  /**
+   * Whether {@code property} of {@code owner} is a back-reference ({@link EntityFacts#pointsBack}):
+   * below the chain's own pair the owner's collection points it at the owner, and at it, an
+   * ordinary reference.
+   */
+  private boolean pointsBack(final T owner, final String property) {
+    return entities != null && EntityFacts.pointsBack(props, entities, owner, property);
   }
 
   /**
@@ -247,6 +294,7 @@ public final class ChainRules<T> {
     final var cases = new ArrayList<PairWalk.Pair<T>>();
     final String[] caseRefusal = { null };
     final String[] typesRefusal = { null };
+    final String[] referenceRefusal = { null };
     final var walk = new PairWalk<>(props).walk(
       source,
       target,
@@ -299,6 +347,51 @@ public final class ChainRules<T> {
         }
 
         @Override
+        public boolean refers(
+          final T s,
+          final T t,
+          final Property<T> read,
+          final Property<T> written,
+          final PairWalk.Via<T> via
+        ) {
+          if (entities == null) return false;
+          // Reached through the owner's collection that points its elements back, the
+          // back-reference is the owner's to fill: what the source sends under its name
+          // is not
+          // read. Reached any other way, it is an ordinary reference.
+          if (via != null && written.name().equals(entities.mappedBy(via.owner(), via.property()))) return true;
+          final var reference = entities.reference(t, written.name());
+          if (reference == null || props.isAssignable(read.member(), reference.entity())) return false;
+          if (
+            EntityFacts.shape(props, read.member(), reference) == EntityFacts.Shape.REFUSED &&
+            referenceRefusal[0] == null
+          ) {
+            final var identifierType =
+              reference.identifierType() == null ? null : props.boxed(props.erasure(reference.identifierType()));
+            final var record = props.isRecordType(t);
+            final var top =
+              props.sameType(props.rawType(s), rootSource) && props.sameType(props.rawType(t), rootTarget);
+            referenceRefusal[0] = ApplyWording.referenceRefused(
+              field,
+              props.simpleName(t) + "." + written.name(),
+              props.simpleName(reference.entity()),
+              props.simpleName(s) + "." + read.name(),
+              props.simpleName(props.boxed(props.erasure(read.member()))),
+              reference.identifier(),
+              identifierType == null ? null : props.simpleName(identifierType),
+              top
+                ? "set(" +
+                  props.simpleName(t) +
+                  "::" +
+                  ChainWording.accessor(written.name(), record, false) +
+                  ").from(...)"
+                : null
+            );
+          }
+          return true;
+        }
+
+        @Override
         public void fills(final T s, final T t, final String sourceProperty, final String targetProperty) {
           filled.computeIfAbsent(key(s, t), __ -> new HashSet<>()).add(targetProperty);
           if (sourceProperty.equals(targetProperty)) {
@@ -320,6 +413,7 @@ public final class ChainRules<T> {
     if (typesRefusal[0] != null) {
       return new Checked<>(ChainWording.inChainWords(field, typesRefusal[0]), List.copyOf(cases));
     }
+    if (referenceRefusal[0] != null) return new Checked<>(referenceRefusal[0], List.copyOf(cases));
     if (walk.open()) return new Checked<>(null, List.copyOf(cases));
     final var claimedAtTop = new HashSet<String>();
     for (final var row : rows) {
@@ -327,18 +421,46 @@ public final class ChainRules<T> {
     }
     final var sealed = new HashSet<String>();
     for (final var pair : walk.dispatched()) sealed.add(key(pair.source(), pair.target()));
+    final var notes = new ArrayList<String>();
+    final var elementNotes = new ArrayList<String>();
     for (final var pair : walk.visited()) {
       final var key = key(pair.source(), pair.target());
       if (sealed.contains(key)) continue;
       final var top = key.equals(rootKey);
       final var written = filled.getOrDefault(key, Set.of());
+      final var namesakes = byName.getOrDefault(key, Set.of());
+      for (final var property : props.properties(pair.target())) {
+        final var name = property.name();
+        if (top && claimedAtTop.contains(name)) continue;
+        final var record = props.isRecordType(pair.target());
+        final var primitiveBoolean =
+          props.isPrimitive(property.declared()) && props.simpleName(property.declared()).equals("boolean");
+        if (generated(pair.target(), name) && namesakes.contains(name)) notes.add(
+          ChainWording.generatedNotWritten(
+            field,
+            props.simpleName(pair.source()),
+            props.simpleName(pair.target()),
+            name,
+            ChainWording.accessor(name, record, primitiveBoolean),
+            top ? ChainWording.accessor(name, props.isRecordType(pair.source()), primitiveBoolean) : null
+          )
+        );
+        if (top && !written.contains(name) && pointsBack(pair.target(), name)) elementNotes.add(
+          ChainWording.backReferenceUnfilled(
+            field,
+            props.simpleName(pair.target()),
+            name,
+            props.simpleName(props.rawType(property.member()))
+          )
+        );
+      }
       if (props.isInterfaceType(pair.source())) {
         final var unread = new ArrayList<ChainWording.InterfaceRead>();
         var anyGetter = false;
         for (final var property : props.properties(pair.target())) {
           final var name = property.name();
           if (written.contains(name) || (top && claimedAtTop.contains(name))) continue;
-          if (unwritable.test(pair.target(), name)) continue;
+          if (unwritable.test(pair.target(), name) || filledElsewhere(pair.target(), name)) continue;
           final var getter = props.interfaceGetter(pair.source(), name);
           anyGetter |= getter != null;
           final var primitiveBoolean =
@@ -365,7 +487,7 @@ public final class ChainRules<T> {
       for (final var property : props.properties(pair.target())) {
         final var name = property.name();
         if (written.contains(name) || (top && claimedAtTop.contains(name))) continue;
-        if (unwritable.test(pair.target(), name)) continue;
+        if (unwritable.test(pair.target(), name) || filledElsewhere(pair.target(), name)) continue;
         final var record = props.isRecordType(pair.target());
         final var primitiveBoolean =
           props.isPrimitive(property.declared()) && props.simpleName(property.declared()).equals("boolean");
@@ -382,7 +504,17 @@ public final class ChainRules<T> {
         );
       }
     }
-    return new Checked<>(null, List.copyOf(cases));
+    return new Checked<>(null, List.copyOf(cases), List.of(), List.copyOf(notes), List.copyOf(elementNotes));
+  }
+
+  /**
+   * Whether the persistence mapping fills {@code property} of {@code owner}, so a chain that leaves
+   * it unfilled is not refused: a generated property, and a back-reference, which an owner's
+   * collection points at the owner or which stays null, as {@link #check} notes at the chain's own
+   * pair.
+   */
+  private boolean filledElsewhere(final T owner, final String property) {
+    return generated(owner, property) || pointsBack(owner, property);
   }
 
   /**
@@ -673,13 +805,19 @@ public final class ChainRules<T> {
   }
 
   /** What a {@code from}'s value does on its way into the target property. */
-  public sealed interface FromValue permits Fits, Converts, Refused {}
+  public sealed interface FromValue permits Fits, Converts, Refers, Refused {}
 
   /** The value fits the property as it is. */
   public record Fits() implements FromValue {}
 
   /** The value converts as a property of the same name would, by a built-in conversion. */
   public record Converts() implements FromValue {}
+
+  /**
+   * The value names the entity the target property refers to, as a property of the same name would:
+   * its identifier, or a value carrying it, which a reference is made from.
+   */
+  public record Refers() implements FromValue {}
 
   /**
    * The value converts by no rule a property of the same name takes; the refusal says what to
@@ -709,6 +847,44 @@ public final class ChainRules<T> {
     final T holds,
     final String property
   ) {
+    return fromValue(field, word, source, steps, gives, holds, null, property);
+  }
+
+  /**
+   * As {@link #fromValue(String, String, Object, int, Object, Object, String)}, where {@code owner}
+   * is the class holding the target property: a value that names the entity the property refers to,
+   * as these rules' {@link EntityFacts} answer it, makes a reference, as a property of the same
+   * name would, and one that cannot name it is refused.
+   */
+  public FromValue fromValue(
+    final String field,
+    final String word,
+    final T source,
+    final int steps,
+    final T gives,
+    final T holds,
+    final T owner,
+    final String property
+  ) {
+    final var reference =
+      entities == null || owner == null || gives == null ? null : entities.reference(owner, property);
+    if (reference != null && !props.isAssignable(props.boxed(gives), reference.entity())) {
+      if (EntityFacts.shape(props, gives, reference) != EntityFacts.Shape.REFUSED) return new Refers();
+      final var identifierType =
+        reference.identifierType() == null ? null : props.boxed(props.erasure(reference.identifierType()));
+      return new Refused(
+        ApplyWording.referenceRefused(
+          field,
+          props.simpleName(owner) + "." + property,
+          props.simpleName(reference.entity()),
+          word,
+          props.simpleName(props.boxed(props.erasure(gives))),
+          reference.identifier(),
+          identifierType == null ? null : props.simpleName(identifierType),
+          null
+        )
+      );
+    }
     final var held = props.boxed(holds);
     if (gives == null) {
       if (anyObject(held)) return new Fits();
@@ -997,6 +1173,37 @@ public final class ChainRules<T> {
       );
     }
     return null;
+  }
+
+  /**
+   * The refusal of {@code each}, as written, filling the collection property {@code property} of
+   * {@code target} through {@code mapper}, a mapper of {@code mapperSource} into {@code
+   * mapperTarget}, where the collection points its elements back at {@code target} and what an
+   * element is made from sends the back-reference, which the mapper would write; or null. Reached
+   * through the collection the back-reference is the owner's to fill.
+   */
+  public String backReferenceSent(
+    final String field,
+    final String each,
+    final T target,
+    final String property,
+    final T mapperSource,
+    final T mapperTarget,
+    final String mapper
+  ) {
+    if (entities == null) return null;
+    final var back = EntityFacts.backReferenceSent(props, entities, target, property, mapperSource);
+    if (back == null) return null;
+    return ChainWording.backReferenceSent(
+      field,
+      each,
+      mapper,
+      props.simpleName(target),
+      props.simpleName(mapperTarget),
+      back,
+      props.simpleName(mapperSource),
+      null
+    );
   }
 
   /**

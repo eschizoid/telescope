@@ -34,6 +34,13 @@ public final class Store implements AutoCloseable {
         .addAnnotatedClass(Customer.class)
         .addAnnotatedClass(Crate.class)
         .addAnnotatedClass(Slot.class)
+        .addAnnotatedClass(Product.class)
+        .addAnnotatedClass(Label.class)
+        .addAnnotatedClass(Basket.class)
+        .addAnnotatedClass(BasketItem.class)
+        .addAnnotatedClass(Cart.class)
+        .addAnnotatedClass(CartItem.class)
+        .addAnnotatedClass(Shelf.class)
         .buildMetadata()
         .buildSessionFactory()
     );
@@ -83,6 +90,36 @@ public final class Store implements AutoCloseable {
       crate.getSlots().size();
       crate.getLabels().size();
       return crate;
+    });
+  }
+
+  /** Writes {@code count} products and a label; answers the label's id, then the products'. */
+  public long[] seedProducts(final int count) {
+    return inSession(session -> {
+      final var label = new Label();
+      label.setText("fragile");
+      session.persist(label);
+      final var products = new Product[count];
+      for (var i = 0; i < count; i++) {
+        products[i] = new Product();
+        products[i].setName("p" + i);
+        session.persist(products[i]);
+      }
+      session.flush();
+      final var ids = new long[count + 1];
+      ids[0] = label.getId();
+      for (var i = 0; i < count; i++) ids[i + 1] = products[i].getId();
+      return ids;
+    });
+  }
+
+  /** Writes an empty basket; answers its id. */
+  public long seedBasket() {
+    return inSession(session -> {
+      final var basket = new Basket();
+      session.persist(basket);
+      session.flush();
+      return basket.getId();
     });
   }
 

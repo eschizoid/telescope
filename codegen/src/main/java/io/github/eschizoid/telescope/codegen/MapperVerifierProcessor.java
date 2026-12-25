@@ -3283,7 +3283,8 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           srcEl,
           srcName,
           sides.source().get(srcName),
-          pinnedBackReference(tgtEl)
+          pinnedBackReference(tgtEl),
+          false
         );
         if (decided != null) {
           if (decided.shape() instanceof ReferenceShapes.Refused refused) report(at, refused.message());

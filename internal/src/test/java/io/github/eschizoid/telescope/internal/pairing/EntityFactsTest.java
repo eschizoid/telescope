@@ -1,0 +1,225 @@
+package io.github.eschizoid.telescope.internal.pairing;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.eschizoid.telescope.internal.Beans;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What a persistence mapping fills, decided once for {@code map(...).to(...)} and {@code
+ * apply(...).to(...)}: a generated property and a back-reference need no word, and a reference to
+ * another entity is written from its identifier or a value carrying it.
+ */
+class EntityFactsTest {
+
+  private static final ReflectionProps PROPS = new ReflectionProps();
+
+  /** The persistence mapping of the beans below, as telescope-jpa would answer it. */
+  private static final EntityFacts<Type> FACTS = new EntityFacts<>() {
+    @Override
+    public boolean generated(final Type owner, final String property) {
+      return (
+        (owner == Shop.class && Set.of("id", "version").contains(property)) ||
+        (owner == Item.class && property.equals("id"))
+      );
+    }
+
+    @Override
+    public Reference<Type> reference(final Type owner, final String property) {
+      return owner == Shop.class && property.equals("customer")
+        ? new Reference<>(Customer.class, "id", Long.class)
+        : null;
+    }
+
+    @Override
+    public String mappedBy(final Type owner, final String collection) {
+      return owner == Shop.class && collection.equals("items") ? "shop" : null;
+    }
+  };
+
+  private static final ChainRules<Type> RULES = new ChainRules<>(PROPS).withEntities(FACTS);
+
+  /** A customer, whom a shop refers to by identifier. */
+  public static final class Customer {
+
+    private Long id;
+
+    public Long getId() {
+      return id;
+    }
+
+    public void setId(final Long id) {
+      this.id = id;
+    }
+  }
+
+  /** A shop with a generated identifier, a version, a customer and items pointing back at it. */
+  public static final class Shop {
+
+    private Long id;
+    private Long version;
+    private Customer customer;
+    private List<Item> items = new ArrayList<>();
+
+    public Long getId() {
+      return id;
+    }
+
+    public void setId(final Long id) {
+      this.id = id;
+    }
+
+    public Long getVersion() {
+      return version;
+    }
+
+    public void setVersion(final Long version) {
+      this.version = version;
+    }
+
+    public Customer getCustomer() {
+      return customer;
+    }
+
+    public void setCustomer(final Customer customer) {
+      this.customer = customer;
+    }
+
+    public List<Item> getItems() {
+      return items;
+    }
+
+    public void setItems(final List<Item> items) {
+      this.items = items;
+    }
+  }
+
+  /** An item of a shop, with a generated identifier, pointing back at its shop. */
+  public static final class Item {
+
+    private Long id;
+    private String sku;
+    private Shop shop;
+
+    public Long getId() {
+      return id;
+    }
+
+    public void setId(final Long id) {
+      this.id = id;
+    }
+
+    public String getSku() {
+      return sku;
+    }
+
+    public void setSku(final String sku) {
+      this.sku = sku;
+    }
+
+    public Shop getShop() {
+      return shop;
+    }
+
+    public void setShop(final Shop shop) {
+      this.shop = shop;
+    }
+  }
+
+  record NewItem(String sku) {}
+
+  record NewShop(Long customer, List<NewItem> items) {}
+
+  record CustomerRef(Long id, String name) {}
+
+  record ShopByRef(CustomerRef customer, List<NewItem> items) {}
+
+  record ShopByName(String customer, List<NewItem> items) {}
+
+  private static ChainRules.Checked<Type> check(final ChainRules<Type> rules, final Class<?> source) {
+    return check(rules, source, Shop.class);
+  }
+
+  private static ChainRules.Checked<Type> check(
+    final ChainRules<Type> rules,
+    final Class<?> source,
+    final Class<?> target
+  ) {
+    return rules.check("Mappers.SHOP", source, target, List.of(), (owner, property) ->
+      Beans.noWriteMember((Class<?>) owner, property)
+    );
+  }
+
+  @Test
+  @DisplayName("a generated identifier, a version and a back-reference need no word, at every depth")
+  void filledByThePersistenceMapping() {
+    assertNull(check(RULES, NewShop.class).refusal());
+    assertNull(check(RULES, NewItem.class, Item.class).refusal());
+    assertEquals(
+      "Mappers.SHOP: nothing fills Item.id from NewItem\n  Add id to NewItem, or set(Item::getId).from(...)",
+      check(new ChainRules<>(PROPS), NewItem.class, Item.class).refusal()
+    );
+    assertEquals(
+      "Mappers.SHOP: nothing fills Item.shop from NewItem\n  Add shop to NewItem, or set(Item::getShop).from(...)",
+      check(new ChainRules<>(PROPS).withEntities(new OnlyGenerated()), NewItem.class, Item.class).refusal()
+    );
+  }
+
+  /** The same mapping with no collection naming a back-reference. */
+  private static final class OnlyGenerated implements EntityFacts<Type> {
+
+    @Override
+    public boolean generated(final Type owner, final String property) {
+      return FACTS.generated(owner, property);
+    }
+
+    @Override
+    public Reference<Type> reference(final Type owner, final String property) {
+      return FACTS.reference(owner, property);
+    }
+
+    @Override
+    public String mappedBy(final Type owner, final String collection) {
+      return null;
+    }
+  }
+
+  @Test
+  @DisplayName("a back-reference is the property a collection's mappedBy names on its elements")
+  void backReference() {
+    assertTrue(EntityFacts.pointsBack(PROPS, FACTS, Item.class, "shop"));
+    assertFalse(EntityFacts.pointsBack(PROPS, FACTS, Item.class, "sku"));
+    assertFalse(EntityFacts.pointsBack(PROPS, FACTS, Shop.class, "customer"));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Shop.class));
+    assertFalse(EntityFacts.refersBelow(PROPS, FACTS, Customer.class));
+  }
+
+  @Test
+  @DisplayName("a reference is written from its identifier, or from a value carrying it under its name")
+  void referenceShapes() {
+    final var reference = FACTS.reference(Shop.class, "customer");
+    assertEquals(EntityFacts.Shape.SENT, EntityFacts.shape(PROPS, Long.class, reference));
+    assertEquals(EntityFacts.Shape.CARRIED, EntityFacts.shape(PROPS, CustomerRef.class, reference));
+    assertEquals(EntityFacts.Shape.REFUSED, EntityFacts.shape(PROPS, long.class, reference));
+    assertEquals(EntityFacts.Shape.REFUSED, EntityFacts.shape(PROPS, String.class, reference));
+    assertNull(check(RULES, ShopByRef.class).refusal());
+  }
+
+  @Test
+  @DisplayName("a reference sent as neither its identifier nor a value carrying it is refused, offering set")
+  void referenceRefused() {
+    assertEquals(
+      "Mappers.SHOP: Shop.customer refers to a Customer, and ShopByName.customer, a String, is not its id, a Long" +
+        "\n  Send the id of the Customer, or set(Shop::getCustomer).from(...)",
+      check(RULES, ShopByName.class).refusal()
+    );
+  }
+}

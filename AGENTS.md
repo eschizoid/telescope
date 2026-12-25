@@ -855,6 +855,7 @@ Allocation (`-Pjmh.profilers=gc`) is deterministic and does not have this proble
 | `NavigatorFluencyBenchmark`                                      | navigating a generated navigator, per call                                                                      |
 | `RawContainerBenchmark`                                          | the default implementation a raw-container helper allocates                                                     |
 | `ObservationBenchmark`                                           | `observe` on a path, against the same path unobserved                                                           |
+| `ChainPolicyBenchmark`                                           | a chain with no reference, with telescope-jpa's policy registered and without, against a hand-written control   |
 | `ChainDispatchBenchmark`                                         | a call through a `map(...).to(...)` chain on the flat pair alone, against the field form, MapStruct and holders |
 
 The table lists what exists on `main`. A benchmark added by an open PR is not here until it lands.

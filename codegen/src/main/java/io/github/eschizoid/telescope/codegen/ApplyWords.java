@@ -18,8 +18,10 @@ import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -59,7 +61,8 @@ final class ApplyWords {
     "orElse",
     "each",
     "matching",
-    "protect"
+    "protect",
+    "except"
   );
 
   /** One step of a {@code from}: how the code calls it on the value before it. */
@@ -104,6 +107,7 @@ final class ApplyWords {
     TypeElement held,
     List<Word> words,
     List<ApplyRules.Protect> protects,
+    List<ExceptRules.Named<TypeMirror>> excepts,
     String keyHeld,
     String keySent,
     List<String> kinds,
@@ -146,6 +150,27 @@ final class ApplyWords {
       else if (at instanceof TypeCastTree cast) at = cast.getExpression();
       else return at;
     }
+  }
+
+  /**
+   * The properties of {@code sent} the {@code except} of the chain initialising {@code element}
+   * names: what that updater leaves unread on purpose.
+   */
+  Set<String> excepted(final VariableElement element, final TypeElement sent) {
+    final var names = new HashSet<String>();
+    if (!(trees.getTree(element) instanceof VariableTree variable)) return names;
+    final var unit = trees.getPath(element).getCompilationUnit();
+    final var calls = calls(variable.getInitializer());
+    if (calls == null) return names;
+    for (final var call : calls) {
+      if (!name(call).equals("except")) continue;
+      for (final var arg : call.getArguments()) {
+        if (!(method(unit, arg) instanceof ExecutableElement method)) continue;
+        if (!(types().asElement(qualifierType(unit, arg)) instanceof TypeElement owner)) continue;
+        if (owner.equals(sent)) names.add(property(method, owner));
+      }
+    }
+    return names;
   }
 
   /** The name a call selects. */
@@ -277,6 +302,7 @@ final class ApplyWords {
     final var held = classLiteral(unit, calls.get(1).getArguments().getFirst());
     final var words = new ArrayList<Word>();
     final var protects = new ArrayList<ApplyRules.Protect>();
+    final var excepts = new ArrayList<ExceptRules.Named<TypeMirror>>();
     final var kinds = new ArrayList<String>();
     final var givens = new ArrayList<Given>();
     final var errors = new ArrayList<String>();
@@ -313,6 +339,27 @@ final class ApplyWords {
             );
           }
           kinds.add("Protect" + call.getArguments().size());
+        }
+        case "except" -> {
+          final var sentName = sent.getSimpleName().toString();
+          for (final var arg : call.getArguments()) {
+            if (!(arg instanceof MemberReferenceTree ref)) {
+              errors.add(ChainWording.lambdaGiven(label, "except", sentName, "except(" + sentName + "::...)"));
+              continue;
+            }
+            final var method = method(unit, arg);
+            if (!(types().asElement(qualifierType(unit, arg)) instanceof TypeElement owner) || method == null) {
+              return leave(field, declaring, label, sent, held, "except(...) names a method javac cannot resolve yet");
+            }
+            excepts.add(
+              new ExceptRules.Named<>(
+                owner.asType(),
+                property(method, owner),
+                owner.getSimpleName() + "::" + ref.getName()
+              )
+            );
+          }
+          kinds.add("Except" + call.getArguments().size());
         }
         case "matching" -> {
           if (keyHeld != null) errors.add(ApplyWording.matchingTwice(label));
@@ -585,6 +632,7 @@ final class ApplyWords {
       held,
       List.copyOf(words),
       List.copyOf(protects),
+      List.copyOf(excepts),
       keyHeld,
       keySent,
       List.copyOf(kinds),
@@ -617,6 +665,7 @@ final class ApplyWords {
       null,
       List.of(),
       List.of(),
+      List.of(),
       null,
       null,
       List.of(),
@@ -640,6 +689,7 @@ final class ApplyWords {
       label,
       sent,
       held,
+      List.of(),
       List.of(),
       List.of(),
       null,

@@ -50,6 +50,15 @@ final class ServiceRows {
    * {@code via} row names.
    */
   static List<ServiceNeeds.Need> needs(final MapStep[] steps) {
+    return needs(steps, List.of());
+  }
+
+  /**
+   * As {@link #needs(MapStep[])}, with {@code references}, the service each reference to another
+   * entity the mapper makes is made through, after its own rows' and before those of the mappers it
+   * converts through.
+   */
+  static List<ServiceNeeds.Need> needs(final MapStep[] steps, final List<ServiceNeeds.Need> references) {
     final var own = new ArrayList<ServiceNeeds.Need>();
     final var nested = new ArrayList<Object>();
     for (final var step : steps) {
@@ -63,6 +72,7 @@ final class ServiceRows {
         nested.add(whole.mapper());
       }
     }
+    own.addAll(references);
     return ServiceNeeds.joined(own, nested);
   }
 
