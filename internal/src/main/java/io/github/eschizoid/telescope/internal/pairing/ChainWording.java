@@ -1368,4 +1368,219 @@ public final class ChainWording {
       "\n  Take it out of except, or out of that word"
     );
   }
+
+  /**
+   * The {@code mapAll} mapper {@code field}, whose source is {@code source}, reading none of the
+   * properties {@code unread}, as {@code Signup.captchaToken}, whose accessors are {@code
+   * accessors}, as {@code Signup::captchaToken}.
+   */
+  public static String unreadByAll(
+    final String field,
+    final String source,
+    final List<String> unread,
+    final List<String> accessors
+  ) {
+    return (
+      field +
+      ": mapAll reads every property of " +
+      source +
+      " and of what it reaches, and no word reads " +
+      listed(unread) +
+      "\n  Read " +
+      (unread.size() == 1 ? "it" : "each") +
+      " in a word, or say it is not read on purpose: " +
+      excepts(accessors)
+    );
+  }
+
+  /** {@code accessors} as {@code except} calls, six to a call, the most one call takes. */
+  private static String excepts(final List<String> accessors) {
+    final var calls = new ArrayList<String>();
+    for (var i = 0; i < accessors.size(); i += 6) {
+      calls.add("except(" + String.join(", ", accessors.subList(i, Math.min(i + 6, accessors.size()))) + ")");
+    }
+    return String.join(".", calls);
+  }
+
+  /**
+   * The {@code mapAll} mapper {@code field}, run without the processor, which cannot see what its
+   * lambdas read and so checks no property for being read, only what its {@code except} names.
+   */
+  public static String lambdaReadsUnseen(final String field) {
+    return (
+      field +
+      ": without telescope-codegen, what a lambda reads is not known, so this mapAll checks no property for being" +
+      " read; compile it with telescope-codegen on the annotation processor path to check them"
+    );
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} counts {@code property}, written {@code
+   * Owner.name}, as read with everything below it, since the static method {@code method}, written
+   * {@code Class.name}, takes it whole.
+   */
+  public static String readWhole(final String field, final String property, final String method) {
+    return (
+      field +
+      ": mapAll counts " +
+      property +
+      " as read, every property below it included, since " +
+      method +
+      " takes it whole"
+    );
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} counts {@code place}, written {@code
+   * Source.property...}, as read with everything below it, for {@code reason}, a clause, as {@code
+   * "Texts.door takes it whole"} or {@code "a lambda turns it into text"}.
+   */
+  public static String readWholeBecause(final String field, final String place, final String reason) {
+    return field + ": mapAll counts " + place + " as read, every property below it included, since " + reason;
+  }
+
+  /**
+   * The note that a {@code mapAll} cannot see {@code member} of {@code owner}: a public field, as
+   * {@code secret}, or a method of no getter's name, as {@code secret()}.
+   */
+  public static String unseenReader(final String owner, final String member) {
+    return (
+      "mapAll does not ask about " +
+      owner +
+      "." +
+      member +
+      (member.endsWith("()") ? ", a method that is none of its properties" : ", a public field") +
+      ", since only a record component, or a class's getter, is a property"
+    );
+  }
+
+  /**
+   * The note that a {@code mapAll} cannot see what the class of the JDK {@code holder}, at {@code
+   * place}, holds of the application's class {@code inside}.
+   */
+  public static String unseenHolder(final String place, final String holder, final String inside) {
+    return (
+      "telescope cannot see what " +
+      holder +
+      " at " +
+      place +
+      " holds of " +
+      inside +
+      ", so mapAll does not ask about it"
+    );
+  }
+
+  /**
+   * The note that a {@code mapAll} counts {@code place}, written {@code Source.property...}, read
+   * whole, since {@code method} takes it and telescope cannot see what it reads of {@code inside}.
+   */
+  public static String unseenRead(final String field, final String place, final String method, final String inside) {
+    return (
+      field +
+      ": telescope cannot see what " +
+      method +
+      " reads of " +
+      inside +
+      ", so mapAll counts " +
+      place +
+      " as read whole"
+    );
+  }
+
+  /**
+   * The note that a {@code mapAll} cannot see what the raw {@code holder} at {@code place} holds.
+   */
+  public static String unseenRaw(final String place, final String holder) {
+    return "telescope cannot see what the raw " + holder + " at " + place + " holds, so mapAll does not ask about it";
+  }
+
+  /** The note that {@code place} holds an abstract class or an open interface, {@code type}. */
+  public static String openType(final String place, final String type) {
+    return (
+      "telescope cannot see every subclass of " +
+      type +
+      " at " +
+      place +
+      ", so mapAll asks only about the properties of " +
+      type
+    );
+  }
+
+  /**
+   * The note that a {@code mapAll} cannot follow the type variable {@code variable} at {@code
+   * place}.
+   */
+  public static String unseenVariable(final String place, final String variable) {
+    return "mapAll does not ask about what " + place + " holds, a " + variable + " no class gives a type";
+  }
+
+  /**
+   * The note that a {@code mapAll} does not ask about the keys, of class {@code keys}, of the map
+   * at {@code place}.
+   */
+  public static String unseenKeys(final String place, final String keys) {
+    return "mapAll does not ask about the keys of " + place + ", each of class " + keys;
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} hands {@code place} to {@code mapper}, a
+   * plain {@code map}, which reads only what its words name.
+   */
+  public static String plainMapperHanded(final String field, final String place, final String mapper) {
+    return (
+      field +
+      ": mapAll counts " +
+      place +
+      " as read by " +
+      mapper +
+      ", a map(...) mapper, which reads only what its words name; write " +
+      mapper +
+      " with mapAll to have it ask about the rest"
+    );
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} hands its whole source, {@code source},
+   * to {@code mapper}, which is no chain, and so counts every property read.
+   */
+  public static String wholeToMapper(final String field, final String source, final String mapper) {
+    return (
+      field +
+      ": mapAll counts every property of " +
+      source +
+      " as read, since it hands the whole source to " +
+      mapper +
+      ", whose reads it cannot see"
+    );
+  }
+
+  /**
+   * Why a {@code mapAll} cannot see what the methods {@code methods}, as {@code Messages.payload},
+   * read: each is handed the whole {@code source}; and the ways out, a {@code switch} handing each
+   * case to its mapper among them where the source is {@code sealed}.
+   */
+  public static String handedWhole(final List<String> methods, final String source, final boolean sealed) {
+    return (
+      listed(methods) +
+      (methods.size() == 1 ? " is" : " are") +
+      " handed the whole " +
+      source +
+      ", so telescope cannot see what " +
+      (methods.size() == 1 ? "it reads" : "they read") +
+      ": read those properties in words" +
+      (sealed ? ", hand each case to its mapper in a switch," : "") +
+      " or name them in except"
+    );
+  }
+
+  /**
+   * The {@code except} of the mapper {@code field}, a plain {@code map}, which reads what it likes.
+   */
+  public static String exceptOffMapAll(final String field) {
+    return (
+      field +
+      ": except is a word of mapAll(...), which insists every property of the source is read\n  Write" +
+      " mapAll(...) in place of map(...), or take the except out"
+    );
+  }
 }

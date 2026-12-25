@@ -8,6 +8,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.NativeImage;
+import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.io.IOException;
@@ -338,6 +339,30 @@ final class RuntimePaths {
   private static String leftReason(final Class<?> caller, final String field) {
     for (final var line : LEFT.get(caller)) if (line.startsWith(field + " ")) return line.substring(field.length() + 1);
     return null;
+  }
+
+  /**
+   * Logs, once, a note of what a {@code mapAll} chain of {@code source} counts read without seeing
+   * the read; a chain no class was initialising when it was built is noted once by its source.
+   */
+  static void mapAllNote(final Class<?> caller, final Class<?> source, final String note) {
+    if (!WARNED.get(caller == null ? source : caller).add(note)) return;
+    LOGGER.log(Level.INFO, note);
+  }
+
+  /**
+   * Warns, once, that the {@code mapAll} chain {@code name}, run without telescope-codegen, cannot
+   * check what its lambdas read, and checks only the rest.
+   */
+  static void lambdaReadsUnseen(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final String name
+  ) {
+    // A chain built in a method has no initialising class; it is warned of once by its source.
+    if (!WARNED.get(caller == null ? source : caller).add("lambdas " + name)) return;
+    LOGGER.log(Level.WARNING, () -> ChainWording.lambdaReadsUnseen(name));
   }
 
   /**

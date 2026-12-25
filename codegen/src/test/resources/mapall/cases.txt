@@ -1,0 +1,1125 @@
+//CASE a1
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a2
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad() == null ? null : a.ad().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a3
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().city() + (a.ad() != null)); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a4
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(S::ad, Ad::city); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a5
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(AdD ad) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a6
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(AdD ad, boolean has) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::has).from(a -> a.ad() != null); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a7
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> F.c(a.ad())); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a8
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(S::ad, F::c); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE a9
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> Objects.requireNonNull(a.ad()).city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE b1
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(List<Ad> ads) {}
+//FILE m/T.java
+public record T(List<String> c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ads().stream().map(x -> x.city()).toList()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c","S"))))); } }
+
+//CASE b2
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(List<Ad> ads) {}
+//FILE m/T.java
+public record T(List<AdD> ads) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c","S"))))); } }
+
+//CASE b3
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Optional<Ad> ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().map(Ad::city).orElse(null)); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Optional.of(new Ad("c","S"))))); } }
+
+//CASE b4
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(List<List<Ad>> ads) {}
+//FILE m/T.java
+public record T(List<List<AdD>> ads) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(List.of(new Ad("c","S")))))); } }
+
+//CASE b5
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Map<String,List<Ad>> ads) {}
+//FILE m/T.java
+public record T(Map<String,List<AdD>> ads) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Map.of("k",List.of(new Ad("c","S")))))); } }
+
+//CASE b6
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Map<String,Ad> ads) {}
+//FILE m/T.java
+public record T(Map<String,AdD> ads) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Map.of("k",new Ad("c","S"))))); } }
+
+//CASE b7
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Optional<Ad> ad) {}
+//FILE m/T.java
+public record T(Optional<AdD> ad) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Optional.of(new Ad("c","S"))))); } }
+
+//CASE b8
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad[] ad) {}
+//FILE m/T.java
+public record T(AdD[] ad) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad[]{new Ad("c","S")}))); } }
+
+//CASE b9
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(List<Ad> ads) {}
+//FILE m/T.java
+public record T(List<AdD> ads) {}
+//FILE m/M.java
+public interface M { Mapper<Ad,AdD> AD = map(Ad.class).to(AdD.class); Mapper<S,T> R = mapAll(S.class).to(T.class).each(T::ads, AD); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c","S"))))); } }
+
+//CASE b10
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad ad) {}
+//FILE m/T.java
+public record T(AdD x) {}
+//FILE m/M.java
+public interface M { Mapper<Ad,AdD> AD = map(Ad.class).to(AdD.class); Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::x).from(S::ad, AD); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE c1
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Ad billing, Ad shipping) {}
+//FILE m/T.java
+public record T(String c, String d, String e) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.billing().city()).set(T::d).from(a -> a.billing().secret()).set(T::e).from(a -> a.shipping().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S"),new Ad("c","S")))); } }
+
+//CASE c2
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(String secret, S next) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.next().secret()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("TOP", new S("in",null)))); } }
+
+//CASE d1
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public interface S { String id(); String secret(); }
+//FILE m/SI.java
+public record SI(String id, String secret) implements S {}
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::id).from(S::id); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new SI("i","S"))); } }
+
+//CASE d2
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public interface S { String getId(); String getSecret(); }
+//FILE m/SI.java
+public record SI(String getId, String getSecret) implements S {}
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::id).from(S::getId); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new SI("i","S"))); } }
+
+//CASE d3
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/Q.java
+public interface Q { String id(); String secret(); }
+//FILE m/QI.java
+public record QI(String id, String secret) implements Q {}
+//FILE m/S.java
+public record S(Q q) {}
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::id).from(a -> a.q().id()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new QI("i","S")))); } }
+
+//CASE d4
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/B0.java
+public class B0 { public String getSecret(){return "S";} }
+//FILE m/S.java
+public class S extends B0 { public String getId(){return "i";} }
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE d5
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/B0.java
+public class B0<X> { X p; public X getP(){return p;} public B0(X p){this.p=p;} }
+//FILE m/S.java
+public class S extends B0<Ad> { public S(Ad a){super(a);} }
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.getP().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","S")))); } }
+
+//CASE d6
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/Box.java
+public record Box<X>(X value) {}
+//FILE m/S.java
+public record S(Box<Ad> box) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.box().value().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Box<>(new Ad("c","S"))))); } }
+
+//CASE d7
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/Box.java
+public record Box<X>(X value, String secret) {}
+//FILE m/S.java
+public record S(Box<Ad> box) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.box().value().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Box<>(new Ad("c","S"),"S")))); } }
+
+//CASE d8
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public class S { public String getId(){return "i";} public String secret(){return "S";} }
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE d9
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public class S { public String getId(){return "i";} public Boolean isSecret(){return true;} }
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE d10
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public class S { public String secret = "S"; public String getId(){return "i";} }
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE d11
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(Map<Ad,String> m) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.m().keySet().iterator().next().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Map.of(new Ad("c","S"),"x")))); } }
+
+//CASE e1
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/P.java
+public sealed interface P permits P1, P2 {}
+//FILE m/P1.java
+public record P1(String x, String secret) implements P {}
+//FILE m/P2.java
+public record P2(String y) implements P {}
+//FILE m/Q.java
+public sealed interface Q permits Q1, Q2 {}
+//FILE m/Q1.java
+public record Q1(String x) implements Q {}
+//FILE m/Q2.java
+public record Q2(String y) implements Q {}
+//FILE m/S.java
+public record S(P p) {}
+//FILE m/T.java
+public record T(Q p) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new P1("x","S")))); } }
+
+//CASE e2
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE javashop/K.java
+public record K(String city, String secret) {}
+//FILE m/S.java
+import javashop.K;
+public record S(K ad) {}
+//FILE m/T.java
+public record T(String c) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(a -> a.ad().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new javashop.K("c","S")))); } }
+
+//CASE e3
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} }
+//FILE m/S.java
+public record S(List<? extends Ad> ads) {}
+//FILE m/T.java
+public record T(List<AdD> ads) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c","S"))))); } }
+
+//CASE g1
+//FILE m/S.java
+public record S(String id, String secret) {}
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public class M { static Mapper<S,T> R() { return mapAll(S.class).to(T.class).set(T::id).from(a -> a.id()); } }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R().map(new S("i","S"))); } }
+
+//CASE h1
+//FILE m/S.java
+public record S(String id, String x) { public String both(){return id+x;} }
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> ((S) a).x() + a.id()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","x"))); } }
+
+//CASE h2
+//FILE m/S.java
+public record S(String id, String x) { public String both(){return id+x;} }
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> (a).x() + a.id()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","x"))); } }
+
+//CASE h3
+//FILE m/S.java
+public record S(String id, String x) { public String both(){return id+x;} }
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.id() + Optional.of(a).map(S::x).get()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","x"))); } }
+
+//CASE h4
+//FILE m/S.java
+public record S(String id, String x) { public String both(){return id+x;} }
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a instanceof S(var i, var x) ? i + x : ""); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","x"))); } }
+
+//CASE h7
+//FILE m/B0.java
+public class B0 { public String getId(){return "i";} public String getX(){return "x";} }
+//FILE m/S.java
+public class S extends B0 {}
+//FILE m/N.java
+public record N(String id, String x) {}
+//FILE m/T.java
+public record T(N v) {}
+//FILE m/M.java
+public interface M { Mapper<B0,N> IN = map(B0.class).to(N.class); Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(IN); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE h8
+//FILE m/S.java
+public record S(String id, String x) { public String both(){return id+x;} }
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/N.java
+public record N(String id, String x) {}
+//FILE m/T2.java
+public record T2(N v) {}
+//FILE m/M.java
+public interface M { @Bridge Mapper<S,N> IN = mapperForward(S.class, N.class); Mapper<S,T2> R = mapAll(S.class).to(T2.class).set(T2::v).from(IN); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","x"))); } }
+
+//CASE h13
+//FILE m/S.java
+public record S(String id, String x) { public String both(){return id+x;} }
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> switch (a.id()) { case "i" -> a.x(); default -> ""; }); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","x"))); } }
+
+//CASE k2
+//FILE m/B0.java
+public class B0 { public String getId(){return "i";} public String getSecret(){return "x";} }
+//FILE m/S.java
+public class S extends B0 {}
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).except(B0::getSecret); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE k3
+//FILE m/Ad.java
+public record Ad(String city, String zip) {}
+//FILE m/S.java
+public record S(Ad a, Ad b) {}
+//FILE m/T.java
+public record T(String c, String z, String d) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::c).from(S::a, Ad::city).set(T::z).from(S::a, Ad::zip).set(T::d).from(S::b, Ad::city).except(Ad::zip); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad("c","z"),new Ad("d","y")))); } }
+
+//CASE k4
+//FILE m/S.java
+public record S(String id, String a, String b, String c, String d, String e, String f, String g) {}
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","","","","","","",""))); } }
+
+//CASE k6
+//FILE m/S.java
+public class S { public String getId(){return "i";} public Boolean getOk(){return true;} public Boolean isGood(){return true;} public boolean isBad(){return true;} public String getURL(){return "u";} }
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE k4fix
+//FILE m/S.java
+public record S(String id, String a, String b, String c, String d, String e, String f, String g) {}
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).except(S::a, S::b, S::c, S::d, S::e, S::f).except(S::g); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i","","","","","","",""))); } }
+
+//CASE k6fix
+//FILE m/S.java
+public class S { public String getId(){return "i";} public Boolean getOk(){return true;} public Boolean isGood(){return true;} public boolean isBad(){return true;} public String getURL(){return "u";} }
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).except(S::getOk, S::isGood, S::isBad, S::getURL); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S())); } }
+
+//CASE s1
+//FILE m/E.java
+public sealed interface E permits P, Q { String id(); }
+//FILE m/P.java
+public record P(String id, String lines) implements E {}
+//FILE m/Q.java
+public record Q(String id, String carrier) implements E {}
+//FILE m/PP.java
+public record PP(String lines) {}
+//FILE m/QP.java
+public record QP(String carrier) {}
+//FILE m/T.java
+public record T(String id, Object payload) {}
+//FILE m/M.java
+public interface M {
+  Mapper<P, PP> PM = mapAll(P.class).to(PP.class).except(P::id);
+  Mapper<Q, QP> QM = mapAll(Q.class).to(QP.class).except(Q::id);
+  Mapper<E, T> R = mapAll(E.class).to(T.class).set(T::id).from(E::id).set(T::payload).from(e -> switch (e) { case P p -> PM.map(p); case Q q -> QM.map(q); });
+}
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new P("i", "l"))); } }
+
+//CASE s2
+//FILE m/E.java
+public sealed interface E permits P, Q { String id(); }
+//FILE m/P.java
+public record P(String id, String lines) implements E {}
+//FILE m/Q.java
+public record Q(String id, String carrier) implements E {}
+//FILE m/T.java
+public record T(String id, Object payload) {}
+//FILE m/Fn.java
+public class Fn { public static Object payload(E e) { return e instanceof P p ? p.lines() : ((Q) e).carrier(); } }
+//FILE m/M.java
+public interface M {
+  Mapper<E, T> R = mapAll(E.class).to(T.class).set(T::id).from(E::id).set(T::payload).from(Fn::payload);
+}
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new P("i", "l"))); } }
+
+//CASE s24
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(Map<String,Ad> m) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().get("k").city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Map.of("k",new Ad("c","S"))))); } }
+
+//CASE s26
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(Ad[] ads) {}
+//FILE m/T.java
+public record T(List<String> v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> Arrays.stream(a.ads()).map(Ad::city).toList()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Ad[]{new Ad("c","S")}))); } }
+
+//CASE s31
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(List<Ad> ads) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(S::ads, List::getFirst, Ad::city); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c","S"))))); } }
+
+//CASE v16
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(Map.Entry<String,Ad> e) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.e().getValue().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Map.entry("k",new Ad("c","S"))))); } }
+
+//CASE s20
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(String id) { public String getSecret(){return "x";} public boolean isSecret2(){return true;} }
+//FILE m/T.java
+public record T(String id) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i"))); } }
+
+//CASE s11
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/Pay.java
+public abstract class Pay { public String getId(){return "i";} }
+//FILE m/Card.java
+public class Card extends Pay { public String getSecret(){return "x";} }
+//FILE m/S.java
+public record S(Pay pay) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.pay().getId()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Card()))); } }
+
+//CASE v29
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(List<?> l, String id) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.id()).except(S::l); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(),"i"))); } }
+
+//CASE s22
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(Map<String,Ad> m) {}
+//FILE m/T.java
+public record T(List<String> v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().values().stream().map(Ad::city).toList()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Map.of("k",new Ad("c","S"))))); } }
+
+//CASE s23
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(Map<String,Ad> m) {}
+//FILE m/T.java
+public record T(List<String> v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.m().entrySet().stream().map(e -> e.getKey() + e.getValue().city()).toList()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(Map.of("k",new Ad("c","S"))))); } }
+
+//CASE s10
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/Box.java
+public record Box<X extends Ad>(X value) {}
+//FILE m/S.java
+public record S(Box<?> b) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.b().value().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new Box<>(new Ad("c","S"))))); } }
+
+//CASE n17
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/AdD.java
+public record AdD(String city) {}
+//FILE m/S.java
+public record S(String id, Ad ad, List<Ad> ads) {}
+//FILE m/F.java
+public class F { public static String s(Object o){return ""+o;} public static String c(Ad a){return a==null?null:a.city();} public static String two(String a,String b){return a+b;} public static <X> X tap(X x){return x;} public static <A1,B1> B1 let(A1 a, Function<A1,B1> f){return f.apply(a);} public static String each(List<Ad> l){return l.get(0).city();} }
+//FILE m/T.java
+public record T(S v) {}
+//FILE m/M.java
+public interface M {  Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S("i", new Ad("c","S"), List.of(new Ad("d","U"))))); } }
+
+//CASE u1
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/S.java
+public record S(List<Ad> ads) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ads().subList(0, 1).getFirst().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c", "S"))))); } }
+
+//CASE u2
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/S.java
+public record S(java.util.concurrent.atomic.AtomicReference<Ad> ref) {}
+//FILE m/T.java
+public record T(String v) {}
+//FILE m/M.java
+public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::v).from(a -> a.ref().get().city()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(new java.util.concurrent.atomic.AtomicReference<>(new Ad("c", "S"))))); } }
+
+//CASE u3
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/S.java
+public record S(List<Ad> ads) {}
+//FILE m/T.java
+public record T(int n) {}
+//FILE m/M.java
+public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::n).from(a -> a.ads().size()); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c", "S"))))); } }
+
+//CASE u3fix
+//FILE m/Ad.java
+public record Ad(String city, String secret) {}
+//FILE m/S.java
+public record S(List<Ad> ads) {}
+//FILE m/T.java
+public record T(int n) {}
+//FILE m/M.java
+public interface M { Mapper<S,T> R = mapAll(S.class).to(T.class).set(T::n).from(a -> a.ads().size()).except(S::ads); }
+//FILE m/Main.java
+public class Main {
+//HELP
+ public static void main(String[] z) { p("r", () -> M.R.map(new S(List.of(new Ad("c", "S"))))); } }
+
