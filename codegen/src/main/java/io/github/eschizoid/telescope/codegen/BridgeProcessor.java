@@ -3790,12 +3790,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     if (lenient) {
       final var targetFieldNames = targetFields.stream().map(Field::name).collect(Collectors.toSet());
+      // The target properties a chain's words fill: each a computed value, and each a path of
+      // steps through properties, which is read as a source path whatever its first step is named.
+      final var wordFilled = new HashSet<>(computed);
+      for (final var path : sourcePaths) wordFilled.add(path.row().target());
       for (final var sf : sourceFields) {
         if (effectiveDrops.contains(sf.name())) continue;
         final var mappedTarget = renames.getOrDefault(sf.name(), sf.name());
         // A target property a word of a chain fills takes no source property of its name.
         final var filledByWord =
-          chainFields.contains(fieldOrigin) && !renames.containsKey(sf.name()) && computed.contains(sf.name());
+          chainFields.contains(fieldOrigin) && !renames.containsKey(sf.name()) && wordFilled.contains(sf.name());
         if (!targetFieldNames.contains(mappedTarget) || taken.contains(sf.name()) || filledByWord) {
           // A conversion declared on a property the bridge leaves unread would never run.
           final var conversion = transforms.containsKey(sf.name())
