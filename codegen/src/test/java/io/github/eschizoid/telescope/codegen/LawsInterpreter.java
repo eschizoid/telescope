@@ -175,6 +175,11 @@ final class LawsInterpreter {
       final var inner = (Optional<?>) v;
       return inner.isEmpty() ? convert(m, null, e, t, converting) : scalar(inner.get(), e, t);
     }
+    // An Optional of an object into a nullable object of another class: an empty one is a null.
+    if (from instanceof Opt f && to instanceof Obj) {
+      final var inner = (Optional<?>) v;
+      return inner.isEmpty() ? null : convert(m, inner.get(), f.element(), to, converting);
+    }
     if (from instanceof Obj f && to instanceof Obj t) {
       // The words of the chain are words of its pair, wherever the pair is reached.
       final var own = f.cls().equals(m.source()) && t.cls().equals(m.target());

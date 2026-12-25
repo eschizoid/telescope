@@ -25,15 +25,20 @@ import org.junit.jupiter.api.Test;
  * A sorted container a chain rebuilds keeps the order its source was given, or the chain refuses
  * where that order cannot be carried: a container class with no public constructor taking the
  * source's comparator, an element a conversion makes that cannot be ordered, and keys a sorted map
- * cannot order. Each case is the chain {@code map(Src.class).to(Tgt.class)} over records holding
- * the container as {@code items}, compiled with the processor and without it, and both paths owe
- * the same answer.
+ * cannot order. A source in natural order carries no comparator, so a class building itself with no
+ * argument takes it whatever comparator constructor it has. Each case is the chain {@code
+ * map(Src.class).to(Tgt.class)} over records holding the container as {@code items}, compiled with
+ * the processor and without it, and both paths owe the same answer.
  */
 class ChainSortedOrderTest {
 
   private static final String KEPT_SET = "[b, a]";
 
   private static final String KEPT_MAP = "{b=2, a=1}";
+
+  private static final String NATURAL_SET = "[a, b]";
+
+  private static final String NATURAL_MAP = "{a=1, b=2}";
 
   private static final String REFUSED = "refused";
 
@@ -103,6 +108,11 @@ class ChainSortedOrderTest {
       REFUSED
     ),
     set("that is not public", "protected C(final java.util.Comparator<? super E> o) { super(o); }", REFUSED),
+    set(
+      "that refuses a null comparator",
+      "public C(final java.util.Comparator<? super E> o) { super(java.util.Objects.requireNonNull(o)); }",
+      KEPT_SET
+    ),
     set("that is absent", "", REFUSED),
     map(
       "a map whose class declares its parameters value first, over the key",
@@ -214,11 +224,20 @@ class ChainSortedOrderTest {
         },
         CHAIN
       );
-      final var input = row.map() ? reversedMap() : reversedSet();
-      final var answers = bothColumns(q, files, (classes, column) ->
-        items(classes, column, input, NO_COMPARATOR, false)
+      // Reversed, the source's comparator has to cross; in natural order there is none, so every
+      // class building itself with no argument takes the source.
+      final var reversed = row.map() ? reversedMap() : reversedSet();
+      final var natural = row.map() ? naturalMap() : naturalSet();
+      final var answers = bothColumns(
+        q,
+        files,
+        (classes, column) ->
+          items(classes, column, reversed, NO_COMPARATOR, false) +
+          " | " +
+          items(classes, column, natural, NO_COMPARATOR, false)
       );
-      if (!answers.equals(List.of(row.owed(), row.owed()))) failures.add(row.name() + ": " + answers);
+      final var owed = row.owed() + " | " + (row.map() ? NATURAL_MAP : NATURAL_SET);
+      if (!answers.equals(List.of(owed, owed))) failures.add(row.name() + ": " + answers);
     }
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
@@ -493,6 +512,17 @@ class ChainSortedOrderTest {
 
   private static String rendered(final Throwable thrown) {
     return thrown.getClass().getSimpleName() + ": " + thrown.getMessage();
+  }
+
+  private static SortedSet<String> naturalSet() {
+    return new TreeSet<>(List.of("b", "a"));
+  }
+
+  private static SortedMap<String, Integer> naturalMap() {
+    final SortedMap<String, Integer> ordered = new TreeMap<>();
+    ordered.put("b", 2);
+    ordered.put("a", 1);
+    return ordered;
   }
 
   private static SortedSet<String> reversedSet() {
