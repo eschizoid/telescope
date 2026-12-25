@@ -12,6 +12,11 @@ same ratio from four runs side by side.
 
 The latest measurement is [Run 12](#run-12-2026-11-12-five-forks-in-two-halves), and the README's figures come from it.
 
+The `map(...).to(...)` chain was measured beside the `@Bridge` forms and MapStruct in
+[Run 13](#run-13-2026-12-24-the-mapto-chain): it ties MapStruct on deep, Set and Map, runs 1.01 to 1.07 times MapStruct
+on nested, and 1.07 to 1.14 times on flat, as the class-level `BRIDGE.read` does, allocating what MapStruct allocates on
+every tier.
+
 | Tier (forward, codegen vs codegen)  |        MapStruct |        telescope | ratio        | Runs 9, 10, 11, 12     | allocation                       |
 | ----------------------------------- | ---------------: | ---------------: | ------------ | ---------------------- | -------------------------------- |
 | flat (5 scalars)                    | 4.560 ± 0.012 ns | 4.597 ± 0.012 ns | 1.01         | 1.08, 1.06, 1.03, 1.01 | 32 B/op both                     |
@@ -580,6 +585,58 @@ Read these with the control table above in mind. Two ratios moved by more than 1
 
 Runtime flat forward moved from 3.02 to 2.60, runtime Set forward from 1.16 to 1.01 pooled, and runtime flat backward
 from 2.67 to 2.35, each by 12 to 14%. Every other ratio the README quotes moved by less than 10%.
+
+## Run 13, 2026-12-24: the `map(...).to(...)` chain
+
+`McChainMappers` holds one chain per tier, `map(McFlatBean.class).to(McFlatRec.class)` and its siblings, with no word,
+on the classes the `@Bridge` rows map, so the chain rows convert the same objects as `BRIDGE.read` and MapStruct. The
+`_telescope_chain_forward` rows call the field's mapper, which runs the class generated for the chain; setup refuses to
+run when a chain runs on the runtime path. Every run below is GitHub Actions `ubuntu-latest`, JDK 25, 5 forks of 3
+warmup and 10 measured iterations of 3 s each, with `-Pjmh.profilers=gc`, forward rows only, since a chain has no
+backward.
+
+### Every tier, one run
+
+[Actions run 51669357955](https://github.com/eschizoid/telescope/actions/runs/51669357955). The hand-written flat
+control measured 4.594 ± 0.017 ns, faster than Run 12's 5.180, so this runner is faster and only the ratios within the
+run are compared.
+
+| Tier, forward    | MapStruct (ns/op) | chain (ns/op) | ratio        | `BRIDGE.read` (ns/op) | ratio | `@Bridge` field (ns/op) | ratio | B/op                         |
+| ---------------- | ----------------: | ------------: | ------------ | --------------------: | ----- | ----------------------: | ----- | ---------------------------- |
+| flat             |     3.201 ± 0.011 | 3.430 ± 0.013 | 1.07         |         3.412 ± 0.013 | 1.07  |           3.205 ± 0.016 | 1.00  | 32 all                       |
+| nested           |     4.416 ± 0.024 | 4.718 ± 0.021 | 1.07         |         4.708 ± 0.016 | 1.07  |           4.445 ± 0.018 | 1.01  | 48 all                       |
+| deep             |      62.50 ± 0.86 |  60.97 ± 0.20 | 0.98         |          61.10 ± 0.38 | 0.98  |                         |       | 376 all                      |
+| Set, 100 entries |         2024 ± 12 |     1847 ± 33 | 0.91         |             1779 ± 47 | 0.88  |                         |       | 7,544 MapStruct, 7,557 chain |
+| Map, 100 entries |        1845 ± 107 |     1906 ± 63 | 0.97 to 1.07 |             1825 ± 71 | 0.99  |                         |       | 7,528 all                    |
+
+### Flat and nested, twice more
+
+The flat gap was larger than Run 12 showed for the generated forms, so flat and nested ran twice more.
+[Actions run 51685151616](https://github.com/eschizoid/telescope/actions/runs/51685151616) repeated them, and
+[Actions run 51703453549](https://github.com/eschizoid/telescope/actions/runs/51703453549) moved the runtime mappers
+into a JMH state of their own, so the generated and MapStruct rows ran in JVMs that never built a runtime mapper of
+their pair. That change is not kept, since it moved nothing.
+
+| Run         | control (ns/op) | flat: chain | `BRIDGE.read` | field | nested: chain | `BRIDGE.read` | field |
+| ----------- | --------------: | ----------- | ------------- | ----- | ------------- | ------------- | ----- |
+| 51685151616 |   3.614 ± 0.016 | 1.14        | 1.15          | 1.00  | 1.01          | 1.02          | 0.99  |
+| 51703453549 |   4.055 ± 0.047 | 1.14        | 1.12          | 1.03  | 1.04          | 1.02          | 0.99  |
+
+The ratios are to MapStruct's row of the same run, and every row allocated what MapStruct allocated.
+
+### What the flat gap is not
+
+On flat, the chain and the class-level `BRIDGE.read` run 1.07 to 1.14 times MapStruct in this class, while the `@Bridge`
+field, which calls a generated class of the same shape, ties it. `ChainDispatchBenchmark` measured the flat pair alone,
+in [Actions run 51678298256](https://github.com/eschizoid/telescope/actions/runs/51678298256): MapStruct 4.642 ± 0.017
+ns, the field 4.634 ± 0.015, the chain 4.677 ± 0.022, the chain's generated `BRIDGE_FN` called directly 4.654 ± 0.016,
+and the field's mapper behind a holder that resolves it on first use 4.670 ± 0.016 through a volatile field and 4.675 ±
+0.016 through a plain one, 32 B/op each. There the chain runs 1.01 times MapStruct, and the volatile read a chain makes
+costs nothing that can be measured. With `-XX:+PrintInlining`
+([Actions run 51693231617](https://github.com/eschizoid/telescope/actions/runs/51693231617)), the chain's call is
+inlined to the getters in the final compile, every call site monomorphic. The runtime mappers the comparison class
+builds in its setup are not the cause either (run 51703453549 above). What the comparison class does to the flat rows
+that read `McFlatBean` is not found; the figures above are what was measured.
 
 ## Run 12, 2026-11-12: five forks in two halves
 
