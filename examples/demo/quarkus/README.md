@@ -71,8 +71,8 @@ refused import is answered with a 400 whose `trace` says how each field of the p
 ### 3. Service ↔ entity
 
 The entities are the same classes the Spring app persists, kept here by `InMemoryOrders`, so there are no proxies and no
-lazy loading. A PATCH still writes into the entity in place with `EDITS.patchInto`, refilling the list of lines it holds
-through `addLine`, and the same test checks it.
+lazy loading. A PATCH still writes into the entity in place with `CHANGES.update`, adding a new line through `addLine`
+and keeping the lines it does not send, and the same test checks it.
 
 ## Try it
 

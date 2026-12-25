@@ -82,7 +82,7 @@ class OrderApiTest {
   }
 
   @Test
-  @DisplayName("a PATCH changes only what it sends, and the lines it sends replace the order's")
+  @DisplayName("a PATCH changes only what it sends, and a line it sends without an id is added beside the order's")
   void aPatchChangesOnlyWhatItSends() {
     final var location = given()
       .contentType(ContentType.JSON)
@@ -114,7 +114,7 @@ class OrderApiTest {
     assertThat(json.getString("delivery")).isEqualTo("EXPRESS");
     assertThat(json.getBoolean("giftWrap")).isTrue();
     assertThat(json.getList("tags")).containsExactly("birthday");
-    assertThat(json.getList("lines.sku")).containsExactly("BAG-04");
+    assertThat(json.getList("lines.sku")).containsExactly("MUG-01", "BAG-04");
   }
 
   @Test

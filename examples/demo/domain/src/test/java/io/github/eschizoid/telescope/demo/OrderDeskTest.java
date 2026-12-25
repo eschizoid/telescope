@@ -7,6 +7,7 @@ import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedOrderFromMap;
+import io.github.eschizoid.telescope.demo.api.LineChanges;
 import io.github.eschizoid.telescope.demo.api.NewLine;
 import io.github.eschizoid.telescope.demo.api.NewLineV2;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
@@ -20,6 +21,7 @@ import io.github.eschizoid.telescope.demo.order.Catalog;
 import io.github.eschizoid.telescope.demo.order.Delivery;
 import io.github.eschizoid.telescope.demo.order.InMemoryOrders;
 import io.github.eschizoid.telescope.demo.order.OrderDesk;
+import io.github.eschizoid.telescope.demo.order.OrderLine;
 import io.github.eschizoid.telescope.demo.order.OrderMappers;
 import io.github.eschizoid.telescope.demo.order.OrderStatus;
 import io.github.eschizoid.telescope.demo.order.SampleData;
@@ -54,7 +56,7 @@ class OrderDeskTest {
       new Seller("Telescope Goods", "GB123456789"),
       TODAY,
       OrderMappers.PLACE.with(catalog),
-      OrderMappers.EDITS.with(catalog)
+      OrderMappers.CHANGES.with(catalog)
     );
     SampleData.load(desk, orders);
   }
@@ -65,8 +67,8 @@ class OrderDeskTest {
     final var dto = OrderMappers.DTO.map(desk.get("SO-1001"));
     assertThat(dto.customerName()).isEqualTo("Ada Lovelace");
     assertThat(dto.lines()).containsExactly(
-      new OrderLineDto("MUG-01", "Enamel mug", 2, new BigDecimal("12.50")),
-      new OrderLineDto("TEE-02", "Logo T-shirt", 1, new BigDecimal("25.00"))
+      new OrderLineDto(null, "MUG-01", "Enamel mug", 2, new BigDecimal("12.50")),
+      new OrderLineDto(null, "TEE-02", "Logo T-shirt", 1, new BigDecimal("25.00"))
     );
     assertThat(dto.payment()).isEqualTo(new CardDto("VISA", "4242"));
     // 2 x 12.50 + 25.00 = 50.00, less 10%
@@ -120,14 +122,14 @@ class OrderDeskTest {
   }
 
   @Test
-  @DisplayName("a PATCH changes only what was sent, and refills the managed lines through addLine")
+  @DisplayName("a PATCH changes only what was sent, and adds a new line through addLine, keeping the lines not sent")
   void aPatchChangesOnlyWhatWasSent() {
     final var order = desk.get("SO-1001");
     final var heldLines = order.getLines();
     final var heldTags = order.getTags();
     desk.change(
       "SO-1001",
-      new OrderChanges(null, null, Delivery.EXPRESS, null, null, List.of(new NewLine("BAG-04", 3)))
+      new OrderChanges(null, null, Delivery.EXPRESS, null, null, List.of(new LineChanges(null, "BAG-04", 3)))
     );
     assertThat(order.getDelivery()).isEqualTo(Delivery.EXPRESS);
     assertThat(order.getDiscountCode()).isEqualTo("WELCOME10");
@@ -136,22 +138,21 @@ class OrderDeskTest {
     assertThat(order.getTrackingNumber()).isNull();
     assertThat(order.getLines()).isSameAs(heldLines);
     assertThat(order.getTags()).isSameAs(heldTags).containsExactly("gift");
-    assertThat(order.getLines())
-      .singleElement()
-      .satisfies(line -> {
-        assertThat(line.getSku()).isEqualTo("BAG-04");
-        assertThat(line.getQuantity()).isEqualTo(3);
-        assertThat(line.getUnitPrice()).isEqualByComparingTo("15.00");
-        assertThat(line.getOrder()).isSameAs(order);
-      });
+    assertThat(order.getLines()).extracting(OrderLine::getSku).containsExactly("MUG-01", "TEE-02", "BAG-04");
+    assertThat(order.getLines().getLast()).satisfies(line -> {
+      assertThat(line.getSku()).isEqualTo("BAG-04");
+      assertThat(line.getQuantity()).isEqualTo(3);
+      assertThat(line.getUnitPrice()).isEqualByComparingTo("15.00");
+      assertThat(line.getOrder()).isSameAs(order);
+    });
   }
 
   @Test
-  @DisplayName("a PATCH that sends a tag twice stores it once, through addTag, in the list the order holds")
-  void aPatchStoresEachTagOnce() {
+  @DisplayName("a PATCH writes the tags it sends, as sent, into the list the order holds")
+  void aPatchWritesTheTagsAsSent() {
     final var order = desk.get("SO-1001");
     final var heldTags = order.getTags();
-    desk.change("SO-1001", new OrderChanges(null, null, null, null, List.of("rush", "gift", "rush"), null));
+    desk.change("SO-1001", new OrderChanges(null, null, null, null, List.of("rush", "gift"), null));
     assertThat(order.getTags()).isSameAs(heldTags).containsExactly("rush", "gift");
   }
 

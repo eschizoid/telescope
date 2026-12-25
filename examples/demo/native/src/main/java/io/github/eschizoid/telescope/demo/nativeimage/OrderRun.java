@@ -11,6 +11,7 @@ import io.github.eschizoid.telescope.demo.api.ImportTrace;
 import io.github.eschizoid.telescope.demo.api.ImportedOrder;
 import io.github.eschizoid.telescope.demo.api.ImportedOrderFromMap;
 import io.github.eschizoid.telescope.demo.api.ItemsV2;
+import io.github.eschizoid.telescope.demo.api.LineChanges;
 import io.github.eschizoid.telescope.demo.api.NewLine;
 import io.github.eschizoid.telescope.demo.api.NewLineV2;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
@@ -165,7 +166,7 @@ public final class OrderRun {
       new Seller("Telescope Goods Ltd", "GB123456789"),
       TODAY,
       OrderMappers.PLACE.with(catalog),
-      OrderMappers.EDITS.with(catalog)
+      OrderMappers.CHANGES.with(catalog)
     );
     SampleData.load(desk, orders);
     return desk;
@@ -276,14 +277,14 @@ public final class OrderRun {
     final var lines = order.getLines();
     desk.change(
       "SO-1001",
-      new OrderChanges(null, null, Delivery.EXPRESS, null, null, List.of(new NewLine("CAP-03", 3)))
+      new OrderChanges(null, null, Delivery.EXPRESS, null, null, List.of(new LineChanges(null, "CAP-03", 3)))
     );
     expect(order.getLines() == lines, "the managed list of lines was replaced");
     expect(
-      order.getLines().size() == 1 && order.getLines().get(0).getSku().equals("CAP-03"),
-      "lines were not refilled"
+      order.getLines().size() == 3 && order.getLines().getLast().getSku().equals("CAP-03"),
+      "the new line was not added beside the lines not sent"
     );
-    expect(order.getLines().get(0).getOrder() == order, "the new line does not point back at its order");
+    expect(order.getLines().getLast().getOrder() == order, "the new line does not point back at its order");
     expect(order.getDelivery() == Delivery.EXPRESS, "delivery: " + order.getDelivery());
     expect("WELCOME10".equals(order.getDiscountCode()), "the discount code was lost: " + order.getDiscountCode());
     expect(
@@ -546,19 +547,17 @@ public final class OrderRun {
   }
 
   private static void shelfRestock() {
-    final var restock = ShelfEdits.RESTOCK;
-    final var runs = restock.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME);
-    expect(runs == OpticNode.Runs.GENERATED, "the restock mapper is not on the generated path: " + restock.explain());
-    expect(restock.needs().equals(List.of(Bins.class)), "services: " + restock.needs());
-    final var bound = restock.with(new Bins("A3"));
-    final var created = bound.forward(new Restock("MUG-01", 24));
-    expect("A3-MUG-01".equals(created.getBin()) && created.getCount() == 24, "forward: " + created.getBin());
+    expect(ShelfEdits.STOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.STOCK.needs());
+    expect(ShelfEdits.RESTOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.RESTOCK.needs());
+    final var bins = new Bins("A3");
+    final var created = ShelfEdits.STOCK.with(bins).map(new Restock("MUG-01", 24));
+    expect("A3-MUG-01".equals(created.getBin()) && created.getCount() == 24, "map: " + created.getBin());
     final var held = new Shelf();
     held.setSku("BAG-04");
-    bound.into(held, new Restock("BAG-04", 12));
-    expect("A3-BAG-04".equals(held.getBin()) && held.getCount() == 12, "into: " + held.getBin());
-    bound.patchInto(held, new Restock("BAG-04", 3));
-    expect(held.getCount() == 3, "patchInto: " + held.getCount());
+    ShelfEdits.RESTOCK.with(bins).replace(held, new Restock("BAG-04", 12));
+    expect("A3-BAG-04".equals(held.getBin()) && held.getCount() == 12, "replace: " + held.getBin());
+    ShelfEdits.RESTOCK.with(bins).update(held, new Restock("BAG-04", 3));
+    expect(held.getCount() == 3, "update: " + held.getCount());
   }
 
   private static String runtime() {

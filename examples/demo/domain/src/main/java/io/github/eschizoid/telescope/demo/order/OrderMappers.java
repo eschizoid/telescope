@@ -1,12 +1,11 @@
 package io.github.eschizoid.telescope.demo.order;
 
-import static io.github.eschizoid.telescope.Telescope.edits;
+import static io.github.eschizoid.telescope.Telescope.apply;
+import static io.github.eschizoid.telescope.Telescope.map;
 import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.Telescope.path;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.drop;
-import static io.github.eschizoid.telescope.mapping.Mapping.keep;
-import static io.github.eschizoid.telescope.mapping.Mapping.service;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.toFormatted;
 import static io.github.eschizoid.telescope.mapping.Mapping.toFormattedNumber;
@@ -19,11 +18,12 @@ import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
+import io.github.eschizoid.telescope.demo.api.LineChanges;
 import io.github.eschizoid.telescope.demo.api.NewLine;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
 import io.github.eschizoid.telescope.demo.api.OrderDto;
@@ -140,62 +140,65 @@ public final class OrderMappers {
   );
 
   /**
-   * A new order, built from the request that places it. The lines are priced through {@link
-   * #NEW_LINE}, the edit mapper of their pair, which needs no row here, and added through {@link
-   * Order#addLine(OrderLine)}, which points each line back at its order. The service looks the
-   * customer up by email itself and fills what only it knows.
+   * A line as a client sends it in a new order: a SKU and a quantity. The name, the price and the
+   * cost come from the {@link Catalog} bean. The line's identifier is generated and its order is
+   * the back-reference {@code mappedBy} names, so neither needs a word.
    */
-  @Bridge
-  public static final EditMapper<PlaceOrder, Order> PLACE = edits(
-    PlaceOrder.class,
-    Order.class,
-    drop(PlaceOrder::customerEmail),
-    keep(Order::getNumber), // the service fills these
-    keep(Order::getCustomer),
-    keep(Order::getStatus),
-    keep(Order::getPlacedOn),
-    keep(Order::getTrackingNumber),
-    keep(Order::getInternalNotes)
-  );
+  public static final Mapper<NewLine, OrderLine> NEW_LINE = map(NewLine.class)
+    .to(OrderLine.class)
+    .set(OrderLine::getName)
+    .using(Catalog::name)
+    .set(OrderLine::getUnitPrice)
+    .using(Catalog::price)
+    .set(OrderLine::getCostPrice)
+    .using(Catalog::cost);
 
   /**
-   * The body of a PATCH against the order. {@code EDITS.patchInto(order, changes)} writes into the
-   * entity the persistence context manages every field the client sent and nothing else, and
-   * refills the lists the entity already holds through {@link Order#addLine(OrderLine)} and {@link
-   * Order#addTag(String)} instead of replacing them. Each line the client names is priced through
-   * {@link #NEW_LINE}, found by its pair. The fields a PATCH may never change are kept by name, so
-   * a field added to the order later fails the build until someone decides whether a PATCH may
-   * change it.
+   * A new order, built from the request that places it, its lines through {@link #NEW_LINE} and
+   * added through {@link Order#addLine(OrderLine)}, which points each line back at its order. The
+   * service looks the customer up by email itself and fills what only it knows, which the mapper
+   * leaves empty on purpose.
    */
-  @Bridge
-  public static final EditMapper<OrderChanges, Order> EDITS = edits(
-    OrderChanges.class,
-    Order.class,
-    keep(Order::getNumber),
-    keep(Order::getCustomer),
-    keep(Order::getStatus),
-    keep(Order::getPlacedOn),
-    keep(Order::getTrackingNumber),
-    keep(Order::getInternalNotes),
-    keep(Order::getPayment)
-  );
+  public static final Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class)
+    .to(Order.class)
+    .set(Order::getNumber)
+    .to(null)
+    .set(Order::getCustomer)
+    .to(null)
+    .set(Order::getStatus)
+    .to(null)
+    .set(Order::getPlacedOn)
+    .to(null)
+    .set(Order::getTrackingNumber)
+    .to(null)
+    .set(Order::getInternalNotes)
+    .to(null)
+    .each(Order::getLines, NEW_LINE);
 
   /**
-   * A line as a client sends it, in a new order or a PATCH. The client names a SKU and a quantity;
-   * the name, the price and the cost come from the {@link Catalog} bean on the way in, on every
-   * write, so a line sent again is priced again. The line's identifier is generated and its order
-   * is the back-reference {@code mappedBy} names, so neither needs a row. {@link #PLACE} and {@link
-   * #EDITS} convert their lines through this mapper, so they call the catalog too: each app injects
-   * them bound to its catalog bean.
+   * A line of a PATCH: one sent with its {@code id} changes the order's line of that id, and one
+   * sent without is a new line, priced once from the {@link Catalog} bean.
    */
-  @Bridge
-  public static final EditMapper<NewLine, OrderLine> NEW_LINE = edits(
-    NewLine.class,
-    OrderLine.class,
-    compute(OrderLine::getName, service(Catalog::name)),
-    compute(OrderLine::getUnitPrice, service(Catalog::price)),
-    compute(OrderLine::getCostPrice, service(Catalog::cost))
-  );
+  public static final Updater<LineChanges, OrderLine> LINE_CHANGES = apply(LineChanges.class)
+    .to(OrderLine.class)
+    .matching(OrderLine::getId)
+    .setOnce(OrderLine::getName)
+    .using(Catalog::name)
+    .setOnce(OrderLine::getUnitPrice)
+    .using(Catalog::price)
+    .setOnce(OrderLine::getCostPrice)
+    .using(Catalog::cost);
+
+  /**
+   * The body of a PATCH, written into the order the persistence context manages: only what the
+   * client sent, its lines through {@link #LINE_CHANGES}. The version travels with the change, and
+   * the service compares it. A field the request does not name is left as the order holds it.
+   */
+  public static final Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class)
+    .to(Order.class)
+    .each(Order::getLines, LINE_CHANGES)
+    .except(OrderChanges::version)
+    .protect(Order::getStatus, Order::getInternalNotes);
 
   /**
    * An invoice, merged from four sources: the order, the customer, the seller and the totals.

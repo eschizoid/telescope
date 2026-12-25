@@ -112,7 +112,10 @@ class OrderApiTest {
   }
 
   @Test
-  @DisplayName("a PATCH changes only what it sends, and the lines it sends replace the order's in the database")
+  @DisplayName(
+    "a PATCH changes only what it sends: a line named by its id changes, a line sent without one is added, and the" +
+      " line not sent stays"
+  )
   void aPatchChangesOnlyWhatItSends() {
     final var placed = send(
       HttpMethod.POST,
@@ -140,7 +143,10 @@ class OrderApiTest {
         "delivery",
         "EXPRESS",
         "lines",
-        List.of(Map.of("sku", "BAG-04", "quantity", 2))
+        List.of(
+          Map.of("id", JsonPath.<Integer>read(placed.getBody(), "$.lines[1].id"), "quantity", 3),
+          Map.of("sku", "BAG-04", "quantity", 2)
+        )
       )
     );
     assertThat(patched.getStatusCode().value()).isEqualTo(200);
@@ -149,8 +155,9 @@ class OrderApiTest {
     assertThat(JsonPath.<String>read(body, "$.delivery")).isEqualTo("EXPRESS");
     assertThat(JsonPath.<Boolean>read(body, "$.giftWrap")).isTrue();
     assertThat(JsonPath.<List<String>>read(body, "$.tags")).containsExactly("birthday");
-    assertThat(JsonPath.<List<String>>read(body, "$.lines[*].sku")).containsExactly("BAG-04");
-    assertThat(JsonPath.<Double>read(body, "$.total")).isEqualTo(30.0);
+    assertThat(JsonPath.<List<String>>read(body, "$.lines[*].sku")).containsExactly("MUG-01", "CAP-03", "BAG-04");
+    assertThat(JsonPath.<List<Integer>>read(body, "$.lines[*].quantity")).containsExactly(1, 3, 2);
+    assertThat(JsonPath.<Double>read(body, "$.total")).isEqualTo(96.5);
   }
 
   @Test
