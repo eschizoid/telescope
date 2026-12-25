@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
-import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
@@ -28,7 +27,6 @@ import io.github.eschizoid.telescope.demo.order.OrderMappers;
 import io.github.eschizoid.telescope.demo.order.OrderStatus;
 import io.github.eschizoid.telescope.demo.order.SampleData;
 import io.github.eschizoid.telescope.demo.order.Seller;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -285,9 +283,7 @@ class OrderDeskTest {
   @Test
   @DisplayName("explain says the public mapper runs the code generated for it")
   void explainSaysTheGeneratedCodeRuns() {
-    assertThat(Reports.of(OrderMappers.DTO.explain()).declared()).hasValueSatisfying(declared ->
-      assertThat(declared.runs()).isEqualTo(OpticNode.Runs.GENERATED)
-    );
+    assertThat(OrderMappers.DTO.explain().generated()).isTrue();
     assertThat(OrderMappers.DTO.explain().toString()).contains("OrderMappers_DTO");
   }
 }

@@ -2,12 +2,12 @@ package io.github.eschizoid.telescope.codegen.lombok;
 
 import static io.github.eschizoid.telescope.Telescope.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.codegen.lombok.fixtures.OrderedLog;
 import io.github.eschizoid.telescope.codegen.lombok.fixtures.OrderedLombokSource;
 import io.github.eschizoid.telescope.codegen.lombok.fixtures.OrderedLombokTarget;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -33,7 +33,7 @@ class LombokPropertyOrderTest {
 
     OrderedLog.LOG.setLength(0);
     final var mapper = (Mapper<Object, Object>) source.getField("TARGET").get(null);
-    assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
+    assertTrue(mapper.explain().generated());
     mapper.map(sample);
     final var generated = OrderedLog.LOG.toString();
 

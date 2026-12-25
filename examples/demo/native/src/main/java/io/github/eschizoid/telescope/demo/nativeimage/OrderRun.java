@@ -225,9 +225,8 @@ public final class OrderRun {
   // The step names ItemsV2::lines, which the generated code calls directly, so the method reference
   // is never read back and needs no serialization registration.
   private static void versionTwoItems() {
-    final var runs = RequestMappers.V2.explain().declared().map(OpticNode.Declared::runs).orElse(null);
     expect(
-      runs == OpticNode.Runs.GENERATED,
+      RequestMappers.V2.explain().generated(),
       "the version 2 mapper is not on the generated path: " + RequestMappers.V2.explain()
     );
     final var desk = openShop();
