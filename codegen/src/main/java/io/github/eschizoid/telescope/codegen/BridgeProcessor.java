@@ -14071,6 +14071,25 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         return wordsLast(sb, marks).append("return out; }").toString();
       }
       case NONE -> {
+        final var builderType = writeStrategy == null || "AUTO".equals(writeStrategy) ? usableBuilderType(to) : null;
+        if (builderType != null) {
+          // A builder passed over for want of a member, with nothing else to build the class by,
+          // is refused as the runtime writer refuses it, naming what the builder cannot take.
+          final var missing = new ArrayList<String>();
+          for (final var f : toFields) {
+            if (builderSetterParameter(to, builderType, f.name()) == null) missing.add(f.name());
+          }
+          error(
+            annotationSite,
+            PairingMessages.builderCannotCarry(
+              processingEnv.getElementUtils().getBinaryName(to).toString(),
+              processingEnv.getElementUtils().getBinaryName(builderType).toString(),
+              missing,
+              to.getSimpleName().toString()
+            )
+          );
+          return null;
+        }
         error(annotationSite, noStrategyMessage(annotationSite, toFq, writeStrategy));
         return null;
       }

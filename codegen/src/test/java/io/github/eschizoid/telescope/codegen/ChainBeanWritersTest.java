@@ -19,13 +19,17 @@ import org.junit.jupiter.api.Test;
 /**
  * How a chain writes a bean target through the member the class offers for it: a constructor, a
  * builder or setters. Each case is a chain {@code map(S.class).to(T.class)} compiled with the
- * processor and without it, and both paths owe one answer: a null reaching a primitive becomes its
- * default through every writer, a getter nothing in its class writes is derived and never read or
- * written, and a value with no member to take it is refused rather than dropped.
+ * processor and without it, and both paths owe one answer: a null a primitive would have to take is
+ * refused through every writer, a primitive left empty on purpose takes its default, a getter
+ * nothing in its class writes is derived and never read or written, and a value with no member to
+ * take it is refused rather than dropped.
  */
 class ChainBeanWritersTest {
 
   private static final String REFUSED = "refused: ";
+
+  /** The refusal of a null that a primitive would have to take, whichever member writes it. */
+  private static final String NEEDED = REFUSED + "a value is needed here (T.n is an int)";
 
   private static final String SHOW =
     " public String toString() { return \"T[s=\" + getS() + \", n=\" + getN() + \"]\"; }";
@@ -75,39 +79,39 @@ class ChainBeanWritersTest {
 
   private static final List<Case> CASES = List.of(
     new Case(
-      "null into a primitive a constructor takes",
+      "a null into a primitive a constructor takes",
       CONSTRUCTED,
       NULL_COUNT,
       "",
       new Object[] { "a", null },
-      "T[s=a, n=0]"
+      NEEDED
     ),
     new Case(
-      "null into a primitive a builder takes, whose own field starts at another value",
+      "a null into a primitive a builder takes, whose own field starts at another value",
       BUILT,
       NULL_COUNT,
       "",
       new Object[] { "a", null },
-      "T[s=a, n=0]"
+      NEEDED
     ),
     new Case(
-      "null into a primitive a setter takes",
+      "a null into a primitive a setter takes",
       "public class T { private String s; private int n; public T() {}" + GETTERS + SETTERS + SHOW + " }",
       NULL_COUNT,
       "",
       new Object[] { "a", null },
-      "T[s=a, n=0]"
+      NEEDED
     ),
     new Case(
-      "null into a primitive a setter takes, the field starting at another value",
+      "a null into a primitive a setter takes, the field starting at another value",
       SET_FROM_SEVEN,
       NULL_COUNT,
       "",
       new Object[] { "a", null },
-      "T[s=a, n=0]"
+      NEEDED
     ),
     new Case(
-      "null into a primitive a constructor takes, beside setters for every property",
+      "a null into a primitive a constructor takes, beside setters for every property",
       "public class T { private String s; private int n; public T() {}" +
         " public T(String s, int n) { this.s = s; this.n = n; }" +
         GETTERS +
@@ -117,7 +121,7 @@ class ChainBeanWritersTest {
       NULL_COUNT,
       "",
       new Object[] { "a", null },
-      "T[s=a, n=0]"
+      NEEDED
     ),
     new Case(
       "a primitive a constructor takes, left empty on purpose",
@@ -136,12 +140,12 @@ class ChainBeanWritersTest {
       "T[s=a, n=0]"
     ),
     new Case(
-      "a primitive a builder takes, from a step that gives null",
+      "a null from a step into a primitive a builder takes",
       BUILT,
       NULL_COUNT + " class F { public static Integer none(Integer n) { return null; } }",
       ".set(T::getN).from(S::n, F::none)",
       new Object[] { "a", 5 },
-      "T[s=a, n=0]"
+      NEEDED
     ),
     new Case(
       "a primitive a setter takes, the field starting at another value, left empty on purpose",

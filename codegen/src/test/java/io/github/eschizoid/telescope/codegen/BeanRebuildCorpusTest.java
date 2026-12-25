@@ -141,7 +141,7 @@ class BeanRebuildCorpusTest {
   // strategy can set. Building through it would drop the value, so both paths refuse the target
   // rather than return it without `p`.
   private static final Refusal BUILDER_CANNOT_CARRY = new Refusal(
-    "has no usable construction strategy",
+    "has no member that takes [p]",
     "has no member that takes [p]"
   );
 
