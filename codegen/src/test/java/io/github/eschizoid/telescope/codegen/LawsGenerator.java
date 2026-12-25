@@ -177,8 +177,15 @@ final class LawsGenerator {
       sProps.add(new Prop("kids", new ListOf(new Obj("S"))));
       tProps.add(new Prop("kids", new ListOf(new Obj("T"))));
     }
+    // A bean asking a bean beside every kind of container, often.
+    if (words.stream().noneMatch(w -> w instanceof Using) && chance(40)) {
+      final var name = "p" + count;
+      tProps.add(new Prop(name, Scalar.STRING));
+      words.add(new Using(name));
+    }
     classes.put("S", new Cls("S", sRecord, sProps));
-    classes.put("T", new Cls("T", chance(50), tProps));
+    final var tKind = random.nextInt(3);
+    classes.put("T", new Cls("T", tKind == 0, tKind == 2, tProps));
     return new MapModel(pkg, new LinkedHashMap<>(classes), "S", "T", words, inners, Map.copyOf(flavors));
   }
 
@@ -215,7 +222,7 @@ final class LawsGenerator {
 
   /** A pair of non-scalar types of one name: a nested class, a container, an Optional. */
   private Ty[] pair(final int depth) {
-    final var kind = random.nextInt(9);
+    final var kind = random.nextInt(11);
     final Scalar[] scalars = boxedPair();
     return switch (kind) {
       case 0, 1 -> {
@@ -235,6 +242,9 @@ final class LawsGenerator {
         // A nullable value maps into an Optional of another class.
         yield new Ty[] { new Obj(n[0].name()), new Opt(new Obj(n[1].name())) };
       }
+      // Containers in containers, their elements converted.
+      case 8 -> new Ty[] { new ListOf(new ListOf(scalars[0])), new ListOf(new ListOf(scalars[1])) };
+      case 9 -> new Ty[] { new MapOf(new ListOf(scalars[0])), new MapOf(new ListOf(scalars[1])) };
       default -> {
         if (chance(50)) yield new Ty[] { new Opt(scalars[0]), new Opt(scalars[1]) };
         final var n = nested(depth);
@@ -281,7 +291,8 @@ final class LawsGenerator {
       t.add(new Prop(name, pair[1]));
     }
     final var source = new Cls("N" + id, chance(50), s);
-    final var target = new Cls("V" + id, chance(50), t);
+    final var targetKind = random.nextInt(3);
+    final var target = new Cls("V" + id, targetKind == 0, targetKind == 2, t);
     classes.put(source.name(), source);
     classes.put(target.name(), target);
     return new Cls[] { source, target };

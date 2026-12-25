@@ -59,7 +59,6 @@ final class LawsMachine {
     Map.entry("map.rule", "what is built holds, for each property, what its rule says"),
     Map.entry("map.paths", "the runtime path and the generated code give the same answer or the same refusal"),
     Map.entry("map.paths.first", "where a value holds two things to refuse, both paths name the same one"),
-    Map.entry("map.processor.service", "a chain asking a bean generates code that compiles, whatever else it converts"),
     Map.entry("map.source", "the source is unchanged"),
     Map.entry("map.null", "null gives null"),
     Map.entry("map.twice", "mapping twice gives equal results"),
@@ -186,7 +185,8 @@ final class LawsMachine {
 
   private Columns compile(final long seed, final Map<String, List<JavaFileObject>> sources) {
     final var all = sources.values().stream().flatMap(List::stream).toArray(JavaFileObject[]::new);
-    final var options = List.of("-Xmaxerrs", "10000", "-Xlint:none");
+    // Parameter names, so a bean built by its constructor is matched by them on both paths.
+    final var options = List.of("-Xmaxerrs", "10000", "-Xlint:none", "-parameters");
     final var plain = ProcessorHarness.compileFully(List.of(), options, all);
     if (!plain.success()) throw new IllegalStateException(
       "seed " + seed + ": an invented model does not compile:\n" + plain.errorMessages()
@@ -262,9 +262,7 @@ final class LawsMachine {
       final var rt = runMap(columns.runtime(), m, invent.mapValue(m), 0);
       final var detail =
         "the processor refuses:\n  " + refusedAtCompile + "\nthe runtime path gives:\n  " + rt.result();
-      if (refusedAtCompile.contains("__Nested") && refusedAtCompile.contains("Labels")) {
-        find("map.processor.service", seed, m.pkg(), source, detail);
-      } else if (!sameRefusal(refusedAtCompile, rt.result())) find("map.processor", seed, m.pkg(), source, detail);
+      if (!sameRefusal(refusedAtCompile, rt.result())) find("map.processor", seed, m.pkg(), source, detail);
       else find("map.rule", seed, m.pkg(), source, "both paths refuse a model the rules accept:\n" + detail);
       return;
     }

@@ -1075,8 +1075,8 @@ final class ChainColumnRegisters {
       "RENAMED_CONVERSIONS: the same fan-out with its rows given the other way round",
       new Difference(
         "refused: $SrcCarrier.MAPPER: @Bridge: Property 'y' of $Tgt is read as java.lang.CharSequence, but its setter setY(java.lang.String) takes java.lang.String, so a value of the property's type cannot be written through it. Declare the setter with the getter's type, or write the property through a conversion that produces java.lang.String.",
-        "#0(x=\"#7\", y=\"S:S:#7\")",
-        "DEFECT: the runtime path writes the property twice through a setter that marks what it writes, and the generated mapper refuses the chain in the older form's words, naming @Bridge"
+        "#0(x=\"#7\", y=\"S:#7\")",
+        "DEFECT: the generated mapper refuses the chain in the older form's words, naming @Bridge, where the runtime path, applying its words in the order the target declares them, writes the property once"
       )
     ),
     Map.entry(

@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.codegen;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,8 +62,14 @@ final class ServiceThreading {
 
   /**
    * {@code text}, the source of the bridge {@code simple} in {@code pkg}, threaded with {@code
-   * services}; {@code callees} are the other classes, by simple and qualified name, whose methods
-   * take services, and {@code needs} what the bridge's {@code BridgeFn} lists.
+   * services}; {@code callees} are the other classes whose methods take services, by qualified
+   * name, or by the name a helper is called by, and {@code needs} what the bridge's {@code
+   * BridgeFn} lists.
+   *
+   * <p>Every static method of the bridge, its nested classes' included, takes all of the bridge's
+   * services, and every call or method reference to one hands them on, so nothing has to work out
+   * which method calls which: a bridge's services are those of everything it calls already. A class
+   * of another bridge is named by its simple name only from its own package.
    */
   static String thread(
     final String text,
@@ -73,6 +80,13 @@ final class ServiceThreading {
     final List<Need> needs
   ) {
     final var own = new LinkedHashMap<String, Callee>(callees);
+    final var pkg = qualified.substring(0, Math.max(0, qualified.lastIndexOf('.')));
+    for (final var entry : callees.entrySet()) {
+      final var dot = entry.getKey().lastIndexOf('.');
+      if (dot > 0 && entry.getKey().substring(0, dot).equals(pkg)) {
+        own.putIfAbsent(entry.getKey().substring(dot + 1), entry.getValue());
+      }
+    }
     final var lines = new ArrayList<>(List.of(text.split("\n", -1)));
     final var methods = new HashSet<String>();
     final var elements = new HashSet<String>();
@@ -87,28 +101,43 @@ final class ServiceThreading {
     own.put(simple, new Callee(services, null));
     own.put(qualified, new Callee(services, null));
     final var declared = declarations(services);
-    // Declarations first: each static method takes the services after its own parameters, those
-    // of a nested class holding element conversions too, which the bridge calls by the class.
+    // Declarations first: each static method takes the services after its own parameters, every
+    // method of a nested class too, whatever its indentation, the class ending where its braces
+    // close.
     String nested = null;
+    var depth = 0;
+    // How many parameters each method of the bridge declares, by class and name, so a method
+    // reference to it becomes a lambda of as many; -1 where the name is overloaded.
+    final var arity = new HashMap<String, Integer>();
     for (var i = 0; i < lines.size(); i++) {
       final var line = lines.get(i);
       final var opened = NESTED_CLASS.matcher(line);
       if (opened.matches()) {
         nested = opened.group(1).equals("Fn") ? null : opened.group(1);
         if (nested != null) own.put(nested, new Callee(services, null));
+        depth = 1;
         continue;
       }
-      if (line.equals("  }")) nested = null;
       if (nested != null) {
+        depth += braces(line);
+        if (depth <= 0) nested = null;
         final var inner = NESTED_METHOD.matcher(line);
-        if (!inner.find()) continue;
-        final var at = inner.end() - ") {".length();
-        lines.set(i, line.substring(0, at) + (inner.group(2).isEmpty() ? "" : ", ") + declared + line.substring(at));
+        final var helper = STATIC_METHOD.matcher(line);
+        if (inner.find()) {
+          arity.merge(nested + "#" + inner.group(1), parameters(inner.group(2)), (a, b) -> a.equals(b) ? a : -1);
+          final var at = inner.end() - ") {".length();
+          lines.set(i, line.substring(0, at) + (inner.group(2).isEmpty() ? "" : ", ") + declared + line.substring(at));
+        } else if (helper.matches()) {
+          arity.merge(nested + "#" + helper.group(1), parameters(helper.group(2)), (a, b) -> a.equals(b) ? a : -1);
+          final var at = line.lastIndexOf(") {");
+          lines.set(i, line.substring(0, at) + (helper.group(2).isEmpty() ? "" : ", ") + declared + line.substring(at));
+        }
         continue;
       }
       final var method = STATIC_METHOD.matcher(line);
       if (!method.matches()) continue;
       final var params = method.group(2);
+      arity.merge(simple + "#" + method.group(1), parameters(params), (a, b) -> a.equals(b) ? a : -1);
       final var at = line.lastIndexOf(") {");
       lines.set(i, line.substring(0, at) + (params.isEmpty() ? "" : ", ") + declared + line.substring(at));
     }
@@ -148,7 +177,7 @@ final class ServiceThreading {
     }
     final var refusing = refusing(lines, services, needs);
     var threaded = String.join("\n", lines);
-    threaded = calls(threaded, withElements, elements, services, own);
+    threaded = calls(threaded, withElements, elements, services, own, arity);
     threaded = boundFn(threaded, services, needs);
     final var end = threaded.lastIndexOf("\n}");
     return threaded.substring(0, end) + refusing + threaded.substring(end);
@@ -223,14 +252,17 @@ final class ServiceThreading {
   /**
    * {@code text} with the services handed to every call of {@code methods} made without a
    * qualifier, every call of a callee's methods, and every reference to an element conversion
-   * turned into a call building it. String and character literals and comments are left alone.
+   * turned into a call building it; a method reference to one of the bridge's methods, of which
+   * {@code arity} holds how many parameters each declares, becomes a lambda handing them on. String
+   * and character literals and comments are left alone.
    */
   private static String calls(
     final String text,
     final Set<String> methods,
     final Set<String> elements,
     final List<Service> services,
-    final Map<String, Callee> callees
+    final Map<String, Callee> callees,
+    final Map<String, Integer> arity
   ) {
     final var out = new StringBuilder(text.length() + 256);
     var i = 0;
@@ -260,6 +292,32 @@ final class ServiceThreading {
       while (end > i && text.charAt(end - 1) == '.') end--;
       final var name = text.substring(i, end);
       final var previous = previousNonSpace(text, i);
+      // A method reference to a method taking the services becomes a lambda handing them on.
+      final var referenced = callees.get(name);
+      if (referenced != null && text.startsWith("::", end)) {
+        var stop = end + 2;
+        while (stop < n && Character.isJavaIdentifierPart(text.charAt(stop))) stop++;
+        final var method = text.substring(end + 2, stop);
+        final var count = arity.getOrDefault(name + "#" + method, -1);
+        if (count >= 0 && (referenced.methods() == null || referenced.methods().contains(method))) {
+          final var parameters = new ArrayList<String>();
+          for (var p = 0; p < count; p++) parameters.add("__sv" + p);
+          out
+            .append('(')
+            .append(String.join(", ", parameters))
+            .append(") -> ")
+            .append(name)
+            .append('.')
+            .append(method)
+            .append('(')
+            .append(String.join(", ", parameters))
+            .append(parameters.isEmpty() ? "" : ", ")
+            .append(arguments(referenced.services()))
+            .append(')');
+          i = stop;
+          continue;
+        }
+      }
       final var dot = name.lastIndexOf('.');
       final var qualifier = dot < 0 ? null : name.substring(0, dot);
       final var member = dot < 0 ? name : name.substring(dot + 1);
@@ -288,7 +346,7 @@ final class ServiceThreading {
           continue;
         }
         // A call among the arguments takes the services too.
-        final var inside = calls(written, methods, elements, services, callees);
+        final var inside = calls(written, methods, elements, services, callees, arity);
         out
           .append(name)
           .append('(')
@@ -313,6 +371,42 @@ final class ServiceThreading {
       i = end;
     }
     return out.toString();
+  }
+
+  /**
+   * How many parameters the parameter list {@code declared} holds, commas inside angle brackets
+   * aside.
+   */
+  private static int parameters(final String declared) {
+    if (declared.isBlank()) return 0;
+    var count = 1;
+    var angles = 0;
+    for (var i = 0; i < declared.length(); i++) {
+      final var c = declared.charAt(i);
+      if (c == '<') angles++;
+      else if (c == '>') angles--;
+      else if (c == ',' && angles == 0) count++;
+    }
+    return count;
+  }
+
+  /**
+   * How many more braces {@code line} opens than it closes, outside string and character literals.
+   */
+  private static int braces(final String line) {
+    var count = 0;
+    var i = 0;
+    while (i < line.length()) {
+      final var c = line.charAt(i);
+      if (c == '"' || c == '\'') {
+        i = literalEnd(line, i);
+        continue;
+      }
+      if (c == '{') count++;
+      else if (c == '}') count--;
+      i++;
+    }
+    return count;
   }
 
   private static boolean isDeclaration(final String text, final int at) {

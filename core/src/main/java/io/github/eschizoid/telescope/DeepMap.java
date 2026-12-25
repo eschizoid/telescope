@@ -3005,7 +3005,8 @@ public final class DeepMap {
           byTargetName,
           bySourceName,
           ties,
-          cache instanceof PairCache located && located.edit
+          cache instanceof PairCache located && located.edit,
+          cache instanceof PairCache chained && chained.chain
         )
       );
       if (cache instanceof PairCache walked) walked.tied(key, ties);
@@ -4501,7 +4502,8 @@ public final class DeepMap {
     final Map<String, FieldStep> byTargetName,
     final Map<String, FieldStep> bySourceName,
     final PairTies ties,
-    final boolean edit
+    final boolean edit,
+    final boolean chain
   ) {
     // Pre-resolve the holder data on the :core side (Telescope is visible here) and pass into
     // Reflective.structuralIso so :internal stays compile-time-oblivious to :core — no callback,
@@ -4564,7 +4566,10 @@ public final class DeepMap {
       composeForward,
       composeBackward,
       targetWriter,
-      sourceWriter
+      sourceWriter,
+      // A chain converts the arguments of a constructor in the order the class declares its
+      // properties, as its generated mapper does.
+      chain
     );
   }
 

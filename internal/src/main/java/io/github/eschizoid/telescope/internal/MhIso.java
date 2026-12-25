@@ -4,6 +4,7 @@ import io.github.eschizoid.telescope.internal.optics.Iso;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map;
@@ -282,15 +283,52 @@ public final class MhIso {
     final Beans.BeanWriter<?> targetWriter,
     final Beans.BeanWriter<?> sourceWriter
   ) {
+    return pair(
+      source,
+      target,
+      fwdSrcPos,
+      fwdIso,
+      bwdTgtPos,
+      bwdIso,
+      identity,
+      other,
+      composeForward,
+      composeBackward,
+      targetWriter,
+      sourceWriter,
+      false
+    );
+  }
+
+  /**
+   * As the overload above, the arguments of a record or a constructor built from {@code
+   * declaredOrder} converted in the order the class declares its properties, as a chain's generated
+   * mapper converts them, rather than last first, as {@code filterArguments} runs them.
+   */
+  public static <S, T> Iso<S, T> pair(
+    final Class<S> source,
+    final Class<T> target,
+    final int[] fwdSrcPos,
+    final Iso<Object, Object>[] fwdIso,
+    final int[] bwdTgtPos,
+    final Iso<Object, Object>[] bwdIso,
+    final Iso<Object, Object> identity,
+    final Iso<Object, Object> other,
+    final boolean composeForward,
+    final boolean composeBackward,
+    final Beans.BeanWriter<?> targetWriter,
+    final Beans.BeanWriter<?> sourceWriter,
+    final boolean declaredOrder
+  ) {
     // Erase both directions to (Object) -> Object so the Function SAM call site can invokeExact
     // them — the boundary casts (Object -> instance on entry, instance -> Object on exit) are cheap
     // reference casts; the primitive fields inside stay unboxed.
     final var erased = MethodType.methodType(Object.class, Object.class);
     final MethodHandle fwd = composeForward
-      ? compose(source, target, fwdSrcPos, fwdIso, ISO_TO, identity, targetWriter).asType(erased)
+      ? compose(source, target, fwdSrcPos, fwdIso, ISO_TO, identity, targetWriter, declaredOrder).asType(erased)
       : ISO_TO.bindTo(other).asType(erased);
     final MethodHandle bwd = composeBackward
-      ? compose(target, source, bwdTgtPos, bwdIso, ISO_FROM, identity, sourceWriter).asType(erased)
+      ? compose(target, source, bwdTgtPos, bwdIso, ISO_FROM, identity, sourceWriter, declaredOrder).asType(erased)
       : ISO_FROM.bindTo(other).asType(erased);
 
     final Function<S, T> forward = s -> {
@@ -373,7 +411,8 @@ public final class MhIso {
     final Iso<Object, Object>[] slotIso,
     final MethodHandle isoDir,
     final Iso<Object, Object> identity,
-    final Beans.BeanWriter<?> writer
+    final Beans.BeanWriter<?> writer,
+    final boolean declaredOrder
   ) {
     final MethodHandle[] srcAccessors = accessorHandlesFor(srcCls);
     if (tgtCls.isRecord()) {
@@ -388,7 +427,11 @@ public final class MhIso {
         isoDir,
         identity
       );
-      final MethodHandle filtered = MethodHandles.filterArguments(tgtCtor, 0, filters);
+      final int[] declared = new int[filters.length];
+      for (var j = 0; j < declared.length; j++) declared[j] = j;
+      final MethodHandle filtered = declaredOrder
+        ? inOrder(tgtCtor, filters, declared)
+        : MethodHandles.filterArguments(tgtCtor, 0, filters);
       final int[] toSingleInput = new int[slotTypes.length]; // all zeros: every filter reads slot 0
       return MethodHandles.permuteArguments(filtered, MethodType.methodType(tgtCls, srcCls), toSingleInput);
     }
@@ -401,7 +444,8 @@ public final class MhIso {
         slotIso,
         isoDir,
         identity,
-        constructor
+        constructor,
+        declaredOrder
       );
       case Beans.BuilderWriter<?> builder -> beanBuilderFold(
         srcCls,
@@ -426,6 +470,23 @@ public final class MhIso {
   }
 
   /**
+   * {@code target} with each argument {@code j} filtered by {@code filters[j]}, the filters run in
+   * the order of {@code declared[j]}, the place of the property each fills among those its class
+   * declares, whatever the order of the arguments: of two values to refuse, the one a reader meets
+   * first is refused, as the generated mapper refuses it. {@code filterArguments} runs the filter
+   * of the last argument first, so each is wrapped in turn from the last property declared to the
+   * first, which runs outermost. Built once, it costs nothing per call.
+   */
+  private static MethodHandle inOrder(final MethodHandle target, final MethodHandle[] filters, final int[] declared) {
+    final var order = new Integer[filters.length];
+    for (var j = 0; j < order.length; j++) order[j] = j;
+    Arrays.sort(order, (a, b) -> Integer.compare(declared[b], declared[a]));
+    var filtered = target;
+    for (final var j : order) if (filters[j] != null) filtered = MethodHandles.filterArguments(filtered, j, filters[j]);
+    return filtered;
+  }
+
+  /**
    * A bean built through its constructor, as {@code ConstructorWriter} builds it: one filter per
    * parameter, reading the property the writer reads that argument by, piped into the constructor
    * handle like a record's canonical constructor. A failure in the constructor is wrapped as the
@@ -439,15 +500,18 @@ public final class MhIso {
     final Iso<Object, Object>[] slotIso,
     final MethodHandle isoDir,
     final Iso<Object, Object> identity,
-    final Beans.ConstructorWriter<?> writer
+    final Beans.ConstructorWriter<?> writer,
+    final boolean declaredOrder
   ) {
     final String[] props = Beans.propertyNames(beanCls);
     final String[] keys = writer.argumentNames(props);
     final MethodHandle ctor = writer.composableConstructor();
     final Class<?>[] params = ctor.type().parameterArray();
     final MethodHandle[] filters = new MethodHandle[params.length];
+    final int[] declared = new int[params.length];
     for (var j = 0; j < params.length; j++) {
       final var slot = indexOf(props, keys[j]);
+      declared[j] = slot;
       filters[j] = argumentFromSource(
         srcCls,
         params[j],
@@ -459,7 +523,9 @@ public final class MhIso {
         writer.nullArgument(j)
       );
     }
-    final MethodHandle filtered = MethodHandles.filterArguments(ctor, 0, filters);
+    final MethodHandle filtered = declaredOrder
+      ? inOrder(ctor, filters, declared)
+      : MethodHandles.filterArguments(ctor, 0, filters);
     final MethodHandle single = MethodHandles.permuteArguments(
       filtered,
       MethodType.methodType(filtered.type().returnType(), srcCls),

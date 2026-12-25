@@ -609,6 +609,29 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0]);
   }
 
+  /**
+   * {@code rows}, each filling the property of {@code filled} at its place, in the order the target
+   * declares those properties. The properties of one name are converted first and the words after
+   * them, so where a value holds two things to refuse, the first refused is the first in that
+   * order, which the generated mapper follows too.
+   */
+  private List<MapStep> inDeclaredOrder(final List<MapStep> rows, final List<String> filled) {
+    final var declared = new ArrayList<String>();
+    for (final var property : PROPS.properties(target)) declared.add(property.name());
+    final var order = new ArrayList<Integer>(rows.size());
+    for (var i = 0; i < rows.size(); i++) order.add(i);
+    order.sort((a, b) -> Integer.compare(rank(declared, filled.get(a)), rank(declared, filled.get(b))));
+    final var sorted = new ArrayList<MapStep>(rows.size());
+    for (final var i : order) sorted.add(rows.get(i));
+    return sorted;
+  }
+
+  /** Where {@code property} stands among {@code declared}, or after them all. */
+  private static int rank(final List<String> declared, final String property) {
+    final var at = declared.indexOf(property);
+    return at < 0 ? Integer.MAX_VALUE : at;
+  }
+
   /** What the generated provider of a chain records for {@code word}. */
   private static String kind(final ChainWord word) {
     return switch (word) {
@@ -804,7 +827,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     try {
       final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
-      final var all = new ArrayList<MapStep>(rows);
+      final var all = inDeclaredOrder(rows, filled);
       for (final var pair : checked.casePairs())
         all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
       return DeepMap.resolveChainMapper(source, target, all.toArray(MapStep[]::new), node, name);
