@@ -369,14 +369,14 @@ class ApplyProblemsTest {
       """
       8 values were refused: address.floor, note, lines[1].id, lines[3].id, lines[0].qty, pets[rex].legs, \
       pets[tom].legs, quantity | field null
-      address.floor = null was sent, and replace needs a value here (Address.floor is an int); nothing was written
+      address.floor = a value is needed here (Address.floor is an int); nothing was written
       note = not a note
       lines[1].id = Order.lines holds no Line of this id; nothing was written
       lines[3].id = this id is sent for an element before it; nothing was written
-      lines[0].qty = null was sent, and replace needs a value here (Line.qty is an int); nothing was written
-      pets[rex].legs = null was sent, and replace needs a value here (Pet.legs is an int); nothing was written
-      pets[tom].legs = null was sent, and replace needs a value here (Pet.legs is an int); nothing was written
-      quantity = null was sent, and replace needs a value here (Order.quantity is an int); nothing was written
+      lines[0].qty = a value is needed here (Line.qty is an int); nothing was written
+      pets[rex].legs = a value is needed here (Pet.legs is an int); nothing was written
+      pets[tom].legs = a value is needed here (Pet.legs is an int); nothing was written
+      quantity = a value is needed here (Order.quantity is an int); nothing was written
       asked 1, unchanged true""",
       run("many")
     );
@@ -387,9 +387,9 @@ class ApplyProblemsTest {
   void single() {
     assertEquals(
       """
-      quantity: null was sent, and replace needs a value here (Order.quantity is an int); nothing was written \
+      quantity: a value is needed here (Order.quantity is an int); nothing was written \
       | field quantity
-      quantity = null was sent, and replace needs a value here (Order.quantity is an int); nothing was written
+      quantity = a value is needed here (Order.quantity is an int); nothing was written
       asked 1, unchanged true""",
       run("single")
     );
@@ -414,7 +414,7 @@ class ApplyProblemsTest {
       """
       2 values were refused: note, quantity | field null
       note = not a note
-      quantity = null was sent, and replace needs a value here (Order.quantity is an int); nothing was written
+      quantity = a value is needed here (Order.quantity is an int); nothing was written
       asked 1, unchanged true""",
       run("twiceThenAnother")
     );
