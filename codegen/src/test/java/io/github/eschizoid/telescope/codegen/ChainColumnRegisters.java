@@ -424,6 +424,102 @@ final class ChainColumnRegisters {
   /** Cells a chain answers otherwise than the older form owes. */
   static final Map<String, Difference> DIFFERENCES = Map.ofEntries(
     Map.entry(
+      "NESTED_SOURCE_PATHS: a record path of three steps, null at its first object",
+      new Difference(
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "NESTED_SOURCE_PATHS: a record path of three steps, null at its second object",
+      new Difference(
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "NESTED_SOURCE_PATHS: a wrapper leaf into a primitive target and a primitive leaf into a wrapper target",
+      new Difference(
+        "refused: ValueRefused: m: a value is needed here ($Tgt.a is an int)",
+        "refused: ValueRefused: m: a value is needed here ($Tgt.a is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "NESTED_SOURCE_PATHS: a forward-only record path of three steps, null at its first object",
+      new Difference(
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "NESTED_SOURCE_PATHS: a bean path of two steps through setters, a null object leaving a primitive setter unwritten",
+      new Difference(
+        "refused: ValueRefused: line: a value is needed here ($Tgt.count is an int)",
+        "refused: ValueRefused: line: a value is needed here ($Tgt.count is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "NESTED_TARGET_PATHS: a wrapper source into a primitive leaf and a primitive source into a wrapper leaf",
+      new Difference(
+        "refused: ValueRefused: a: a value is needed here ($Mid.a is an int)",
+        "refused: ValueRefused: a: a value is needed here ($Mid.a is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "SHORTHAND_PATHS: a source path(...) of three steps, null at its second object",
+      new Difference(
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "refused: ValueRefused: customer: a value is needed here ($Tgt.zip is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "SHORTHAND_PATHS: a source path(...) of two steps through beans, a null object leaving a primitive setter unwritten",
+      new Difference(
+        "refused: ValueRefused: line: a value is needed here ($Tgt.count is an int)",
+        "refused: ValueRefused: line: a value is needed here ($Tgt.count is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "RENAMED_CONVERSIONS: a fan-out through a transform giving null, into primitive targets",
+      new Difference(
+        "refused: ValueRefused: n: a value is needed here ($Tgt.x is an int)",
+        "refused: ValueRefused: n: a value is needed here ($Tgt.x is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "RENAMED_CONVERSIONS: a fan-out of a null through a via row returning a primitive, into a bean's primitive properties",
+      new Difference(
+        "refused: ValueRefused: a: a value is needed here ($Tgt.x is an int)",
+        "refused: ValueRefused: a: a value is needed here ($Tgt.x is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "COMPUTED_FROM_SOURCE: a null wrapper result into a primitive property",
+      new Difference(
+        "refused: ValueRefused: c: a value is needed here ($Tgt.c is an int)",
+        "refused: ValueRefused: c: a value is needed here ($Tgt.c is an int)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
+      "BUILT_IN_CELLS: a null wrapper widens to a primitive's default, and a String converts both ways on a forward-only mapper",
+      new Difference(
+        "refused: ValueRefused: n: a value is needed here ($Tgt.n is a long)",
+        "refused: ValueRefused: n: a value is needed here ($Tgt.n is a long)",
+        "RIGHT: a chain refuses a null a primitive would have to take, by design, where the older form writes the primitive's default or leaves the property as the class holds it"
+      )
+    ),
+    Map.entry(
       "AUTO_DROPS: an unhinted source of a two-way mapper with no setter for a property backward writes",
       new Difference(
         "#0(id=\"x\", value=\"v\")",
@@ -816,14 +912,6 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "NESTED_SOURCE_PATHS: a bean path of two steps through setters, a null object leaving a primitive setter unwritten",
-      new Difference(
-        "#0(count=99, sku=null, total=2)",
-        "#0(count=0, sku=null, total=2)",
-        "DEFECT: on the runtime path a chain reading through a null object writes the primitive default through the setter, where its generated mapper and the older form leave the property unwritten"
-      )
-    ),
-    Map.entry(
       "RENAMED_CONVERSIONS: a fan-out through a transform giving a wider type, into a record",
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::x).from($Src::n, $Fn::forward) gives an Object, which the x property, a String, takes by no conversion a property of its name would",
@@ -1109,14 +1197,6 @@ final class ChainColumnRegisters {
         "refused: $SrcChain.CHAIN: Deep map: component 'v' is handed across unchanged from a side that holds it as io.github.eschizoid.telescope.codegen.$Box<? extends java.lang.Number> to a side that holds it as T, whose class fixes the type arguments the value must fit. Nothing shows the value handed across to have arguments of those classes, and a value's type arguments, a container's elements included, are not checked as it is written, so the pair is refused. A value that is not copied across, a copied container's elements included, is held by both sides, so its arguments have to be the receiving side's own or contained by a wildcard there.",
         "v=$Box[items=[1]], the input's own",
         "DEFECT: the processor refuses the chain for a value handed back from the target to the source, a direction a chain does not convert, where the runtime path converts it forward as the older lenient form does"
-      )
-    ),
-    Map.entry(
-      "SHORTHAND_PATHS: a source path(...) of two steps through beans, a null object leaving a primitive setter unwritten",
-      new Difference(
-        "#0(count=99, sku=null, total=2)",
-        "#0(count=0, sku=null, total=2)",
-        "DEFECT: on the runtime path a chain reading through a null object writes the primitive default through the setter, where its generated mapper and the older form leave the property unwritten"
       )
     ),
     Map.entry(
