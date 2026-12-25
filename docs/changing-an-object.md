@@ -117,8 +117,8 @@ place.
 | Word                            | `update` writes the property                                              | `replace`                                              |
 | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
 | (none)                          | where the sent property of its name is not null                           | always; a null writes null                             |
-| `set(H::x).from(S::y)`          | as a property `x` sent by name: an object, a collection or a map too      | as a property `x` sent by name                         |
-| `set(H::x).from(S::y, ...)`     | where `S::y` gives a value; the later steps and `orElse` run then         | always                                                 |
+| `set(H::x).from(S::y)`          | as a property `x` sent by name, merging; `orElse` only where nothing is   | as a property `x` sent by name                         |
+| `set(H::x).from(S::y, ...)`     | a value, replacing whole, where `S::y` gives one                          | always                                                 |
 | `set(H::x).using(Bean::method)` | of a new element only                                                     | always                                                 |
 | `set(H::x).to(value)`           | of a new element only                                                     | always                                                 |
 | `protect(H::x, ...)`            | never                                                                     | never                                                  |
@@ -126,6 +126,10 @@ place.
 | `each(H::xs, UPDATER)`          | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
 | a map                           | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
 | a list or set of values         | its contents replaced where the one sent holds something                  | the list sent is the list                              |
+
+One property read alone is a rename and merges, refused where the same property sent by name would be; a further step,
+or a method that is no property, gives a value and replaces whole. A getter that makes a new object counts as a property
+and merges.
 
 The class a change sends holds no primitive, as an `int` would send 0 when left out; a `matching` key may be one, but 0
 then reads as no key, so an element of nulls only with a key of 0 is new: give the key an `Integer` or `Long`.

@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import javax.tools.JavaFileObject;
 
@@ -147,7 +148,9 @@ final class LawsModel {
     List<String> protect,
     Map<String, String> renames,
     String lines,
-    boolean linesView
+    boolean linesView,
+    Set<String> defaulted,
+    boolean refusedTwin
   ) {
     Cls cls(final String name) {
       return classes.get(name);
@@ -423,6 +426,8 @@ final class LawsModel {
         .append(").from(")
         .append(ref(x, rename.getValue()))
         .append(")");
+      // A renamed object given a default: a new one, built where nothing is sent.
+      if (m.defaulted().contains(rename.getKey())) body.append(".orElse(NB::new)");
     }
     if (m.lines() != null) body.append("\n    .each(").append(ref(h, m.lines())).append(", LINE)");
     if (!m.protect().isEmpty()) {

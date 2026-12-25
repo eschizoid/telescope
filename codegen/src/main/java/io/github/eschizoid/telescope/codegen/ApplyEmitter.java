@@ -260,7 +260,8 @@ final class ApplyEmitter {
               ? word.service().getSimpleName() + "::" + word.serviceMethod()
               : null,
           word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent()),
-          word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() == null
+          word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() == null,
+          word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() != null
         )
       );
     }
@@ -347,7 +348,8 @@ final class ApplyEmitter {
     final List<Service> services,
     final List<Need> needs
   ) {
-    for (final var step : plan.steps()) {
+    for (final var each : plan.steps()) {
+      final var step = each instanceof ApplyRules.Defaulted<TypeMirror> defaulted ? defaulted.step() : each;
       if (!(step instanceof ApplyRules.Refer<TypeMirror> refer)) continue;
       final var owner = asElement(plan.held());
       final var reference = links().reference(owner, refer.property());
@@ -732,7 +734,8 @@ final class ApplyEmitter {
     private void nothingMethod(final Source out) {
       final var nested = new HashMap<String, String>();
       for (final var step : plan.steps()) {
-        if (step instanceof ApplyRules.Nested<TypeMirror> n) nested.put(n.sent(), nestedSuffix(n));
+        final var seen = step instanceof ApplyRules.Defaulted<TypeMirror> defaulted ? defaulted.step() : step;
+        if (seen instanceof ApplyRules.Nested<TypeMirror> n) nested.put(n.sent(), nestedSuffix(n));
       }
       out.line("  /** Whether {@code sent} sends nothing, at every depth. */");
       out.line(
@@ -860,6 +863,13 @@ final class ApplyEmitter {
           out.line("    " + write + "(" + referred(refer, value) + ");");
         }
         case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, null);
+        case ApplyRules.Defaulted<TypeMirror> defaulted -> {
+          out.line("    if (" + sentRead(defaulted.sent()) + " == null) {");
+          build(out, defaulted.otherwise());
+          out.line("    } else {");
+          build(out, defaulted.step());
+          out.line("    }");
+        }
         case ApplyRules.Each<TypeMirror> each -> {
           final var element = element(each);
           final var made = fresh();
@@ -1162,6 +1172,13 @@ final class ApplyEmitter {
           if (update) out.line("    }");
         }
         case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, update);
+        case ApplyRules.Defaulted<TypeMirror> defaulted -> {
+          out.line("    if (" + sentRead(defaulted.sent()) + " == null) {");
+          prepare(out, defaulted.otherwise(), update);
+          out.line("    } else {");
+          prepare(out, defaulted.step(), update);
+          out.line("    }");
+        }
         case ApplyRules.Each<TypeMirror> each -> {
           final var element = element(each);
           final var verb = update ? "Update" : "Replace";

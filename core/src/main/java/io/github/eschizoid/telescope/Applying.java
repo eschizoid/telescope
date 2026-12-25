@@ -221,7 +221,8 @@ final class Applying implements ApplyCode<Object, Object> {
                 false,
                 null,
                 Set.of(),
-                from.steps().size() == 1 && from.orElse() == null
+                from.steps().size() == 1 && from.orElse() == null,
+                from.steps().size() == 1 && from.orElse() != null
               )
             );
             case ChainWord.Through through -> {
@@ -274,7 +275,8 @@ final class Applying implements ApplyCode<Object, Object> {
 
   /** Adds the need of each reference {@code plan} makes, at every depth, to {@code needs}. */
   private static void references(final ApplyRules.Plan<Type> plan, final List<ServiceNeeds.Need> needs) {
-    for (final var step : plan.steps()) {
+    for (final var each : plan.steps()) {
+      final var step = each instanceof ApplyRules.Defaulted<Type> defaulted ? defaulted.step() : each;
       if (!(step instanceof ApplyRules.Refer<Type> refer)) continue;
       final var owner = (Class<?>) PROPS.erasure(plan.held());
       final var reference = ContainerCopy.reference(owner, refer.property());
@@ -588,59 +590,12 @@ final class Applying implements ApplyCode<Object, Object> {
       final var nestedBySent = new HashMap<String, Node>();
       for (final var step : rules.steps()) {
         final var path = heldPath + "." + step.property();
-        if (step instanceof ApplyRules.Nested<Type> nested) nestedBySent.put(
+        final var seen = step instanceof ApplyRules.Defaulted<Type> defaulted ? defaulted.step() : step;
+        if (seen instanceof ApplyRules.Nested<Type> nested) nestedBySent.put(
           nested.sent(),
           pairNode(nested.pair(), rules, path, sentPath + "." + nested.sent())
         );
-        ops.add(
-          switch (step) {
-            case ApplyRules.Copy<Type> copy -> copy(sent, held, copy, path, sentPath + "." + copy.sent());
-            case ApplyRules.Nested<Type> nested -> nested(
-              sent,
-              held,
-              nested,
-              pairNode(nested.pair(), rules, path, sentPath + "." + nested.sent()),
-              sentPath + "." + nested.sent()
-            );
-            case ApplyRules.Values<Type> values -> values(
-              plan.name(),
-              sent,
-              held,
-              values,
-              path,
-              sentPath + "." + values.sent()
-            );
-            case ApplyRules.Entries<Type> entries -> entries(
-              plan.name(),
-              sent,
-              held,
-              entries,
-              pairNode(entries.pair(), rules, path, sentPath + "." + entries.sent()),
-              path,
-              sentPath + "." + entries.sent()
-            );
-            case ApplyRules.Refer<Type> refer -> refer(sent, held, refer, services, sentPath + "." + refer.sent());
-            case ApplyRules.Worded<Type> worded -> worded(
-              plan.name(),
-              sent,
-              held,
-              worded,
-              plan.words().get(worded.word()),
-              services,
-              path
-            );
-            case ApplyRules.Each<Type> each -> each(
-              plan.name(),
-              sent,
-              held,
-              each,
-              (ChainWord.EachEdit) plan.words().get(each.word()),
-              path,
-              sentPath + "." + each.sent(),
-              services
-            );
-          }
-        );
+        ops.add(op(step, rules, sent, held, path, sentPath));
       }
       node.ops = List.copyOf(ops);
       final var reads = new ArrayList<Function<Object, Object>>();
@@ -652,6 +607,70 @@ final class Applying implements ApplyCode<Object, Object> {
       node.sentReads = List.copyOf(reads);
       node.sentNodes = Collections.unmodifiableList(nodes);
       return node;
+    }
+
+    /** The write of {@code step}, of held property {@code path} of {@code rules}' pair. */
+    private Op op(
+      final ApplyRules.Step<Type> step,
+      final ApplyRules.Plan<Type> rules,
+      final Class<?> sent,
+      final Class<?> held,
+      final String path,
+      final String sentPath
+    ) {
+      return switch (step) {
+        case ApplyRules.Copy<Type> copy -> copy(sent, held, copy, path, sentPath + "." + copy.sent());
+        case ApplyRules.Nested<Type> nested -> nested(
+          sent,
+          held,
+          nested,
+          pairNode(nested.pair(), rules, path, sentPath + "." + nested.sent()),
+          sentPath + "." + nested.sent()
+        );
+        case ApplyRules.Values<Type> values -> values(
+          plan.name(),
+          sent,
+          held,
+          values,
+          path,
+          sentPath + "." + values.sent()
+        );
+        case ApplyRules.Entries<Type> entries -> entries(
+          plan.name(),
+          sent,
+          held,
+          entries,
+          pairNode(entries.pair(), rules, path, sentPath + "." + entries.sent()),
+          path,
+          sentPath + "." + entries.sent()
+        );
+        case ApplyRules.Refer<Type> refer -> refer(sent, held, refer, services, sentPath + "." + refer.sent());
+        case ApplyRules.Worded<Type> worded -> worded(
+          plan.name(),
+          sent,
+          held,
+          worded,
+          plan.words().get(worded.word()),
+          services,
+          path
+        );
+        case ApplyRules.Defaulted<Type> defaulted -> defaulted(
+          sent,
+          defaulted,
+          op(defaulted.step(), rules, sent, held, path, sentPath),
+          op(defaulted.otherwise(), rules, sent, held, path, sentPath)
+        );
+        case ApplyRules.Each<Type> each -> each(
+          plan.name(),
+          sent,
+          held,
+          each,
+          (ChainWord.EachEdit) plan.words().get(each.word()),
+          path,
+          sentPath + "." + each.sent(),
+          services
+        );
+      };
     }
 
     /** The node of {@code pair}, made now where no node of it is made or being made. */
@@ -926,6 +945,30 @@ final class Applying implements ApplyCode<Object, Object> {
             field(sentPath)
           )
         );
+      }
+    };
+  }
+
+  /**
+   * The write of a renamed property with an {@code orElse}: {@code changed} where the sent property
+   * gives a value, {@code otherwise}, the word giving the default, where it gives none.
+   */
+  private static Op defaulted(
+    final Class<?> sent,
+    final ApplyRules.Defaulted<Type> defaulted,
+    final Op changed,
+    final Op otherwise
+  ) {
+    final var read = reader(sent, defaulted.sent());
+    return new Op() {
+      @Override
+      public void prepare(final Object held, final Object sentValue, final boolean update, final Writes writes) {
+        (read.apply(sentValue) == null ? otherwise : changed).prepare(held, sentValue, update, writes);
+      }
+
+      @Override
+      public void build(final Object made, final Object sentValue, final Writes writes) {
+        (read.apply(sentValue) == null ? otherwise : changed).build(made, sentValue, writes);
       }
     };
   }

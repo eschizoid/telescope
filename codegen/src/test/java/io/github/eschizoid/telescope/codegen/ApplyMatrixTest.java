@@ -678,6 +678,10 @@ class ApplyMatrixTest {
     // name; where it sends the value a change by name sends, the answer is the answer by name, and
     // elsewhere what the rules of values give for the value the word sends, held null, full and
     // fixed, on update and then on replace.
+    // With an orElse, what is sent merges as without it; the default counts where nothing is.
+    if (column.equals("orElse") && (row.kind() == Kind.VALUES || row.kind() == Kind.MATCHED) && sending) {
+      return expected(row, "from", update, holding, true);
+    }
     if (column.equals("from") && (row.kind() == Kind.VALUES || row.kind() == Kind.MATCHED)) {
       if (row.sentWord().equals(row.sentByName())) return expected(row, "byName", update, holding, sending);
       if (!sending) return ok(update ? held : row.cleared().get(at));
