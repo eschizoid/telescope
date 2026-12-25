@@ -43,12 +43,15 @@ import javax.tools.Diagnostic;
  * ApplyRules}, as the runtime path checks it, and refused at compile time in the same words.
  *
  * <p>A chain over classes Lombok fills in waits for the final round, as do the chains naming it in
- * an {@code each}; every other chain is written in the round it is found.
+ * an {@code each}. A chain the processor's {@link Readiness} holds back, as one reaching a class
+ * whose supertype a later round writes, waits for the round it names, or is never written; every
+ * other chain is written in the round it is found.
  */
 final class ApplyEmitter {
 
   private final ProcessingEnvironment env;
   private final Predicate<TypeElement> lombok;
+  private final Readiness readiness;
   private final Set<String> providers;
   // By the field's key, as key(...) writes it: javac enters every class again each round, so an
   // element read in one round is not the element of the same field in the next.
@@ -79,17 +82,20 @@ final class ApplyEmitter {
 
   /**
    * @param lombok whether a class carries an annotation Lombok fills it in for
+   * @param readiness whether a field's chain is read in a round, by the classes it reaches
    * @param providers where the qualified names of the providers written are added, for the
    *     processor's {@code ServiceLoader} registration
    */
   ApplyEmitter(
     final ProcessingEnvironment env,
     final Predicate<TypeElement> lombok,
+    final Readiness readiness,
     final Set<String> providers,
     final Recorder recorder
   ) {
     this.env = env;
     this.lombok = lombok;
+    this.readiness = readiness;
     this.providers = providers;
     this.recorder = recorder;
   }
@@ -105,6 +111,15 @@ final class ApplyEmitter {
   }
 
   private final Recorder recorder;
+
+  /**
+   * Whether the chain of a field is read in a round, the final one where {@code last}, by what the
+   * classes it reaches let the processor read; refusing one never read is its own.
+   */
+  @FunctionalInterface
+  interface Readiness {
+    FieldRows.Ready of(VariableElement field, boolean last);
+  }
 
   /** Takes {@code field}, initialised by an {@code apply} chain, to be written once it is ready. */
   void collect(final Trees trees, final VariableElement field) {
@@ -151,8 +166,8 @@ final class ApplyEmitter {
   }
 
   /**
-   * Writes every chain taken that is ready: in the final round all of them, before it those over no
-   * class Lombok fills in, nor naming a chain that waits.
+   * Writes every chain taken that is ready: in the final round all of them the processor reads,
+   * before it those it reads now over no class Lombok fills in, nor naming a chain that waits.
    */
   private void analyseReady(final boolean last) {
     final var words = new ApplyWords(env, trees);
@@ -163,6 +178,17 @@ final class ApplyEmitter {
       else current.add(field);
     }
     final var waiting = new HashSet<String>();
+    for (final var field : List.copyOf(current)) {
+      switch (readiness.of(field, last)) {
+        case LATER -> waiting.add(keyOf(field));
+        case NEVER -> {
+          pending.remove(keyOf(field));
+          current.remove(field);
+        }
+        case NOW -> {
+        }
+      }
+    }
     if (!last) {
       for (final var field : current) if (lombokReached(words, field)) waiting.add(keyOf(field));
       var grew = true;
