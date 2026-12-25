@@ -25,6 +25,7 @@ import io.github.eschizoid.telescope.jpa.fixtures.apply.SpareChanges;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Stock;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Store;
 import jakarta.persistence.EntityManager;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.hibernate.Hibernate;
@@ -227,6 +228,85 @@ class ApplyReferencesTest {
         List.of(first),
         stock.asked,
         path.getKey() + ": the first item asked once, the second refused first"
+      );
+    }
+  }
+
+  /** The statements an update adding one new item for each of {@code products} prepares. */
+  private static long statementsAdding(final Updater<BasketLines, Basket> updater, final long... products) {
+    final long basket = store.inSession(session -> {
+      final var made = new Basket();
+      session.persist(made);
+      return made.getId();
+    });
+    final var stock = new Stock();
+    stock.left.set(products.length);
+    return store.inSession(session -> {
+      final var held = session.find(Basket.class, basket);
+      held.getItems().size();
+      final var lines = new ArrayList<ItemLine>();
+      for (final var product : products) lines.add(new ItemLine(null, product, 1));
+      store.statistics().clear();
+      updater.with(session, stock).update(held, new BasketLines(lines));
+      return store.statistics().getQueryExecutionCount();
+    });
+  }
+
+  @Test
+  @DisplayName("three new items naming three products check them in the one query one new item costs")
+  void referencesAreCheckedTogether() {
+    for (final var path : Map.of("generated", ReferenceMappers.BASKET, "runtime", Runtime.BASKET).entrySet()) {
+      final var products = store.seedProducts(3);
+      assertEquals(
+        statementsAdding(path.getValue(), products[1]),
+        statementsAdding(path.getValue(), products[1], products[2], products[3]),
+        path.getKey() + ": one query for the products of a change, whatever their number"
+      );
+    }
+  }
+
+  /**
+   * The queries an update moving each held item of a basket, one for each of {@code from}, to the
+   * product of {@code to} at its place prepares, none of those products loaded.
+   */
+  private static long queriesMoving(final Updater<BasketLines, Basket> updater, final long[] from, final long[] to) {
+    final long[] items = new long[from.length];
+    final long basket = store.inSession(session -> {
+      final var made = new Basket();
+      for (final var product : from) {
+        final var item = new BasketItem();
+        item.setQuantity(1);
+        item.setProduct(session.getReference(Product.class, product));
+        item.setBasket(made);
+        made.getItems().add(item);
+      }
+      session.persist(made);
+      session.flush();
+      for (var i = 0; i < items.length; i++) items[i] = made.getItems().get(i).getId();
+      return made.getId();
+    });
+    final var stock = new Stock();
+    stock.left.set(from.length);
+    return store.inSession(session -> {
+      final var held = session.find(Basket.class, basket);
+      held.getItems().size();
+      final var lines = new ArrayList<ItemLine>();
+      for (var i = 0; i < items.length; i++) lines.add(new ItemLine(items[i], to[i], 2));
+      store.statistics().clear();
+      updater.with(session, stock).update(held, new BasketLines(lines));
+      return store.statistics().getQueryExecutionCount();
+    });
+  }
+
+  @Test
+  @DisplayName("three held items moved to three products check them in the one query one held item costs")
+  void heldReferencesAreCheckedTogether() {
+    for (final var path : Map.of("generated", ReferenceMappers.BASKET, "runtime", Runtime.BASKET).entrySet()) {
+      final var p = store.seedProducts(8);
+      assertEquals(
+        queriesMoving(path.getValue(), new long[] { p[1] }, new long[] { p[2] }),
+        queriesMoving(path.getValue(), new long[] { p[3], p[4], p[5] }, new long[] { p[6], p[7], p[8] }),
+        path.getKey() + ": one query for the products of a change, whatever their number"
       );
     }
   }
