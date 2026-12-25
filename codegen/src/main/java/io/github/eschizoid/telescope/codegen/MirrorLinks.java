@@ -176,9 +176,10 @@ final class MirrorLinks {
         filled,
         ownerFills
       );
+      // A declaration names a back-reference only where telescope-jpa answers it, as at run time.
       final var unset = CollectionLinks.backReferenceUnset(
         decided,
-        mappedBy,
+        elements.getTypeElement(JPA_POLICY) == null ? null : mappedBy,
         converted,
         filled,
         ownerFills,
