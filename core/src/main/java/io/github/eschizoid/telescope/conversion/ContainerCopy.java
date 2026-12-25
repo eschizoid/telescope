@@ -324,6 +324,19 @@ public final class ContainerCopy {
     }
 
     /**
+     * Whether the persistence mapping stores the order of list {@code property} of {@code owner},
+     * as an {@code @OrderColumn} does, so a change putting it in another order changes the owner as
+     * adding or removing a member does. The standard answer is no.
+     *
+     * @param owner the class holding the list
+     * @param property the list's property
+     * @return whether its order is stored
+     */
+    default boolean orderStored(final Class<?> owner, final String property) {
+      return false;
+    }
+
+    /**
      * Whether list {@code property} of {@code owner} can be put in another order where it is, place
      * by place, as a {@code replace} puts a list in the order sent. A persistence module answers no
      * for a list its provider cannot reorder that way, which then keeps the order it has. The
@@ -1044,6 +1057,14 @@ public final class ContainerCopy {
   public static Object referenceTo(final Object resolver, final Class<?> entity, final Object identifier) {
     if (identifier == null) return null;
     return POLICY.resolve(Objects.requireNonNull(resolver, "resolver"), entity, identifier);
+  }
+
+  /**
+   * Whether the persistence mapping stores the order of list {@code property} of {@code owner}, as
+   * the container policy answers.
+   */
+  static boolean orderStored(final Object owner, final String property) {
+    return POLICY.orderStored(Beans.persistentClassOf(owner), property);
   }
 
   /**

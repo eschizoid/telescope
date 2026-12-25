@@ -16,6 +16,10 @@ import io.github.eschizoid.telescope.jpa.fixtures.apply.Order;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderChanges;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderLine;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderMappers;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Peg;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.PegEdit;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Rack;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.RackChanges;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Store;
 import java.util.List;
 import java.util.Map;
@@ -48,6 +52,10 @@ class ApplyOwnerVersionTest {
       .protect(Order::getNumber);
 
     static final Updater<HoopEdit, Hoop> HOOP = apply(HoopEdit.class).to(Hoop.class).matching(Hoop::getId);
+
+    static final Updater<PegEdit, Peg> PEG = apply(PegEdit.class).to(Peg.class).matching(Peg::getId);
+
+    static final Updater<RackChanges, Rack> RACK = apply(RackChanges.class).to(Rack.class).each(Rack::getPegs, PEG);
 
     static final Updater<DrumChanges, Drum> DRUM = apply(DrumChanges.class).to(Drum.class).each(Drum::getHoops, HOOP);
   }
@@ -133,6 +141,38 @@ class ApplyOwnerVersionTest {
       );
       final long version = store.inSession(session -> session.find(Drum.class, id).getVersion());
       assertEquals(2L, version, path.getKey() + ": one increment for each change");
+    }
+  }
+
+  @Test
+  @DisplayName("a replace that only reorders pegs whose order an @OrderColumn stores moves the rack's version")
+  void aStoredOrderChangedMovesTheVersion() {
+    for (final var path : Map.of("generated", DrumMappers.RACK, "runtime", Runtime.RACK).entrySet()) {
+      final long[] ids = store.inSession(session -> {
+        final var rack = new Rack();
+        for (final var label : List.of("a", "b")) {
+          final var peg = new Peg();
+          peg.setLabel(label);
+          peg.setRack(rack);
+          rack.getPegs().add(peg);
+        }
+        session.persist(rack);
+        session.flush();
+        return new long[] { rack.getId(), rack.getPegs().get(0).getId(), rack.getPegs().get(1).getId() };
+      });
+      store.inSession(session ->
+        path
+          .getValue()
+          .replace(
+            session.find(Rack.class, ids[0]),
+            new RackChanges(List.of(new PegEdit(ids[2], "b"), new PegEdit(ids[1], "a")))
+          )
+      );
+      final var stored = store.inSession(session -> {
+        final var rack = session.find(Rack.class, ids[0]);
+        return rack.getVersion() + " " + rack.getPegs().stream().map(Peg::getLabel).toList();
+      });
+      assertEquals("1 [b, a]", stored, path.getKey());
     }
   }
 

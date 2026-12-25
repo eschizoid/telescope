@@ -571,12 +571,14 @@ public final class Matching<H, S> {
   /**
    * Tells the container policy what writing these elements into collection {@code property} of
    * {@code owner}, which holds {@code collection}, did, once they are written: members added or
-   * removed, and the held elements written into, so a persistence module can increment the owner's
-   * version.
+   * removed, or put in another order the persistence mapping stores, and the held elements written
+   * into, so a persistence module can increment the owner's version.
    */
-  public void changed(final Object owner, final String property, final Object collection) {
+  public void changed(final Object owner, final String property, final Object collection, final boolean reordered) {
     final var inPlace = new ArrayList<Object>(matched.size());
     for (final var pair : matched) inPlace.add(pair.held());
-    ContainerCopy.changed(owner, property, collection, !added.isEmpty() || !removed.isEmpty(), inPlace);
+    final var members =
+      !added.isEmpty() || !removed.isEmpty() || (reordered && ContainerCopy.orderStored(owner, property));
+    ContainerCopy.changed(owner, property, collection, members, inPlace);
   }
 }

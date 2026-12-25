@@ -52,6 +52,8 @@ public final class Store implements AutoCloseable {
         .addAnnotatedClass(DeliveryItem.class)
         .addAnnotatedClass(Drum.class)
         .addAnnotatedClass(Hoop.class)
+        .addAnnotatedClass(Rack.class)
+        .addAnnotatedClass(Peg.class)
         .addAnnotatedClass(Depot.class)
         .addAnnotatedClass(Bin.class)
         .buildMetadata()
