@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.internal;
 
 import io.github.eschizoid.telescope.internal.optics.Iso;
 import io.github.eschizoid.telescope.internal.pairing.SetterFit;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -181,6 +182,9 @@ public final class MhIso {
   private static final MethodHandle ISO_FROM;
   // (Object) -> boolean  ==  value != null. Guards a primitive bean setter against a null value.
   private static final MethodHandle NON_NULL;
+  // (Object, String, String, String) -> Object : the value, or a chain's refusal of a null a
+  // primitive would have to take.
+  private static final MethodHandle NEEDED;
   // Combinator primitives for the container-element loops (liftCollection / liftMap), all erased to
   // Object receivers so the loop bodies read/write through the raw element handle with no box.
   private static final MethodHandle ITERABLE_ITERATOR; // (Object) -> Iterator      Iterable.iterator
@@ -238,6 +242,11 @@ public final class MhIso {
         MhIso.class,
         "throwConversion",
         MethodType.methodType(Object.class, Throwable.class, Class.class, Class.class)
+      );
+      NEEDED = lk.findStatic(
+        MhIso.class,
+        "needed",
+        MethodType.methodType(Object.class, Object.class, String.class, String.class, String.class)
       );
       THROW_RELOCATED = lk.findStatic(
         MhIso.class,
@@ -358,15 +367,53 @@ public final class MhIso {
     final Beans.BeanWriter<?> sourceWriter,
     final boolean declaredOrder
   ) {
+    return pair(
+      source,
+      target,
+      fwdSrcPos,
+      fwdIso,
+      bwdTgtPos,
+      bwdIso,
+      identity,
+      other,
+      composeForward,
+      composeBackward,
+      targetWriter,
+      sourceWriter,
+      declaredOrder,
+      null
+    );
+  }
+
+  /**
+   * As the overload above, each forward slot {@code needed} names refusing a null its primitive
+   * parameter, setter or builder member would have to take, where it would take the default.
+   */
+  public static <S, T> Iso<S, T> pair(
+    final Class<S> source,
+    final Class<T> target,
+    final int[] fwdSrcPos,
+    final Iso<Object, Object>[] fwdIso,
+    final int[] bwdTgtPos,
+    final Iso<Object, Object>[] bwdIso,
+    final Iso<Object, Object> identity,
+    final Iso<Object, Object> other,
+    final boolean composeForward,
+    final boolean composeBackward,
+    final Beans.BeanWriter<?> targetWriter,
+    final Beans.BeanWriter<?> sourceWriter,
+    final boolean declaredOrder,
+    final Needed[] needed
+  ) {
     // Erase both directions to (Object) -> Object so the Function SAM call site can invokeExact
     // them — the boundary casts (Object -> instance on entry, instance -> Object on exit) are cheap
     // reference casts; the primitive fields inside stay unboxed.
     final var erased = MethodType.methodType(Object.class, Object.class);
     final MethodHandle fwd = composeForward
-      ? compose(source, target, fwdSrcPos, fwdIso, ISO_TO, identity, targetWriter, declaredOrder).asType(erased)
+      ? compose(source, target, fwdSrcPos, fwdIso, ISO_TO, identity, targetWriter, declaredOrder, needed).asType(erased)
       : ISO_TO.bindTo(other).asType(erased);
     final MethodHandle bwd = composeBackward
-      ? compose(target, source, bwdTgtPos, bwdIso, ISO_FROM, identity, sourceWriter, declaredOrder).asType(erased)
+      ? compose(target, source, bwdTgtPos, bwdIso, ISO_FROM, identity, sourceWriter, declaredOrder, null).asType(erased)
       : ISO_FROM.bindTo(other).asType(erased);
 
     final Function<S, T> forward = s -> {
@@ -398,6 +445,43 @@ public final class MhIso {
     // the container loops add a per-element null guard so a null element maps to null, matching the
     // Java path's iso.to(null) == null.
     return new Leaf<>(source, target, forward, backward, fwd, bwd);
+  }
+
+  /**
+   * What a chain's slot writing a primitive refuses a null with: {@code property}, the primitive
+   * property as {@code Item.quantity}, and {@code field}, where the value was read, or null where a
+   * level around it names that. A slot with none writes the primitive's default, or skips a setter.
+   */
+  public record Needed(String property, String field) {}
+
+  /**
+   * {@code value}, or the refusal of its null, which a primitive {@code type} would have to take.
+   */
+  private static Object needed(final Object value, final String property, final String type, final String field) {
+    if (value != null) return value;
+    final var refused = ValueRefused.needed(property, type);
+    throw field == null ? refused : refused.under(field);
+  }
+
+  /**
+   * {@code boxed}, a slot's filter giving its value as an {@code Object}, refusing a null as {@code
+   * needed} says, unboxed into the primitive {@code type}: the test the unboxing would make, made
+   * once, where the primitive's default took its place.
+   */
+  private static MethodHandle refusingNull(
+    final MethodHandle boxed,
+    final Class<?> type,
+    final Needed needed,
+    final Class<?> srcCls
+  ) {
+    final MethodHandle check = MethodHandles.insertArguments(
+      NEEDED,
+      1,
+      needed.property(),
+      type.getName(),
+      needed.field()
+    );
+    return MethodHandles.filterReturnValue(boxed, check).asType(MethodType.methodType(type, srcCls));
   }
 
   /**
@@ -515,7 +599,8 @@ public final class MhIso {
     final MethodHandle isoDir,
     final Iso<Object, Object> identity,
     final Beans.BeanWriter<?> writer,
-    final boolean declaredOrder
+    final boolean declaredOrder,
+    final Needed[] needed
   ) {
     final MethodHandle[] srcAccessors = accessorHandlesFor(srcCls);
     if (tgtCls.isRecord()) {
@@ -530,6 +615,18 @@ public final class MhIso {
         isoDir,
         identity
       );
+      // A chain refuses a null a primitive component would have to take.
+      for (var i = 0; needed != null && i < filters.length; i++) {
+        final var primitiveRead =
+          slotIso[i] == identity && slotSrcPos[i] >= 0 && srcAccessors[slotSrcPos[i]].type().returnType().isPrimitive();
+        if (needed[i] == null || !slotTypes[i].isPrimitive() || primitiveRead) continue;
+        filters[i] = refusingNull(
+          buildFilter(srcCls, Object.class, srcAccessors, slotSrcPos[i], slotIso[i], isoDir, identity),
+          slotTypes[i],
+          needed[i],
+          srcCls
+        );
+      }
       final int[] declared = new int[filters.length];
       for (var j = 0; j < declared.length; j++) declared[j] = j;
       final MethodHandle filtered = declaredOrder
@@ -548,7 +645,8 @@ public final class MhIso {
         isoDir,
         identity,
         constructor,
-        declaredOrder
+        declaredOrder,
+        needed
       );
       case Beans.BuilderWriter<?> builder -> beanBuilderFold(
         srcCls,
@@ -558,7 +656,8 @@ public final class MhIso {
         slotIso,
         isoDir,
         identity,
-        builder
+        builder,
+        needed
       );
       case Beans.SettersWriter<?> ignored -> beanSetterFold(
         srcCls,
@@ -567,7 +666,8 @@ public final class MhIso {
         slotSrcPos,
         slotIso,
         isoDir,
-        identity
+        identity,
+        needed
       );
     };
   }
@@ -604,7 +704,8 @@ public final class MhIso {
     final MethodHandle isoDir,
     final Iso<Object, Object> identity,
     final Beans.ConstructorWriter<?> writer,
-    final boolean declaredOrder
+    final boolean declaredOrder,
+    final Needed[] needed
   ) {
     final String[] props = Beans.propertyNames(beanCls);
     final String[] keys = writer.argumentNames(props);
@@ -623,7 +724,8 @@ public final class MhIso {
         slotIso[slot],
         isoDir,
         identity,
-        writer.nullArgument(j)
+        writer.nullArgument(j),
+        needed == null ? null : needed[slot]
       );
     }
     final MethodHandle filtered = declaredOrder
@@ -651,7 +753,8 @@ public final class MhIso {
     final Iso<Object, Object>[] slotIso,
     final MethodHandle isoDir,
     final Iso<Object, Object> identity,
-    final Beans.BuilderWriter<?> writer
+    final Beans.BuilderWriter<?> writer,
+    final Needed[] needed
   ) {
     final String[] props = Beans.propertyNames(beanCls);
     final Class<?> builderCls = writer.builderType();
@@ -668,7 +771,8 @@ public final class MhIso {
         slotIso[i],
         isoDir,
         identity,
-        writer.nullArgument(props[i])
+        writer.nullArgument(props[i]),
+        needed == null ? null : needed[i]
       );
       final MethodHandle setFromS = MethodHandles.filterArguments(member, 1, value);
       final MethodHandle populate = MethodHandles.foldArguments(
@@ -684,8 +788,8 @@ public final class MhIso {
    * {@code (srcCls) -> paramType}: the value a constructor parameter or builder member takes for
    * one slot. A primitive parameter that the slot can hand null — any slot but an identity read of
    * a primitive source — reads the value boxed and takes {@code nullValue}, its JLS default, in
-   * place of null, as the constructor and builder writers do; every other parameter reads as the
-   * record path does.
+   * place of null, as the constructor and builder writers do, or is refused where {@code needed}
+   * names the slot; every other parameter reads as the record path does.
    */
   private static MethodHandle argumentFromSource(
     final Class<?> srcCls,
@@ -695,13 +799,15 @@ public final class MhIso {
     final Iso<Object, Object> slotIso,
     final MethodHandle isoDir,
     final Iso<Object, Object> identity,
-    final Object nullValue
+    final Object nullValue,
+    final Needed needed
   ) {
     final var primitiveRead = slotIso == identity && sp >= 0 && srcAccessors[sp].type().returnType().isPrimitive();
     if (!paramType.isPrimitive() || primitiveRead) {
       return buildFilter(srcCls, paramType, srcAccessors, sp, slotIso, isoDir, identity);
     }
     final MethodHandle boxed = buildFilter(srcCls, Object.class, srcAccessors, sp, slotIso, isoDir, identity);
+    if (needed != null) return refusingNull(boxed, paramType, needed, srcCls);
     final MethodHandle orDefault = MethodHandles.guardWithTest(
       NON_NULL,
       MethodHandles.identity(Object.class),
@@ -888,7 +994,8 @@ public final class MhIso {
     final int[] slotSrcPos,
     final Iso<Object, Object>[] slotIso,
     final MethodHandle isoDir,
-    final Iso<Object, Object> identity
+    final Iso<Object, Object> identity,
+    final Needed[] needed
   ) {
     final String[] props = Beans.propertyNames(beanCls);
     MethodHandle mk = MethodHandles.dropArguments(Beans.beanNoArgCtorHandle(beanCls), 0, srcCls);
@@ -928,7 +1035,8 @@ public final class MhIso {
         slotSrcPos[i],
         slotIso[i],
         isoDir,
-        identity
+        identity,
+        needed == null ? null : needed[i]
       );
       final MethodHandle populate = MethodHandles.foldArguments(
         MethodHandles.dropArguments(MethodHandles.identity(beanCls), 1, srcCls),
@@ -959,11 +1067,18 @@ public final class MhIso {
     final int sp,
     final Iso<Object, Object> slotIso,
     final MethodHandle isoDir,
-    final Iso<Object, Object> identity
+    final Iso<Object, Object> identity,
+    final Needed needed
   ) {
     final var referenceRead = sp >= 0 && !srcAccessors[sp].type().returnType().isPrimitive();
     if (slotType.isPrimitive() && (slotIso != identity || referenceRead)) {
       final MethodHandle readBoxed = buildFilter(srcCls, Object.class, srcAccessors, sp, slotIso, isoDir, identity);
+      // A chain refuses the null where the setter would be skipped.
+      if (needed != null) return MethodHandles.filterArguments(
+        setter,
+        1,
+        refusingNull(readBoxed, slotType, needed, srcCls)
+      );
       final MethodType guardType = MethodType.methodType(void.class, beanCls, Object.class);
       final MethodHandle doSet = setter.asType(guardType); // unboxes the (non-null) Object into the primitive
       final MethodHandle skip = MethodHandles.empty(guardType);

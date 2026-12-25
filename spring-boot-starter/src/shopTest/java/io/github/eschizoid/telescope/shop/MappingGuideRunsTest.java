@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -150,9 +151,21 @@ class MappingGuideRunsTest {
   record Typed(String sku, String quantity) {}
 
   @Test
-  @DisplayName("a null into an int gives 0, and text that is no number fails naming the property and the text")
+  @DisplayName(
+    "a null into an int is refused naming the property, orElse says the default, and text that is no number fails" +
+      " naming the property and the text"
+  )
   void numbers() {
-    assertThat(map(Counted.class).to(Picking.class).map(new Counted("BAG-04", null)).quantity()).isZero();
+    assertThatThrownBy(() -> map(Counted.class).to(Picking.class).map(new Counted("BAG-04", null)))
+      .isInstanceOf(IllegalArgumentException.class)
+      .isNotInstanceOf(RefusedValueException.class)
+      .hasMessage("quantity: a value is needed here (Picking.quantity is an int)");
+    final Mapper<Counted, Picking> defaulted = map(Counted.class)
+      .to(Picking.class)
+      .set(Picking::quantity)
+      .from(Counted::quantity)
+      .orElse(0);
+    assertThat(defaulted.map(new Counted("BAG-04", null)).quantity()).isZero();
     assertThat(map(Typed.class).to(Picking.class).map(new Typed("BAG-04", "3")).quantity()).isEqualTo(3);
     assertThatThrownBy(() -> map(Typed.class).to(Picking.class).map(new Typed("BAG-04", "three"))).hasMessage(
       "'quantity' got \"three\", not an int"

@@ -595,7 +595,7 @@ class ApplyNestedTest {
       run("madeWhole")
     );
     assertEquals(
-      "p1 ann [dark/quiet since 2026-01-01T00:00:00Z null] | settings.sound: null was sent, and replace needs a value" +
+      "p1 ann [dark/quiet since 2026-01-01T00:00:00Z null] | settings.sound: a value is needed" +
         " here (Settings.sound is a boolean); nothing was written | p1 ann null",
       run("madeAsSent")
     );
@@ -642,7 +642,7 @@ class ApplyNestedTest {
   @DisplayName("a refusal in a nested updater names its place, and nothing is written")
   void refusedInTheMiddle() {
     assertEquals(
-      "settings.sound: null was sent, and replace needs a value here (Settings.sound is a boolean); nothing was" +
+      "settings.sound: a value is needed here (Settings.sound is a boolean); nothing was" +
         " written | p1 ann [light/quiet since 2020-01-01T00:00:00Z (10 old serif since 2020-01-01T00:00:00Z)]",
       run("refusedInTheMiddle")
     );
@@ -689,7 +689,7 @@ class ApplyNestedTest {
   @DisplayName("a refusal under a key of a map names the key, and nothing is written")
   void mapRefused() {
     assertEquals(
-      "pets[tom].legs: null was sent, and replace needs a value here (Pet.legs is an int); nothing was written |" +
+      "pets[tom].legs: a value is needed here (Pet.legs is an int); nothing was written |" +
         " kim {fifi=fifi/4 since 2020-01-01T00:00:00Z, rex=rex/4 since 2020-01-01T00:00:00Z}",
       run("mapRefused")
     );

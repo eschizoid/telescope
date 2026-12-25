@@ -14,7 +14,9 @@ import java.util.function.Function;
  * PairingMessages#mapMissingRequired} give.
  *
  * <p>It is the {@link IllegalArgumentException} a caller of {@code Telescope.fromMap} or of a
- * generated {@code @FromMap} binder sees.
+ * generated {@code @FromMap} binder sees, and the one a {@code map(...).to(...)} mapper throws for
+ * a null it would have to write into a primitive, its path named by the source properties and
+ * positions it was read through.
  */
 public final class ValueRefused extends IllegalArgumentException {
 
@@ -52,6 +54,19 @@ public final class ValueRefused extends IllegalArgumentException {
   public static ValueRefused missing(final String prefix, final List<String> missing, final String target) {
     final var named = List.copyOf(missing);
     return new ValueRefused(path -> PairingMessages.mapMissingRequired(prefix, path, named, target), null);
+  }
+
+  /**
+   * The refusal of a null that would have to be written into {@code property}, a primitive of type
+   * {@code type}, in the words {@link PairingMessages#valueNeeded} gives, after the path where
+   * there is one: {@code items[1].quantity: a value is needed here (Item.quantity is an int)}.
+   *
+   * @param property the primitive property, as {@code Item.quantity}
+   * @param type the primitive, as {@code int}
+   */
+  public static ValueRefused needed(final String property, final String type) {
+    final var reason = PairingMessages.valueNeeded(property, type);
+    return new ValueRefused(path -> path.isEmpty() ? reason : path + ": " + reason, null);
   }
 
   /**

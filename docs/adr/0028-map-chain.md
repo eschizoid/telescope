@@ -1,6 +1,6 @@
 # ADR-0028: A mapper declared as a chain, `map(Source.class).to(Target.class)`
 
-**Status:** Accepted · **Date:** 2026-12-23 · **Amended:** 2026-12-24
+**Status:** Accepted · **Date:** 2026-12-23 · **Amended:** 2026-12-24, 2026-12-25
 
 ## Context
 
@@ -257,6 +257,37 @@ so a shape the walk has never seen costs a note and never a silent loss.
    what it holds is noted once, or named by `except`; where a word also reads into it, what it does not read is unread.
    A `mapAll` from a class into itself copies every property by name and cannot notice one the class gains: it says so
    once, in a note; a value of one class handed across whole gets none.
+
+## Amendment (2026-12-25): a null never becomes 0 or false
+
+A chain refuses a null that would have to be written into a primitive, where it wrote the primitive's default in
+silence:
+
+```
+items[1].quantity: a value is needed here (Item.quantity is an int)
+```
+
+1. **Every way in.** A property of one name, a renamed one, steps and a null on the way through them, a lambda, a bean's
+   answer, a mapper's answer and an empty `Optional`, at every depth, in lists, sets and maps, on both paths. Java's
+   containers hold no primitive, and an array is handed across as it is, so no element is refused. With an `orElse` on
+   the word, its value fills the property; `set(x).to(null)` still writes the default on purpose. What writes decides,
+   the record component, the constructor parameter, the builder member or the setter, not the getter: a bean whose
+   getter gives a `Boolean` and whose setter takes a `boolean` refuses the null too.
+2. **The place.** The refusal names where the value was read, as a refused value of `apply` does: the source property,
+   or the target property where a word reads none, after the properties and positions of the objects it was read
+   through. The sentence is `apply`'s too, which refuses a null for a primitive on `replace` and for a new element and
+   ends it with `; nothing was written`.
+3. **An `IllegalArgumentException`, not a `RefusedValueException`.** What `map` maps comes from code one trusts, so a
+   null there is a defect, a 500 in a web application, as a text that is no number is; `RefusedValueException` stays
+   with `apply`, for what a client sent. The exception carries its path as it travels out, the same way through the same
+   levels as a refused value, so whatever collects refused values of a field reads it with no step of its own.
+4. **What it costs.** A mapping that works pays the test its unboxing makes anyway: the generated mapper tests the local
+   it unboxes, and the runtime path tests the value where the writers put the default or skipped the setter, on the
+   composed handle, and hands a wrapper into its primitive across with no conversion of its own. Nothing more is
+   allocated.
+
+Only chains: `mapperForward`, `mapper`, `@Bridge` fields and `edits` share the engine and keep the default, and
+`fromMap`, `@FromMap` and `JsonBinder` keep their own rule for a missing key.
 
 ## Rejected
 

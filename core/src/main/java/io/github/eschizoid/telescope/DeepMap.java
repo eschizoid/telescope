@@ -36,6 +36,7 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.BackReference;
@@ -1042,7 +1043,7 @@ public final class DeepMap {
             defaultStrategy == null ? null : BeanWriteStrategy.valueOf(defaultStrategy.name()),
             defaultWriterFactory
           );
-    final var overrideTable = groupOverridesByPair(overrides.toArray(Mapping<?, ?>[]::new), source, target);
+    final var overrideTable = groupOverridesByPair(overrides.toArray(Mapping<?, ?>[]::new), source, target, byName);
     final var cache = new PairCache(beanRefl, BackReferenceRows.of(backReferences, source, target), edit);
     cache.services = services;
     cache.chain = byName;
@@ -1533,7 +1534,7 @@ public final class DeepMap {
     if (!inherited.refused().isEmpty()) throw new IllegalStateException(inherited.refused().getFirst().message());
     if (inherited.applied().isEmpty()) return own;
     final var all = new ArrayList<Mapping<?, ?>>(own);
-    for (final var row : inherited.applied()) all.add(rootedRow(rowOf.get(row), key.source, key.target));
+    for (final var row : inherited.applied()) all.add(rootedRow(rowOf.get(row), key.source, key.target, false));
     return all;
   }
 
@@ -1677,7 +1678,8 @@ public final class DeepMap {
   private static Map<TypePair, List<Mapping<?, ?>>> groupOverridesByPair(
     final Mapping<?, ?>[] overrides,
     final Class<?> topSource,
-    final Class<?> topTarget
+    final Class<?> topTarget,
+    final boolean chain
   ) {
     // In the order each pair's first row was given, which is the order a refusal names them in.
     final var grouped = new LinkedHashMap<TypePair, List<Mapping<?, ?>>>();
@@ -1698,7 +1700,7 @@ public final class DeepMap {
           ? topTarget
           : keyed.targetClass();
       final var key = new TypePair(effectiveSource, effectiveTarget);
-      grouped.computeIfAbsent(key, __ -> new ArrayList<>()).add(rootedRow(row, topSource, topTarget));
+      grouped.computeIfAbsent(key, __ -> new ArrayList<>()).add(rootedRow(row, topSource, topTarget, chain));
     }
     return grouped;
   }
@@ -1714,7 +1716,12 @@ public final class DeepMap {
    * a predicate typed by the path's root. Every other row is returned unchanged.
    */
   @SuppressWarnings("unchecked")
-  private static Mapping<?, ?> rootedRow(final Mapping<?, ?> row, final Class<?> topSource, final Class<?> topTarget) {
+  private static Mapping<?, ?> rootedRow(
+    final Mapping<?, ?> row,
+    final Class<?> topSource,
+    final Class<?> topTarget,
+    final boolean chain
+  ) {
     return switch (row) {
       case Constant<?, ?, ?> c -> new Constant<>(
         targetRooted(c.targetTelescope(), "constant", topSource, topTarget, true, c.value()),
@@ -1732,7 +1739,7 @@ public final class DeepMap {
         refuseFunctionOffSource(c, path, topSource, topTarget);
         yield new ComputeFromSource<>(
           path,
-          intoProperty((Mapping.FromSource<Object, Object>) c.function(), topTarget, path)
+          intoProperty((Mapping.FromSource<Object, Object>) c.function(), topTarget, path, chain)
         );
       }
       case TelescopeTo<?, ?, ?> t -> new TelescopeTo<>(
@@ -1753,7 +1760,7 @@ public final class DeepMap {
         );
       }
       case Conditional<?, ?> c -> {
-        final var inner = rootedRow(c.inner(), topSource, topTarget);
+        final var inner = rootedRow(c.inner(), topSource, topTarget, chain);
         final var given = switch (c.inner()) {
           case FromTelescopeTo<?, ?, ?> t -> sourceRooted(t.sourceTelescope(), "to", topSource, topTarget).given();
           case TelescopeToTelescope<?, ?, ?> t -> sourceRooted(
@@ -1851,15 +1858,24 @@ public final class DeepMap {
    * {@code function}, its result written into the property of {@code target} that {@code path}'s
    * first hop names: through the primitive-wrapper iso where that property holds a primitive, so a
    * null result writes the primitive's default, as a conversion's result does; as it is otherwise.
+   * For a chain, what writes the property decides, the setter, constructor or builder, and a word
+   * into a primitive has refused its null already.
    */
   private static Mapping.FromSource<Object, Object> intoProperty(
     final Mapping.FromSource<Object, Object> function,
     final Class<?> target,
-    final Telescope<?, ?> path
+    final Telescope<?, ?> path,
+    final boolean chain
   ) {
     final var refl = Reflective.of(target);
-    final var type = refl.genericType(target, refl.normalize(path.firstHopName()));
+    final var name = refl.normalize(path.firstHopName());
+    final var type = refl.genericType(target, name);
     if (!(type instanceof Class<?> leaf) || !leaf.isPrimitive()) return function;
+    if (chain && !target.isRecord()) {
+      final var writer = refl.writerFor(target);
+      final var written = writer == null ? null : Beans.writtenClass(writer, name);
+      if (written != null && !written.isPrimitive()) return function;
+    }
     final var primitive = primitiveWrapperIso(MethodType.methodType(leaf).wrap().returnType(), leaf);
     final var written = function.andThen(primitive::to);
     return written::apply;
@@ -3556,13 +3572,17 @@ public final class DeepMap {
   @SuppressWarnings({ "unchecked", "rawtypes" })
   static Function<Object, Object> valueConverter(final Type gives, final Type holds, final String property) {
     final var cyclicPairs = new HashSet<TypePair>();
+    // A chain's: a null, or an empty Optional, converts into null for a primitive too, which the
+    // word refuses.
+    final var chained = new PairCache(Reflective.BEANS, BackReferenceRows.NONE, false);
+    chained.chain = true;
     final var iso = autoIso(
       gives,
       holds,
       property,
       Map.of(),
       Reflective.BEANS,
-      new PairCache(Reflective.BEANS, BackReferenceRows.NONE, false),
+      chained,
       NullHint.NullStrategy.PROPAGATE,
       cyclicPairs,
       new ArrayDeque<>(),
@@ -3859,6 +3879,8 @@ public final class DeepMap {
     // primitive setter); backward boxes via the wrapper's static valueOf. Matches MapStruct's
     // behaviour for these pairs (it silently autoboxes and uses 0/false/etc. for null).
     if (decision instanceof PairDecision.PrimitiveWrapper) {
+      // A chain hands the value across as it is, and refuses a null where the primitive is written.
+      if (cache instanceof PairCache chained && chained.chain) return Iso.identity();
       return primitiveWrapperIso((Class<?>) srcType, (Class<?>) tgtType);
     }
 
@@ -3891,7 +3913,8 @@ public final class DeepMap {
         d.source(),
         d.target(),
         componentName,
-        enumSide == null ? null : PAIRING.nameInMessage(enumSide)
+        enumSide == null ? null : PAIRING.nameInMessage(enumSide),
+        cache instanceof PairCache chained && chained.chain
       );
     }
 
@@ -3989,8 +4012,13 @@ public final class DeepMap {
         forwardOnly
       );
       final var lifted = Iso.liftOptionalToNullable(eraseIso(elementIso));
-      // An empty Optional into a primitive gives its default, as a null of the same name does.
-      if (d.elementTgt() instanceof Class<?> primitive && primitive.isPrimitive()) {
+      // An empty Optional into a primitive gives its default, as a null of the same name does,
+      // but in a chain, which refuses both where the slot is written.
+      if (
+        d.elementTgt() instanceof Class<?> primitive &&
+        primitive.isPrimitive() &&
+        !(cache instanceof PairCache chained && chained.chain)
+      ) {
         final var primitiveDefault = Placeholders.primitiveDefault(primitive);
         return lifted.then(Iso.<Object, Object>of(v -> v == null ? primitiveDefault : v, v -> v));
       }
@@ -4791,6 +4819,10 @@ public final class DeepMap {
     // one.
     final var targetWriter = ties.forwardWriter() != null ? ties.forwardWriter() : tgtRefl.writerFor(target);
     final var sourceWriter = ties.backwardWriter() != null ? ties.backwardWriter() : srcRefl.writerFor(source);
+    // A chain refuses a null a primitive would have to take, where the writers write the default.
+    final var needed = chain
+      ? primitivesNeeded(byTargetName, source, target, srcRefl, tgtRefl, tgtNames, targetWriter)
+      : null;
     final var composeForward = MhIso.composesBuild(source, target, targetWriter);
     final var composeBackward = MhIso.composesBuild(target, source, sourceWriter);
     final Iso<S, T> arrayLeaf =
@@ -4806,7 +4838,8 @@ public final class DeepMap {
             slotMaps,
             identity,
             targetWriter,
-            sourceWriter
+            sourceWriter,
+            needed
           );
     if (!composeForward && !composeBackward) return arrayLeaf;
     @SuppressWarnings("unchecked")
@@ -4826,7 +4859,8 @@ public final class DeepMap {
       sourceWriter,
       // A chain converts the arguments of a constructor in the order the class declares its
       // properties, as its generated mapper does.
-      chain
+      chain,
+      needed
     );
   }
 
@@ -4845,7 +4879,8 @@ public final class DeepMap {
     final SlotMaps slotMaps,
     final Iso<Object, Object> identity,
     final Beans.BeanWriter<?> targetWriter,
-    final Beans.BeanWriter<?> sourceWriter
+    final Beans.BeanWriter<?> sourceWriter,
+    final MhIso.Needed[] needed
   ) {
     // A slot whose property the writer does not write — a builder with no member for it, a setter
     // writer with no setter — is neither read nor converted, as the composed build leaves it out.
@@ -4882,6 +4917,11 @@ public final class DeepMap {
           final var v = sp < 0 ? null : srcReaders[sp].apply(s);
           final var iso = slotMaps.fwdIso()[i];
           tgtArr[i] = iso == identity ? v : iso.to(v);
+          if (tgtArr[i] == null && needed != null && needed[i] != null) {
+            throw ValueRefused.needed(needed[i].property(), primitiveWritten(target, tgtNames[i], targetWriter)).under(
+              needed[i].field()
+            );
+          }
         }
         return tgtBuilderFn.apply(tgtArr);
       },
@@ -4985,6 +5025,45 @@ public final class DeepMap {
     if (!referencesOpen) return MhIso.located(iso, failure -> ContainerCopy.under(failure, property));
     final Function<Object, Object> to = iso::to;
     return Iso.of(value -> ContainerCopy.located(value, to, property), iso::from);
+  }
+
+  /**
+   * For each target slot of a chain's pair reading a source property into a primitive, the property
+   * as a refusal of a null names it, {@code Item.quantity}, and the source property it reads; null
+   * for every other slot. What is written decides, the record component, the constructor parameter,
+   * the builder member or the setter, whatever the getter gives.
+   */
+  private static MhIso.Needed[] primitivesNeeded(
+    final Map<String, FieldStep> byTargetName,
+    final Class<?> source,
+    final Class<?> target,
+    final Reflective srcRefl,
+    final Reflective tgtRefl,
+    final String[] tgtNames,
+    final Beans.BeanWriter<?> writer
+  ) {
+    final var needed = new MhIso.Needed[tgtNames.length];
+    final var srcNames = List.of(srcRefl.names(source));
+    for (var i = 0; i < tgtNames.length; i++) {
+      final var step = byTargetName.get(tgtNames[i]);
+      if (step == null || step.sourceName == null || !srcNames.contains(step.sourceName)) continue;
+      final var written =
+        target.isRecord() || writer == null
+          ? rawClassOf(tgtRefl.genericType(target, tgtNames[i]))
+          : Beans.writtenClass(writer, tgtNames[i]);
+      if (written == null || !written.isPrimitive()) continue;
+      needed[i] = new MhIso.Needed(PairingMessages.className(target) + "." + tgtNames[i], step.sourceName);
+    }
+    return needed;
+  }
+
+  /** The name of the primitive {@code writer} writes property {@code name} of {@code target} as. */
+  private static String primitiveWritten(final Class<?> target, final String name, final Beans.BeanWriter<?> writer) {
+    final var written =
+      target.isRecord() || writer == null
+        ? rawClassOf(Reflective.of(target).genericType(target, name))
+        : Beans.writtenClass(writer, name);
+    return written == null ? "?" : written.getName();
   }
 
   private record SlotMaps(

@@ -7,6 +7,7 @@ import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
@@ -1310,6 +1311,8 @@ public final class ContainerCopy {
       return convert.apply(value);
     } catch (final RefusedValueException refused) {
       throw refused.under(property);
+    } catch (final ValueRefused refused) {
+      throw refused.under(property);
     } finally {
       made.leave();
     }
@@ -1336,6 +1339,8 @@ public final class ContainerCopy {
       return convert.apply(value);
     } catch (final RefusedValueException refused) {
       throw refused.under(property);
+    } catch (final ValueRefused refused) {
+      throw refused.under(property);
     }
   }
 
@@ -1349,6 +1354,7 @@ public final class ContainerCopy {
    * @return the failure to throw on
    */
   public static RuntimeException under(final RuntimeException failure, final String property) {
+    if (failure instanceof ValueRefused needed) return needed.under(property);
     return failure instanceof RefusedValueException refused ? refused.under(property) : failure;
   }
 
@@ -1361,6 +1367,7 @@ public final class ContainerCopy {
    * @return the failure to throw on
    */
   public static RuntimeException at(final RuntimeException failure, final Object position) {
+    if (failure instanceof ValueRefused needed) return needed.at(position);
     return failure instanceof RefusedValueException refused ? refused.at(position) : failure;
   }
 

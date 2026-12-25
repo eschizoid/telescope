@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 /**
  * A source property read under another name, on both paths: a renaming word is one more reader of
  * the property and never its owner, so the property still fills its namesake and any number of
- * targets; an orElse is taken where an empty Optional converts into nothing; a null Optional fills
- * an int with 0. A renamed object is refused with the word to write.
+ * targets; an orElse is taken where an empty Optional converts into nothing; a null Optional into
+ * an int is refused. A renamed object is refused with the word to write.
  */
 class RenamedPairTest {
 
@@ -106,8 +106,13 @@ class RenamedPairTest {
           }
 
           public static String defaulted() {
-            return Mappers.DEFAULTED.map(new O(Optional.empty(), Optional.of("7"))) + " | " +
-              Mappers.DEFAULTED.map(new O(Optional.of("3"), null));
+            String refused;
+            try {
+              refused = String.valueOf(Mappers.DEFAULTED.map(new O(Optional.of("3"), null)));
+            } catch (final IllegalArgumentException e) {
+              refused = e.getMessage();
+            }
+            return Mappers.DEFAULTED.map(new O(Optional.empty(), Optional.of("7"))) + " | " + refused;
           }
         }
         """
@@ -137,10 +142,10 @@ class RenamedPairTest {
 
   @Test
   @DisplayName(
-    "an orElse is taken where an empty Optional converts into nothing, and a null Optional fills an int with 0"
+    "an orElse is taken where an empty Optional converts into nothing, and a null Optional into an int is refused"
   )
   void defaulted() {
-    assertEquals("P[u=5, s=7] | P[u=3, s=0]", both("defaulted"));
+    assertEquals("P[u=5, s=7] | s: a value is needed here (P.s is an int)", both("defaulted"));
   }
 
   @Test

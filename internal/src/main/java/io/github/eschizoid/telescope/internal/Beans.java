@@ -1111,6 +1111,19 @@ public final class Beans {
   }
 
   /**
+   * The class {@code writer} puts property {@code name} into the bean as: the constructor
+   * parameter's, the builder member's or the setter's, which is what decides whether a null can be
+   * written, whatever the getter gives; null where the writer writes no such property.
+   */
+  public static Class<?> writtenClass(final BeanWriter<?> writer, final String name) {
+    return switch (writer) {
+      case ConstructorWriter<?> constructor -> constructor.parameterFor(name);
+      case BuilderWriter<?> builder -> builder.memberParameter(name);
+      case SettersWriter<?> setters -> setterParameter(setters.cls, name);
+    };
+  }
+
+  /**
    * {@code writer}, a setters writer, filling each property {@code adders} names through that
    * adder, one element at a time, rather than through its setter: the writer a mapper builds an
    * owner with whose collections have adders. Any other writer, and an empty {@code adders}, comes

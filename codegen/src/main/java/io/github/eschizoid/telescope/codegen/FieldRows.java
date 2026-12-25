@@ -46,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
@@ -402,6 +403,19 @@ final class FieldRows {
   FieldRows(final ProcessingEnvironment env, final Trees trees) {
     this.env = env;
     this.trees = trees;
+  }
+
+  /**
+   * What writes a property of a chain's target, by its class and the property: the parameter of the
+   * setter, constructor or builder member the class is built through, or null where none is known.
+   * A chain refuses a null for a property it writes as a primitive.
+   */
+  private BiFunction<TypeElement, String, TypeMirror> writers;
+
+  /** These rows, reading what writes a property of a chain's target through {@code writers}. */
+  FieldRows writtenBy(final BiFunction<TypeElement, String, TypeMirror> writers) {
+    this.writers = writers;
+    return this;
   }
 
   /**
@@ -3258,9 +3272,8 @@ final class FieldRows {
       );
       final var called = method + "(" + SOURCE + ")";
       final var filled = defaultedOr(called, helper);
-      final var valueText = t.primitive()
-        ? "java.util.Objects.requireNonNullElse(" + filled + ", " + primitiveDefault(shown(t).getKind()) + ")"
-        : filled;
+      final var into = writtenPrimitive(t);
+      final var valueText = into != null ? intoPrimitive(filled, t, readField(args.getFirst(), t), into) : filled;
       if (!writes(word, t.property()) || computes.containsKey(t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
@@ -3464,9 +3477,8 @@ final class FieldRows {
       if (env.getElementUtils().getTypeElement(via) == null) awaits.add(via);
       final var called = via + ".forward(" + SOURCE + ")";
       final var filled = defaultedOr(called, (String) helper);
-      final var valueText = t.primitive()
-        ? "java.util.Objects.requireNonNullElse(" + filled + ", " + primitiveDefault(shown(t).getKind()) + ")"
-        : filled;
+      final var into = writtenPrimitive(t);
+      final var valueText = into != null ? intoPrimitive(filled, t, t.property(), into) : filled;
       if (!writes(word, t.property()) || computes.containsKey(t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
@@ -3972,9 +3984,10 @@ final class FieldRows {
       final var t = (Accessor) tgt;
       // to(null) leaves the property empty on purpose: null, or a primitive's default.
       final var given = word.getArguments().getFirst();
+      final var into = writtenPrimitive(t);
       final Object value = isNull(given)
-        ? t.primitive()
-          ? primitiveDefault(shown(t).getKind())
+        ? into != null
+          ? primitiveDefault(into.getKind())
           : emptyOptional(shown(t))
         : valueText(given, "to", tgtArg);
       if (value instanceof Refused refused) return refused;
@@ -4328,6 +4341,60 @@ final class FieldRows {
     /** The name of the method {@code arg}, a method reference, names. */
     private String methodName(final ExpressionTree arg) {
       return arg instanceof MemberReferenceTree reference ? reference.getName().toString() : "";
+    }
+
+    /**
+     * {@code filled}, a word's value of a wrapper class, as it is written into the primitive {@code
+     * t}: in a chain, refused where it is null, named by {@code field}, as the runtime path refuses
+     * it; for other rows, the primitive's default where it is null.
+     */
+    private String intoPrimitive(final String filled, final Accessor t, final String field, final TypeMirror into) {
+      if (chainField == null) {
+        return "java.util.Objects.requireNonNullElse(" + filled + ", " + primitiveDefault(into.getKind()) + ")";
+      }
+      return (
+        "io.github.eschizoid.telescope.ChainValues.present(" +
+        filled +
+        ", " +
+        javaLiteral(simple(target) + "." + t.property()) +
+        ", " +
+        javaLiteral(into.toString()) +
+        ", " +
+        javaLiteral(field) +
+        ")"
+      );
+    }
+
+    /**
+     * The primitive the target property {@code t} is written as, or null where it is written as a
+     * reference: for rows of the older forms, the property's own type; in a chain, the parameter of
+     * the setter, constructor or builder member the target is built through, whatever its getter
+     * gives, as the runtime path decides it.
+     */
+    private TypeMirror writtenPrimitive(final Accessor t) {
+      if (chainField == null || writers == null || target.getKind() == ElementKind.RECORD) {
+        return t.primitive() ? shown(t) : null;
+      }
+      final var parameter = writers.apply(target, t.property());
+      if (parameter == null) return t.primitive() ? shown(t) : null;
+      return parameter.getKind().isPrimitive() ? parameter : null;
+    }
+
+    /**
+     * Where a word whose first step is {@code first} reads its value, as a refusal names it: the
+     * source property that step reads, or else the target property {@code t}, as the runtime path
+     * names it.
+     */
+    private String readField(final ExpressionTree first, final Accessor t) {
+      if (!(first instanceof MemberReferenceTree)) return t.property();
+      final var method = methodName(first);
+      final var field = source.getKind() == ElementKind.RECORD ? method : PropertyNames.property(method);
+      for (final var property : new MirrorProps(env.getTypeUtils(), env.getElementUtils()).properties(
+        source.asType()
+      )) {
+        if (property.name().equals(field)) return field;
+      }
+      return t.property();
     }
 
     Parsed parsed() {
@@ -4845,13 +4912,9 @@ final class FieldRows {
             "' does not hold"
         );
       }
-      final var value = t.primitive()
-        ? "java.util.Objects.requireNonNullElse(" +
-          defaulted(s.expression()) +
-          ", " +
-          primitiveDefault(shown(t).getKind()) +
-          ")"
-        : defaulted(s.expression());
+      final var into = writtenPrimitive(t);
+      final var value =
+        into != null ? intoPrimitive(defaulted(s.expression()), t, t.property(), into) : defaulted(s.expression());
       if (!writes(row, t.property()) || computes.containsKey(t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
@@ -6593,13 +6656,10 @@ final class FieldRows {
       }
       // A wrapper written into a primitive property takes the primitive's default where it is null,
       // as a conversion's result does on both paths.
+      final var into = writtenPrimitive(t);
       final var value =
-        t.primitive() && !gives.getKind().isPrimitive()
-          ? "java.util.Objects.requireNonNullElse(" +
-            defaulted(called) +
-            ", " +
-            primitiveDefault(shown(t).getKind()) +
-            ")"
+        into != null && !gives.getKind().isPrimitive()
+          ? intoPrimitive(defaulted(called), t, readField(arg, t), into)
           : defaulted(called);
       if (!writes(row, t.property()) || computes.containsKey(t.property())) {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));

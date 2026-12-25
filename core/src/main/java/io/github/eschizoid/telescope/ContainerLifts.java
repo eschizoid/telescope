@@ -12,6 +12,7 @@ import io.github.eschizoid.telescope.internal.pairing.Ordering;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
@@ -411,6 +412,9 @@ final class ContainerLifts {
       } catch (final RefusedValueException refused) {
         if (!refusalsAt) throw refused;
         throw ContainerCopy.refusedAt(refused, index);
+      } catch (final ValueRefused refused) {
+        if (!refusalsAt) throw refused;
+        throw refused.at(index);
       } finally {
         if (made != null) made.leave();
       }
@@ -565,6 +569,9 @@ final class ContainerLifts {
       } catch (final RefusedValueException refused) {
         if (!refusalsAt) throw refused;
         throw ContainerCopy.refusedAt(refused, e.getKey());
+      } catch (final ValueRefused refused) {
+        if (!refusalsAt) throw refused;
+        throw refused.at(e.getKey());
       } finally {
         if (made != null) made.leave();
       }

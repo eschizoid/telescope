@@ -272,7 +272,7 @@ writes start nothing of telescope's can fail; a setter of yours that throws can.
 
 ```text
 lines[1].id: Order.lines holds no OrderLine of this id; nothing was written
-lines[0].quantity: null was sent, and replace needs a value here (OrderLine.quantity is an int); nothing was written
+lines[0].quantity: a value is needed here (OrderLine.quantity is an int); nothing was written
 ```
 
 The first does not say whether another order holds such a line. A key sent twice and a null among the lines are refused
@@ -293,7 +293,7 @@ problem in `errors`:
 ```text
 getMessage()   3 values were refused: lines[1].id, lines[0].quantity, customer
 problems()     lines[1].id         Order.lines holds no OrderLine of this id; nothing was written
-               lines[0].quantity   null was sent, and replace needs a value here (OrderLine.quantity is an int); nothing was written
+               lines[0].quantity   a value is needed here (OrderLine.quantity is an int); nothing was written
                customer            no Customer has this id
 ```
 

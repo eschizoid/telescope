@@ -13,11 +13,12 @@ import java.util.function.Function;
  * JDK method the generated bridge calls for the same pair, so both paths parse, write and widen a
  * value alike and fail on the same values with the same message.
  *
- * <p>A null converts to null, or to the default of a primitive it is written into. A {@code String}
- * is parsed by the number's own {@code parseX} or {@code String} constructor, an enum's {@code
- * valueOf}, and for a boolean as {@code true} or {@code false} in any case; a {@code String} none
- * of these accepts fails with the property and the value named. A value is written as text by
- * {@code String.valueOf}, which for an enum constant is its name.
+ * <p>A null converts to null, or to the default of a primitive it is written into, but in a chain,
+ * which refuses that null where it is written. A {@code String} is parsed by the number's own
+ * {@code parseX} or {@code String} constructor, an enum's {@code valueOf}, and for a boolean as
+ * {@code true} or {@code false} in any case; a {@code String} none of these accepts fails with the
+ * property and the value named. A value is written as text by {@code String.valueOf}, which for an
+ * enum constant is its name.
  */
 final class BuiltIns {
 
@@ -27,7 +28,8 @@ final class BuiltIns {
    * The conversion between a property of {@code source}, the scalar {@code from}, and one of {@code
    * target}, the scalar {@code to}. A pair the spec converts forward only, a widening, has a
    * backward that refuses, which no forward-only mapper calls. {@code enumName} is the name in
-   * source of the enum on either side, or null where neither is one.
+   * source of the enum on either side, or null where neither is one. Where {@code nullStays}, a
+   * null converts to null into a primitive too, for a chain, which refuses it where it is written.
    */
   static Iso<Object, Object> iso(
     final Class<?> source,
@@ -35,9 +37,10 @@ final class BuiltIns {
     final Scalar from,
     final Scalar to,
     final String componentName,
-    final String enumName
+    final String enumName,
+    final boolean nullStays
   ) {
-    final var forward = direction(source, target, from, to, componentName, enumName);
+    final var forward = direction(source, target, from, to, componentName, enumName, nullStays);
     if (from != Scalar.STRING && to != Scalar.STRING) {
       return Iso.of(forward, value -> {
         throw new UnsupportedOperationException(
@@ -45,7 +48,7 @@ final class BuiltIns {
         );
       });
     }
-    return Iso.of(forward, direction(target, source, to, from, componentName, enumName));
+    return Iso.of(forward, direction(target, source, to, from, componentName, enumName, nullStays));
   }
 
   /** One direction: from a value of {@code in}, the scalar {@code from}, to {@code out}'s. */
@@ -55,9 +58,10 @@ final class BuiltIns {
     final Scalar from,
     final Scalar to,
     final String componentName,
-    final String enumName
+    final String enumName,
+    final boolean nullStays
   ) {
-    final Object onNull = out.isPrimitive() ? Placeholders.primitiveDefault(out) : null;
+    final Object onNull = out.isPrimitive() && !nullStays ? Placeholders.primitiveDefault(out) : null;
     final Function<Object, Object> convert;
     if (from == Scalar.STRING) {
       convert = parse(out, to, componentName, PairingMessages.scalarPhrase(to, out.isPrimitive(), enumName));

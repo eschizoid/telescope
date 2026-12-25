@@ -177,7 +177,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private void refuseResolvedCalls(final Trees trees, final TypeElement analysed) {
     if (fieldCarriers.isEmpty()) return;
-    final var rows = new FieldRows(processingEnv, trees);
+    final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
     for (final var name : List.copyOf(fieldCarriers)) {
       final var carrier = processingEnv.getElementUtils().getTypeElement(name);
       if (carrier == null || !outermost(carrier).equals(outermost(analysed))) continue;
@@ -294,6 +294,108 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private boolean namedBelow(final String property) {
     return lane != null && lane.equals(fieldOrigin) && ownLanes.getOrDefault(lane, Map.of()).containsKey(property);
+  }
+
+  /**
+   * What writes {@code property} of {@code to} when a chain builds it: the record component, or the
+   * parameter of the constructor, builder member or setter the class is built through, which the
+   * runtime path decides a null by; null where the class offers none.
+   */
+  private TypeMirror writtenParameter(final TypeElement to, final String property) {
+    final var rebuild = rebuildFor(to, fieldsOf(to), "AUTO", processingEnv.getElementUtils().getPackageOf(to));
+    return switch (rebuild.kind()) {
+      case SETTERS -> setterName(to, property) == null ? null : setterChoice(to, property).argument();
+      case NONE -> null;
+      default -> writeSlotType(to, rebuild, property, null, null);
+    };
+  }
+
+  /**
+   * Whether a chain writes {@code property} of {@code to} as a primitive, and so refuses a null.
+   */
+  private boolean writesPrimitive(final TypeElement to, final String property) {
+    final var parameter = writtenParameter(to, property);
+    return parameter != null && parameter.getKind().isPrimitive();
+  }
+
+  /**
+   * {@code value}, a word's result of a wrapper class written into the primitive {@code property}
+   * of {@code owner}, refused where it is null, as the runtime path refuses it: named by the first
+   * source property a path reads, or by the level around it.
+   */
+  private String presentInto(
+    final String value,
+    final TypeElement owner,
+    final String property,
+    final TypeMirror primitive
+  ) {
+    final var field = pathFields.get(property);
+    return (
+      "io.github.eschizoid.telescope.ChainValues.present(" +
+      value +
+      ", " +
+      literal(owner.getSimpleName() + "." + property) +
+      ", " +
+      literal(primitive.toString()) +
+      ", " +
+      (field == null ? "null" : literal(field)) +
+      ")"
+    );
+  }
+
+  /**
+   * In a chain's lane, {@code value}, read for {@code property} of {@code owner} with a getter that
+   * gives a reference, refused where it is null if what writes it, {@code written}, is a primitive,
+   * as the runtime path refuses it; as it is elsewhere, and for a transform's result, which {@link
+   * #writtenResult} decides.
+   */
+  private String boxedIntoPrimitive(
+    final String value,
+    final TypeMirror gives,
+    final TypeMirror written,
+    final TypeElement owner,
+    final List<Field> fields,
+    final String property
+  ) {
+    if (!chainLane() || gives != null || written == null || !written.getKind().isPrimitive()) return value;
+    final var field = fields
+      .stream()
+      .filter(f -> f.name().equals(property))
+      .findFirst()
+      .orElse(null);
+    if (field == null || field.type().getKind().isPrimitive()) return value;
+    return presentInto(value, owner, property, written);
+  }
+
+  /** For each target property a path fills, the first source property it reads. */
+  private final Map<String, String> pathFields = new HashMap<>();
+
+  /**
+   * In a chain's lane, the expression that refuses a null written into {@code property} of {@code
+   * owner}, of the primitive type {@code primitive}, read from source property {@code field}, or
+   * from a place a level around it names where {@code field} is null, typed as the primitive's
+   * wrapper; elsewhere the primitive's default.
+   */
+  private String nullIntoPrimitive(
+    final TypeElement owner,
+    final String property,
+    final TypeMirror primitive,
+    final String field
+  ) {
+    final var fallback = primitiveDefaultLiteral(primitive.getKind()).orElseThrow();
+    if (!chainLane()) return fallback;
+    final var boxed = processingEnv.getTypeUtils().boxedClass((PrimitiveType) primitive).getQualifiedName();
+    return (
+      "io.github.eschizoid.telescope.ChainValues.<" +
+      boxed +
+      ">needed(" +
+      literal(owner.getSimpleName() + "." + property) +
+      ", " +
+      literal(primitive.toString()) +
+      ", " +
+      (field == null ? "null" : literal(field)) +
+      ")"
+    );
   }
 
   /**
@@ -1274,7 +1376,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           } catch (final IllegalArgumentException e) {
             return;
           }
-          rows = new FieldRows(processingEnv, trees);
+          rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
         }
         final var field = (VariableElement) member;
         final var key = type.getQualifiedName() + "#" + field.getSimpleName();
@@ -1773,7 +1875,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       recordUnreadRows(carrier, field);
       return;
     }
-    final var rows = new FieldRows(processingEnv, trees);
+    final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
     // A side Lombok fills in may not have its getters in the round the field is first seen, so its
     // accessors would not resolve. The sides are read by name, without attributing the call, and
     // such a field is read a round later, once Lombok has patched the classes of the round before.
@@ -2657,7 +2759,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final FieldRows.Merged merged
   ) {
     final var target = merged.target();
-    final var call = new FieldRows(processingEnv, trees).initializerCall(field);
+    final var call = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter).initializerCall(field);
     if (!target.getTypeParameters().isEmpty()) {
       errorAt(trees, field, call, "a @Bridge merge builds a record that declares no type parameters");
       return;
@@ -3130,7 +3232,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       super.error(field, message);
       return;
     }
-    final var rows = new FieldRows(processingEnv, trees);
+    final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
     final var row = refusedProperty == null ? null : rows.rowReading(field, refusedProperty);
     final var call = row != null ? row : rows.initializerCall(field);
     final var label = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
@@ -4286,6 +4388,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // established the idiom with its __pp_ prelude.
     final var forwardLocals = new LinkedHashMap<String, String>();
     final var forwardPaths = new HashMap<String, SourcePathPlan>();
+    pathFields.clear();
     for (final var path : sourcePaths) forwardPaths.put(path.row().target(), path);
     // Each gate is tested by a helper of its own, numbered in the order the rows reach it.
     final var gateHelpers = new LinkedHashMap<FieldRows.Gate, Integer>();
@@ -4318,6 +4421,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final Function<String, String> readPaired = targetName -> {
       final var srcName = reverseRenames.getOrDefault(targetName, targetName);
+      pathFields.putIfAbsent(targetName, srcName);
       final var sf = fieldByName(paired.source(), srcName);
       final var local = "__fs_" + srcName;
       forwardLocals.putIfAbsent(
@@ -4356,6 +4460,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Function<String, String> readForwardPlain = targetName -> {
       final var path = forwardPaths.get(targetName);
       if (path != null) {
+        pathFields.put(targetName, path.row().properties().getFirst());
         final var read = pathRead(path, forwardLocals, paired, sourceFields, source);
         final var gate = gatedPaths.get(path.row().order());
         if (gate == null) return read;
@@ -7619,7 +7724,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       //      whichever of those is the primitive (primitiveDefaultLiteral is empty for the
       // wrapper).
       if (isPrimitiveWrapperPair(sf.type(), tf.type())) {
-        final var fwdNullDefault = primitiveDefaultLiteral(tf.type().getKind()).orElse(null);
+        // A chain refuses a null into a primitive, in the runtime path's words.
+        final var fwdNullDefault = tf.type().getKind().isPrimitive()
+          ? !chainLane()
+            ? nullIntoPrimitive(target, tf.name(), tf.type(), sf.name())
+            : writesPrimitive(target, tf.name())
+              ? nullIntoPrimitive(target, tf.name(), tf.type(), sf.name())
+              : null
+          : null;
         final var bwdNullDefault = primitiveDefaultLiteral(sf.type().getKind()).orElse(null);
         plans.put(sf.name(), FieldPlan.primWrapper(fwdNullDefault, bwdNullDefault));
         continue;
@@ -7639,6 +7751,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         ? sf.name()
         : PairingMessages.renamedComponent(sf.name(), tf.name());
       fieldComponent = component;
+      fieldSource = sf.name();
+      fieldTarget = tf.name();
       final var builtIn = lift == null ? rules.builtIn(sf.type(), tf.type(), component, lenient) : null;
       if (builtIn != null) {
         final var name = planBuiltIn(source, target, sf.type(), tf.type(), component, builtIn);
@@ -7797,7 +7911,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           parentPkg
         );
         if (subPlan == null) return null;
-        final var primitiveDefault = primitiveDefaultLiteral(tf.type().getKind()).orElse(null);
+        // The catch around the conversion names the source property.
+        final var primitiveDefault =
+          tf.type().getKind().isPrimitive() && (!chainLane() || writesPrimitive(target, tf.name()))
+            ? nullIntoPrimitive(target, tf.name(), tf.type(), null)
+            : null;
         plans.put(sf.name(), primitiveDefault == null ? subPlan : subPlan.withForwardDefault(primitiveDefault));
         continue;
       }
@@ -8365,6 +8483,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var name = "__Nested" + nestedElements.size();
     nestedElements.put(name, new NestedElement(srcType, tgtType, FieldPlan.ofKind(FieldPlan.Kind.CONVERT, name)));
     builtInComponents.put(name, component);
+    if (
+      chainLane() &&
+      tgtType.getKind().isPrimitive() &&
+      !srcType.getKind().isPrimitive() &&
+      writesPrimitive(target, fieldTarget)
+    ) builtInNeeded.put(name, nullIntoPrimitive(target, fieldTarget, tgtType, fieldSource));
     return name;
   }
 
@@ -8377,6 +8501,17 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** The name each nested class of a built-in conversion gives a value it cannot convert. */
   private final Map<String, String> builtInComponents = new HashMap<>();
+
+  /**
+   * What the forward direction of each nested class of a built-in conversion in a chain's lane
+   * gives for a null into a primitive: the refusal, by the class's name.
+   */
+  private final Map<String, String> builtInNeeded = new HashMap<>();
+
+  /** The source and target property being planned, set beside {@link #fieldComponent}. */
+  private String fieldSource;
+
+  private String fieldTarget;
 
   /**
    * Plan a list against a set, either way round, as a nested class whose {@code forward} rebuilds
@@ -8701,8 +8836,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         emitEnumDirection(out, "backward", element.tgt(), element.src());
       } else if (plan.kind() == FieldPlan.Kind.CONVERT) {
         final var component = builtInComponents.get(entry.getKey());
-        emitConvertDirection(out, "forward", element.src(), element.tgt(), component, false);
-        emitConvertDirection(out, "backward", element.tgt(), element.src(), component, true);
+        final var needed = builtInNeeded.get(entry.getKey());
+        emitConvertDirection(out, "forward", element.src(), element.tgt(), component, false, needed);
+        emitConvertDirection(out, "backward", element.tgt(), element.src(), component, true, null);
       } else if (plan.kind() == FieldPlan.Kind.RESHAPE) {
         emitReshapeDirection(out, "forward", element.src(), element.tgt(), plan.subBridgeName(), bridgePkg);
         emitReshapeDirection(out, "backward", element.tgt(), element.src(), plan.subBridgeName(), bridgePkg);
@@ -8841,7 +8977,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * and the value in the shared spec's words; a value is written as text by {@code String.valueOf},
    * an enum constant by its name; and a number is widened as Java widens it. The backward direction
    * of a widening, which only a forward-only bridge has, refuses, as the runtime's does. {@code
-   * backward} is true for that direction, whose {@code from} is the pair's target.
+   * backward} is true for that direction, whose {@code from} is the pair's target. {@code needed},
+   * where not null, is what a null gives in place of the primitive's default: a chain's refusal.
    */
   private void emitConvertDirection(
     final PrintWriter out,
@@ -8849,7 +8986,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeMirror from,
     final TypeMirror to,
     final String component,
-    final boolean backward
+    final boolean backward,
+    final String needed
   ) {
     // A chain's class converts forward only, so it has nothing to convert back.
     if (chainLane() && "backward".equals(direction)) return;
@@ -8867,7 +9005,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return;
     }
     if (!from.getKind().isPrimitive()) {
-      out.println("      if (in == null) return " + primitiveDefaultLiteral(to.getKind()).orElse("null") + ";");
+      out.println(
+        "      if (in == null) return " +
+          (needed != null ? needed : primitiveDefaultLiteral(to.getKind()).orElse("null")) +
+          ";"
+      );
     }
     if (in == Scalar.STRING) {
       final var failure =
@@ -10082,7 +10224,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       "; } catch (final io.github.eschizoid.telescope.conversion.RefusedValueException __refusedValue) { throw" +
       " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__refusedValue, " +
       literal(property) +
-      "); } } }"
+      "); }" +
+      // A chain's refusal of a null into a primitive is named by the property too.
+      (chainLane()
+        ? " catch (final java.lang.IllegalArgumentException __needed) { throw" +
+          " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__needed, " +
+          literal(property) +
+          "); }"
+        : "") +
+      " } }"
     );
     return (
       "io.github.eschizoid.telescope.conversion.ContainerCopy.located(" +
@@ -10144,6 +10294,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           "))"
         : fwdHelper;
       // A null Optional into a primitive gives its default, as an empty one does.
+      // A chain's refusal of an empty one is called only where it is empty.
       case OPTIONAL_TO_NULLABLE -> "(" +
       readExpr +
       " == null ? " +
@@ -10152,9 +10303,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       readExpr +
       ".map(" +
       fwdElement +
-      ").orElse(" +
-      (plan.fwdNullDefault() == null ? "null" : plan.fwdNullDefault()) +
-      "))";
+      ")" +
+      (plan.fwdNullDefault() != null && chainLane()
+        ? ".orElseGet(() -> " + plan.fwdNullDefault() + "))"
+        : ".orElse(" + (plan.fwdNullDefault() == null ? "null" : plan.fwdNullDefault()) + "))");
       case NULLABLE_TO_OPTIONAL -> "Optional.ofNullable(" + readExpr + ").map(" + fwdElement + ")";
       // Qualifier dispatch: emit a direct {@code UsingClass.methodName(value)} call. Otherwise
       // dispatch through the {@code __tx_<field>} BridgeFn singleton instance (legacy shape).
@@ -11363,6 +11515,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           position +
           ");"
       );
+      // A chain's refusal of a null into a primitive is named by the element's position too.
+      if (component == null && chainLane()) {
+        out.println(indent + "} catch (final java.lang.IllegalArgumentException __needed) {");
+        out.println(
+          indent + "  throw io.github.eschizoid.telescope.conversion.ContainerCopy.at(__needed, " + position + ");"
+        );
+      }
     }
     if (component != null) emitLocatedCatch(out, indent, component, position, !entered);
     if (entered) {
@@ -13658,7 +13817,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         for (final var pa : rebuild.constructor().getParameters()) {
           final var name = pa.getSimpleName().toString();
           final var gives = transformed.contains(name) ? transformGives.get(name) : null;
-          final var value = read.apply(name);
+          final var value = boxedIntoPrimitive(read.apply(name), gives, pa.asType(), to, toFields, name);
           final var held = heldAs(pa.asType());
           final var checked = writtenResult(value, gives, held, to, name);
           slots.add(new CtorSlot(name, pa.asType(), checked));
@@ -13692,7 +13851,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           final var gives = transformed.contains(f.name()) ? transformGives.get(f.name()) : null;
           final var argument =
             gives == null
-              ? read.apply(f.name())
+              ? boxedIntoPrimitive(
+                  read.apply(f.name()),
+                  null,
+                  writeSlotType(to, rebuild, f.name(), null, null),
+                  to,
+                  toFields,
+                  f.name()
+                )
               : resultArgument(
                   read.apply(f.name()),
                   gives,
@@ -13781,7 +13947,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             types.isAssignable(gives, choice.argument())
           ) {
             final var call = "{ final " + boundArgumentText(to, choice) + " __arg = __tv; out." + setter + "(__arg); }";
-            if (choice.argument().getKind().isPrimitive() && !gives.getKind().isPrimitive()) {
+            if (choice.argument().getKind().isPrimitive() && !gives.getKind().isPrimitive() && chainLane()) {
+              // A chain refuses the null the setter would be skipped for.
+              sb.append("{ final ").append(gives).append(" __tv = ");
+              sb.append(presentInto(value, to, f.name(), choice.argument())).append("; ").append(call).append(" } ");
+            } else if (choice.argument().getKind().isPrimitive() && !gives.getKind().isPrimitive()) {
               sb.append("{ final ").append(gives).append(" __tv = ").append(value).append("; ");
               sb.append("if (__tv != null) ").append(call).append(" } ");
             } else {
@@ -13802,12 +13972,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             !mirrorProps().mentionsTypeVariable(f.type())
           ) {
             // A reference value bound for a primitive parameter is skipped when null, as the
-            // runtime writer skips it, and otherwise unboxed into the chosen parameter's type.
+            // runtime writer skips it, and otherwise unboxed into the chosen parameter's type; a
+            // chain refuses the null.
             sb
               .append("{ final ")
               .append(boxedType(f.type()))
               .append(" __tv = ")
-              .append(value)
+              .append(chainLane() ? presentInto(value, to, f.name(), choice.argument()) : value)
               .append("; if (__tv != null) { final ")
               .append(choice.argumentText())
               .append(" __arg = __tv; out.")
@@ -14740,6 +14911,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeElement owner,
     final String property
   ) {
+    if (wrapperIntoPrimitive(gives, parameter) && chainLane()) return presentInto(value, owner, property, parameter);
     if (wrapperIntoPrimitive(gives, parameter)) {
       final var kind = processingEnv.getTypeUtils().unboxedType(gives).getKind();
       orElseKinds.add(kind);

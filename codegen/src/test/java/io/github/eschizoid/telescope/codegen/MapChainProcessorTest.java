@@ -233,6 +233,8 @@ class MapChainProcessorTest {
           " OrderMappers_RECEIPT_PaymentToPaymentShown.forward(__fs_payment);",
         "} catch (final io.github.eschizoid.telescope.conversion.RefusedValueException __refusedValue) { throw" +
           " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__refusedValue, \"payment\");",
+        "} catch (final java.lang.IllegalArgumentException __needed) { throw" +
+          " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__needed, \"payment\");",
         "} } };",
         "final java.math.BigDecimal __cv_total = switch (0) { default -> { try { yield s.total();",
         "} catch (final RuntimeException __failure) { throw io.github.eschizoid.telescope.conversion.MappedAt.at(" +
@@ -944,7 +946,7 @@ class MapChainProcessorTest {
         """
       )
     );
-    final var reason = "null was sent, and replace needs a value here (Line.quantity is an int); nothing was written";
+    final var reason = "a value is needed here (Line.quantity is an int); nothing was written";
     for (final var column : List.of(columns.runtime, columns.generated)) {
       final var path = column == columns.runtime ? "runtime" : "generated";
       assertEquals(
