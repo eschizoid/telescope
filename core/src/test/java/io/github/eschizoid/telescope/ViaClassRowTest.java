@@ -218,7 +218,7 @@ class ViaClassRowTest {
         via(Circles::shapes, CirclesDto::shapes, Unrelated.class)
       )
     );
-    assertTrue(never.getMessage().contains("to a mapper of Integer, but it never holds a Integer"), never::getMessage);
+    assertTrue(never.getMessage().contains("is a mapper of Integer, but it never holds a Integer"), never::getMessage);
   }
 
   public record Score(int n) {}
