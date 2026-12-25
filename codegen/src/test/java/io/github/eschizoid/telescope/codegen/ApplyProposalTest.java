@@ -356,20 +356,12 @@ class ApplyProposalTest {
     """;
 
   @Test
-  @DisplayName("a setOnce with no matching: write it each time with set, or find elements by a key")
+  @DisplayName("a setOnce with no matching leaves a held object's property as it is")
   void onceUnmatched() {
-    refused(
-      program(
-        RANKED,
-        "apply(C.S.class).to(C.H.class).setOnce(C.H::getRank).using(C.Ranks::rank)",
-        "new H()",
-        "new S(\"new\")"
-      ),
-      "M.U: setOnce(H::getRank) writes only an object a change makes, and an updater with no matching makes one" +
-        " exactly where set writes it\n  Write set(H::getRank) to write it each time, or matching(...) if elements" +
-        " are found by a key"
+    works(
+      program(RANKED, "apply(C.S.class).to(C.H.class).setOnce(C.H::getRank).to(9)", "new H()", "new S(\"new\")"),
+      "new 1"
     );
-    works(program(RANKED, "apply(C.S.class).to(C.H.class)", "new H()", "new S(\"new\")"), "new 1");
   }
 
   @Test

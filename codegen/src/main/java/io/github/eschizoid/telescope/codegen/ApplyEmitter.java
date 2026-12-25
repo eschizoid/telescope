@@ -109,7 +109,24 @@ final class ApplyEmitter {
   void collect(final Trees trees, final VariableElement field) {
     this.trees = trees;
     if (!analysed.containsKey(keyOf(field))) pending.add(keyOf(field));
+    namedBy(new ApplyWords(env, trees).eachFields(field));
   }
+
+  /**
+   * Records that a chain of this compilation names {@code fields}, so a {@code setOnce} in one with
+   * no {@code matching} runs where that chain makes an object, and draws no note.
+   */
+  void namedBy(final List<VariableElement> fields) {
+    for (final var field : fields) named.add(keyOf(field));
+  }
+
+  /**
+   * The notes on a {@code setOnce} in an updater with no {@code matching}, by the field's key, each
+   * written at the end unless a chain of this compilation names the field.
+   */
+  private final Map<String, List<String>> notes = new LinkedHashMap<>();
+
+  private final Set<String> named = new HashSet<>();
 
   /** Whether {@code field} is one this emitter takes. */
   boolean takes(final VariableElement field) {
@@ -117,11 +134,26 @@ final class ApplyEmitter {
   }
 
   /**
+   * Writes every chain taken that is ready, and in the final round the notes no chain of the
+   * compilation answered.
+   */
+  void round(final boolean last) {
+    if (!pending.isEmpty()) analyseReady(last);
+    if (!last) return;
+    // A note, never a warning: a -Werror build stays green.
+    for (final var entry : notes.entrySet()) {
+      if (named.contains(entry.getKey())) continue;
+      final var field = fieldOf(entry.getKey());
+      for (final var note : entry.getValue()) env.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
+    }
+    notes.clear();
+  }
+
+  /**
    * Writes every chain taken that is ready: in the final round all of them, before it those over no
    * class Lombok fills in, nor naming a chain that waits.
    */
-  void round(final boolean last) {
-    if (pending.isEmpty()) return;
+  private void analyseReady(final boolean last) {
     final var words = new ApplyWords(env, trees);
     final var current = new ArrayList<VariableElement>();
     for (final var key : List.copyOf(pending)) {
@@ -262,7 +294,10 @@ final class ApplyEmitter {
           word.element() == null ? Set.of() : reader.excepted(word.element(), word.elementSent()),
           word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() == null,
           word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() != null,
-          word.once()
+          word.once(),
+          word.element() != null && !word.elementKeyed() && analysed.containsKey(keyOf(word.element()))
+            ? analysed.get(keyOf(word.element())).plan().incomplete()
+            : List.of()
         )
       );
     }
@@ -282,6 +317,19 @@ final class ApplyEmitter {
       error(field, checked.refusal());
       return;
     }
+    // A class that contains itself makes an object of the own pair below it, which a setOnce
+    // writes.
+    final var ownBelow = checked
+      .plan()
+      .pairs()
+      .containsKey(new ApplyRules<>(props, facts).pairKey(read.sent().asType(), read.held().asType()));
+    if (read.keyHeld() == null && !ownBelow) {
+      for (final var word : read.words()) {
+        if (word.once()) notes
+          .computeIfAbsent(keyOf(field), __ -> new ArrayList<>())
+          .add(ApplyWording.onceUnmatched(read.label(), word.written()));
+      }
+    }
     final var pkg = env.getElementUtils().getPackageOf(read.declaring()).getQualifiedName().toString();
     final var declaring = new ArrayList<String>();
     for (Element type = read.declaring(); type instanceof TypeElement each; type = type.getEnclosingElement()) {
@@ -295,7 +343,7 @@ final class ApplyEmitter {
           read.label() +
             ": no code is generated for this mapper, since " +
             label(word.element()) +
-            ", which its each names, has none, so it works out each change as it runs, which is slower"
+            ", which it names, has none, so it works out each change as it runs, which is slower"
         );
         return;
       }
@@ -739,9 +787,17 @@ final class ApplyEmitter {
      */
     private void nothingMethod(final Source out) {
       final var nested = new HashMap<String, String>();
+      final var updaters = new HashMap<String, String>();
       for (final var step : plan.steps()) {
         final var seen = step instanceof ApplyRules.Defaulted<TypeMirror> defaulted ? defaulted.step() : step;
         if (seen instanceof ApplyRules.Nested<TypeMirror> n) nested.put(n.sent(), nestedSuffix(n));
+        if (seen instanceof ApplyRules.Worded<TypeMirror> w) {
+          final var word = analysis.read().words().get(w.word());
+          if (word.kind() == ApplyRules.Kind.UPDATER && word.reads() != null) updaters.put(
+            word.reads(),
+            analysed.get(keyOf(word.element())).simple()
+          );
+        }
       }
       out.line("  /** Whether {@code sent} sends nothing, at every depth. */");
       out.line(
@@ -756,8 +812,14 @@ final class ApplyEmitter {
         final var value = fresh();
         out.line("    final var " + value + " = " + sentRead(each.name()) + ";");
         final var child = nested.get(each.name());
-        if (child == null) out.line("    if (" + value + " != null) return false;");
-        else out.line("    if (" + value + " != null && !nothing" + child + "(" + value + ", seen)) return false;");
+        final var updater = updaters.get(each.name());
+        if (child != null) out.line(
+          "    if (" + value + " != null && !nothing" + child + "(" + value + ", seen)) return false;"
+        );
+        else if (updater != null) out.line(
+          "    if (" + value + " != null && !" + updater + ".CODE.nothing(" + value + ")) return false;"
+        );
+        else out.line("    if (" + value + " != null) return false;");
       }
       out.line("    return true;");
       out.line("  }").blank();
@@ -882,6 +944,30 @@ final class ApplyEmitter {
           final var value = fresh();
           out.line("    final var " + value + " = " + sentRead(refer.sent()) + ";");
           out.line("    " + write + "(" + referred(refer, value) + ");");
+        }
+        case ApplyRules.EachValue<TypeMirror> each -> {
+          final var element = elementOf(each.word());
+          final var value = fresh();
+          out.line(
+            "    Changes.entriesBuilt(made, " +
+              accessors(property) +
+              ", " +
+              read(sent, "sent", each.sent()) +
+              ", " +
+              declared(each.type()) +
+              ", " +
+              value +
+              " -> " +
+              element.simple() +
+              ".forward(" +
+              value +
+              elementArgs(element) +
+              "), " +
+              messages(property) +
+              ", \"" +
+              escape(sentField(each.sent())) +
+              "\");"
+          );
         }
         case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, null);
         case ApplyRules.Defaulted<TypeMirror> defaulted -> {
@@ -1196,6 +1282,54 @@ final class ApplyEmitter {
           out.line(indent + setTo(property, made));
           if (update) out.line("    }");
         }
+        case ApplyRules.EachValue<TypeMirror> each -> {
+          final var element = elementOf(each.word());
+          final var args = elementArgs(element);
+          final var at = fresh();
+          final var value = fresh();
+          final var into = fresh();
+          final var made = fresh();
+          out.line(
+            "    Changes.entries(held, " +
+              accessors(property) +
+              ", " +
+              read(sent, "sent", each.sent()) +
+              ", " +
+              update +
+              ", " +
+              declared(each.type()) +
+              ", (" +
+              at +
+              ", " +
+              value +
+              ", " +
+              into +
+              ") -> " +
+              element.simple() +
+              ".prepare" +
+              (update ? "Update" : "Replace") +
+              "(" +
+              at +
+              ", " +
+              value +
+              args +
+              ", " +
+              into +
+              "), " +
+              made +
+              " -> " +
+              (update ? element.simple() + ".CODE.nothing(" + made + ") ? null : " : "") +
+              element.simple() +
+              ".forward(" +
+              made +
+              args +
+              "), " +
+              messages(property) +
+              ", \"" +
+              escape(sentField(each.sent())) +
+              "\", writes);"
+          );
+        }
         case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, update);
         case ApplyRules.Defaulted<TypeMirror> defaulted -> {
           out.line("    if (" + sentRead(defaulted.sent()) + " == null) {");
@@ -1378,6 +1512,10 @@ final class ApplyEmitter {
           out.line(indent + (building ? write + "(" + given + ");" : setTo(property, given)));
           return;
         }
+        case UPDATER -> {
+          updating(out, word, property, update);
+          return;
+        }
         case EACH -> throw new IllegalStateException("each is no set word");
         default -> throw new IllegalStateException("no word " + word.kind());
       }
@@ -1419,6 +1557,73 @@ final class ApplyEmitter {
       }
       if (primitive) refuseNull(out, indent, word, property, type, value);
       out.line(indent + setTo(property, value));
+    }
+
+    /**
+     * The lines of a {@code set(...).from(step, UPDATER)}: for a new object ({@code update} null)
+     * one the updater makes, else the change of the nested object held through the updater, or one
+     * it makes where none is held. Where the step gives null, an update writes nothing and a
+     * replace writes the {@code orElse}, else null. A refusal names the field sent.
+     */
+    private void updating(final Source out, final ApplyWords.Word word, final String property, final Boolean update) {
+      final var element = analysed.get(keyOf(word.element()));
+      final var args = elementArgs(element);
+      final var under = escape(word.reads() != null ? word.reads() : property);
+      final var fallback = word.orElse() == null ? "null" : word.orElse();
+      final var value = fresh();
+      final var refused = fresh();
+      out.line("    final var " + value + " = " + call(word.steps().getFirst(), "sent") + ";");
+      if (update == null) {
+        if (word.orElse() != null) out.line(
+          "    if (" + value + " == null) made." + setter(property) + "(" + fallback + ");"
+        );
+        out.line("    if (" + value + " != null) {");
+        out.line("      writes.enter(" + value + ", \"" + under + "\");");
+        out.line("      try {");
+        out.line("        made." + setter(property) + "(" + element.simple() + ".forward(" + value + args + "));");
+        out.line("      } catch (final RefusedValueException " + refused + ") {");
+        out.line("        throw Changes.under(" + refused + ", \"" + under + "\");");
+        out.line("      }");
+        out.line("      writes.leave(" + value + ");");
+        out.line("    }");
+        return;
+      }
+      final var at = fresh();
+      final var made = fresh();
+      if (update) out.line("    if (" + value + " != null) {");
+      else {
+        out.line("    if (" + value + " == null) " + setTo(property, fallback));
+        out.line("    else {");
+      }
+      out.line("      writes.enter(" + value + ", \"" + under + "\");");
+      out.line("      final var " + at + " = held." + getter(held, property) + "();");
+      out.line("      try {");
+      out.line("        if (" + at + " != null) {");
+      out.line(
+        "          " +
+          element.simple() +
+          ".prepare" +
+          (update ? "Update" : "Replace") +
+          "(" +
+          at +
+          ", " +
+          value +
+          args +
+          ", writes);"
+      );
+      out.line("          // A getter giving a new object each time took the change into a copy: write it back.");
+      out.line("          if (held." + getter(held, property) + "() != " + at + ") " + setTo(property, at));
+      out.line(
+        update ? "        } else if (!" + element.simple() + ".CODE.nothing(" + value + ")) {" : "        } else {"
+      );
+      out.line("          final var " + made + " = " + element.simple() + ".forward(" + value + args + ");");
+      out.line("          " + setTo(property, made));
+      out.line("        }");
+      out.line("      } catch (final RefusedValueException " + refused + ") {");
+      out.line("        throw Changes.under(" + refused + ", \"" + under + "\");");
+      out.line("      }");
+      out.line("      writes.leave(" + value + ");");
+      out.line("    }");
     }
 
     /**
@@ -1508,7 +1713,12 @@ final class ApplyEmitter {
     }
 
     private Analysis element(final ApplyRules.Each<TypeMirror> each) {
-      return analysed.get(keyOf(analysis.read().words().get(each.word()).element()));
+      return elementOf(each.word());
+    }
+
+    /** The analysis of the updater the word at {@code word} names. */
+    private Analysis elementOf(final int word) {
+      return analysed.get(keyOf(analysis.read().words().get(word).element()));
     }
 
     /** A new constant matching the elements of {@code each}. */

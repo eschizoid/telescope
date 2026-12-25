@@ -758,6 +758,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.Fixed __ -> "To";
       case ChainWord.Constants __ -> "Constant";
       case ChainWord.EachEdit __ -> "Each";
+      case ChainWord.Updating __ -> "Updating";
       case ChainWord.Matching __ -> "Matching";
       case ChainWord.Protect __ -> "Protect";
       case ChainWord.Except __ -> "Except";
@@ -803,6 +804,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           yield String.join(",", sources);
         }
         case ChainWord.EachEdit __ -> "";
+        case ChainWord.Updating __ -> "";
         case ChainWord.Matching __ -> "";
         case ChainWord.Protect __ -> "";
         case ChainWord.Except __ -> "";
@@ -1479,6 +1481,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.Fixed __ -> List.of();
       case ChainWord.Constants __ -> List.of();
       case ChainWord.EachEdit __ -> List.of();
+      case ChainWord.Updating __ -> List.of();
       case ChainWord.Matching __ -> List.of();
       case ChainWord.Protect __ -> List.of();
       case ChainWord.Except __ -> List.of();

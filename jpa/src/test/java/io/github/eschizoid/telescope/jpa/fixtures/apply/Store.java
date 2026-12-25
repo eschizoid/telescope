@@ -45,6 +45,8 @@ public final class Store implements AutoCloseable {
         .addAnnotatedClass(ParcelLine.class)
         .addAnnotatedClass(Hamper.class)
         .addAnnotatedClass(HamperLine.class)
+        .addAnnotatedClass(Account.class)
+        .addAnnotatedClass(Profile.class)
         .buildMetadata()
         .buildSessionFactory()
     );

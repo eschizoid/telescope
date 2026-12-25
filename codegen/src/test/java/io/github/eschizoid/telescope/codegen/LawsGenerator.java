@@ -404,7 +404,10 @@ final class LawsGenerator {
     final var held = new ArrayList<Prop>();
     final var sent = new ArrayList<Prop>();
     final var renames = new LinkedHashMap<String, String>();
+    final var updaters = new LinkedHashMap<String, String>();
     refusedTwin = false;
+    // Now and then a class that contains itself, whose words give the next it makes its id.
+    final var self = chance(25);
     held.add(new Prop("id", Scalar.STRING));
     final var pool = new ArrayList<>(
       List.of("name", "count", "level", "big", "flag", "color", "inner", "tags", "set", "flags", "rooms", "lines")
@@ -417,10 +420,12 @@ final class LawsGenerator {
       var sentName = name;
       // Any pair but the one an each writes may be renamed: a renamed property changes as its
       // namesake would, nested objects, lists, sets and maps included.
+      if (self && name.equals("lines")) continue;
       final var renamable =
-        props[0].ty() instanceof Scalar
+        !self &&
+        (props[0].ty() instanceof Scalar
           ? LawsModel.boxed(props[0].ty()).equals(LawsModel.boxed(props[1].ty()))
-          : !name.equals("lines");
+          : !name.equals("lines"));
       if (renamable && chance(35)) {
         sentName = name + "Sent";
         renames.put(name, sentName);
@@ -435,15 +440,28 @@ final class LawsGenerator {
           final var same = refused ? props[0].ty() : boxedNested(props[0].ty());
           props = new Prop[] { new Prop(name, same), new Prop(name, same) };
         }
+      } else if (!self && (name.equals("inner") || name.equals("rooms")) && chance(35)) {
+        // A nested object, or the objects of a map, written through an updater of their own: one of
+        // two classes, or, for a nested object, one of a single class whose word changes a value.
+        if (name.equals("inner") && chance(50)) {
+          final var same = boxedNested(props[0].ty());
+          props = new Prop[] { new Prop(name, same), new Prop(name, same) };
+          updaters.put(name, "SAME");
+        } else updaters.put(name, "INNER");
       }
       held.add(props[0]);
       sent.add(new Prop(sentName, props[1].ty()));
       if (name.equals("lines")) lines = name;
     }
+    if (self) {
+      held.add(new Prop("next", new Obj("H")));
+      sent.add(new Prop("next", new Obj("X")));
+    }
     classes.put("H", new Cls("H", false, held));
     classes.put("X", new Cls("X", chance(70), sent));
     // The held id is never sent, so it needs no word; protect guards it in half the models.
     final var protect = chance(50) ? List.of("id") : List.<String>of();
+    final var given = !self ? null : protect.contains("id") ? "protect" : chance(60) ? "\"made\"" : "null";
     return new ApplyModel(
       pkg,
       new LinkedHashMap<>(classes),
@@ -454,7 +472,9 @@ final class LawsGenerator {
       lines,
       lines != null && chance(50),
       renames.containsKey("inner") && !refusedTwin && chance(50) ? Set.of("inner") : Set.of(),
-      refusedTwin
+      refusedTwin,
+      updaters,
+      given
     );
   }
 
@@ -554,6 +574,7 @@ final class LawsGenerator {
         p.name(),
         switch (p.name()) {
           case "id" -> "h1";
+          case "next" -> chance(40) ? null : nextHeld(m);
           case "lines" -> {
             if (chance(15)) yield null;
             final var out = new ArrayList<>();
@@ -561,6 +582,22 @@ final class LawsGenerator {
             for (var i = 1; i <= n; i++) out.add(new ObjV("Ln").put("id", (long) i).put("qty", i).put("sku", "s" + i));
             yield out;
           }
+          default -> heldScalarOrMore(p.ty());
+        }
+      );
+    }
+    return v;
+  }
+
+  /** The H a held H holds under {@code next}, holding none itself. */
+  private ObjV nextHeld(final ApplyModel m) {
+    final var v = new ObjV("H");
+    for (final var p : m.cls("H").props()) {
+      v.put(
+        p.name(),
+        switch (p.name()) {
+          case "id" -> "h2";
+          case "next" -> null;
           default -> heldScalarOrMore(p.ty());
         }
       );
@@ -601,7 +638,14 @@ final class LawsGenerator {
         .map(Map.Entry::getKey)
         .findFirst()
         .orElse(p.name());
-      v.put(p.name(), chance(45) ? null : sent(p.ty(), heldName, held));
+      v.put(
+        p.name(),
+        chance(45)
+          ? null
+          : p.name().equals("next") && m.self() != null
+            ? sentValue(m, held == null ? null : (ObjV) held.get("next"))
+            : sent(p.ty(), heldName, held)
+      );
     }
     return v;
   }

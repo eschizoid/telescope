@@ -53,6 +53,7 @@ import javax.lang.model.util.Types;
 final class ApplyWords {
 
   private static final String TELESCOPE_FQN = FieldRows.TELESCOPE_FQN;
+  private static final String UPDATER_FQN = "io.github.eschizoid.telescope.conversion.Updater";
   private static final Set<String> WORDS = Set.of(
     "set",
     "from",
@@ -207,16 +208,25 @@ final class ApplyWords {
    * field initialised by an {@code apply(...).to(...)} chain, read by the names written.
    */
   boolean namesApply(final VariableElement field) {
-    if (!(trees.getTree(field) instanceof VariableTree variable)) return false;
+    return !appliesNamed(field).isEmpty();
+  }
+
+  /**
+   * The fields initialised by an {@code apply(...).to(...)} chain that an {@code each} of the
+   * initializer of {@code field}, any chain of calls, names, read by the names written.
+   */
+  List<VariableElement> appliesNamed(final VariableElement field) {
+    final var found = new ArrayList<VariableElement>();
+    if (!(trees.getTree(field) instanceof VariableTree variable)) return found;
     ExpressionTree at = unwrapped(variable.getInitializer());
     while (at instanceof MethodInvocationTree call) {
       if (name(call).equals("each") && call.getArguments().size() == 2) {
         final var named = fieldNamed(field, call.getArguments().get(1));
-        if (named != null && applyField(trees, named)) return true;
+        if (named != null && applyField(trees, named)) found.add(named);
       }
       at = call.getMethodSelect() instanceof MemberSelectTree select ? select.getExpression() : null;
     }
-    return false;
+    return found;
   }
 
   /** The two classes the chain names, read by their names, or null where one cannot be read. */
@@ -233,8 +243,9 @@ final class ApplyWords {
   }
 
   /**
-   * The fields {@code each} names in the chain of {@code field}, read by their names: a field of
-   * the enclosing classes, or one qualified by a class of the same compilation unit's package.
+   * The fields {@code each} and {@code from(step, NAME)} name in the chain of {@code field}, read
+   * by their names: a field of the enclosing classes, or one qualified by a class of the same
+   * compilation unit's package.
    */
   List<VariableElement> eachFields(final VariableElement field) {
     final var found = new ArrayList<VariableElement>();
@@ -242,11 +253,19 @@ final class ApplyWords {
       !(trees.getTree(field) instanceof VariableTree variable) || calls(variable.getInitializer()) == null
     ) return found;
     for (final var call : calls(variable.getInitializer())) {
-      if (!name(call).equals("each") || call.getArguments().size() != 2) continue;
+      if (!(name(call).equals("each") || name(call).equals("from")) || call.getArguments().size() != 2) continue;
       final var named = fieldNamed(field, call.getArguments().get(1));
       if (named != null) found.add(named);
     }
     return found;
+  }
+
+  /** Whether {@code field} is declared as an {@code Updater}. */
+  static boolean updaterTyped(final VariableElement field) {
+    return (
+      field.asType() instanceof DeclaredType declared &&
+      ((TypeElement) declared.asElement()).getQualifiedName().contentEquals(UPDATER_FQN)
+    );
   }
 
   private VariableElement fieldNamed(final VariableElement from, final ExpressionTree tree) {
@@ -444,6 +463,100 @@ final class ApplyWords {
           switch (name(filler)) {
             case "from" -> {
               final var args = filler.getArguments();
+              final var updater = args.size() == 2 ? fieldNamed(field, args.get(1)) : null;
+              if (updater != null && updaterTyped(updater)) {
+                // from(step, UPDATER): the nested object held is changed, or made, by the updater.
+                if (field.equals(updater)) return refused(
+                  field,
+                  declaring,
+                  label,
+                  ApplyWording.nestedOfItself(
+                    label,
+                    written,
+                    args.getFirst() instanceof MemberReferenceTree ref ? ref.getName().toString() : "...",
+                    sent.getSimpleName().toString()
+                  ).substring(label.length() + 2)
+                );
+                if (!applyFields.contains(key(updater))) return leave(
+                  field,
+                  declaring,
+                  label,
+                  sent,
+                  held,
+                  "from names " +
+                    args.get(1) +
+                    ", which is not a mapper of apply(...).to(...) this compilation declares"
+                );
+                if (args.getFirst() instanceof LambdaExpressionTree) {
+                  errors.add(
+                    ChainWording.lambdaGiven(
+                      label,
+                      "from",
+                      written,
+                      "set(" + written + ").from(" + sent.getSimpleName() + "::getX, X::getY)"
+                    )
+                  );
+                  continue;
+                }
+                final var step = step(unit, args.getFirst(), label, written, errors);
+                if (step == null) return leave(
+                  field,
+                  declaring,
+                  label,
+                  sent,
+                  held,
+                  "a step of from(...) for " + written + " is a method the generated code cannot call"
+                );
+                String reads = null;
+                if (step.kind() == Step.Kind.INSTANCE && isProperty(sent, property(step.method(), sent))) {
+                  reads = property(step.method(), sent);
+                }
+                final var fallback =
+                  orElse == null ? null : fallback(unit, orElse, label, written, property, type, givens, errors);
+                if (orElse != null && fallback == null && errors.isEmpty()) {
+                  return leave(
+                    field,
+                    declaring,
+                    label,
+                    sent,
+                    held,
+                    "the orElse of " + written + " is a value the generated code cannot read"
+                  );
+                }
+                final var pair = (DeclaredType) updater.asType();
+                if (
+                  !(pair.getTypeArguments().get(0) instanceof DeclaredType elementSent) ||
+                  !(pair.getTypeArguments().get(1) instanceof DeclaredType elementHeld)
+                ) return leave(
+                  field,
+                  declaring,
+                  label,
+                  sent,
+                  held,
+                  "from names " + args.get(1) + ", whose type names no class it changes"
+                );
+                words.add(
+                  new Word(
+                    ApplyRules.Kind.UPDATER,
+                    property,
+                    written,
+                    reads,
+                    List.of(step),
+                    fallback,
+                    null,
+                    null,
+                    false,
+                    null,
+                    updater,
+                    (TypeElement) elementSent.asElement(),
+                    (TypeElement) elementHeld.asElement(),
+                    keyed(updater),
+                    once
+                  )
+                );
+                kinds.add((once ? "Once" : "") + "Updating" + (orElse == null ? "" : "?"));
+                continue;
+              }
               if (
                 args.size() == 2 &&
                 !(args.get(1) instanceof MemberReferenceTree || args.get(1) instanceof LambdaExpressionTree)

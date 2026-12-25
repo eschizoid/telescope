@@ -228,7 +228,7 @@ final class LawsInterpreter {
   static ObjV apply(final ApplyModel m, final ObjV held, final ObjV sent, final boolean replace) throws Refused {
     final var out = (ObjV) LawsValues.copy(held);
     // The whole change is worked out first; a refusal anywhere leaves the held object as it was.
-    into(m, out, m.cls(m.held()), sent, replace, true);
+    into(m, out, m.cls(m.held()), sent, replace, true, null);
     return out;
   }
 
@@ -238,13 +238,15 @@ final class LawsInterpreter {
     final Cls h,
     final ObjV sent,
     final boolean replace,
-    final boolean root
+    final boolean root,
+    final String through
   ) throws Refused {
     final var named = m.cls(m.sent()).props().stream().map(Prop::name).toList();
     for (final var hp : h.props()) {
       final var name = hp.name();
       // A held property the sent class does not name is not written, protected or not.
       if (root && !named.contains(m.sentOf(name))) continue;
+      if (!root && !m.cls(sent.cls).has(name)) continue;
       final var sv = sent.get(root ? m.sentOf(name) : name);
       final var cur = held.get(name);
       if (root && name.equals(m.lines())) {
@@ -259,9 +261,11 @@ final class LawsInterpreter {
         }
         continue;
       }
+      // A nested object or map of objects an updater of M is named for: what it makes is complete.
+      final var updater = root ? m.updaters().get(name) : null;
       switch (hp.ty()) {
         case Scalar s -> {
-          if (sv != null) held.put(name, scalar(sv, sentScalar(sv), s));
+          if (sv != null) held.put(name, upper(through, name, scalar(sv, sentScalar(sv), s)));
           else if (replace) {
             if (s == Scalar.INT) throw new Refused("replace needs a value for " + name);
             held.put(name, null);
@@ -277,18 +281,28 @@ final class LawsInterpreter {
             if (replace) held.put(name, null);
           } else if (cur == null) {
             // An update sending an object of nulls only builds none.
-            if (replace || !nothing((ObjV) sv)) held.put(name, whole(m, (ObjV) sv, m.cls(o.cls()), false));
-          } else into(m, (ObjV) cur, m.cls(o.cls()), (ObjV) sv, replace, false);
+            if (replace || !nothing((ObjV) sv)) held.put(
+              name,
+              whole(m, (ObjV) sv, m.cls(o.cls()), updater != null, updater)
+            );
+          } else into(m, (ObjV) cur, m.cls(o.cls()), (ObjV) sv, replace, false, updater);
         }
         case ListOf l -> held.put(name, values(cur, (List<?>) sv, replace, false));
         case SetOf s -> held.put(name, values(cur, (List<?>) sv, replace, true));
-        case MapOf mp -> held.put(name, map(m, mp, cur, (Map<?, ?>) sv, replace));
+        case MapOf mp -> held.put(name, map(m, mp, cur, (Map<?, ?>) sv, replace, updater));
         case Opt o -> {
           if (sv != null) held.put(name, sv);
           else if (replace) held.put(name, null);
         }
       }
     }
+  }
+
+  /** {@code value} of property {@code name}, upper-cased where {@code SAME}'s word writes it. */
+  private static Object upper(final String through, final String name, final Object value) {
+    return "SAME".equals(through) && name.equals("a") && value != null
+      ? ((String) value).toUpperCase(Locale.ROOT)
+      : value;
   }
 
   /** Whether {@code sent} sends nothing: every property null, or an object sending nothing. */
@@ -333,7 +347,8 @@ final class LawsInterpreter {
     final MapOf mp,
     final Object cur,
     final Map<?, ?> sent,
-    final boolean replace
+    final boolean replace,
+    final String through
   ) throws Refused {
     @SuppressWarnings("unchecked")
     final var held = (Map<String, Object>) cur;
@@ -358,9 +373,9 @@ final class LawsInterpreter {
         final var was = held == null ? null : (ObjV) held.get(key);
         if (was == null) {
           // An update sending an object of nulls only under a new key builds none.
-          if (replace || !nothing((ObjV) v)) out.put(key, whole(m, (ObjV) v, m.cls(o.cls()), false));
+          if (replace || !nothing((ObjV) v)) out.put(key, whole(m, (ObjV) v, m.cls(o.cls()), through != null, through));
         } else {
-          into(m, was, m.cls(o.cls()), (ObjV) v, replace, false);
+          into(m, was, m.cls(o.cls()), (ObjV) v, replace, false, through);
           out.put(key, was);
         }
       } else out.put(key, v);
@@ -396,10 +411,10 @@ final class LawsInterpreter {
     if (!replace && cur != null) out.addAll(cur);
     for (final var e : sent) {
       final var id = ((ObjV) e).get("id");
-      if (id == null) out.add(whole(m, (ObjV) e, ln, true));
+      if (id == null) out.add(whole(m, (ObjV) e, ln, true, null));
       else {
         final var was = held(cur, id);
-        into(m, was, ln, (ObjV) e, replace, false);
+        into(m, was, ln, (ObjV) e, replace, false, null);
         if (replace) out.add(was);
       }
     }
@@ -415,10 +430,17 @@ final class LawsInterpreter {
 
   /**
    * A new object built whole from what was sent. A new element, an {@code element}, is complete: a
-   * null for a primitive other than its key is refused, as a replace refuses it. Any other new
-   * object leaves the primitive at its default.
+   * null for a primitive other than its key is refused, as a replace refuses it; so is an object an
+   * updater makes where another names it. Any other new object leaves the primitive at its default.
+   * {@code through} names the updater making it, whose words write it.
    */
-  private static ObjV whole(final ApplyModel m, final ObjV sent, final Cls h, final boolean element) throws Refused {
+  private static ObjV whole(
+    final ApplyModel m,
+    final ObjV sent,
+    final Cls h,
+    final boolean element,
+    final String through
+  ) throws Refused {
     final var out = new ObjV(h.name());
     for (final var hp : h.props()) {
       final var sv = sent.get(hp.name());
@@ -428,11 +450,20 @@ final class LawsInterpreter {
       out.put(
         hp.name(),
         switch (hp.ty()) {
-          case Scalar s -> sv == null ? (s == Scalar.INT ? 0 : null) : scalar(sv, sentScalar(sv), s);
-          case Obj o -> sv == null ? null : whole(m, (ObjV) sv, m.cls(o.cls()), false);
+          // The words of the updater write its own pair at every depth: the id of an H made
+          // below.
+          case Scalar s when m.self() != null && h.name().equals(m.held()) && hp.name().equals("id") -> m
+            .self()
+            .equals("\"made\"")
+            ? "made"
+            : null;
+          case Scalar s -> sv == null
+            ? (s == Scalar.INT ? 0 : null)
+            : upper(through, hp.name(), scalar(sv, sentScalar(sv), s));
+          case Obj o -> sv == null ? null : whole(m, (ObjV) sv, m.cls(o.cls()), false, null);
           case ListOf l -> sv == null ? null : values(null, (List<?>) sv, true, false);
           case SetOf s -> sv == null ? null : values(null, (List<?>) sv, true, true);
-          case MapOf mp -> sv == null ? null : map(m, mp, null, (Map<?, ?>) sv, true);
+          case MapOf mp -> sv == null ? null : map(m, mp, null, (Map<?, ?>) sv, true, null);
           case Opt o -> sv;
         }
       );

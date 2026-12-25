@@ -122,3 +122,12 @@ order sent, in the list held, setting only the places that hold another element,
 through an adder and a remover or the container policy says the provider cannot reorder it there or replace it only to
 reorder it, and an empty one sent where none is held leaves an empty one. Every getter is called before the first write,
 and on `update` the getter of a collection an `each` writes is called only where something was sent for it.
+
+`set(H::x).from(step, UPDATER)` changes the nested object held through an updater of its own, or makes it where none is
+held, and `each(H::map, UPDATER)` does the same for the objects of a map, the key finding the one held. Such an updater
+has no `matching`, since a nested object has no key, and is checked as one that makes objects. An object a change makes,
+nested or under a new key, by name or through such an updater, gets every property, or the build refuses, naming the
+updater to declare. What a chain says of its own pair holds wherever that pair comes up again below it, as `map`'s words
+do, so a class that contains itself takes the updater's own `setOnce` at every depth. A `setOnce` in an updater with no
+`matching`, refused by decision 4, is now a note of the processor, which it leaves out where a chain of the same
+compilation names the updater or the class contains itself.

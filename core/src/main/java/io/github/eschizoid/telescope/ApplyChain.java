@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.Telescope.MapAccessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -177,6 +178,25 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       );
     }
 
+    /**
+     * Changes the nested object the property holds through {@code updater}, from what {@code step}
+     * reads, or makes it complete through {@code updater} where none is held:
+     *
+     * <pre>{@code
+     * Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
+     *     .setOnce(Settings::getSince).using(Clock::instant);
+     *
+     * .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
+     * }</pre>
+     *
+     * <p>Where {@code step} gives null, an update writes nothing and a replace clears the property;
+     * otherwise the held object takes the updater's {@code update} or {@code replace}. The updater
+     * has no {@code matching}: a nested object is found by its place, never by a key.
+     */
+    public <M> Sourced<P, E, X> from(final Accessor<P, M> step, final Updater<? super M, X> updater) {
+      return chain.sourced(held(new ChainWord.Updating(target, Objects.requireNonNull(step, "step"), updater, null)));
+    }
+
     private Sourced<P, E, X> path(final Accessor<?, ?>... steps) {
       for (final var step : steps) Objects.requireNonNull(step, "step");
       return chain.sourced(held(new ChainWord.FromSource(target, List.of(steps), null)));
@@ -251,6 +271,12 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
           through.target(),
           through.step(),
           through.mapper(),
+          given
+        );
+        case ChainWord.Updating updating -> new ChainWord.Updating(
+          updating.target(),
+          updating.step(),
+          updating.updater(),
           given
         );
         default -> throw new IllegalStateException("orElse follows a from or a using");
@@ -372,18 +398,20 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
   /**
    * Names the held property {@code target}, written by the word after it only where a change makes
-   * an object: a new element of an {@code each}, or an element a {@code map}'s {@code each} builds
-   * through this updater. {@code setOnce(target).to(null)} writes a new object's property empty:
-   * null, 0 or false for a primitive, an empty {@code Optional}. A held object keeps what it holds,
-   * on {@code update} and {@code replace}. Its pair is {@link #set}, which writes on every change:
+   * an object: a new element of an {@code each}, a nested object or a map's value made through this
+   * updater where another names it, or an element a {@code map}'s {@code each} builds through it.
+   * {@code setOnce(target).to(null)} writes a new object's property empty: null, 0 or false for a
+   * primitive, an empty {@code Optional}. A held object keeps what it holds, on {@code update} and
+   * {@code replace}. Its pair is {@link #set}, which writes on every change:
    *
    * <pre>{@code
    * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made
    * .set(Order::getUpdatedAt).using(Clock::instant)         // written on every change
    * }</pre>
    *
-   * <p>An updater with no {@code matching} refuses it: every object it writes is either the held
-   * one or new, so {@code setOnce} would say nothing {@code set} does not.
+   * <p>An updater with no {@code matching} makes an object only where another updater names it, for
+   * a nested object or the value of a map, or where a {@code map}'s {@code each} builds an element
+   * through it; used alone it never runs the word.
    *
    * @param target the held property, as a method reference
    * @param <X> its type
@@ -411,6 +439,25 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       // updater is first used, naming the field.
       new ChainWord.EachEdit(Objects.requireNonNull(target, "target"), mapper)
     );
+  }
+
+  /**
+   * Writes each value of the held map of objects {@code target} through {@code mapper}, from the
+   * sent map of its name, key by key: the object held under a key sent is changed by the mapper,
+   * and one under a new key made complete by it. An update keeps the keys not sent, and a null
+   * value changes nothing; a replace makes the map hold the keys sent alone. The key finds the held
+   * object, so the mapper has no {@code matching}.
+   *
+   * @param target the held map, as a method reference
+   * @param mapper the mapper changing one value
+   * @param <Y> the held value
+   * @return the chain
+   */
+  // Overloads differing only in the functional interface one position takes are ambiguous for an
+  // implicitly typed lambda there, which the overloads lint reports; a chain refuses a lambda.
+  @SuppressWarnings("overloads")
+  public <Y> ApplyChain<P, E> each(final MapAccessor<E, Y> target, final Updater<?, Y> mapper) {
+    return and(new ChainWord.EachEdit(Objects.requireNonNull(target, "target"), mapper));
   }
 
   /**
@@ -642,6 +689,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
           switch (word) {
             case ChainWord.FromSource from -> "From" + (from.orElse() == null ? "" : "?");
             case ChainWord.Through through -> "From" + (through.orElse() == null ? "" : "?");
+            case ChainWord.Updating updating -> "Updating" + (updating.orElse() == null ? "" : "?");
             case ChainWord.Using using -> "Using" + (using.orElse() == null ? "" : "?");
             case ChainWord.Fixed __ -> "To";
             case ChainWord.EachEdit __ -> "Each";
@@ -680,6 +728,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
         case ChainWord.FromSource from -> from.orElse() == null ? null : from.orElse().held();
         case ChainWord.Using using -> using.orElse() == null ? null : using.orElse().held();
         case ChainWord.Through through -> through.orElse() == null ? null : through.orElse().held();
+        case ChainWord.Updating updating -> updating.orElse() == null ? null : updating.orElse().held();
         default -> null;
       };
       if (given != null) return given;

@@ -144,6 +144,32 @@ public final class ApplyWording {
   }
 
   /**
+   * A {@code set(accessor).from(step, ...)} handed null for its updater, as {@link #eachOfItself}
+   * says of an {@code each}.
+   */
+  public static String nestedOfItself(
+    final String field,
+    final String accessor,
+    final String property,
+    final String sent
+  ) {
+    return (
+      field +
+      ": set(" +
+      accessor +
+      ").from(..., ...) is handed null, as " +
+      field +
+      " itself, or a field declared after it, is while " +
+      field +
+      " is initialised, so an updater cannot change a nested object of its own kind\n  Take " +
+      property +
+      " out of " +
+      sent +
+      ", and change that object in your service"
+    );
+  }
+
+  /**
    * A set that tells its elements apart by the elements themselves, two of which this change makes
    * one; the writes into them are put back.
    */
@@ -283,21 +309,115 @@ public final class ApplyWording {
   }
 
   /**
-   * A {@code setOnce} writing {@code written} in an updater with no {@code matching}, whose every
-   * run writes either the held object or, on {@code replace} and in a {@code map}'s {@code each},
-   * only new ones, so it never tells apart two cases a reader could see.
+   * The note on a {@code setOnce} writing {@code written} in an updater with no {@code matching}:
+   * such an updater makes an object only where another updater names it, for a nested object or the
+   * value of a map, or where a {@code map}'s {@code each} builds an element through it.
    */
   public static String onceUnmatched(final String field, final String written) {
+    return field + ": setOnce(" + written + ") runs only where another updater names this one, or beside matching";
+  }
+
+  /**
+   * A nested object of class {@code held}, made from a {@code sent} where none is held, which gets
+   * no {@code property}, whose accessor is {@code accessor}: nothing sent names it, and no word
+   * reaches it below the mapper's own pair. {@code naming} is the word naming an updater of the
+   * pair in its place, which says where the property comes from; {@code constructed} where a change
+   * builds a {@code held} by a constructor taking nothing, whose value it can keep.
+   */
+  public static String nestedGetsNone(
+    final String field,
+    final String held,
+    final String property,
+    final String sent,
+    final String accessor,
+    final boolean constructed,
+    final String naming
+  ) {
     return (
       field +
-      ": setOnce(" +
-      written +
-      ") writes only an object a change makes, and an updater with no matching makes one exactly where" +
-      " set writes it" +
-      "\n  Write set(" +
-      written +
-      ") to write it each time, or matching(...) if elements are found by a key"
+      ": a new " +
+      held +
+      " gets no " +
+      property +
+      "\n  Declare an Updater<" +
+      sent +
+      ", " +
+      held +
+      "> with " +
+      ways(held, accessor, constructed) +
+      ", and name it: " +
+      naming
     );
+  }
+
+  /**
+   * A property {@code property} of {@code held}, the mapper's own class, that an object of the
+   * mapper's own pair made below it, through {@code below}, gets nowhere: the chain's words, which
+   * write that pair at every depth, give it none.
+   */
+  public static String ownGetsNone(
+    final String field,
+    final String held,
+    final String property,
+    final String below,
+    final String accessor,
+    final boolean constructed
+  ) {
+    return (
+      field +
+      ": a new " +
+      held +
+      " gets no " +
+      property +
+      " where " +
+      below +
+      " is made\n  Write " +
+      ways(held, accessor, constructed).replaceFirst("\\.using\\(\\.\\.\\.\\)", ".using(...) here")
+    );
+  }
+
+  /**
+   * The words giving a new {@code held} the property {@code accessor} reads, as a refusal lists
+   * them.
+   */
+  private static String ways(final String held, final String accessor, final boolean constructed) {
+    return (
+      "setOnce(" +
+      accessor +
+      ").using(...), or .to(null) to leave it empty" +
+      (constructed ? ", or protect(" + accessor + ") to keep what new " + held + "() gives it" : "")
+    );
+  }
+
+  /**
+   * The updater {@code mapper}, named by {@code word} for a nested object or the values of a map,
+   * which has a {@code matching}: such an object is found by its place, never by a key.
+   */
+  public static String nestedKeyed(final String field, final String word, final String mapper) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      mapper +
+      ", which has a matching, and a nested object has no key" +
+      "\n  Take the matching out of " +
+      mapper
+    );
+  }
+
+  /**
+   * The name a refusal proposes for the constant holding an updater of the objects {@code property}
+   * holds: the property's name in capitals, its words joined by underscores.
+   */
+  public static String constant(final String property) {
+    final var out = new StringBuilder();
+    for (var i = 0; i < property.length(); i++) {
+      final var c = property.charAt(i);
+      if (Character.isUpperCase(c) && i > 0) out.append('_');
+      out.append(Character.toUpperCase(c));
+    }
+    return out.toString();
   }
 
   /**
