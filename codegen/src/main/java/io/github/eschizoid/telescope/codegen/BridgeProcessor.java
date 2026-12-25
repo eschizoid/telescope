@@ -1322,6 +1322,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             into.add(field);
             continue;
           }
+          final var nameless = rows.nameless(field);
+          if (nameless != null) {
+            // Asked for any type of this chain, javac would write the nameless type into the tree.
+            leaveToRuntime(
+              type,
+              field,
+              Diagnostic.Kind.NOTE,
+              ChainWording.namelessParameter(label, nameless.parameter(), nameless.type(), nameless.all()),
+              nameless.parameter() + " has no type Java can name"
+            );
+            continue;
+          }
           if (!rows.telescopeChain(field)) continue;
           final var held =
             field.getModifiers().contains(Modifier.STATIC) && field.getModifiers().contains(Modifier.FINAL);

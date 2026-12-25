@@ -480,6 +480,12 @@ final class ChainForm {
             } else if (!optional) {
               step = "e -> e == null ? null : " + called(method, "e");
             }
+            // An element of a wildcard with a bound has no type Java can name in a lambda inside
+            // the chain's lambda, so its type is written, as the processor's note says to.
+            final var bound = WILDCARD_ELEMENT.matcher(given);
+            if (bound.matches() && step.startsWith("e -> ") && !MAP_TYPE.matcher(given).find()) {
+              step = "(" + bound.group(1) + " e) -> " + step.substring("e -> ".length());
+            }
             return said(
               "\n    .set(" +
                 target.word() +
@@ -578,6 +584,9 @@ final class ChainForm {
     final var at = step.lastIndexOf("::");
     return step.substring(0, at) + "." + step.substring(at + 2) + "(" + argument + ")";
   }
+
+  /** A container whose one type argument is a wildcard with a bound, the bound captured. */
+  private static final Pattern WILDCARD_ELEMENT = Pattern.compile("[\\w.$]+<\\?\\s*extends\\s+([\\w.$]+)>");
 
   /**
    * The expression converting each element of the container {@code read} gives through {@code
