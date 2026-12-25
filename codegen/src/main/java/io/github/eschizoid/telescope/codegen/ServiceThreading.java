@@ -30,11 +30,22 @@ final class ServiceThreading {
   /** A service a bridge takes: its class's qualified name and the name it is passed by. */
   record Service(String type, String variable) {}
 
-  /** One need a bridge's {@code serviceNeeds()} lists, as Java source. */
+  /**
+   * One need a bridge's {@code serviceNeeds()} lists, as Java source. A need with no row stands for
+   * every need of the generated class {@code serviceType} names, a mapper compiled apart, read from
+   * its {@code BRIDGE_FN} as it runs, each in {@code in} unless it names a mapper of its own.
+   */
   record Need(String serviceType, String row, String in, String explain, String referenced) {
     /** A need of a row that calls a service, which makes no reference. */
     Need(final String serviceType, final String row, final String in, final String explain) {
       this(serviceType, row, in, explain, null);
+    }
+
+    /**
+     * Every need of {@code generated}, the class of the mapper field {@code label} compiled apart.
+     */
+    static Need everyOf(final String generated, final String label) {
+      return new Need(generated, null, label, null, null);
     }
   }
 
@@ -219,8 +230,7 @@ final class ServiceThreading {
   /** The refusal of a call on the bridge made without the service {@code need} calls. */
   private static String unbound(final Need need) {
     return (
-      need.row() +
-      (need.in() == null ? "" : " in " + need.in()) +
+      (need.row() == null ? need.in() : need.row() + (need.in() == null ? "" : " in " + need.in())) +
       " calls a service, and none is bound. Inject the field's mapper bean, or bind it with with(...)."
     );
   }
@@ -229,6 +239,22 @@ final class ServiceThreading {
   private static String unbound(final List<Need> needs, final Service service) {
     for (final var need : needs) if (need.serviceType().equals(service.type())) return unbound(need);
     return unbound(needs);
+  }
+
+  /** {@code need} as the source of a {@code ServiceNeeds.Need}. */
+  private static String needSource(final Need need) {
+    return (
+      "new io.github.eschizoid.telescope.conversion.ServiceNeeds.Need(" +
+      need.serviceType() +
+      ".class, " +
+      quoted(need.row()) +
+      ", " +
+      (need.in() == null ? "null" : quoted(need.in())) +
+      ", " +
+      (need.explain() == null ? "null" : quoted(need.explain())) +
+      (need.referenced() == null ? "" : ", " + need.referenced() + ".class") +
+      ")"
+    );
   }
 
   private static String declarations(final List<Service> services) {
@@ -482,24 +508,34 @@ final class ServiceThreading {
       .append("    @Override\n")
       .append(
         "    public java.util.List<io.github.eschizoid.telescope.conversion.ServiceNeeds.Need> serviceNeeds() {\n"
-      )
-      .append("      return java.util.List.of(");
-    for (var i = 0; i < needs.size(); i++) {
-      final var need = needs.get(i);
-      if (i > 0) methods.append(", ");
-      methods
-        .append("new io.github.eschizoid.telescope.conversion.ServiceNeeds.Need(")
-        .append(need.serviceType())
-        .append(".class, ")
-        .append(quoted(need.row()))
-        .append(", ")
-        .append(need.in() == null ? "null" : quoted(need.in()))
-        .append(", ")
-        .append(need.explain() == null ? "null" : quoted(need.explain()))
-        .append(need.referenced() == null ? "" : ", " + need.referenced() + ".class")
-        .append(')');
+      );
+    if (needs.stream().allMatch(need -> need.row() != null)) {
+      methods.append("      return java.util.List.of(");
+      for (var i = 0; i < needs.size(); i++) {
+        if (i > 0) methods.append(", ");
+        methods.append(needSource(needs.get(i)));
+      }
+      methods.append(");\n    }\n\n");
+    } else {
+      // The needs of a mapper compiled apart are its own BRIDGE_FN's, in the mapper it is.
+      final var need = "io.github.eschizoid.telescope.conversion.ServiceNeeds.Need";
+      methods.append("      final var needs = new java.util.ArrayList<").append(need).append(">();\n");
+      for (final var each : needs) {
+        if (each.row() != null) {
+          methods.append("      needs.add(").append(needSource(each)).append(");\n");
+          continue;
+        }
+        methods
+          .append("      for (final var need : ")
+          .append(each.serviceType())
+          .append(".BRIDGE_FN.serviceNeeds()) needs.add(new ")
+          .append(need)
+          .append("(need.service(), need.row(), need.in() == null ? ")
+          .append(quoted(each.in()))
+          .append(" : need.in(), need.explain(), need.referenced()));\n");
+      }
+      methods.append("      return java.util.List.copyOf(needs);\n    }\n\n");
     }
-    methods.append(");\n    }\n\n");
     methods
       .append("    @Override\n")
       .append("    public BridgeFn<")
