@@ -1,18 +1,26 @@
 package io.github.eschizoid.telescope.jpa.fixtures;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.annotations.Bridge;
+import static io.github.eschizoid.telescope.Telescope.map;
+
 import io.github.eschizoid.telescope.conversion.Mapper;
 
-/** The mappers the tests run: one generated bridge and one runtime mapper, over the same shape. */
+/**
+ * The mappers the tests run: one with generated code and one runtime mapper, over the same shape.
+ */
 public final class AuthorMappers {
 
   private AuthorMappers() {}
 
-  /** Compiled by {@code telescope-codegen} into {@code AuthorToAuthorViewBridge}. */
-  @Bridge
-  public static final Mapper<Author, AuthorView> VIEW = Telescope.mapperForward(Author.class, AuthorView.class);
+  /** Compiled by {@code telescope-codegen} into {@code AuthorMappers_VIEW}. */
+  public static final Mapper<Author, AuthorView> VIEW = map(Author.class).to(AuthorView.class);
 
-  /** Built at run time from the same rows, with no bridge generated for its pair. */
-  public static final Mapper<Author, AuthorRow> ROW = Telescope.mapperForward(Author.class, AuthorRow.class);
+  /**
+   * Built in a method, which telescope-codegen generates no code for, so it works out each
+   * conversion as it runs.
+   */
+  public static final Mapper<Author, AuthorRow> ROW = rows();
+
+  private static Mapper<Author, AuthorRow> rows() {
+    return map(Author.class).to(AuthorRow.class);
+  }
 }

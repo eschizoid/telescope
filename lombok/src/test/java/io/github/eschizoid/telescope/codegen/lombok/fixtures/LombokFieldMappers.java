@@ -1,37 +1,25 @@
 package io.github.eschizoid.telescope.codegen.lombok.fixtures;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
- * Fixture: a {@code @Bridge} field over a Lombok-annotated source, with a rename onto a getter
- * Lombok writes and a conversion the processor compiles into a class of its own.
+ * Fixture: a mapper over a Lombok-annotated source, with a rename from a getter Lombok writes and a
+ * step the generated code calls.
  */
 public final class LombokFieldMappers {
 
   private LombokFieldMappers() {}
 
   public static String lower(final String s) {
-    return s == null ? null : s.toLowerCase();
+    return s.toLowerCase();
   }
 
-  public static String upper(final String s) {
-    return s == null ? null : s.toUpperCase();
-  }
-
-  @Bridge
-  public static final Mapper<FieldBridgedLombokUser, FieldBridgedLombokView> USER = Telescope.mapperForward(
-    FieldBridgedLombokUser.class,
-    FieldBridgedLombokView.class,
-    to(FieldBridgedLombokUser::getLogin, FieldBridgedLombokView::username),
-    to(
-      FieldBridgedLombokUser::getEmail,
-      FieldBridgedLombokView::email,
-      LombokFieldMappers::lower,
-      LombokFieldMappers::upper
-    )
-  );
+  public static final Mapper<FieldBridgedLombokUser, FieldBridgedLombokView> USER = map(FieldBridgedLombokUser.class)
+    .to(FieldBridgedLombokView.class)
+    .set(FieldBridgedLombokView::username)
+    .from(FieldBridgedLombokUser::getLogin)
+    .set(FieldBridgedLombokView::email)
+    .from(FieldBridgedLombokUser::getEmail, LombokFieldMappers::lower);
 }

@@ -1,14 +1,12 @@
 package io.github.eschizoid.telescope.demo.spring;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
-import static io.github.eschizoid.telescope.mapping.Mapping.via;
+import static io.github.eschizoid.telescope.Telescope.map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.demo.api.ItemsV2;
 import io.github.eschizoid.telescope.demo.api.NewLineV2;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
@@ -29,8 +27,8 @@ import org.springframework.boot.test.context.SpringBootTest;
  * <p>No level logs the values a conversion is given: a trace shows them only when someone asks for
  * one.
  *
- * <p>The mappers are the version 2 request's rows built at run time: a {@code @Bridge} field runs
- * its generated bridge, whose report says only which class runs.
+ * <p>The mapper is the version 2 request's, built in a method so it works its conversions out as it
+ * runs: a mapper field runs its generated code, whose report says only which class runs.
  */
 @SpringBootTest
 class MapperLoggingTest {
@@ -50,13 +48,14 @@ class MapperLoggingTest {
   }
 
   private static void mapOneRequest() {
-    final var mapper = Telescope.mapperForward(
-      PlaceOrderV2.class,
-      PlaceOrder.class,
-      to(PlaceOrderV2::buyerEmail, PlaceOrder::customerEmail),
-      to(PlaceOrderV2::coupon, PlaceOrder::discountCode),
-      via(PlaceOrderV2::items, PlaceOrder::lines, ItemsV2::forward, ItemsV2::backward)
-    );
+    final var mapper = map(PlaceOrderV2.class)
+      .to(PlaceOrder.class)
+      .set(PlaceOrder::customerEmail)
+      .from(PlaceOrderV2::buyerEmail)
+      .set(PlaceOrder::discountCode)
+      .from(PlaceOrderV2::coupon)
+      .set(PlaceOrder::lines)
+      .from(PlaceOrderV2::items, ItemsV2::lines);
     mapper.map(
       new PlaceOrderV2("grace@example.com", List.of(new NewLineV2("TEE-02", 1)), null, false, null, null, Set.of())
     );

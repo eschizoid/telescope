@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.demo.spring.substrate;
 
+import static io.github.eschizoid.telescope.Telescope.map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.Telescope;
@@ -26,7 +27,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Telescope's runtime path over Hibernate's own classes: proxies, {@code PersistentBag}, {@code
  * PersistentSet}, {@code PersistentMap} and a value cycle Hibernate links. The order service's
- * entity mappers are generated bridges, which never reach this code, so these checks run over small
+ * entity mappers run generated code, which never reaches this code, so these checks run over small
  * entities of their own, in a Hibernate session with no Spring around it. This module is the only
  * one in the build with Hibernate on its classpath.
  */
@@ -87,7 +88,7 @@ class HibernateSubstrateTest {
   @DisplayName("mapping a loaded PersistentSet and PersistentMap gives the values they hold")
   void mappingPersistentCollections() {
     final var id = saveShopper();
-    final var mapper = Telescope.mapperForward(Shopper.class, ShopperRecord.class);
+    final var mapper = map(Shopper.class).to(ShopperRecord.class);
     final var record = inSession(session -> {
       final var loaded = session.find(Shopper.class, id);
       assertThat(loaded.getTags()).isInstanceOf(PersistentSet.class);
@@ -108,7 +109,7 @@ class HibernateSubstrateTest {
       session.persist(shopper);
       return shopper.getId();
     });
-    final var mapper = Telescope.mapperForward(Shopper.class, ShopperRecord.class);
+    final var mapper = map(Shopper.class).to(ShopperRecord.class);
     final var record = inSession(session -> mapper.map(session.find(Shopper.class, id)));
     assertThat(record.tags()).isEmpty();
     assertThat(record.preferences()).isEmpty();
@@ -128,7 +129,7 @@ class HibernateSubstrateTest {
       session.persist(carol);
       return alice.getId();
     });
-    final var mapper = Telescope.mapperForward(Employee.class, EmployeeRecord.class);
+    final var mapper = map(Employee.class).to(EmployeeRecord.class);
     final var alice = inSession(session -> {
       session.clear();
       final var loaded = session.find(Employee.class, aliceId);

@@ -255,7 +255,9 @@ class OrderApiTest {
     );
     final var refused = send(HttpMethod.POST, "/orders/import", payload);
     assertThat(refused.getStatusCode().value()).isEqualTo(400);
-    assertThat(JsonPath.<String>read(refused.getBody(), "$.detail")).isEqualTo("line CAP-03 has a quantity of 0");
+    assertThat(JsonPath.<String>read(refused.getBody(), "$.detail")).isEqualTo(
+      "lines[0].quantity: a value is needed here (NewLine.quantity is an int)"
+    );
     assertThat(JsonPath.<String>read(refused.getBody(), "$.trace")).contains("qty=2").contains("quantity=null");
   }
 

@@ -2,22 +2,7 @@ package io.github.eschizoid.telescope.demo.order;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
 import static io.github.eschizoid.telescope.Telescope.map;
-import static io.github.eschizoid.telescope.Telescope.mapperForward;
-import static io.github.eschizoid.telescope.Telescope.path;
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.drop;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
-import static io.github.eschizoid.telescope.mapping.Mapping.toFormatted;
-import static io.github.eschizoid.telescope.mapping.Mapping.toFormattedNumber;
-import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
-import static io.github.eschizoid.telescope.mapping.Mapping.toOrElse;
-import static io.github.eschizoid.telescope.mapping.Mapping.when;
-import static io.github.eschizoid.telescope.mapping.MergeStep.auto;
-import static io.github.eschizoid.telescope.mapping.MergeStep.from;
 
-import io.github.eschizoid.telescope.Sources;
-import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
@@ -27,26 +12,43 @@ import io.github.eschizoid.telescope.demo.api.LineChanges;
 import io.github.eschizoid.telescope.demo.api.NewLine;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
 import io.github.eschizoid.telescope.demo.api.OrderDto;
-import io.github.eschizoid.telescope.demo.api.OrderDtoTelescope;
 import io.github.eschizoid.telescope.demo.api.OrderLineDto;
 import io.github.eschizoid.telescope.demo.api.OrderLineV2Dto;
 import io.github.eschizoid.telescope.demo.api.OrderRow;
 import io.github.eschizoid.telescope.demo.api.OrderSummary;
 import io.github.eschizoid.telescope.demo.api.OrderV2Dto;
+import io.github.eschizoid.telescope.demo.api.PaymentDto;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
+import io.github.eschizoid.telescope.demo.api.ShippingDto;
+import java.time.format.DateTimeFormatter;
 
 /**
  * Every mapper the order service uses whose source is one of its own types, each a {@code static
- * final} field whose rows name only what differs between the two types. Fields of the same name map
- * without a row, nested objects and lists included.
+ * final} field whose words name only what differs between the two types. Fields of the same name
+ * map without a word, nested objects and lists included.
  *
- * <p>With {@code telescope-codegen} on the processor path, {@code @Bridge} compiles each field's
- * rows into a plain Java class, {@code <Source>To<Target>Bridge}, and the field runs it. Without
- * the processor the same field runs the same rows at run time.
+ * <p>With {@code telescope-codegen} on the processor path, each field gets a plain Java class named
+ * after it, as {@code OrderMappers_DTO}, and the field runs it. Without the processor the same
+ * field works its conversions out as it runs.
  */
 public final class OrderMappers {
 
   private OrderMappers() {}
+
+  /** How version 2 writes a date. */
+  static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+  /** A line as the public API shows it, without what the shop paid for the item. */
+  public static final Mapper<OrderLine, OrderLineDto> LINE = map(OrderLine.class).to(OrderLineDto.class);
+
+  /** A card payment without the provider's token. */
+  public static final Mapper<Card, CardDto> CARD = map(Card.class).to(CardDto.class);
+
+  /** A bank transfer shown by the last four characters of the account. */
+  public static final Mapper<BankTransfer, BankTransferDto> BANK = map(BankTransfer.class)
+    .to(BankTransferDto.class)
+    .set(BankTransferDto::accountEnding)
+    .from(BankTransfer::iban, Masks::lastFour);
 
   /**
    * The order as the public API shows it.
@@ -54,52 +56,32 @@ public final class OrderMappers {
    * <ul>
    *   <li>The customer's name is read through the customer.
    *   <li>The total is computed from the lines, so it cannot drift from them.
-   *   <li>The tracking number is shown only once the order has shipped, and it lands inside the
-   *       nested {@code shipping} object, named by the navigator {@code @Focus} generates.
-   *   <li>The internal notes stay behind, even if the DTO gains a field of that name one day.
+   *   <li>The tracking number is shown only once the order has shipped.
+   *   <li>The internal notes and the card's token stay behind, since the DTO has no field for them.
    * </ul>
    *
    * Lines map through {@link #LINE}, and the payment through {@link #CARD} or {@link #BANK} by its
    * case.
    */
-  @Bridge
-  public static final Mapper<Order, OrderDto> DTO = mapperForward(
-    Order.class,
-    OrderDto.class,
-    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName),
-    compute(OrderDto::total, Pricing::total),
-    when(OrderRules::shipped, to(Order::getTrackingNumber, OrderDtoTelescope.of().shipping().trackingNumber())),
-    drop(Order::getInternalNotes)
-  );
-
-  /** A line as the public API shows it, without what the shop paid for the item. */
-  @Bridge
-  public static final Mapper<OrderLine, OrderLineDto> LINE = mapperForward(
-    OrderLine.class,
-    OrderLineDto.class,
-    drop(OrderLine::getCostPrice)
-  );
-
-  /** A card payment without the provider's token. */
-  @Bridge
-  public static final Mapper<Card, CardDto> CARD = mapperForward(Card.class, CardDto.class, drop(Card::token));
-
-  /** A bank transfer shown by the last four characters of the account. */
-  @Bridge
-  public static final Mapper<BankTransfer, BankTransferDto> BANK = mapperForward(
-    BankTransfer.class,
-    BankTransferDto.class,
-    toOneWay(BankTransfer::iban, BankTransferDto::accountEnding, Masks::lastFour)
-  );
+  public static final Mapper<Order, OrderDto> DTO = map(Order.class)
+    .to(OrderDto.class)
+    .set(OrderDto::customerName)
+    .from(Order::getCustomer, Customer::getName)
+    .set(OrderDto::total)
+    .from(Pricing::total)
+    .set(OrderDto::shipping)
+    .from(order -> OrderRules.shipped(order) ? new ShippingDto(order.getTrackingNumber()) : null)
+    .set(OrderDto::payment)
+    .from(Order::getPayment, OrderMappers::payment)
+    .each(OrderDto::lines, LINE);
 
   /** One row of the order list. */
-  @Bridge
-  public static final Mapper<Order, OrderSummary> SUMMARY = mapperForward(
-    Order.class,
-    OrderSummary.class,
-    to(path(Order::getCustomer, Customer::getName), OrderSummary::customerName),
-    compute(OrderSummary::total, Pricing::total)
-  );
+  public static final Mapper<Order, OrderSummary> SUMMARY = map(Order.class)
+    .to(OrderSummary.class)
+    .set(OrderSummary::customerName)
+    .from(Order::getCustomer, Customer::getName)
+    .set(OrderSummary::total)
+    .from(Pricing::total);
 
   /**
    * One row of the back office's dashboard. The tags have the same type on both sides, so the row
@@ -107,37 +89,38 @@ public final class OrderMappers {
    * Hibernate has not loaded is handed across as it is instead, so mapping a page of rows does not
    * load each order's tags.
    */
-  @Bridge
-  public static final Mapper<Order, OrderRow> ROW = mapperForward(
-    Order.class,
-    OrderRow.class,
-    to(path(Order::getCustomer, Customer::getName), OrderRow::customerName)
-  );
+  public static final Mapper<Order, OrderRow> ROW = map(Order.class)
+    .to(OrderRow.class)
+    .set(OrderRow::customerName)
+    .from(Order::getCustomer, Customer::getName);
 
   /**
-   * The order as version 2 shows it. The renames are rows; the status converts from the enum to its
-   * name and the tags from a list to a set without one.
+   * A line as version 2 shows it. The quantity widens from {@code int} to {@code long} by name, and
+   * the price is written with two decimals.
    */
-  @Bridge
-  public static final Mapper<Order, OrderV2Dto> V2 = mapperForward(
-    Order.class,
-    OrderV2Dto.class,
-    to(path(Order::getCustomer, Customer::getName), OrderV2Dto::buyer),
-    toOrElse(Order::getDiscountCode, OrderV2Dto::coupon, "NONE"),
-    toFormatted(Order::getPlacedOn, OrderV2Dto::placedOn, "dd.MM.yyyy"),
-    compute(OrderV2Dto::total, Pricing::totalText),
-    drop(Order::getInternalNotes)
-  );
+  public static final Mapper<OrderLine, OrderLineV2Dto> V2_LINE = map(OrderLine.class)
+    .to(OrderLineV2Dto.class)
+    .set(OrderLineV2Dto::product)
+    .from(OrderLine::getSku)
+    .set(OrderLineV2Dto::price)
+    .from(OrderLine::getUnitPrice, Pricing::twoPlaces);
 
-  /** A line as version 2 shows it. The quantity widens from {@code int} to {@code long} by name. */
-  @Bridge
-  public static final Mapper<OrderLine, OrderLineV2Dto> V2_LINE = mapperForward(
-    OrderLine.class,
-    OrderLineV2Dto.class,
-    to(OrderLine::getSku, OrderLineV2Dto::product),
-    toFormattedNumber(OrderLine::getUnitPrice, OrderLineV2Dto::price, "0.00"),
-    drop(OrderLine::getCostPrice)
-  );
+  /**
+   * The order as version 2 shows it. The status converts from the enum to its name and the tags
+   * from a list to a set by name; the date and the total are written as text.
+   */
+  public static final Mapper<Order, OrderV2Dto> V2 = map(Order.class)
+    .to(OrderV2Dto.class)
+    .set(OrderV2Dto::buyer)
+    .from(Order::getCustomer, Customer::getName)
+    .set(OrderV2Dto::coupon)
+    .from(Order::getDiscountCode)
+    .orElse("NONE")
+    .set(OrderV2Dto::placedOn)
+    .from(Order::getPlacedOn, DAY::format)
+    .set(OrderV2Dto::total)
+    .from(Pricing::totalText)
+    .each(OrderV2Dto::lines, V2_LINE);
 
   /**
    * A line as a client sends it in a new order: a SKU and a quantity. The name, the price and the
@@ -203,17 +186,34 @@ public final class OrderMappers {
     .protect(Order::getStatus, Order::getInternalNotes);
 
   /**
-   * An invoice, merged from four sources: the order, the customer, the seller and the totals.
-   * Fields of the seller and the totals map by name; the rest are named.
+   * An invoice, from what the desk gathers for it: the order, the seller and the order's totals.
    */
-  @Bridge
-  public static final Mapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
-    InvoiceDto.class,
-    from(Order::getNumber, InvoiceDto::number),
-    from(Order::getPlacedOn, InvoiceDto::issuedOn),
-    from(Customer::getName, InvoiceDto::billTo),
-    from(Customer::getEmail, InvoiceDto::email),
-    auto(Seller.class),
-    auto(Totals.class)
-  );
+  public static final Mapper<Billing, InvoiceDto> INVOICE = map(Billing.class)
+    .to(InvoiceDto.class)
+    .set(InvoiceDto::number)
+    .from(Billing::order, Order::getNumber)
+    .set(InvoiceDto::issuedOn)
+    .from(Billing::order, Order::getPlacedOn)
+    .set(InvoiceDto::billTo)
+    .from(Billing::order, Order::getCustomer, Customer::getName)
+    .set(InvoiceDto::email)
+    .from(Billing::order, Order::getCustomer, Customer::getEmail)
+    .set(InvoiceDto::sellerName)
+    .from(Billing::seller, Seller::sellerName)
+    .set(InvoiceDto::sellerVatId)
+    .from(Billing::seller, Seller::sellerVatId)
+    .set(InvoiceDto::subtotal)
+    .from(Billing::totals, Totals::subtotal)
+    .set(InvoiceDto::discount)
+    .from(Billing::totals, Totals::discount)
+    .set(InvoiceDto::total)
+    .from(Billing::totals, Totals::total);
+
+  /** A payment as the public API shows it, each case through its own mapper. */
+  public static PaymentDto payment(final Payment payment) {
+    return switch (payment) {
+      case Card card -> CARD.map(card);
+      case BankTransfer bank -> BANK.map(bank);
+    };
+  }
 }

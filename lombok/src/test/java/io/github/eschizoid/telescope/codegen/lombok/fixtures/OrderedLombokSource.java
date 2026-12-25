@@ -1,21 +1,18 @@
 package io.github.eschizoid.telescope.codegen.lombok.fixtures;
 
-import static io.github.eschizoid.telescope.Telescope.mapperForward;
-import static io.github.eschizoid.telescope.mapping.Mapping.toOneWay;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
- * Fixture: the source of a bridge into {@link OrderedLombokTarget}, converting both of its
- * components forward through {@link OrderedLog}.
+ * Fixture: the source of a mapper into {@link OrderedLombokTarget}, converting both of its
+ * components through {@link OrderedLog}.
  */
 public record OrderedLombokSource(String firstLo, String secondLo) {
-  @Bridge
-  public static final Mapper<OrderedLombokSource, OrderedLombokTarget> TARGET = mapperForward(
-    OrderedLombokSource.class,
-    OrderedLombokTarget.class,
-    toOneWay(OrderedLombokSource::firstLo, OrderedLombokTarget::getFirstLo, OrderedLog.INSTANCE::forward),
-    toOneWay(OrderedLombokSource::secondLo, OrderedLombokTarget::getSecondLo, OrderedLog.INSTANCE::forward)
-  );
+  public static final Mapper<OrderedLombokSource, OrderedLombokTarget> TARGET = map(OrderedLombokSource.class)
+    .to(OrderedLombokTarget.class)
+    .set(OrderedLombokTarget::getFirstLo)
+    .from(OrderedLombokSource::firstLo, OrderedLog.INSTANCE::forward)
+    .set(OrderedLombokTarget::getSecondLo)
+    .from(OrderedLombokSource::secondLo, OrderedLog.INSTANCE::forward);
 }
