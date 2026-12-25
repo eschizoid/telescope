@@ -1223,14 +1223,64 @@ public final class ContainerCopy {
    */
   public static <S, T> T located(final S value, final Function<S, T> convert, final String property) {
     final var made = REFERENCES.get();
-    if (made != null) made.under(property);
+    if (made == null) return placed(value, convert, property);
+    made.under(property);
     try {
       return convert.apply(value);
     } catch (final RefusedValueException refused) {
       throw refused.under(property);
     } finally {
-      if (made != null) made.leave();
+      made.leave();
     }
+  }
+
+  /**
+   * {@code value}, source property {@code property}, converted by {@code convert}, with a value it
+   * refuses thrown on named by the property, as it travels out; nothing is recorded on the way in,
+   * so a conversion that refuses nothing costs nothing for it.
+   *
+   * <p>Codegen-support seam: a generated mapper whose references are never checked together
+   * converts each nested property through it, as the runtime mapper does.
+   *
+   * @param value the source's property value
+   * @param convert its conversion
+   * @param property the name of the source's property
+   * @param <S> the property's type
+   * @param <T> what it converts into
+   * @return the converted value
+   * @throws RefusedValueException naming where the refused value was sent
+   */
+  public static <S, T> T placed(final S value, final Function<S, T> convert, final String property) {
+    try {
+      return convert.apply(value);
+    } catch (final RefusedValueException refused) {
+      throw refused.under(property);
+    }
+  }
+
+  /**
+   * {@code failure} named by the source property {@code property} it was thrown under, where it is
+   * a refused value, and {@code failure} itself otherwise: what a conversion naming refusals throws
+   * as a failure travels out of a property.
+   *
+   * @param failure the failure travelling out
+   * @param property the name of the source's property
+   * @return the failure to throw on
+   */
+  public static RuntimeException under(final RuntimeException failure, final String property) {
+    return failure instanceof RefusedValueException refused ? refused.under(property) : failure;
+  }
+
+  /**
+   * {@code failure} named by the {@code position} of the element it was thrown in, an index in a
+   * list or a key in a map, where it is a refused value, and {@code failure} itself otherwise.
+   *
+   * @param failure the failure travelling out
+   * @param position the element's index, or the value's key
+   * @return the failure to throw on
+   */
+  public static RuntimeException at(final RuntimeException failure, final Object position) {
+    return failure instanceof RefusedValueException refused ? refused.at(position) : failure;
   }
 
   /**

@@ -408,7 +408,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   private static final ReflectionProps PROPS = new ReflectionProps();
-  private static final ChainRules<Type> RULES = new ChainRules<>(PROPS);
+  private static final ChainRules<Type> RULES = new ChainRules<>(PROPS).withEntities(Applying.FACTS);
 
   private final Class<A> source;
   private final Class<B> target;
@@ -565,6 +565,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   // ---------------------------------------------------------------- building
 
+  /** The mapper as a refusal names it: the field holding it, as {@code OrderMappers.NEW_LINE}. */
+  String label() {
+    final var field = RuntimePaths.chainField(caller, this, source, target);
+    return field != null ? caller.getSimpleName() + "." + field : unheldName();
+  }
+
   private Mapper<A, B> built() {
     var known = built;
     if (known == null) {
@@ -644,6 +650,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.EachEdit __ -> "Each";
       case ChainWord.Matching __ -> "Matching";
       case ChainWord.Protect __ -> "Protect";
+      case ChainWord.Except __ -> "Except";
     };
   }
 
@@ -687,6 +694,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         case ChainWord.EachEdit __ -> "";
         case ChainWord.Matching __ -> "";
         case ChainWord.Protect __ -> "";
+        case ChainWord.Except __ -> "";
       };
       final var written =
         word instanceof ChainWord.Constants constants
@@ -811,6 +819,29 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             each.mapper().targetClass()
           );
           if (refusal != null) throw new IllegalStateException(refusal);
+          final var mapperLabel =
+            each.mapper() instanceof MapChain<?, ?> chain
+              ? chain.label()
+              : "the mapper of " +
+                each.mapper().sourceClass().getSimpleName() +
+                " to " +
+                each.mapper().targetClass().getSimpleName();
+          final var sentBack = RULES.backReferenceSent(
+            name,
+            "each(" +
+              target.getSimpleName() +
+              "::" +
+              LambdaIntrospection.methodNameOf(each.target()) +
+              ", " +
+              mapperLabel +
+              ")",
+            target,
+            written,
+            each.mapper().sourceClass(),
+            each.mapper().targetClass(),
+            mapperLabel
+          );
+          if (sentBack != null) throw new IllegalStateException(sentBack);
           rows.add(new Each<>(source, written, (Accessor<B, ?>) each.target(), each.mapper()));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.CONVERTING, written, tgt));
         }
@@ -977,12 +1008,28 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       ").from(" +
       String.join(", ", names) +
       ")";
-    final var decided = RULES.fromValue(name, word, source, from.steps().size(), receiver, holds, written);
+    final var decided = RULES.fromValue(name, word, source, from.steps().size(), receiver, holds, target, written);
     return switch (decided) {
       case ChainRules.Fits __ -> null;
       case ChainRules.Converts __ -> ChainValues.converter(receiver, holds, written);
+      case ChainRules.Refers __ -> new ChainWord.Refer(
+        target,
+        written,
+        source,
+        names.getLast(),
+        receiver,
+        firstProperty(from)
+      );
       case ChainRules.Refused refused -> throw new IllegalStateException(refused.refusal());
     };
+  }
+
+  /**
+   * The source property the first step of {@code from} reads, as a refusal names where it was sent.
+   */
+  private String firstProperty(final ChainWord.FromSource from) {
+    final var method = LambdaIntrospection.methodNameOf(from.steps().getFirst());
+    return source.isRecord() ? method : PropertyNames.property(method);
   }
 
   /** The type of property {@code name} of {@code owner}, or null where it has none of that name. */
@@ -1072,6 +1119,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.EachEdit __ -> List.of();
       case ChainWord.Matching __ -> List.of();
       case ChainWord.Protect __ -> List.of();
+      case ChainWord.Except __ -> List.of();
     };
     final var given = switch (word) {
       case ChainWord.FromSource from -> from.orElse();

@@ -210,7 +210,13 @@ final class FieldRows {
     Map<String, String> throughDefaults,
     // For a chain, the chain field of this compilation, as Carrier#FIELD, whose mapper converts
     // a source property as a pair below this one, by the property. Empty for every other field.
-    Map<String, String> ownLanes
+    Map<String, String> ownLanes,
+    // For a chain, each from whose value names the entity its target property refers to, which
+    // the bridge makes the reference from. Empty for every other field.
+    List<FromReference> fromReferences,
+    // For a chain, the mapper fields its each words name, each as Carrier#FIELD by the carrier's
+    // qualified name. Empty for every other field.
+    List<String> eachNamed
   ) implements Result {
     /** Every target property a {@code compute} row fills, from a supplier or from the source. */
     Set<String> computedTargets() {
@@ -228,6 +234,20 @@ final class FieldRows {
       if (keyed != null) return keyed;
       return defaultStrategy != null ? defaultStrategy : "AUTO";
     }
+  }
+
+  /**
+   * A {@code from} whose value names the entity target property {@code property} refers to: the
+   * name of its last step, and the type of the value it gives, an identifier or a value carrying
+   * one. Its method calls {@link #referMethod} on the value, which the bridge declares.
+   */
+  record FromReference(String property, String read, TypeMirror type) {}
+
+  /**
+   * The method of a chain's bridge that makes the reference target property {@code property} names.
+   */
+  static String referMethod(final String property) {
+    return "__refer_" + property;
   }
 
   /**
@@ -1924,6 +1944,9 @@ final class FieldRows {
      */
     private final Map<String, String> throughDefaults = new LinkedHashMap<>();
 
+    private final List<FromReference> fromReferences = new ArrayList<>();
+    private final List<String> eachNamed = new ArrayList<>();
+
     private final Map<String, String> ownLanes = new LinkedHashMap<>();
 
     /**
@@ -2182,18 +2205,24 @@ final class FieldRows {
         receiver = referenceGives(reference, method, receiver);
       }
       final var written = "set(" + simple(target) + "::" + t.method() + ").from(" + String.join(", ", names) + ")";
-      final var decided = new ChainRules<>(new MirrorProps(env.getTypeUtils(), env.getElementUtils())).fromValue(
-        fieldName,
-        written,
-        source.asType(),
-        args.size(),
-        receiver,
-        shown(t),
-        t.property()
-      );
+      final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+      final var decided = new ChainRules<>(props)
+        .withEntities(new MirrorLinks(env.getElementUtils(), env.getTypeUtils(), props).entities())
+        .fromValue(fieldName, written, source.asType(), args.size(), receiver, shown(t), target.asType(), t.property());
       return switch (decided) {
         case ChainRules.Fits __ -> null;
         case ChainRules.Refused refused -> new Refused(args.getLast(), refused.refusal());
+        case ChainRules.Refers __ -> {
+          fromReferences.add(new FromReference(t.property(), methodName(args.getLast()), receiver));
+          // A value naming no entity is refused naming the source property the first step reads.
+          final var first = methodName(args.getFirst());
+          final var field = source.getKind() == ElementKind.RECORD ? first : PropertyNames.property(first);
+          yield ("io.github.eschizoid.telescope.conversion.ContainerCopy.located(%s, __v -> " +
+            referMethod(t.property()) +
+            "(__v), \"" +
+            field +
+            "\")");
+        }
         case ChainRules.Converts __ -> {
           final var converter = "__cv_" + t.property();
           chainMethods.add(
@@ -3096,6 +3125,22 @@ final class FieldRows {
         mapperTarget
       );
       if (misfit != null) return new Refused(word, misfit);
+      final var mapperLabel = mapperField.getEnclosingElement().getSimpleName() + "." + mapperField.getSimpleName();
+      eachNamed.add(
+        ((TypeElement) mapperField.getEnclosingElement()).getQualifiedName() + "#" + mapperField.getSimpleName()
+      );
+      final var sentBack = new ChainRules<>(props)
+        .withEntities(new MirrorLinks(env.getElementUtils(), env.getTypeUtils(), props).entities())
+        .backReferenceSent(
+          fieldName,
+          "each(" + simple(target) + "::" + t.method() + ", " + mapperLabel + ")",
+          target.asType(),
+          t.property(),
+          mapperSource,
+          mapperTarget,
+          mapperLabel
+        );
+      if (sentBack != null) return new Refused(word, sentBack);
       final var refusal = write(word, t.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
       if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
@@ -3246,7 +3291,9 @@ final class FieldRows {
         nestedThrough,
         withFunctions(givens.isEmpty() ? List.copyOf(chainMethods) : withGivens()),
         Map.copyOf(throughDefaults),
-        Map.copyOf(ownLanes)
+        Map.copyOf(ownLanes),
+        List.copyOf(fromReferences),
+        List.copyOf(eachNamed)
       );
     }
 

@@ -32,10 +32,10 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A mapper of {@code apply(...).to(...)} changing managed entities, on both paths: a generated
- * identifier and a version need no {@code protect}, a new line points back at its order, the
- * managed collection keeps its identity, a change to the lines alone moves the order's version, a
- * customer sent by identifier becomes a reference, and no change issues a statement more than the
- * mapper of {@code edits(...)} writing the same change.
+ * identifier, a version and a back-reference need no {@code protect}, a new line points back at its
+ * order, the managed collection keeps its identity, a change to the lines alone moves the order's
+ * version, a customer sent by identifier becomes a reference, and no change issues a statement more
+ * than the mapper of {@code edits(...)} writing the same change.
  */
 class ApplyEntitiesTest {
 
@@ -43,6 +43,12 @@ class ApplyEntitiesTest {
   static final class Runtime {
 
     static final Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class)
+      .to(OrderLine.class)
+      .matching(OrderLine::getId)
+      .set(OrderLine::getUnitPrice)
+      .using(Catalog::price);
+
+    static final Updater<LineEdit, OrderLine> PROTECTED_LINE = apply(LineEdit.class)
       .to(OrderLine.class)
       .matching(OrderLine::getId)
       .set(OrderLine::getUnitPrice)
@@ -54,10 +60,7 @@ class ApplyEntitiesTest {
       .each(Order::getLines, ORDER_LINE)
       .protect(Order::getNumber);
 
-    static final Updater<SlotEdit, Slot> SLOT = apply(SlotEdit.class)
-      .to(Slot.class)
-      .matching(Slot::getId)
-      .protect(Slot::getCrate);
+    static final Updater<SlotEdit, Slot> SLOT = apply(SlotEdit.class).to(Slot.class).matching(Slot::getId);
 
     static final Updater<CrateChanges, Crate> CRATE = apply(CrateChanges.class)
       .to(Crate.class)
@@ -104,6 +107,24 @@ class ApplyEntitiesTest {
   void eachPathRunsItsOwn() {
     assertEquals(OpticNode.Runs.GENERATED, OrderMappers.ORDER_CHANGES.explain().declared().orElseThrow().runs());
     assertEquals(OpticNode.Runs.RUNTIME, Runtime.ORDER_CHANGES.explain().declared().orElseThrow().runs());
+  }
+
+  @Test
+  @DisplayName("an updater protecting the back-reference it needs no word for is still accepted, on both paths")
+  void protectedBackReferenceAccepted() {
+    for (final var path : Map.of(
+      "generated",
+      OrderMappers.PROTECTED_LINE,
+      "runtime",
+      Runtime.PROTECTED_LINE
+    ).entrySet()) {
+      final var line = new OrderLine();
+      final var order = new Order();
+      line.setOrder(order);
+      path.getValue().with(CATALOG).update(line, new LineEdit(null, "tea", 3));
+      assertEquals(3, line.getQuantity(), path.getKey());
+      assertSame(order, line.getOrder(), path.getKey());
+    }
   }
 
   @Test

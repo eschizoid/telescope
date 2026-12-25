@@ -49,7 +49,7 @@ final class ServiceThreading {
   );
 
   private static final Pattern NESTED_METHOD = Pattern.compile(
-    "^    (?:public |private |protected )?static (?!final |class )(?:<[^>]*> )?[^=(]+? (\\w+)\\(([^)]*)\\) \\{"
+    "^  (?:  )?(?:public |private |protected )?static (?!final |class )(?:<[^>]*> )?[^=(]+? (\\w+)\\(([^)]*)\\) \\{"
   );
 
   private static final Pattern NESTED_CLASS = Pattern.compile(

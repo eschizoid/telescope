@@ -46,6 +46,9 @@ dependencies {
     // and the persistence API at compile time for the entities MergeByIdBenchmark writes.
     jpaJar(project(":jpa"))
     jmhRuntimeOnly(files(jpaUnregistered))
+    // The processor reads the persistence mapping only where telescope-jpa is on the class path of
+    // what it compiles, as in an application, so ChainPolicyBenchmark's generated mappers know it.
+    jmhCompileOnly(files(jpaUnregistered))
     jmhImplementation(libs.jakartaPersistenceApi)
     jmhRuntimeOnly(libs.hibernateCore)
 }

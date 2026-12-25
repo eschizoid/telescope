@@ -37,9 +37,9 @@ import java.util.Objects;
  * <p>Properties of one name are written with no word, at every depth. {@code set}, {@code from},
  * {@code using}, {@code to}, {@code orElse} and {@code each} are the words of {@link
  * Telescope#map(Class)}, with the same meaning. {@code protect} names properties of the object
- * changed that no change writes. {@code matching} names the key a held element of a collection is
- * matched by, compared with the sent property of its name, or with the one {@code from} names after
- * it.
+ * changed that no change writes, and {@code except} properties sent and not read here on purpose.
+ * {@code matching} names the key a held element of a collection is matched by, compared with the
+ * sent property of its name, or with the one {@code from} names after it.
  *
  * <p>The mapper is strict on both sides: every property of the object changed is written or named
  * in {@code protect}, and every property sent is read; otherwise it is refused, listing each one.
@@ -396,6 +396,24 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     return and(new ChainWord.Protect(List.copyOf(all)));
   }
 
+  /**
+   * Names properties that are sent and not read here on purpose, such as a version the caller
+   * compares before the change: each a property of the sent class or of a class it reaches, which
+   * no word and no held property of its name reads. A property that does not exist, one of a class
+   * the sent class does not reach, one named twice and one the mapper reads are refused.
+   *
+   * @param properties the sent properties, as method references of one class; name another class's
+   *     in another {@code except}
+   * @param <X> the class whose properties they are
+   * @return the chain
+   */
+  @SafeVarargs
+  public final <X> ApplyChain<P, E> except(final Accessor<X, ?>... properties) {
+    final var all = new ArrayList<Accessor<?, ?>>(properties.length);
+    for (final var property : properties) all.add(Objects.requireNonNull(property, "property"));
+    return and(new ChainWord.Except(List.copyOf(all)));
+  }
+
   // ---------------------------------------------------------------- operations
 
   /** A new {@code E} built whole from {@code sent}, as an {@code each} of {@code map} adds one. */
@@ -578,6 +596,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
           case ChainWord.EachEdit __ -> "Each";
           case ChainWord.Matching matching -> matching.sent() == null ? "Matching" : "Matching>";
           case ChainWord.Protect protect -> "Protect" + protect.properties().size();
+          case ChainWord.Except except -> "Except" + except.properties().size();
           case ChainWord.EachOf __ -> "Each";
           case ChainWord.Constants __ -> "Constant";
         }

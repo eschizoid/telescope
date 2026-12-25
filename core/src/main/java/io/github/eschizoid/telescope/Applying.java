@@ -16,6 +16,8 @@ import io.github.eschizoid.telescope.internal.Records;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
+import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
@@ -26,6 +28,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +49,7 @@ final class Applying implements ApplyCode<Object, Object> {
   private static final ReflectionProps PROPS = new ReflectionProps();
 
   /** What the world of classes at run time knows of a held class. */
-  private static final ApplyRules.Facts<Type> FACTS = new ApplyRules.Facts<>() {
+  static final ApplyRules.Facts<Type> FACTS = new ApplyRules.Facts<>() {
     @Override
     public boolean setter(final Type owner, final String property) {
       final var type = (Class<?>) PROPS.erasure(owner);
@@ -64,11 +67,16 @@ final class Applying implements ApplyCode<Object, Object> {
     }
 
     @Override
-    public ApplyRules.Reference<Type> reference(final Type owner, final String property) {
+    public EntityFacts.Reference<Type> reference(final Type owner, final String property) {
       final var reference = ContainerCopy.reference((Class<?>) PROPS.erasure(owner), property);
       return reference == null
         ? null
-        : new ApplyRules.Reference<>(reference.entity(), reference.identifier(), reference.identifierType());
+        : new EntityFacts.Reference<>(reference.entity(), reference.identifier(), reference.identifierType());
+    }
+
+    @Override
+    public String mappedBy(final Type owner, final String collection) {
+      return ContainerCopy.backReference((Class<?>) PROPS.erasure(owner), collection);
     }
 
     @Override
@@ -95,6 +103,7 @@ final class Applying implements ApplyCode<Object, Object> {
   static Plan plan(final String name, final Class<?> sent, final Class<?> held, final List<ChainWord> words) {
     final var ruleWords = new ArrayList<ApplyRules.Word<Type>>();
     final var protects = new ArrayList<ApplyRules.Protect>();
+    final var excepts = new ArrayList<ExceptRules.Named<Type>>();
     final var kept = new ArrayList<ChainWord>();
     final var own = new ArrayList<ServiceNeeds.Need>();
     final var nested = new ArrayList<Object>();
@@ -119,6 +128,29 @@ final class Applying implements ApplyCode<Object, Object> {
               continue;
             }
             protects.add(new ApplyRules.Protect(propertyOf(accessor, held), written));
+          }
+        }
+        case ChainWord.Except except -> {
+          for (final var accessor : except.properties()) {
+            if (LambdaIntrospection.isLambda(accessor)) {
+              refusals.add(
+                ChainWording.lambdaGiven(
+                  name,
+                  "except",
+                  sent.getSimpleName(),
+                  "except(" + sent.getSimpleName() + "::...)"
+                )
+              );
+              continue;
+            }
+            final Class<?> owner = LambdaIntrospection.receiverClassOf(accessor);
+            excepts.add(
+              new ExceptRules.Named<>(
+                owner,
+                propertyOf(accessor, owner),
+                owner.getSimpleName() + "::" + ApplyChain.nameOf(accessor)
+              )
+            );
           }
         }
         case ChainWord.Matching matching -> {
@@ -157,7 +189,8 @@ final class Applying implements ApplyCode<Object, Object> {
               mapper.sourceClass(),
               mapper.targetClass(),
               mapper instanceof ApplyChain<?, ?> chain && chain.code().keyed(),
-              nameOfMapper(mapper)
+              nameOfMapper(mapper),
+              excepted(mapper)
             )
           );
           kept.add(word);
@@ -228,7 +261,9 @@ final class Applying implements ApplyCode<Object, Object> {
       }
     }
     if (!refusals.isEmpty()) throw new IllegalStateException(String.join("\n", refusals));
-    final var checked = RULES.check(new ApplyRules.Declared<>(name, sent, held, ruleWords, protects, keyHeld, keySent));
+    final var checked = RULES.check(
+      new ApplyRules.Declared<>(name, sent, held, ruleWords, protects, keyHeld, keySent, excepts)
+    );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     references(checked.plan(), own);
     for (final var pair : checked.plan().pairs().values()) references(pair, own);
@@ -329,6 +364,21 @@ final class Applying implements ApplyCode<Object, Object> {
       case ChainWord.Through through -> through.orElse();
       default -> null;
     };
+  }
+
+  /** The properties of what {@code mapper} is sent that its {@code except} names. */
+  private static Set<String> excepted(final Updater<?, ?> mapper) {
+    final var names = new HashSet<String>();
+    if (!(mapper instanceof ApplyChain<?, ?> chain)) return names;
+    for (final var word : chain.words()) {
+      if (!(word instanceof ChainWord.Except except)) continue;
+      for (final var accessor : except.properties()) {
+        if (LambdaIntrospection.isLambda(accessor)) continue;
+        final Class<?> owner = LambdaIntrospection.receiverClassOf(accessor);
+        if (owner == mapper.sourceClass()) names.add(propertyOf(accessor, owner));
+      }
+    }
+    return names;
   }
 
   /** How a message names {@code mapper}: the field holding it, or its type. */
@@ -864,7 +914,16 @@ final class Applying implements ApplyCode<Object, Object> {
       public void build(final Object made, final Object s, final Writes writes) {
         final var value = read.apply(s);
         final var identifier = value == null ? null : carried == null ? value : carried.apply(value);
-        write.accept(made, ContainerCopy.resolve(resolver.get(), reference.entity(), identifier));
+        // A new object's reference is checked as a map's is: with the references of the call where
+        // they are checked together, else at once, and refused naming the property it was sent as.
+        write.accept(
+          made,
+          ContainerCopy.located(
+            identifier,
+            id -> ContainerCopy.resolve(resolver.get(), reference.entity(), id),
+            field(sentPath)
+          )
+        );
       }
     };
   }

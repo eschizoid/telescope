@@ -37,6 +37,61 @@ dependencies {
 It needs `jakarta.persistence-api` 3.x on the class path at run time, which any JPA application has. It does not bring
 it.
 
+## What `map` and `apply` leave to the database
+
+A mapper of `map(...).to(...)` builds a new entity, and one of `apply(...).to(...)` changes one it is given. With the
+module, both take one decision about what the persistence mapping fills:
+
+```java
+Mapper<NewLine, OrderLine> NEW_LINE = map(NewLine.class).to(OrderLine.class)
+  .set(OrderLine::getUnitPrice).using(Catalog::price);
+
+Mapper<NewOrder, Order> NEW_ORDER = map(NewOrder.class).to(Order.class) // NewOrder(String number, Long customer, List<NewLine> lines)
+  .each(Order::getLines, NEW_LINE);
+
+orders.persist(NEW_ORDER.with(catalog, entityManager).map(sent));
+```
+
+- An identifier with a generator and a `@Version` are the provider's: no word names them, and neither `map` nor `apply`
+  writes them. Where a `map` source sends a property of the name, the processor notes that it is not written, with the
+  `set(Order::getId).from(...)` that writes it.
+- A back-reference, the property `@OneToMany(mappedBy)` names on the elements, needs no word either: the owner's `each`
+  points each new element at the owner, so `OrderLine.order` is neither set in `NEW_LINE` nor protected in an updater.
+  At a mapper's own pair it is an ordinary reference: `map(AddLine.class).to(OrderLine.class)` with `Long order` adds a
+  line to an order that exists. Without `order` in the source, the processor notes that `OrderLine.order` stays null
+  unless an `Order`'s `each` adds the line, since one mapper may serve both.
+- A `@ManyToOne`, or a `@OneToOne` that owns its association, sent by identifier, `Long customer`, or as a value
+  carrying it, `{"customer": {"id": 7}}`, is written as `EntityManager.getReference`, and checked to name an entity
+  before the mapper answers. A value at the end of a `from` follows the same rule:
+  `set(Order::getCustomer).from(NewOrder::customerId)`. The `EntityManager` is a service the mapper needs, bound as any
+  other: both starters bind the container's.
+- An element an owner's `each` names is the owner's to point back: a mapper or an updater named there that would write
+  the back-reference from what is sent, `OrderLine.order` from `LineRequest.order`, is refused when the owner is put
+  together. Take `order` out of `LineRequest`, or, in an updater, name it in `except(LineRequest::order)`. Reached any
+  other way, as a single `OrderLine` held on its own, the back-reference is an ordinary reference.
+
+Placing an order of two lines through `NEW_ORDER` issues what an edit mapper building the same order issues, on both
+paths: the inserts of the order and its lines, and the one query checking that the customer exists; the customer is not
+loaded. The references of one call are checked together, at every depth and through every mapper an `each` names, so a
+cart of 30 items each naming a product costs the one query a cart of 3 does. Each call checks its own: mapping a list or
+a stream one element at a time costs a query per element, so map the object holding the list instead. `MapEntitiesTest`
+and `MapReferencesTest` count them. A mapper opens no check only where every class its target can hold is known and none
+refers to an entity: the classes of its properties at any depth, the elements of its collections, the keys and values of
+its maps and the cases of its sealed types. A generic class, or an interface that is not sealed, opens the check, which
+costs a few bytes and never a query. So an `Order` mapped to a `Receipt` allocates the same with the module as without
+it (`ChainPolicyBenchmark`).
+
+The processor reads the persistence mapping from the class path of the module it compiles. A library compiled with
+telescope-jpa absent from its class path generates code that knows no reference: from a `CustomerRef` it builds a new
+`Customer` by name. Put telescope-jpa on the class path of every module whose mappers build entities.
+
+A refusal a line's conversion throws is named by its position, as `lines[1].sku: no product with SKU pen`, so a starter
+answers `422` naming the field. Every mapper names it so, with or without the module, and the name is put together as
+the refusal travels out, so a mapping that refuses nothing pays nothing for it.
+
+An `OrderLine` reached both through the order's `lines` and as a single `giftLine` converts in two ways: in `lines` its
+`order` is the owner's to fill, and in `giftLine` it is an ordinary reference, whichever property comes first.
+
 ## A lazy collection is shared until something reads it
 
 A container whose declared type is the same on both sides of a conversion, such as an author's `List<Book>` mapped to a

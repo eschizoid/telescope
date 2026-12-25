@@ -10,6 +10,7 @@ import java.util.Iterator;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -184,6 +185,14 @@ public final class MhIso {
   private static final MethodHandle ALLOCATE; // (Function, Object) -> Object
   // (Throwable, Object, Class, Class) -> Object : relabels a fused nested-conversion failure.
   private static final MethodHandle THROW_CONVERSION;
+  // (Function, RuntimeException) -> Object : throws a failure a located slot names, as it travels.
+  private static final MethodHandle THROW_RELOCATED;
+  // (BiFunction, RuntimeException, Object, Object) -> Object : throws a failure an element loop
+  // names by the element's index, the size of the collection built so far.
+  private static final MethodHandle THROW_AT_SIZE;
+  // (BiFunction, RuntimeException, Object, Object) -> Object : throws a failure a map loop names by
+  // the entry's key.
+  private static final MethodHandle THROW_AT_KEY;
 
   static {
     try {
@@ -215,6 +224,20 @@ public final class MhIso {
         "throwConversion",
         MethodType.methodType(Object.class, Throwable.class, Class.class, Class.class)
       );
+      THROW_RELOCATED = lk.findStatic(
+        MhIso.class,
+        "throwRelocated",
+        MethodType.methodType(Object.class, Function.class, RuntimeException.class)
+      );
+      final var atType = MethodType.methodType(
+        Object.class,
+        BiFunction.class,
+        RuntimeException.class,
+        Object.class,
+        Object.class
+      );
+      THROW_AT_SIZE = lk.findStatic(MhIso.class, "throwAtSize", atType);
+      THROW_AT_KEY = lk.findStatic(MhIso.class, "throwAtKey", atType);
     } catch (final ReflectiveOperationException e) {
       throw new ExceptionInInitializerError(e);
     }
@@ -360,6 +383,71 @@ public final class MhIso {
     // the container loops add a per-element null guard so a null element maps to null, matching the
     // Java path's iso.to(null) == null.
     return new Leaf<>(source, target, forward, backward, fwd, bwd);
+  }
+
+  /**
+   * {@code iso}, a slot's conversion, with a failure it throws forward handed to {@code relocate}
+   * as it travels out, which names it by the slot's property; backward runs {@code iso} as it is.
+   * Nothing is done until a failure is thrown, and a composed handle keeps the slot on the handle:
+   * {@link #pair} catches the failure with a combinator around the slot's filter, so a slot whose
+   * conversion is itself a composed leaf still fuses.
+   */
+  public static Iso<Object, Object> located(
+    final Iso<Object, Object> iso,
+    final Function<RuntimeException, RuntimeException> relocate
+  ) {
+    return new Located(iso, relocate);
+  }
+
+  /** A slot's conversion whose forward failures {@code relocate} names; see {@link #located}. */
+  private record Located(
+    Iso<Object, Object> inner,
+    Function<RuntimeException, RuntimeException> relocate
+  ) implements Iso<Object, Object> {
+    @Override
+    public Object to(final Object source) {
+      try {
+        return inner.to(source);
+      } catch (final RuntimeException failure) {
+        throw relocate.apply(failure);
+      }
+    }
+
+    @Override
+    public Object from(final Object value) {
+      return inner.from(value);
+    }
+  }
+
+  /** The {@code (RuntimeException) -> Object} catch handler of a {@link Located} slot. */
+  private static Object throwRelocated(
+    final Function<RuntimeException, RuntimeException> relocate,
+    final RuntimeException failure
+  ) {
+    throw relocate.apply(failure);
+  }
+
+  /**
+   * The catch handler of an element loop: the element being added is at the index the collection
+   * built so far has as its size.
+   */
+  private static Object throwAtSize(
+    final BiFunction<RuntimeException, Object, RuntimeException> at,
+    final RuntimeException failure,
+    final Object built,
+    final Object element
+  ) {
+    throw at.apply(failure, ((Collection<?>) built).size());
+  }
+
+  /** The catch handler of a map loop: the value being put is at its entry's key. */
+  private static Object throwAtKey(
+    final BiFunction<RuntimeException, Object, RuntimeException> at,
+    final RuntimeException failure,
+    final Object built,
+    final Object entry
+  ) {
+    throw at.apply(failure, ((Map.Entry<?, ?>) entry).getKey());
   }
 
   /**
@@ -663,6 +751,20 @@ public final class MhIso {
     final MethodHandle isoDir,
     final Iso<Object, Object> identity
   ) {
+    // A located slot: its conversion's own filter, with a failure it throws forward named by the
+    // slot's property in a catch around it, which costs nothing until something is thrown.
+    if (slotIso instanceof Located located) {
+      final MethodHandle inner = buildFilter(srcCls, slotType, srcAccessors, sp, located.inner(), isoDir, identity);
+      if (isoDir != ISO_TO) return inner;
+      final MethodHandle handler = MethodHandles.dropArguments(
+        MethodHandles.insertArguments(THROW_RELOCATED, 0, located.relocate()).asType(
+          MethodType.methodType(slotType, RuntimeException.class)
+        ),
+        1,
+        srcCls
+      );
+      return MethodHandles.catchException(inner, RuntimeException.class, handler);
+    }
     // A slot a conversion of the row's own fills: the check of the value read where the row reads
     // it as a narrower class, the conversion's own filter, then the check of its result against
     // the member written, so the slot stays on the composed handle.
@@ -864,10 +966,25 @@ public final class MhIso {
     final Function<Object, Object> srcAlloc,
     final Function<Object, Object> tgtAlloc
   ) {
+    return liftCollection(elementIso, srcAlloc, tgtAlloc, null);
+  }
+
+  /**
+   * As {@link #liftCollection(Iso, Function, Function)}, with a failure an element's forward
+   * conversion throws handed to {@code at} with the element's index as it travels out of the loop,
+   * where {@code at} is not null. The index is the size of the collection built so far, so the
+   * target has to keep every element it is given, as a list does.
+   */
+  public static Iso<Object, Object> liftCollection(
+    final Iso<Object, Object> elementIso,
+    final Function<Object, Object> srcAlloc,
+    final Function<Object, Object> tgtAlloc,
+    final BiFunction<RuntimeException, Object, RuntimeException> at
+  ) {
     if (Boolean.getBoolean(CONTAINER_DISABLE_PROPERTY)) return null;
     if (!(elementIso instanceof Leaf<?, ?> leaf)) return null;
-    final MethodHandle fwd = collectionLoop(guardElement(leaf.rawForward()), tgtAlloc);
-    final MethodHandle bwd = collectionLoop(guardElement(leaf.rawBackward()), srcAlloc);
+    final MethodHandle fwd = collectionLoop(guardElement(leaf.rawForward()), tgtAlloc, at, THROW_AT_SIZE);
+    final MethodHandle bwd = collectionLoop(guardElement(leaf.rawBackward()), srcAlloc, null, null);
     return containerIso(fwd, bwd, leaf.sourceClass(), leaf.targetClass());
   }
 
@@ -890,10 +1007,24 @@ public final class MhIso {
     final Function<Object, Object> srcAlloc,
     final Function<Object, Object> tgtAlloc
   ) {
+    return liftMap(valueIso, srcAlloc, tgtAlloc, null);
+  }
+
+  /**
+   * As {@link #liftMap(Iso, Function, Function)}, with a failure a value's forward conversion
+   * throws handed to {@code at} with the value's key as it travels out of the loop, where {@code
+   * at} is not null.
+   */
+  public static Iso<Object, Object> liftMap(
+    final Iso<Object, Object> valueIso,
+    final Function<Object, Object> srcAlloc,
+    final Function<Object, Object> tgtAlloc,
+    final BiFunction<RuntimeException, Object, RuntimeException> at
+  ) {
     if (Boolean.getBoolean(CONTAINER_DISABLE_PROPERTY)) return null;
     if (!(valueIso instanceof Leaf<?, ?> leaf)) return null;
-    final MethodHandle fwd = mapLoop(guardElement(leaf.rawForward()), tgtAlloc);
-    final MethodHandle bwd = mapLoop(guardElement(leaf.rawBackward()), srcAlloc);
+    final MethodHandle fwd = mapLoop(guardElement(leaf.rawForward()), tgtAlloc, at, THROW_AT_KEY);
+    final MethodHandle bwd = mapLoop(guardElement(leaf.rawBackward()), srcAlloc, null, null);
     return containerIso(fwd, bwd, leaf.sourceClass(), leaf.targetClass());
   }
 
@@ -980,7 +1111,12 @@ public final class MhIso {
    * the source, and {@code add(element(x))} for each. {@code element} is the null-guarded raw
    * handle.
    */
-  private static MethodHandle collectionLoop(final MethodHandle element, final Function<Object, Object> tgtAlloc) {
+  private static MethodHandle collectionLoop(
+    final MethodHandle element,
+    final Function<Object, Object> tgtAlloc,
+    final BiFunction<RuntimeException, Object, RuntimeException> at,
+    final MethodHandle thrower
+  ) {
     // init : (Object srcColl) -> Object tgtColl  == fresh target collection using source
     // size/comparator.
     final MethodHandle init = ALLOCATE.bindTo(tgtAlloc);
@@ -990,7 +1126,7 @@ public final class MhIso {
     // body : (Object acc, Object x, Object srcColl) -> Object acc  (run add, return the
     // accumulator).
     final MethodHandle retAcc = MethodHandles.dropArguments(MethodHandles.identity(Object.class), 1, Object.class);
-    final MethodHandle body2 = MethodHandles.foldArguments(retAcc, addVoid);
+    final MethodHandle body2 = located(MethodHandles.foldArguments(retAcc, addVoid), at, thrower);
     final MethodHandle body = MethodHandles.dropArguments(body2, 2, Object.class);
     return MethodHandles.iteratedLoop(ITERABLE_ITERATOR, init, body).asType(
       MethodType.methodType(Object.class, Object.class)
@@ -1002,7 +1138,12 @@ public final class MhIso {
    * source's entry set, and {@code put(entry.key, element(entry.value))} for each. Keys pass
    * through unchanged.
    */
-  private static MethodHandle mapLoop(final MethodHandle element, final Function<Object, Object> tgtAlloc) {
+  private static MethodHandle mapLoop(
+    final MethodHandle element,
+    final Function<Object, Object> tgtAlloc,
+    final BiFunction<RuntimeException, Object, RuntimeException> at,
+    final MethodHandle thrower
+  ) {
     // iterator : (Object srcMap) -> Iterator over the entry set.
     final MethodHandle iterator = MethodHandles.filterReturnValue(MAP_ENTRYSET, ITERABLE_ITERATOR);
     // init : (Object srcMap) -> Object tgtMap.
@@ -1022,9 +1163,22 @@ public final class MhIso {
     );
     // body : (Object acc, Object entry, Object srcMap) -> Object acc.
     final MethodHandle retAcc = MethodHandles.dropArguments(MethodHandles.identity(Object.class), 1, Object.class);
-    final MethodHandle body2 = MethodHandles.foldArguments(retAcc, putEntry);
+    final MethodHandle body2 = located(MethodHandles.foldArguments(retAcc, putEntry), at, thrower);
     final MethodHandle body = MethodHandles.dropArguments(body2, 2, Object.class);
     return MethodHandles.iteratedLoop(iterator, init, body).asType(MethodType.methodType(Object.class, Object.class));
+  }
+
+  /**
+   * {@code step}, a loop body {@code (Object built, Object element) -> Object built}, with a
+   * failure it throws handed to {@code at} through {@code thrower}, where {@code at} is not null.
+   */
+  private static MethodHandle located(
+    final MethodHandle step,
+    final BiFunction<RuntimeException, Object, RuntimeException> at,
+    final MethodHandle thrower
+  ) {
+    if (at == null) return step;
+    return MethodHandles.catchException(step, RuntimeException.class, MethodHandles.insertArguments(thrower, 0, at));
   }
 
   private static RuntimeException rethrow(final Class<?> from, final Class<?> to, final Throwable e) {

@@ -44,6 +44,100 @@ public final class ChainWording {
   }
 
   /**
+   * An {@code each} of the mapper {@code field}, written {@code each}, filling a collection of
+   * {@code owner} whose elements of {@code element} point back at it through {@code back}, where
+   * {@code mapper}, the mapper of one element, would write {@code back} from {@code sent}'s
+   * property of its name; {@code except}, where the mapper takes one, is the {@code except} naming
+   * it there.
+   */
+  public static String backReferenceSent(
+    final String field,
+    final String each,
+    final String mapper,
+    final String owner,
+    final String element,
+    final String back,
+    final String sent,
+    final String except
+  ) {
+    return (
+      field +
+      ": " +
+      each +
+      " points each " +
+      element +
+      " at its " +
+      owner +
+      ", and " +
+      mapper +
+      " would write " +
+      element +
+      "." +
+      back +
+      " from " +
+      sent +
+      "." +
+      back +
+      "\n  Take " +
+      back +
+      " out of " +
+      sent +
+      (except == null ? "" : ", or name it in " + except + " in " + mapper)
+    );
+  }
+
+  /**
+   * A note: {@code source.property}, sent under the name of {@code target.property}, which the
+   * persistence mapping generates, is not written; at the chain's own pair, where {@code read} is
+   * the source's accessor, a {@code set} writes it.
+   */
+  public static String generatedNotWritten(
+    final String field,
+    final String source,
+    final String target,
+    final String property,
+    final String accessor,
+    final String read
+  ) {
+    return (
+      field +
+      ": " +
+      source +
+      "." +
+      property +
+      " is not written into " +
+      target +
+      "." +
+      property +
+      ", which the persistence mapping fills" +
+      (read == null ? "" : "\n  set(" + target + "::" + accessor + ").from(" + source + "::" + read + ") writes it")
+    );
+  }
+
+  /**
+   * A note: {@code target.property}, the back-reference an {@code owner}'s collection names, stays
+   * null where the chain builds a {@code target} on its own.
+   */
+  public static String backReferenceUnfilled(
+    final String field,
+    final String target,
+    final String property,
+    final String owner
+  ) {
+    return (
+      field +
+      ": " +
+      target +
+      "." +
+      property +
+      " stays null unless " +
+      ApplyWording.article(owner) +
+      "'s each adds the " +
+      target
+    );
+  }
+
+  /**
    * A target property nothing fills from an interface source: its name, the accessor a chain names
    * it by, and the interface's getter that reads it, or null where the interface has none.
    */
@@ -1125,6 +1219,83 @@ public final class ChainWording {
       ApplyWording.article(holds) +
       ", takes by no conversion a property of its name would\n  " +
       proposal
+    );
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, no property of {@code
+   * owner}.
+   */
+  public static String exceptNoProperty(final String field, final String written, final String owner) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names no property of " +
+      owner +
+      "\n  Name a property of " +
+      owner +
+      ": a record component, or a getter"
+    );
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, a property of {@code
+   * owner}, a class the mapper's source {@code source} does not reach through its properties.
+   */
+  public static String exceptUnreached(
+    final String field,
+    final String written,
+    final String owner,
+    final String source
+  ) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names a property of " +
+      owner +
+      ", a class " +
+      source +
+      " does not reach through its properties\n  Name a property of " +
+      source +
+      ", or of a class one of its properties holds"
+    );
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, a property the mapper
+   * reads by name, writing it into {@code into}: a property is read, or named as not read on
+   * purpose, and not both.
+   */
+  public static String exceptReadByName(final String field, final String written, final String into) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names a property the mapper reads by name, into " +
+      into +
+      "\n  Take it out of except, or out of what is sent"
+    );
+  }
+
+  /** An {@code except} of the mapper {@code field} naming {@code written} twice. */
+  public static String exceptTwice(final String field, final String written) {
+    return field + ": except names " + written + " twice\n  Name it once";
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, a property the mapper
+   * reads, at {@code word}: a property is read, or named as not read on purpose, and not both.
+   */
+  public static String exceptRead(final String field, final String written, final String word) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names a property the mapper reads, at " +
+      word +
+      "\n  Take it out of except, or out of that word"
     );
   }
 }

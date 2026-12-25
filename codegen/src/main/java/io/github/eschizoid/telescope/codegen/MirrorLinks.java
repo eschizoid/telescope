@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.codegen;
 
 import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
+import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
@@ -129,6 +130,21 @@ final class MirrorLinks {
     final Map<String, String> rows,
     final Map<String, String> rowTypes
   ) {
+    return of(owner, written, viaRows, rows, rowTypes, false);
+  }
+
+  /**
+   * As {@link #of(TypeElement, Map, Set, Map, Map)}, where {@code ownerFills} holds for a chain's
+   * pair: a collection's {@code mappedBy} back-reference is the owner's to fill.
+   */
+  Map<String, Link> of(
+    final TypeElement owner,
+    final Map<String, TypeMirror> written,
+    final Set<String> viaRows,
+    final Map<String, String> rows,
+    final Map<String, String> rowTypes,
+    final boolean ownerFills
+  ) {
     final var found = new LinkedHashMap<String, Link>();
     if (owner.getKind() == ElementKind.RECORD || owner.getKind().isInterface()) return found;
     final var members = members(owner);
@@ -158,7 +174,8 @@ final class MirrorLinks {
         mappedBy,
         mappedBy != null && setterTakes(element, mappedBy, owner),
         converted,
-        filled
+        filled,
+        ownerFills
       );
       found.put(
         name,
@@ -323,6 +340,44 @@ final class MirrorLinks {
   private static final String ID_GENERATOR_TYPE = "org.hibernate.annotations.IdGeneratorType";
   // The container policy telescope-jpa registers, which answers the same question at run time.
   private static final String JPA_POLICY = "io.github.eschizoid.telescope.jpa.LoadedContainers";
+
+  /** Whether {@code telescope-jpa} is on the class path, so that a mapper may make references. */
+  boolean persistencePresent() {
+    return elements.getTypeElement(JPA_POLICY) != null;
+  }
+
+  /**
+   * What the persistence mapping says of each class, as these links read it: the facts {@code
+   * map(...).to(...)} and {@code apply(...).to(...)} take their shared decisions from.
+   */
+  EntityFacts<TypeMirror> entities() {
+    return new EntityFacts<>() {
+      @Override
+      public boolean generated(final TypeMirror owner, final String property) {
+        return (
+          types.asElement(owner) instanceof TypeElement type && MirrorLinks.this.generated(type).contains(property)
+        );
+      }
+
+      @Override
+      public EntityFacts.Reference<TypeMirror> reference(final TypeMirror owner, final String property) {
+        if (!(types.asElement(owner) instanceof TypeElement type)) return null;
+        final var reference = MirrorLinks.this.reference(type, property);
+        return reference == null
+          ? null
+          : new EntityFacts.Reference<>(
+              reference.entity().asType(),
+              reference.identifier(),
+              reference.identifierType()
+            );
+      }
+
+      @Override
+      public String mappedBy(final TypeMirror owner, final String collection) {
+        return types.asElement(owner) instanceof TypeElement type ? backReference(type, collection) : null;
+      }
+    };
+  }
 
   /**
    * The properties of {@code owner} whose value its persistence mapping generates, as {@code
@@ -519,7 +574,8 @@ final class MirrorLinks {
     final TypeElement source,
     final String sourceProperty,
     final TypeMirror sourceType,
-    final String pinned
+    final String pinned,
+    final boolean ownPair
   ) {
     final var reference = reference(owner, property);
     if (reference == null) return null;
@@ -552,7 +608,7 @@ final class MirrorLinks {
           return held == null ? null : boxedName(held);
         }
       ),
-      backReferenceOf(owner, property, pinned)
+      ownPair ? null : backReferenceOf(owner, property, pinned)
     );
     return shape == null ? null : new Decided(reference, names, shape, carrier);
   }

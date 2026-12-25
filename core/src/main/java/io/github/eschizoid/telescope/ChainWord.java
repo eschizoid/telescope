@@ -7,6 +7,7 @@ import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.io.Serial;
 import java.io.Serializable;
+import java.lang.reflect.Type;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -75,6 +76,17 @@ sealed interface ChainWord {
   }
 
   /**
+   * {@code except(properties...)}: sent properties, of the sent class or a class it reaches, not
+   * read here on purpose.
+   */
+  record Except(List<Accessor<?, ?>> properties) implements ChainWord {
+    @Override
+    public Accessor<?, ?> target() {
+      return null;
+    }
+  }
+
+  /**
    * What an {@code orElse} gives: {@code value}, or what {@code supplier} gives where it is not
    * null. Both null is an {@code orElse(null)}.
    */
@@ -125,6 +137,28 @@ sealed interface ChainWord {
       } catch (final RuntimeException failure) {
         throw MappedAt.at(failure, place);
       }
+    }
+  }
+
+  /**
+   * The conversion a {@code from}'s value takes into {@code property} of {@code owner}, a reference
+   * to another entity, where the value is of type {@code gives}, the last step of {@code source}
+   * named {@code read}: a reference made through the service the persistence mapping names, which
+   * the runtime mapper builds in its place once it knows the services it is bound to, and whose
+   * refusal names {@code field}, the source property the first step reads. It is never applied
+   * itself.
+   */
+  record Refer(
+    Class<?> owner,
+    String property,
+    Class<?> source,
+    String read,
+    Type gives,
+    String field
+  ) implements Function<Object, Object> {
+    @Override
+    public Object apply(final Object value) {
+      throw new IllegalStateException("a reference a from makes is converted by the mapper building it");
     }
   }
 

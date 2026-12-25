@@ -401,7 +401,7 @@ class ReadmeTest {
   @Test
   @DisplayName(
     "a chain generates the same forward conversion, statement for statement, as the @Bridge field the benchmarks" +
-      " measure"
+      " measure, with catches that name where a refused value was sent"
   )
   void aChainGeneratesTheBridgesCode() throws IOException {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
@@ -426,10 +426,47 @@ class ReadmeTest {
       assertThat(chain).as("%s in %s", name.getValue(), compiled.generated().keySet()).isNotNull();
       var renamed = bridge;
       for (final var other : names.entrySet()) renamed = renamed.replace(other.getKey(), other.getValue());
-      assertThat(conversion(chain)).isEqualTo(conversion(renamed));
+      final var placed = conversion(chain);
+      assertThat(placed.stream().map(ReadmeTest::withoutPlaces).toList()).isEqualTo(conversion(renamed));
+      if (name.getValue().equals("ChainMappers_TEAM")) assertThat(String.join("\n", placed)).contains(
+        "ContainerCopy.under(__refusedValue, \"lead\")",
+        "ContainerCopy.refusedAt(__refusedValue, __index)",
+        "ContainerCopy.refusedAt(__refusedValue, e.getKey())"
+      );
     }
     // The containers convert in helpers of their own, which the comparison covers too.
     assertThat(conversion(compiled.generated().get("eq.ChainMappers_TEAM"))).hasSizeGreaterThan(1);
+  }
+
+  /** A refusal a catch names on its way out: under the property, or at the element's position. */
+  private static final String REFUSED = "io\\.github\\.eschizoid\\.telescope\\.conversion\\.RefusedValueException";
+
+  private static final String COPY = "io\\.github\\.eschizoid\\.telescope\\.conversion\\.ContainerCopy";
+
+  /**
+   * {@code method}, generated code of a chain, without the catches that name where a refused value
+   * was sent: a property's conversion caught in a switch that yields it, and an element's in the
+   * loop converting it. A catch costs nothing until something is thrown.
+   */
+  private static String withoutPlaces(final String method) {
+    return method
+      .replaceAll(
+        "switch \\(0\\) \\{ default -> \\{ try \\{ yield ([^\n]*?);\\s*\\} catch \\(final " +
+          REFUSED +
+          " __refusedValue\\) \\{ throw " +
+          COPY +
+          "\\.under\\(__refusedValue, \"\\w+\"\\);\\s*\\} \\} \\}",
+        "$1"
+      )
+      .replaceAll("(?m)^ *var __index = 0;\n", "")
+      .replaceAll(
+        "for \\(final var (\\w+) : ([^\n]*)\\) \\{\n *try \\{\n *([^\n]*);\n *\\} catch \\(final " +
+          REFUSED +
+          " __refusedValue\\) \\{\n *throw " +
+          COPY +
+          "\\.refusedAt\\(__refusedValue, [^\n]*\\);\n *\\}\n(?: *__index\\+\\+;\n)? *\\}",
+        "for (final var $1 : $2) $3;"
+      );
   }
 
   /** The static forward method of a generated class and the helpers it calls, in order. */

@@ -123,7 +123,17 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", new NE(\"x\", \"y\"))"
       ),
-      "M.U: S.n.c is sent, and nothing reads it\n  Take it out of NE and hand it to your service on its own"
+      "M.U: S.n.c is sent, and nothing reads it\n  Name it in except(NE::c) and read it in your service, or take it" +
+        " out of NE"
+    );
+    works(
+      program(
+        HELD + "  public record NE(String a, String c) {}\n  public record S(String name, NE n) {}\n",
+        "apply(C.S.class).to(C.H.class).except(C.NE::c)",
+        "new H()",
+        "new S(\"new\", new NE(\"x\", \"y\"))"
+      ),
+      "new x"
     );
     works(
       program(
@@ -147,7 +157,7 @@ class ApplyProposalTest {
         "new S(\"new\", new NE(\"x\"))"
       ),
       "M.U: S.n is sent, and nothing reads it, since protect(H::getN) says no change writes the property of its" +
-        " name\n  Take it out of S and hand it to your service on its own"
+        " name\n  Name it in except(S::n) and read it in your service, or take it out of S"
     );
     works(
       program(
