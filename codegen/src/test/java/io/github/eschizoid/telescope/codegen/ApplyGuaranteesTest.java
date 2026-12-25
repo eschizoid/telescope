@@ -109,6 +109,24 @@ class ApplyGuaranteesTest {
       }
 
       public record KidSent(Long id, String name) {}
+
+      /** An abstract held class, whose objects are of the classes that extend it. */
+      public abstract static class Part {
+        private String name;
+        public String getName() { return name; }
+        public void setName(String v) { name = v; }
+      }
+
+      public static class Bolt extends Part {}
+
+      public record PartSent(String name) {}
+
+      public static String abstractHeld() {
+        final var bolt = new Bolt();
+        Mappers.PART.update(bolt, new PartSent("m8"));
+        Mappers.PART.replace(bolt, new PartSent(bolt.getName() + "x"));
+        return bolt.getClass().getSimpleName() + " " + bolt.getName();
+      }
       public record OwnerSent(List<KidSent> kids) {}
 
       static String run(final Runnable work) {
@@ -172,6 +190,8 @@ class ApplyGuaranteesTest {
 
     interface Mappers {
       Updater<NameSent, Held> PLAIN = apply(NameSent.class).to(Held.class);
+
+      Updater<PartSent, Part> PART = apply(PartSent.class).to(Part.class);
 
       Updater<KidSent, Kid> KID = apply(KidSent.class).to(Kid.class).matching(Kid::getId).protect(Kid::getOwner);
 
@@ -418,6 +438,25 @@ class ApplyGuaranteesTest {
       public void setName(String v) { name = v; }
     }
     """;
+
+  @Test
+  @DisplayName("an updater of an abstract class changes the object held, and one that makes elements is refused")
+  void anAbstractHeldClassIsRefusedWhereOneWouldBeMade() {
+    assertEquals("Bolt m8x", both("abstractHeld"));
+    assertEquals(
+      """
+      Mappers.M: Line is abstract, so no new one can be made
+        Write an updater for each class that extends Line, or take out matching(Line::getId) so the updater only \
+      changes what is held""",
+      refused(
+        "Updater<LineSent, Line> M = apply(LineSent.class).to(Line.class).matching(Line::getId);",
+        "public abstract class Line { private Long id; private String name; public Long getId() { return id; }" +
+          " public void setId(Long v) { id = v; } public String getName() { return name; }" +
+          " public void setName(String v) { name = v; } }",
+        "public record LineSent(Long id, String name) {}"
+      )
+    );
+  }
 
   @Test
   @DisplayName("a word writing an entity's version is refused, in an updater and in a mapper alike")

@@ -758,12 +758,19 @@ final class ApplyEmitter {
           services +
           ", final Writes writes) {"
       );
-      out.line("    final var made = new " + heldName + "();");
-      final var refused = fresh();
-      out.line("    final var " + refused + " = Changes.refusals();");
-      for (final var step : plan.steps()) collected(out, refused, () -> build(out, step));
-      out.line("    Changes.refuse(" + refused + ");");
-      out.line("    return made;");
+      if (new MirrorFacts(new MirrorProps(env.getTypeUtils(), env.getElementUtils())).buildable(held.asType())) {
+        out.line("    final var made = new " + heldName + "();");
+        final var refused = fresh();
+        out.line("    final var " + refused + " = Changes.refusals();");
+        for (final var step : plan.steps()) collected(out, refused, () -> build(out, step));
+        out.line("    Changes.refuse(" + refused + ");");
+        out.line("    return made;");
+      } else {
+        // Only an updater with no matching holds such a class, and no change asks it to make one.
+        out.line(
+          "    throw new IllegalStateException(\"" + escape(heldName + " has no constructor a change can call") + "\");"
+        );
+      }
       out.line("  }").blank();
       nothingMethod(out);
       prepareMethod(out, top, true);
