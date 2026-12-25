@@ -342,6 +342,45 @@ class ChainUnnameableContainerTest {
   }
 
   /**
+   * A target filled by a step giving a container nested in a class that is not public, with an
+   * {@code orElse} for where the step gives nothing.
+   */
+  private static final String[] DEFAULTED = {
+    "$.q.Hid",
+    "class Hid { public static class Bag<E> extends java.util.ArrayList<E> {" +
+    " private static final long serialVersionUID = 1L; } }",
+    "$.q.ToBag",
+    "@SuppressWarnings(\"exports\") public final class ToBag { public static Hid.Bag<String> bag(final" +
+    " java.util.List<String> in) { final var out = new Hid.Bag<String>(); out.addAll(in); return out; }" +
+    " public static Hid.Bag<String> none() { final var out = new Hid.Bag<String>(); out.add(\"none\");" +
+    " return out; } }",
+    "$.q.Dst",
+    "@SuppressWarnings(\"exports\") public record Dst(Hid.Bag<String> items) {}",
+    "$.p.Src",
+    "public record Src(java.util.List<String> items) {}",
+    "$.p.M",
+    "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+    "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
+    "public interface M {\n" +
+    "  Mapper<Src, $.q.Dst> R = map(Src.class).to($.q.Dst.class).set($.q.Dst::items).from(Src::items," +
+    " $.q.ToBag::bag).orElse($.q.ToBag::none);\n" +
+    "}",
+  };
+
+  @Test
+  @DisplayName("an orElse after a step whose result the generated mapper's package cannot name gives its value")
+  void anUnnameableStepTakesItsOrElse() throws ReflectiveOperationException {
+    final var answers = ChainColumnEdgesTest.bothColumns(PACKAGE + ".cucd", DEFAULTED, (classes, column) -> {
+      final var src = classes.get(column + ".p.Src").getConstructors()[0];
+      @SuppressWarnings("unchecked")
+      final var chain = (Mapper<Object, Object>) classes.get(column + ".p.M").getField("R").get(null);
+      return chain.map(src.newInstance((Object) null)) + " " + chain.map(src.newInstance(List.of("a")));
+    });
+    final var owed = "Dst[items=[none]] Dst[items=[a]]";
+    assertTrue(answers.equals(List.of(owed, owed)), answers::toString);
+  }
+
+  /**
    * {@code files} compiled with the processor and without it, and what the chain of the class
    * {@code M} in {@code chainPack} makes of a source of {@code srcPack} holding {@code ["a"]}, or
    * {@code [["a"]]} where {@code nested}, the generated column first.
