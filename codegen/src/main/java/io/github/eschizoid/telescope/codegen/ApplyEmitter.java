@@ -690,6 +690,11 @@ final class ApplyEmitter {
       this.sent = asElement(plan.sent());
     }
 
+    /** Whether this is the mapper's own pair, whose new objects are elements a change makes. */
+    private boolean element() {
+      return suffix.isEmpty();
+    }
+
     /**
      * The write of {@code value} into {@code property} of {@code held}, which remembers the value
      * it replaces, so a set's refusal made after it can put that value back.
@@ -799,10 +804,23 @@ final class ApplyEmitter {
         case ApplyRules.Copy<TypeMirror> copy -> {
           final var value = fresh();
           out.line("    final var " + value + " = " + sentRead(copy.sent()) + ";");
-          if (copy.primitive()) out.line(
+          if (copy.primitive() && !(element() && !copy.key())) out.line(
             "    if (" + value + " != null) " + write + "(" + converted(copy, value) + ");"
           );
-          else if (copy.widen() == null) out.line("    " + write + "(" + value + ");");
+          else if (copy.primitive()) {
+            // A new element is complete: a null sent for a primitive is refused, its key aside.
+            out.line("    if (" + value + " == null) {");
+            out.line("      throw new RefusedValueException(");
+            out.line("        \"" + escape(sentField(copy.sent())) + "\",");
+            out.line(
+              "        \"" +
+                escape(ApplyWording.nullIntoPrimitive(heldPath + "." + property, copy.type().toString())) +
+                "\""
+            );
+            out.line("      );");
+            out.line("    }");
+            out.line("    " + write + "(" + converted(copy, value) + ");");
+          } else if (copy.widen() == null) out.line("    " + write + "(" + value + ");");
           else out.line("    " + write + "(" + value + " == null ? null : " + converted(copy, value) + ");");
         }
         case ApplyRules.Nested<TypeMirror> nested -> {
@@ -1282,9 +1300,9 @@ final class ApplyEmitter {
      * The lines of a word: for a new object ({@code update} null) writing into {@code made}, else
      * adding the write into {@code held} to {@code writes}. An update writes a {@code from} where
      * its first step gives a value, and a {@code using} and a {@code to} as a replace does; a
-     * change refuses a null for a primitive it must write; a new object leaves a primitive at its
-     * default; and a word writing the key a {@code matching} names, or after {@code setOnce},
-     * writes a new object alone.
+     * change and a new element refuse a null for a primitive they must write, which another new
+     * object leaves at its default; and a word writing the key a {@code matching} names, or after
+     * {@code setOnce}, writes a new object alone.
      */
     private void worded(final Source out, final ApplyRules.Worded<TypeMirror> worded, final Boolean update) {
       final var word = analysis.read().words().get(worded.word());
@@ -1362,8 +1380,14 @@ final class ApplyEmitter {
         default -> throw new IllegalStateException("no word " + word.kind());
       }
       if (building) {
-        if (primitive) out.line(indent + "if (" + value + " != null) " + write + "(" + value + ");");
-        else out.line(indent + write + "(" + value + ");");
+        // A new element is complete: a null for a primitive is refused, its key aside.
+        if (primitive && (!element() || worded.key())) out.line(
+          indent + "if (" + value + " != null) " + write + "(" + value + ");"
+        );
+        else {
+          if (primitive) refuseNull(out, indent, word, property, type, value);
+          out.line(indent + write + "(" + value + ");");
+        }
         return;
       }
       // A setOnce writes a property when the element is made. Sent again for a held one, the same
@@ -1391,38 +1415,51 @@ final class ApplyEmitter {
         out.line("    }");
         return;
       }
-      if (primitive) {
-        final var path = heldPath + "." + property;
-        if (word.kind() == ApplyRules.Kind.FROM) {
-          out.line(
-            indent +
-              "if (" +
-              value +
-              " == null) throw new RefusedValueException(\"" +
-              escape(word.reads() != null ? word.reads() : property) +
-              "\", \"" +
-              escape(ApplyWording.nullIntoPrimitive(path, type.toString())) +
-              "\");"
-          );
-        } else {
-          out.line(
-            indent +
-              "if (" +
-              value +
-              " == null) throw new IllegalStateException(\"" +
-              escape(
-                ApplyWording.nullFromBean(
-                  analysis.read().label(),
-                  word.service().getSimpleName() + "::" + word.serviceMethod(),
-                  path,
-                  type.toString()
-                )
-              ) +
-              "\");"
-          );
-        }
-      }
+      if (primitive) refuseNull(out, indent, word, property, type, value);
       out.line(indent + setTo(property, value));
+    }
+
+    /**
+     * The line refusing a null {@code value} a word gives for primitive {@code property}: a value
+     * sent, refused as a replace refuses it, or a service's answer.
+     */
+    private void refuseNull(
+      final Source out,
+      final String indent,
+      final ApplyWords.Word word,
+      final String property,
+      final TypeMirror type,
+      final String value
+    ) {
+      final var path = heldPath + "." + property;
+      if (word.kind() == ApplyRules.Kind.FROM) {
+        out.line(
+          indent +
+            "if (" +
+            value +
+            " == null) throw new RefusedValueException(\"" +
+            escape(word.reads() != null ? word.reads() : property) +
+            "\", \"" +
+            escape(ApplyWording.nullIntoPrimitive(path, type.toString())) +
+            "\");"
+        );
+        return;
+      }
+      out.line(
+        indent +
+          "if (" +
+          value +
+          " == null) throw new IllegalStateException(\"" +
+          escape(
+            ApplyWording.nullFromBean(
+              analysis.read().label(),
+              word.service().getSimpleName() + "::" + word.serviceMethod(),
+              path,
+              type.toString()
+            )
+          ) +
+          "\");"
+      );
     }
 
     private String serviceVariable(final TypeElement service) {

@@ -197,8 +197,8 @@ hands out as a view, which is never replaced only to reorder it, and a `@OneToMa
 
 Not true by design in three places, where the two rules disagree:
 
-- A primitive sent null: `map` writes its default, `replace` refuses the change. Inside `apply` itself the two meet: a
-  new element built from a change with a null for a primitive holds `0`, while `replace` of a held element refuses.
+- A primitive sent null: `map` writes its default, while `apply` refuses the change, on `replace` and for every new
+  element, which is complete.
 - A collection or map sent null: `map` gives null; `replace` empties the held container and keeps the instance, and
   leaves a held null as null, since a replace leaves no element that was not sent and never takes a held container away.
   "A null is not sent" is the rule of `update` alone. Sent empty, any collection or map becomes an empty one, also where
