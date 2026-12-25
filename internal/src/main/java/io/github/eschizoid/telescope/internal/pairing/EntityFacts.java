@@ -53,26 +53,46 @@ public interface EntityFacts<T> {
   }
 
   /**
-   * Whether a mapper building {@code target} can make a reference to another entity: a property of
-   * {@code target}, or of a class it holds at any depth, an element of a collection or a map's
-   * value included, refers to one. Known when the mapper is built, so a mapper that can make none
-   * opens no check of the references a call makes.
+   * Whether a mapper building {@code target} may make a reference to another entity. It may not
+   * only where every class the tree of {@code target} can hold is known and none of their
+   * properties refers to one: the classes of its properties at any depth, the type arguments of
+   * each, as the elements of a collection or the keys and values of a map, an array's component,
+   * and the cases of a sealed type. Anything the tree leaves unsure answers that it may: a type
+   * variable or a wildcard, a class with type parameters of its own, an interface or abstract class
+   * that is not sealed, and a class of the application that is itself a collection, a map or an
+   * optional. Known when the mapper is built, so a mapper that can make none opens no check of the
+   * references a call makes.
    */
   static <T> boolean refersBelow(final PropertySystem<T> props, final EntityFacts<T> facts, final T target) {
-    final var rules = new PairingRules<>(props);
     final var seen = new HashSet<String>();
     final var queue = new ArrayDeque<T>();
-    queue.add(props.rawType(target));
+    queue.add(target);
     while (!queue.isEmpty()) {
-      final var at = props.rawType(queue.poll());
-      if (!props.isClassType(at) || props.isPrimitive(at) || !seen.add(props.typeName(at))) continue;
+      final var type = queue.poll();
+      if (props.isPrimitive(type)) continue;
+      if (props.isArrayType(type)) {
+        queue.add(props.componentType(type));
+        continue;
+      }
+      if (props.isTypeVariable(type) || props.isWildcard(type)) return true;
+      queue.addAll(props.typeArguments(type));
+      final var at = props.rawType(type);
+      if (!props.isClassType(at)) return true;
+      if (!seen.add(props.typeName(at))) continue;
       final var pkg = props.packageName(at);
-      if (pkg.startsWith("java.") || pkg.startsWith("javax.")) continue;
+      if (pkg.startsWith("java.") || pkg.startsWith("javax.") || props.isEnumType(at)) continue;
+      if (
+        !props.typeParameters(at).isEmpty() ||
+        props.isSubtypeOf(at, PropertySystem.WellKnown.COLLECTION) ||
+        props.isSubtypeOf(at, PropertySystem.WellKnown.MAP) ||
+        props.isSubtypeOf(at, PropertySystem.WellKnown.OPTIONAL)
+      ) return true;
+      final var cases = props.permittedSubclasses(at);
+      if (cases.isEmpty() && (props.isInterfaceType(at) || props.isAbstractType(at))) return true;
+      queue.addAll(cases);
       for (final var property : props.properties(at)) {
         if (facts.reference(at, property.name()) != null) return true;
-        final var view = rules.containerViewOf(property.member());
-        final var held = view != null && view.elementType() != null ? view.elementType() : property.member();
-        if (!props.isPrimitive(held) && !props.isTypeVariable(held) && !props.isArrayType(held)) queue.add(held);
+        queue.add(property.member());
       }
     }
     return false;

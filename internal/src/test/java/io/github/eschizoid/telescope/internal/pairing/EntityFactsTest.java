@@ -9,6 +9,7 @@ import io.github.eschizoid.telescope.internal.Beans;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -200,6 +201,46 @@ class EntityFactsTest {
     assertFalse(EntityFacts.pointsBack(PROPS, FACTS, Shop.class, "customer"));
     assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Shop.class));
     assertFalse(EntityFacts.refersBelow(PROPS, FACTS, Customer.class));
+  }
+
+  public record Page<T>(List<T> content) {}
+
+  public record CustomerPage(Page<Customer> page) {}
+
+  public record ByAisle(Map<String, List<Shop>> byAisle) {}
+
+  public record Counts(String name, List<Map<String, Integer>> counts, Customer[] customers) {}
+
+  public interface Anything {}
+
+  public record Holder(Anything thing) {}
+
+  public sealed interface Pick permits CustomerPick, ShopPick {}
+
+  public record CustomerPick(Customer customer) implements Pick {}
+
+  public record ShopPick(Shop shop) implements Pick {}
+
+  public record Picks(List<Pick> picks) {}
+
+  public sealed interface Plain permits PlainPick {}
+
+  public record PlainPick(Customer customer) implements Plain {}
+
+  public record PlainPicks(List<Plain> picks) {}
+
+  @Test
+  @DisplayName(
+    "a target may refer to an entity unless its whole tree is known to refer to none: a map's values, a sealed" +
+      " type's cases and an array's component are walked, and a generic class or an open interface is unsure"
+  )
+  void refersBelowUnlessTheWholeTreeIsKnown() {
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, ByAisle.class));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Picks.class));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, CustomerPage.class));
+    assertTrue(EntityFacts.refersBelow(PROPS, FACTS, Holder.class));
+    assertFalse(EntityFacts.refersBelow(PROPS, FACTS, PlainPicks.class));
+    assertFalse(EntityFacts.refersBelow(PROPS, FACTS, Counts.class));
   }
 
   @Test

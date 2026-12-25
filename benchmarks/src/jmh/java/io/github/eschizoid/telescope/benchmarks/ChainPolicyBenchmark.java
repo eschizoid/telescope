@@ -33,6 +33,11 @@ import org.openjdk.jmh.annotations.TearDown;
  * {@code registered*} through one that also serves the registration, and {@code plain*} through one
  * that serves none, as {@link MergeByIdBenchmark} does.
  *
+ * <p>The generated mappers are compiled with telescope-jpa on the processor's class path, as an
+ * application's are, and the setup refuses to run unless a chain whose target holds a reference
+ * makes one on both paths with the policy registered, and the runtime path makes none without it,
+ * so the {@code registered} rows measure a policy that is there.
+ *
  * <p>{@code handWritten} is the control: the receipt built by hand through the same {@link
  * Supplier}, reaching no telescope code, so no change to the chain moves it.
  *
@@ -61,6 +66,15 @@ public class ChainPolicyBenchmark {
     Files.writeString(registration, "io.github.eschizoid.telescope.jpa.LoadedContainers\n");
     registering = isolated(services);
     plain = isolated(null);
+    // The rows can tell the policy's cost only where the policy is there to cost something: with it
+    // registered, a chain whose target holds a reference makes it one on both paths, and without
+    // it the runtime path knows no reference.
+    if (!makesReferences(registering, "generated") || !makesReferences(registering, "runtime")) {
+      throw new IllegalStateException("a chain building a reference makes none with the policy registered");
+    }
+    if (makesReferences(plain, "runtime")) {
+      throw new IllegalStateException("the runtime path makes a reference with no policy registered");
+    }
     registeredGenerated = drive(registering, "generated");
     registeredRuntime = drive(registering, "runtime");
     plainGenerated = drive(plain, "generated");
@@ -112,6 +126,15 @@ public class ChainPolicyBenchmark {
     final var hand = (Supplier<Object>) type.getConstructor(String.class).newInstance("hand");
     if (!drive.get().equals(hand.get())) throw new IllegalStateException(mode + " maps another receipt");
     return drive;
+  }
+
+  /** Whether the parcel chain of {@code mode}, loaded from {@code loader}, makes a reference. */
+  private static boolean makesReferences(final ClassLoader loader, final String mode)
+    throws ReflectiveOperationException {
+    return (boolean) loader
+      .loadClass(CpDrive.class.getName())
+      .getMethod("makesReferences", String.class)
+      .invoke(null, mode);
   }
 
   /**

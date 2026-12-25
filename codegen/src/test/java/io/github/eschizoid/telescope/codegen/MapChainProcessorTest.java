@@ -229,7 +229,11 @@ class MapChainProcessorTest {
         "final shop.Customer __fs_customer = s.getCustomer();",
         "final java.lang.String __fs_customer__name = __fs_customer == null ? null : __fs_customer.name();",
         "final shop.Payment __fs_payment = s.getPayment();",
-        "final shop.PaymentShown __cv_payment = OrderMappers_RECEIPT_PaymentToPaymentShown.forward(__fs_payment);",
+        "final shop.PaymentShown __cv_payment = switch (0) { default -> { try { yield" +
+          " OrderMappers_RECEIPT_PaymentToPaymentShown.forward(__fs_payment);",
+        "} catch (final io.github.eschizoid.telescope.conversion.RefusedValueException __refusedValue) { throw" +
+          " io.github.eschizoid.telescope.conversion.ContainerCopy.under(__refusedValue, \"payment\");",
+        "} } };",
         "final java.math.BigDecimal __cv_total = switch (0) { default -> { try { yield s.total();",
         "} catch (final RuntimeException __failure) { throw io.github.eschizoid.telescope.conversion.MappedAt.at(" +
           "__failure, \"in OrderMappers.RECEIPT, set(Receipt::total)\");",
@@ -388,6 +392,81 @@ class MapChainProcessorTest {
         " io.github.eschizoid.telescope.MapChain.given(shop.OrderMappers.RECEIPT, \"total\");"
     )) {
       assertTrue(receipt.lines().map(String::strip).anyMatch(line::equals), () -> line + " in\n" + receipt);
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "a value refused in a mapper holding no reference is named by the property and the position it was sent at," +
+      " on both paths"
+  )
+  void refusalsArePlacedWithoutReferences() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source("placed.Line", "package placed; public record Line(String sku) {}"),
+      ProcessorHarness.source("placed.LineView", "package placed; public record LineView(String sku, int price) {}"),
+      ProcessorHarness.source(
+        "placed.Order",
+        "package placed; public record Order(java.util.List<Line> lines, Line gift) {}"
+      ),
+      ProcessorHarness.source(
+        "placed.Receipt",
+        "package placed; public record Receipt(java.util.List<LineView> lines, LineView gift) {}"
+      ),
+      ProcessorHarness.source(
+        "placed.Prices",
+        """
+        package placed;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        public class Prices {
+          public int price(final Line line) {
+            if (line.sku().equals("pen")) throw new RefusedValueException("sku", "no product with SKU pen");
+            return 3;
+          }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "placed.Mappers",
+        """
+        package placed;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.Mapper;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import java.util.List;
+        public interface Mappers {
+          Mapper<Line, LineView> LINE = map(Line.class).to(LineView.class).set(LineView::price).using(Prices::price);
+          Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
+              .each(Receipt::lines, LINE)
+              .set(Receipt::gift).from(Order::gift, LINE);
+          static String refused(final Order order) {
+            try {
+              return "mapped " + RECEIPT.with(new Prices()).map(order);
+            } catch (final RefusedValueException e) {
+              return e.getField() + " | " + e.getMessage();
+            }
+          }
+          static String inLines() {
+            return refused(new Order(List.of(new Line("mug"), new Line("pen")), new Line("mug")));
+          }
+          static String inGift() {
+            return refused(new Order(List.of(new Line("mug")), new Line("pen")));
+          }
+        }
+        """
+      )
+    );
+    assertTrue(columns.processed.generated().containsKey("placed.Mappers_RECEIPT"));
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals(
+        "lines[1].sku | lines[1].sku: no product with SKU pen",
+        ApplyColumns.run(column, "placed.Mappers", "inLines"),
+        column == columns.runtime ? "runtime" : "generated"
+      );
+      assertEquals(
+        "gift.sku | gift.sku: no product with SKU pen",
+        ApplyColumns.run(column, "placed.Mappers", "inGift"),
+        column == columns.runtime ? "runtime" : "generated"
+      );
     }
   }
 

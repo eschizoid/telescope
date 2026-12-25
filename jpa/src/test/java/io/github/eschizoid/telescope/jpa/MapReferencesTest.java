@@ -1,6 +1,8 @@
 package io.github.eschizoid.telescope.jpa;
 
 import static io.github.eschizoid.telescope.Telescope.map;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -10,18 +12,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.AddItem;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Aisles;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Basket;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.BasketForm;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.BasketItem;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.BasketMappers;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Cart;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.CartItem;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Hamper;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.ItemByRef;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.ItemsByName;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewAisles;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.NewBasket;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.NewCart;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewHamper;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewHamperLine;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.NewItem;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewOnePick;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewParcel;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewParcelLine;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewPick;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.NewPicks;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.NewShelf;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Parcel;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.ParcelMappers;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Picks;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.ProductRef;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Shelf;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.ShelfItem;
@@ -30,10 +45,12 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /**
  * The references a mapper of {@code map(...).to(...)} makes, on both paths: in the elements of a
@@ -61,6 +78,14 @@ class MapReferencesTest {
     static final Mapper<NewShelf, Shelf> SHELF = map(NewShelf.class).to(Shelf.class);
 
     static final Mapper<ItemsByName, Basket> ITEMS_BY_NAME = map(ItemsByName.class).to(Basket.class);
+
+    static final Mapper<NewParcel, Parcel> PARCEL = map(NewParcel.class).to(Parcel.class);
+
+    static final Mapper<NewHamper, Hamper> HAMPER = map(NewHamper.class).to(Hamper.class);
+
+    static final Mapper<NewAisles, Aisles> AISLES = map(NewAisles.class).to(Aisles.class);
+
+    static final Mapper<NewPicks, Picks> PICKS = map(NewPicks.class).to(Picks.class);
 
     static final Mapper<BasketForm, Basket> BASKET_FORM = map(BasketForm.class)
       .to(Basket.class)
@@ -199,6 +224,94 @@ class MapReferencesTest {
       );
       assertSame(built, built.getItems().getFirst().getBasket(), path.getKey());
     }
+  }
+
+  @Test
+  @DisplayName(
+    "a line pair reached through the owner's collection and as a single property is two conversions: the lines" +
+      " point at the owner built, the gift line at the one it names, whichever property comes first"
+  )
+  void backReferenceReachedBothWays() {
+    final var ids = store.seedParcels();
+    for (final var path : paths(ParcelMappers.PARCEL, Runtime.PARCEL).entrySet()) {
+      final var built = assertDoesNotThrow(
+        () ->
+          store.inSession(session ->
+            path
+              .getValue()
+              .with(session)
+              .map(new NewParcel(List.of(new NewParcelLine("a", ids[0])), new NewParcelLine("gift", ids[0])))
+          ),
+        path.getKey()
+      );
+      assertSame(built, built.getLines().getFirst().getParcel(), "lines before: " + path.getKey());
+      assertEquals(ids[0], built.getGiftLine().getParcel().getId(), "lines before: " + path.getKey());
+    }
+    for (final var path : paths(ParcelMappers.HAMPER, Runtime.HAMPER).entrySet()) {
+      final var built = assertDoesNotThrow(
+        () ->
+          store.inSession(session ->
+            path
+              .getValue()
+              .with(session)
+              .map(new NewHamper(new NewHamperLine("gift", ids[1]), List.of(new NewHamperLine("a", ids[1]))))
+          ),
+        path.getKey()
+      );
+      assertSame(built, built.getLines().getFirst().getHamper(), "gift line before: " + path.getKey());
+      assertEquals(ids[1], built.getGiftLine().getHamper().getId(), "gift line before: " + path.getKey());
+    }
+  }
+
+  /**
+   * The queries mapping {@code count} new items, each naming one of the products {@code ids} holds.
+   */
+  private static <S> long queriesOf(
+    final Mapper<S, ?> mapper,
+    final Function<List<NewItem>, S> sent,
+    final long[] ids,
+    final int count
+  ) {
+    final var items = new ArrayList<NewItem>(count);
+    for (var i = 0; i < count; i++) items.add(new NewItem(ids[1 + (i % (ids.length - 1))], 1));
+    return store.inSession(session -> {
+      store.statistics().clear();
+      mapper.with(session).map(sent.apply(items));
+      assertEquals(0L, store.statistics().getEntityLoadCount(), "no product is loaded");
+      return store.statistics().getQueryExecutionCount();
+    });
+  }
+
+  @Test
+  @DisplayName(
+    "references held in a map of lists or the case of a sealed type are checked in one query," + " for 3 lines or 30"
+  )
+  void referencesAnywhereInTheTreeAreCheckedOnce() {
+    final var ids = store.seedProducts(3);
+    final Map<String, Function<Integer, Long>> counts = new LinkedHashMap<>();
+    for (final var path : paths(ParcelMappers.AISLES, Runtime.AISLES).entrySet())
+      counts.put("a map of lists, " + path.getKey(), n ->
+        queriesOf(path.getValue(), items -> new NewAisles(Map.of("A", items)), ids, n)
+      );
+    for (final var path : paths(ParcelMappers.PICKS, Runtime.PICKS).entrySet())
+      counts.put("a sealed case, " + path.getKey(), n ->
+        queriesOf(path.getValue(), items -> new NewPicks(items.stream().<NewPick>map(NewOnePick::new).toList()), ids, n)
+      );
+    assertAll(
+      counts
+        .entrySet()
+        .stream()
+        .map(count ->
+          (Executable) () -> {
+            assertEquals(
+              1L,
+              assertDoesNotThrow(() -> count.getValue().apply(3), count.getKey()),
+              count.getKey() + ", 3"
+            );
+            assertEquals(1L, count.getValue().apply(30), count.getKey() + ", 30");
+          }
+        )
+    );
   }
 
   @Test

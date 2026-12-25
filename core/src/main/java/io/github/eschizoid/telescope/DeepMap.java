@@ -1046,9 +1046,11 @@ public final class DeepMap {
     final var cache = new PairCache(beanRefl, BackReferenceRows.of(backReferences, source, target), edit);
     cache.services = services;
     cache.chain = byName;
-    // An edit mapper, and a chain building what holds references, names a refused value by the
-    // property it was read from and its position in a list.
-    cache.locates = edit || (byName && EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target));
+    // An edit mapper and a chain name a refused value by the property it was read from and its
+    // position in a list. Only where the references a call makes are checked together is each
+    // place also recorded on the way in, for a reference refused once the conversion ends.
+    cache.locates = edit || byName;
+    cache.referencesOpen = edit || (byName && EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target));
     if (edit) cache.elementMappers(caller, source, target);
     final var topSteps = new LinkedHashMap<String, FieldStep>();
     final var cyclicPairs = new HashSet<TypePair>();
@@ -1117,7 +1119,8 @@ public final class DeepMap {
       sealedCases,
       lenient,
       forwardOnly,
-      trail
+      trail,
+      null
     );
     validateAllHintsConsumed(hintMap, cache, overrides, source, target);
     cache.backReferences.refuseUntaken();
@@ -2220,9 +2223,11 @@ public final class DeepMap {
     // nested dotted paths are captured separately by collectNested from the top-level pair, so
     // the
     // collector is not threaded through the Iso recursion.
-    final List<OpticNode> trailOut
+    final List<OpticNode> trailOut,
+    // The back-reference the owner fills where the pair is reached as its collection's elements.
+    final String owned
   ) {
-    final var key = new TypePair(source, target);
+    final var key = new TypePair(source, target, owned);
     if (cache.containsKey(key)) {
       // Re-entry on an in-progress slot (sentinel == null) means we've found a static cycle in the
       // type graph. Mark this pair AND every ancestor on the recursion stack as cyclic — they're
@@ -2293,7 +2298,7 @@ public final class DeepMap {
       // The target properties keep rows name, which no edit writes.
       final var keptTgt = new LinkedHashSet<String>();
 
-      for (final var rawRow : rowsAt(overrides, key)) {
+      for (final var rawRow : rowsAt(overrides, key.plain())) {
         // Conditional<A, B>(predicate, inner) wraps a telescope-based row. For soft-claim routing,
         // peel to the inner — Conditional delegates sourceField/targetField/sourceClass/targetClass
         // to inner already, so the metadata is identical, but the telescope-shape checks below need
@@ -2712,7 +2717,7 @@ public final class DeepMap {
         // Reached through the owner's collection that points its elements back, a back-reference
         // is the owner's to fill, so what the source sends under its name is not read. Reached any
         // other way it is an ordinary reference.
-        final var ownerFilled = walking.ownerFilled.get(key);
+        final var ownerFilled = key.owned();
         if (topStepsOut == null && ownerFilled != null) {
           for (final var name : List.of(ownerFilled)) {
             if (!sourceNames.contains(name) || claimedTgt.contains(name) || telescopeWritesTgt.contains(name)) continue;
@@ -2931,7 +2936,7 @@ public final class DeepMap {
         if (cache instanceof PairCache marking && marking.chain) {
           final var back = ContainerCopy.backReference(target, name);
           final var elements = back == null ? null : elementPairOf(autoSrcType, autoTgtType);
-          if (elements != null) marking.ownerFilled.put(elements.pair(), back);
+          marking.reaching(elements == null ? null : elements.pair(), back);
         }
         // In an edit mapper and in a chain, a property the persistence mapping makes a reference
         // to another entity is written as the entity its source names by identifier. At a chain's
@@ -2949,7 +2954,7 @@ public final class DeepMap {
                 nameWalk.backReferences,
                 nameWalk.services,
                 nameWalk.references,
-                nameWalk.chain && !name.equals(nameWalk.ownerFilled.get(key))
+                nameWalk.chain && !name.equals(key.owned())
               )
             : null;
         final var step = new FieldStep(
@@ -2981,6 +2986,7 @@ public final class DeepMap {
           null,
           elementPairOf(autoSrcType, autoTgtType)
         );
+        if (cache instanceof PairCache marking) marking.reaching(null, null);
         byTargetName.put(name, step);
         bySourceName.put(name, step);
         claimedSrc.add(name);
@@ -3095,7 +3101,8 @@ public final class DeepMap {
           bySourceName,
           ties,
           cache instanceof PairCache located && located.locates,
-          cache instanceof PairCache chained && chained.chain
+          cache instanceof PairCache chained && chained.chain,
+          cache instanceof PairCache opened && opened.referencesOpen
         )
       );
       if (cache instanceof PairCache walked) walked.tied(key, ties);
@@ -3458,6 +3465,7 @@ public final class DeepMap {
         sealedCases,
         lenient,
         forwardOnly,
+        null,
         null
       );
       iso = eraseIso(lazyCacheIso(cache, pair, !cyclicPairs.contains(pair), ownBridges));
@@ -3856,7 +3864,8 @@ public final class DeepMap {
       // variables by position, so the arguments name no pair of their own.
       final var srcCls = rawClassOf(srcType);
       final var tgtCls = rawClassOf(tgtType);
-      final var subKey = new TypePair(srcCls, tgtCls);
+      final var owned = cache instanceof PairCache reaching ? reaching.owned(srcCls, tgtCls) : null;
+      final var subKey = new TypePair(srcCls, tgtCls, owned);
       // An edit mapper converts a pair it writes by name through the edit mapper its class
       // declares for the pair, where it declares one, found when a value of the pair converts.
       if (cache instanceof PairCache walked && walked.edit) {
@@ -3885,7 +3894,8 @@ public final class DeepMap {
         sealedCases,
         false,
         forwardOnly,
-        null
+        null,
+        owned
       );
       return lazyCacheIso(cache, subKey, !cyclicPairs.contains(subKey), ownBridges);
     }
@@ -4644,7 +4654,8 @@ public final class DeepMap {
     final Map<String, FieldStep> bySourceName,
     final PairTies ties,
     final boolean edit,
-    final boolean chain
+    final boolean chain,
+    final boolean referencesOpen
   ) {
     // Pre-resolve the holder data on the :core side (Telescope is visible here) and pass into
     // Reflective.structuralIso so :internal stays compile-time-oblivious to :core — no callback,
@@ -4654,7 +4665,7 @@ public final class DeepMap {
     // branches inside).
     final var srcNames = srcRefl.names(source);
     final var tgtNames = tgtRefl.names(target);
-    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit);
+    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit, referencesOpen);
     final Iso<Object, Object> identity = Iso.identity();
 
     // Composed-handle leaf for record/bean pairs: a direction is one (S)→T or (T)→S MethodHandle —
@@ -4805,7 +4816,8 @@ public final class DeepMap {
     final Map<String, FieldStep> bySourceName,
     final String[] srcNames,
     final String[] tgtNames,
-    final boolean edit
+    final boolean edit,
+    final boolean referencesOpen
   ) {
     final var srcIndex = indexMap(srcNames);
     final var tgtIndex = indexMap(tgtNames);
@@ -4824,7 +4836,9 @@ public final class DeepMap {
         fwdSrcPos[i] = srcPos == null ? -1 : srcPos;
         final var converts = (Iso<Object, Object>) step.iso;
         fwdIso[i] =
-          edit && step.sourceName != null && converts != identity ? locating(converts, step.sourceName) : converts;
+          edit && step.sourceName != null && converts != identity
+            ? locating(converts, step.sourceName, referencesOpen)
+            : converts;
       }
     }
     final var bwdTgtPos = new int[srcArity];
@@ -4844,13 +4858,21 @@ public final class DeepMap {
   }
 
   /**
-   * {@code iso}, the conversion of source property {@code property} at a pair an edit mapper
-   * writes, with a value it refuses thrown on named by the property, as {@link
+   * {@code iso}, the conversion of source property {@code property} at a pair an edit mapper or a
+   * chain writes, with a value it refuses thrown on named by the property, as {@link
    * ContainerCopy#located} names it for both paths; the position of an element refused is named by
-   * the container lift converting it.
+   * the container lift converting it. Where the references a call makes may be checked together,
+   * the property is recorded on the way in too; elsewhere the name is added only as a refusal
+   * travels out, and a composed conversion keeps its slot on the composed handle.
    */
-  private static Iso<Object, Object> locating(final Iso<Object, Object> iso, final String property) {
-    return Iso.of(value -> ContainerCopy.located(value, iso::to, property), iso::from);
+  private static Iso<Object, Object> locating(
+    final Iso<Object, Object> iso,
+    final String property,
+    final boolean referencesOpen
+  ) {
+    if (!referencesOpen) return MhIso.located(iso, failure -> ContainerCopy.under(failure, property));
+    final Function<Object, Object> to = iso::to;
+    return Iso.of(value -> ContainerCopy.located(value, to, property), iso::from);
   }
 
   private record SlotMaps(
@@ -4971,7 +4993,22 @@ public final class DeepMap {
 
   // ---------- Inner types ----------
 
-  private record TypePair(Class<?> source, Class<?> target) implements Paired<Type> {}
+  /**
+   * A pair of classes, and the back-reference {@code owned} names where the pair is reached as the
+   * elements of an owner's collection pointing them back, which the owner fills: such a pair
+   * converts apart from the same classes reached any other way, where the back-reference is an
+   * ordinary reference.
+   */
+  private record TypePair(Class<?> source, Class<?> target, String owned) implements Paired<Type> {
+    TypePair(final Class<?> source, final Class<?> target) {
+      this(source, target, null);
+    }
+
+    /** The pair of the same classes, reached any other way. */
+    TypePair plain() {
+      return owned == null ? this : new TypePair(source, target);
+    }
+  }
 
   /**
    * The {@code cases} rows of one mapper, and how each pair of sealed interfaces the mapper meets
@@ -5797,6 +5834,9 @@ public final class DeepMap {
     transient boolean chain;
     // Whether a value a nested conversion refuses is named by its property and position.
     transient boolean locates;
+    // Whether the references a call makes may be checked together, so each place a conversion
+    // passes is recorded on the way in.
+    transient boolean referencesOpen;
     // The target properties of an edit mapper's own pair that no operation writes into a target it
     // is handed, and what its sparse writes need, both decided when that pair is walked.
     final transient Map<TypePair, Set<String>> unedited = new ConcurrentHashMap<>();
@@ -5819,14 +5859,37 @@ public final class DeepMap {
     // The service each reference to another entity the walk met is made through, in the order the
     // walk met them.
     final transient List<ServiceNeeds.Need> references = new ArrayList<>();
-    // For a chain, the back-reference each element pair reached through its owner's collection
-    // leaves to the owner, by pair.
-    final transient Map<TypePair, String> ownerFilled = new HashMap<>();
+    // For a chain, the element pair of the owner's collection being converted, which points its
+    // elements back through the back-reference, until the walk meets that pair.
+    private transient TypePair reachingPair;
+    private transient String reachingBack;
 
     PairCache(final Reflective beanRefl, final BackReferenceRows backReferences, final boolean edit) {
       this.beanRefl = beanRefl;
       this.backReferences = backReferences;
       this.edit = edit;
+    }
+
+    /**
+     * Records that the property being converted is an owner's collection whose elements, of the
+     * pair {@code elements}, the owner points back through {@code back}; null for any other.
+     */
+    void reaching(final TypePair elements, final String back) {
+      reachingPair = elements;
+      reachingBack = back;
+    }
+
+    /**
+     * The back-reference the owner fills where the pair of {@code source} and {@code target} is met
+     * as the elements of the collection being converted, or null. Asked once, when the walk meets
+     * that pair, so a pair of the same classes further down is reached as any other.
+     */
+    String owned(final Class<?> source, final Class<?> target) {
+      if (reachingPair == null || reachingPair.source() != source || reachingPair.target() != target) return null;
+      final var back = reachingBack;
+      reachingPair = null;
+      reachingBack = null;
+      return back;
     }
 
     /**

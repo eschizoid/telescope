@@ -41,6 +41,10 @@ public final class Store implements AutoCloseable {
         .addAnnotatedClass(Cart.class)
         .addAnnotatedClass(CartItem.class)
         .addAnnotatedClass(Shelf.class)
+        .addAnnotatedClass(Parcel.class)
+        .addAnnotatedClass(ParcelLine.class)
+        .addAnnotatedClass(Hamper.class)
+        .addAnnotatedClass(HamperLine.class)
         .buildMetadata()
         .buildSessionFactory()
     );
@@ -120,6 +124,18 @@ public final class Store implements AutoCloseable {
       session.persist(basket);
       session.flush();
       return basket.getId();
+    });
+  }
+
+  /** Writes an empty parcel and an empty hamper; answers their ids. */
+  public long[] seedParcels() {
+    return inSession(session -> {
+      final var parcel = new Parcel();
+      final var hamper = new Hamper();
+      session.persist(parcel);
+      session.persist(hamper);
+      session.flush();
+      return new long[] { parcel.getId(), hamper.getId() };
     });
   }
 

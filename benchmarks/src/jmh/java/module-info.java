@@ -15,6 +15,7 @@ module io.github.eschizoid.telescope.benchmarks {
   requires tools.jackson.databind;
   requires jmh.core;
   requires static jakarta.persistence;
+  requires static io.github.eschizoid.telescope.jpa;
 
   exports io.github.eschizoid.telescope.benchmarks;
 

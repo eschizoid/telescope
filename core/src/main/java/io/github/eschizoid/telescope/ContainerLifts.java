@@ -275,18 +275,27 @@ final class ContainerLifts {
     // read, as the generated path reads it, not from the class of the value it holds.
     final var forwardIndexed = indexedName(srcRaw, componentName);
     final var backwardIndexed = indexedName(tgtRaw, componentName);
+    // A list built from a list keeps the fused loop where no references are being checked: the loop
+    // names an element refusing a value by its index as the refusal travels out of it.
+    final var mhAt =
+      refusalsAt && !tgtSet && List.class.isAssignableFrom(tgtRaw)
+        ? MhIso.liftCollection(elementIso, srcAlloc, tgtAlloc, ContainerCopy::at)
+        : null;
+    final Function<Object, Object> toElement = elementIso::to;
+    final Function<Object, Object> fromElement = elementIso::from;
     final Iso<Object, Object> filled =
       mh != null && !loopForward && !loopBackward
         ? mh
         : Iso.of(
-            src ->
-              mh != null && !loopForward
-                ? mh.to(src)
-                : buildConverted(src, tgtAlloc, elementIso::to, tgtRaw, forwardIndexed, refusalsAt),
+            src -> {
+              if (mh != null && !loopForward) return mh.to(src);
+              if (mhAt != null && ContainerCopy.referencesOpen() == null) return mhAt.to(src);
+              return buildConverted(src, tgtAlloc, toElement, tgtRaw, forwardIndexed, refusalsAt);
+            },
             tgt ->
               mh != null && !loopBackward
                 ? mh.from(tgt)
-                : buildConverted(tgt, srcAlloc, elementIso::from, srcRaw, backwardIndexed, false)
+                : buildConverted(tgt, srcAlloc, fromElement, srcRaw, backwardIndexed, false)
           );
     final var loop = copying(filled, srcCopy, tgtCopy);
     // A comparator is a problem only for the side being built. Carrying one across a conversion
@@ -704,16 +713,25 @@ final class ContainerLifts {
     final boolean loopForward = located || SortedMap.class.isAssignableFrom(tgtRaw);
     final boolean loopBackward = SortedMap.class.isAssignableFrom(srcRaw);
     if (mh != null && !loopForward && !loopBackward) return mh;
+    // An unordered map keeps the fused loop where no references are being checked: the loop names
+    // a value refusing one by its key as the refusal travels out of it.
+    final var mhAt =
+      located && !SortedMap.class.isAssignableFrom(tgtRaw)
+        ? MhIso.liftMap(elementIso, srcAlloc, tgtAlloc, ContainerCopy::at)
+        : null;
+    final Function<Object, Object> toElement = elementIso::to;
+    final Function<Object, Object> fromElement = elementIso::from;
     return copying(
       Iso.of(
-        src ->
-          mh != null && !loopForward
-            ? mh.to(src)
-            : buildMap(src, tgtAlloc, elementIso::to, tgtRaw, componentName, located),
+        src -> {
+          if (mh != null && !loopForward) return mh.to(src);
+          if (mhAt != null && ContainerCopy.referencesOpen() == null) return mhAt.to(src);
+          return buildMap(src, tgtAlloc, toElement, tgtRaw, componentName, located);
+        },
         tgt ->
           mh != null && !loopBackward
             ? mh.from(tgt)
-            : buildMap(tgt, srcAlloc, elementIso::from, srcRaw, componentName, false)
+            : buildMap(tgt, srcAlloc, fromElement, srcRaw, componentName, false)
       ),
       srcCopy,
       tgtCopy

@@ -75,15 +75,22 @@ paths: the inserts of the order and its lines, and the one query checking that t
 loaded. The references of one call are checked together, at every depth and through every mapper an `each` names, so a
 cart of 30 items each naming a product costs the one query a cart of 3 does. Each call checks its own: mapping a list or
 a stream one element at a time costs a query per element, so map the object holding the list instead. `MapEntitiesTest`
-and `MapReferencesTest` count them. A mapper whose target holds no reference at any depth opens no check at all, so an
-`Order` mapped to a `Receipt` allocates the same with the module as without it (`ChainPolicyBenchmark`).
+and `MapReferencesTest` count them. A mapper opens no check only where every class its target can hold is known and none
+refers to an entity: the classes of its properties at any depth, the elements of its collections, the keys and values of
+its maps and the cases of its sealed types. A generic class, or an interface that is not sealed, opens the check, which
+costs a few bytes and never a query. So an `Order` mapped to a `Receipt` allocates the same with the module as without
+it (`ChainPolicyBenchmark`).
 
 The processor reads the persistence mapping from the class path of the module it compiles. A library compiled with
 telescope-jpa absent from its class path generates code that knows no reference: from a `CustomerRef` it builds a new
 `Customer` by name. Put telescope-jpa on the class path of every module whose mappers build entities.
 
 A refusal a line's conversion throws is named by its position, as `lines[1].sku: no product with SKU pen`, so a starter
-answers `422` naming the field.
+answers `422` naming the field. Every mapper names it so, with or without the module, and the name is put together as
+the refusal travels out, so a mapping that refuses nothing pays nothing for it.
+
+An `OrderLine` reached both through the order's `lines` and as a single `giftLine` converts in two ways: in `lines` its
+`order` is the owner's to fill, and in `giftLine` it is an ordinary reference, whichever property comes first.
 
 ## A lazy collection is shared until something reads it
 
