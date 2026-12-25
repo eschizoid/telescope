@@ -477,6 +477,7 @@ class TelescopeProcessor {
       final var held = new ArrayList<String>();
       var shared = false;
       var chain = false;
+      var chains = true;
       for (final var each : fieldsOfAnotherType(
         providers,
         type.name(),
@@ -486,6 +487,7 @@ class TelescopeProcessor {
         names.add(BridgeRegistry.fullBeanName(each));
         named.add(beanNames.get(each));
         chain = each.chain();
+        chains &= each.chain();
         final var fieldType = each.fieldType().getSimpleName() + "<" + source + ", " + target + ">";
         shared |= held.contains(fieldType);
         held.add(fieldType);
@@ -537,12 +539,16 @@ class TelescopeProcessor {
       if (names.size() > 1) {
         final var each = new ArrayList<String>();
         for (var i = 0; i < names.size(); i++) each.add(named.get(i) + " (" + held.get(i) + ")");
+        // A field of a chain is declared as its chain's own type, so only the injection can change.
+        final var pick = shared
+          ? "Inject the type of one of them with @Named and its bean name, as @Named(\"" + named.getFirst() + "\")"
+          : "Inject the type of one of them";
         missing.add(
           "No bean of type " +
             asked +
             " for " +
             point.getTargetInfo() +
-            ": the @Bridge fields " +
+            (chains ? ": the mappers " : ": the @Bridge fields ") +
             listed(each) +
             " convert " +
             source +
@@ -551,14 +557,8 @@ class TelescopeProcessor {
             ", and none is a " +
             asked +
             ". " +
-            (shared
-              ? "Inject the type of one of them with @Named and its bean name, as @Named(\"" +
-                named.getFirst() +
-                "\"), or"
-              : "Inject the type of one of them, or") +
-            " declare one of them as a " +
-            asked +
-            "."
+            pick +
+            (chains ? "." : ", or declare one of them as a " + asked + ".")
         );
         continue;
       }
