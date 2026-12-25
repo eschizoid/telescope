@@ -687,14 +687,33 @@ public final class Changes {
       final var current = base;
       final var before = current == null ? null : new ArrayList<E>(current);
       final var pointed = new IdentityHashMap<E, Object>();
-      if (pointsAt != null) for (final var element : removed) pointed.put(element, pointsAt.apply(element));
-      if (through) setter.accept(owner, next);
-      else if (all) {
-        // The set takes its elements again, so it finds each by its hash or its order as it now
-        // is.
-        final var again = rebuilt(current, removed, made, declared, field, path);
+      for (final var element : removed) pointed.put(element, pointsAt == null ? owner : pointsAt.apply(element));
+      if (through) {
+        setter.accept(owner, next);
+        // A set taken again through the setter still has each element leaving go out through
+        // the
+        // remover and each new one in through the adder, which untie and tie it; a set holds an
+        // element once, however often it is added.
+        if (all) {
+          if (remover != null) for (final var element : removed) remover.accept(owner, element);
+          if (adder != null) for (final var element : made) adder.accept(owner, element);
+        }
+      } else if (all) {
+        // The set takes the elements it holds again, so it finds each by its hash or its order
+        // as
+        // it now is; then each element leaving goes out through the remover and each new one in
+        // through the adder, as in any other write.
+        final var again = rebuilt(current, List.of(), List.of(), declared, field, path);
         current.clear();
         current.addAll(again);
+        for (final var element : removed) {
+          if (remover != null) remover.accept(owner, element);
+          else current.removeIf(candidate -> candidate == element);
+        }
+        for (final var element : made) {
+          if (adder != null) adder.accept(owner, element);
+          else current.add(element);
+        }
       } else {
         for (final var element : removed) {
           if (remover != null) remover.accept(owner, element);
@@ -938,7 +957,8 @@ public final class Changes {
     final E element,
     final O owner
   ) {
-    if (pointBack != null && pointsAt.apply(element) == owner) pointBack.accept(element, null);
+    // With no getter, an element taken out of the owner's collection is taken to point at it.
+    if (pointBack != null && (pointsAt == null || pointsAt.apply(element) == owner)) pointBack.accept(element, null);
   }
 
   /** Whether {@code value}, a collection or a map, holds nothing. */

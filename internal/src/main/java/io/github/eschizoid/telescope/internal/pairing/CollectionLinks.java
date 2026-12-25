@@ -338,6 +338,29 @@ public final class CollectionLinks {
   }
 
   /**
+   * The refusal of collection {@code collection} of {@code owner}, whose declaration names {@code
+   * mappedBy} as its elements' back-reference, where {@code decided} takes none because the element
+   * has no setter for it, and the owner has no adder either: nothing would point an element at its
+   * owner. Null where something does, where the element's own conversion fills it, or where the
+   * elements are handed across.
+   */
+  public static String backReferenceUnset(
+    final BackReference decided,
+    final String mappedBy,
+    final boolean converted,
+    final Predicate<String> filled,
+    final boolean ownerFills,
+    final boolean adder,
+    final String owner,
+    final String collection,
+    final String element
+  ) {
+    if (!converted || mappedBy == null || decided.property() != null || adder) return null;
+    if (!ownerFills && filled.test(mappedBy)) return null;
+    return PairingMessages.backReferenceUnset(owner, collection, element, mappedBy);
+  }
+
+  /**
    * The back-reference of a collection's elements: the property a {@code backReference} row names,
    * else the one {@code @OneToMany(mappedBy)} names where the element has a setter for it that
    * takes the owner, else none. A property the conversion of each element already writes, by name

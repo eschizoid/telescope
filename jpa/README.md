@@ -312,7 +312,8 @@ checked.
 A collection a mapper writes goes through the owner's adder where it has one, a method whose name starts with `add`
 taking the element class, and that adder sets the element's back-reference. Where the owner has none, the module names
 the back-reference: the property `@OneToMany(mappedBy = "...")` names on the owner's collection, read from the field or
-its getter, so every element the owner holds after the write points back at it before the flush. A `@OneToMany` with no
+its getter, so every element the owner holds after the write points back at it before the flush, through the element's
+setter for it; where the element has none and the owner no adder, the mapper is refused by name. A `@OneToMany` with no
 `mappedBy` is unidirectional, so no element is pointed back, even through a property of the owner's type, unless a
 `backReference(Line::getOrder)` row names it. The full rule is in [docs/pojos.md](../docs/pojos.md).
 

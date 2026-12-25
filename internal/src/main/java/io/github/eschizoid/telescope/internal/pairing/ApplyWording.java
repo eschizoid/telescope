@@ -589,6 +589,31 @@ public final class ApplyWording {
   }
 
   /**
+   * The refusal of a collection {@code collection} whose elements' back-reference {@code back}, the
+   * property {@code @OneToMany(mappedBy)} names, has no setter, and whose owner has no adder and
+   * remover to set and clear it: nothing can point an element at its owner.
+   */
+  public static String backReferenceUnwritable(
+    final String field,
+    final String collection,
+    final String back,
+    final String accessors,
+    final String members
+  ) {
+    return (
+      field +
+      ": " +
+      back +
+      ", the back-reference " +
+      collection +
+      " names, has no setter, and nothing else can point an element at its owner or untie one taken out\n  Add " +
+      accessors +
+      ", or " +
+      members
+    );
+  }
+
+  /**
    * A bean a {@code replace} asks, {@code called}, giving null for {@code path}, a primitive of
    * type {@code type}, which a replace must write.
    */

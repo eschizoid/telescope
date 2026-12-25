@@ -337,7 +337,9 @@ Both starters bring `telescope-jpa`. With it, an identifier with a generator and
 change writes them. Managed entities are changed as plain beans are, with what a database adds:
 
 - a new line is pointed back at its order, through the property `@OneToMany(mappedBy)` names. The order's `each` writes
-  it, not a change of the line, so the line updater needs no word for it;
+  it, not a change of the line, so the line updater needs no word for it. It is written through the line's setter; a
+  line with none needs an order whose `addLine` and `removeLine` set and clear it, which every new line goes in through
+  and every line leaving goes out through, and where the order has no such pair the updater is refused by name;
 - the collection the order holds stays the same collection, so Hibernate sees it change rather than replaced. Without
   the module one that gains or loses a line is replaced through the setter, which Hibernate refuses at the flush for a
   collection with `orphanRemoval`, so an application on Hibernate needs it;

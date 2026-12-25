@@ -1534,6 +1534,47 @@ public final class PairingMessages {
     );
   }
 
+  /**
+   * A collection {@code collection} of {@code owner} whose declaration names {@code back} as its
+   * elements' back-reference, which nothing can set: {@code element} has no setter for it and the
+   * owner no adder.
+   */
+  public static String backReferenceUnset(
+    final String owner,
+    final String collection,
+    final String element,
+    final String back
+  ) {
+    final var capitalized = Character.toUpperCase(back.charAt(0)) + back.substring(1);
+    return (
+      owner +
+      "." +
+      collection +
+      ": " +
+      element +
+      "." +
+      back +
+      ", the back-reference " +
+      owner +
+      "." +
+      collection +
+      " names, has no setter, and " +
+      owner +
+      " has no adder to point an element at its owner\n  Add set" +
+      capitalized +
+      "(" +
+      owner +
+      ") to " +
+      element +
+      ", or add" +
+      element +
+      "(" +
+      element +
+      ") to " +
+      owner
+    );
+  }
+
   /** Two {@code backReference} rows for one element class. */
   public static String duplicateBackReferenceRow(final String element) {
     return (

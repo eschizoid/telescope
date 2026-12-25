@@ -79,8 +79,18 @@ val imageTest by tasks.registering(Test::class) {
     }
 }
 
+// The back-reference tests again with telescope-jpa off the class path, where no declaration names
+// a back-reference and only an owner's adder and remover tie an element to it.
+val testWithoutJpa by tasks.registering(Test::class) {
+    description = "Runs the back-reference tests with telescope-jpa off the class path."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath.filter { !it.path.contains("${File.separator}jpa${File.separator}build${File.separator}") }
+    filter { includeTestsMatching("*BackReferenceTest") }
+}
+
 tasks.named("check") {
-    dependsOn(imageTest)
+    dependsOn(imageTest, testWithoutJpa)
 }
 
 tasks.jacocoTestReport {
