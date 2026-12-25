@@ -2,8 +2,22 @@
 # and on the runtime path alike: the cell, then its whole text, every line indented. The exception's
 # class is left out, and the cell's prefix is written as $. ChainColumnRefusals reads it; a run with
 # -Ptelescope.chainColumnPin writes it again.
+ALLOCATIONS: a class whose no-argument constructor is private
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a class with only a copy constructor, elements converted
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a list of an abstract class whose family default is not one of it
+    $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a list of classes whose no-argument constructor is private
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: a list of classes with only a copy constructor, elements converted
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
 ALLOCATIONS: a raw EnumMap from a raw map
     $SrcChain.CHAIN: java.util.EnumMap is built from the class of its keys, and this declaration names none. Declare its key type, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: an abstract class whose family default is not one of it
+    $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
+ALLOCATIONS: an interface of the adopter's own
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Mine has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a io.github.eschizoid.telescope.codegen.$Mine. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
 AUTO_DROPS: an unhinted target built through its setters, with no setter for a property paired by name
     $SrcCarrier.MAPPER: Deep map $Src → $Tgt: the mapper writes 'value' into $Tgt, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Tgt a member that writes 'value', or make it in a step, set(...).from(..., step).
 AUTO_DROPS: an unhinted target of a forward-only mapper with no setter for a property paired by name
@@ -37,6 +51,14 @@ CONTAINER_CLASS_PAIRS: a collection that is neither a list, a set nor a queue, w
 CONTAINER_CLASS_PAIRS: a deque into a list
     $SrcChain.CHAIN: items is a $SA in the source and a $TB in the target, and no rule turns one into the other
       Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+CONTAINER_CLASS_PAIRS: a list from a class that takes only a capacity
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a list from a class whose no-argument constructor is private
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a list into a class that takes only a capacity
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$TB has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
+CONTAINER_CLASS_PAIRS: a map from a class that takes only a capacity
+    $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).
 CONTAINER_CLASS_PAIRS: a map into a sorted map over keys that are not Comparable
     $SrcChain.CHAIN: component 'items' is a io.github.eschizoid.telescope.codegen.$TB, a sorted map whose key io.github.eschizoid.telescope.codegen.$Plain does not implement Comparable, and which cannot be handed the comparator a source carries, so nothing can order its keys. Make io.github.eschizoid.telescope.codegen.$Plain Comparable, declare the field as a map that keeps no order, declare a constructor taking a Comparator, or build the map with a comparator in a step on 'items', set(...).from(..., step).
 CONTAINER_CLASS_PAIRS: a map into a sorted map over keys that are not Comparable, values unchanged
@@ -65,6 +87,8 @@ ENUM_CELLS: a source enum with a constant the target lacks, both ways
 ENUM_CELLS: a source enum with a constant the target lacks, in an Optional, forward only
     $SrcChain.CHAIN: $Src.pick maps $Ea to $Eb by name, and nothing says what $Ea.B and $Ea.C become
       Add B and C to $Eb: no mapper can be named for the enums in an Optional, which convert by name
+ENUM_CELLS: enums in an EnumSet, which no rebuild can build
+    $SrcChain.CHAIN: field 'items': Deep map: java.util.EnumSet has no instance of its own, and the class a rebuild builds in its place, java.util.LinkedHashSet, is not a java.util.EnumSet. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
 FIXED_PAIRINGS: LeafList -> raw Gen
     $SrcChain.CHAIN: component 'items' pairs io.github.eschizoid.telescope.codegen.$Gen, a generic container used raw, with io.github.eschizoid.telescope.codegen.$LeafList, which fixes its element types. Nothing says the raw side's elements are of those types, so they cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with a step on 'items', set(...).from(..., step).
 FIXED_PAIRINGS: Map -> Map, keyed by different lists

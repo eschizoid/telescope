@@ -424,62 +424,6 @@ final class ChainColumnRegisters {
   /** Cells a chain answers otherwise than the older form owes. */
   static final Map<String, Difference> DIFFERENCES = Map.ofEntries(
     Map.entry(
-      "ALLOCATIONS: a class whose no-argument constructor is private",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "ALLOCATIONS: a class with only a copy constructor, elements converted",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "ALLOCATIONS: a list of an abstract class whose family default is not one of it",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "ALLOCATIONS: a list of classes whose no-argument constructor is private",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Box has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "ALLOCATIONS: a list of classes with only a copy constructor, elements converted",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Co has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "ALLOCATIONS: an abstract class whose family default is not one of it",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.AbstractSequentialList has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a java.util.AbstractSequentialList. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "ALLOCATIONS: an interface of the adopter's own",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$Mine has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a io.github.eschizoid.telescope.codegen.$Mine. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$Mine has no instance of its own, and the class a rebuild builds in its place, java.util.ArrayList, is not a io.github.eschizoid.telescope.codegen.$Mine. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
       "CONSTRUCTIONS: package-private name-matched constructor",
       new Difference(
         "refused: $SrcChain.CHAIN: the mapper cannot build $Tgt, which has no builder, no constructor whose parameters are named after its fields, and no setters",
@@ -493,46 +437,6 @@ final class ChainColumnRegisters {
         "refused: $SrcChain.CHAIN: the mapper cannot build $Tgt, which has no builder, no constructor whose parameters are named after its fields, and no setters",
         "refused: IllegalStateException: io.github.eschizoid.telescope.codegen.$Tgt cannot be built by name — needs a static builder(), a no-arg constructor with setters, or exactly one public constructor whose arity matches the property count (1), whose parameter names are known, and whose parameter names line up with the getter-derived properties. Primary fix: compile the target class with javac -parameters or -g so its constructor arguments can be matched by name; inside a native image only -parameters keeps them. Or make it in a step, set(...).from(..., step).",
         "FIND: the processor says the target has no builder, no constructor named after its fields and no setters, though it has one only its own package reaches, and the runtime path refuses in words no chain leads"
-      )
-    ),
-    Map.entry(
-      "CONTAINER_CLASS_PAIRS: a list from a class that takes only a capacity",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "CONTAINER_CLASS_PAIRS: a list from a class whose no-argument constructor is private",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "CONTAINER_CLASS_PAIRS: a list into a class that takes only a capacity",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$TB has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$TB has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "CONTAINER_CLASS_PAIRS: a map from a class that takes only a capacity",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: io.github.eschizoid.telescope.codegen.$SA has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a package-private or protected one only by a rebuild generated into its own package. Declare one, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
-      )
-    ),
-    Map.entry(
-      "ENUM_CELLS: enums in an EnumSet, which no rebuild can build",
-      new Difference(
-        "refused: $SrcChain.CHAIN: field 'items': Deep map: java.util.EnumSet has no instance of its own, and the class a rebuild builds in its place, java.util.LinkedHashSet, is not a java.util.EnumSet. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcChain.CHAIN: java.util.EnumSet has no instance of its own, and the class a rebuild builds in its place, java.util.LinkedHashSet, is not a java.util.EnumSet. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).",
-        "FIND: the generated mapper's refusal names the property and the engine, field 'items': Deep map:, and the runtime path's names neither, so the reader of the runtime one is not told which property"
       )
     ),
     Map.entry(

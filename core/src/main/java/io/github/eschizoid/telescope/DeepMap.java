@@ -3199,6 +3199,29 @@ public final class DeepMap {
     return erased::get;
   }
 
+  /**
+   * {@code refused} led by the property it refuses, {@code field 'items': }, where it refuses a
+   * container class nothing can build for {@code componentName} and names no property yet, as the
+   * generated bridge names it; any other refusal as it is.
+   */
+  private static IllegalStateException namedContainerRefusal(
+    final IllegalStateException refused,
+    final String componentName
+  ) {
+    final var message = refused.getMessage();
+    if (
+      componentName == null ||
+      message == null ||
+      !message.startsWith("Deep map: ") ||
+      !(message.contains(" has no no-argument constructor a rebuild can call") ||
+        message.contains(" has no instance of its own"))
+    ) return refused;
+    // An element is named by the property holding it, items for items[*], as the bridge names it.
+    final var bracket = componentName.indexOf('[');
+    final var property = bracket < 0 ? componentName : componentName.substring(0, bracket);
+    return new IllegalStateException("field '" + property + "': " + message, refused);
+  }
+
   private static Iso<?, ?> autoIso(
     final Type srcType,
     final Type tgtType,
@@ -3213,20 +3236,25 @@ public final class DeepMap {
     final SealedCases sealedCases,
     final boolean forwardOnly
   ) {
-    final var raw = computeAutoIso(
-      srcType,
-      tgtType,
-      componentName,
-      overrides,
-      beanRefl,
-      cache,
-      nullStrategy,
-      cyclicPairs,
-      inProgress,
-      ownBridges,
-      sealedCases,
-      forwardOnly
-    );
+    final Iso<?, ?> raw;
+    try {
+      raw = computeAutoIso(
+        srcType,
+        tgtType,
+        componentName,
+        overrides,
+        beanRefl,
+        cache,
+        nullStrategy,
+        cyclicPairs,
+        inProgress,
+        ownBridges,
+        sealedCases,
+        forwardOnly
+      );
+    } catch (final IllegalStateException refused) {
+      throw namedContainerRefusal(refused, componentName);
+    }
     // DEFAULT strategy wraps EVERY auto-recursed per-component Iso uniformly: scalar identity,
     // recursive record/bean pair, lifted container, cross-Optional bridge. When the source value
     // is null, the wrapper substitutes the per-leaf-type default from NullDefaults#defaultFor so
