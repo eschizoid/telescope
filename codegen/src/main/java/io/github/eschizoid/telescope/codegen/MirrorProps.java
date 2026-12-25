@@ -491,7 +491,10 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
     return properties;
   }
 
-  /** The getter's name for each bean property of {@code element}, the first found as the runtime finds it. */
+  /**
+   * The getter's name for each bean property of {@code element}, the first found as the runtime
+   * finds it.
+   */
   private Map<String, String> readerNames(final TypeElement element) {
     final var readers = new LinkedHashMap<String, String>();
     for (final var method : ElementFilter.methodsIn(elements.getAllMembers(element))) {
@@ -523,7 +526,9 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
         t instanceof DeclaredType declared
           ? ((ExecutableType) types.asMemberOf(declared, method)).getReturnType()
           : method.getReturnType();
-      readers.add(new Property<>(PropertyNames.readerProperty(name, booleanReturn(method)), type, method.getReturnType(), name));
+      readers.add(
+        new Property<>(PropertyNames.readerProperty(name, booleanReturn(method)), type, method.getReturnType(), name)
+      );
     }
     return readers;
   }
@@ -539,7 +544,9 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
     }
     if (element.getKind() != ElementKind.RECORD) {
       for (final var method : ElementFilter.methodsIn(elements.getAllMembers(element))) {
-        if (!method.getModifiers().contains(Modifier.PUBLIC) || method.getModifiers().contains(Modifier.STATIC)) continue;
+        if (
+          !method.getModifiers().contains(Modifier.PUBLIC) || method.getModifiers().contains(Modifier.STATIC)
+        ) continue;
         if (!method.getParameters().isEmpty() || method.getReturnType().getKind() == TypeKind.VOID) continue;
         final var owner = (TypeElement) method.getEnclosingElement();
         if (elements.getPackageOf(owner).getQualifiedName().toString().startsWith("java.")) continue;

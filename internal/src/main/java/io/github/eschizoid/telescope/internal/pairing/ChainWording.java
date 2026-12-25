@@ -1274,14 +1274,20 @@ public final class ChainWording {
     );
   }
 
-  /** The note that a {@code mapAll} cannot follow the type variable {@code variable} at {@code place}. */
+  /**
+   * The note that a {@code mapAll} cannot follow the type variable {@code variable} at {@code
+   * place}.
+   */
   public static String unseenVariable(final String place, final String variable) {
     return "mapAll does not ask about what " + place + " holds, a " + variable + " no class gives a type";
   }
 
-  /** The note that a {@code mapAll} does not ask about the keys, of class {@code keys}, of the map at {@code place}. */
+  /**
+   * The note that a {@code mapAll} does not ask about the keys, of class {@code keys}, of the map
+   * at {@code place}.
+   */
   public static String unseenKeys(final String place, final String keys) {
-    return "mapAll does not ask about the keys of " + place + ", each a " + keys;
+    return "mapAll does not ask about the keys of " + place + ", each of class " + keys;
   }
 
   /**

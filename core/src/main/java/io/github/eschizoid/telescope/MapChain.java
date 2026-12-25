@@ -23,6 +23,7 @@ import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serializable;
 import java.lang.reflect.Array;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.text.Format;
 import java.util.ArrayList;
@@ -804,7 +805,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       );
     }
     final var verdict = READS.check(name, source, reads, named, !lambdas[0]);
-    for (final var note : verdict.notes()) RuntimePaths.mapAllNote(caller, note);
+    for (final var note : verdict.notes()) RuntimePaths.mapAllNote(caller, source, note);
     if (verdict.refusal() != null) throw new IllegalStateException(verdict.refusal());
     if (lambdas[0]) RuntimePaths.lambdaReadsUnseen(caller, source, target, name);
   }
@@ -834,7 +835,13 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             if (!gives.unbound()) {
               // A static method a step hands a property to takes it whole.
               if (!hops.isEmpty() && reaches(receiver)) {
-                notes.add(ChainWording.readWhole(name, place(hops), gives.declaring().getSimpleName() + "." + gives.name()));
+                notes.add(
+                  ChainWording.readWhole(
+                    name,
+                    place(hops),
+                    gives.declaring().getSimpleName() + "." + LambdaIntrospection.methodNameOf(step)
+                  )
+                );
               }
               break;
             }
@@ -851,7 +858,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           if (property == null) continue;
           final var hops = List.of(new ReadsAll.Hop<Type>(source, property));
           paths.add(new ReadsAll.Path<>(hops, written(word)));
-          if (through.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all()) {
+          final var held = propertyType(source, property);
+          if (through.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all() && holdsApplication(held)) {
             notes.add(ChainWording.plainMapperHanded(name, place(hops), held(chain)));
           }
         }
@@ -869,7 +877,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           if (propertyType(source, property) == null) continue;
           final var hops = List.of(new ReadsAll.Hop<Type>(source, property));
           paths.add(new ReadsAll.Path<>(hops, written(word)));
-          if (each.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all()) {
+          final var held = propertyType(source, property);
+          if (each.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all() && holdsApplication(held)) {
             notes.add(ChainWording.plainMapperHanded(name, place(hops), held(chain)));
           }
         }
@@ -881,11 +890,25 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return new ReadsAll.Reads<Type>(List.copyOf(paths), Map.of(), Set.of(), List.copyOf(notes)).and(named);
   }
 
-  /** The place {@code hops} read, written from the source's simple name, as {@code S.billing.city}. */
+  /**
+   * The place {@code hops} read, written from the source's simple name, as {@code S.billing.city}.
+   */
   private String place(final List<ReadsAll.Hop<Type>> hops) {
     final var place = new StringBuilder(source.getSimpleName());
     for (final var hop : hops) place.append('.').append(hop.property());
     return place.toString();
+  }
+
+  /**
+   * Whether {@code type}, or what it holds as a collection, an {@code Optional} or a map's values,
+   * is a class of the application.
+   */
+  private static boolean holdsApplication(final Type type) {
+    if (type == null) return false;
+    if (reaches(type)) return true;
+    if (!(type instanceof ParameterizedType parameterized)) return false;
+    for (final var argument : parameterized.getActualTypeArguments()) if (holdsApplication(argument)) return true;
+    return false;
   }
 
   /** Whether {@code type} holds a class of the application, outside the JDK and no enum. */
@@ -899,9 +922,13 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     );
   }
 
-  /** The name a mapper is known by in a note: its field's, or its class's. */
-  private static String mapperName(final Mapper<?, ?> mapper) {
-    return mapper instanceof MapChain<?, ?> chain ? chain.unheldName() : mapper.getClass().getSimpleName();
+  /**
+   * The name a mapper is known by in a note: the field of this chain's class holding it, or its
+   * class's.
+   */
+  private String mapperName(final Mapper<?, ?> mapper) {
+    final var field = RuntimePaths.chainField(caller, mapper, source, target);
+    return field != null ? caller.getSimpleName() + "." + field : mapper.getClass().getSimpleName();
   }
 
   /**

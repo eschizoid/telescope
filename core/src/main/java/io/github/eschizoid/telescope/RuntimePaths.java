@@ -341,12 +341,12 @@ final class RuntimePaths {
     return null;
   }
 
-  /** What was warned of for a chain no class was initialising when it was built, by what was said. */
-  private static final Set<String> UNHELD_WARNED = ConcurrentHashMap.newKeySet();
-
-  /** Logs, once, a note of what a {@code mapAll} chain counts read without seeing the read. */
-  static void mapAllNote(final Class<?> caller, final String note) {
-    if (caller == null ? !UNHELD_WARNED.add(note) : !WARNED.get(caller).add(note)) return;
+  /**
+   * Logs, once, a note of what a {@code mapAll} chain of {@code source} counts read without seeing
+   * the read; a chain no class was initialising when it was built is noted once by its source.
+   */
+  static void mapAllNote(final Class<?> caller, final Class<?> source, final String note) {
+    if (!WARNED.get(caller == null ? source : caller).add(note)) return;
     LOGGER.log(Level.INFO, note);
   }
 
@@ -360,8 +360,8 @@ final class RuntimePaths {
     final Class<?> target,
     final String name
   ) {
-    // A chain built in a method has no initialising class; it is warned of once by its name.
-    if (caller == null ? !UNHELD_WARNED.add("lambdas " + name) : !WARNED.get(caller).add("lambdas " + name)) return;
+    // A chain built in a method has no initialising class; it is warned of once by its source.
+    if (!WARNED.get(caller == null ? source : caller).add("lambdas " + name)) return;
     LOGGER.log(Level.WARNING, () -> ChainWording.lambdaReadsUnseen(name));
   }
 

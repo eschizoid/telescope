@@ -35,9 +35,14 @@ public final class ReadsAll<T> {
 
   /**
    * What the word {@code word}, as written, reads, as the properties it reads one through another
-   * from the source: every hop but the last read through, the last read whole.
+   * from the source: every hop but the last read through, the last read whole. A last hop whose
+   * property is {@link #EVERY} reads every property of its owner at the place the hops before it
+   * reach, as a mapper handed a case of a sealed source reads that case.
    */
   public record Path<T>(List<Hop<T>> hops, String word) {}
+
+  /** The property of a hop that stands for every property of its owner. */
+  public static final String EVERY = "*";
 
   /**
    * What a mapper reads: the paths its words read; the source properties each pair of one name
@@ -77,7 +82,9 @@ public final class ReadsAll<T> {
       return new Reads<>(List.copyOf(paths), Map.copyOf(byName), Set.copyOf(converted), List.copyOf(notes));
     }
 
-    /** These reads with {@code word} appended to each path's word, as {@code "set(T::x) of M.N"}. */
+    /**
+     * These reads with {@code word} appended to each path's word, as {@code "set(T::x) of M.N"}.
+     */
     public Reads<T> placedIn(final String suffix) {
       final var placed = new ArrayList<Path<T>>();
       for (final var path : paths) placed.add(new Path<>(path.hops(), path.word() + suffix));
@@ -95,11 +102,11 @@ public final class ReadsAll<T> {
   }
 
   /**
-   * The verdict on the {@code mapAll} mapper {@code field}, whose source is {@code source} and whose
-   * words and pairs read {@code reads}, with its {@code except} naming {@code excepted}: an {@code
-   * except} naming what it may not is refused first, in {@link ExceptRules}' words; then, where
-   * {@code unread}, a place of the source read by no word, below a place read through, and named in
-   * no {@code except}.
+   * The verdict on the {@code mapAll} mapper {@code field}, whose source is {@code source} and
+   * whose words and pairs read {@code reads}, with its {@code except} naming {@code excepted}: an
+   * {@code except} naming what it may not is refused first, in {@link ExceptRules}' words; then,
+   * where {@code unread}, a place of the source read by no word, below a place read through, and
+   * named in no {@code except}.
    */
   public Verdict check(
     final String field,
@@ -115,6 +122,9 @@ public final class ReadsAll<T> {
     final var refusedExcept = new ExceptRules<>(props).refusal(field, source, excepted, walk.readEverywhere());
     if (refusedExcept != null) return new Verdict(refusedExcept, List.copyOf(notes));
     if (!unread || walk.unread.isEmpty()) return new Verdict(null, List.copyOf(notes));
+    // A bean's getters come in no fixed order from reflection; both paths name what is unread
+    // alike.
+    walk.unread.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
     final var names = new ArrayList<String>();
     final var accessors = new LinkedHashSet<String>();
     for (final var each : walk.unread) {
@@ -136,13 +146,16 @@ public final class ReadsAll<T> {
     private final List<ExceptRules.Named<T>> excepted;
     private final List<String[]> unread = new ArrayList<>();
     private final Set<String> notes = new LinkedHashSet<>();
-    // By owner#property: the class, how many places reach it, how many read it, and a word that does.
+    // By owner#property: the class, how many places reach it, how many read it, and a word that
+    // does.
     private final Map<String, T> owners = new LinkedHashMap<>();
     private final Map<String, int[]> counts = new HashMap<>();
     private final Map<String, String> readBy = new HashMap<>();
 
     // Whether a word reads the whole source, as handing it to a mapper whose reads are not seen.
     private boolean all;
+    // By owner@place, the classes every property of which a word reads at a place.
+    private final Set<String> every = new HashSet<>();
 
     Walk(final Reads<T> reads, final List<ExceptRules.Named<T>> excepted) {
       this.reads = reads;
@@ -151,7 +164,12 @@ public final class ReadsAll<T> {
         if (path.hops().isEmpty()) all = true;
         var key = "";
         for (var i = 0; i < path.hops().size(); i++) {
-          key = key.isEmpty() ? path.hops().get(i).property() : key + "." + path.hops().get(i).property();
+          final var hop = path.hops().get(i);
+          if (hop.property().equals(EVERY)) {
+            every.add(props.typeName(props.rawType(hop.owner())) + "@" + key);
+            break;
+          }
+          key = key.isEmpty() ? hop.property() : key + "." + hop.property();
           final var kind = i < path.hops().size() - 1 ? Kind.THROUGH : Kind.WHOLE;
           marks.merge(key, kind, (a, b) -> a == Kind.WHOLE || b == Kind.WHOLE ? Kind.WHOLE : Kind.THROUGH);
           words.putIfAbsent(key, path.word());
@@ -168,12 +186,17 @@ public final class ReadsAll<T> {
       final var raw = props.rawType(type);
       if (props.isPrimitive(raw) || jdk(raw) || props.isEnumType(raw)) return;
       if (props.isSealedInterfaceType(raw)) {
-        for (final var each : props.permittedSubclasses(raw)) visit(each, key, shown, byName, path);
+        // A case's place names the case, as S.payment[Card].number, so two cases' properties of one
+        // name are told apart.
+        for (final var each : props.permittedSubclasses(raw)) {
+          visit(each, key, shown + "[" + props.simpleName(props.rawType(each)) + "]", byName, path);
+        }
         return;
       }
       final var ownerName = props.typeName(raw);
       final var named = byName ? namedByName(raw) : Set.<String>of();
-      for (final var unseen : props.unseenReaders(raw)) notes.add(ChainWording.unseenReader(props.simpleName(raw), unseen));
+      for (final var unseen : props.unseenReaders(raw))
+        notes.add(ChainWording.unseenReader(props.simpleName(raw), unseen));
       for (final var property : propertiesOf(raw)) {
         final var name = property.name();
         final var at = key.isEmpty() ? name : key + "." + name;
@@ -182,7 +205,6 @@ public final class ReadsAll<T> {
         owners.putIfAbsent(id, raw);
         final var count = counts.computeIfAbsent(id, __ -> new int[2]);
         count[0]++;
-        if (excepts(raw, name)) continue;
         final var member = resolved(property.member(), type, raw);
         final var held = held(member, place);
         var kind = marks.get(at);
@@ -192,13 +214,16 @@ public final class ReadsAll<T> {
           kind = kind == Kind.WHOLE || !nextByName ? Kind.WHOLE : Kind.THROUGH;
           readBy.putIfAbsent(id, "its pair of one name");
         }
-        if (kind == null && all) kind = Kind.WHOLE;
+        if (kind == null && (all || every.contains(ownerName + "@" + key))) kind = Kind.WHOLE;
+        if (kind != null) {
+          count[1]++;
+          readBy.putIfAbsent(id, words.getOrDefault(at, "its pair of one name"));
+        }
+        if (excepts(raw, name)) continue;
         if (kind == null) {
           unread.add(new String[] { place, props.simpleName(raw) + "::" + property.reader() });
           continue;
         }
-        count[1]++;
-        readBy.putIfAbsent(id, words.getOrDefault(at, "its pair of one name"));
         if (kind == Kind.WHOLE) continue;
         for (final var each : held) {
           final var heldName = props.typeName(props.rawType(each));
@@ -213,8 +238,8 @@ public final class ReadsAll<T> {
     }
 
     /**
-     * What pairs of one name read of {@code raw}: of the class itself and of every class it
-     * extends or implements, since a mapper of a superclass reads the properties it inherits.
+     * What pairs of one name read of {@code raw}: of the class itself and of every class it extends
+     * or implements, since a mapper of a superclass reads the properties it inherits.
      */
     private Set<String> namedByName(final T raw) {
       final var named = new HashSet<String>();
@@ -236,7 +261,9 @@ public final class ReadsAll<T> {
       return false;
     }
 
-    /** Whether an {@code except} names {@code property} of {@code owner} or of a class it extends. */
+    /**
+     * Whether an {@code except} names {@code property} of {@code owner} or of a class it extends.
+     */
     private boolean excepts(final T owner, final String property) {
       for (final var each : excepted) {
         if (each.property().equals(property) && props.isAssignable(owner, props.rawType(each.owner()))) return true;
@@ -287,7 +314,10 @@ public final class ReadsAll<T> {
       return List.of(member);
     }
 
-    /** {@code member}, the type of a property of {@code raw}, with the type arguments {@code type} gives. */
+    /**
+     * {@code member}, the type of a property of {@code raw}, with the type arguments {@code type}
+     * gives.
+     */
     private T resolved(final T member, final T type, final T raw) {
       final var parameters = props.typeParameters(raw);
       final var arguments = props.typeArguments(type);
@@ -316,8 +346,8 @@ public final class ReadsAll<T> {
   }
 
   /**
-   * Whether the method {@code method} of {@code owner}, taking nothing, reads a property of it,
-   * and which: a record component, or a getter {@code getX()} or {@code isX()}; else null.
+   * Whether the method {@code method} of {@code owner}, taking nothing, reads a property of it, and
+   * which: a record component, or a getter {@code getX()} or {@code isX()}; else null.
    */
   public String propertyRead(final T owner, final String method) {
     for (final var property : propertiesOf(props.rawType(owner))) {

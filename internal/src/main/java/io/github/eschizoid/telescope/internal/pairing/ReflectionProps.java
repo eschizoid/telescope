@@ -652,7 +652,10 @@ public final class ReflectionProps implements PropertySystem<Type> {
     for (final var method : cls.getMethods()) {
       if (!Modifier.isAbstract(method.getModifiers()) || method.getParameterCount() != 0) continue;
       if (method.getReturnType() == void.class || !seen.add(method.getName())) continue;
-      final var name = PropertyNames.readerProperty(method.getName(), method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class);
+      final var name = PropertyNames.readerProperty(
+        method.getName(),
+        method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class
+      );
       readers.add(new Property<>(name, method.getGenericReturnType(), method.getGenericReturnType(), method.getName()));
     }
     return List.copyOf(readers);
@@ -666,8 +669,12 @@ public final class ReflectionProps implements PropertySystem<Type> {
     if (!cls.isRecord()) {
       for (final var method : cls.getMethods()) {
         if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 0) continue;
-        if (method.getReturnType() == void.class || method.getDeclaringClass().getPackageName().startsWith("java.")) continue;
-        if (PropertyNames.afterGet(method.getName()) != null || PropertyNames.afterIs(method.getName()) != null) continue;
+        if (
+          method.getReturnType() == void.class || method.getDeclaringClass().getPackageName().startsWith("java.")
+        ) continue;
+        if (
+          PropertyNames.afterGet(method.getName()) != null || PropertyNames.afterIs(method.getName()) != null
+        ) continue;
         unseen.add(method.getName() + "()");
       }
     }
@@ -687,7 +694,12 @@ public final class ReflectionProps implements PropertySystem<Type> {
       } else {
         for (final var name : Beans.propertyNames(cls)) {
           properties.add(
-            new Property<>(name, Beans.resolvedPropertyType(cls, name), Beans.propertyType(cls, name), reader(cls, name))
+            new Property<>(
+              name,
+              Beans.resolvedPropertyType(cls, name),
+              Beans.propertyType(cls, name),
+              reader(cls, name)
+            )
           );
         }
       }

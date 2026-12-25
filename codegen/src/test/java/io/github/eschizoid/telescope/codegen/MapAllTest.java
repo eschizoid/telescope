@@ -191,7 +191,7 @@ class MapAllTest {
         null
       ),
       "Job.EVENT: mapAll reads every property of Appointment and of what it reaches, and no word reads" +
-        " Patient.phone\n  Read it in a word, or say it is not read on purpose: except(Patient::phone)"
+        " Appointment.patient.phone\n  Read it in a word, or say it is not read on purpose: except(Patient::phone)"
     );
   }
 
@@ -285,7 +285,7 @@ class MapAllTest {
         null
       ),
       "Job.EXPORT: mapAll reads every property of Customer and of what it reaches, and no word reads" +
-        " Address.country\n  Read it in a word, or say it is not read on purpose: except(Address::country)"
+        " Customer.contact.address.country\n  Read it in a word, or say it is not read on purpose: except(Address::country)"
     );
   }
 
@@ -385,7 +385,7 @@ class MapAllTest {
       record Entry(String id, Card patient) {}
       """;
     final var refusal =
-      "Job.ENTRY: mapAll reads every property of Visit and of what it reaches, and no word reads Patient.mrn\n" +
+      "Job.ENTRY: mapAll reads every property of Visit and of what it reaches, and no word reads Visit.patient.mrn\n" +
       "  Read it in a word, or say it is not read on purpose: except(Patient::mrn)";
     final var visit = "new Visit(\"V1\", new Patient(\"Ada\", \"MRN9\"))";
     refusedAlike(
@@ -427,7 +427,7 @@ class MapAllTest {
     );
     assertEquals(
       "error: Job.EVENT: mapAll reads every property of Appointment and of what it reaches, and no word reads" +
-        " Patient.phone\n  Read it in a word, or say it is not read on purpose: except(Patient::phone)",
+        " Appointment.patient.phone\n  Read it in a word, or say it is not read on purpose: except(Patient::phone)",
       gained.generated()
     );
     assertEquals(seen, gained.runtime());

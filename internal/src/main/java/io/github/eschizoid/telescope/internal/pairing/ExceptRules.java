@@ -6,7 +6,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * What a mapper's {@code except(...)} may name: a property of a class its source reaches, at any
@@ -103,10 +102,16 @@ public final class ExceptRules<T> {
     return reached;
   }
 
-  /** The class a property of type {@code member} holds, through containers at any depth; or null. */
+  /**
+   * The class a property of type {@code member} holds, through containers at any depth; or null.
+   */
   private T held(final T member) {
     var held = member;
-    for (var view = rules.containerViewOf(held); view != null && view.elementType() != null; view = rules.containerViewOf(held)) {
+    for (
+      var view = rules.containerViewOf(held);
+      view != null && view.elementType() != null;
+      view = rules.containerViewOf(held)
+    ) {
       held = view.elementType();
     }
     if (props.isWildcard(held)) held = props.upperBound(held);

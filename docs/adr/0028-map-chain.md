@@ -209,24 +209,39 @@ static method stays on its line. A `from` is one lambda, or method references, a
 
 ## Amendment (2026-12-25): `mapAll`, which insists every source property is read
 
-`mapAll(Source.class).to(Target.class)` is a chain that insists every property of the source, and of every class its
-words read through, is read by a word or named in `except(Source::x, Other::y)`, so a property the source gains stops
-the build until a word reads it or an `except` names it. `map` stays as it is: a mapper that reads a few properties of a
-wide source says nothing of the rest.
+`mapAll(Source.class).to(Target.class)` is a chain that insists every property of the source, at every place its words
+read through, is read by a word or named in `except(Source::x, Other::y)`, so a property the source gains stops the
+build until a word reads it or an `except` names it. `map` stays as it is: a mapper that reads a few properties of a
+wide source says nothing of the rest. A `mapAll` says one of three things of every place: read by a word the build can
+see, refused, or noted with the reason it counts the place read without seeing the read. Never none of them.
 
-1. **What reads a property.** A step reading it, a lambda calling it on its parameter, a pair of one name filling a
-   target property from it, an `each` reading the property of its name, and a mapper a `from(MAPPER)` hands the whole
-   source to, by what that mapper reads. A property handed on whole, to a static method or a named mapper, counts as
-   read with everything below it, and where a step or a lambda hands it to a static method the processor notes which,
-   once per property and method. The whole source handed to a method or a bean reads nothing, since what the method
-   reads is not known.
-2. **`except`** takes a property of any class the source reaches, in overloads of one to six properties, and is refused,
-   in the words `apply`'s `except` uses, where it names no property, a class the source does not reach, a property named
-   twice or one a word reads, the word named. On a plain `map` it is refused with the line to write.
-3. **Both paths, one rule.** `ReadsAll` decides what is unread and `ExceptRules` what an `except` may name, for the
-   processor and the runtime path alike. The processor reads lambda bodies through the tree API. The runtime path cannot
-   see a lambda's body: where a lambda reads, it checks only what `except` names, and warns once that it does.
-4. **When.** The processor stops the build. The runtime path refuses the mapper when it is built, at its first use.
+1. **Places, not classes.** A property is counted by its place, the path of properties from the source to it, so
+   `billing.secret` read says nothing of `shipping.secret`. Containers are seen through, nested or not: the elements of
+   a collection or an array, the values of a map and an `Optional`; so are the cases of a sealed interface, the readers
+   of an interface, and the type arguments a generic class is given. An `except` names a property of a class, or of a
+   class it extends, and so covers every place that class is reached; it is refused only where every place reads it.
+2. **What reads a place.** A step reading it; a pair of one name filling a target property from it; an `each` reading
+   the property of its name; a mapper a `from(MAPPER)` hands the whole source to, by what that mapper reads, a mapper of
+   a superclass included; and a lambda, which the processor follows as a small interpreter of what flows from its
+   parameter. A property called on a value reads it through; `Objects.requireNonNull`, a cast, parentheses, a type or
+   record pattern and the JDK's stream and `Optional` methods whose function takes an element hand the value on; a
+   comparison with null reads nothing; a condition, an operator, a constant `case` and anything else read the value
+   whole. The whole source handed to a method or a bean reads nothing, since what the method reads is not known.
+3. **Notes.** What is counted read without the read being seen is noted, once per place and reason: a property handed
+   whole to a method, by a step or in a lambda; a property handed to a plain `map` mapper, which reads only what its
+   words name; the whole source handed to a mapper that is no chain, which counts every place read; and what a `mapAll`
+   does not ask about, a public field, a method of no getter's name, the keys of a map and a type variable no class
+   gives a type.
+4. **`except`** takes one to six properties per call, called again for more, and is refused, in the words `apply`'s
+   `except` uses, where it names no property, a class the source does not reach, a property named twice or one every
+   place reads, the word named. On a plain `map` it is refused with the line to write. A refusal proposes the `except`
+   to write with each property's own reader, `S::isGood` for `Boolean isGood()`, six to a call.
+5. **Both paths, one rule.** `ReadsAll` decides what is unread and noted, and `ExceptRules` what an `except` may name,
+   for the processor and the runtime path alike; the unread places are named in one order on both. The runtime path
+   cannot see a lambda's body: where a lambda reads, it checks only what `except` names, and warns once that it does,
+   also for a chain built in a method.
+6. **When.** The processor stops the build and prints the notes. The runtime path refuses the mapper when it is built,
+   at its first use, and logs the notes.
 
 ## Rejected
 

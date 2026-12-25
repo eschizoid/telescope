@@ -51,13 +51,17 @@ written as text, a `long` into an `int`, or a value into an `Optional`, is refus
 `.from(CustomerRow::birthDate, LocalDate::parse)`, or the method to write. A step whose method reference does not say
 the type it gives, as `List::copyOf` does not, is refused too, since nothing can check what it hands the property.
 
-`mapAll` in place of `map` insists that every property of the source, and of every class its words read through, is read
-by a word or named in `except`: a property the source gains stops the build, naming it, until a word reads it or
-`except(CustomerRow::note)` says it is not read on purpose. A lambda reads what it calls on its parameter, a step reads
-the property it names, and a pair of one name reads its property. A property handed whole to a method or another mapper
-counts as read with everything below it, and where a step or a lambda hands it to a static method the build notes which;
-the whole source handed to a method reads nothing. Without the annotation processor the mapper is checked when it is
-first used, and where a lambda reads it cannot see what, so it checks only what `except` names, and says so.
+`mapAll` in place of `map` insists that every property of the source, at every place its words read through, is read by
+a word or named in `except`. A property the source gains stops the build, naming its place, as
+`CustomerRow.address.note`, until a word reads it or `except(Address::note)` says it is not read on purpose. An `except`
+names a property of a class, so it covers every place that class is reached. A lambda reads what it calls on its
+parameter, through a null check, `Objects.requireNonNull`, a cast, a pattern, and the stream and `Optional` methods
+whose function takes an element; a step reads the property it names; a pair of one name reads its property, inside
+lists, maps and `Optional`s too. What is handed whole to a method or another mapper counts as read with everything below
+it, and the build says so in a note, as it does for a public field, a method of no getter's name and the keys of a map,
+which it does not ask about. The whole source handed to a method reads nothing. Without the annotation processor the
+mapper is checked when it is first used; where a lambda reads, it cannot see what, so it checks only what `except`
+names, and says so.
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.

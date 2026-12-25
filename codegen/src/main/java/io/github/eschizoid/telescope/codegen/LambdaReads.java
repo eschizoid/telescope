@@ -1,11 +1,13 @@
 package io.github.eschizoid.telescope.codegen;
 
+import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.BinaryTree;
+import com.sun.source.tree.BindingPatternTree;
 import com.sun.source.tree.CaseTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ConditionalExpressionTree;
-import com.sun.source.tree.DefaultCaseLabelTree;
 import com.sun.source.tree.DeconstructionPatternTree;
+import com.sun.source.tree.DefaultCaseLabelTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.InstanceOfTree;
@@ -20,8 +22,7 @@ import com.sun.source.tree.PatternCaseLabelTree;
 import com.sun.source.tree.SwitchExpressionTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.TypeCastTree;
-import com.sun.source.tree.BindingPatternTree;
-import com.sun.source.tree.ArrayAccessTree;
+import com.sun.source.tree.UnaryTree;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
@@ -59,8 +60,8 @@ import javax.lang.model.type.TypeMirror;
 final class LambdaReads {
 
   /**
-   * A value of the lambda that flows from its parameter: the place it stands at, as properties
-   * from the source, and its type; {@code wraps} where the value is a stream or an {@code Optional}
+   * A value of the lambda that flows from its parameter: the place it stands at, as properties from
+   * the source, and its type; {@code wraps} where the value is a stream or an {@code Optional}
    * whose elements stand at that place.
    */
   private record Flow(List<ReadsAll.Hop<TypeMirror>> hops, TypeMirror type, boolean wraps) {
@@ -70,12 +71,40 @@ final class LambdaReads {
   }
 
   private static final Set<String> ELEMENT_FUNCTIONS = Set.of(
-    "map", "flatMap", "filter", "forEach", "forEachOrdered", "anyMatch", "allMatch", "noneMatch", "peek",
-    "mapToInt", "mapToLong", "mapToDouble", "mapToObj", "takeWhile", "dropWhile", "ifPresent", "ifPresentOrElse"
+    "map",
+    "flatMap",
+    "filter",
+    "forEach",
+    "forEachOrdered",
+    "anyMatch",
+    "allMatch",
+    "noneMatch",
+    "peek",
+    "mapToInt",
+    "mapToLong",
+    "mapToDouble",
+    "mapToObj",
+    "takeWhile",
+    "dropWhile",
+    "ifPresent",
+    "ifPresentOrElse"
   );
   private static final Set<String> KEEP_ELEMENTS = Set.of(
-    "toList", "sorted", "distinct", "limit", "skip", "findFirst", "findAny", "or", "stream", "unordered", "parallel",
-    "sequential", "boxed", "min", "max"
+    "toList",
+    "sorted",
+    "distinct",
+    "limit",
+    "skip",
+    "findFirst",
+    "findAny",
+    "or",
+    "stream",
+    "unordered",
+    "parallel",
+    "sequential",
+    "boxed",
+    "min",
+    "max"
   );
   private static final Set<String> UNWRAP = Set.of("get", "orElseThrow", "orElse", "orElseGet", "getFirst", "getLast");
   private static final Set<String> READ_NOTHING = Set.of("isPresent", "isEmpty", "count", "size", "hashCode");
@@ -128,7 +157,9 @@ final class LambdaReads {
     return new ReadsAll.Reads<>(List.copyOf(paths), Map.of(), Set.of(), List.copyOf(notes));
   }
 
-  /** Counts {@code flow} read whole, noting {@code why} where it holds a class of the application. */
+  /**
+   * Counts {@code flow} read whole, noting {@code why} where it holds a class of the application.
+   */
   private void use(final Flow flow, final String why) {
     if (flow == null || flow.hops().isEmpty()) return;
     paths.add(new ReadsAll.Path<>(flow.hops(), word));
@@ -150,8 +181,13 @@ final class LambdaReads {
         yield null;
       }
       case BinaryTree binary -> binary(binary);
+      case UnaryTree unary -> {
+        use(eval(unary.getExpression()), null);
+        yield null;
+      }
       case ConditionalExpressionTree conditional -> {
-        eval(conditional.getCondition());
+        // A condition reads its value, as an operator's operand does.
+        use(eval(conditional.getCondition()), null);
         final var yes = eval(conditional.getTrueExpression());
         final var no = eval(conditional.getFalseExpression());
         if (yes == null) yield no;
@@ -172,7 +208,8 @@ final class LambdaReads {
           : array.element(((ArrayType) array.type()).getComponentType());
       }
       case NewClassTree created -> {
-        for (final var argument : created.getArguments()) use(eval(argument), "a lambda builds a " + created.getIdentifier() + " of it");
+        for (final var argument : created.getArguments())
+          use(eval(argument), "a lambda builds a " + created.getIdentifier() + " of it");
         yield null;
       }
       case LambdaExpressionTree nested -> {
@@ -195,7 +232,8 @@ final class LambdaReads {
         use(bound.get(identifier.getName().toString()), "a lambda uses it in a way mapAll does not follow");
         return null;
       }
-    }.scan(tree, null);
+    }
+      .scan(tree, null);
   }
 
   /** A comparison with null reads nothing; any other operator reads its operands whole. */
@@ -223,11 +261,14 @@ final class LambdaReads {
   private Flow call(final MethodInvocationTree call) {
     final var method =
       trees.getElement(TreePath.getPath(unit, call)) instanceof ExecutableElement executable ? executable : null;
-    final var name = method != null
-      ? method.getSimpleName().toString()
-      : call.getMethodSelect() instanceof MemberSelectTree select
-        ? select.getIdentifier().toString()
-        : call.getMethodSelect() instanceof IdentifierTree identifier ? identifier.getName().toString() : "";
+    final var name =
+      method != null
+        ? method.getSimpleName().toString()
+        : call.getMethodSelect() instanceof MemberSelectTree select
+          ? select.getIdentifier().toString()
+          : call.getMethodSelect() instanceof IdentifierTree identifier
+            ? identifier.getName().toString()
+            : "";
     final var receiver = call.getMethodSelect() instanceof MemberSelectTree select ? select.getExpression() : null;
     final var on = receiver == null ? null : eval(receiver);
     final var arguments = call.getArguments();
@@ -244,10 +285,16 @@ final class LambdaReads {
         apply(arguments.getFirst(), on.element(element));
         return null;
       }
-      if (element != null && optional(on.type())) return wrapped(new Flow(on.hops(), element, true), name, arguments, call);
+      if (element != null && optional(on.type())) return wrapped(
+        new Flow(on.hops(), element, true),
+        name,
+        arguments,
+        call
+      );
       if (READ_NOTHING.contains(name) && arguments.isEmpty()) return null;
       if (on.hops().isEmpty()) {
-        // The whole source handed to a method reads nothing of it, as a from naming the method does.
+        // The whole source handed to a method reads nothing of it, as a from naming the method
+        // does.
         for (final var argument : arguments) use(eval(argument), called(method, name));
         return null;
       }
@@ -276,7 +323,18 @@ final class LambdaReads {
     for (final var argument : arguments) {
       final var handed = eval(argument);
       if (mapper != null && handed != null) {
-        use(handed, null);
+        // A mapper reads what it is handed, as a from naming it does: a property whole, and a case
+        // of the source every property of the case.
+        if (handed.hops().isEmpty()) {
+          paths.add(
+            new ReadsAll.Path<>(
+              List.of(new ReadsAll.Hop<>(env.getTypeUtils().erasure(handed.type()), ReadsAll.EVERY)),
+              word
+            )
+          );
+        } else {
+          use(handed, null);
+        }
         final var note = mapperNote.apply(mapper, place(handed));
         if (note != null) notes.add(note);
         continue;
@@ -286,7 +344,10 @@ final class LambdaReads {
     return null;
   }
 
-  /** A call named {@code name} on {@code on}, a stream or an {@code Optional} of elements at its place. */
+  /**
+   * A call named {@code name} on {@code on}, a stream or an {@code Optional} of elements at its
+   * place.
+   */
   private Flow wrapped(
     final Flow on,
     final String name,
@@ -296,8 +357,12 @@ final class LambdaReads {
     if (ELEMENT_FUNCTIONS.contains(name) && !arguments.isEmpty()) {
       final var given = apply(arguments.getFirst(), on.element(on.type()));
       for (final var rest : arguments.subList(1, arguments.size())) use(eval(rest), null);
-      if (name.startsWith("map") || name.equals("flatMap")) return given == null ? null : new Flow(given.hops(), given.type(), true);
-      return name.equals("filter") || name.equals("peek") || name.equals("takeWhile") || name.equals("dropWhile") ? on : null;
+      if (name.startsWith("map") || name.equals("flatMap")) return given == null
+        ? null
+        : new Flow(given.hops(), given.type(), true);
+      return name.equals("filter") || name.equals("peek") || name.equals("takeWhile") || name.equals("dropWhile")
+        ? on
+        : null;
     }
     if (KEEP_ELEMENTS.contains(name)) {
       for (final var argument : arguments) eval(argument);
@@ -351,12 +416,19 @@ final class LambdaReads {
   private void bind(final Tree pattern, final Flow value) {
     switch (pattern) {
       case BindingPatternTree binding -> {
-        if (value != null) bound.put(binding.getVariable().getName().toString(), value);
+        if (value == null) return;
+        // The variable holds the value as the pattern's type, a case of a sealed type included.
+        final var type = trees.getTypeMirror(TreePath.getPath(unit, binding.getVariable().getType()));
+        bound.put(
+          binding.getVariable().getName().toString(),
+          new Flow(value.hops(), type == null || type.getKind() == TypeKind.ERROR ? value.type() : type, false)
+        );
       }
       case DeconstructionPatternTree deconstruction -> {
         final var type = trees.getTypeMirror(TreePath.getPath(unit, deconstruction.getDeconstructor()));
         final var record = type == null ? null : env.getTypeUtils().asElement(type);
-        final var components = record instanceof TypeElement element ? element.getRecordComponents() : List.<RecordComponentElement>of();
+        final var components =
+          record instanceof TypeElement element ? element.getRecordComponents() : List.<RecordComponentElement>of();
         final var nested = deconstruction.getNestedPatterns();
         for (var i = 0; i < nested.size(); i++) {
           if (value == null || i >= components.size()) {
@@ -368,7 +440,8 @@ final class LambdaReads {
           bind(nested.get(i), new Flow(List.copyOf(hops), components.get(i).asType(), false));
         }
       }
-      default -> {}
+      default -> {
+      }
     }
   }
 
@@ -409,7 +482,9 @@ final class LambdaReads {
     return type == null ? env.getTypeUtils().getNoType(TypeKind.NONE) : type;
   }
 
-  /** The element type of {@code type} where it is a collection or an {@code Optional}; else null. */
+  /**
+   * The element type of {@code type} where it is a collection or an {@code Optional}; else null.
+   */
   private TypeMirror elementOf(final TypeMirror type) {
     for (final var container : List.of(PropertySystem.WellKnown.COLLECTION, PropertySystem.WellKnown.OPTIONAL)) {
       if (!props.isSubtypeOf(props.rawType(type), container)) continue;
@@ -423,9 +498,13 @@ final class LambdaReads {
     return props.isSubtypeOf(props.rawType(type), PropertySystem.WellKnown.OPTIONAL);
   }
 
-  /** Whether {@code type} holds a class of the application, whose properties a mapAll asks about. */
+  /**
+   * Whether {@code type} holds a class of the application, whose properties a mapAll asks about.
+   */
   private boolean application(final TypeMirror type) {
-    if (!(type instanceof DeclaredType declared) || !(declared.asElement() instanceof TypeElement element)) return false;
+    if (
+      !(type instanceof DeclaredType declared) || !(declared.asElement() instanceof TypeElement element)
+    ) return false;
     if (element.getKind() == ElementKind.ENUM) return false;
     final var element2 = elementOf(type);
     if (element2 != null) return application(element2);

@@ -1415,8 +1415,8 @@ final class FieldRows {
 
   /**
    * Whether {@code start}, a call starting a chain in {@code field}'s initializer, names {@code
-   * Telescope}'s method of its name by the names written: qualified by {@code Telescope}, or a static
-   * import of it, or of every member, with no method of that name in the enclosing classes.
+   * Telescope}'s method of its name by the names written: qualified by {@code Telescope}, or a
+   * static import of it, or of every member, with no method of that name in the enclosing classes.
    */
   static boolean startsAtTelescope(
     final CompilationUnitTree unit,
@@ -1906,7 +1906,10 @@ final class FieldRows {
           if (property != null && reads.propertyRead(source.asType(), property) != null) {
             final var hops = List.of(new ReadsAll.Hop<>(source.asType(), property));
             readPaths.add(new ReadsAll.Path<>(hops, written(word, true)));
-            if (word.getArguments().size() == 2) notePlainMapper(word.getArguments().get(1), place(hops));
+            final var held = memberType(props, source.asType(), property);
+            if (word.getArguments().size() == 2 && held != null && holdsApplication(held)) {
+              notePlainMapper(word.getArguments().get(1), place(hops));
+            }
           }
           continue;
         }
@@ -1966,7 +1969,7 @@ final class FieldRows {
         }
         if (hops.isEmpty()) continue;
         readPaths.add(new ReadsAll.Path<>(List.copyOf(hops), written(word, false)));
-        if (stopped != null) notePlainMapper(stopped, place(hops));
+        if (stopped != null && receiver != null && holdsApplication(receiver)) notePlainMapper(stopped, place(hops));
       }
     }
 
@@ -1975,7 +1978,9 @@ final class FieldRows {
       if (note != null && !readNotes.contains(note)) readNotes.add(note);
     }
 
-    /** Notes that {@code mapper}, where it names a plain {@code map} chain, is handed {@code place}. */
+    /**
+     * Notes that {@code mapper}, where it names a plain {@code map} chain, is handed {@code place}.
+     */
     private void notePlainMapper(final ExpressionTree mapper, final String place) {
       if (elementAt(unit, mapper) instanceof VariableElement field) note(plainMapperNote(field, place));
     }
@@ -1994,7 +1999,10 @@ final class FieldRows {
       );
     }
 
-    /** The place {@code hops} read, written from the source's simple name, as {@code S.billing.city}. */
+    /**
+     * The place {@code hops} read, written from the source's simple name, as {@code
+     * S.billing.city}.
+     */
     private String place(final List<ReadsAll.Hop<TypeMirror>> hops) {
       final var place = new StringBuilder(source.getSimpleName());
       for (final var hop : hops) place.append('.').append(hop.property());
@@ -2012,9 +2020,22 @@ final class FieldRows {
       return each ? "each(" + accessor + ", ...)" : "set(" + accessor + ")";
     }
 
+    /**
+     * Whether {@code type}, or what it holds as a collection, an {@code Optional} or a map's
+     * values, is a class of the application.
+     */
+    private boolean holdsApplication(final TypeMirror type) {
+      if (reaches(type)) return true;
+      if (!(type instanceof DeclaredType declared)) return false;
+      for (final var argument : declared.getTypeArguments()) if (holdsApplication(argument)) return true;
+      return false;
+    }
+
     /** Whether {@code type} is a class of the application, whose properties a mapAll asks about. */
     private boolean reaches(final TypeMirror type) {
-      if (!(env.getTypeUtils().asElement(type) instanceof TypeElement element) || element.getKind() == ElementKind.ENUM) {
+      if (
+        !(env.getTypeUtils().asElement(type) instanceof TypeElement element) || element.getKind() == ElementKind.ENUM
+      ) {
         return false;
       }
       final var name = env.getElementUtils().getPackageOf(element).getQualifiedName().toString();

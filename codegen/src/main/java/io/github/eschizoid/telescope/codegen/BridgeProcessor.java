@@ -21,7 +21,6 @@ import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
-import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.FixedFit;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedProperties;
@@ -12179,13 +12178,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       : null;
   }
 
-  /** The notes of what a mapAll counts read without seeing it, each printed once whatever the rounds. */
+  /**
+   * The notes of what a mapAll counts read without seeing it, each printed once whatever the
+   * rounds.
+   */
   private final Set<String> notedReads = new HashSet<>();
 
   /**
-   * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map}, the
-   * refusal of an {@code except}; for a {@code mapAll}, {@link ReadsAll}'s, over what its words read
-   * and {@code byName}, what its pairs of one name read; null for a chain of neither.
+   * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map},
+   * the refusal of an {@code except}; for a {@code mapAll}, {@link ReadsAll}'s, over what its words
+   * read and {@code byName}, what its pairs of one name read; null for a chain of neither.
    */
   private ReadsAll.Verdict mapAllVerdict(
     final String label,
@@ -12244,7 +12246,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
     var reads = checked
       .byName()
-      .and(new ReadsAll.Reads<TypeMirror>(named.mapAll().paths(), Map.of(), Set.of(), List.of()).placedIn(" of " + name));
+      .and(
+        new ReadsAll.Reads<TypeMirror>(named.mapAll().paths(), Map.of(), Set.of(), List.of()).placedIn(" of " + name)
+      );
     for (final var whole : named.mapAll().wholeFrom()) {
       reads = reads.and(chainReads(label, whole, source, rows, props, seen));
     }
