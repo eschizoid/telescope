@@ -91,21 +91,24 @@ public class OrderRepository implements PanacheRepository<Order> {
 @RequiredArgsConstructor
 public class OrderService {
   private final OrderRepository orders;
-  private final EditMapper<PlaceOrder, Order> place;
-  private final EditMapper<OrderChanges, Order> edits;
+  private final Mapper<PlaceOrder, Order> place;
+  private final Updater<OrderChanges, Order> changes;
 
   public Optional<Order> get(String number) { return orders.findByNumber(number); }
 
   public List<Order> list(int page) { return orders.findAll().page(page, 20).list(); }
 
   public Order create(PlaceOrder order) {
-    final var placed = place.forward(order);
+    final var placed = place.map(order);
     orders.persist(placed);
     return placed;
   }
 
-  public Optional<Order> change(String number, OrderChanges changes) {
-    final var changed = orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+  public Optional<Order> change(String number, OrderChanges sent) {
+    final var changed = orders.findByNumber(number).map(order -> {
+      if (!order.getVersion().equals(sent.version())) throw new StaleEditException(order, order.getVersion(), sent.version());
+      return changes.update(order, sent);
+    });
     orders.flush();
     return changed;
   }
