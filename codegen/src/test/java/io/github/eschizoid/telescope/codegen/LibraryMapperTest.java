@@ -41,7 +41,9 @@ class LibraryMapperTest {
     " | ItemView[sku=h, label=H]" +
     " | ItemView[sku=p, label=priced p]" +
     " | CartView[number=c1, items=[ItemView[sku=a, label=A]], first=ItemView[sku=f, label=F]]" +
-    " | x:L:price of L x:M:price of L";
+    " | x:L:price of L x:M:price of L" +
+    " | Accepted[value=CartView[number=c1, items=[ItemView[sku=a, label=priced a]], first=ItemView[sku=f," +
+    " label=priced f]]]";
 
   @Test
   @DisplayName("words naming a library's mappers compile and call the classes generated for them")
@@ -461,7 +463,8 @@ class LibraryMapperTest {
             String.valueOf(shelf.getHead()),
             String.valueOf(pricedShelf.getHead()),
             String.valueOf(NESTED.map(cart)),
-            made + " " + holder.getItem()
+            made + " " + holder.getItem(),
+            String.valueOf(PRICED.with(prices).check(cart))
           );
         }
       }

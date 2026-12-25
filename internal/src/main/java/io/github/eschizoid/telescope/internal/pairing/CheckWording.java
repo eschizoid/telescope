@@ -55,6 +55,55 @@ public final class CheckWording {
     return "not " + ("AEIOU".indexOf(Character.toUpperCase(name.charAt(0))) >= 0 ? "an " : "a ") + name;
   }
 
+  /**
+   * The reason for a value refused as not being {@code what}, the type with its article as {@link
+   * PairingMessages#scalarPhrase} writes it, in the words {@link #reason} gives a type.
+   */
+  public static String whatNot(final String what) {
+    final var type = what.replaceFirst("^(an?|the) ", "");
+    return switch (type) {
+      case
+        "byte",
+        "short",
+        "int",
+        "long",
+        "float",
+        "double",
+        "Byte",
+        "Short",
+        "Integer",
+        "Long",
+        "Float",
+        "Double",
+        "BigInteger",
+        "BigDecimal",
+        "number" -> "not a number";
+      case "boolean", "Boolean" -> "not true or false";
+      case "char", "Character" -> "not one character";
+      case "String" -> "not text";
+      default -> type.startsWith("constant of ") ? "not one of the constants of " + type.substring(12) : "not " + what;
+    };
+  }
+
+  /** Where a refusal of text in {@link PairingMessages#notAValue}'s words was read, and why. */
+  public record TextRefused(String field, String reason) {}
+
+  /**
+   * The place and reason of {@code message}, a refusal of text a built-in conversion gives in
+   * {@link PairingMessages#notAValue}'s words, {@code 'qty' got "x", not an int}, never the value;
+   * null for any other message.
+   */
+  public static TextRefused textRefused(final String message) {
+    if (message == null || !message.startsWith("'")) return null;
+    final var first = message.lines().findFirst().orElse("");
+    final var close = first.indexOf("' got ");
+    final var not = first.lastIndexOf(", not ");
+    if (close < 1 || not < close) return null;
+    final var named = first.substring(1, close);
+    final var renamed = named.indexOf(" → ");
+    return new TextRefused(renamed < 0 ? named : named.substring(0, renamed), whatNot(first.substring(not + 6)));
+  }
+
   /** Why a null was refused for a property that cannot hold one, a primitive. */
   public static String valueNeeded() {
     return "a value is needed here";

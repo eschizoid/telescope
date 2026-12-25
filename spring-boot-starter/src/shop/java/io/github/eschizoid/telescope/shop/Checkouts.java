@@ -21,7 +21,7 @@ class Checkouts {
 
   @Transactional
   Receipt place(final Checkout checkout) {
-    final var order = orders.save(toOrder.map(checkout));
+    final var order = orders.save(toOrder.check(checkout).orElseThrow());
     events.publishEvent(toPickList.map(order));
     return toReceipt.map(order);
   }

@@ -33,7 +33,7 @@ public class OrderService {
   }
 
   public Order create(final PlaceOrder order) {
-    return orders.save(place.map(order));
+    return orders.save(place.check(order).orElseThrow());
   }
 
   public Optional<Order> change(final String number, final OrderChanges sent) {

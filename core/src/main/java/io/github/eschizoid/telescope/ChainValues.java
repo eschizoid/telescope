@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope;
 
+import io.github.eschizoid.telescope.conversion.KeptFailures;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.pairing.CheckWording;
@@ -98,6 +99,7 @@ public final class ChainValues {
       try {
         return converts.apply(value);
       } catch (final IllegalArgumentException | DateTimeException refused) {
+        KeptFailures.taken(refused, property);
         throw new RefusedValueException(reason);
       }
     };
@@ -118,6 +120,20 @@ public final class ChainValues {
     if (type instanceof Class<?> raw && raw.isArray()) return wanted(raw.getComponentType());
     return type instanceof Class<?> raw ? raw : Object.class;
   }
+
+  /**
+   * As {@link #converter}, for the conversion {@code check} runs: text a built-in conversion cannot
+   * read is recorded into the check running on the thread, at its element's position where it is
+   * one.
+   */
+  static Function<Object, Object> checkingConverter(final Type gives, final Type holds, final String property) {
+    return CHECKING.computeIfAbsent(List.of(gives, holds, property), __ -> {
+      final var converts = DeepMap.valueConverter(gives, holds, property, true);
+      return value -> value == null ? null : converts.apply(value);
+    });
+  }
+
+  private static final Map<List<Object>, Function<Object, Object>> CHECKING = new ConcurrentHashMap<>();
 
   /**
    * Builds the chain {@code chain} holds, which hands its generated class the functions of its

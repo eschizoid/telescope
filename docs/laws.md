@@ -102,6 +102,15 @@ runtime path a rebuild of the target for each such word.
 assertEquals(message(RUNTIME, MAP, s), message(GENERATED, MAP, s));
 ```
 
+**`check` accepts exactly where `map` succeeds, and refuses where it refuses.** Where `map` gives an object, `check`
+accepts an equal one; where `map` refuses a value, `check` refuses, and its first problem is that value; anything else
+`map` throws, `check` throws too. Both paths check through one conversion, the runtime path's, built from the same
+words, so they give the same object or the same problems in the same order.
+
+```java
+assertEquals(new Accepted<>(MAP.map(s)), MAP.check(s)); assertEquals(field(thrown), first(MAP.check(bad)).field());
+```
+
 **`mapAll` reads everything.** Every property of the source, and of every class its words read through, is read by a
 word or named in `except`. This law waits for `mapAll` (branch `feat/map-all`).
 

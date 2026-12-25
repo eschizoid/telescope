@@ -100,7 +100,8 @@ class BuiltInWriterTest {
         "public final class Scenarios {\n\n" +
         "  static String shown(final Supplier<?> run) {\n" +
         "    try {\n      return String.valueOf(run.get());\n" +
-        "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage();\n    }\n" +
+        // A chain's refusal of text says check on a second line; the first is the refusal.
+        "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage().lines().findFirst().orElse(\"\");\n    }\n" +
         "  }\n\n" +
         "  public static String run() {\n" +
         "    final var out = new ArrayList<String>();\n"

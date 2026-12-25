@@ -45,7 +45,7 @@ class HeroTest {
   void theCheckoutBecomesTheReceipt() throws IOException {
     final var catalog = new Catalog();
     final var pricing = new Pricing();
-    final Order order = OrderMappers.ORDER.with(catalog, pricing).map(CHECKOUT);
+    final Order order = OrderMappers.ORDER.with(catalog, pricing).check(CHECKOUT).orElseThrow();
     final Receipt receipt = OrderMappers.RECEIPT.map(order);
 
     final var sent = CHECKOUT.items()
@@ -79,7 +79,7 @@ class HeroTest {
     final var readme = Files.readString(ReadmeTest.ROOT.resolve("README.md"));
     final var test = ReadmeTest.squashed(Files.readString(ReadmeTest.TESTS.resolve("HeroTest.java")));
     for (final var line : List.of(
-      "Order order = OrderMappers.ORDER.with(catalog, pricing).map(checkout);",
+      "Order order = OrderMappers.ORDER.with(catalog, pricing).check(checkout).orElseThrow();",
       "Receipt receipt = OrderMappers.RECEIPT.map(order);"
     )) {
       assertThat(readme).contains(line);

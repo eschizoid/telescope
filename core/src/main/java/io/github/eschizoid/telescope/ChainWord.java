@@ -1,13 +1,19 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.Checks;
+import io.github.eschizoid.telescope.conversion.KeptFailures;
 import io.github.eschizoid.telescope.conversion.MappedAt;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.io.Serial;
 import java.io.Serializable;
 import java.lang.reflect.Type;
+import java.time.DateTimeException;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -217,8 +223,29 @@ sealed interface ChainWord {
       Object at = source;
       for (final var step : steps) {
         if (at == null) break;
-        at = ((Function<Object, Object>) step).apply(at);
+        final var handed = at;
+        try {
+          at = ((Function<Object, Object>) step).apply(handed);
+        } catch (final IllegalArgumentException | DateTimeException failure) {
+          // While check runs, as through an updater an each names, text a step cannot parse is a
+          // refused value, as a step of the chain's own; map throws it as it is.
+          if (!(handed instanceof CharSequence) || !Checks.isOpen()) throw failure;
+          KeptFailures.taken(failure, null);
+          final var gives = LambdaIntrospection.givesOf(step);
+          final var raw = gives == null ? null : CheckPlaces.raw(gives.gives());
+          throw new RefusedValueException(CheckWording.reason(raw == null ? Object.class : raw));
+        }
       }
+      return settled(at, orElse, convert);
+    }
+
+    /**
+     * What the word fills its property with once the last step gave {@code at}: {@code at}
+     * converted by {@code convert} where there is one, and {@code orElse} where that is nothing.
+     * The conversion {@code check} runs settles the value through this too, with a conversion that
+     * records what it refuses.
+     */
+    static Object settled(final Object at, final Supplier<?> orElse, final Function<Object, Object> convert) {
       // An empty Optional is nothing: the orElse answers it, whatever the property holds.
       if (orElse != null && at instanceof Optional<?> optional && optional.isEmpty()) return orElse.get();
       if (at != null) {

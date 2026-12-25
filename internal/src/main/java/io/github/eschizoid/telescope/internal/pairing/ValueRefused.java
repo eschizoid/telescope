@@ -28,9 +28,30 @@ public final class ValueRefused extends IllegalArgumentException {
   /** The message, given the path. */
   private final transient Function<String, String> message;
 
+  /** Whether it refuses a null a primitive would have to take. */
+  private final boolean needed;
+
   private ValueRefused(final Function<String, String> message, final Throwable cause) {
+    this(message, cause, false);
+  }
+
+  private ValueRefused(final Function<String, String> message, final Throwable cause, final boolean needed) {
     super((String) null, cause);
     this.message = message;
+    this.needed = needed;
+  }
+
+  /** Why the value is refused, in words that never hold it, as {@code check} names it. */
+  private String reason = CheckWording.valueNeeded();
+
+  /** Why the value is refused, in words that never hold the value that was sent. */
+  public String reason() {
+    return reason;
+  }
+
+  /** Whether this refuses a null a primitive would have to take, as {@link #needed} makes one. */
+  public boolean isNeeded() {
+    return needed;
   }
 
   /**
@@ -42,7 +63,9 @@ public final class ValueRefused extends IllegalArgumentException {
    */
   public static ValueRefused value(final Object value, final String what, final Throwable cause) {
     final var got = PairingMessages.mapValueShown(value);
-    return new ValueRefused(path -> PairingMessages.mapValueRefused(path, got, what), cause);
+    final var refused = new ValueRefused(path -> PairingMessages.mapValueRefused(path, got, what), cause);
+    refused.reason = CheckWording.whatNot(what);
+    return refused;
   }
 
   /**
@@ -66,7 +89,7 @@ public final class ValueRefused extends IllegalArgumentException {
    */
   public static ValueRefused needed(final String property, final String type) {
     final var reason = PairingMessages.valueNeeded(property, type);
-    return new ValueRefused(path -> path.isEmpty() ? reason : path + ": " + reason, null);
+    return new ValueRefused(path -> path.isEmpty() ? reason : path + ": " + reason, null, true);
   }
 
   /**

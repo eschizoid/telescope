@@ -129,7 +129,9 @@ public final class Changes {
   public static RuntimeException failed(final List<RefusedValueException> refused, final RuntimeException failure) {
     if (refused.isEmpty()) return failure;
     final var thrown = combined(refused);
-    suppress(thrown, failure);
+    // Kept as check keeps one: its class, stack and where the mapper was, never its message.
+    // While a check runs, the check logs it once, with the place the change was made at.
+    suppress(thrown, Checks.isOpen() ? KeptFailures.unlogged(failure) : KeptFailures.kept(failure, null));
     return thrown;
   }
 

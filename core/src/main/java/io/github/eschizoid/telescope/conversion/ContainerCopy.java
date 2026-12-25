@@ -1300,6 +1300,33 @@ public final class ContainerCopy {
   }
 
   /**
+   * {@code value}, source property {@code property} of a pair a chain writes, converted by {@code
+   * convert}, with the property recorded on the way in while the references of an edit are open, as
+   * {@link #located} records it, and a refusal thrown on as it is: the conversion {@code check}
+   * runs names it where it records it.
+   *
+   * <p>Module-internal seam: the runtime path's check converts each property of a chain that makes
+   * references through it.
+   *
+   * @param value the source's property value
+   * @param convert its conversion
+   * @param property the name of the source's property
+   * @param <S> the property's type
+   * @param <T> what it converts into
+   * @return the converted value
+   */
+  public static <S, T> T entered(final S value, final Function<S, T> convert, final String property) {
+    final var made = REFERENCES.get();
+    if (made == null) return convert.apply(value);
+    made.under(property);
+    try {
+      return convert.apply(value);
+    } finally {
+      made.leave();
+    }
+  }
+
+  /**
    * {@code value}, source property {@code property}, converted by {@code convert}, with a value it
    * refuses thrown on named by the property, as it travels out; nothing is recorded on the way in,
    * so a conversion that refuses nothing costs nothing for it.

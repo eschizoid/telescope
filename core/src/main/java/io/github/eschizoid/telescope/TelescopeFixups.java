@@ -102,7 +102,8 @@ final class TelescopeFixups {
     final Reflective tgtRefl,
     final Class<T> target,
     final Reflective beanRefl,
-    final Set<String> leftToWords
+    final Set<String> leftToWords,
+    final boolean checks
   ) {
     final var inPlace = PathWrites.inPlace(target, tgtRefl);
     final var plans = new Plans(
@@ -150,6 +151,10 @@ final class TelescopeFixups {
         plans.inPlace().put(fx, new InPlace(target, name, leftToWords.contains(name)));
       }
     }
+    if (checks) return Iso.of(
+      s -> applyChecked(base.to(s), s, fixups, plans),
+      t -> applyBackward(base.from(t), t, fixups, srcRefl, source, plans)
+    );
     return Iso.of(
       s -> applyForward(base.to(s), s, fixups, plans),
       t -> applyBackward(base.from(t), t, fixups, srcRefl, source, plans)
@@ -168,6 +173,63 @@ final class TelescopeFixups {
     Reflective beanRefl,
     Map<Mapping<?, ?>, InPlace> inPlace
   ) {}
+
+  /**
+   * The forward overlay of the conversion {@code check} runs: every word's value is worked out
+   * first, since each reads the source and not the object being made, and the values are written
+   * into {@code initial} only where neither it nor any of them was refused; otherwise the mark of a
+   * refusal is passed on.
+   */
+  @SuppressWarnings("unchecked")
+  private static <S, T> T applyChecked(
+    final T initial,
+    final S s,
+    final List<Mapping<?, ?>> fixups,
+    final Plans plans
+  ) {
+    final var values = new Object[fixups.size()];
+    var refused = initial == CheckPlaces.REFUSED;
+    for (var i = 0; i < fixups.size(); i++) {
+      final var fx = fixups.get(i);
+      if (
+        fx instanceof Constant<?, ?, ?> || fx instanceof Compute<?, ?, ?> || fx instanceof ComputeFromSource<?, ?, ?>
+      ) {
+        values[i] = wordValue(fx, s);
+        refused |= values[i] == CheckPlaces.REFUSED;
+      }
+    }
+    if (refused) return (T) CheckPlaces.REFUSED;
+    final var written = CheckPlaces.built(() -> writeChecked(initial, s, fixups, plans, values));
+    return (T) written;
+  }
+
+  /** The values of {@link #applyChecked}, none refused, written into {@code initial}. */
+  @SuppressWarnings("unchecked")
+  private static <S, T> T writeChecked(
+    final T initial,
+    final S s,
+    final List<Mapping<?, ?>> fixups,
+    final Plans plans,
+    final Object[] values
+  ) {
+    T t = initial;
+    for (var i = 0; i < fixups.size(); i++) {
+      final var fx = fixups.get(i);
+      if (
+        !(fx instanceof Constant<?, ?, ?> || fx instanceof Compute<?, ?, ?> || fx instanceof ComputeFromSource<?, ?, ?>)
+      ) {
+        t = applyForward(t, s, List.of(fx), plans);
+        continue;
+      }
+      final var inPlace = plans.inPlace().get(fx);
+      if (inPlace != null && t != null) {
+        t = inPlace.write(t, values[i], wordTarget(fx));
+        continue;
+      }
+      t = ((Telescope<T, Object>) wordTarget(fx)).set(t, values[i]);
+    }
+    return t;
+  }
 
   /** The value a constant, compute or compute-from-source row writes for source {@code s}. */
   @SuppressWarnings("unchecked")

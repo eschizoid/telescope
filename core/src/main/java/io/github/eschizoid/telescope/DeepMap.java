@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Match;
@@ -19,6 +20,7 @@ import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.ResultCheck;
 import io.github.eschizoid.telescope.internal.optics.Iso;
 import io.github.eschizoid.telescope.internal.pairing.BeanWriteStrategy;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionLinks;
 import io.github.eschizoid.telescope.internal.pairing.ContainerView;
 import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
@@ -542,15 +544,30 @@ public final class DeepMap {
     final Class<B> target,
     final MapStep[] steps
   ) {
+    return declaredForwardMapper(declaration, source, target, steps, null);
+  }
+
+  /**
+   * As {@link #declaredForwardMapper(Declaration, Class, Class, MapStep[])}, for a chain whose
+   * {@code check} runs what {@code checker} builds, handed the services the mapper is bound to.
+   */
+  @SuppressWarnings("unchecked")
+  static <A, B> Mapper<A, B> declaredForwardMapper(
+    final Declaration declaration,
+    final Class<A> source,
+    final Class<B> target,
+    final MapStep[] steps,
+    final Function<Map<Class<?>, Object>, Function<A, B>> checker
+  ) {
     final var fn = (BridgeFn<A, B>) Telescope.bridgeFnOf(declaration.provider().bridge());
-    final var built = declaredForwardMapper(declaration, fn, source, target);
+    final var built = declaredForwardMapper(declaration, fn, source, target, checker);
     if (fn.serviceNeeds().isEmpty()) return built;
     final var type = ServiceRows.typeOf("Mapper", source, target);
     return Mapper.withServiceNeeds(
       built,
       generatedNeeds(declaration, fn, type, binding ->
         Mapper.withServiceNeeds(
-          declaredForwardMapper(declaration, fn.bind(binding.needs().values()), source, target),
+          declaredForwardMapper(declaration, fn.bind(binding.needs().values()), source, target, checker),
           binding.needs()
         )
       )
@@ -562,13 +579,14 @@ public final class DeepMap {
     final Declaration declaration,
     final BridgeFn<A, B> fn,
     final Class<A> source,
-    final Class<B> target
+    final Class<B> target,
+    final Function<Map<Class<?>, Object>, Function<A, B>> checker
   ) {
     final var trail = new ArrayList<OpticNode>();
     trail.add(declaration.node());
     trail.addAll(fn.collectionWrites());
     serviceNodes(trail, fn, declaration);
-    final var built = Mapper.ofGenerated(fn, source, target, trail);
+    final var built = Mapper.ofGenerated(fn, source, target, trail, checker);
     return (Mapper<A, B>) BridgeRegistry.specialise(declaration.provider(), built);
   }
 
@@ -722,10 +740,11 @@ public final class DeepMap {
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
+    final MapStep[] checkSteps,
     final OpticNode note,
     final String name
   ) {
-    return resolveChainMapper(source, target, steps, note, name, null);
+    return resolveChainMapper(source, target, steps, checkSteps, note, name, null);
   }
 
   /**
@@ -736,6 +755,7 @@ public final class DeepMap {
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
+    final MapStep[] checkSteps,
     final OpticNode note,
     final String name,
     final Map<Class<?>, Object> services
@@ -747,7 +767,9 @@ public final class DeepMap {
     // checked together once the outermost call has made them all. A chain whose target holds no
     // reference at any depth opens no check.
     final var iso = EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target) ? referencing(r.iso) : r.iso;
-    final var mapper = Mapper.create(iso::to, source, target, trail);
+    final var mapper = Mapper.withChecker(Mapper.create(iso::to, source, target, trail), ignored ->
+      checkConversion(source, target, checkSteps, services)
+    );
     if (services != null || (!ServiceRows.any(steps) && r.cache.references.isEmpty())) return mapper;
     final var type = ServiceRows.typeOf("Mapper", source, target);
     return Mapper.withServiceNeeds(
@@ -762,6 +784,7 @@ public final class DeepMap {
               source,
               target,
               ServiceRows.bind(steps, binding.services()),
+              ServiceRows.bind(checkSteps, binding.services()),
               note,
               name,
               binding.services()
@@ -770,6 +793,37 @@ public final class DeepMap {
           )
       )
     );
+  }
+
+  /**
+   * The conversion {@code Mapper.check} runs for the chain of {@code source} and {@code target}
+   * whose words are {@code steps}, bound to {@code services} where that is not null: the conversion
+   * {@code map} runs, built again with each property, element and word a place that records a value
+   * it cannot take into the check running on the thread, and goes on.
+   */
+  @SuppressWarnings("unchecked")
+  static <A, B> Function<A, B> checkConversion(
+    final Class<A> source,
+    final Class<B> target,
+    final MapStep[] steps,
+    final Map<Class<?>, Object> services
+  ) {
+    final var words = CheckPlaces.words(steps, source, target);
+    final var r = resolution(source, target, words, true, services, true, true);
+    if (!EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target)) return r.iso::to;
+    // Every reference that names no entity is a problem, each named by where it was sent.
+    return value -> {
+      final var made = ContainerCopy.references();
+      if (made == null) return r.iso.to(value);
+      try {
+        final var out = r.iso.to(value);
+        if (made.exist()) return out;
+        for (final var refused : made.refusals()) Checks.current().refused(refused, null);
+        return (B) CheckPlaces.REFUSED;
+      } finally {
+        made.close();
+      }
+    };
   }
 
   // ---------- Resolution (shared by both public entries) ----------
@@ -797,6 +851,23 @@ public final class DeepMap {
     final boolean lenient,
     final Map<Class<?>, Object> services,
     final boolean byName
+  ) {
+    return resolution(source, target, steps, lenient, services, byName, false);
+  }
+
+  /**
+   * As {@link #resolution(Class, Class, MapStep[], boolean, Map, boolean)}; where {@code checks},
+   * the conversion built is the one {@code Mapper.check} runs.
+   */
+  @SuppressWarnings("unchecked")
+  private static <A, B> Resolution<A, B> resolution(
+    final Class<A> source,
+    final Class<B> target,
+    final MapStep[] steps,
+    final boolean lenient,
+    final Map<Class<?>, Object> services,
+    final boolean byName,
+    final boolean checks
   ) {
     refuseOneWayRows(source, target, steps, lenient);
     final var forwardOnly = lenient;
@@ -834,6 +905,7 @@ public final class DeepMap {
     final var cache = new PairCache(beanRefl, BackReferenceRows.of(backReferences, source, target));
     cache.services = services;
     cache.chain = byName;
+    cache.checks = checks;
     // A chain names a refused value by the property it was read from and its position in a list.
     // Only where the references a call makes are checked together is each place also recorded on
     // the way in, for a reference refused once the conversion ends.
@@ -2330,17 +2402,23 @@ public final class DeepMap {
                 PairingMessages.renamedComponent(srcField, tgtField),
                 forwardOnly
               )
-            : resultChecked(
-                resolved instanceof Each<?, ?> each && cache instanceof PairCache chained && chained.locates
-                  ? liftEach(each, srcType, tgtType, new RowSides(source, target, srcField, tgtField), true)
-                  : fieldIsoOf(resolved, srcType, tgtType, new RowSides(source, target, srcField, tgtField)),
-                resolution,
-                paired,
-                new RowSides(source, target, srcField, tgtField),
-                srcRefl,
-                tgtRefl,
-                forwardOnly
-              );
+            : resolved instanceof Each<?, ?> checkedEach && cache instanceof PairCache checking && checking.checks
+              ? // In the conversion check runs, a collection whose element was refused is the
+                // mark of
+                // a refusal, which no check of what map builds takes; map's own build checked
+                // the rest.
+                liftEach(checkedEach, srcType, tgtType, new RowSides(source, target, srcField, tgtField), true, true)
+              : resultChecked(
+                  resolved instanceof Each<?, ?> each && cache instanceof PairCache chained && chained.locates
+                    ? liftEach(each, srcType, tgtType, new RowSides(source, target, srcField, tgtField), true, false)
+                    : fieldIsoOf(resolved, srcType, tgtType, new RowSides(source, target, srcField, tgtField)),
+                  resolution,
+                  paired,
+                  new RowSides(source, target, srcField, tgtField),
+                  srcRefl,
+                  tgtRefl,
+                  forwardOnly
+                );
         final var step = new FieldStep(
           srcField,
           tgtField,
@@ -2766,7 +2844,8 @@ public final class DeepMap {
         ties,
         cache instanceof PairCache located && located.locates,
         cache instanceof PairCache chained && chained.chain,
-        cache instanceof PairCache opened && opened.referencesOpen
+        cache instanceof PairCache opened && opened.referencesOpen,
+        cache instanceof PairCache checked && checked.checks
       );
       if (cache instanceof PairCache walked) walked.tied(key, ties);
       // The elements point back at the value the pair answers with, which a word on the pair may
@@ -2784,8 +2863,10 @@ public final class DeepMap {
                 tgtRefl,
                 target,
                 beanRefl,
-                leftToWords(byTargetName)
-              )
+                leftToWords(byTargetName),
+                cache instanceof PairCache checking && checking.checks
+              ),
+          cache instanceof PairCache pointing && pointing.checks
         )
       );
       // A pair whose rows write through a path is not written element by element in place.
@@ -3073,13 +3154,27 @@ public final class DeepMap {
    * same per-component resolution, given no row. The pair is one the shared chain rules found to
    * convert, so no part of it is a pair of records, beans or sealed interfaces.
    */
-  @SuppressWarnings({ "unchecked", "rawtypes" })
   static Function<Object, Object> valueConverter(final Type gives, final Type holds, final String property) {
+    return valueConverter(gives, holds, property, false);
+  }
+
+  /**
+   * As {@link #valueConverter(Type, Type, String)}; where {@code checks}, for the conversion {@code
+   * check} runs, whose places record what they refuse.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  static Function<Object, Object> valueConverter(
+    final Type gives,
+    final Type holds,
+    final String property,
+    final boolean checks
+  ) {
     final var cyclicPairs = new HashSet<TypePair>();
     // A chain's: a null, or an empty Optional, converts into null for a primitive too, which the
     // word refuses.
     final var chained = new PairCache(Reflective.BEANS, BackReferenceRows.NONE);
     chained.chain = true;
+    chained.checks = checks;
     final var iso = autoIso(
       gives,
       holds,
@@ -3418,7 +3513,9 @@ public final class DeepMap {
         d.target(),
         componentName,
         enumSide == null ? null : PAIRING.nameInMessage(enumSide),
-        cache instanceof PairCache chained && chained.chain
+        cache instanceof PairCache chained && chained.chain,
+        cache instanceof PairCache clients && clients.chain,
+        cache instanceof PairCache checked && checked.checks
       );
     }
 
@@ -3539,7 +3636,9 @@ public final class DeepMap {
       );
       // The lift takes the element from the Optional's side, so the element pair is turned round
       // before it and the lift after it: X ↔ Optional<Y> out of X ↔ Y.
-      return Iso.liftOptionalToNullable(eraseIso(elementIso).reverse()).reverse();
+      final Iso<Object, Object> lifted = eraseIso(Iso.liftOptionalToNullable(eraseIso(elementIso).reverse()).reverse());
+      // In the conversion check runs, a refused value is no value an Optional holds.
+      return cache instanceof PairCache checked && checked.checks ? CheckPlaces.unwrapped(lifted) : lifted;
     }
 
     // (c) Both same-kind containers → recurse on the element TYPE so nested containers work
@@ -3572,41 +3671,14 @@ public final class DeepMap {
       // same (plain Java loop).
       // At a pair a chain writes, an element refusing a value is named by its position.
       final var located = cache instanceof PairCache chained && chained.locates;
-      if (d.src().kind() != d.tgt().kind()) {
-        return ContainerLifts.liftReshapedIntoTargetRaw(
-          eraseIso(elementIso),
-          srcType,
-          tgtType,
-          d.src().kind(),
-          d.tgt().kind(),
-          componentName,
-          located
-        );
-      }
-      return switch (d.src().kind()) {
-        case LIST -> ContainerLifts.liftListIntoTargetRaw(
-          eraseIso(elementIso),
-          srcType,
-          tgtType,
-          componentName,
-          located
-        );
-        case SET -> ContainerLifts.liftSetIntoTargetRaw(eraseIso(elementIso), srcType, tgtType, componentName, located);
-        case MAP_VALUES -> ContainerLifts.liftMapIntoTargetRaw(
-          eraseIso(elementIso),
-          srcType,
-          tgtType,
-          componentName,
-          located
-        );
-        // Optional is final; no subclasses, no allocator needed.
-        case OPTIONAL -> Iso.liftOptional(eraseIso(elementIso));
-        // Settled against the other side of the pair before the decision was built, so a view
-        // still carrying it here means the pairing stopped doing that.
-        case COLLECTION -> throw new IllegalStateException(
-          "a Collection-declared container reached the lift without taking a shape"
-        );
-      };
+      // In the conversion check runs, each element is a place named by its position, and the
+      // container gives the positions in the order it is converted.
+      if (cache instanceof PairCache checked && checked.checks) return CheckPlaces.container(
+        eraseIso(elementIso),
+        eraseIso(liftContainer(d, Iso.identity(), srcType, tgtType, componentName, located)),
+        srcType
+      );
+      return liftContainer(d, eraseIso(elementIso), srcType, tgtType, componentName, located);
     }
 
     throw new IllegalStateException(((PairDecision.Incompatible<Type>) decision).message());
@@ -3681,7 +3753,7 @@ public final class DeepMap {
         yield Iso.of((Function) r.forward(), throwingBackward);
       }
       case Via<?, ?> r -> liftViaIfNeeded(r, srcType, tgtType, sides, null, null);
-      case Each<?, ?> r -> liftEach(r, srcType, tgtType, sides, false);
+      case Each<?, ?> r -> liftEach(r, srcType, tgtType, sides, false, false);
       case ViaClass<?, ?> __ -> throw new IllegalStateException(
         "A via row naming a class reaches its field's iso only as the row resolvedRow makes of it"
       );
@@ -3797,6 +3869,44 @@ public final class DeepMap {
   }
 
   /**
+   * {@code elementIso} lifted over the container shape {@code d} pairs, the containers of {@code
+   * srcType} and {@code tgtType}; where {@code located}, an element refusing a value is named by
+   * its position.
+   */
+  private static Iso<?, ?> liftContainer(
+    final PairDecision.LiftContainer<Type> d,
+    final Iso<Object, Object> elementIso,
+    final Type srcType,
+    final Type tgtType,
+    final String componentName,
+    final boolean located
+  ) {
+    if (d.src().kind() != d.tgt().kind()) {
+      return ContainerLifts.liftReshapedIntoTargetRaw(
+        elementIso,
+        srcType,
+        tgtType,
+        d.src().kind(),
+        d.tgt().kind(),
+        componentName,
+        located
+      );
+    }
+    return switch (d.src().kind()) {
+      case LIST -> ContainerLifts.liftListIntoTargetRaw(elementIso, srcType, tgtType, componentName, located);
+      case SET -> ContainerLifts.liftSetIntoTargetRaw(elementIso, srcType, tgtType, componentName, located);
+      case MAP_VALUES -> ContainerLifts.liftMapIntoTargetRaw(elementIso, srcType, tgtType, componentName, located);
+      // Optional is final; no subclasses, no allocator needed.
+      case OPTIONAL -> Iso.liftOptional(elementIso);
+      // Settled against the other side of the pair before the decision was built, so a view still
+      // carrying it here means the pairing stopped doing that.
+      case COLLECTION -> throw new IllegalStateException(
+        "a Collection-declared container reached the lift without taking a shape"
+      );
+    };
+  }
+
+  /**
    * The iso of an {@code each} row: the elements of the target collection are what the row's
    * forward-only mapper makes of the elements of the source collection of the same name. A chain
    * never converts backward, so the iso's backward refuses. Where {@code located}, an element
@@ -3808,15 +3918,21 @@ public final class DeepMap {
     final Type srcType,
     final Type tgtType,
     final RowSides sides,
-    final boolean located
+    final boolean located,
+    final boolean checks
   ) {
     final var mapper = (Mapper<Object, Object>) row.mapper();
     final Function<Object, Object> backward = value -> {
       throw new UnsupportedOperationException("each(...) converts forward only");
     };
-    final Function<Object, Object> forward = value -> value == null ? null : mapper.map(value);
-    final var lifted = (Iso<Object, Object>) liftNested(
-      Iso.of(forward, backward),
+    // In the conversion check runs, each element converts as the mapper's own check converts it,
+    // as a place named by its position.
+    final Function<Object, Object> forward = checks
+      ? CheckPlaces.through(mapper)
+      : value -> value == null ? null : mapper.map(value);
+    final Iso<Object, Object> single = Iso.of(forward, backward);
+    final var nested = (Iso<Object, Object>) liftNested(
+      checks ? Iso.identity() : single,
       mapper.sourceClass(),
       mapper.targetClass(),
       srcType,
@@ -3827,6 +3943,13 @@ public final class DeepMap {
       located,
       true
     );
+    // In the conversion check runs, the elements are converted first, each as a place, and the
+    // container built of them only where none was refused.
+    final Iso<Object, Object> lifted = !checks
+      ? nested
+      : nested == Iso.identity()
+        ? single
+        : CheckPlaces.container(single, nested, srcType);
     final var orElse = row.orElse();
     if (orElse == null) return lifted;
     return Iso.of(
@@ -4284,7 +4407,8 @@ public final class DeepMap {
     final PairTies ties,
     final boolean locates,
     final boolean chain,
-    final boolean referencesOpen
+    final boolean referencesOpen,
+    final boolean checks
   ) {
     // Pre-resolve the holder data on the :core side (Telescope is visible here) and pass into
     // Reflective.structuralIso so :internal stays compile-time-oblivious to :core — no callback,
@@ -4294,7 +4418,7 @@ public final class DeepMap {
     // branches inside).
     final var srcNames = srcRefl.names(source);
     final var tgtNames = tgtRefl.names(target);
-    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, locates, referencesOpen);
+    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, locates, referencesOpen, checks);
     final Iso<Object, Object> identity = Iso.identity();
 
     // Composed-handle leaf for record/bean pairs: a direction is one (S)→T or (T)→S MethodHandle —
@@ -4319,6 +4443,22 @@ public final class DeepMap {
     final var needed = chain
       ? primitivesNeeded(byTargetName, source, target, srcRefl, tgtRefl, tgtNames, targetWriter)
       : null;
+    // The conversion check runs builds an object only where none of its values was refused, so its
+    // slots are worked out first, in the order the class declares its properties, as a chain's are.
+    if (checks) return arrayLeaf(
+      source,
+      target,
+      srcRefl,
+      tgtRefl,
+      srcNames,
+      tgtNames,
+      slotMaps,
+      identity,
+      targetWriter,
+      sourceWriter,
+      needed,
+      true
+    );
     final var composeForward = MhIso.composesBuild(source, target, targetWriter);
     final var composeBackward = MhIso.composesBuild(target, source, sourceWriter);
     final Iso<S, T> arrayLeaf =
@@ -4335,7 +4475,8 @@ public final class DeepMap {
             identity,
             targetWriter,
             sourceWriter,
-            needed
+            needed,
+            false
           );
     if (!composeForward && !composeBackward) return arrayLeaf;
     @SuppressWarnings("unchecked")
@@ -4365,6 +4506,7 @@ public final class DeepMap {
    * a builder or an all-args constructor, or one a write hint sends to a writer other than its
    * setters.
    */
+  @SuppressWarnings("unchecked")
   private static <S, T> Iso<S, T> arrayLeaf(
     final Class<S> source,
     final Class<T> target,
@@ -4376,7 +4518,8 @@ public final class DeepMap {
     final Iso<Object, Object> identity,
     final Beans.BeanWriter<?> targetWriter,
     final Beans.BeanWriter<?> sourceWriter,
-    final MhIso.Needed[] needed
+    final MhIso.Needed[] needed,
+    final boolean checks
   ) {
     // A slot whose property the writer does not write — a builder with no member for it, a setter
     // writer with no setter — is neither read nor converted, as the composed build leaves it out.
@@ -4403,37 +4546,56 @@ public final class DeepMap {
     final Function<Object[], S> srcBuilderFn = Beans.fillsThroughAdders(sourceWriter)
       ? throughWriter(source, srcNames, sourceWriter)
       : srcRefl.positionalBuilder(source, srcHolderReaders, srcHolderConstructor);
-    return Iso.of(
-      s -> {
-        if (s == null) return null;
-        final var tgtArr = new Object[slotMaps.tgtArity()];
-        for (var i = 0; i < slotMaps.tgtArity(); i++) {
-          if (!fwdTakes[i]) continue;
-          final var sp = slotMaps.fwdSrcPos()[i];
-          final var v = sp < 0 ? null : srcReaders[sp].apply(s);
-          final var iso = slotMaps.fwdIso()[i];
-          tgtArr[i] = iso == identity ? v : iso.to(v);
-          if (tgtArr[i] == null && needed != null && needed[i] != null) {
-            throw ValueRefused.needed(needed[i].property(), primitiveWritten(target, tgtNames[i], targetWriter)).under(
-              needed[i].field()
-            );
+    final var order = checks ? CheckPlaces.declaredOrder(target, tgtNames) : null;
+    return Iso.of(checks
+      ? s -> {
+          if (s == null) return null;
+          final var tgtArr = new Object[slotMaps.tgtArity()];
+          var refused = false;
+          for (final var i : order) {
+            if (!fwdTakes[i]) continue;
+            final var sp = slotMaps.fwdSrcPos()[i];
+            final var v = sp < 0 ? null : srcReaders[sp].apply(s);
+            final var iso = slotMaps.fwdIso()[i];
+            tgtArr[i] = iso == identity ? v : iso.to(v);
+            // A null a primitive would have to take is refused where map refuses it.
+            if (tgtArr[i] == null && needed != null && needed[i] != null) {
+              Checks.current().refuse(needed[i].field(), CheckWording.valueNeeded());
+              tgtArr[i] = CheckPlaces.REFUSED;
+            }
+            refused |= tgtArr[i] == CheckPlaces.REFUSED;
           }
+          return refused ? (T) CheckPlaces.REFUSED : (T) CheckPlaces.built(() -> tgtBuilderFn.apply(tgtArr));
         }
-        return tgtBuilderFn.apply(tgtArr);
-      },
-      t -> {
-        if (t == null) return null;
-        final var srcArr = new Object[slotMaps.srcArity()];
-        for (var i = 0; i < slotMaps.srcArity(); i++) {
-          if (!bwdTakes[i]) continue;
-          final var tp = slotMaps.bwdTgtPos()[i];
-          final var v = tp < 0 ? null : tgtReaders[tp].apply(t);
-          final var iso = slotMaps.bwdIso()[i];
-          srcArr[i] = iso == identity ? v : iso.from(v);
-        }
-        return srcBuilderFn.apply(srcArr);
+      : s -> {
+          if (s == null) return null;
+          final var tgtArr = new Object[slotMaps.tgtArity()];
+          for (var i = 0; i < slotMaps.tgtArity(); i++) {
+            if (!fwdTakes[i]) continue;
+            final var sp = slotMaps.fwdSrcPos()[i];
+            final var v = sp < 0 ? null : srcReaders[sp].apply(s);
+            final var iso = slotMaps.fwdIso()[i];
+            tgtArr[i] = iso == identity ? v : iso.to(v);
+            if (tgtArr[i] == null && needed != null && needed[i] != null) {
+              throw ValueRefused.needed(
+                needed[i].property(),
+                primitiveWritten(target, tgtNames[i], targetWriter)
+              ).under(needed[i].field());
+            }
+          }
+          return tgtBuilderFn.apply(tgtArr);
+        }, t -> {
+      if (t == null) return null;
+      final var srcArr = new Object[slotMaps.srcArity()];
+      for (var i = 0; i < slotMaps.srcArity(); i++) {
+        if (!bwdTakes[i]) continue;
+        final var tp = slotMaps.bwdTgtPos()[i];
+        final var v = tp < 0 ? null : tgtReaders[tp].apply(t);
+        final var iso = slotMaps.bwdIso()[i];
+        srcArr[i] = iso == identity ? v : iso.from(v);
       }
-    );
+      return srcBuilderFn.apply(srcArr);
+    });
   }
 
   /**
@@ -4465,7 +4627,8 @@ public final class DeepMap {
     final String[] srcNames,
     final String[] tgtNames,
     final boolean locates,
-    final boolean referencesOpen
+    final boolean referencesOpen,
+    final boolean checks
   ) {
     final var srcIndex = indexMap(srcNames);
     final var tgtIndex = indexMap(tgtNames);
@@ -4483,10 +4646,14 @@ public final class DeepMap {
         final var srcPos = step.sourceName == null ? null : srcIndex.get(step.sourceName);
         fwdSrcPos[i] = srcPos == null ? -1 : srcPos;
         final var converts = (Iso<Object, Object>) step.iso;
+        // In the conversion check runs, a slot is a place: a value it refuses is recorded, and the
+        // properties after it still convert.
         fwdIso[i] =
-          locates && step.sourceName != null && converts != identity
-            ? locating(converts, step.sourceName, referencesOpen)
-            : converts;
+          checks && step.sourceName != null && converts != identity
+            ? CheckPlaces.property(referencesOpen ? entering(converts, step.sourceName) : converts, step.sourceName)
+            : locates && step.sourceName != null && converts != identity
+              ? locating(converts, step.sourceName, referencesOpen)
+              : converts;
       }
     }
     final var bwdTgtPos = new int[srcArity];
@@ -4560,6 +4727,16 @@ public final class DeepMap {
         ? rawClassOf(Reflective.of(target).genericType(target, name))
         : Beans.writtenClass(writer, name);
     return written == null ? "?" : written.getName();
+  }
+
+  /**
+   * {@code iso}, the conversion of source property {@code property}, recording the property on the
+   * way in where the references a call makes are checked together, so a reference refused once the
+   * conversion ends is named by where it was sent, as {@link #locating} records it.
+   */
+  private static Iso<Object, Object> entering(final Iso<Object, Object> iso, final String property) {
+    final Function<Object, Object> to = iso::to;
+    return Iso.of(value -> ContainerCopy.entered(value, to, property), iso::from);
   }
 
   private record SlotMaps(
@@ -5150,10 +5327,22 @@ public final class DeepMap {
     }
 
     /** {@code iso}, with each value it builds pointing its collections' elements back at it. */
-    <S, T> Iso<S, T> pointingBack(final Iso<S, T> iso) {
+    <S, T> Iso<S, T> pointingBack(final Iso<S, T> iso, final boolean checks) {
       if (forwardPointBack.length == 0 && backwardPointBack.length == 0) return iso;
       final var forwardLinks = forwardPointBack;
       final var backwardLinks = backwardPointBack;
+      // In the conversion check runs, an object one of whose values was refused is not built, and
+      // so
+      // nothing points back at it.
+      if (checks) return Iso.of(
+        forwardLinks.length == 0
+          ? iso::to
+          : value -> {
+              final var made = iso.to(value);
+              return made == CheckPlaces.REFUSED ? made : ContainerCopy.pointedBack(made, forwardLinks);
+            },
+        iso::from
+      );
       return Iso.of(
         forwardLinks.length == 0 ? iso::to : value -> ContainerCopy.pointedBack(iso.to(value), forwardLinks),
         backwardLinks.length == 0 ? iso::from : value -> ContainerCopy.pointedBack(iso.from(value), backwardLinks)
@@ -5518,6 +5707,9 @@ public final class DeepMap {
     transient boolean chain;
     // Whether a value a nested conversion refuses is named by its property and position.
     transient boolean locates;
+    // Whether the resolution builds the conversion check runs, whose every place records a value it
+    // cannot take into the check running on the thread and goes on.
+    transient boolean checks;
     // Whether the references a call makes may be checked together, so each place a conversion
     // passes is recorded on the way in.
     transient boolean referencesOpen;

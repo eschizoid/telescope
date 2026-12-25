@@ -112,6 +112,17 @@ final class ApplyColumns {
       }
     }
 
+    // A compiled class's file, as a class loader of a directory or a jar serves it, so what reads
+    // a lambda's class file reads it here too.
+    @Override
+    public InputStream getResourceAsStream(final String name) {
+      if (name.endsWith(".class")) {
+        final var bytes = classes.get(name.substring(0, name.length() - ".class".length()).replace('/', '.'));
+        if (bytes != null) return new ByteArrayInputStream(bytes);
+      }
+      return super.getResourceAsStream(name);
+    }
+
     @Override
     protected Enumeration<URL> findResources(final String name) {
       final var url = findResource(name);

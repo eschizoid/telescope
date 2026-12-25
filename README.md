@@ -24,11 +24,11 @@ Take a shop. A checkout comes in, the shop prices it and stores an order, and th
 interface OrderMappers {
 
   // a cart item becomes an order item, at the shop's price
-  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class)
+  Mapper<CartItem, Item> ITEM = mapAll(CartItem.class).to(Item.class)
       .set(Item::getPrice).using(Catalog::price);
 
   // what comes in becomes what is stored
-  Mapper<Checkout, Order> ORDER = map(Checkout.class).to(Order.class)
+  Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
       .each(Order::getItems, ITEM)
       .set(Order::getMargin).using(Pricing::margin);
 
@@ -40,7 +40,7 @@ interface OrderMappers {
 ```
 
 ```java
-Order order = OrderMappers.ORDER.with(catalog, pricing).map(checkout);
+Order order = OrderMappers.ORDER.with(catalog, pricing).check(checkout).orElseThrow();
 
 Receipt receipt = OrderMappers.RECEIPT.map(order);
 ```
@@ -55,6 +55,10 @@ The number, the address, the items and the payment map themselves, because their
 the shop's `Catalog`. The margin stays in the shop, because a receipt has no margin. A mapper never calls a method on
 null, so a checkout with no customer skips `getName`, and `orElse` fills the gap. A mapper is a constant, with no
 annotation on it; `map` is a static import from `Telescope`.
+
+`mapAll` is a `map` that leaves nothing unread: when a checkout gains a field that no mapper reads, the build stops and
+names it. `check` is `map` for what a client sent: it gives the order, or refuses with every problem at once, which
+Spring and Quarkus answer with a 422 naming each field ([every problem at once](docs/checking.md)).
 
 ## Everything a mapper can say
 
@@ -74,8 +78,8 @@ Mapper<Shipment, ShippingEmail> EMAIL = map(Shipment.class).to(ShippingEmail.cla
     .set(ShippingEmail::sender).to("orders@shop.example");                          // a fixed value
 ```
 
-Seven words write any mapper: `map`, `to`, `set`, `from`, `using`, `each` and `orElse`. The first one runs it too:
-`RECEIPT.map(order)`. `with` hands it your objects. [The guide](docs/mapping.md) has each one in full.
+A handful of words write any mapper: `map`, `to`, `set`, `from`, `using`, `each` and `orElse`. The first one runs it
+too: `RECEIPT.map(order)`. `with` hands it your objects. [The guide](docs/mapping.md) has each one in full.
 
 ## Forget a field, and it doesn't compile
 
@@ -257,7 +261,7 @@ class Checkouts {
 
   @Transactional
   Receipt place(Checkout checkout) {
-    final var order = orders.save(toOrder.map(checkout));
+    final var order = orders.save(toOrder.check(checkout).orElseThrow());
     events.publishEvent(toPickList.map(order));
     return toReceipt.map(order);
   }
@@ -313,6 +317,7 @@ Company lowered = emails.update(company, String::toLowerCase);   // a new Compan
 
 - [Mappers](docs/mapping.md): every word, nulls, beans, and each error you may meet.
 - [Changing an object](docs/changing-an-object.md): `update`, `replace`, and what each refuses.
+- [Every problem at once](docs/checking.md): `check`, for what a client sent, names every value it cannot take.
 - [MapStruct comparison](docs/mapstruct-comparison.md) and [migration](docs/mapstruct-migration.md).
 - [Codegen](docs/codegen.md), [introspection](docs/introspection.md), [POJOs](docs/pojos.md),
   [native image](docs/native-image.md), and [type conversion](docs/type-conversion.md), the earlier annotation form.

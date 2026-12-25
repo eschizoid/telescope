@@ -1113,6 +1113,10 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     and route, read, write, document and transact nothing. Supersedes ADR-0020, ADR-0021 and ADR-0025: the mapped-body
     annotations, `TelescopeRequest`, `TelescopeEndpoints`, `EndpointMapper`, the springdoc customizer and the second
     SmallRye OpenAPI scan are removed.
+31. **0031 — `check`, every value refused at once.** (Accepted.) `Mapper.check` gives `Checked<B>`, `Accepted(value)` or
+    `Refused(problems)`, each `Problem` a field and a reason worded by the type wanted, never the value sent. Both paths
+    check through one conversion, built from the chain's words by the runtime engine with a place around each property,
+    element and word (`CheckPlaces`, `conversion.Checks`), so `map`'s code stays as it is and each bean is asked once.
 
 When making a load-bearing design choice that future-you might want to re-litigate, add a numbered ADR rather than
 burying the rationale in a code comment.
