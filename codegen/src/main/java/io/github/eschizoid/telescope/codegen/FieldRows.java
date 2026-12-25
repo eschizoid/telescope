@@ -1388,6 +1388,16 @@ final class FieldRows {
         if (notAProperty != null) return notAProperty;
         final var orElse =
           i + 1 < words.size() && selectedName(words.get(i + 1)).equals("orElse") ? words.get(++i) : null;
+        final var written =
+          word.getArguments().getFirst() instanceof MemberReferenceTree reference
+            ? reference.getName().toString()
+            : null;
+        if (written != null && selectedName(filler).equals("to") && filler.getArguments().size() == 1) {
+          rows.valueText("to:" + written, filler.getArguments().getFirst());
+        }
+        if (written != null && orElse != null && orElse.getArguments().size() == 1) {
+          rows.valueText("orElse:" + written, orElse.getArguments().getFirst());
+        }
         refused = switch (selectedName(filler)) {
           case "from" -> rows.chainFrom(filler, word.getArguments().getFirst(), orElse);
           case "using" -> rows.chainUsing(filler, word.getArguments().getFirst(), orElse);
@@ -2604,6 +2614,28 @@ final class FieldRows {
     /** The source text of each function above, or null where the compiler gives none. */
     private final List<String> functionTexts = new ArrayList<>();
 
+    /**
+     * The text the source writes for each value a {@code to} or an {@code orElse} is given, keyed
+     * as {@code to:shop}, where it is a literal or a name: what {@code explain()} shows of it.
+     */
+    private final Map<String, String> valueTexts = new LinkedHashMap<>();
+
+    /**
+     * Keeps the text of {@code value}, given to the word {@code key} names, where it may be shown.
+     */
+    private void valueText(final String key, final ExpressionTree value) {
+      final var unwrapped = unwrapped(value);
+      if (
+        !(unwrapped instanceof LiteralTree) &&
+        !(unwrapped instanceof IdentifierTree) &&
+        !(unwrapped instanceof MemberSelectTree)
+      ) {
+        return;
+      }
+      final var text = sourceText(unwrapped);
+      if (text != null) valueTexts.put(key, text);
+    }
+
     /** How many steps the from words read so far hold, as the chain counts them. */
     private int fromSteps;
 
@@ -2612,7 +2644,7 @@ final class FieldRows {
 
     /** The chain's methods, and the functions its lambda steps are with the method taking them. */
     private List<String> withFunctions(final List<String> methods) {
-      if (functions.isEmpty()) return methods;
+      if (functions.isEmpty()) return withValueTexts(methods);
       final var all = new ArrayList<>(methods);
       final var taking = new StringBuilder(
         "  @SuppressWarnings(\"unchecked\")\n  static void __functions(final java.util.List<Object> functions) {\n"
@@ -2679,6 +2711,28 @@ final class FieldRows {
           .append(escaped(functionTexts.get(i)))
           .append("\";\n");
       }
+      all.add(texts.append("      default -> null;\n    };\n  }\n").toString());
+      return withValueTexts(List.copyOf(all));
+    }
+
+    /**
+     * {@code methods}, and where the chain gave a {@code to} or an {@code orElse} a literal or a
+     * name, the method answering each one's text, which {@code explain()} shows.
+     */
+    private List<String> withValueTexts(final List<String> methods) {
+      if (valueTexts.isEmpty()) return methods;
+      final var texts = new StringBuilder(
+        "  static String __valueText(final String key) {\n    return switch (key) {\n"
+      );
+      for (final var entry : valueTexts.entrySet()) {
+        texts
+          .append("      case \"")
+          .append(escaped(entry.getKey()))
+          .append("\" -> \"")
+          .append(escaped(entry.getValue()))
+          .append("\";\n");
+      }
+      final var all = new ArrayList<>(methods);
       all.add(texts.append("      default -> null;\n    };\n  }\n").toString());
       return List.copyOf(all);
     }

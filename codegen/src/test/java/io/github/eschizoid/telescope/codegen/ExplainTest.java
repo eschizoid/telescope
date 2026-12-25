@@ -24,12 +24,16 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@code explain()} of a mapper of {@code map} and {@code mapAll} and an updater of {@code apply},
- * compiled with the processor and without it: the same lines on both paths but for the first, which
- * says how the mapper runs.
+ * compiled with the processor and without it, each text asserted whole on both paths: the same but
+ * for how the mapper runs, a lambda's text and what it reads, and a text given to {@code to} or
+ * {@code orElse}, which only the generated code holds as the source writes it.
  */
 class ExplainTest {
 
   private static int compilations;
+
+  /** The end of a first line on the runtime path of a class the processor did not compile. */
+  private static final String NOT_COMPILED = "at run time: telescope-codegen did not compile shop.M";
 
   private static String model(final String pkg, final String mappers, final String types) {
     return (
@@ -37,7 +41,7 @@ class ExplainTest {
       pkg +
       ";\nimport static io.github.eschizoid.telescope.Telescope.*;\n" +
       "import io.github.eschizoid.telescope.conversion.*;\nimport java.util.*;\nimport java.time.*;\n" +
-      "import java.math.BigDecimal;\n" +
+      "import java.time.format.DateTimeFormatter;\nimport java.math.BigDecimal;\n" +
       "public interface M {\n" +
       mappers +
       "\n}\n" +
@@ -66,7 +70,7 @@ class ExplainTest {
   ) throws IOException {
     final var pkg = "x" + ++compilations;
     final var compiled = ProcessorHarness.compileFully(
-      processed ? List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()) : List.of(),
+      processors(processed),
       List.of(),
       ProcessorHarness.source(pkg + ".M", model(pkg, mappers, types))
     );
@@ -86,6 +90,11 @@ class ExplainTest {
     }
   }
 
+  /** The processors of one compilation, or none; a processor serves one compilation. */
+  private static List<Processor> processors(final boolean processed) {
+    return processed ? List.of(new BridgeProcessor(), new MapperVerifierProcessor()) : List.of();
+  }
+
   private static URLClassLoader load(final ProcessorHarness.Compilation compiled, final Path into) throws IOException {
     final var dir = into != null ? into : Files.createTempDirectory("explain");
     for (final var e : compiled.classes().entrySet()) {
@@ -102,47 +111,25 @@ class ExplainTest {
   }
 
   /**
-   * The text of {@code field}'s explanation with the processor, after checking that without it the
-   * same lines follow a first line saying it runs at run time, but for each of {@code lambdas},
-   * whose text only the generated code holds, and whose reads only the processor sees.
+   * Asserts that {@code field} says {@code generated} with the processor, and without it the same
+   * text with each header ending as one the processor did not compile, and each pair of {@code
+   * runtimeFor} replaced: a text the running program cannot hold, then what it says instead.
    */
-  private static String bothPaths(final String mappers, final String types, final String field, final String... lambdas)
-    throws IOException {
-    final var generated = explained(mappers, types, true, null, field);
-    final var runtime = explained(mappers, types, false, null, field);
-    final var generatedText = generated.text(0);
-    final var runtimeText = runtime.text(0);
-    var generatedSaid = generatedText;
-    for (final var lambda : lambdas) generatedSaid = generatedSaid.replace(lambda, "a lambda");
-    final var runtimeSaid = runtimeText
-      .replace(", unless a lambda reads it", "")
-      .replace(", unless a lambda reads them", "");
-    assertTrue(generated.explanations().getFirst().generated(), generatedText);
-    assertFalse(runtime.explanations().getFirst().generated(), runtimeText);
-    final var generatedLines = generatedSaid.lines().toList();
-    final var runtimeLines = runtimeSaid.lines().toList();
-    assertTrue(generatedLines.getFirst().contains("  generated code, shop.M_" + field), generatedText);
-    assertTrue(
-      runtimeLines.getFirst().contains("  at run time: telescope-codegen did not compile shop.M"),
-      runtimeText
-    );
-    assertEquals(
-      String.join("\n", withoutRuns(generatedLines)),
-      String.join("\n", withoutRuns(runtimeLines)),
-      "the two paths say the same but for how they run"
-    );
-    return generatedText;
-  }
-
-  /** {@code lines}, each header cut after the pair it names, which says how the mapper runs. */
-  private static List<String> withoutRuns(final List<String> lines) {
-    final var cut = new ArrayList<String>(lines.size());
-    for (final var line : lines) {
-      final var at = line.indexOf("  generated code, ");
-      final var runtime = line.indexOf("  at run time: ");
-      cut.add(at >= 0 ? line.substring(0, at) : runtime >= 0 ? line.substring(0, runtime) : line);
-    }
-    return cut;
+  private static void bothPaths(
+    final String mappers,
+    final String types,
+    final String field,
+    final String generated,
+    final String... runtimeFor
+  ) throws IOException {
+    final var withProcessor = explained(mappers, types, true, null, field);
+    assertEquals(generated, withProcessor.text(0));
+    assertTrue(withProcessor.explanations().getFirst().generated());
+    var runtime = generated.replaceAll("generated code, shop\\.M_\\w+", NOT_COMPILED);
+    for (var i = 0; i < runtimeFor.length; i += 2) runtime = runtime.replace(runtimeFor[i], runtimeFor[i + 1]);
+    final var without = explained(mappers, types, false, null, field);
+    assertEquals(runtime, without.text(0));
+    assertFalse(without.explanations().getFirst().generated());
   }
 
   private static final String RECEIPT_TYPES =
@@ -167,7 +154,10 @@ class ExplainTest {
     "a mapper says each property's word as written, what maps by name, a named mapper below, and what nobody reads"
   )
   void receipt() throws IOException {
-    assertEquals(
+    bothPaths(
+      RECEIPT,
+      RECEIPT_TYPES,
+      "RECEIPT",
       """
       M.RECEIPT  Order → Receipt  generated code, shop.M_RECEIPT
         number        by name
@@ -180,54 +170,88 @@ class ExplainTest {
                           sku       by name
                           quantity  by name
         not read      Order.internalNote""",
-      bothPaths(RECEIPT, RECEIPT_TYPES, "RECEIPT", "o -> o.number() + \"/\" + o.lines().size()")
-    );
-    assertTrue(
-      explained(RECEIPT, RECEIPT_TYPES, false, null, "RECEIPT")
-        .text(0)
-        .contains(
-          "  label         set(Receipt::label).from(a lambda)\n" +
-            "  lines" +
-            " ".repeat(9) +
-            "each(Receipt::lines, M.LINE)"
-        )
+      ".orElse(\"walk-in\")",
+      ".orElse(a String)",
+      ".to(\"Pens & Co\")",
+      ".to(a String)",
+      "o -> o.number() + \"/\" + o.lines().size()",
+      "a lambda",
+      "  not read      Order.internalNote",
+      "  not seen      Order.internalNote, which a lambda may read"
     );
   }
 
   @Test
-  @DisplayName("generated() says which code runs, and unread() lists the places nothing reads, below the source")
+  @DisplayName("generated() says which code runs, and unread() lists only the places certainly unread")
   void report() throws IOException {
     final var generated = explained(RECEIPT, RECEIPT_TYPES, true, null, "RECEIPT").explanations().getFirst();
     final var runtime = explained(RECEIPT, RECEIPT_TYPES, false, null, "RECEIPT").explanations().getFirst();
     assertTrue(generated.generated());
     assertFalse(runtime.generated());
     assertEquals(List.of("internalNote"), generated.unread());
-    assertEquals(List.of("internalNote"), runtime.unread());
+    assertEquals(List.of(), runtime.unread(), "a lambda the running program cannot see into may read it");
   }
 
   @Test
   @DisplayName("the processor sees what a lambda reads, which the runtime path says it cannot")
   void lambdaReads() throws IOException {
-    final var mappers =
+    bothPaths(
       "Mapper<Order, Receipt> X = map(Order.class).to(Receipt.class)" +
-      ".set(Receipt::label).from(o -> o.note() + o.number());";
-    final var types =
-      "record Order(String number, String note, String code) {}\nrecord Receipt(String number, String label) {}";
-    assertEquals(List.of("code"), explained(mappers, types, true, null, "X").explanations().getFirst().unread());
-    assertEquals(
-      "M.X  Order → Receipt  at run time: telescope-codegen did not compile shop.M\n" +
-        "  number    by name\n" +
-        "  label     set(Receipt::label).from(a lambda)\n" +
-        "  not read  Order.code, Order.note, unless a lambda reads them",
-      explained(mappers, types, false, null, "X").text(0)
+        ".set(Receipt::label).from(o -> o.note() + o.number());",
+      "record Order(String number, String note, String code) {}\nrecord Receipt(String number, String label) {}",
+      "X",
+      """
+      M.X  Order → Receipt  generated code, shop.M_X
+        number    by name
+        label     set(Receipt::label).from(o -> o.note() + o.number())
+        not read  Order.code""",
+      "o -> o.note() + o.number()",
+      "a lambda",
+      "  not read  Order.code",
+      "  not seen  Order.code, Order.note, which a lambda may read"
     );
   }
 
   @Test
-  @DisplayName("an explanation holds no value a conversion was given")
+  @DisplayName("a place a method handed the whole source may read is said to be unseen, never unread, on both paths")
+  void handedWhole() throws IOException {
+    final var types =
+      "record CR(String firstName, String lastName, String code) {}\nrecord CV(String greeting, String code) {}\n" +
+      "final class Texts { public static String greeting(CR r) { return r.firstName() + r.lastName(); } }\n" +
+      "record Cart2(String sku, String coupon) {}\n" +
+      "class Itm2 { private String sku; private BigDecimal price;\n" +
+      "  public String getSku() { return sku; } public void setSku(String s) { sku = s; }\n" +
+      "  public BigDecimal getPrice() { return price; } public void setPrice(BigDecimal p) { price = p; } }\n" +
+      "class Cat2 { public BigDecimal price(Cart2 c) { return c.coupon() == null ? BigDecimal.TEN : BigDecimal.ONE; } }";
+    bothPaths(
+      "Mapper<CR, CV> X = map(CR.class).to(CV.class).set(CV::greeting).from(Texts::greeting);",
+      types,
+      "X",
+      """
+      M.X  CR → CV  generated code, shop.M_X
+        greeting  set(CV::greeting).from(Texts::greeting)
+        code      by name
+        not seen  CR.firstName, CR.lastName, which Texts.greeting may read"""
+    );
+    bothPaths(
+      "Mapper<Cart2, Itm2> Y = map(Cart2.class).to(Itm2.class).set(Itm2::getPrice).using(Cat2::price);",
+      types,
+      "Y",
+      """
+      M.Y  Cart2 → Itm2  generated code, shop.M_Y
+        sku       by name
+        price     set(Itm2::getPrice).using(Cat2::price), no Cat2 bound
+        not seen  Cart2.coupon, which Cat2.price may read"""
+    );
+  }
+
+  @Test
+  @DisplayName("an explanation holds no value a conversion was given, and no text a to was given")
   void noValues() throws IOException {
     final var run = explained(
-      RECEIPT,
+      RECEIPT +
+        "\nString KEY = \"sk-live-SECRET\";\nMapper<Line, Line> KEYED = map(Line.class).to(Line.class)" +
+        ".set(Line::sku).to(KEY);",
       RECEIPT_TYPES,
       false,
       m -> {
@@ -248,10 +272,26 @@ class ExplainTest {
           throw new IllegalStateException(e);
         }
       },
-      "RECEIPT"
+      "RECEIPT",
+      "KEYED"
     );
     assertFalse(run.text(0).contains("secret"), run.text(0));
     assertFalse(run.text(0).contains("Ada"), run.text(0));
+    assertEquals(
+      "M.KEYED  Line → Line  " + NOT_COMPILED + "\n  sku       set(Line::sku).to(a String)\n  quantity  by name",
+      run.text(1)
+    );
+    final var generated = explained(
+      "String KEY = \"sk-live-SECRET\";\nMapper<Line, Line> KEYED = map(Line.class).to(Line.class).set(Line::sku).to(KEY);",
+      RECEIPT_TYPES,
+      true,
+      null,
+      "KEYED"
+    );
+    assertEquals(
+      "M.KEYED  Line → Line  generated code, shop.M_KEYED\n  sku       set(Line::sku).to(KEY)\n  quantity  by name",
+      generated.text(0)
+    );
   }
 
   /** The canonical constructor of the record {@code name} beside {@code m}, made callable. */
@@ -262,9 +302,37 @@ class ExplainTest {
   }
 
   @Test
+  @DisplayName("a step bound to a constant is named by the constant where the class holds it, else by what it is")
+  void boundSteps() throws IOException {
+    bothPaths(
+      "DateTimeFormatter DAY = DateTimeFormatter.ISO_LOCAL_DATE;\n" +
+        "Mapper<S, T> X = map(S.class).to(T.class)" +
+        ".set(T::day).from(S::day, Formats.DAY::parse, LocalDate::from)" +
+        ".set(T::due).from(S::due, DAY::parse, LocalDate::from);",
+      "final class Formats { static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern(\"yyyy-MM-dd\"); }\n" +
+        "record S(String day, String due) {}\nrecord T(LocalDate day, LocalDate due) {}",
+      "X",
+      """
+      M.X  S → T  generated code, shop.M_X
+        day  set(T::day).from(S::day, parse of a DateTimeFormatter, LocalDate::from)
+        due  set(T::due).from(S::due, DAY::parse, LocalDate::from)"""
+    );
+  }
+
+  @Test
   @DisplayName("objects mapped by name are shown property by property at every depth, with each conversion")
   void nested() throws IOException {
-    assertEquals(
+    bothPaths(
+      "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class);",
+      "record Address(String city, Integer zip) {}\nrecord AddressView(String city, String zip) {}\n" +
+        "record Customer(String name, Address address) {}\n" +
+        "record CustomerView(String name, AddressView address) {}\n" +
+        "record Line(String sku) {}\nrecord LineView(String sku) {}\n" +
+        "record Order(String number, int parcels, Customer customer, List<String> tags, List<Line> lines," +
+        " Map<String, Line> byCode, Optional<Line> note) {}\n" +
+        "record OrderView(String number, String parcels, CustomerView customer, Set<String> tags," +
+        " List<LineView> lines, Map<String, LineView> byCode, LineView note) {}",
+      "X",
       """
       M.X  Order → OrderView  generated code, shop.M_X
         number    by name
@@ -280,50 +348,36 @@ class ExplainTest {
         byCode    by name, Map<String, Line> → Map<String, LineView>
                     sku  by name
         note      by name, Optional<Line> → LineView
-                    sku  by name""",
-      bothPaths(
-        "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class);",
-        "record Address(String city, Integer zip) {}\nrecord AddressView(String city, String zip) {}\n" +
-          "record Customer(String name, Address address) {}\n" +
-          "record CustomerView(String name, AddressView address) {}\n" +
-          "record Line(String sku) {}\nrecord LineView(String sku) {}\n" +
-          "record Order(String number, int parcels, Customer customer, List<String> tags, List<Line> lines," +
-          " Map<String, Line> byCode, Optional<Line> note) {}\n" +
-          "record OrderView(String number, String parcels, CustomerView customer, Set<String> tags," +
-          " List<LineView> lines, Map<String, LineView> byCode, LineView note) {}",
-        "X"
-      )
+                    sku  by name"""
     );
   }
 
   @Test
   @DisplayName("a class that contains itself is named once below itself and not followed again")
   void cyclic() throws IOException {
-    assertEquals(
+    final var types =
+      "record Node(String name, List<Node> children) {}\nrecord NodeView(String name, List<NodeView> children) {}\n" +
+      "record Tree(Node root) {}\nrecord TreeView(NodeView root) {}";
+    bothPaths(
+      "Mapper<Tree, TreeView> X = map(Tree.class).to(TreeView.class);",
+      types,
+      "X",
       """
       M.X  Tree → TreeView  generated code, shop.M_X
         root  by name, Node → NodeView
                 name      by name
                 children  by name, List<Node> → List<NodeView>
-                            Node → NodeView  as above""",
-      bothPaths(
-        "Mapper<Tree, TreeView> X = map(Tree.class).to(TreeView.class);",
-        "record Node(String name, List<Node> children) {}\nrecord NodeView(String name, List<NodeView> children) {}\n" +
-          "record Tree(Node root) {}\nrecord TreeView(NodeView root) {}",
-        "X"
-      )
+                            Node → NodeView  as above"""
     );
-    assertEquals(
+    bothPaths(
+      "Mapper<Node, NodeView> X = map(Node.class).to(NodeView.class);",
+      types,
+      "X",
       """
       M.X  Node → NodeView  generated code, shop.M_X
         name      by name
         children  by name, List<Node> → List<NodeView>
-                    Node → NodeView  as above""",
-      bothPaths(
-        "Mapper<Node, NodeView> X = map(Node.class).to(NodeView.class);",
-        "record Node(String name, List<Node> children) {}\nrecord NodeView(String name, List<NodeView> children) {}",
-        "X"
-      )
+                    Node → NodeView  as above"""
     );
   }
 
@@ -337,75 +391,81 @@ class ExplainTest {
   @Test
   @DisplayName("two sealed interfaces show each case and the case it becomes, with its properties below")
   void sealed() throws IOException {
-    assertEquals(
+    bothPaths(
+      "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class);",
+      PAYMENTS + "record Order(Payment payment) {}\nrecord OrderView(PaymentView payment) {}",
+      "X",
       """
       M.X  Order → OrderView  generated code, shop.M_X
         payment  by name, Payment → PaymentView
                    Card → CardView
                      number  by name
                    PayPal → PayPalView
-                     email  by name""",
-      bothPaths(
-        "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class);",
-        PAYMENTS + "record Order(Payment payment) {}\nrecord OrderView(PaymentView payment) {}",
-        "X"
-      )
+                     email  by name"""
     );
-    // A chain whose own pair is two sealed interfaces runs on the runtime path.
+  }
+
+  @Test
+  @DisplayName("a chain whose own pair is two sealed interfaces says it runs at run time, and why, on both paths")
+  void sealedRoot() throws IOException {
+    final var mappers = "Mapper<Payment, PaymentView> X = map(Payment.class).to(PaymentView.class);";
+    final var lines = "\n  Card → CardView\n    number  by name\n  PayPal → PayPalView\n    email  by name";
     assertEquals(
-      """
-      M.X  Payment → PaymentView  at run time: telescope-codegen did not compile shop.M
-        Card → CardView
-          number  by name
-        PayPal → PayPalView
-          email  by name""",
-      explained(
-        "Mapper<Payment, PaymentView> X = map(Payment.class).to(PaymentView.class);",
-        PAYMENTS,
-        false,
-        null,
-        "X"
-      ).text(0)
+      "M.X  Payment → PaymentView  at run time: telescope-codegen compiled shop.M, and a mapper whose own pair is" +
+        " two sealed interfaces converts at run time" +
+        lines,
+      explained(mappers, PAYMENTS, true, null, "X").text(0)
+    );
+    assertEquals(
+      "M.X  Payment → PaymentView  " + NOT_COMPILED + lines,
+      explained(mappers, PAYMENTS, false, null, "X").text(0)
     );
   }
 
   @Test
   @DisplayName("a bean built through its builder lists its properties in the order the class declares them")
   void builder() throws IOException {
-    assertEquals(
+    bothPaths(
+      "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class)" +
+        ".set(OrderView::getNumber).from(Order::id);",
+      "record Order(String id, String zone, long amount) {}\n" +
+        "final class OrderView {\n" +
+        "  private final String zone; private final String number; private final long amount;\n" +
+        "  private OrderView(Builder b) { zone = b.zone; number = b.number; amount = b.amount; }\n" +
+        "  public String getZone() { return zone; }\n" +
+        "  public String getNumber() { return number; }\n" +
+        "  public long getAmount() { return amount; }\n" +
+        "  public static Builder builder() { return new Builder(); }\n" +
+        "  public static final class Builder {\n" +
+        "    private String zone; private String number; private long amount;\n" +
+        "    public Builder zone(String v) { zone = v; return this; }\n" +
+        "    public Builder number(String v) { number = v; return this; }\n" +
+        "    public Builder amount(long v) { amount = v; return this; }\n" +
+        "    public OrderView build() { return new OrderView(this); }\n" +
+        "  }\n" +
+        "}",
+      "X",
       """
       M.X  Order → OrderView  generated code, shop.M_X
         zone    by name
         number  set(OrderView::getNumber).from(Order::id)
-        amount  by name""",
-      bothPaths(
-        "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class)" +
-          ".set(OrderView::getNumber).from(Order::id);",
-        "record Order(String id, String zone, long amount) {}\n" +
-          "final class OrderView {\n" +
-          "  private final String zone; private final String number; private final long amount;\n" +
-          "  private OrderView(Builder b) { zone = b.zone; number = b.number; amount = b.amount; }\n" +
-          "  public String getZone() { return zone; }\n" +
-          "  public String getNumber() { return number; }\n" +
-          "  public long getAmount() { return amount; }\n" +
-          "  public static Builder builder() { return new Builder(); }\n" +
-          "  public static final class Builder {\n" +
-          "    private String zone; private String number; private long amount;\n" +
-          "    public Builder zone(String v) { zone = v; return this; }\n" +
-          "    public Builder number(String v) { number = v; return this; }\n" +
-          "    public Builder amount(long v) { amount = v; return this; }\n" +
-          "    public OrderView build() { return new OrderView(this); }\n" +
-          "  }\n" +
-          "}",
-        "X"
-      )
+        amount  by name"""
     );
   }
 
   @Test
   @DisplayName("a mapper a from names is shown below the word, with what it reads, and an orElse as written")
   void named() throws IOException {
-    assertEquals(
+    bothPaths(
+      "Mapper<Customer, Status> CUSTOMER = map(Customer.class).to(Status.class);\n" +
+        "Mapper<Order, Buyer> BUYER = map(Order.class).to(Buyer.class);\n" +
+        "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class)\n" +
+        "  .set(OrderView::status).from(Order::customer, CUSTOMER).orElse(Status.UNKNOWN)\n" +
+        "  .set(OrderView::buyer).from(BUYER);",
+      "enum Customer { UNKNOWN, KNOWN }\nenum Status { UNKNOWN, KNOWN }\n" +
+        "record Order(Customer customer, String name, String note) {}\nrecord Buyer(String name) {}\n" +
+        "record OrderView(Status status, Buyer buyer) {}",
+      "X",
       """
       M.X  Order → OrderView  generated code, shop.M_X
         status    set(OrderView::status).from(Order::customer, M.CUSTOMER).orElse(Status.UNKNOWN)
@@ -416,52 +476,36 @@ class ExplainTest {
                     M.BUYER  Order → Buyer  generated code, shop.M_BUYER
                       name      by name
                       not read  Order.customer, Order.note
-        not read  Order.note""",
-      bothPaths(
-        "Mapper<Customer, Status> CUSTOMER = map(Customer.class).to(Status.class);\n" +
-          "Mapper<Order, Buyer> BUYER = map(Order.class).to(Buyer.class);\n" +
-          "Mapper<Order, OrderView> X = map(Order.class).to(OrderView.class)\n" +
-          "  .set(OrderView::status).from(Order::customer, CUSTOMER).orElse(Status.UNKNOWN)\n" +
-          "  .set(OrderView::buyer).from(BUYER);",
-        "enum Customer { UNKNOWN, KNOWN }\nenum Status { UNKNOWN, KNOWN }\n" +
-          "record Order(Customer customer, String name, String note) {}\nrecord Buyer(String name) {}\n" +
-          "record OrderView(Status status, Buyer buyer) {}",
-        "X"
-      )
+        not read  Order.note"""
     );
   }
 
   @Test
-  @DisplayName("an enum mapper shows each constant made, the word naming it or by name")
+  @DisplayName("an enum mapper shows each constant made, the word naming it, and the constant of its name")
   void constants() throws IOException {
-    assertEquals(
+    bothPaths(
+      "Mapper<Status, StatusView> X = map(Status.class).to(StatusView.class)\n" +
+        "  .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);",
+      "enum Status { OPEN, CLOSED, ARCHIVED, DELETED }\nenum StatusView { OPEN, CLOSED, LOST }",
+      "X",
       """
       M.X  Status → StatusView  generated code, shop.M_X
         OPEN    by name
-        CLOSED  set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)""",
-      bothPaths(
-        "Mapper<Status, StatusView> X = map(Status.class).to(StatusView.class)\n" +
-          "  .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED);",
-        "enum Status { OPEN, CLOSED, ARCHIVED, DELETED }\nenum StatusView { OPEN, CLOSED, LOST }",
-        "X"
-      )
+        CLOSED  set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED), and Status.CLOSED by name"""
     );
   }
 
   @Test
   @DisplayName("a mapAll says what its except names as not read")
   void mapAll() throws IOException {
-    final var text = bothPaths(
+    bothPaths(
       "Mapper<Signup, Account> X = mapAll(Signup.class).to(Account.class).except(Signup::captcha);",
       "record Signup(String email, String captcha) {}\nrecord Account(String email) {}",
-      "X"
-    );
-    assertEquals(
+      "X",
       """
       M.X  Signup → Account  generated code, shop.M_X
         email     by name
-        not read  Signup.captcha""",
-      text
+        not read  Signup.captcha"""
     );
   }
 
@@ -471,32 +515,29 @@ class ExplainTest {
 
   private static final String SERVICE =
     "Mapper<Item, Priced> X = map(Item.class).to(Priced.class)" +
-    ".set(Priced::price).using(Catalog::price).orElse(BigDecimal.ZERO);\n";
+    ".set(Priced::price).using(Catalog::price).orElse(BigDecimal.ZERO);\n" +
+    "static Mapper<Item, Priced> bound() { return X.with(new Catalog()); }\n" +
+    "static Mapper<Item, Priced> again() { return X.with(new Catalog()).with(new Catalog()); }";
 
   @Test
-  @DisplayName("a mapper calling a bean says whether the bean is bound, and nothing else apart")
+  @DisplayName("a mapper calling a bean says whether the bean is bound, a copy bound again too")
   void bean() throws IOException {
-    final var expected = """
-      M.X  Item → Priced  generated code, shop.M_X
-        sku    by name
-        price  set(Priced::price).using(Catalog::price).orElse(0), no Catalog bound""";
-    assertEquals(expected, bothPaths(SERVICE, SERVICE_TYPES, "X"));
+    final var unbound =
+      "M.X  Item → Priced  generated code, shop.M_X\n  sku    by name\n" +
+      "  price  set(Priced::price).using(Catalog::price).orElse(BigDecimal.ZERO), no Catalog bound";
+    bothPaths(SERVICE, SERVICE_TYPES, "X", unbound, "orElse(BigDecimal.ZERO)", "orElse(0)");
     for (final var processed : List.of(true, false)) {
-      final var bound = explained(
-        SERVICE + "static Mapper<Item, Priced> bound() { return X.with(new Catalog()); }",
-        SERVICE_TYPES,
-        processed,
-        null,
-        "X"
-      );
+      final var run = explained(SERVICE, SERVICE_TYPES, processed, null, "X");
+      final var expected = (
+        processed ? unbound : unbound.replace("generated code, shop.M_X", NOT_COMPILED).replace("BigDecimal.ZERO", "0")
+      ).replace("no Catalog bound", "Catalog bound");
       try {
-        final var m = bound.loader().loadClass(bound.pkg() + ".M");
-        final var copy = (Mapper<?, ?>) m.getMethod("bound").invoke(null);
-        assertEquals(
-          withoutRuns(bound.text(0).replace("no Catalog bound", "Catalog bound").lines().toList()),
-          withoutRuns(copy.explain().toString().replace(bound.pkg() + ".", "shop.").lines().toList())
-        );
-        assertEquals(processed, copy.explain().generated());
+        final var m = run.loader().loadClass(run.pkg() + ".M");
+        for (final var method : List.of("bound", "again")) {
+          final var copy = (Mapper<?, ?>) m.getMethod(method).invoke(null);
+          assertEquals(expected, copy.explain().toString().replace(run.pkg() + ".", "shop."), method);
+          assertEquals(processed, copy.explain().generated());
+        }
       } catch (final ReflectiveOperationException e) {
         throw new IllegalStateException(e);
       }
@@ -530,7 +571,10 @@ class ExplainTest {
       "  .matching(Item::getSku)\n  .setOnce(Item::getPrice).to(BigDecimal.TEN);\n" +
       "Updater<OrderChanges, Order> X = apply(OrderChanges.class).to(Order.class)\n" +
       "  .each(Order::getItems, ITEM_CHANGE)\n  .protect(Order::getMargin)\n  .except(OrderChanges::version);";
-    assertEquals(
+    bothPaths(
+      mappers,
+      UPDATER_TYPES,
+      "X",
       """
       M.X  OrderChanges → Order  generated code, shop.M_X
         items          each(Order::getItems, M.ITEM_CHANGE)
@@ -541,16 +585,12 @@ class ExplainTest {
         margin         protect(Order::getMargin)
         note           by name
         not read       OrderChanges.version
-        never written  number, customer""",
-      bothPaths(mappers, UPDATER_TYPES, "X")
+        never written  number, customer"""
     );
-    final var unread = explained(mappers, UPDATER_TYPES, true, null, "X").explanations().getFirst().unread();
-    assertEquals(List.of("version"), unread);
-  }
-
-  /** The processors of one compilation, or none; a processor serves one compilation. */
-  private static List<Processor> processors(final boolean processed) {
-    return processed ? List.of(new BridgeProcessor(), new MapperVerifierProcessor()) : List.of();
+    assertEquals(
+      List.of("version"),
+      explained(mappers, UPDATER_TYPES, true, null, "X").explanations().getFirst().unread()
+    );
   }
 
   @Test
@@ -608,7 +648,7 @@ class ExplainTest {
         assertEquals(
           (processed
               ? "M.X  Order → Receipt  generated code, shop.M_X\n"
-              : "M.X  Order → Receipt  at run time: telescope-codegen did not compile shop.M\n") +
+              : "M.X  Order → Receipt  " + NOT_COMPILED + "\n") +
             "  lines  each(Receipt::lines, Lines.LINE)\n" +
             "           Lines.LINE  Line → LineView  " +
             (processed

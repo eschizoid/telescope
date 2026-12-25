@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Reports;
 
 /**
  * A runtime mapper of a pair that has a generated bridge of its own, for a test that holds the two
@@ -23,7 +24,7 @@ public final class RuntimeWalk {
    */
   public static <A, B> Mapper<A, B> walked(final Class<A> source, final Class<B> target) {
     final var mapper = Telescope.mapperForward(source, target, nullSourceValues(PROPAGATE));
-    final var report = mapper.explain().report();
+    final var report = Reports.of(mapper.explain());
     assertFalse(report.isEmpty(), () -> source.getSimpleName() + " → " + target.getSimpleName() + " took a bridge");
     assertTrue(report.declared().isEmpty(), report::toString);
     return mapper;

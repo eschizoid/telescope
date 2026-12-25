@@ -1948,7 +1948,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var parsed = (FieldRows.Parsed) read;
     // The places of the source the chain reads nowhere, lambdas included, which explain() lists.
-    List<String> unread = null;
+    Unread unread = null;
     if (parsed.chain() != null && parsed.constants() == null) {
       final var label = carrier.getSimpleName() + "." + field.getSimpleName();
       final var types = processingEnv.getTypeUtils();
@@ -2251,6 +2251,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     ) {
       takingFunctions.add(pair.lane() + " " + FieldRows.chainSimpleName(field));
     }
+    if (
+      parsed
+        .chainMethods()
+        .stream()
+        .anyMatch(m -> m.contains(" __valueText("))
+    ) {
+      valueTexts.add(pair.lane() + " " + FieldRows.chainSimpleName(field));
+    }
     if (unread != null) chainUnread.put(pair.lane() + " " + FieldRows.chainSimpleName(field), unread);
     if (pair.chain()) ownLanes.put(pair.lane(), parsed.ownLanes());
     if (
@@ -2292,11 +2300,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private final Set<String> takingFunctions = new HashSet<>();
 
+  /** The chains, by lane and class, whose generated class holds the texts of their values. */
+  private final Set<String> valueTexts = new HashSet<>();
+
   /**
    * The places of its source each chain's generated class reads nowhere, by lane and class, which
    * its {@code BridgeFn} answers {@code explain()} with.
    */
-  private final Map<String, List<String>> chainUnread = new HashMap<>();
+  private final Map<String, Unread> chainUnread = new HashMap<>();
+
+  /**
+   * The places of its source a chain reads nowhere, and the methods its words hand the whole source
+   * to, whose reads the processor cannot see.
+   */
+  private record Unread(List<String> places, List<String> unseen) {}
 
   /** The extras of each chain whose words need any, by its pair. */
   private final Map<TypePair, ChainExtras> chainExtras = new HashMap<>();
@@ -6573,7 +6590,23 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (forwardOnly && chainUnread.containsKey(lane + " " + bridgeName)) {
       out.println("    @Override");
       out.println("    public java.util.List<String> unread() {");
-      out.println("      return java.util.List.of(" + quotedList(chainUnread.get(lane + " " + bridgeName)) + ");");
+      out.println(
+        "      return java.util.List.of(" + quotedList(chainUnread.get(lane + " " + bridgeName).places()) + ");"
+      );
+      out.println("    }");
+      out.println();
+      out.println("    @Override");
+      out.println("    public java.util.List<String> unseen() {");
+      out.println(
+        "      return java.util.List.of(" + quotedList(chainUnread.get(lane + " " + bridgeName).unseen()) + ");"
+      );
+      out.println("    }");
+      out.println();
+    }
+    if (forwardOnly && valueTexts.contains(lane + " " + bridgeName)) {
+      out.println("    @Override");
+      out.println("    public String valueText(final String key) {");
+      out.println("      return " + bridgeName + ".__valueText(key);");
       out.println("    }");
       out.println();
     }
@@ -12412,7 +12445,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * plain {@code map}, every one no word and no pair of one name reads, a lambda's reads included,
    * which the running program cannot see.
    */
-  private List<String> unreadPlaces(
+  private Unread unreadPlaces(
     final String label,
     final FieldRows.Parsed parsed,
     final ReadsAll.Reads<TypeMirror> byName,
@@ -12426,7 +12459,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     for (final var whole : mapAll.wholeFrom()) {
       reads = reads.and(chainReads(label, whole.field(), whole.narrowed(), parsed.source(), rows, props, seen));
     }
-    return new ReadsAll<>(props).unread(parsed.source().asType(), reads, mapAll.all() ? mapAll.excepted() : List.of());
+    return new Unread(
+      new ReadsAll<>(props).unread(parsed.source().asType(), reads, mapAll.all() ? mapAll.excepted() : List.of()),
+      List.copyOf(reads.blind())
+    );
   }
 
   /**

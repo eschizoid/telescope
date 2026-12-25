@@ -90,16 +90,26 @@ class MapperLoggingTest {
   }
 
   @Test
-  @DisplayName("an older mapper logs its structure once at construction, and no level logs a value")
-  void olderMapperLogsNoValues() {
+  @DisplayName("a two-way mapper logs its structure once at construction, and no level logs a value")
+  void twoWayMapperLogsNoValues() {
     final var records = capture(Level.ALL, () -> {
-      final var mapper = Telescope.mapperForward(Source.class, Target.class);
-      mapper.map(new Source("Ada", "Paris"));
+      final var mapper = Telescope.mapper(Source.class, Target.class);
+      mapper.forward(new Source("Ada", "Paris"));
     });
     assertEquals(1, records.size(), () -> "expected only the construction explain; got " + messages(records));
     assertEquals(Level.FINE, records.getFirst().getLevel(), "the construction log is at DEBUG (JUL FINE)");
     assertTrue(any(records, "Mapped:"), () -> "expected the explain structure; got " + messages(records));
-    assertFalse(any(records, "\"Ada\""), () -> "no level logs a value; got " + messages(records));
+    assertFalse(any(records, "Ada"), () -> "no level logs a value; got " + messages(records));
+  }
+
+  @Test
+  @DisplayName("a one-way mapper of the older factories logs nothing at any level")
+  void olderOneWayMapperLogsNothing() {
+    final var records = capture(Level.ALL, () -> {
+      final var mapper = Telescope.mapperForward(Source.class, Target.class);
+      mapper.map(new Source("Ada", "Paris"));
+    });
+    assertTrue(records.isEmpty(), () -> "expected nothing; got " + messages(records));
   }
 
   @Test

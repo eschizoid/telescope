@@ -12,6 +12,7 @@ import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.io.IOException;
 import java.net.URL;
@@ -196,7 +197,7 @@ class RuntimePathTest {
       ),
       warnings.messages()
     );
-    final var declared = ((Mapper<?, ?>) warnings.value()).explain().report().declared().orElseThrow();
+    final var declared = Reports.of(((Mapper<?, ?>) warnings.value()).explain()).declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertEquals(
       "telescope-codegen did not compile rp.Mappers, so no bridge was generated from its rows",
@@ -264,7 +265,7 @@ class RuntimePathTest {
     assertEquals(List.of(), warnings.messages());
     assertEquals(
       OpticNode.Runs.GENERATED,
-      ((Mapper<?, ?>) warnings.value()).explain().report().declared().orElseThrow().runs()
+      Reports.of(((Mapper<?, ?>) warnings.value()).explain()).declared().orElseThrow().runs()
     );
   }
 

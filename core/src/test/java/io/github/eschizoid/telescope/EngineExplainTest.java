@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +44,7 @@ class EngineExplainTest {
         extract("ccy", Payment::currency, Object::toString)
       );
 
-      final var report = mapper.explain().report();
+      final var report = Reports.of(mapper.explain());
       assertFalse(report.isEmpty(), "fromMap must explain itself");
       assertEquals(
         List.of(new OpticNode.Extracted("payment_id", "id", "String", OpticNode.WhenAbsent.DEFAULTS)),
@@ -76,7 +77,7 @@ class EngineExplainTest {
         from(Audit::createdBy, Profile::createdBy)
       );
 
-      final var report = mapper.explain().report();
+      final var report = Reports.of(mapper.explain());
       assertFalse(report.isEmpty(), "merge must explain itself");
       assertTrue(report.mapped().contains(new OpticNode.Mapped("Customer.id", "id")), report.mapped().toString());
       assertTrue(report.mapped().contains(new OpticNode.Mapped("Customer.email", "email")));

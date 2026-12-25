@@ -5,8 +5,6 @@ import io.github.eschizoid.telescope.internal.optics.Getter;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
 import io.github.eschizoid.telescope.introspection.Trace;
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -57,13 +55,6 @@ public class Mapper<A, B> implements Function<A, B> {
   private final Supplier<Explanation> explained;
   private final Supplier<Explanation> explainedBound;
 
-  // System.Logger from java.base: the structure at DEBUG when built, lazily and only when the
-  // level is on. No level logs a conversion's values, which only a trace someone asks for shows.
-  // The logger is named by the simple names of the pair, which two pairs of one simple name in two
-  // packages share.
-  private static final String LOGGER_PREFIX = "io.github.eschizoid.telescope.mapper.";
-  private final Logger logger;
-
   Mapper(final Getter<A, B> forward, final Class<A> sourceClass, final Class<B> targetClass) {
     this(forward, sourceClass, targetClass, List.of());
   }
@@ -84,17 +75,6 @@ public class Mapper<A, B> implements Function<A, B> {
     final List<OpticNode> explainTrail,
     final boolean generated
   ) {
-    this(forward, sourceClass, targetClass, explainTrail, generated, true);
-  }
-
-  private Mapper(
-    final Getter<A, B> forward,
-    final Class<A> sourceClass,
-    final Class<B> targetClass,
-    final List<OpticNode> explainTrail,
-    final boolean generated,
-    final boolean logged
-  ) {
     this.generated = generated;
     this.services = null;
     this.chain = null;
@@ -104,11 +84,6 @@ public class Mapper<A, B> implements Function<A, B> {
     this.sourceClass = sourceClass;
     this.targetClass = targetClass;
     this.explainTrail = List.copyOf(explainTrail);
-    this.logger = System.getLogger(LOGGER_PREFIX + sourceClass.getSimpleName() + "." + targetClass.getSimpleName());
-    if (logged && !this.explainTrail.isEmpty() && logger.isLoggable(Level.DEBUG)) logger.log(
-      Level.DEBUG,
-      () -> "map " + sourceClass.getSimpleName() + " → " + targetClass.getSimpleName() + "\n" + explain()
-    );
   }
 
   /**
@@ -133,7 +108,6 @@ public class Mapper<A, B> implements Function<A, B> {
     this.sourceClass = built.sourceClass;
     this.targetClass = built.targetClass;
     this.explainTrail = built.explainTrail;
-    this.logger = built.logger;
     this.generated = true;
     this.services = built.services;
     this.chain = null;
@@ -164,7 +138,6 @@ public class Mapper<A, B> implements Function<A, B> {
     this.sourceClass = source;
     this.targetClass = target;
     this.explainTrail = List.of();
-    this.logger = System.getLogger(LOGGER_PREFIX + source.getSimpleName() + "." + target.getSimpleName());
     this.generated = false;
     this.services = null;
     this.chain = built;
@@ -191,7 +164,6 @@ public class Mapper<A, B> implements Function<A, B> {
     this.sourceClass = from.sourceClass;
     this.targetClass = from.targetClass;
     this.explainTrail = from.explainTrail;
-    this.logger = from.logger;
     this.generated = from.generated;
     this.services = services;
     this.chain = null;
@@ -244,7 +216,9 @@ public class Mapper<A, B> implements Function<A, B> {
       );
       return this;
     }
-    return (Mapper<A, B>) this.services.bind(this, services);
+    final var bound = (Mapper<A, B>) this.services.bind(this, services);
+    // A copy of a chain bound again still says what the chain says.
+    return explainedBound == null ? bound : new Mapper<>(bound, bound.services, explainedBound, explainedBound);
   }
 
   /**
@@ -280,21 +254,6 @@ public class Mapper<A, B> implements Function<A, B> {
   ) {
     final Getter<A, B> getter = bridge::forward;
     return new Mapper<>(getter, sourceClass, targetClass, explainTrail, true);
-  }
-
-  /**
-   * <b>Module-internal seam — NOT public API.</b> The mapper a chain's words are built into,
-   * running {@code forward}: the chain says what it does itself, so this mapper logs nothing when
-   * it is built, and keeps {@code explainTrail} for its value trace alone.
-   */
-  public static <A, B> Mapper<A, B> ofChain(
-    final Function<? super A, ? extends B> forward,
-    final Class<A> sourceClass,
-    final Class<B> targetClass,
-    final List<OpticNode> explainTrail
-  ) {
-    final Getter<A, B> getter = forward::apply;
-    return new Mapper<>(getter, sourceClass, targetClass, explainTrail, false, false);
   }
 
   /**

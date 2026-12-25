@@ -11,6 +11,7 @@ import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
+import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
@@ -803,6 +804,27 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return fn == null ? null : fn.unread();
   }
 
+  /**
+   * The methods the processor saw this chain's words hand the whole source to, whose reads nobody
+   * sees, as {@code Texts.greeting}; empty on the runtime path.
+   */
+  List<String> generatedUnseen() {
+    built();
+    final var fn = generatedFn;
+    return fn == null ? List.of() : fn.unseen();
+  }
+
+  /**
+   * The text the source writes for the value a {@code to} or an {@code orElse} of this chain was
+   * given, keyed as {@code to:shop} or {@code orElse:customerName}, where the generated code holds
+   * it: a literal or a constant's name; null on the runtime path, which holds only the value.
+   */
+  String valueText(final String key) {
+    built();
+    final var fn = generatedFn;
+    return fn == null ? null : fn.valueText(key);
+  }
+
   /** How the chain runs, once it is built. */
   Explaining.Runs runs() {
     built();
@@ -1382,6 +1404,17 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     refuseUnread(name, checked.byName());
     try {
+      if (generatedMiss == null && field != null && target.isSealed() && source.isSealed() && compiled(field)) {
+        // The processor compiled the class; a mapper whose own pair is two sealed interfaces runs
+        // at run time all the same, which is what its first line then says.
+        generatedMiss = new OpticNode.Declared(
+          caller.getName(),
+          OpticNode.Runs.RUNTIME,
+          "telescope-codegen compiled " +
+            caller.getName() +
+            ", and a mapper whose own pair is two sealed interfaces converts at run time"
+        );
+      }
       final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
       ranAt(node);
       final var all = inDeclaredOrder(rows, filled);
@@ -1446,7 +1479,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
     final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
     ranAt(node);
-    return Mapper.ofChain(
+    return Mapper.create(
       value -> becomes[((Enum<?>) value).ordinal()],
       source,
       target,
@@ -1461,6 +1494,23 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private void ranAt(final OpticNode.Declared node) {
     if (runs != null) return;
     runs = Explaining.Runs.runtime(node != null ? node.why() : "no static field holds it");
+  }
+
+  /** Whether the processor wrote a class for the chain {@code field} holds. */
+  private boolean compiled(final String field) {
+    if (caller == null) return false;
+    final var declaring = new ArrayList<String>();
+    for (var type = caller; type != null; type = type.getEnclosingClass()) declaring.addFirst(type.getSimpleName());
+    try {
+      Class.forName(
+        GeneratedNames.qualified(caller.getPackageName(), declaring, field),
+        false,
+        caller.getClassLoader()
+      );
+      return true;
+    } catch (final ClassNotFoundException | LinkageError e) {
+      return false;
+    }
   }
 
   /** The name of {@code constant}, a constant a chain names, as written after the enum's name. */

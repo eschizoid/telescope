@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.codegen.FromMapProcessor;
 import io.github.eschizoid.telescope.codegen.ProcessorHarness;
 import io.github.eschizoid.telescope.conversion.FromMapProvider;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.introspection.OpticNode.Extracted;
 import io.github.eschizoid.telescope.introspection.OpticNode.WhenAbsent;
 import java.io.IOException;
@@ -193,7 +194,7 @@ class FromMapRegistrationFaultsTest {
           new Extracted("length", "length", "int", WhenAbsent.REFUSES),
           new Extracted("origin", "origin", "Other", WhenAbsent.REFUSES)
         ),
-        mapper.explain().report().extractions()
+        Reports.of(mapper.explain()).extractions()
       );
     }
   }

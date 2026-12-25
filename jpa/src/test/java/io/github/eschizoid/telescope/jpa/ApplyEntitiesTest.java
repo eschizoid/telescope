@@ -137,6 +137,34 @@ class ApplyEntitiesTest {
   }
 
   @Test
+  @DisplayName(
+    "explain() shows a matching on a generated identifier and who sets the back-reference, the same on both paths"
+  )
+  void explainsTheKeyAndTheBackReference() {
+    final var fixtures = "io.github.eschizoid.telescope.jpa.fixtures.apply.";
+    final var generated = """
+      OrderMappers.ORDER_CHANGES  OrderChanges → Order  generated code, %1$sOrderMappers_ORDER_CHANGES
+        number         protect(Order::getNumber)
+        address        by name
+        customer       by name, a reference to Customer
+        lines          each(Order::getLines, OrderMappers.ORDER_LINE)
+                         OrderMappers.ORDER_LINE  LineEdit → OrderLine  generated code, %1$sOrderMappers_ORDER_LINE
+                           id         matching(OrderLine::getId)
+                           sku        by name
+                           quantity   by name
+                           unitPrice  setOnce(OrderLine::getUnitPrice).using(Catalog::price), no Catalog bound
+                           order      set by Order.lines, to the Order holding it
+        never written  id, version""".formatted(fixtures);
+    assertEquals(generated, OrderMappers.ORDER_CHANGES.explain().toString());
+    // The runtime path says the same of its own fields, but for how each runs.
+    final var howItRuns = "  (generated code, |at run time: ).*";
+    assertEquals(
+      generated.replaceAll(howItRuns, ""),
+      Runtime.ORDER_CHANGES.explain().toString().replace("Runtime.", "OrderMappers.").replaceAll(howItRuns, "")
+    );
+  }
+
+  @Test
   @DisplayName("an updater protecting the back-reference it needs no word for is still accepted, on both paths")
   void protectedBackReferenceAccepted() {
     for (final var path : Map.of(

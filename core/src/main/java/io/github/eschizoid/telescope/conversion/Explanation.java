@@ -26,40 +26,46 @@ import java.util.function.Supplier;
  * worked out the first time {@link #toString()} or {@link #unread()} asks for them, so {@link
  * #generated()} alone reads nothing of the classes.
  */
-public final class Explanation {
+public class Explanation {
 
   /** The lines and the places nothing reads, worked out together. */
   private record Said(String text, List<String> unread) {}
 
+  /** The one class besides this one an explanation may be of: the one a chain's words make. */
+  private static final String CHAINS = "io.github.eschizoid.telescope.Explaining$Explained";
+
   private final boolean generated;
   private final Supplier<Said> said;
-  private final Supplier<OpticReport> report;
+  private final OpticReport report;
   private volatile Said known;
 
-  private Explanation(final boolean generated, final Supplier<Said> said, final Supplier<OpticReport> report) {
-    this.generated = generated;
-    this.said = said;
-    this.report = report;
-  }
-
   /**
-   * <b>Module-internal seam — NOT public API.</b> The explanation of a mapper that runs generated
-   * code where {@code generated} holds, whose lines {@code text} works out and whose source
-   * properties no line reads {@code unread} gives, each a place below the source, as {@code
-   * customer.email}: each asked once, when first needed.
+   * <b>Module-internal seam — NOT public API.</b> The explanation a chain's words make, of a mapper
+   * that runs generated code where {@code generated} holds, whose lines {@code text} works out and
+   * whose source places no line reads {@code unread} gives: each asked once, when first needed.
+   *
+   * @throws IllegalArgumentException for any class but the one telescope makes them with
    */
-  public static Explanation of(
-    final boolean generated,
-    final Supplier<String> text,
-    final Supplier<List<String>> unread
-  ) {
+  protected Explanation(final boolean generated, final Supplier<String> text, final Supplier<List<String>> unread) {
+    if (!getClass().getName().equals(CHAINS)) throw new IllegalArgumentException(
+      "Only telescope makes an Explanation, of what a mapper's words say"
+    );
     Objects.requireNonNull(text, "text");
     Objects.requireNonNull(unread, "unread");
-    return new Explanation(
-      generated,
-      () -> new Said(text.get(), List.copyOf(unread.get())),
-      () -> new OpticReport(List.of())
-    );
+    this.generated = generated;
+    this.said = () -> new Said(text.get(), List.copyOf(unread.get()));
+    this.report = null;
+  }
+
+  /** The explanation of an older mapper, telling what {@code report} tells. */
+  private Explanation(final OpticReport report) {
+    this.generated = report
+      .declared()
+      .map(declared -> declared.runs() == OpticNode.Runs.GENERATED)
+      .orElse(false);
+    this.said = () ->
+      new Said(report.toString(), report.unusedSources().stream().map(OpticNode.UnusedSource::field).toList());
+    this.report = report;
   }
 
   /**
@@ -67,41 +73,35 @@ public final class Explanation {
    * {@code fromMap}, which tells what {@code report} tells; it goes with those factories.
    */
   static Explanation ofReport(final OpticReport report) {
-    final var generated = report
-      .declared()
-      .map(declared -> declared.runs() == OpticNode.Runs.GENERATED)
-      .orElse(false);
-    return new Explanation(
-      generated,
-      () -> new Said(report.toString(), report.unusedSources().stream().map(OpticNode.UnusedSource::field).toList()),
-      () -> report
-    );
+    return new Explanation(report);
   }
 
   /**
-   * <b>Module-internal seam — NOT public API.</b> The report of a mapper declared by {@code
-   * Telescope.mapperForward}, {@code merge} or {@code fromMap}; it goes with those factories.
+   * The report of a mapper declared by {@code Telescope.mapperForward}, {@code merge} or {@code
+   * fromMap}, empty for any other; it goes with those factories.
    */
-  public OpticReport report() {
-    return report.get();
+  final OpticReport report() {
+    return report != null ? report : new OpticReport(List.of());
   }
 
   /** Whether the mapper runs the code telescope-codegen generated for it. */
-  public boolean generated() {
+  public final boolean generated() {
     return generated;
   }
 
   /**
    * The properties of the source no line reads, each as its place below the source, as {@code
-   * internalNote} or {@code customer.email}: on a {@code mapAll}, those its {@code except} names.
+   * internalNote} or {@code customer.email}: on a {@code mapAll}, those its {@code except} names. A
+   * place a method handed the whole source, or a lambda the running program cannot see into, may
+   * read is not listed.
    */
-  public List<String> unread() {
+  public final List<String> unread() {
     return said().unread();
   }
 
   /** The lines, the first saying how the mapper runs. */
   @Override
-  public String toString() {
+  public final String toString() {
     return said().text();
   }
 

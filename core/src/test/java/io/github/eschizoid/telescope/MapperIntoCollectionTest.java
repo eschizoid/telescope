@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
+import io.github.eschizoid.telescope.conversion.Reports;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -201,9 +202,7 @@ class MapperIntoCollectionTest {
     void explainNamesTheAdder() {
       assertEquals(
         List.of("OrderEntity.lines: through OrderEntity.addLine(LineEntity)"),
-        Telescope.mapperForward(Order.class, OrderEntity.class)
-          .explain()
-          .report()
+        Reports.of(Telescope.mapperForward(Order.class, OrderEntity.class).explain())
           .collections()
           .stream()
           .map(Object::toString)

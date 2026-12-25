@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.demo.api.BankTransferDto;
 import io.github.eschizoid.telescope.demo.api.CardDto;
 import io.github.eschizoid.telescope.demo.api.ImportTrace;
@@ -285,7 +286,7 @@ class OrderDeskTest {
   @Test
   @DisplayName("explain says the public mapper runs the bridge generated from its rows")
   void explainSaysTheGeneratedBridgeRuns() {
-    assertThat(OrderMappers.DTO.explain().report().declared()).hasValueSatisfying(declared ->
+    assertThat(Reports.of(OrderMappers.DTO.explain()).declared()).hasValueSatisfying(declared ->
       assertThat(declared.runs()).isEqualTo(OpticNode.Runs.GENERATED)
     );
     assertThat(OrderMappers.DTO.explain().toString()).contains("OrderToOrderDtoBridge");

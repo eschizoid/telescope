@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import java.util.ArrayList;
 import java.util.List;
@@ -238,7 +239,7 @@ class PathShorthandTest {
       );
       assertEquals(new InvoiceDto("ANN@X.IO", "Paris", 3), shorthand.map(INVOICE));
       assertEquals(chain.map(INVOICE), shorthand.map(INVOICE));
-      assertEquals(chain.explain().report(), shorthand.explain().report());
+      assertEquals(Reports.of(chain.explain()), Reports.of(shorthand.explain()));
     }
 
     @Test
@@ -259,7 +260,7 @@ class PathShorthandTest {
       final var flat = new Flat("a@b", "Oslo", 2);
       assertEquals(new Invoice(new Customer(new Address("Oslo", 0), "a@b"), 2), shorthand.map(flat));
       assertEquals(chain.map(flat), shorthand.map(flat));
-      assertEquals(chain.explain().report(), shorthand.explain().report());
+      assertEquals(Reports.of(chain.explain()), Reports.of(shorthand.explain()));
     }
 
     @Test

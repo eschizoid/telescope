@@ -205,6 +205,30 @@ public interface BridgeFn<A, B> {
   }
 
   /**
+   * Codegen-support seam: the methods the {@code map(...).to(...)} chain this bridge was generated
+   * from hands the whole source to, as {@code Texts.greeting}, whose reads the processor cannot
+   * see, for {@code explain()}; empty by default.
+   *
+   * @return the methods, or an empty list
+   */
+  default List<String> unseen() {
+    return List.of();
+  }
+
+  /**
+   * Codegen-support seam: the text the source writes for the value a {@code to} or an {@code
+   * orElse} of the chain this bridge was generated from was given, keyed as {@code to:shop} or
+   * {@code orElse:customerName}, where it is a literal or a constant's name, for {@code explain()};
+   * null by default.
+   *
+   * @param key the word and the target property's accessor
+   * @return the text, or null
+   */
+  default String valueText(final String key) {
+    return null;
+  }
+
+  /**
    * Codegen-support seam: the services the rows this bridge was generated from call, their own and
    * those of the bridges they convert through, in the order the field's mapper lists them in {@code
    * services()}, one need per row calling one. A bridge whose rows call none answers an empty list,

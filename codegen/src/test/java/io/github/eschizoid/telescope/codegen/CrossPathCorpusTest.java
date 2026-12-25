@@ -23232,7 +23232,7 @@ class CrossPathCorpusTest {
         if (column.equals(p)) {
           final var explained = mapper.explain();
           final var first = explained.toString().lines().findFirst().orElse("");
-          if (!explained.generated() || !first.endsWith("generated code, " + p + holder + "_" + fieldName)) {
+          if (!explained.generated() || !first.endsWith("." + p + holder + "_" + fieldName)) {
             failures.add(entry.getKey() + " runs: " + first);
           }
         }

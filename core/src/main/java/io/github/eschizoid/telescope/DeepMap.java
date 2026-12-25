@@ -747,7 +747,7 @@ public final class DeepMap {
     // checked together once the outermost call has made them all. A chain whose target holds no
     // reference at any depth opens no check.
     final var iso = EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target) ? referencing(r.iso) : r.iso;
-    final var mapper = Mapper.ofChain(iso::to, source, target, trail);
+    final var mapper = Mapper.create(iso::to, source, target, trail);
     if (services != null || (!ServiceRows.any(steps) && r.cache.references.isEmpty())) return mapper;
     final var type = ServiceRows.typeOf("Mapper", source, target);
     return Mapper.withServiceNeeds(

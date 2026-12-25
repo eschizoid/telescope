@@ -26,8 +26,8 @@ import org.springframework.boot.test.context.SpringBootTest;
  * Boot app reaches Logback through the {@code jul-to-slf4j} bridge Spring Boot installs, and
  * Logback's level change propagates back to the level {@code System.Logger} checks.
  *
- * <p>At {@code DEBUG} the structure is logged, once, when the mapper is built. No level logs the
- * values a conversion is given: a trace shows them only when someone asks for one.
+ * <p>No level logs the values a conversion is given: a trace shows them only when someone asks for
+ * one.
  *
  * <p>The mappers are the version 2 request's rows built at run time: a {@code @Bridge} field runs
  * its generated bridge, whose report says only which class runs.
@@ -38,19 +38,15 @@ class MapperLoggingTest {
   private static final String LOGGER = "io.github.eschizoid.telescope.mapper.PlaceOrderV2.PlaceOrder";
 
   @Test
-  @DisplayName("at DEBUG the mapper logs what it pairs, and no values")
-  void debugLogsTheStructure() {
-    final var events = captureAt(Level.DEBUG);
-    assertThat(any(events, "buyerEmail")).as("the structure reaches Logback at DEBUG").isTrue();
-    assertThat(any(events, "grace@example.com")).as("no level logs a value").isFalse();
+  @DisplayName("at DEBUG the mapper logs no values")
+  void debugLogsNoValues() {
+    assertThat(any(captureAt(Level.DEBUG), "grace@example.com")).as("no level logs a value").isFalse();
   }
 
   @Test
   @DisplayName("at TRACE the mapper still logs no values")
   void traceLogsNoValues() {
-    final var events = captureAt(Level.TRACE);
-    assertThat(any(events, "buyerEmail")).as("the structure still reaches Logback").isTrue();
-    assertThat(any(events, "grace@example.com")).as("no level logs a value").isFalse();
+    assertThat(any(captureAt(Level.TRACE), "grace@example.com")).as("no level logs a value").isFalse();
   }
 
   private static void mapOneRequest() {

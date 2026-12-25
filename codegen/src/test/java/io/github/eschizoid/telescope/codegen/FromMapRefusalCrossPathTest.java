@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
@@ -397,7 +398,7 @@ class FromMapRefusalCrossPathTest {
         failures.add(c.name() + ": the runtime refused it: " + e.getMessage());
         continue;
       }
-      final var skipped = runtime.explain().report().skipped();
+      final var skipped = Reports.of(runtime.explain()).skipped();
       if (!skipped.equals(List.of(new OpticNode.Skipped(c.property(), OpticNode.Reason.MISSING_SOURCE)))) {
         failures.add(c.name() + ": the runtime explains the property as " + skipped);
       }

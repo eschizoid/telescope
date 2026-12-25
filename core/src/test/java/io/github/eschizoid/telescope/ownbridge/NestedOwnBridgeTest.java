@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.RuntimeWalk;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeFn;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -54,7 +55,7 @@ class NestedOwnBridgeTest {
   @Test
   @DisplayName("explain names a pair its own bridge converts as one node, not by the fields a walk would read")
   void explainNamesABridgedPairAsOneNode() {
-    final var nodes = RuntimeWalk.walked(ObOrder.class, ObOrderDto.class).explain().report().nodes();
+    final var nodes = Reports.of(RuntimeWalk.walked(ObOrder.class, ObOrderDto.class).explain()).nodes();
     assertTrue(nodes.contains(new OpticNode.Transformed("line", "line", "ObLine", "ObLineDto")), nodes::toString);
     assertTrue(
       nodes.stream().noneMatch(node -> node instanceof OpticNode.Mapped m && m.to().startsWith("line.")),

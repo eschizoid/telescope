@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.ArrayList;
 import java.util.List;
@@ -110,7 +111,7 @@ class CollectionTiesTest {
         List.of(
           "Basket.items: refilled in place, back-reference Entry.basket set by backReference and cleared on removal"
         ),
-        NAMED.explain().report().collections().stream().map(Object::toString).toList()
+        Reports.of(NAMED.explain()).collections().stream().map(Object::toString).toList()
       );
     }
   }
@@ -210,7 +211,7 @@ class CollectionTiesTest {
       assertNull(trip.getLegs().getFirst().getPrevious());
       assertEquals(
         List.of("Trip.legs: refilled in place"),
-        mapper.explain().report().collections().stream().map(Object::toString).toList()
+        Reports.of(mapper.explain()).collections().stream().map(Object::toString).toList()
       );
     }
 
@@ -223,7 +224,7 @@ class CollectionTiesTest {
       assertNull(trip.getLegs().getFirst().getPrevious());
       assertEquals(
         List.of("Trip.legs: refilled in place, back-reference Leg.trip set by backReference and cleared on removal"),
-        mapper.explain().report().collections().stream().map(Object::toString).toList()
+        Reports.of(mapper.explain()).collections().stream().map(Object::toString).toList()
       );
     }
 

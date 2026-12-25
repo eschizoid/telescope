@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.conversion.Reports;
 import io.github.eschizoid.telescope.introspection.OpticNode.Extracted;
 import io.github.eschizoid.telescope.introspection.OpticNode.WhenAbsent;
 import java.util.ArrayList;
@@ -87,7 +88,7 @@ class FromMapRequiredParityTest {
         new Extracted("count", "count", "int", WhenAbsent.REFUSES),
         new Extracted("note", "note", "String", WhenAbsent.DEFAULTS)
       ),
-      runtime.explain().report().extractions()
+      Reports.of(runtime.explain()).extractions()
     );
   }
 
