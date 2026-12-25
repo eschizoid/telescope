@@ -195,7 +195,7 @@ class ChainInheritedPropertiesTest {
       "Mapper<Ren, AB> R",
       "map(Ren.class).to(AB.class).set(AB::getName).from(Ren::label).set(AB::getCode).from(Ren::key)",
       REN,
-      REFUSED
+      REFUSED + "AB is abstract"
     )
   );
 
@@ -217,8 +217,8 @@ class ChainInheritedPropertiesTest {
       final var answers = bothColumns(PACKAGE + ".cip" + index++, files, (classes, q) ->
         answer(classes, q, field, c.input().of(classes, q))
       );
-      final var held = c.owed().equals(REFUSED)
-        ? answers.stream().allMatch(a -> a.startsWith(REFUSED))
+      final var held = c.owed().startsWith(REFUSED)
+        ? answers.stream().allMatch(a -> a.startsWith(REFUSED) && a.contains(c.owed().substring(REFUSED.length())))
         : answers.equals(List.of(c.owed(), c.owed()));
       if (!held) failures.add(c.name() + ": " + answers);
     }

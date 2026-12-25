@@ -18,9 +18,10 @@ import org.junit.jupiter.api.Test;
 /**
  * Pairs a chain reaches whose classes are generic or share a simple name: generic records and the
  * generic cases of sealed interfaces, converted property by property with each case's type variable
- * read as the other's, and nested pairs of two classes of one simple name in two packages, alone
- * and inside a list, a raw list subtype, a map and an {@code Optional}. Each case is a chain
- * compiled with the processor and without it, and both paths owe the same answer.
+ * read as the other's, a case outside the type arguments given needing no case of the target, and
+ * nested pairs of two classes of one simple name in two packages, alone and inside a list, a raw
+ * list subtype, a map and an {@code Optional}. Each case is a chain compiled with the processor and
+ * without it, and both paths owe the same answer.
  */
 class ChainGenericPairsTest {
 
@@ -57,6 +58,14 @@ class ChainGenericPairsTest {
     "public record Swapped<A, B>(A a, B b) implements PairDto<B, A> {}",
     "$.Pairs",
     "public record Pairs(Pair<Integer, String> p) {}",
+    "$.OnlyOk",
+    "public sealed interface OnlyOk<T> permits OnlyOkDto {}",
+    "$.OnlyOkDto",
+    "public record OnlyOkDto<U>(U v) implements OnlyOk<U> {}",
+    "$.Texts",
+    "public record Texts(Res<String> r) {}",
+    "$.TextsDto",
+    "public record TextsDto(OnlyOk<String> r) {}",
     "$.PairsDto",
     "public record PairsDto(PairDto<Integer, String> p) {}",
   };
@@ -151,7 +160,15 @@ class ChainGenericPairsTest {
       chains("", "  Mapper<Pairs, PairsDto> R = map(Pairs.class).to(PairsDto.class);\n"),
       "R",
       (classes, q) -> record(classes, q + ".Pairs", record(classes, q + ".Both", 1, "s")),
-      REFUSED
+      REFUSED + "the type arguments <A, B>"
+    ),
+    new Case(
+      "a case outside the type arguments a property gives, which needs no case of the target",
+      GENERIC,
+      chains("", "  Mapper<Texts, TextsDto> R = map(Texts.class).to(TextsDto.class);\n"),
+      "R",
+      (classes, q) -> record(classes, q + ".Texts", record(classes, q + ".Ok", "s")),
+      "TextsDto[r=OnlyOkDto[v=s]]"
     ),
     new Case(
       "nested pairs of one simple name in two packages, alone and in containers",
@@ -195,8 +212,8 @@ class ChainGenericPairsTest {
       final var answers = bothColumns(PACKAGE + ".cgp" + index++, join(c.models(), c.chains()), (classes, q) ->
         answer(classes, q, c.field(), c.input().of(classes, q))
       );
-      final var held = c.owed().equals(REFUSED)
-        ? answers.stream().allMatch(a -> a.startsWith(REFUSED))
+      final var held = c.owed().startsWith(REFUSED)
+        ? answers.stream().allMatch(a -> a.startsWith(REFUSED) && a.contains(c.owed().substring(REFUSED.length())))
         : answers.equals(List.of(c.owed(), c.owed()));
       if (!held) failures.add(c.name() + ": " + answers);
     }
