@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
+import io.github.eschizoid.telescope.internal.Reflective;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
@@ -1392,7 +1393,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    */
   private Supplier<?> orElse(final ChainWord.Default given, final String written, final String field) {
     final var fallback = given == null ? null : given.fallback();
-    if (!(propertyType(target, written) instanceof Class<?> type) || !type.isPrimitive()) return fallback;
+    final var type = writtenClass(written);
+    if (type == null || !type.isPrimitive()) return fallback;
     final var property = PairingMessages.className(target) + "." + written;
     final var primitive = type.getName();
     return () -> {
@@ -1401,6 +1403,19 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       final var refused = ValueRefused.needed(property, primitive);
       throw field == null ? refused : refused.under(field);
     };
+  }
+
+  /**
+   * The class target property {@code written} is written as: a record's component, or the
+   * constructor parameter, builder member or setter a bean is built through, whatever its getter
+   * gives; the property's type where no writer writes it.
+   */
+  private Class<?> writtenClass(final String written) {
+    final var declared = propertyType(target, written) instanceof Class<?> raw ? raw : null;
+    if (target.isRecord()) return declared;
+    final var writer = Reflective.BEANS.writerFor(target);
+    final var through = writer == null ? null : Beans.writtenClass(writer, written);
+    return through != null ? through : declared;
   }
 
   /** What a {@code to(null)} writes into target property {@code name}. */
