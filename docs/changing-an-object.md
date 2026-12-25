@@ -202,6 +202,9 @@ TrailMappers.STEP: a new Step gets no madeAt where next is made
     Write setOnce(Step::getMadeAt).using(...) here, or .to(null) to leave it empty, or protect(Step::getMadeAt) to keep what new Step() gives it
 ```
 
+Every word of the updater counts below it, not `setOnce` alone: a `set(Step::getSeenAt).using(Clock::instant)` writes
+each step held below on every change too. `.to(null)` leaves the property empty: null, or 0 for an `int`.
+
 ## What a change sends
 
 A null is not sent. Anything else is written as it is, empty or not, except what has keys: matched elements and maps are
@@ -272,6 +275,22 @@ The first does not say whether another order holds such a line. A key sent twice
 too. `replace` refuses a null for a primitive, which it would have to write, and so does every change for a line it
 makes, on `update` too, since a new line is complete; an `orElse` on its word gives the value instead. A held line sent
 with none keeps its own on `update`.
+
+A change that refuses several values names every one in the same exception, so the client fixes them in one pass. Each
+property is worked out after a refused one too, so every bean is asked, and the references sent are looked up together,
+in one query for each kind of entity. `problems()` lists each `Problem`, its `field` and its `reason`, in the order the
+properties are worked out, the keys of a collection before its elements and the references naming no entity last; a
+value refused twice in one place is one problem. `getMessage()` says how many:
+
+```text
+getMessage()   3 values were refused
+problems()     lines[1].id         Order.lines holds no OrderLine whose id is 7; nothing was written
+               lines[0].quantity   null was sent, and replace needs a value here (OrderLine.quantity is an int); nothing was written
+               customer            no Customer with id 999
+```
+
+A single one reads as above, with its `getField()`. An error in the program, as two held lines of one key, is thrown as
+it is, and nothing is written either.
 
 **What is sent and not read** stops the build. Every property sent is written or named in `except`. One your service
 reads on its own, as the version the client read, is named in `except(OrderChanges::version)`: sent, and not read here

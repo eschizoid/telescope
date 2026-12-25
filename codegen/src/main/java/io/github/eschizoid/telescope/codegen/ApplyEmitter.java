@@ -485,28 +485,14 @@ final class ApplyEmitter {
     body.line(
       "  public static " + held + " update(final " + held + " held, final " + sent + " sent" + services + ") {"
     );
-    body.line("    final var writes = new Writes();");
-    body.line("    try {");
-    body.line("      prepareUpdate(held, sent" + args + ", writes);");
-    body.line("    } catch (final RuntimeException refused) {");
-    body.line("      writes.undo();");
-    body.line("      throw refused;");
-    body.line("    }");
-    body.line("    writes.run();");
+    body.line("    Changes.change(writes -> prepareUpdate(held, sent" + args + ", writes));");
     body.line("    return held;");
     body.line("  }").blank();
     body.line("  /** Writes everything {@code sent} sends into {@code held}, and returns {@code held}. */");
     body.line(
       "  public static " + held + " replace(final " + held + " held, final " + sent + " sent" + services + ") {"
     );
-    body.line("    final var writes = new Writes();");
-    body.line("    try {");
-    body.line("      prepareReplace(held, sent" + args + ", writes);");
-    body.line("    } catch (final RuntimeException refused) {");
-    body.line("      writes.undo();");
-    body.line("      throw refused;");
-    body.line("    }");
-    body.line("    writes.run();");
+    body.line("    Changes.change(writes -> prepareReplace(held, sent" + args + ", writes));");
     body.line("    return held;");
     body.line("  }").blank();
     new Pairs(analysis, keys).emit(body);
@@ -773,7 +759,10 @@ final class ApplyEmitter {
           ", final Writes writes) {"
       );
       out.line("    final var made = new " + heldName + "();");
-      for (final var step : plan.steps()) build(out, step);
+      final var refused = fresh();
+      out.line("    final var " + refused + " = Changes.refusals();");
+      for (final var step : plan.steps()) collected(out, refused, () -> build(out, step));
+      out.line("    Changes.refuse(" + refused + ");");
       out.line("    return made;");
       out.line("  }").blank();
       nothingMethod(out);
@@ -897,8 +886,9 @@ final class ApplyEmitter {
           final var refused = fresh();
           out.line("      } catch (final RefusedValueException " + refused + ") {");
           out.line("        throw Changes.under(" + refused + ", \"" + nested.sent() + "\");");
+          out.line("      } finally {");
+          out.line("        writes.leave(" + value + ");");
           out.line("      }");
-          out.line("      writes.leave(" + value + ");");
           out.line("    }");
         }
         case ApplyRules.Values<TypeMirror> values -> out.line(
@@ -1075,13 +1065,17 @@ final class ApplyEmitter {
           services +
           ", final Writes writes) {"
       );
+      // Every write is worked out, each after a refused one too, so every bean is asked; then every
+      // value refused is thrown together, in the order of the properties.
+      final var refused = fresh();
+      out.line("    final var " + refused + " = Changes.refusals();");
       if (top && plan.keyHeld() != null) {
         final var key = fresh();
         final var holds = fresh();
         out.line("    final var " + key + " = key(sent);");
         out.line("    final var " + holds + " = heldKey(held);");
         out.line("    if (" + key + " != null && !" + key + ".equals(" + holds + ")) {");
-        out.line("      throw new RefusedValueException(");
+        out.line("      " + refused + ".add(new RefusedValueException(");
         out.line("        \"" + plan.keySent() + "\",");
         out.line(
           "        \"" +
@@ -1094,11 +1088,25 @@ final class ApplyEmitter {
             holds +
             " + \"; nothing was written\""
         );
-        out.line("      );");
+        out.line("      ));");
         out.line("    }");
       }
-      for (final var step : plan.steps()) prepare(out, step, update);
+      for (final var step : plan.steps()) collected(out, refused, () -> prepare(out, step, update));
+      out.line("    Changes.refuse(" + refused + ");");
       out.line("  }").blank();
+    }
+
+    /**
+     * The lines {@code step} writes, inside a block that adds a value they refuse to the list
+     * {@code refused} names, so the steps after them are worked out too.
+     */
+    private void collected(final Source out, final String refused, final Runnable step) {
+      final var one = fresh();
+      out.line("    try {");
+      step.run();
+      out.line("    } catch (final RefusedValueException " + one + ") {");
+      out.line("      " + refused + ".add(" + one + ");");
+      out.line("    }");
     }
 
     /** The lines working out one step's write, which they add to {@code writes}. */
@@ -1143,8 +1151,8 @@ final class ApplyEmitter {
           }
           final var refused = fresh();
           out.line("      writes.enter(" + value + ", \"" + escape(sentField(nested.sent())) + "\");");
-          out.line("      final var " + at + " = held." + getter(held, property) + "();");
           out.line("      try {");
+          out.line("        final var " + at + " = held." + getter(held, property) + "();");
           out.line("        if (" + at + " != null) {");
           out.line(
             "          prepare" +
@@ -1169,8 +1177,9 @@ final class ApplyEmitter {
           out.line("        }");
           out.line("      } catch (final RefusedValueException " + refused + ") {");
           out.line("        throw Changes.under(" + refused + ", \"" + nested.sent() + "\");");
+          out.line("      } finally {");
+          out.line("        writes.leave(" + value + ");");
           out.line("      }");
-          out.line("      writes.leave(" + value + ");");
           out.line("    }");
         }
         case ApplyRules.Values<TypeMirror> values -> out.line(
@@ -1583,8 +1592,9 @@ final class ApplyEmitter {
         out.line("        made." + setter(property) + "(" + element.simple() + ".forward(" + value + args + "));");
         out.line("      } catch (final RefusedValueException " + refused + ") {");
         out.line("        throw Changes.under(" + refused + ", \"" + under + "\");");
+        out.line("      } finally {");
+        out.line("        writes.leave(" + value + ");");
         out.line("      }");
-        out.line("      writes.leave(" + value + ");");
         out.line("    }");
         return;
       }
@@ -1596,8 +1606,8 @@ final class ApplyEmitter {
         out.line("    else {");
       }
       out.line("      writes.enter(" + value + ", \"" + under + "\");");
-      out.line("      final var " + at + " = held." + getter(held, property) + "();");
       out.line("      try {");
+      out.line("        final var " + at + " = held." + getter(held, property) + "();");
       out.line("        if (" + at + " != null) {");
       out.line(
         "          " +
@@ -1621,8 +1631,9 @@ final class ApplyEmitter {
       out.line("        }");
       out.line("      } catch (final RefusedValueException " + refused + ") {");
       out.line("        throw Changes.under(" + refused + ", \"" + under + "\");");
+      out.line("      } finally {");
+      out.line("        writes.leave(" + value + ");");
       out.line("      }");
-      out.line("      writes.leave(" + value + ");");
       out.line("    }");
     }
 

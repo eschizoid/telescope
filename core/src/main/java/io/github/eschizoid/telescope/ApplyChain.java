@@ -4,10 +4,10 @@ import io.github.eschizoid.telescope.Telescope.Accessor;
 import io.github.eschizoid.telescope.Telescope.MapAccessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
+import io.github.eschizoid.telescope.conversion.Changes;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Updater;
-import io.github.eschizoid.telescope.conversion.Writes;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.GeneratedNames;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -522,14 +522,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     Objects.requireNonNull(held, "held");
     requireBound();
     if (sent == null) return held;
-    final var writes = new Writes();
-    try {
-      code().prepare(held, sent, true, values(), writes);
-    } catch (final RuntimeException refused) {
-      writes.undo();
-      throw refused;
-    }
-    writes.run();
+    Changes.change(writes -> code().prepare(held, sent, true, values(), writes));
     return held;
   }
 
@@ -538,14 +531,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     Objects.requireNonNull(held, "held");
     Objects.requireNonNull(sent, "sent");
     requireBound();
-    final var writes = new Writes();
-    try {
-      code().prepare(held, sent, false, values(), writes);
-    } catch (final RuntimeException refused) {
-      writes.undo();
-      throw refused;
-    }
-    writes.run();
+    Changes.change(writes -> code().prepare(held, sent, false, values(), writes));
     return held;
   }
 

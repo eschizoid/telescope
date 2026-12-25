@@ -565,20 +565,28 @@ final class Applying implements ApplyCode<Object, Object> {
     final Object[] services,
     final Writes writes
   ) {
+    final var refused = Changes.refusals();
     if (heldKey != null) {
       final var key = sentKey.apply(sent);
       final var holds = heldKey.apply(held);
-      if (key != null && !key.equals(holds)) throw new RefusedValueException(
-        plan.rules().keySent(),
-        ApplyWording.keyDiffers(
-          Beans.persistentClassOf(sent).getSimpleName() + "." + plan.rules().keySent(),
-          key,
-          Beans.persistentClassOf(held).getSimpleName(),
-          holds
+      if (key != null && !key.equals(holds)) refused.add(
+        new RefusedValueException(
+          plan.rules().keySent(),
+          ApplyWording.keyDiffers(
+            Beans.persistentClassOf(sent).getSimpleName() + "." + plan.rules().keySent(),
+            key,
+            Beans.persistentClassOf(held).getSimpleName(),
+            holds
+          )
         )
       );
     }
-    root.prepare(held, sent, update, writes);
+    try {
+      root.prepare(held, sent, update, writes);
+    } catch (final RefusedValueException one) {
+      refused.add(one);
+    }
+    Changes.refuse(refused);
   }
 
   @Override
@@ -641,16 +649,37 @@ final class Applying implements ApplyCode<Object, Object> {
       return true;
     }
 
+    /**
+     * Works out every write of this pair, each property after a refused one too, so every bean is
+     * asked; then throws every value refused together, in the order of the properties.
+     */
     void prepare(final Object held, final Object sent, final boolean update, final Writes writes) {
-      for (final var op : ops) op.prepare(held, sent, update, writes);
+      final var refused = Changes.refusals();
+      for (final var op : ops) {
+        try {
+          op.prepare(held, sent, update, writes);
+        } catch (final RefusedValueException one) {
+          refused.add(one);
+        }
+      }
+      Changes.refuse(refused);
     }
 
+    /** A new object of this pair, every property given, or every value refused together. */
     Object build(final Object sent, final Writes writes) {
       if (make == null) throw new IllegalStateException(
         held + " has no constructor taking nothing, so no change builds one"
       );
       final var made = make.get();
-      for (final var op : ops) op.build(made, sent, writes);
+      final var refused = Changes.refusals();
+      for (final var op : ops) {
+        try {
+          op.build(made, sent, writes);
+        } catch (final RefusedValueException one) {
+          refused.add(one);
+        }
+      }
+      Changes.refuse(refused);
       return made;
     }
   }
@@ -904,8 +933,8 @@ final class Applying implements ApplyCode<Object, Object> {
           return;
         }
         writes.enter(value, field);
-        final var at = holds.apply(h);
         try {
+          final var at = holds.apply(h);
           if (at != null) {
             node.prepare(at, value, update, writes);
             // A getter giving a new object each time took the change into a copy: write it back.
@@ -917,8 +946,9 @@ final class Applying implements ApplyCode<Object, Object> {
           }
         } catch (final RefusedValueException refused) {
           throw Changes.under(refused, nested.sent());
+        } finally {
+          writes.leave(value);
         }
-        writes.leave(value);
       }
 
       @Override
@@ -933,8 +963,9 @@ final class Applying implements ApplyCode<Object, Object> {
           write.accept(made, node.build(value, writes));
         } catch (final RefusedValueException refused) {
           throw Changes.under(refused, nested.sent());
+        } finally {
+          writes.leave(value);
         }
-        writes.leave(value);
       }
     };
   }
@@ -1350,8 +1381,8 @@ final class Applying implements ApplyCode<Object, Object> {
           return;
         }
         writes.enter(value, under);
-        final var at = holds.apply(h);
         try {
+          final var at = holds.apply(h);
           if (at != null) {
             chain.code().prepare(at, value, update, chain.values(), writes);
             // A getter giving a new object each time took the change into a copy: write it back.
@@ -1363,8 +1394,9 @@ final class Applying implements ApplyCode<Object, Object> {
           }
         } catch (final RefusedValueException refused) {
           throw Changes.under(refused, under);
+        } finally {
+          writes.leave(value);
         }
-        writes.leave(value);
       }
 
       @Override
@@ -1379,8 +1411,9 @@ final class Applying implements ApplyCode<Object, Object> {
           write.accept(made, chain.make(value));
         } catch (final RefusedValueException refused) {
           throw Changes.under(refused, under);
+        } finally {
+          writes.leave(value);
         }
-        writes.leave(value);
       }
     };
   }

@@ -995,6 +995,15 @@ public final class ContainerCopy {
     if (identifier == null) return;
     Objects.requireNonNull(resolver, "resolver");
     final var reference = POLICY.resolve(resolver, entity, identifier);
+    // Within a change's references, the identifier is looked up with the others once it is worked
+    // out, and refused from where it was sent.
+    final var made = REFERENCES.get();
+    if (made != null) {
+      made.under(field);
+      made.add(resolver, entity, identifier, reference);
+      made.leave();
+      return;
+    }
     if (!POLICY.missing(resolver, entity, Map.of(identifier, reference)).isEmpty()) {
       throw missingReference(entity, identifier).under(field);
     }
@@ -1111,6 +1120,38 @@ public final class ContainerCopy {
     }
 
     /**
+     * A change enters the property {@code property} of what it was sent, a nested object.
+     *
+     * @param property the sent property's name
+     */
+    public void enterProperty(final String property) {
+      under(property);
+    }
+
+    /** A change leaves the property it last entered with {@link #enterProperty}. */
+    public void leaveProperty() {
+      path.removeLast();
+    }
+
+    /**
+     * A change enters the element at {@code position} of the collection sent as {@code property},
+     * or the value at key {@code position} of the map sent as it.
+     *
+     * @param property the sent collection's or map's name
+     * @param position the element's index, or the value's key
+     */
+    public void enterElement(final String property, final Object position) {
+      under(property);
+      path.addLast(position);
+    }
+
+    /** A change leaves the element it last entered with {@link #enterElement}. */
+    public void leaveElement() {
+      path.removeLast();
+      path.removeLast();
+    }
+
+    /**
      * Whether every reference made since this opened names an entity, asking the policy once for
      * each service and class of entity.
      *
@@ -1134,6 +1175,19 @@ public final class ContainerCopy {
      * @return the refusal
      */
     public RefusedValueException refusal() {
+      final var all = refusals();
+      if (all.isEmpty()) throw new IllegalStateException("No reference was found missing");
+      return all.getFirst();
+    }
+
+    /**
+     * The refusal of each reference that names no entity, in the order sent, each named by where it
+     * was sent; an identifier sent in two places is named by the first.
+     *
+     * @return the refusals, none where every reference names an entity
+     */
+    public List<RefusedValueException> refusals() {
+      final var all = new ArrayList<RefusedValueException>();
       for (final var sent : where.entrySet()) {
         if (missing == null || !missing.contains(sent.getKey())) continue;
         var refusal = missingReference(sent.getKey().entity(), sent.getKey().identifier());
@@ -1141,9 +1195,9 @@ public final class ContainerCopy {
         for (var i = segments.length - 1; i >= 0; i--) {
           refusal = segments[i] instanceof Property(final var name) ? refusal.under(name) : refusal.at(segments[i]);
         }
-        return refusal;
+        all.add(refusal);
       }
-      throw new IllegalStateException("No reference was found missing");
+      return all;
     }
 
     /** Ends the edit's references on this thread. */

@@ -22,4 +22,6 @@ public final class AccountMappers {
     .to(Account.class)
     .set(Account::getProfile)
     .from(AccountChanges::profile, PROFILE);
+
+  public static final Updater<TicketChanges, Ticket> TICKET = apply(TicketChanges.class).to(Ticket.class);
 }

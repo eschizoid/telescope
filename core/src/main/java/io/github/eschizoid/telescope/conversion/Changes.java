@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -55,6 +56,55 @@ public final class Changes {
    */
   public static RefusedValueException under(final RefusedValueException refused, final String property) {
     return refused.under(property);
+  }
+
+  /**
+   * A new list of the values one object of a change refuses, which each of its writes adds to as it
+   * is worked out, so every write is worked out and every bean asked whatever was refused before
+   * it; {@link #refuse} throws them together.
+   */
+  public static List<RefusedValueException> refusals() {
+    return new ArrayList<>();
+  }
+
+  /**
+   * Throws the values of {@code refused}, where there are any, as one refusal holding each problem
+   * in the order found; a value refused twice in one place counts once, and a single refusal is
+   * thrown as it was made.
+   *
+   * @throws RefusedValueException where {@code refused} holds any
+   */
+  public static void refuse(final List<RefusedValueException> refused) {
+    if (!refused.isEmpty()) throw RefusedValueException.joined(refused);
+  }
+
+  /**
+   * Works out a change into a held object with {@code prepare}, which adds every write to the
+   * writes it is handed, and makes them only where nothing was refused: a value refused anywhere,
+   * and each reference that names no entity, which are looked up together once the change is worked
+   * out, are thrown together, and nothing is written. A program's error is thrown as it is.
+   *
+   * @throws RefusedValueException holding every value refused
+   */
+  public static void change(final Consumer<Writes> prepare) {
+    final var writes = new Writes();
+    final var made = ContainerCopy.references();
+    try {
+      final var refused = refusals();
+      try {
+        prepare.accept(writes);
+      } catch (final RefusedValueException one) {
+        refused.add(one);
+      }
+      if (made != null && !made.exist()) refused.addAll(made.refusals());
+      refuse(refused);
+    } catch (final RuntimeException failure) {
+      writes.undo();
+      throw failure;
+    } finally {
+      if (made != null) made.close();
+    }
+    writes.run();
   }
 
   /**
@@ -289,6 +339,8 @@ public final class Changes {
     final var held = (Map<Object, Object>) getter.apply(owner);
     final var written = new LinkedHashMap<Object, Object>();
     if (sent != null) {
+      // Every entry is worked out, and the values refused under every key thrown together.
+      final var refused = refusals();
       for (final var entry : sent.entrySet()) {
         final var key = entry.getKey();
         final var value = entry.getValue();
@@ -297,6 +349,8 @@ public final class Changes {
           continue;
         }
         final var at = held == null ? null : (H) held.get(key);
+        final var references = ContainerCopy.referencesOpen();
+        if (references != null) references.enterElement(sentField, key);
         try {
           if (at != null) {
             change.prepare(at, value, writes);
@@ -306,10 +360,13 @@ public final class Changes {
             final var made = build.apply(value);
             if (made != null) written.put(key, made);
           }
-        } catch (final RefusedValueException refused) {
-          throw refused.at(key).under(sentField);
+        } catch (final RefusedValueException one) {
+          refused.add(one.at(key).under(sentField));
+        } finally {
+          if (references != null) references.leaveElement();
         }
       }
+      refuse(refused);
     }
     if (update) {
       merged(owner, getter, setter, held, written, declared, field, path, setterName, sentField, writes);
@@ -365,13 +422,19 @@ public final class Changes {
       return;
     }
     final var built = new LinkedHashMap<Object, Object>();
+    final var refused = refusals();
     for (final var entry : sent.entrySet()) {
+      final var references = ContainerCopy.referencesOpen();
+      if (references != null) references.enterElement(sentField, entry.getKey());
       try {
         built.put(entry.getKey(), entry.getValue() == null ? null : build.apply(entry.getValue()));
-      } catch (final RefusedValueException refused) {
-        throw refused.at(entry.getKey()).under(sentField);
+      } catch (final RefusedValueException one) {
+        refused.add(one.at(entry.getKey()).under(sentField));
+      } finally {
+        if (references != null) references.leaveElement();
       }
     }
+    refuse(refused);
     valuesBuilt(made, getter, setter, null, built, declared, field, path, setterName, sentField);
   }
 

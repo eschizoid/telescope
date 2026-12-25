@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -27,6 +28,8 @@ import io.github.eschizoid.telescope.jpa.fixtures.apply.Profile;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Slot;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.SlotEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Store;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Ticket;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.TicketChanges;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -80,6 +83,8 @@ class ApplyEntitiesTest {
       .to(Account.class)
       .set(Account::getProfile)
       .from(AccountChanges::profile, PROFILE);
+
+    static final Updater<TicketChanges, Ticket> TICKET = apply(TicketChanges.class).to(Ticket.class);
   }
 
   /**
@@ -342,6 +347,36 @@ class ApplyEntitiesTest {
         return profile.getBio() + " " + profile.getSince() + " " + profile.getVersion();
       });
       assertEquals("bye day one 1", changed, path.getKey());
+    }
+  }
+
+  @Test
+  @DisplayName("two ids naming no customer are both refused, found with one query, and nothing is written")
+  void missingReferencesTogether() {
+    for (final var path : Map.of("generated", AccountMappers.TICKET, "runtime", Runtime.TICKET).entrySet()) {
+      final long id = store.inSession(session -> {
+        final var ticket = new Ticket();
+        ticket.setNote("first");
+        session.persist(ticket);
+        session.flush();
+        return ticket.getId();
+      });
+      final var refused = store.inSession(session -> {
+        final var ticket = session.find(Ticket.class, id);
+        store.statistics().clear();
+        final var thrown = assertThrows(RefusedValueException.class, () ->
+          path.getValue().with(session).update(ticket, new TicketChanges(998L, 999L, "second"))
+        );
+        assertEquals(1L, store.statistics().getPrepareStatementCount(), path.getKey() + ": one query for both");
+        return thrown;
+      });
+      assertEquals(
+        List.of(new Problem("buyer", "no Customer with id 998"), new Problem("seller", "no Customer with id 999")),
+        refused.problems(),
+        path.getKey()
+      );
+      assertEquals("2 values were refused", refused.getMessage(), path.getKey());
+      assertEquals("first", store.inSession(session -> session.find(Ticket.class, id).getNote()), path.getKey());
     }
   }
 

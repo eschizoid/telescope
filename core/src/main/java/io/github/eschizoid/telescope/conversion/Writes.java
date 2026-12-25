@@ -100,7 +100,9 @@ public final class Writes {
 
   /**
    * Marks {@code sent}, a nested object, as being worked out, so an object that contains itself is
-   * refused rather than followed without end.
+   * refused rather than followed without end; a reference sent inside it is named under {@code
+   * field}. Each enter is followed by a {@link #leave}, however the nested object's change ends, as
+   * the other properties of the change are worked out after a refusal.
    *
    * @throws RefusedValueException where {@code sent} is already being worked out, naming {@code
    *     field}, where the client sent it
@@ -110,11 +112,15 @@ public final class Writes {
       field,
       ApplyWording.sentContainsItself()
     );
+    final var references = ContainerCopy.referencesOpen();
+    if (references != null) references.enterProperty(field);
   }
 
   /** Marks {@code sent} as worked out. */
   public void leave(final Object sent) {
     entered.remove(sent);
+    final var references = ContainerCopy.referencesOpen();
+    if (references != null) references.leaveProperty();
   }
 
   /** Makes every write, in the order they were added. */
