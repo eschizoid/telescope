@@ -246,6 +246,7 @@ final class LawsInterpreter {
       final var name = hp.name();
       // A held property the sent class does not name is not written, protected or not.
       if (root && !named.contains(m.sentOf(name))) continue;
+      if (!root && !m.cls(sent.cls).has(name)) continue;
       final var sv = sent.get(root ? m.sentOf(name) : name);
       final var cur = held.get(name);
       if (root && name.equals(m.lines())) {
@@ -449,6 +450,13 @@ final class LawsInterpreter {
       out.put(
         hp.name(),
         switch (hp.ty()) {
+          // The words of the updater write its own pair at every depth: the id of an H made
+          // below.
+          case Scalar s when m.self() != null && h.name().equals(m.held()) && hp.name().equals("id") -> m
+            .self()
+            .equals("\"made\"")
+            ? "made"
+            : null;
           case Scalar s -> sv == null
             ? (s == Scalar.INT ? 0 : null)
             : upper(through, hp.name(), scalar(sv, sentScalar(sv), s));

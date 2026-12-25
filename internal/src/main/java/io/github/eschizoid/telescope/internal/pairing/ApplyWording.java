@@ -1,7 +1,5 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
-import java.util.List;
-
 /**
  * The words a refusal of a mapper declared by {@code apply(Sent.class).to(Held.class)} reads in:
  * the first line names the field holding the mapper, as {@code OrderMappers.CHANGES}, and says what
@@ -321,14 +319,18 @@ public final class ApplyWording {
 
   /**
    * A nested object of class {@code held}, made from a {@code sent} where none is held, which gets
-   * none of {@code properties}: nothing sent names them, and no word reaches them below the
-   * mapper's own pair. {@code naming} is the word naming an updater of the pair in its place.
+   * no {@code property}, whose accessor is {@code accessor}: nothing sent names it, and no word
+   * reaches it below the mapper's own pair. {@code naming} is the word naming an updater of the
+   * pair in its place, which says where the property comes from; {@code constructed} where a change
+   * builds a {@code held} by a constructor taking nothing, whose value it can keep.
    */
   public static String nestedGetsNone(
     final String field,
     final String held,
-    final List<String> properties,
+    final String property,
     final String sent,
+    final String accessor,
+    final boolean constructed,
     final String naming
   ) {
     return (
@@ -336,16 +338,54 @@ public final class ApplyWording {
       ": a new " +
       held +
       " gets no " +
-      String.join(" or ", properties) +
+      property +
       "\n  Declare an Updater<" +
       sent +
       ", " +
       held +
-      "> that says where " +
-      String.join(" and ", properties) +
-      (properties.size() == 1 ? " comes" : " come") +
-      " from, with setOnce, and name it: " +
+      "> with " +
+      ways(held, accessor, constructed) +
+      ", and name it: " +
       naming
+    );
+  }
+
+  /**
+   * A property {@code property} of {@code held}, the mapper's own class, that an object of the
+   * mapper's own pair made below it, through {@code below}, gets nowhere: the chain's words, which
+   * write that pair at every depth, give it none.
+   */
+  public static String ownGetsNone(
+    final String field,
+    final String held,
+    final String property,
+    final String below,
+    final String accessor,
+    final boolean constructed
+  ) {
+    return (
+      field +
+      ": a new " +
+      held +
+      " gets no " +
+      property +
+      " where " +
+      below +
+      " is made\n  Write " +
+      ways(held, accessor, constructed).replaceFirst("\\.using\\(\\.\\.\\.\\)", ".using(...) here")
+    );
+  }
+
+  /**
+   * The words giving a new {@code held} the property {@code accessor} reads, as a refusal lists
+   * them.
+   */
+  private static String ways(final String held, final String accessor, final boolean constructed) {
+    return (
+      "setOnce(" +
+      accessor +
+      ").using(...), or .to(null) to leave it empty" +
+      (constructed ? ", or protect(" + accessor + ") to keep what new " + held + "() gives it" : "")
     );
   }
 

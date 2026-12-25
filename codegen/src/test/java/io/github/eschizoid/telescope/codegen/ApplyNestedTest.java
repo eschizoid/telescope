@@ -137,6 +137,28 @@ class ApplyNestedTest {
         """
       ),
       ProcessorHarness.source(
+        "nest.Link",
+        """
+        package nest;
+
+        public class Link {
+          private String name;
+          private String made;
+          private Link next;
+
+          public String getName() { return name; }
+          public void setName(String v) { name = v; }
+          public String getMade() { return made; }
+          public void setMade(String v) { made = v; }
+          public Link getNext() { return next; }
+          public void setNext(Link v) { next = v; }
+
+          @Override
+          public String toString() { return name + "(" + made + ")" + (next == null ? "" : ">" + next); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
         "nest.Owner",
         """
         package nest;
@@ -220,6 +242,7 @@ class ApplyNestedTest {
           public record FontChanges(String family) {}
           public record NodeChanges(String name, NodeChanges child) {}
           public record OwnerChanges(String label, NodeChanges root) {}
+          public record LinkChanges(String name, LinkChanges next) {}
         }
         """
       ),
@@ -286,6 +309,8 @@ class ApplyNestedTest {
           Updater<KeeperChanges, Keeper> KEEPER = apply(KeeperChanges.class).to(Keeper.class).each(Keeper::getPets, PET);
 
           Updater<NodeChanges, Node> TREE = apply(NodeChanges.class).to(Node.class);
+
+          Updater<LinkChanges, Link> LINK = apply(LinkChanges.class).to(Link.class).setOnce(Link::getMade).to("made");
 
           Updater<OwnerChanges, Owner> OWNER = apply(OwnerChanges.class)
             .to(Owner.class)
@@ -480,6 +505,28 @@ class ApplyNestedTest {
             }
           }
 
+          private static Link links() {
+            final var b = new Link();
+            b.setName("b");
+            b.setMade("old");
+            final var a = new Link();
+            a.setName("a");
+            a.setMade("old");
+            a.setNext(b);
+            return a;
+          }
+
+          public static String ownWordsBelow() {
+            final var updated = Mappers.LINK.update(
+              links(),
+              new LinkChanges("A", new LinkChanges(null, new LinkChanges("c", null)))
+            );
+            final var replaced = Mappers.LINK.replace(links(), new LinkChanges("A", new LinkChanges("B", null)));
+            final var made = new Link();
+            Mappers.LINK.replace(made, new LinkChanges("x", new LinkChanges("y", null)));
+            return updated + " | " + replaced + " | " + made;
+          }
+
           public static String selfContaining() {
             final var b = new Node();
             b.setName("b");
@@ -530,6 +577,7 @@ class ApplyNestedTest {
       "DEFAULTED",
       "PET",
       "KEEPER",
+      "LINK",
       "TREE",
       "OWNER"
     )) {
@@ -613,6 +661,14 @@ class ApplyNestedTest {
   }
 
   @Test
+  @DisplayName(
+    "what an updater says of its own pair holds where the pair comes up below it: a setOnce writes each made"
+  )
+  void ownWordsBelow() {
+    assertEquals("A(old)>b(old)>c(made) | A(old)>B(old) | x(null)>y(made)", run("ownWordsBelow"));
+  }
+
+  @Test
   @DisplayName("each over a map of objects changes the object held under a key sent in place, and makes a new key's")
   void mapUpdated() {
     assertEquals(
@@ -675,8 +731,8 @@ class ApplyNestedTest {
     assertEquals(
       """
       Mappers.M: a new Pet gets no since
-        Declare an Updater<PetChanges, Pet> that says where since comes from, with setOnce, and name it: \
-      each(Keeper::getPets, PETS)""",
+        Declare an Updater<PetChanges, Pet> with setOnce(Pet::getSince).using(...), or .to(null) to leave it \
+      empty, or protect(Pet::getSince) to keep what new Pet() gives it, and name it: each(Keeper::getPets, PETS)""",
       refused(
         "Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class);",
         KEEPER,
@@ -919,7 +975,38 @@ class ApplyNestedTest {
       GUIDE_SETTINGS,
       CHANGES
     );
-    for (final var message : List.of(byName, keyed)) {
+    final var step = """
+      import java.time.Instant;
+      public class Step {
+        private String name;
+        private Instant madeAt;
+        private Step next;
+        public String getName() { return name; }
+        public void setName(String v) { name = v; }
+        public Instant getMadeAt() { return madeAt; }
+        public void setMadeAt(Instant v) { madeAt = v; }
+        public Step getNext() { return next; }
+        public void setNext(Step v) { next = v; }
+      }
+      """;
+    final var trail =
+      "public final class Changes {\n  public record StepChanges(String name, StepChanges next) {}\n}\n";
+    final var stepWords = """
+      Updater<StepChanges, Step> STEP = apply(StepChanges.class).to(Step.class)
+          .setOnce(Step::getMadeAt).using(Clock::instant);
+      """;
+    for (final var line : stepWords.lines().toList()) {
+      assertTrue(guide.contains(line.strip()), () -> "the guide no longer shows: " + line.strip());
+    }
+    assertEquals(new Outcome("none", List.of(), List.of()), outcomeOf("TrailMappers", "STEP", stepWords, step, trail));
+    final var own = refusedOf(
+      "TrailMappers",
+      "STEP",
+      "Updater<StepChanges, Step> STEP = apply(StepChanges.class).to(Step.class);",
+      step,
+      trail
+    );
+    for (final var message : List.of(byName, keyed, own)) {
       assertTrue(guide.contains(message.replace("\n  ", "\n    ")), () -> "the guide no longer shows:\n" + message);
     }
   }
@@ -932,7 +1019,8 @@ class ApplyNestedTest {
     assertEquals(
       """
       Mappers.M: a new Settings gets no since
-        Declare an Updater<SettingsChanges, Settings> that says where since comes from, with setOnce, and name it: \
+        Declare an Updater<SettingsChanges, Settings> with setOnce(Settings::getSince).using(...), or .to(null) to \
+      leave it empty, or protect(Settings::getSince) to keep what new Settings() gives it, and name it: \
       set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)""",
       refused(
         "Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class);",
@@ -946,18 +1034,25 @@ class ApplyNestedTest {
   @Test
   @DisplayName("the updater the refusal proposes compiles and runs, with no note")
   void theProposalWorks() {
-    final var outcome = outcome(
-      """
-      Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
-        .setOnce(Settings::getSince).to("today");
-      Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class)
-        .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS);
-      """,
-      PLAYER,
-      SETTINGS,
-      CHANGES
-    );
-    assertEquals(new Outcome("none", List.of(), List.of()), outcome);
+    for (final var word : List.of(
+      ".setOnce(Settings::getSince).to(\"today\")",
+      ".setOnce(Settings::getSince).to(null)",
+      ".protect(Settings::getSince)"
+    )) {
+      final var outcome = outcome(
+        "Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)" +
+          word +
+          ";\n" +
+          """
+          Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class)
+            .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS);
+          """,
+        PLAYER,
+        SETTINGS,
+        CHANGES
+      );
+      assertEquals(new Outcome("none", List.of(), List.of()), outcome, word);
+    }
   }
 
   @Test
@@ -1083,22 +1178,24 @@ class ApplyNestedTest {
 
   @Test
   @DisplayName(
-    "a class that contains itself, made by name below the updater's own pair, is refused where it misses a property"
+    "a class that contains itself takes the updater's own words below it: a property they give nowhere is refused," +
+      " and a setOnce there is no note"
   )
   void selfContainingMissesAProperty() {
+    final var changes =
+      "public final class Changes {\n  public record NodeChanges(String name, NodeChanges child) {}\n}\n";
     assertEquals(
       """
-      Mappers.M: a new Node gets no made
-        Declare an Updater<NodeChanges, Node> that says where made comes from, with setOnce, and name it: \
-      set(Node::getChild).from(NodeChanges::child, CHILD)""",
-      refused(
-        """
-        Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class)
-          .setOnce(Node::getMade).to("today");
-        """,
-        NODE,
-        "public final class Changes {\n  public record NodeChanges(String name, NodeChanges child) {}\n}\n"
-      )
+      Mappers.M: a new Node gets no made where child is made
+        Write setOnce(Node::getMade).using(...) here, or .to(null) to leave it empty, or protect(Node::getMade) to \
+      keep what new Node() gives it""",
+      refused("Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class);", NODE, changes)
     );
+    for (final var word : List.of(".setOnce(Node::getMade).to(\"today\")", ".setOnce(Node::getMade).to(null)")) {
+      assertEquals(
+        new Outcome("none", List.of(), List.of()),
+        outcome("Updater<NodeChanges, Node> M = apply(NodeChanges.class).to(Node.class)" + word + ";", NODE, changes)
+      );
+    }
   }
 }

@@ -302,8 +302,13 @@ takes the updater's `update` or `replace`, and keeps what its `setOnce` wrote.
 assertSame(settings, U.update(h, x).getSettings()); assertNotNull(U.update(new H(), x).getSettings().getSince());
 ```
 
-Not true by design for a class that contains itself, missing a property below the updater's own pair: an updater cannot
-name itself, since its field holds null while it is initialised, so such a change is refused and stays refused.
+**What an updater says of its own pair holds wherever the pair comes up below it.** In a class that contains itself, the
+updater's words write each object of its own pair the change reaches, at every depth: a `setOnce` gives every one it
+makes, and a held one keeps what it holds.
+
+```java
+U.update(h, new X(null, new X("c", null))); assertEquals(given, h.getNext().getT());
+```
 
 ## Running the machine
 

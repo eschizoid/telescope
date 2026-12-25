@@ -317,7 +317,13 @@ final class ApplyEmitter {
       error(field, checked.refusal());
       return;
     }
-    if (read.keyHeld() == null) {
+    // A class that contains itself makes an object of the own pair below it, which a setOnce
+    // writes.
+    final var ownBelow = checked
+      .plan()
+      .pairs()
+      .containsKey(new ApplyRules<>(props, facts).pairKey(read.sent().asType(), read.held().asType()));
+    if (read.keyHeld() == null && !ownBelow) {
       for (final var word : read.words()) {
         if (word.once()) notes
           .computeIfAbsent(keyOf(field), __ -> new ArrayList<>())

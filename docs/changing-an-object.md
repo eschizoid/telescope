@@ -149,7 +149,7 @@ build stops there:
 
 ```text
 PlayerMappers.PLAYER: a new Settings gets no since
-    Declare an Updater<SettingsChanges, Settings> that says where since comes from, with setOnce, and name it: set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
+    Declare an Updater<SettingsChanges, Settings> with setOnce(Settings::getSince).using(...), or .to(null) to leave it empty, or protect(Settings::getSince) to keep what new Settings() gives it, and name it: set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
 ```
 
 Declare the updater, and name it for the settings:
@@ -185,6 +185,22 @@ pet held under a key sent through `PET`, and makes the pet of a new key, complet
 `replace` keeps the keys sent alone. The whole change is worked out before the first write, and a refusal names its
 place, as `settings.sound` or `pets[rex].legs`. The beans the named updater asks for are the owner's: both starters
 inject them, and `PLAYER.with(clock)` binds them elsewhere.
+
+What an updater says of its own pair holds wherever that pair comes up again below it, as in a class that contains
+itself. A trail of steps, each holding the next, gets its `madeAt` from the updater's own word, at every depth:
+
+<!-- prettier-ignore -->
+```java
+Updater<StepChanges, Step> STEP = apply(StepChanges.class).to(Step.class)
+    .setOnce(Step::getMadeAt).using(Clock::instant);
+```
+
+A step held keeps its `madeAt`, and a `next` the change makes gets one. Without the word, the build stops:
+
+```text
+TrailMappers.STEP: a new Step gets no madeAt where next is made
+    Write setOnce(Step::getMadeAt).using(...) here, or .to(null) to leave it empty, or protect(Step::getMadeAt) to keep what new Step() gives it
+```
 
 ## What a change sends
 

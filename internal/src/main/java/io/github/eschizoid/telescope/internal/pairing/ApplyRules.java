@@ -404,6 +404,10 @@ public final class ApplyRules<T> {
     }
     final var steps = new ArrayList<Step<T>>();
     final var pairs = new LinkedHashMap<String, Plan<T>>();
+    // What the chain says of its own pair holds wherever that pair comes up again below it, as in a
+    // class that contains itself: the pair takes the mapper's own plan, held under its key.
+    final var own = pairKey(sent, held);
+    pairs.put(own, null);
     for (final var property : heldProps.values()) {
       final var name = property.name();
       final var accessor = heldName + "::" + facts.accessor(held, name);
@@ -528,6 +532,32 @@ public final class ApplyRules<T> {
       );
     }
     if (declared.keyHeld() != null) refusals.addAll(incomplete);
+    // A change makes an object of the own pair where it comes up below it, which the words of this
+    // chain write: each property they give it nowhere is refused, naming where it is made.
+    final var below = reaching(own, steps, pairs);
+    if (below != null && declared.keyHeld() == null) {
+      for (final var property : heldProps.values()) {
+        final var name = property.name();
+        if (
+          protectedHeld.containsKey(name) ||
+          written.containsKey(name) ||
+          sentProps.containsKey(name) ||
+          facts.generated(held, name) ||
+          !facts.setter(held, name) ||
+          EntityFacts.pointsBack(props, facts, held, name)
+        ) continue;
+        refusals.add(
+          ApplyWording.ownGetsNone(
+            field,
+            heldName,
+            name,
+            below,
+            heldName + "::" + facts.accessor(held, name),
+            facts.buildable(held)
+          )
+        );
+      }
+    }
     for (final var name : written.keySet()) {
       final var word = words.get(written.get(name));
       if (!heldProps.containsKey(name)) refusals.add(
@@ -580,9 +610,29 @@ public final class ApplyRules<T> {
       pairs,
       declared.keyHeld() == null ? List.copyOf(incomplete) : List.of()
     );
+    if (below != null) pairs.put(own, plan);
+    else pairs.remove(own);
     final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), reads(plan, words));
     if (named != null) return new Checked<>(null, named);
     return new Checked<>(plan, null);
+  }
+
+  /**
+   * The held property through which a change reaches the pair {@code own} below it, at the mapper's
+   * pair or a nested one, or null where none does.
+   */
+  private String reaching(final String own, final List<Step<T>> steps, final Map<String, Plan<T>> pairs) {
+    final var all = new ArrayList<List<Step<T>>>();
+    all.add(steps);
+    for (final var plan : pairs.values()) if (plan != null) all.add(plan.steps());
+    for (final var each : all) {
+      for (final var step : each) {
+        final var seen = step instanceof Defaulted<T> defaulted ? defaulted.step() : step;
+        if (seen instanceof Nested<T> nested && nested.pair().equals(own)) return nested.property();
+        if (seen instanceof Entries<T> entries && entries.pair().equals(own)) return entries.property();
+      }
+    }
+    return null;
   }
 
   /** The key {@code except} names a property of a class by, as the checks compare it. */
@@ -1184,7 +1234,6 @@ public final class ApplyRules<T> {
         excepted
       );
     }
-    final var missing = new ArrayList<String>();
     for (final var nested : byName(held).values()) {
       final var name = nested.name();
       if (
@@ -1193,11 +1242,18 @@ public final class ApplyRules<T> {
         !facts.setter(held, name) ||
         EntityFacts.pointsBack(props, facts, held, name)
       ) continue;
-      missing.add(name);
+      refusals.add(
+        ApplyWording.nestedGetsNone(
+          field,
+          props.simpleName(held),
+          name,
+          props.simpleName(sent),
+          props.simpleName(held) + "::" + facts.accessor(held, name),
+          facts.buildable(held),
+          naming
+        )
+      );
     }
-    if (!missing.isEmpty()) refusals.add(
-      ApplyWording.nestedGetsNone(field, props.simpleName(held), missing, props.simpleName(sent), naming)
-    );
     for (final var sentOne : nestedSent.values()) {
       final var except = !nestedRead.contains(sentOne.name()) && excepted.contains(exceptKey(sent, sentOne.name()));
       if (props.isPrimitive(sentOne.member()) && !except) refusals.add(
