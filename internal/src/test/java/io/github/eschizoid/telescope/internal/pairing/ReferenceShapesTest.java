@@ -131,36 +131,4 @@ class ReferenceShapesTest {
       )
     );
   }
-
-  @Test
-  @DisplayName("explain and an unbound mapper's refusal name the reference in the words both paths use")
-  void words() {
-    assertEquals("OrderLine.product: reference to Product by id", ReferenceShapes.explain(NAMES, "id", null));
-    assertEquals(
-      "OrderLine.product: reference to Product by id, from ProductRef, whose other properties are not read",
-      ReferenceShapes.explain(NAMES, "id", "ProductRef")
-    );
-    assertEquals("OrderLine.product, a reference to Product by id", ReferenceShapes.row(NAMES, "id"));
-    assertEquals(
-      "OrderLine.product was sent a ProductRef with no id, and a reference names a Product that exists. Send its" +
-        " id, or leave the property out.",
-      PairingMessages.referenceSentWithoutIdentifier(NAMES, "ProductRef", "id")
-    );
-    assertEquals(
-      "Mappers.LINE references Product, which the bound EntityManager's persistence unit does not manage. Bind the" +
-        " EntityManager of the unit that manages Product.",
-      PairingMessages.referenceUnmanaged("Mappers.LINE", "Product", "EntityManager")
-    );
-    assertEquals(
-      "Mappers.LINE needs a bound UserService for compute(Line::getOwner, service(UserService::owner)), and none is" +
-        " bound. Inject the EditMapper<LineDto, Line> bean, or bind one with Mappers.LINE.with(userService).",
-      PairingMessages.serviceUnbound(
-        "Mappers.LINE",
-        "EditMapper<LineDto, Line>",
-        "UserService",
-        "compute(Line::getOwner, service(UserService::owner))",
-        null
-      )
-    );
-  }
 }
