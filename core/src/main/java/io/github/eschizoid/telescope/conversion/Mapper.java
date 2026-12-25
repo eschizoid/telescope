@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.MapChain;
 import io.github.eschizoid.telescope.internal.optics.Getter;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
-import io.github.eschizoid.telescope.introspection.Trace;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -340,15 +339,30 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
-   * Runs this mapper on {@code input} and shows, property by property, the source value and the
-   * target value it became: {@link #explain()} with the values filled in. Off the hot path.
+   * Runs this mapper on {@code input} as {@link #check} does and shows what each line of {@link
+   * #explain()} gave: the value beside the property it fills, the problem of a value it refused or
+   * of a step that failed, and the step a null came from. It goes on after a line that fails, and
+   * throws for neither; it logs nothing and keeps nothing after the call.
    *
-   * @param input the source value to convert and trace
-   * @return the per-property value trace; never null
+   * <pre>{@code
+   * Mappers.RECEIPT  Order → Receipt
+   * ✓ number        by name                     "SO-1"
+   * ✓ customerName  set(Receipt::customerName)  Order::customer gave null, so orElse: "walk-in"
+   * ✗ day           set(Receipt::day)           "soon": DateTimeParseException: Text 'soon' could not be parsed
+   * }</pre>
+   *
+   * @param input the value to convert
+   * @return what each line gave; {@link Traced#print()} writes it in colour
+   * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
+   *     lists and was handed none, naming the word that calls it
    */
-  public final Trace trace(final A input) {
-    if (chain != null) return chain.get().trace(input);
-    return MappingTraces.of(input, map(input), explainTrail);
+  public final Traced trace(final A input) {
+    final var words = chain != null ? chain.get() : this;
+    final var tracer = explain().tracer();
+    final var pair = sourceClass.getSimpleName() + " → " + targetClass.getSimpleName();
+    if (tracer == null || words.checker == null) return Traced.ofResult(pair, () -> map(input));
+    words.requireBound();
+    return new Traced(tracer.apply(Checks.record(words.checking(), input)));
   }
 
   /**

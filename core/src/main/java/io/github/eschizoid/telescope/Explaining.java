@@ -1,9 +1,11 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
@@ -30,9 +32,11 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -74,11 +78,16 @@ final class Explaining {
    * sealed interface, shows its text alone, and what is below it two columns right. {@code head} is
    * what fills the property, as a trace names it: {@code by name}, or the head of the word, as
    * {@code set(Receipt::day)}; null for a line saying something of the whole mapper, as {@code not
-   * read}, or naming a case.
+   * read}, or naming a case. {@code steps} are the steps of a {@code from} filling it, as written,
+   * so a trace can say which gave null; empty for any other line.
    */
-  record Line(String key, String text, List<Block> below, String head) {
+  record Line(String key, String text, List<Block> below, String head, List<String> steps) {
     Line(final String key, final String text, final List<Block> below) {
-      this(key, text, below, null);
+      this(key, text, below, null, List.of());
+    }
+
+    Line(final String key, final String text, final List<Block> below, final String head) {
+      this(key, text, below, head, List.of());
     }
   }
 
@@ -86,16 +95,22 @@ final class Explaining {
    * What is shown below a line, or a whole mapper: a first line where it names a mapper, a pair or
    * a case, or none where it is an object mapped by name, then its lines two columns right of that
    * first line, or at its own column where it has none. {@code raw} holds the lines of a mapper of
-   * the older factories, as its report says them, in place of both.
+   * the older factories, as its report says them, in place of both. {@code pair} names the pair or
+   * the mapper the block is of, so a block met again below itself, which says so alone, is walked
+   * as the one above it; null where nothing meets it again.
    */
-  record Block(String header, List<Line> lines, List<String> raw) {
+  record Block(String header, List<Line> lines, List<String> raw, String pair) {
     Block(final String header, final List<Line> lines) {
-      this(header, lines, List.of());
+      this(header, lines, List.of(), null);
     }
 
-    /** The block saying {@code text} alone: a pair or a mapper met again below itself. */
-    static Block alone(final String text) {
-      return new Block(text, List.of());
+    Block(final String header, final List<Line> lines, final String pair) {
+      this(header, lines, List.of(), pair);
+    }
+
+    /** The block saying {@code text} alone: {@code pair}, a pair or a mapper met again below itself. */
+    static Block alone(final String text, final String pair) {
+      return new Block(text, List.of(), List.of(), pair);
     }
   }
 
@@ -122,13 +137,25 @@ final class Explaining {
   /** What {@code explain()} gives: an explanation this class alone makes. */
   static final class Explained extends Explanation {
 
-    Explained(final boolean generated, final Supplier<String> text, final Supplier<List<String>> unread) {
-      super(generated, text, unread);
+    Explained(
+      final boolean generated,
+      final Supplier<String> text,
+      final Supplier<List<String>> unread,
+      final Function<Checks.Recording, Checks.Rows> tracer
+    ) {
+      super(generated, text, unread, tracer);
     }
   }
 
-  /** {@code said}, asked once, the first time either part is needed. */
-  private static Explanation explanation(final boolean generated, final Supplier<Said> said) {
+  /**
+   * {@code said}, asked once, the first time either part is needed, and traced by {@code tracer},
+   * or by nothing where it is null.
+   */
+  private static Explanation explanation(
+    final boolean generated,
+    final Supplier<Said> said,
+    final Function<Checks.Recording, Checks.Rows> tracer
+  ) {
     final var once = new Supplier<Said>() {
       private volatile Said known;
 
@@ -142,7 +169,7 @@ final class Explaining {
         return found;
       }
     };
-    return new Explained(generated, () -> once.get().text(), () -> once.get().unread());
+    return new Explained(generated, () -> once.get().text(), () -> once.get().unread(), tracer);
   }
 
   /**
@@ -184,12 +211,17 @@ final class Explaining {
       context.named.add(chain);
       final var unread = new ArrayList<String>();
       final var lines = new ArrayList<String>();
-      lines.addAll(block(new Block(header(chain), mapLines(chain, context, unread, null)), 0));
+      lines.addAll(block(root(chain, context, unread), 0));
       final var source = chain.source().getSimpleName() + ".";
       final var places = new ArrayList<String>(unread.size());
       for (final var place : unread) places.add(place.startsWith(source) ? place.substring(source.length()) : place);
       return new Said(String.join("\n", lines), places);
-    });
+    }, recording -> trace(chain, bound, recording));
+  }
+
+  /** The tree of {@code chain}'s lines, {@code unread} taking the places nothing reads. */
+  private static Block root(final MapChain<?, ?> chain, final Context context, final List<String> unread) {
+    return new Block(header(chain), mapLines(chain, context, unread, null), named(chain));
   }
 
   /** The first line of what {@code chain} says: its name, its pair and how it runs. */
@@ -239,7 +271,8 @@ final class Explaining {
               property.name(),
               mapWord(word, chain, context),
               belowWord(word, target, context),
-              traceHead(word, target, chain.caller())
+              traceHead(word, target, chain.caller()),
+              steps(word, chain)
             )
           );
         } else if (byName.contains(property.name())) {
@@ -359,7 +392,7 @@ final class Explaining {
       final var lines = new ArrayList<String>();
       lines.addAll(block(new Block(header(chain), applyLines(chain, context, unread, null)), 0));
       return new Said(String.join("\n", lines), unread);
-    });
+    }, null);
   }
 
   /** The first line of what {@code chain} says: its name, its pair and how it runs. */
@@ -561,7 +594,7 @@ final class Explaining {
     final var held = (Class<?>) PROPS.erasure(nested.held());
     final var sent = (Class<?>) PROPS.erasure(nested.sent());
     final var key = nested.held() + ">" + nested.sent();
-    if (!pairs.add(key)) return List.of(Block.alone(pair(sent, held) + GAP + "as above"));
+    if (!pairs.add(key)) return List.of(Block.alone(pair(sent, held) + GAP + "as above", null));
     try {
       return List.of(new Block(null, planLines(nested, plan, chain, context, pairs, null)));
     } finally {
@@ -684,7 +717,7 @@ final class Explaining {
   ) {
     final var key = key(source, target);
     if (!pairs.add(key)) {
-      below.add(Block.alone(pair(source, target) + GAP + "as above"));
+      below.add(Block.alone(pair(source, target) + GAP + "as above", key));
       return;
     }
     try {
@@ -697,7 +730,7 @@ final class Explaining {
           byNameLine((Class<?>) source, sourceProperties.get(property.name()), (Class<?>) target, property, pairs)
         );
       }
-      below.add(new Block(null, lines));
+      below.add(new Block(null, lines, key));
     } finally {
       pairs.remove(key);
     }
@@ -952,21 +985,210 @@ final class Explaining {
    */
   private static List<Block> namedLines(final Object named, final Context context, final Back back) {
     if (named == null) return List.of();
-    if (!context.named.add(named)) return List.of(Block.alone(mapperName(named, null) + GAP + "as above"));
+    if (!context.named.add(named)) return List.of(
+      Block.alone(mapperName(named, null) + GAP + "as above", named(named))
+    );
     try {
       return switch (named) {
         case MapChain<?, ?> chain -> List.of(
-          new Block(header(chain), mapLines(chain, context, new ArrayList<>(), back))
+          new Block(header(chain), mapLines(chain, context, new ArrayList<>(), back), named(chain))
         );
         case ApplyChain<?, ?> chain -> List.of(
           new Block(header(chain), applyLines(chain, context, new ArrayList<>(), back))
         );
-        case Mapper<?, ?> mapper -> List.of(new Block(null, List.of(), mapper.explain().toString().lines().toList()));
+        case Mapper<?, ?> mapper -> List.of(
+          new Block(null, List.of(), mapper.explain().toString().lines().toList(), null)
+        );
         default -> List.of();
       };
     } finally {
       context.named.remove(named);
     }
+  }
+
+  /** The name a block of {@code named}, a mapper or an updater, goes by when met again. */
+  private static String named(final Object named) {
+    return "named:" + mapperName(named, null);
+  }
+
+  /** The steps of {@code word}, where it is a {@code from}, as written; empty for any other. */
+  private static List<String> steps(final ChainWord word, final MapChain<?, ?> chain) {
+    if (!(word instanceof ChainWord.FromSource from)) return List.of();
+    final var steps = new ArrayList<String>(from.steps().size());
+    for (var i = 0; i < from.steps().size(); i++) {
+      final var step = from.steps().get(i);
+      final var text = LambdaIntrospection.isLambda(step) ? chain.lambdaText(from, i) : null;
+      steps.add(text != null ? text : reference(step, chain.caller()));
+    }
+    return steps;
+  }
+
+  // ---------------------------------------------------------------- trace
+
+  /** The most levels of objects within objects a trace walks into. */
+  private static final int DEPTH = 5;
+
+  /** The most elements of one container a trace walks into. */
+  private static final int POSITIONS = 10;
+
+  /**
+   * What a trace of {@code chain} shows of {@code recording}: the lines {@code explain()} gives, in
+   * its order and with its names, each place of what was made beside what it gave, its problem, or
+   * where its null came from; an object mapped by name property by property, and a container
+   * element by element.
+   */
+  static Checks.Rows trace(final MapChain<?, ?> chain, final boolean bound, final Checks.Recording recording) {
+    final var header = chain.label() + GAP + pair(chain.source(), chain.target());
+    final var rows = new ArrayList<Checks.Row>();
+    if (recording.paths().isEmpty() && recording.result() == null && recording.escaped() == null) {
+      rows.add(new Checks.Row(Checks.Mark.EMPTY, "", "", "null"));
+      return new Checks.Rows(header, rows);
+    }
+    final var context = new Context(bound);
+    context.named.add(chain);
+    new Walk(recording, rows).block(root(chain, context, new ArrayList<>()), "", 0);
+    if (chain.target().isEnum() && recording.result() != CheckPlaces.REFUSED && recording.escaped() == null) {
+      rows.add(new Checks.Row(Checks.Mark.FILLED, "", "", Checks.shown(recording.result())));
+    }
+    if (recording.escaped() != null) rows.add(
+      new Checks.Row(Checks.Mark.FAILED, "", "", thrown(recording.escaped()))
+    );
+    return new Checks.Rows(header, rows);
+  }
+
+  /** The walk of a trace through the tree of a chain's lines, beside what was recorded. */
+  private static final class Walk {
+
+    private final Checks.Recording recording;
+    private final List<Checks.Row> rows;
+    // The blocks walked into, by the pair or mapper each is of, for a block met again below itself.
+    private final Map<String, List<Line>> above = new HashMap<>();
+    private final Set<String> done = new HashSet<>();
+
+    Walk(final Checks.Recording recording, final List<Checks.Row> rows) {
+      this.recording = recording;
+      this.rows = rows;
+    }
+
+    /** The lines of {@code block}, each place below {@code prefix}, {@code depth} levels down. */
+    void block(final Block block, final String prefix, final int depth) {
+      final var again = block.lines().isEmpty() && block.pair() != null ? above.get(block.pair()) : null;
+      final var lines = again != null ? again : block.lines();
+      final var entered = block.pair() != null && !above.containsKey(block.pair());
+      if (entered) above.put(block.pair(), lines);
+      try {
+        for (final var line : lines) {
+          if (line.key() == null) {
+            for (final var below : line.below()) block(below, prefix, depth);
+          } else if (line.head() == null) {
+            // What the whole mapper leaves unread is said once, of the mapper traced.
+            if (depth == 0) rows.add(new Checks.Row(Checks.Mark.EMPTY, line.key(), "", line.text()));
+          } else place(line, prefix + line.key(), depth);
+        }
+      } finally {
+        if (entered) above.remove(block.pair());
+      }
+    }
+
+    /**
+     * The place {@code path} {@code line} fills: what it gave, or, for an object the tree shows
+     * below the line, each of its places, element by element of a container.
+     */
+    private void place(final Line line, final String path, final int depth) {
+      final var nested = new ArrayList<Block>();
+      for (final var below : line.below()) {
+        if (!below.lines().isEmpty() || below.pair() != null && above.containsKey(below.pair())) nested.add(below);
+      }
+      final var elements = elements(path);
+      var left = elements.size() - POSITIONS;
+      for (var i = 0; i < Math.min(elements.size(), POSITIONS); i++) {
+        final var element = elements.get(i);
+        final var seen = recording.at(element);
+        final var deeper = deeper(element);
+        if (nested.isEmpty() || deeper == 0 || seen != null && seen.failed()) {
+          if (seen != null && done.add(element)) rows.add(row(element, line, seen));
+          if (nested.isEmpty() || deeper == 0) continue;
+        }
+        if (depth + 1 >= DEPTH) {
+          rows.add(new Checks.Row(Checks.Mark.EMPTY, element, line.head(), "… " + deeper + " more"));
+          continue;
+        }
+        for (final var block : nested) block(block, element + ".", depth + 1);
+      }
+      if (left > 0) rows.add(new Checks.Row(Checks.Mark.EMPTY, path + "[…]", line.head(), "… " + left + " more"));
+    }
+
+    /**
+     * The places {@code path} stands for: itself, or each element of the container it is, as {@code
+     * lines[0]} or {@code grid[0][1]}, in the order they were seen.
+     */
+    private List<String> elements(final String path) {
+      final var found = new LinkedHashSet<String>();
+      for (final var each : recording.paths()) {
+        if (each.equals(path)) found.add(path);
+        else if (each.startsWith(path + "[")) {
+          var end = path.length();
+          while (end < each.length() && each.charAt(end) == '[') {
+            final var close = each.indexOf(']', end);
+            if (close < 0) break;
+            end = close + 1;
+          }
+          found.add(each.substring(0, end));
+        }
+      }
+      final var elements = new ArrayList<String>();
+      for (final var each : found) {
+        var outer = false;
+        for (final var other : found) outer |= other.length() > each.length() && other.startsWith(each + "[");
+        // A container holding elements is shown by them, unless it failed itself.
+        final var seen = recording.at(each);
+        if (!outer || seen != null && seen.failed()) elements.add(each);
+      }
+      return elements;
+    }
+
+    /** How many places were recorded below {@code path}. */
+    private int deeper(final String path) {
+      var count = 0;
+      for (final var each : recording.paths()) if (each.startsWith(path + ".")) count++;
+      return count;
+    }
+  }
+
+  /** The row of {@code path}, which {@code line} fills, beside what {@code seen} holds. */
+  private static Checks.Row row(final String path, final Line line, final Checks.Seen seen) {
+    final var head = line.head();
+    if (seen.failed()) return new Checks.Row(Checks.Mark.FAILED, path, head, problem(seen));
+    final var steps = line.steps();
+    if (seen.nullStep() >= 0 && seen.nullStep() < steps.size()) {
+      final var from = steps.get(seen.nullStep()) + " gave null";
+      return seen.value() == null
+        ? new Checks.Row(Checks.Mark.EMPTY, path, head, from)
+        : new Checks.Row(Checks.Mark.FILLED, path, head, from + ", so orElse: " + Checks.shown(seen.value()));
+    }
+    if (!seen.given()) return new Checks.Row(Checks.Mark.FAILED, path, head, "not made");
+    return seen.value() == null
+      ? new Checks.Row(Checks.Mark.EMPTY, path, head, "null")
+      : new Checks.Row(Checks.Mark.FILLED, path, head, Checks.shown(seen.value()));
+  }
+
+  /**
+   * What {@code seen} refused, or what failed there: the value handed, then the failure, or the
+   * reasons a value was refused.
+   */
+  private static String problem(final Checks.Seen seen) {
+    final var handed = seen.handed() ? Checks.shown(seen.input()) + ": " : "";
+    final var failure = seen.failure();
+    if (failure != null && (seen.bug() || seen.reasons().isEmpty() || !(failure instanceof RefusedValueException))) {
+      return handed + thrown(failure);
+    }
+    return handed + String.join("; ", seen.reasons());
+  }
+
+  /** {@code failure} as a trace shows it: its class, and its message cut as a value's text is. */
+  private static String thrown(final RuntimeException failure) {
+    final var message = failure.getMessage();
+    return failure.getClass().getSimpleName() + (message == null ? "" : ": " + Checks.cut(message));
   }
 
   // ---------------------------------------------------------------- layout

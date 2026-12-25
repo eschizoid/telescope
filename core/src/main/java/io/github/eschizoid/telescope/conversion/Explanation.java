@@ -4,6 +4,7 @@ import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -37,16 +38,26 @@ public class Explanation {
   private final boolean generated;
   private final Supplier<Said> said;
   private final OpticReport report;
+  // What a trace of the mapper shows of what its conversion recorded, or null for an updater and
+  // a mapper of the older factories.
+  private final Function<Checks.Recording, Checks.Rows> tracer;
   private volatile Said known;
 
   /**
    * <b>Module-internal seam — NOT public API.</b> The explanation a chain's words make, of a mapper
    * that runs generated code where {@code generated} holds, whose lines {@code text} works out and
-   * whose source places no line reads {@code unread} gives: each asked once, when first needed.
+   * whose source places no line reads {@code unread} gives: each asked once, when first needed; a
+   * trace of the mapper shows what {@code tracer} makes of what its conversion recorded, and none
+   * is made where it is null.
    *
    * @throws IllegalArgumentException for any class but the one telescope makes them with
    */
-  protected Explanation(final boolean generated, final Supplier<String> text, final Supplier<List<String>> unread) {
+  protected Explanation(
+    final boolean generated,
+    final Supplier<String> text,
+    final Supplier<List<String>> unread,
+    final Function<Checks.Recording, Checks.Rows> tracer
+  ) {
     if (!getClass().getName().equals(CHAINS)) throw new IllegalArgumentException(
       "Only telescope makes an Explanation, of what a mapper's words say"
     );
@@ -55,6 +66,7 @@ public class Explanation {
     this.generated = generated;
     this.said = () -> new Said(text.get(), List.copyOf(unread.get()));
     this.report = null;
+    this.tracer = tracer;
   }
 
   /** The explanation of an older mapper, telling what {@code report} tells. */
@@ -66,6 +78,7 @@ public class Explanation {
     this.said = () ->
       new Said(report.toString(), report.unusedSources().stream().map(OpticNode.UnusedSource::field).toList());
     this.report = report;
+    this.tracer = null;
   }
 
   /**
@@ -82,6 +95,11 @@ public class Explanation {
    */
   final OpticReport report() {
     return report != null ? report : new OpticReport(List.of());
+  }
+
+  /** What a trace of the mapper shows of what its conversion recorded, or null. */
+  final Function<Checks.Recording, Checks.Rows> tracer() {
+    return tracer;
   }
 
   /** Whether the mapper runs the code telescope-codegen generated for it. */
