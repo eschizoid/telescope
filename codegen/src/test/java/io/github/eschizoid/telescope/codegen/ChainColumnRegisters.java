@@ -424,6 +424,22 @@ final class ChainColumnRegisters {
   /** Cells a chain answers otherwise than the older form owes. */
   static final Map<String, Difference> DIFFERENCES = Map.ofEntries(
     Map.entry(
+      "AUTO_DROPS: an unhinted target of a nested pair with no setter for a property paired by name",
+      new Difference(
+        "refused: Deep map $In → $Out: the mapper writes 'value' into $Out, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Out a member that writes 'value', or make it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: Deep map $In → $Out: the mapper writes 'value' into $Out, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Out a member that writes 'value', or make it in a step, set(...).from(..., step).",
+        "FIND: the processor refuses the nested pair in the engine's words, Deep map A → B, led by no chain, where the runtime path leads the same refusal with the chain's field"
+      )
+    ),
+    Map.entry(
+      "GENERIC_SEALED_REFUSALS: paired cases giving the interfaces their type arguments in another order",
+      new Difference(
+        "refused: Deep map io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.",
+        "refused: IllegalStateException: $SrcChain.CHAIN: Deep map io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.",
+        "FIND: the processor refuses the nested pair in the engine's words, Deep map A → B, led by no chain, where the runtime path leads the same refusal with the chain's field"
+      )
+    ),
+    Map.entry(
       "FORMAT_CELLS: a date pattern the JDK does not compile is refused by name",
       new Difference(
         "refused: IllegalArgumentException: Pattern includes reserved character: '{'",
