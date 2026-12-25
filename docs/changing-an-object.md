@@ -258,6 +258,12 @@ One property read alone is a rename and merges, refused where the same property 
 or a method that is no property, gives a value and replaces whole. A getter that makes a new object counts as a property
 and merges.
 
+A sent property of another type converts as `map` converts it, by name, in nested objects, elements and map values: text
+into a number, an enum or a boolean, an enum into another by its constants' names, a number into a wider one, a value
+into an `Optional` and out of one, and containers of such values, a list against a set. A key `matching` names converts
+too, so a text id finds a held `Long`. A value that does not convert is refused at its place, as
+`quantity: not a number`, never repeating what was sent; what `map` refuses, the build refuses, with the line to write.
+
 The class a change sends holds no primitive, as an `int` would send 0 when left out; a `matching` key may be one, but 0
 then reads as no key, so an element of nulls only with a key of 0 is new: give the key an `Integer` or `Long`.
 

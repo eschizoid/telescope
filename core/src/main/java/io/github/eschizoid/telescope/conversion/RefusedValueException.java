@@ -89,7 +89,7 @@ public class RefusedValueException extends RuntimeException {
     final var moved = new ArrayList<Problem>(problems.length);
     for (final var problem : problems)
       moved.add(new Problem(problem.field() == null ? property : joined(property, problem.field()), problem.reason()));
-    return new RefusedValueException(moved, this);
+    return carried(new RefusedValueException(moved, this));
   }
 
   /**
@@ -100,7 +100,13 @@ public class RefusedValueException extends RuntimeException {
     final var moved = new ArrayList<Problem>(problems.length);
     for (final var problem : problems)
       moved.add(new Problem(problem.field() == null ? segment : segment + dotted(problem.field()), problem.reason()));
-    return new RefusedValueException(moved, this);
+    return carried(new RefusedValueException(moved, this));
+  }
+
+  /** {@code moved}, made of this refusal, keeping the failures this one keeps. */
+  private RefusedValueException carried(final RefusedValueException moved) {
+    for (final var failure : getSuppressed()) moved.addSuppressed(failure);
+    return moved;
   }
 
   /** {@code inner}, a path, inside the property {@code outer}. */

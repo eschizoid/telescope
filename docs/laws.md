@@ -247,6 +247,18 @@ assertEquals(U.update(copy(h), x).getName(), U.replace(copy(h), x).getName());
 Not true by design for a map (merged, or made the map sent), matched elements (kept, or removed when not sent) and a
 nested object (its properties not sent kept, or cleared).
 
+**A property converts as `map` converts one of its name.** Every pair `map` converts by name, `apply` converts into the
+held property, by name, in nested objects, elements and map values, and for the key `matching` names; every pair `map`
+refuses, `apply` refuses. `ApplyAgainstMapTest` holds every pair `FromAgainstByNameTest` holds for `map`. A value that
+does not convert is a refused value at its place, collected with the others.
+
+```java
+assertEquals(MAP.map(new T(v)).x(), U.replace(new H(), new S(v)).getX());
+```
+
+Not true by design for a null into a primitive, which `replace` refuses. A container made where none is held is of the
+kind sent, as `map` copies it, so a sorted set sent keeps its order; where one is held, the held kind decides.
+
 **A renamed property changes as one of the same name.** `set(H::x).from(S::y)` alone changes `x` as a sent property `x`
 would: a nested object in the one held, a list or set of values by the rules of values, a map by key.
 

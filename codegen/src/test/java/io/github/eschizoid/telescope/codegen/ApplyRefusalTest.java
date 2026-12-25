@@ -170,13 +170,13 @@ class ApplyRefusalTest {
   void keysNeverEqualRefused() {
     assertEquals(
       """
-      Mappers.M: matching(Order::getId) compares a Long with OrderChanges.id, a String, and the two are never equal
+      Mappers.M: matching(Order::getId) compares a Long with OrderChanges.id, a Boolean, and the two are never equal
         Name keys of one type, as matching(Order::getId).from(...)""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
           ".protect(Order::getNote, Order::getGiftNote);",
         ORDER,
-        "public record OrderChanges(String id) {}"
+        "public record OrderChanges(Boolean id) {}"
       )
     );
   }

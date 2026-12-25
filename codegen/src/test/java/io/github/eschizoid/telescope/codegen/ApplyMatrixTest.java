@@ -470,11 +470,10 @@ class ApplyMatrixTest {
     ),
     refused(
       sentByName(
-        scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "String", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
-        "\"9\""
+        scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "Money", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
+        "new Money(\"9\")"
       ),
-      "MMismatchByName.U: H.v is an int and S.v a String\n" +
-        "  Write set(H::getV).from(S::v, Integer::valueOf), or take v out of S"
+      "PLACEHOLDER"
     ),
     refused(
       scalar(

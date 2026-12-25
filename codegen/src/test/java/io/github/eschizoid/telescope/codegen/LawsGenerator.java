@@ -513,11 +513,13 @@ final class LawsGenerator {
   private Prop[] heldProp(final String name) {
     return switch (name) {
       case "name" -> props(name, Scalar.STRING, Scalar.STRING);
-      case "count" -> props(name, Scalar.INTEGER, Scalar.INTEGER);
-      case "level" -> props(name, Scalar.INT, Scalar.INTEGER);
+      // Now and then sent as text, or as an enum of other constants, which a change converts as map
+      // converts it.
+      case "count" -> props(name, Scalar.INTEGER, chance(30) ? Scalar.STRING : Scalar.INTEGER);
+      case "level" -> props(name, Scalar.INT, chance(30) ? Scalar.STRING : Scalar.INTEGER);
       case "big" -> props(name, Scalar.LONG, chance(50) ? Scalar.INTEGER : Scalar.LONG);
       case "flag" -> props(name, Scalar.BOOLEAN, Scalar.BOOLEAN);
-      case "color" -> props(name, Scalar.COLOR, Scalar.COLOR);
+      case "color" -> props(name, Scalar.COLOR, chance(30) ? Scalar.HUE : Scalar.COLOR);
       case "inner" -> {
         innerClasses();
         yield props(name, new Obj("N"), new Obj("NX"));
@@ -691,6 +693,10 @@ final class LawsGenerator {
 
   private Object sent(final Ty ty, final String heldName, final ObjV held) {
     return switch (ty) {
+      // Text sent for a number is a number as text, now and then one that is none.
+      case Scalar s when s == Scalar.STRING && (heldName.equals("count") || heldName.equals("level")) -> pick(
+        List.of("12", "-3", "0", chance(30) ? "x1" : "7")
+      );
       case Scalar s -> scalar(s, "");
       case Obj o -> nx(o.cls());
       case ListOf l when l.element() instanceof Obj -> lineChanges(held == null ? null : (List<?>) held.get(heldName));
