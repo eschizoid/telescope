@@ -12,15 +12,23 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Chains on the runtime path inside a named application module, beside telescope's own modules as a
- * module path loads them. A chain reads the application's records and beans through accessors it
+ * Chains inside a named application module, beside telescope's own modules as a module path loads
+ * them. On the runtime path a chain reads the application's records and beans through accessors it
  * builds, and reads each word's method reference back through the class that wrote it, so the
  * application's package must be open to the module building them; opened, every chain converts, and
  * closed, the first conversion says which {@code opens} to add, and to which module.
+ *
+ * <p>A named module finds a service only through its {@code provides} directives, not {@code
+ * META-INF/services}: a module compiled with the processor that provides the generated provider, in
+ * the same compilation that generates it, runs the chain's generated mapper, and one that does not
+ * converts the same on the runtime path and says which {@code provides} to add.
  */
 class ChainModulePathTest {
 
@@ -208,6 +216,107 @@ class ChainModulePathTest {
   void aModuleOpenedToTelescopeConverts() throws Exception {
     final var results = runApp("  opens demo to io.github.eschizoid.telescope.internal;\n");
     assertTrue(results.stream().noneMatch(r -> r.contains("FAILED")), () -> String.join("\n", results));
+  }
+
+  /** The service a generated mapper's provider is registered under. */
+  private static final String SERVICE = "io.github.eschizoid.telescope.conversion.BridgeProvider";
+
+  /**
+   * An application module compiled with the processor: a chain declared as a field, and a probe
+   * saying where the chain runs and what it gives, with {@code directives} in its {@code
+   * module-info}.
+   */
+  private static ProcessorHarness.Compilation compileGenerated(final String directives) {
+    return ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of("--module-path", ModuleLayers.modulePath()),
+      ProcessorHarness.source(
+        "module-info",
+        "module app {\n  requires io.github.eschizoid.telescope;\n  exports demo;\n  opens demo;\n" + directives + "}\n"
+      ),
+      ProcessorHarness.source("demo.Inner", "package demo;\npublic record Inner(String city) {}\n"),
+      ProcessorHarness.source("demo.Outer", "package demo;\npublic record Outer(Inner inner, String name) {}\n"),
+      ProcessorHarness.source(
+        "demo.OuterView",
+        "package demo;\npublic record OuterView(Inner inner, String name) {}\n"
+      ),
+      ProcessorHarness.source(
+        "demo.Mappers",
+        "package demo;\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
+          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
+          "public interface Mappers {\n  Mapper<Outer, OuterView> RECORDS = map(Outer.class).to(OuterView.class);\n}\n"
+      ),
+      ProcessorHarness.source(
+        "demo.Probe",
+        "package demo;\npublic final class Probe {\n  private Probe() {}\n  public static String run() {\n" +
+          "    final var out = Mappers.RECORDS.map(new Outer(new Inner(\"Austin\"), \"ada\"));\n" +
+          "    return Mappers.RECORDS.explain().declared().map(d -> String.valueOf(d.runs())).orElse(\"undeclared\")" +
+          " + \" \" + out;\n  }\n}\n"
+      )
+    );
+  }
+
+  /**
+   * What the probe of {@code compilation}'s module says, and what telescope logged while it ran.
+   */
+  private static List<String> probe(final ProcessorHarness.Compilation compilation) throws Exception {
+    assertTrue(compilation.success(), compilation::errorMessages);
+    final var logged = new ArrayList<String>();
+    final var handler = new Handler() {
+      @Override
+      public void publish(final LogRecord record) {
+        logged.add(record.getMessage());
+      }
+
+      @Override
+      public void flush() {}
+
+      @Override
+      public void close() {}
+    };
+    final var root = Logger.getLogger("");
+    root.addHandler(handler);
+    try {
+      final var said = layer(compilation).findLoader("app").loadClass("demo.Probe").getMethod("run").invoke(null);
+      return List.of(String.valueOf(said), String.join("\n", logged));
+    } catch (final InvocationTargetException e) {
+      throw new AssertionError("the probe threw", e.getCause());
+    } finally {
+      root.removeHandler(handler);
+    }
+  }
+
+  /** The providers the processor registered for {@code compilation}'s generated mappers. */
+  private static List<String> providers(final ProcessorHarness.Compilation compilation) {
+    final var listed = compilation.resources().get("META-INF/services/" + SERVICE);
+    assertTrue(listed != null, () -> "no provider was registered: " + compilation.resources().keySet());
+    return listed
+      .lines()
+      .map(String::strip)
+      .filter(line -> !line.isEmpty())
+      .toList();
+  }
+
+  @Test
+  @DisplayName("a module providing the generated provider runs a chain's generated mapper")
+  void aModuleProvidingTheGeneratedProviderRunsIt() throws Exception {
+    final var providers = providers(compileGenerated(""));
+    final var provides = "  provides " + SERVICE + " with " + String.join(", ", providers) + ";\n";
+    final var said = probe(compileGenerated(provides));
+    assertEquals("GENERATED OuterView[inner=Inner[city=Austin], name=ada]", said.getFirst(), said::toString);
+  }
+
+  @Test
+  @DisplayName("a module not providing it converts the same on the runtime path, and says which provides to add")
+  void aModuleNotProvidingItSaysSo() throws Exception {
+    final var compilation = compileGenerated("");
+    final var providers = providers(compilation);
+    final var said = probe(compilation);
+    assertEquals("RUNTIME OuterView[inner=Inner[city=Austin], name=ada]", said.getFirst(), said::toString);
+    assertTrue(
+      said.getLast().contains("provides directive") && providers.stream().allMatch(said.getLast()::contains),
+      said::toString
+    );
   }
 
   @Test
