@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.tests;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
+import static io.github.eschizoid.telescope.Telescope.map;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
@@ -10,6 +11,7 @@ import static org.hamcrest.Matchers.not;
 import io.github.eschizoid.telescope.consumer.Catalog;
 import io.github.eschizoid.telescope.consumer.Order;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -33,12 +35,35 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * A refusal is answered wherever it is raised: several values refused together, and a number
- * already taken that the database refuses at the commit of a transaction; a refusal of a class the
- * application maps itself, thrown inside an element, is answered by the application's mapper; and
- * an exception holding no refusal is answered as before, 500.
+ * A refusal is answered wherever it is raised: a value a step of a mapper refuses, several values
+ * refused together, and a number already taken that the database refuses at the commit of a
+ * transaction; a refusal of a class the application maps itself, thrown inside an element, is
+ * answered by the application's mapper; and an exception holding no refusal is answered as before,
+ * 500.
  */
 class RefusalCauseChainTest {
+
+  /** A line as a request sends it. */
+  public record Sent(String sku) {}
+
+  /** A line, priced. */
+  public record Priced(String sku, int price) {}
+
+  /** The catalog's rules: a SKU it does not hold is refused, in the step pricing the line. */
+  public static final class Checks {
+
+    private Checks() {}
+
+    public static int price(final String sku) {
+      if (!sku.startsWith("BAG")) throw new RefusedValueException("sku", "no product with SKU " + sku);
+      return 10;
+    }
+  }
+
+  static final Mapper<Sent, Priced> LINE = map(Sent.class)
+    .to(Priced.class)
+    .set(Priced::price)
+    .from(Sent::sku, Checks::price);
 
   /** A refusal of the application's own, which it maps itself. */
   public static class OutOfStock extends RefusedValueException {
@@ -138,6 +163,12 @@ class RefusalCauseChainTest {
     EntityManager entityManager;
 
     @POST
+    @Path("/step")
+    public String step() {
+      return LINE.map(new Sent("MUG-9")).sku();
+    }
+
+    @POST
     @Path("/applied")
     public String applied() {
       final var holding = HOLDING.with(new Stock()).replace(
@@ -177,7 +208,7 @@ class RefusalCauseChainTest {
     .withApplicationRoot(jar ->
       jar
         .addPackage(Order.class.getPackage())
-        .addClasses(Chain.class, Catalogs.class, OutOfStock.class)
+        .addClasses(Sent.class, Priced.class, Checks.class, Chain.class, Catalogs.class, OutOfStock.class)
         .addClasses(OutOfStockMapper.class, Want.class, Basket.class)
         .addClasses(Held.class, Holding.class, Stock.class)
         .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
@@ -199,6 +230,20 @@ class RefusalCauseChainTest {
       order.setNumber("SO-1001");
       entityManager.persist(order);
     });
+  }
+
+  @Test
+  @DisplayName("a value a step of a mapper refuses answers 422 naming the field")
+  void aStepsRefusalIsUnprocessable() {
+    given()
+      .post("/chain/step")
+      .then()
+      .statusCode(422)
+      .contentType("application/problem+json")
+      .body("detail", equalTo("sku: no product with SKU MUG-9"))
+      .body("field", equalTo("sku"))
+      .body("errors.field", contains("sku"))
+      .body("errors.reason", contains("no product with SKU MUG-9"));
   }
 
   @Test

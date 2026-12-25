@@ -34,10 +34,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * The extension registers a bean of each {@code @Bridge} field, of the field's own type and named
- * after it. A field whose rows call a service is bound to the application's bean of each service; a
- * resource injects it by its type or by the field's name and converts through it. Any other field's
- * bean is the field's own value, built only when something uses it, a {@code Mapper} field's too.
+ * The extension registers a bean of each mapper field, of the field's own type and named after it.
+ * A mapper asking beans is bound to the application's bean of each; a resource injects it by its
+ * type or by the field's name and converts through it. Any other field's bean is the field's own
+ * value, built only when something uses it.
  */
 class FieldBeansTest {
 
@@ -107,7 +107,7 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("a field calling no service is injected by its type or its name as the field's own value")
+  @DisplayName("a mapper asking no bean is injected by its type or its name as the field's own value")
   void fieldCallingNoServiceIsItsOwnValue() {
     assertThat(tags).isSameAs(TagMappers.TAG);
     assertThat(namedTags).isSameAs(TagMappers.TAG);
@@ -115,7 +115,7 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("a Mapper field calling no service is injected by its type as the field's own value")
+  @DisplayName("a second mapper asking no bean is injected by its type as the field's own value")
   void mapperFieldIsInjectedByItsType() {
     assertThat(codes).isSameAs(TagMappers.CODE);
   }
@@ -140,7 +140,7 @@ class FieldBeansTest {
   }
 
   @Test
-  @DisplayName("a field calling no service that nothing uses has a bean, which the container never builds")
+  @DisplayName("a mapper asking no bean that nothing uses has a bean, which the container never builds")
   void unusedFieldBeanIsNeverBuilt() {
     assertThat(beans.getBeans("TagMappers.IDLE")).hasSize(1);
     final var built = Arc.container().getActiveContext(Singleton.class).getState().getContextualInstances();

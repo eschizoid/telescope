@@ -1,11 +1,7 @@
 # telescope-quarkus
 
-> Most examples on this page show the older form of a mapper, `mapperForward(...)` and `@Bridge` fields. New mappers are
-> written as `map(...).to(...)`, which [mappers](../docs/mapping.md) explains, and are beans with no annotation, as
-> [every mapper field is a bean](#every-mapper-field-is-a-bean) shows.
-
 `telescope-quarkus` is a Quarkus 4 extension for the [telescope](../README.md) mappers an application defines. Every
-`@Bridge` mapper field of the application is a CDI bean of the field's own type; see
+mapper and updater field of the application is a CDI bean of the field's own type; see
 [Every mapper field is a bean](#every-mapper-field-is-a-bean). It answers telescope's refusals on Quarkus REST; see
 [Mapping in a resource](#mapping-in-a-resource). Both are the Quarkus counterparts of the
 [Spring Boot starter](../spring-boot-starter/README.md)'s.
@@ -62,16 +58,15 @@ a lazy property is mapped inside `@Transactional`, after a flush when it shows t
 [mapping an entity to a response](../jpa/README.md#mapping-an-entity-to-a-response) says where, and why.
 
 In any application the build registers telescope's service providers, which a Quarkus native image finds only when
-registered, and the method references a `@Bridge` field's rows decode, so every `@Bridge` field runs its generated
-bridge there, and it registers the generated bridge holders of the application's classes, which
-`Telescope.mapperForward` finds by name. A class of the application's own whose method references telescope reads at run
-time, such as one building a mapper with `Telescope.mapper(...)` outside a `@Bridge` field, is the application's to
-register: list it under `lambdaCapturingTypes` in a `META-INF/native-image/<group>/<artifact>/serialization-config.json`
-that also holds a `types` array, `{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`.
-Quarkus 4 refuses `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring
-method, which a reference in a static initializer does not have. Quarkus walks the nested records of a type it registers
-through its Jandex index, so the DTOs a resource method names, when they live in a module that carries no index, need it
-indexed, for example with `quarkus.index-dependency`.
+registered, and the classes holding the method references a mapper field's words name, so every mapper field runs its
+generated code there. A class of the application's own whose method references telescope reads at run time, such as one
+building a mapper in a method, is the application's to register: list it under `lambdaCapturingTypes` in a
+`META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a `types` array,
+`{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
+`@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which a
+reference in a static initializer does not have. Quarkus walks the nested records of a type it registers through its
+Jandex index, so the DTOs a resource method names, when they live in a module that carries no index, need it indexed,
+for example with `quarkus.index-dependency`.
 
 ## An order resource
 
@@ -181,12 +176,7 @@ application never injects register no bean, are never built and look up none of 
 the name of the field as its class writes it only where no mapper of the application already has that name, else its
 binary name, so a library never renames the application's beans.
 
-[Mappers](../docs/mapping.md#beans-and-testing-without-a-container) shows one that asks a bean of yours. The rest of
-this section is the older form, a `@Bridge` field.
-
-For every `@Bridge` field of a class in the application's index, the extension registers one synthetic `@Singleton` bean
-of the field's declared type, and for a field of a module the application does not index, as one of mappers kept in a
-module of their own, where an injection point of the application asks for its type. A resource takes it by injection:
+An updater written as `apply(...).to(...)` is a bean of its own type the same way, and a resource takes it by injection:
 
 ```java
 @Path("/orders")
@@ -202,13 +192,13 @@ public class OrderResource {
 }
 ```
 
-- The deployment reads the fields from the providers the `@Bridge` processor generated, and the bean reads the field's
-  value through its provider, so nothing is scanned or read reflectively. A `private` field has no bean, since no
-  provider can read it.
+- The deployment reads the fields from the providers `telescope-codegen` generated, and the bean reads the field's value
+  through its provider, so nothing is scanned or read reflectively. A `private` field has no bean, since no provider can
+  read it.
 - Put `telescope-codegen` on the annotation processor path: the processor writes the provider that records the field,
   and a field it never compiled has no bean.
-- A field whose rows call no service is a bean holding the field's own value, created when something first uses it, so a
-  field nothing injects costs nothing beyond its bean's metadata, whatever the field's type.
+- A mapper that asks no bean of yours is a bean holding the field's own value, created when something first uses it, so
+  a field nothing injects costs nothing beyond its bean's metadata, whatever the field's type.
 - The bean is `@Named` after the field as its class writes it, `OrderMappers.CHANGES`, where no other field of the
   application gives that name, and by its class's binary name, `shop.OrderMappers.CHANGES`, where one does, as two
   classes named `OrderMappers` in two packages do. It also injects by its type alone. A bean of the same type the
@@ -260,52 +250,44 @@ Two mappers from one source class to a message fail the publisher when it is bui
 
 ### A mapper with no bean
 
-A mapper `telescope-codegen` did not compile has no bean, and neither has an older-form field without `@Bridge`, so an
-injection point asking for its type fails the build. ArC would report `Unsatisfied dependency` with no word of
-`@Bridge`; when no bean has a type assignable to the point's mapper type, the extension fails the build first, with a
-report that says why:
+A mapper `telescope-codegen` did not compile has no bean, so an injection point asking for its type fails the build. ArC
+would report `Unsatisfied dependency`; when no bean has a type assignable to the point's mapper type, the extension
+fails the build first, with a report that says why:
 
 ```text
-No bean of type Updater<OrderChanges, Order> for parameter 'changes' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
+No bean of type Updater<OrderChanges, Order> for parameter 'changes' of shop.OrderResource constructor: telescope registers a bean for each updater telescope-codegen compiled, and none was registered for OrderChanges → Order. Declare the updater as a static final field initialised by apply(OrderChanges.class).to(Order.class), and put telescope-codegen on the annotation processor path of the module that compiles it.
 ```
 
-A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
-`Mapper` and `Updater`, the report names it, and several such fields together by bean name, saying to pick one with
-`@Named` and its bean name when two share a type:
+A field's bean has the field's own type, so when a field of the pair is declared as the other of `Mapper` and `Updater`,
+the report names it, and several such fields together by bean name, saying to pick one with `@Named` and its bean name
+when two share a type:
 
 ```text
-No bean of type TwoWayMapper<Order, OrderDto> for parameter 'dtos' of shop.OrderResource constructor: the @Bridge field shop.OrderMappers.DTO converts Order → OrderDto, and its bean is of type Mapper<Order, OrderDto>. Inject Mapper<Order, OrderDto>, or declare shop.OrderMappers.DTO as a TwoWayMapper<Order, OrderDto>.
+No bean of type Mapper<OrderChanges, Order> for parameter 'changes' of shop.OrderResource constructor: the mapper shop.OrderMappers.CHANGES converts OrderChanges → Order, and its bean is of type Updater<OrderChanges, Order>. Inject Updater<OrderChanges, Order>.
 ```
 
 A point some bean's type is assignable to, wildcards included, is left to ArC, whatever its qualifiers.
 
 ### Which path each field runs
 
-A `@Bridge` field on the runtime path logs one `WARNING` naming the field and why. Starting the JVM, or the native
-executable, with `-Dtelescope.require-generated=true` turns that into a failure for every mapper field on the runtime
-path, with or without `@Bridge`, naming the field, the pair and the fix. It is a JVM switch, not an extension setting,
-since a class is initialised once, often before configuration is read, and a dev-mode restart could not turn it off.
-With it set, the extension initialises before the startup event the classes the processor recorded and the class each
-registered provider declares its field in, and a refused field there fails startup rather than the first request. The
-build registers those classes for reflection, the class alone. A class the processor never ran on is in neither, so it
-is refused when it is first initialised, as is a field without `@Bridge` in any other class. A static mapper field in a
-test class is refused too, so set it in production JVM flags or in a test task of its own. In a native executable a
-field is refused only when the processor's record names its pair and no provider is found for it. See
+A mapper field `telescope-codegen` generated no code for logs one `WARNING` naming the field and why, the first time it
+is used. Starting the JVM, or the native executable, with `-Dtelescope.require-generated=true` turns that into a failure
+there, naming the field, the pair and the fix. It is a JVM switch, not an extension setting. A static mapper field in a
+test class is refused too, so set it in production JVM flags or in a test task of its own. See
 [Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
 
-### Rows that call a service
+### Mappers that ask a bean
 
-A row can call a bean of the application, `compute(OrderLine::getUnitPrice, service(Catalog::price))`, while the mapper
-field stays a `static final` declaration. The bean of a field whose rows call a service, its own or through a mapper it
-converts through, holds the field's mapper bound to the container's bean of each service, and is created when the
-application starts.
+A word can ask a bean of the application, `set(OrderLine::getUnitPrice).using(Catalog::price)`, while the mapper field
+stays a `static final` declaration. The bean of a mapper that asks beans, its own words or those of a mapper it names,
+holds the field's mapper bound to the container's bean of each, and is created when the application starts.
 
-- The service beans the fields call are kept from removal. No bean of a service type, or two, fails startup naming the
-  field, the row and the service. A service only a mapper built at run time needs is the application's to keep with
-  `@Unremovable`.
-- The field's bean holds the service bean the container hands it at startup, once. A normal-scoped service, such as
+- The beans the mappers ask for are kept from removal. No bean of such a class, or two with none primary, fails startup
+  naming the field, the word and the bean. A bean only a mapper built at run time needs is the application's to keep
+  with `@Unremovable`.
+- The field's bean holds the bean the container hands it at startup, once. A normal-scoped bean, such as
   `@RequestScoped` or `@ApplicationScoped`, is handed as its client proxy, so each call reaches the current instance. A
-  `@Dependent` service is created once, for the field's bean, and lives as long as it does; every call goes through that
+  `@Dependent` bean is created once, for the field's bean, and lives as long as it does; every call goes through that
   one instance.
 
 Outside a container, `OrderMappers.CHANGES.with(catalog)` returns the bound copy a test needs.
@@ -349,13 +331,13 @@ application maps it.
 
 ## A refused value answers 422
 
-A row's function refuses a value it cannot accept by throwing core's `RefusedValueException`, naming the property of
-what it is handed, and a mapper with telescope-jpa refuses a reference sent by identifier that names no entity the same
-way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent the
-value: the property of the source holding it, and the position of an element in a list or the key of a value in a map.
-In an application with Quarkus REST, the extension answers it `422 Unprocessable Content`, with an
-`application/problem+json` body whose `detail` is the refusal's message, whose `field` property is that path, and whose
-`errors` lists each value refused with its `field` and `reason`:
+A step, a lambda or a bean a mapper or an updater asks refuses a value it cannot accept by throwing core's
+`RefusedValueException`, naming the property of what it is handed, and a mapper with telescope-jpa refuses a reference
+sent by identifier that names no entity the same way, before anything is written. As the refusal travels out of the
+mapper, each level names where the request sent the value: the property of the source holding it, and the position of an
+element in a list or the key of a value in a map. In an application with Quarkus REST, the extension answers it
+`422 Unprocessable Content`, with an `application/problem+json` body whose `detail` is the refusal's message, whose
+`field` property is that path, and whose `errors` lists each value refused with its `field` and `reason`:
 
 ```java
 public BigDecimal price(LineDto line) {
@@ -424,10 +406,8 @@ hands it to that mapper. A refusal the application wraps in an exception of anot
 
 ## What the module does not include
 
-The module has no `telescope.default-write-strategy` setting.
-
 The extension is tested in [`tests`](tests/), where each test class boots a Quarkus REST application with
-`QuarkusExtensionTest`: one for the beans of the `@Bridge` fields, one for two mappers of one pair, one for mapping an
+`QuarkusExtensionTest`: one for the beans of the mapper fields, one for two mappers of one pair, one for mapping an
 entity inside and outside a transaction, and one for each refusal. The
 [order-service demo](../examples/demo/quarkus/README.md) checks the wiring end to end: its `@QuarkusTest` starts the app
 and calls its endpoints, and the native-image workflow makes the same calls on the app built as a native executable.

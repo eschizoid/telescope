@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * A field whose rows call a service the application declares no bean of fails startup naming the
- * field, the row and the service.
+ * A mapper asking a bean of which the application declares none fails startup naming the field, the
+ * word and the bean.
  */
 class ServiceBeanMissingRefusedTest {
 
@@ -25,10 +25,10 @@ class ServiceBeanMissingRefusedTest {
     )
     .assertException(
       refusedWith(
-        "The bean of the @Bridge field ShopMappers.LINE needs a bean of" +
-          " io.github.eschizoid.telescope.quarkus.tests.services.Catalog for compute(Line::getPrice," +
-          " service(Catalog::price)), and the application declares none. Declare one, or, if only a mapper built" +
-          " at run time looks it up, mark it @Unremovable."
+        "The mapper ShopMappers.LINE needs a bean of Catalog, for set(Line::getPrice).using(Catalog::price), and" +
+          " the application declares none. Declare a bean of" +
+          " io.github.eschizoid.telescope.quarkus.tests.services.Catalog, or, if the application declares one that" +
+          " Quarkus removed as unused, mark it @Unremovable."
       )
     );
 

@@ -1,8 +1,8 @@
 package io.github.eschizoid.telescope.spring.smoke;
 
+import static io.github.eschizoid.telescope.Telescope.map;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import java.util.ArrayList;
@@ -39,7 +39,7 @@ public final class ModuleSmoke {
 
     @Bean
     public Mapper<Account, AccountView> accountView() {
-      return Telescope.mapperForward(Account.class, AccountView.class);
+      return map(Account.class).to(AccountView.class);
     }
   }
 

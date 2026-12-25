@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.Order;
 import io.github.eschizoid.telescope.quarkus.tests.fixtures.PlaceOrderRequest;
-import io.github.eschizoid.telescope.quarkus.tests.fixtures.RequestMappers;
+import io.github.eschizoid.telescope.quarkus.tests.fixtures.SummaryMappers;
 import io.github.eschizoid.telescope.quarkus.unindexed.stock.StockMappers;
 import io.quarkus.builder.BuildContext;
 import io.quarkus.builder.BuildStep;
@@ -23,12 +23,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * What the build registers for a native image, so every {@code @Bridge} field's bean runs its
- * generated bridge there: every telescope service provider, which ServiceLoader finds only when
- * registered, the classes whose method references the providers' rows decode, and the generated
- * bridge holders, which {@code Telescope.mapperForward} finds by name. A field of a module that
- * carries no index is registered as one of the application's own. The registrations are read off
- * the build, so the test runs on the JVM.
+ * What the build registers for a native image, so every mapper field's bean runs its generated code
+ * there: every telescope service provider, which ServiceLoader finds only when registered, the
+ * classes whose method references the providers' words decode, and the generated bridge holders of
+ * {@code @Bridge} fields, which {@code Telescope.mapperForward} finds by name. A field of a module
+ * that carries no index is registered as one of the application's own. The registrations are read
+ * off the build, so the test runs on the JVM.
  */
 class NativeRegistrationTest {
 
@@ -101,19 +101,19 @@ class NativeRegistrationTest {
 
   @Test
   @DisplayName(
-    "each generated bridge provider is registered, so a @Bridge field finds its bridge through ServiceLoader"
+    "each generated provider is registered, so a mapper field finds its generated code through ServiceLoader"
   )
-  void bridgeProvidersAreRegistered() {
-    assertThat(registered(PROVIDERS)).contains(PlaceOrderRequest.class.getName() + "ToPlaceOrderBridgeProvider");
+  void providersAreRegistered() {
+    assertThat(registered(PROVIDERS)).contains(SummaryMappers.class.getName() + "_SUMMARYProvider");
   }
 
   @Test
   @DisplayName(
-    "the classes holding the lambdas a @Bridge field's rows hold are written as lambda capturing types to the" +
+    "the classes holding the method references a mapper's words hold are written as lambda capturing types to the" +
       " serialization metadata native-image reads"
   )
   void methodReferencesAreRegistered() {
-    assertThat(registered(LAMBDAS)).contains(RequestMappers.class.getName());
+    assertThat(registered(LAMBDAS)).contains(SummaryMappers.class.getName());
   }
 
   @Test

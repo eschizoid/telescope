@@ -8,8 +8,7 @@ public final class Parts {
   /**
    * The provider the processor generates for {@code Mappers.DTO}, which an application registers.
    */
-  public static final String PROVIDER =
-    "io.github.eschizoid.telescope.quarkus.tests.samename.pb.PartToPartDtoBridgeProvider";
+  public static final String PROVIDER = "io.github.eschizoid.telescope.quarkus.tests.samename.pb.Mappers_DTOProvider";
 
   /** The bean name of {@code Mappers.DTO}, its class's binary name and the field's. */
   public static final String BEAN = "io.github.eschizoid.telescope.quarkus.tests.samename.pb.Mappers.DTO";

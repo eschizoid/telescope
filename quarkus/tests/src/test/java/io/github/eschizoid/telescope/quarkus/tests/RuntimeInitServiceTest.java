@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * A service a {@code @Bridge} field's rows call may be built from a bean the container initialises
- * at run time, such as Vert.x: the field's bean is bound once every such bean exists.
+ * A bean a mapper or an updater asks for may be built from a bean the container initialises at run
+ * time, such as Vert.x: the field's bean is bound once every such bean exists.
  */
 class RuntimeInitServiceTest {
 

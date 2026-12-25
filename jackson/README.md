@@ -181,7 +181,7 @@ compile time, so it uses no reflection, no `SerializedLambda` and no lambda meta
 registration in a native image. Every record or bean the target holds, a static nested one included, is read by a method
 of the same class, with no annotation of its own.
 
-The processor is `telescope-codegen`'s, beside the ones for `@FromMap` and `@Bridge`, so put that module on the
+The processor is `telescope-codegen`'s, beside the ones for `@FromMap` and the mappers, so put that module on the
 annotation-processor path:
 
 ```kotlin

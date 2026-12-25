@@ -1,11 +1,8 @@
 package io.github.eschizoid.telescope.spring.web.it.transactions;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
-import static io.github.eschizoid.telescope.Telescope.mapperForward;
-import static io.github.eschizoid.telescope.Telescope.path;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 
@@ -19,10 +16,8 @@ public final class OrderMappers {
     .to(Order.class)
     .except(DeliveryChange::version);
 
-  @Bridge
-  public static final Mapper<Order, OrderDto> DTO = mapperForward(
-    Order.class,
-    OrderDto.class,
-    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)
-  );
+  public static final Mapper<Order, OrderDto> DTO = map(Order.class)
+    .to(OrderDto.class)
+    .set(OrderDto::customerName)
+    .from(Order::getCustomer, Customer::getName);
 }

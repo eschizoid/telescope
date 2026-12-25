@@ -1,9 +1,9 @@
 package io.github.eschizoid.telescope.spring;
 
+import static io.github.eschizoid.telescope.Telescope.map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -41,22 +41,22 @@ class PublisherTest {
 
     @Bean
     Mapper<OrderPlaced, OrderPlacedMessage> placed() {
-      return Telescope.mapperForward(OrderPlaced.class, OrderPlacedMessage.class);
+      return map(OrderPlaced.class).to(OrderPlacedMessage.class);
     }
 
     @Bean
     Mapper<OrderShipped, OrderShippedMessage> shipped() {
-      return Telescope.mapperForward(OrderShipped.class, OrderShippedMessage.class);
+      return map(OrderShipped.class).to(OrderShippedMessage.class);
     }
 
     @Bean
     Mapper<OrderPlaced, Receipt> receipt() {
-      return Telescope.mapperForward(OrderPlaced.class, Receipt.class);
+      return map(OrderPlaced.class).to(Receipt.class);
     }
 
     @Bean
     Mapper<OrderPlaced, PickList> pickList() {
-      return Telescope.mapperForward(OrderPlaced.class, PickList.class);
+      return map(OrderPlaced.class).to(PickList.class);
     }
   }
 
@@ -65,7 +65,7 @@ class PublisherTest {
 
     @Bean
     Mapper<OrderPlaced, OrderShippedMessage> placedAsShipped() {
-      return Telescope.mapperForward(OrderPlaced.class, OrderShippedMessage.class);
+      return map(OrderPlaced.class).to(OrderShippedMessage.class).set(OrderShippedMessage::carrier).to(null);
     }
   }
 
