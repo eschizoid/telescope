@@ -2024,6 +2024,35 @@ public final class Beans {
   }
 
   /**
+   * {@link #setterRefusal(BeanWriter, Class, String)}, for a value of {@code sent} a mapper hands
+   * the setter unconverted, from the property of one name of the other side, where it is a value of
+   * the property's type; a value of the property's type otherwise. A setter whose type arguments
+   * that value is not shown to have ({@link PairingRules#argumentsUnshown}) is refused by name too,
+   * as a call written by hand that passes it does not compile.
+   */
+  public static String setterRefusal(
+    final BeanWriter<?> writer,
+    final Class<?> cls,
+    final String name,
+    final Type sent
+  ) {
+    final var refusal = setterRefusal(writer, cls, name);
+    if (refusal != null || !(writer instanceof SettersWriter<?>) || byAdder(writer, name)) return refusal;
+    final var choice = setterChoice(cls, name);
+    if (choice.method() == null || !getters(cls).containsKey(name)) return null;
+    final var read = memberPropertyType(cls, name);
+    final var value = PROPS.isAssignable(sent, read) ? sent : read;
+    if (!RULES.argumentsUnshown(value, choice.writeType())) return null;
+    return PairingMessages.setterCannotTake(
+      cls.getSimpleName(),
+      name,
+      setterSignature(choice.method()),
+      value.getTypeName(),
+      choice.writeType().getTypeName()
+    );
+  }
+
+  /**
    * Why property {@code name} of {@code cls} cannot be written through a setter at all, or null:
    * several setters bind its value equally. A path that converts its value to the setter's own type
    * refuses only this.

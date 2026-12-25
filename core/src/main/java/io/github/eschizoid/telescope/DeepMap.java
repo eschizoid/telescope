@@ -2029,6 +2029,10 @@ public final class DeepMap {
 
       final var byTargetName = new LinkedHashMap<String, FieldStep>();
       final var bySourceName = new LinkedHashMap<String, FieldStep>();
+      // The type each property of one name hands the other side unconverted, by the property it
+      // fills.
+      final var handedForward = new HashMap<String, Type>();
+      final var handedBackward = new HashMap<String, Type>();
       // Strict claims: at most one SameTypedTo / TypedTransformTo / Via / Drop row per (src, tgt)
       // field.
       // Duplicates among these would be genuinely ambiguous, so they fail fast.
@@ -2644,6 +2648,8 @@ public final class DeepMap {
         if (cache instanceof PairCache marking) marking.reaching(null, null);
         byTargetName.put(name, step);
         bySourceName.put(name, step);
+        handedForward.put(name, autoSrcType);
+        handedBackward.put(name, autoTgtType);
         claimedSrc.add(name);
         if (reference != null) continue;
         if (trailOut != null && isNestedAutoPair(autoSrcType, autoTgtType, overrides, ownBridges)) {
@@ -2744,7 +2750,8 @@ public final class DeepMap {
         byTargetName,
         telescopeWritesTgt,
         true,
-        ties.forwardWriter()
+        ties.forwardWriter(),
+        handedForward
       );
       if (!forwardOnly) refuseUnwritableSetters(
         source,
@@ -2754,7 +2761,8 @@ public final class DeepMap {
         bySourceName,
         pathWritesSrc,
         false,
-        ties.backwardWriter()
+        ties.backwardWriter(),
+        handedBackward
       );
       final Iso<S, T> baseIso = assembleIso(
         source,
@@ -5669,7 +5677,8 @@ public final class DeepMap {
    * value of the property's own type is refused for a property a step fills, and then a setters
    * strategy, named by a hint or taken by the shared order, that has no setter for a property the
    * mapper writes, which would drop the value. A property nothing writes is left as the strategy
-   * leaves it.
+   * leaves it. A property {@code handed} names is filled by the other side's property of its name,
+   * whose type it gives, and its setter is judged by that type where the value is of it.
    */
   private static void refuseUnwritableSetters(
     final Class<?> source,
@@ -5679,7 +5688,8 @@ public final class DeepMap {
     final Map<String, FieldStep> steps,
     final Set<String> rowWritten,
     final boolean isTarget,
-    final Beans.BeanWriter<?> narrowed
+    final Beans.BeanWriter<?> narrowed,
+    final Map<String, Type> handed
   ) {
     final var writer = narrowed != null ? narrowed : refl.writerFor(cls);
     final var named = refl.namedStrategyFor(cls);
@@ -5699,7 +5709,9 @@ public final class DeepMap {
       final var name = isTarget ? step.targetName() : step.sourceName();
       final var from = isTarget ? step.sourceName() : step.targetName();
       if (name == null || from == null) continue;
-      final var refusal = Beans.setterRefusal(writer, cls, name);
+      final var sent = handed.get(name);
+      final var refusal =
+        sent == null ? Beans.setterRefusal(writer, cls, name) : Beans.setterRefusal(writer, cls, name, sent);
       if (refusal != null) throw new IllegalStateException(refusal);
       written.add(name);
     }

@@ -277,6 +277,47 @@ class ChainSetterChoiceTest {
         "  public void setCount(final java.util.List<? extends CharSequence> c) { count = null; }",
       REFUSED + SEVERAL
     ),
+    // Arguments the getter leaves open are judged by the value the source hands the setter.
+    new Case(
+      "a List<String> setter behind an Object getter, from a List<String>",
+      "Object",
+      "public void setCount(final java.util.List<String> c) { count = c; }",
+      "java.util.List<String>",
+      null,
+      List.of("e"),
+      "Ada/[e]",
+      null
+    ),
+    new Case(
+      "a List<String> setter behind an Object getter, from an Object",
+      "Object",
+      "public void setCount(final java.util.List<String> c) { count = c; }",
+      "Object",
+      null,
+      List.of("e"),
+      REFUSED + CANNOT_TAKE,
+      null
+    ),
+    new Case(
+      "a List<Number> setter behind a List<? extends Number> getter, from a List<Number>",
+      "java.util.List<? extends Number>",
+      "public void setCount(final java.util.List<Number> c) { count = c; }",
+      "java.util.List<Number>",
+      null,
+      List.of(1),
+      "Ada/[1]",
+      null
+    ),
+    new Case(
+      "a List<Number> setter behind a List<? extends Number> getter, from a List<? extends Number>",
+      "java.util.List<? extends Number>",
+      "public void setCount(final java.util.List<Number> c) { count = c; }",
+      "java.util.List<? extends Number>",
+      null,
+      List.of(1),
+      REFUSED + CANNOT_TAKE,
+      null
+    ),
     new Case(
       "a Comparable<Integer> setter behind a String getter",
       "String",

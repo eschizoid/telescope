@@ -1219,13 +1219,36 @@ public final class PairingRules<T> {
   /**
    * How a value of {@code property}, a bean property's read type, reaches {@code parameter}, the
    * write type its setter takes. Their classes decide it, read by their erasure, and then the type
-   * arguments the parameter gives its class: a value whose arguments Java would not pass there
-   * ({@link #argumentsKeepOut}) is not passed at all, as a {@code List<String>} is no {@code
-   * List<Integer>}. See {@link SetterFit}.
+   * arguments the parameter gives its class: no value of the property is passed where its own
+   * arguments never fit them ({@link #argumentsNeverFit}), as a {@code List<String>} is no {@code
+   * List<Integer>}. Arguments the property's type leaves open, as {@code Object} or {@code List<?
+   * extends Number>} does, are judged by the value a mapper hands the setter ({@link
+   * #argumentsUnshown}). See {@link SetterFit}.
    */
   public SetterFit setterFit(final T property, final T parameter) {
     final var fit = classFit(property, parameter);
-    return fit != SetterFit.DISJOINT && argumentsKeepOut(property, parameter) ? SetterFit.DISJOINT : fit;
+    return fit != SetterFit.DISJOINT && argumentsNeverFit(props.boxed(property), parameter) ? SetterFit.DISJOINT : fit;
+  }
+
+  /**
+   * Whether the type arguments {@code parameter} gives its class cannot be shown to hold for a
+   * value of {@code sent}, the type a mapper hands the setter: the parameter gives arguments, not
+   * only unbounded wildcards, and Java's containment does not show {@code sent} has them ({@link
+   * #argumentsFit}), as an {@code Object} or a {@code List<? extends Number>} is not shown to be a
+   * {@code List<Number>}. A check of a value's class cannot tell its arguments, so such a value is
+   * refused by name. A generic class used raw reaches a parameterized one through Java's unchecked
+   * conversion, and a type naming a type variable is left to its class, so neither is refused here.
+   */
+  public boolean argumentsUnshown(final T sent, final T parameter) {
+    if (props.isPrimitive(parameter) || props.typeArguments(parameter).stream().allMatch(this::unboundedWildcard)) {
+      return false;
+    }
+    final var sending = props.boxed(sent);
+    if (props.isWildcard(sending) || props.mentionsTypeVariable(sending) || props.mentionsTypeVariable(parameter)) {
+      return false;
+    }
+    if (props.typeArguments(sending).isEmpty() && !props.typeParameters(props.rawType(sending)).isEmpty()) return false;
+    return !argumentsFit(sending, parameter);
   }
 
   /** {@link #setterFit(Object, Object)} as the two types' classes decide it, arguments aside. */
@@ -1390,10 +1413,11 @@ public final class PairingRules<T> {
   }
 
   /**
-   * Whether the type arguments {@code parameter} gives its class keep out a value of {@code
-   * property}, which its class lets in: the two classes are related, and seen as one class their
-   * arguments do not fit as Java's containment decides it ({@link #argumentsFit}). A primitive is
-   * read as its wrapper. A generic class used raw reaches a parameterized one through Java's
+   * Whether the type arguments {@code parameter} gives its class keep a value of {@code property}
+   * from passing to it as Java's subtyping passes one, which its class lets in: the two classes are
+   * related, and seen as one class their arguments do not fit as Java's containment decides it
+   * ({@link #argumentsFit}). It decides which of several setters is the most specific. A primitive
+   * is read as its wrapper. A generic class used raw reaches a parameterized one through Java's
    * unchecked conversion, and a type naming a type variable or a wildcard is left to its class, so
    * neither is kept out here.
    */

@@ -4654,6 +4654,28 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (!given.getKind().isPrimitive()) gatedBackward.put(v, boxedResult(returned));
       }
     }
+    // A property of one name hands its value unconverted where it is a value of the property's
+    // type, and a setter whose type arguments that value is not shown to have refuses it, as the
+    // runtime path refuses it.
+    final var unconvertedForward = new HashSet<>(transformedTargets);
+    unconvertedForward.addAll(gatedForward.keySet());
+    final var handedForward = handedRefusal(
+      target,
+      targetFields,
+      sourceFields,
+      renames,
+      drops,
+      unconvertedForward,
+      targetRebuild
+    );
+    final var handedBackward = chainLane()
+      ? null
+      : handedRefusal(source, sourceFields, targetFields, Map.of(), drops, transformedSources, sourceRebuild);
+    for (final var refusal : new String[] { handedForward, handedBackward }) {
+      if (refusal == null) continue;
+      error(source, chainLane() ? refusal : "@Bridge: " + refusal);
+      return;
+    }
     final var forwardWritten = new HashSet<>(transformedTargets);
     forwardWritten.addAll(gatedForward.keySet());
     final var forwardResults = new HashMap<>(forwardGives);
@@ -15385,6 +15407,48 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private static String slotWord(final TypeElement type) {
     return type.getKind() == ElementKind.RECORD ? "field" : "property";
+  }
+
+  /**
+   * Why a setter of {@code to}, rebuilt through setters, cannot take the value the property of one
+   * name of the other side hands it, or null: the value is of that property's type, in {@code
+   * fromFields}, where it is a value of the written property's type, and of the written property's
+   * type otherwise, and the setter's type arguments are not shown to hold for it ({@link
+   * PairingRules#argumentsUnshown}), in the words the runtime writer refuses it with. A property a
+   * row renames, drops or fills, in {@code renames}, {@code drops} or {@code filled}, hands no such
+   * value.
+   */
+  private String handedRefusal(
+    final TypeElement to,
+    final List<Field> toFields,
+    final List<Field> fromFields,
+    final Map<String, String> renames,
+    final Set<String> drops,
+    final Set<String> filled,
+    final Rebuild rebuild
+  ) {
+    if (rebuild.kind() != Rebuild.Kind.SETTERS) return null;
+    final var types = processingEnv.getTypeUtils();
+    for (final var from : fromFields) {
+      final var name = from.name();
+      if (renames.containsKey(name) || renames.containsValue(name) || drops.contains(name) || filled.contains(name)) {
+        continue;
+      }
+      if (!hasField(toFields, name) || rebuild.adders().containsKey(name)) continue;
+      final var choice = setterChoice(to, name);
+      if (choice.member() == null || choice.writeType() == null) continue;
+      final var read = fieldByName(toFields, name).type();
+      final var value = types.isAssignable(from.type(), read) ? from.type() : read;
+      if (!rules.argumentsUnshown(value, choice.writeType())) continue;
+      return PairingMessages.setterCannotTake(
+        to.getSimpleName().toString(),
+        name,
+        choice.member().getSimpleName() + "(" + choice.member().getParameters().getFirst().asType() + ")",
+        value.toString(),
+        choice.writeType().toString()
+      );
+    }
+    return null;
   }
 
   private static Field fieldByName(final List<Field> fields, final String name) {
