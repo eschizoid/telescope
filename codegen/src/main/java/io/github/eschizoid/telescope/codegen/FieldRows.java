@@ -2914,6 +2914,21 @@ final class FieldRows {
      */
     private final List<String> givens = new ArrayList<>();
 
+    /**
+     * What {@code to(null)} writes into a property of type {@code type}: an empty optional for an
+     * optional, as a null is everywhere, and null for anything else.
+     */
+    private String emptyOptional(final TypeMirror type) {
+      final var raw = env.getTypeUtils().erasure(type).toString();
+      return switch (raw) {
+        case "java.util.Optional" -> "java.util.Optional.empty()";
+        case "java.util.OptionalInt" -> "java.util.OptionalInt.empty()";
+        case "java.util.OptionalLong" -> "java.util.OptionalLong.empty()";
+        case "java.util.OptionalDouble" -> "java.util.OptionalDouble.empty()";
+        default -> "null";
+      };
+    }
+
     /** Whether {@code arg} is the literal {@code null}, cast or in parentheses or not. */
     private static boolean isNull(final ExpressionTree arg) {
       var bare = arg;
@@ -2937,7 +2952,7 @@ final class FieldRows {
       final Object value = isNull(given)
         ? t.primitive()
           ? primitiveDefault(shown(t).getKind())
-          : "null"
+          : emptyOptional(shown(t))
         : valueText(given, "to", tgtArg);
       if (value instanceof Refused refused) return refused;
       if (!writes(word, t.property()) || computes.containsKey(t.property())) {

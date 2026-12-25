@@ -585,11 +585,16 @@ final class ApplyWords {
             }
             case "to" -> {
               final var arg = filler.getArguments().getFirst();
-              if (arg instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL) {
+              final var empty = arg instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL;
+              // setOnce(x).to(null) leaves a new object's property empty on purpose; on every
+              // change it would clear what is held.
+              if (empty && !once) {
                 errors.add(ApplyWording.toNull(label, written));
                 continue;
               }
-              final var value = value(unit, arg, property, type, givens, target.getSimpleName().toString());
+              final var value = empty
+                ? "null"
+                : value(unit, arg, property, type, givens, target.getSimpleName().toString());
               if (value == null) return leave(
                 field,
                 declaring,

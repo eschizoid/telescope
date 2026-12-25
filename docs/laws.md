@@ -267,6 +267,14 @@ A held property nothing sent names, and no word writes, is not written, and need
 written. A protected property is a guard: what is sent never names it, and an updater whose sent class names it is
 refused.
 
+**Every property of a made element is given.** An updater with a `matching` makes elements, so each property of a new
+one is sent, given by a word, or named in `protect`, what the persistence mapping fills and the owner's back-reference
+aside; `setOnce(H::x).to(null)` leaves it empty on purpose. An updater giving a new element none of these is refused.
+
+```java
+assertFalse(U.update(h, x).getLines().stream().anyMatch(made -> nothingGave(made)));
+```
+
 ## Running the machine
 
 The build runs a fixed set of seeds (`LawsRun.BUILD_SEEDS`), each compiled in one in-process compilation of six models,

@@ -301,6 +301,29 @@ public final class ApplyWording {
   }
 
   /**
+   * A property {@code property} of {@code held}, whose accessor is {@code accessor}, that an
+   * updater able to make an element, one with a {@code matching}, gives a new one nowhere: nothing
+   * sent names it, no word writes it, and no {@code protect} names it.
+   */
+  public static String newGetsNone(
+    final String field,
+    final String held,
+    final String property,
+    final String accessor
+  ) {
+    return (
+      field +
+      ": a new " +
+      held +
+      " gets no " +
+      property +
+      "\n  Write setOnce(" +
+      accessor +
+      ").using(...), or .to(null) to leave it empty"
+    );
+  }
+
+  /**
    * A {@code set(written).to(null)} in an updater: what nothing names is not written, so the word
    * would only clear the property on every change.
    */

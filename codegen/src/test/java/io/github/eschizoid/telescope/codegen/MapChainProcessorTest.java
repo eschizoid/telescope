@@ -471,13 +471,17 @@ class MapChainProcessorTest {
   }
 
   @Test
-  @DisplayName("set(...).to(null) leaves a property empty on purpose, null or a primitive's default, on both paths")
+  @DisplayName(
+    "set(...).to(null) leaves a property empty on purpose, null, a primitive's default or an empty optional, on both" +
+      " paths"
+  )
   void toNullLeavesItEmpty() {
     final var columns = new ApplyColumns(
       ProcessorHarness.source("empty.Placed", "package empty; public record Placed(String number) {}"),
       ProcessorHarness.source(
         "empty.Slip",
-        "package empty; public record Slip(String number, String giftNote, int boxes, Integer bags) {}"
+        "package empty; public record Slip(String number, String giftNote, int boxes, Integer bags," +
+          " java.util.Optional<String> tracking) {}"
       ),
       ProcessorHarness.source(
         "empty.Mappers",
@@ -489,19 +493,85 @@ class MapChainProcessorTest {
           Mapper<Placed, Slip> SLIP = map(Placed.class).to(Slip.class)
               .set(Slip::giftNote).to(null)
               .set(Slip::boxes).to(null)
-              .set(Slip::bags).to((Integer) null);
+              .set(Slip::bags).to((Integer) null)
+              .set(Slip::tracking).to(null);
           static String slip() { return SLIP.map(new Placed("A-1")).toString(); }
         }
         """
       )
     );
-    final var expected = "Slip[number=A-1, giftNote=null, boxes=0, bags=null]";
+    final var expected = "Slip[number=A-1, giftNote=null, boxes=0, bags=null, tracking=Optional.empty]";
     assertEquals(expected, ApplyColumns.run(columns.runtime, "empty.Mappers", "slip"));
     assertEquals(expected, ApplyColumns.run(columns.generated, "empty.Mappers", "slip"));
     assertTrue(
       columns.processed.generated().containsKey("empty.Mappers_SLIP"),
       columns.processed.generated().keySet()::toString
     );
+  }
+
+  @Test
+  @DisplayName(
+    "setOnce(...).to(null) leaves a new element's property empty, null or a primitive's default, and a held one as" +
+      " it is, on both paths"
+  )
+  void setOnceToNullLeavesANewElementEmpty() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source("once.LineEdit", "package once; public record LineEdit(Long id, String sku) {}"),
+      ProcessorHarness.source("once.Changes", "package once; public record Changes(java.util.List<LineEdit> lines) {}"),
+      ProcessorHarness.source(
+        "once.Line",
+        """
+        package once;
+        public class Line {
+          private Long id; private String sku; private String note = "held"; private int boxes = 3;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public String getNote() { return note; } public void setNote(String v) { note = v; }
+          public int getBoxes() { return boxes; } public void setBoxes(int v) { boxes = v; }
+          public String toString() { return id + ":" + sku + ":" + note + ":" + boxes; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Order",
+        """
+        package once;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Mappers",
+        """
+        package once;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .setOnce(Line::getNote).to(null)
+              .setOnce(Line::getBoxes).to(null);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static String lines() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("BAG");
+            final var order = new Order();
+            order.getLines().add(held);
+            ORDER.update(order, new Changes(List.of(new LineEdit(1L, "PEN"), new LineEdit(null, "HAT"))));
+            return order.getLines().toString();
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals("[1:PEN:held:3, null:HAT:null:3]", ApplyColumns.run(column, "once.Mappers", "lines"));
+    }
+    assertTrue(columns.processed.generated().containsKey("once.Mappers_LINE"));
   }
 
   @Test

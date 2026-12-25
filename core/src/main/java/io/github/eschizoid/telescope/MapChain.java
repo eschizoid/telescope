@@ -21,12 +21,17 @@ import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serializable;
 import java.lang.reflect.Array;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.OptionalLong;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -1041,7 +1046,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    */
   private Object empty(final String name) {
     final var type = propertyType(target, name);
-    return type instanceof Class<?> primitive && primitive.isPrimitive()
+    final var raw = type instanceof ParameterizedType parameterized ? parameterized.getRawType() : type;
+    if (raw == Optional.class) return Optional.empty();
+    if (raw == OptionalInt.class) return OptionalInt.empty();
+    if (raw == OptionalLong.class) return OptionalLong.empty();
+    if (raw == OptionalDouble.class) return OptionalDouble.empty();
+    return raw instanceof Class<?> primitive && primitive.isPrimitive()
       ? Array.get(Array.newInstance(primitive, 1), 0)
       : null;
   }

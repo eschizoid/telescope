@@ -21,25 +21,27 @@ chain of plain words. Changing an object the caller already holds had no such wo
    of its name, or with the one `.from(Sent::key)` names after it. A primitive key of 0 names no element, on either
    side, as a persistence provider reads an unsaved one. `each` names an updater of objects; a collection of values is
    written by name, and an `each` over one is refused, saying to take it out.
-3. **Strict on both sides.** Every held property is written, by a word or by the sent property of its name, or named in
-   `protect`; every sent property is read. Anything else is refused, all of it in one message, at compile time with the
-   processor and the first time the updater is used without it. What a service handles itself, such as the version the
-   client read, reaches the service as an argument of its own rather than in what is sent.
+3. **Strict on what is sent.** Every sent property is read, by a word or by the held property of its name, or named in
+   `except`. A held property nothing sent names, and no word writes, is left as it is; `protect` names one no change may
+   write, and refuses the build where the class sent names it. An updater with a `matching` makes new elements, so it
+   gives a new one every property: sent, by a word, or named in `protect`, what the persistence mapping fills and the
+   owner's back-reference aside; `setOnce(x).to(null)` leaves one empty on purpose. Anything else is refused, all of it
+   in one message, at compile time with the processor and the first time the updater is used without it. What a service
+   handles itself, such as the version the client read, reaches the service as an argument of its own rather than in
+   what is sent.
 4. **What `update` writes.** Only what was sent, at every depth: a property is written where the sent value is not null;
-   a `from` is written where its first step reads a value, its later steps and its `orElse` running only then; a `using`
-   and a `to(value)` send no value, so `update` leaves their property as it is, and `replace` and a new element write
-   them. On an updater with a `matching`, a `using` row runs only for new elements, and for every element on `replace`.
-   In an updater with no `matching`, which never builds a new element, they would run on `replace` alone, so they are
-   refused, saying to set the property in the service after `update` and protect it. A word writing the key `matching`
-   names writes a new element alone, so a matched element keeps its key. A sent class holds no primitive, which would
-   send 0 whenever the client leaves it out, the key `matching` names excepted. A number is copied into its own type,
-   boxed or not, or widened as `map(...).to(...)` widens it, and into nothing else. A nested object sent is updated in
-   the one held, or built whole where none is held. In a collection an `each` names, a matched element is updated, an
-   element with no key is added, built whole, a held element not sent stays, and an empty or null collection changes
-   nothing. A map sent merges by key: an entry sent with a value is written and one not sent stays, a null value
-   changing nothing; in a map of objects, the object held under a key sent is changed property by property and one under
-   a new key built whole. A list or set of values, which has no key, sent with something in it replaces the held one's
-   contents.
+   a `from` is written where its first step reads a value, its later steps and its `orElse` running only then; a
+   `set(x).using(...)` and a `set(x).to(value)` run on every `update` and `replace`, and `setOnce(x)` with either runs
+   only where a change makes an object, never for a held one. A `setOnce` in an updater with no `matching`, which makes
+   no element of its own, is refused, saying to write `set` or a `matching`. A word writing the key `matching` names
+   writes a new element alone, so a matched element keeps its key. A sent class holds no primitive, which would send 0
+   whenever the client leaves it out, the key `matching` names excepted. A number is copied into its own type, boxed or
+   not, or widened as `map(...).to(...)` widens it, and into nothing else. A nested object sent is updated in the one
+   held, or built whole where none is held. In a collection an `each` names, a matched element is updated, an element
+   with no key is added, built whole, a held element not sent stays, and an empty or null collection changes nothing. A
+   map sent merges by key: an entry sent with a value is written and one not sent stays, a null value changing nothing;
+   in a map of objects, the object held under a key sent is changed property by property and one under a new key built
+   whole. A list or set of values, which has no key, sent with something in it replaces the held one's contents.
 5. **What `replace` writes.** Everything, a null included: the collection sent is the collection, a null one empties the
    held one, a held element not sent is removed, and a null for a primitive is refused, whether it was sent, a step gave
    it or a bean did. The map sent is the map. Protected properties stay.

@@ -199,6 +199,50 @@ class ApplyRefusalTest {
   }
 
   @Test
+  @DisplayName(
+    "an updater with a matching says where a new element gets each property, or is refused naming the one it gives" +
+      " none"
+  )
+  void aNewElementGetsEveryProperty() {
+    assertEquals(
+      """
+      Mappers.M: a new Order gets no giftNote
+        Write setOnce(Order::getGiftNote).using(...), or .to(null) to leave it empty""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
+        ORDER,
+        "public record OrderChanges(Long id, String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
+          ".setOnce(Order::getGiftNote).to(null);",
+        ORDER,
+        "public record OrderChanges(Long id, String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
+          ".protect(Order::getGiftNote);",
+        ORDER,
+        "public record OrderChanges(Long id, String note) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class);",
+        ORDER,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+  }
+
+  @Test
   @DisplayName("a protected property the sent class names is refused: protect guards it")
   void protectGuards() {
     assertEquals(

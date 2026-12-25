@@ -422,6 +422,24 @@ public final class ApplyRules<T> {
         excepted
       );
     }
+    // An updater that can make an element says, for each property of it, where a new one gets it:
+    // sent, a word, or named in protect; what the persistence mapping fills and the owner's
+    // back-reference aside.
+    if (declared.keyHeld() != null) {
+      for (final var property : heldProps.values()) {
+        final var name = property.name();
+        if (
+          protectedHeld.containsKey(name) ||
+          written.containsKey(name) ||
+          sentProps.containsKey(name) ||
+          name.equals(declared.keyHeld()) ||
+          facts.generated(held, name) ||
+          !facts.setter(held, name) ||
+          EntityFacts.pointsBack(props, facts, held, name)
+        ) continue;
+        refusals.add(ApplyWording.newGetsNone(field, heldName, name, heldName + "::" + facts.accessor(held, name)));
+      }
+    }
     for (final var name : written.keySet()) {
       final var word = words.get(written.get(name));
       if (!heldProps.containsKey(name)) refusals.add(

@@ -294,9 +294,9 @@ Everything is on Maven Central under `io.github.eschizoid`:
 | `@SubclassMapping` for each payment                              | nothing: the cases of a sealed interface match by their fields                              |
 | `@MappingTarget` to update an entity you already hold            | `ORDER_CHANGES.update(order, changes)`, in [changing an object](docs/changing-an-object.md) |
 
-MapStruct still does things telescope does not: leave a target empty on purpose, map the inverse direction, take several
-sources, `@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not sealed. Both run
-in one build, so you can move one mapper at a time ([migration guide](docs/mapstruct-migration.md)).
+MapStruct still does things telescope does not: map the inverse direction, take several sources, `@Context`,
+`@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not sealed. Both run in one build, so you
+can move one mapper at a time ([migration guide](docs/mapstruct-migration.md)).
 
 ## Changing values deep inside an object
 
