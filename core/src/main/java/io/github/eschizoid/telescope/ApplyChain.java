@@ -203,8 +203,9 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
     /**
      * Writes {@code value}, made once, when the mapper is declared, into the property: on every
-     * change after {@code set}, and only into an object a change makes after {@code setOnce}. Null
-     * is refused: a property nothing names is left as it is.
+     * change after {@code set}, and only into an object a change makes after {@code setOnce}. After
+     * {@code setOnce}, null leaves a new object's property empty on purpose, and a primitive at its
+     * default; after {@code set} it is refused, since a property nothing names is left as it is.
      */
     public ApplyChain<P, E> to(final X value) {
       return chain.and(held(new ChainWord.Fixed(target, value)));
@@ -370,10 +371,10 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
   /**
    * Names the held property {@code target}, written by the word after it only where a change makes
-   * an object: a new element of an {@code each}, a nested object built where none is held, an
-   * element a {@code map}'s {@code each} builds through this updater. A held object keeps what it
-   * holds, on {@code update} and {@code replace}. Its pair is {@link #set}, which writes on every
-   * change:
+   * an object: a new element of an {@code each}, or an element a {@code map}'s {@code each} builds
+   * through this updater. {@code setOnce(target).to(null)} leaves a new object's property empty on
+   * purpose, and a primitive at its default. A held object keeps what it holds, on {@code update}
+   * and {@code replace}. Its pair is {@link #set}, which writes on every change:
    *
    * <pre>{@code
    * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made
@@ -427,7 +428,10 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
   /**
    * Names properties of the object changed that no change writes, neither an update nor a replace;
-   * a new object built by {@code each} of {@code map} keeps what it is built with.
+   * a new object built by {@code each} of {@code map} keeps what it is built with. The build stops
+   * where the class sent names one. A protect guards the property by its name: a setter of another
+   * name that writes the same field, as {@code setRoleName} beside {@code setRole}, is a property
+   * of its own, which a change sending {@code roleName} writes.
    *
    * @param properties the held properties, as method references
    * @return the chain

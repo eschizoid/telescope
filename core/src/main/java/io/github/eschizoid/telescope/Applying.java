@@ -205,7 +205,7 @@ final class Applying implements ApplyCode<Object, Object> {
             refusals.add(refused);
             continue;
           }
-          final var unheld = refusedValue(name, held, inner);
+          final var unheld = refusedValue(name, held, inner, once);
           if (unheld != null) {
             refusals.add(unheld);
             continue;
@@ -253,7 +253,7 @@ final class Applying implements ApplyCode<Object, Object> {
               own.add(
                 new ServiceNeeds.Need(
                   service.service(),
-                  "set(" + written + ").using(" + service.name() + ")",
+                  (once ? "setOnce(" : "set(") + written + ").using(" + service.name() + ")",
                   null,
                   held.getSimpleName() + "." + property + ": computed by " + service.name()
                 )
@@ -368,9 +368,13 @@ final class Applying implements ApplyCode<Object, Object> {
    * The refusal of {@code to(null)}, {@code orElse(null)} and a step calling a method of a {@link
    * Format}, which keeps state while it formats, or null.
    */
-  private static String refusedValue(final String name, final Class<?> held, final ChainWord word) {
+  private static String refusedValue(final String name, final Class<?> held, final ChainWord word, final boolean once) {
     final var written = held.getSimpleName() + "::" + ApplyChain.nameOf(word.target());
-    if (word instanceof ChainWord.Fixed fixed && fixed.value() == null) return ApplyWording.toNull(name, written);
+    // setOnce(x).to(null) leaves a new object's property empty on purpose; on every change it would
+    // clear what is held.
+    if (word instanceof ChainWord.Fixed fixed && fixed.value() == null && !once) {
+      return ApplyWording.toNull(name, written);
+    }
     final var given = orElseOf(word);
     if (given != null && given.value() == null && given.supplier() == null) {
       return ChainWording.orElseNull(name, written);
@@ -1080,6 +1084,14 @@ final class Applying implements ApplyCode<Object, Object> {
           () -> new IllegalStateException(ApplyWording.nullFromBean(name, serviceOf.name(), path, type))
         );
       }
+      // A new object's primitive left empty on purpose keeps the default its class gives it.
+      case ChainWord.Fixed fixed when fixed.value() == null && primitive -> new Op() {
+        @Override
+        public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {}
+
+        @Override
+        public void build(final Object made, final Object s, final Writes writes) {}
+      };
       case ChainWord.Fixed fixed -> written(worded, write, holds, s -> fixed.value(), v -> v, false, primitive, null);
       default -> throw new IllegalStateException("not a set word: " + word);
     };

@@ -34,9 +34,10 @@ replace   PEN ×9                           items not sent are removed
 
 Properties of one name are written with no word, as `quantity` is. `matching` names the property that says which held
 item a sent one means. The order's number and customer, which `OrderChanges` does not name, are left as they are and
-need no word. `protect` is a guard: the build stops if `ItemChange` ever sends a price, or `OrderChanges` a margin.
-`update` never removes an item and never clears a property, since a null was not sent. Remove an item in your service,
-with `order.getItems().removeIf(...)`, or send the whole order to `replace`.
+need no word. `protect` is a guard: the build stops if `ItemChange` ever sends a price, or `OrderChanges` a margin. It
+guards a property by its name, so a setter of another name that writes the same field is a property of its own. `update`
+never removes an item and never clears a property, since a null was not sent. Remove an item in your service, with
+`order.getItems().removeIf(...)`, or send the whole order to `replace`.
 
 ## Lines a change can add
 
@@ -74,10 +75,21 @@ The new line is built whole, its price asked of the catalog, and added. A held l
 .set(OrderLine::getUnitPrice).using(Catalog::price)       // every line sent, held or new, on update and replace
 ```
 
-`setOnce` writes only an object a change makes: a new element of an `each`, a nested object built where none is held, or
-an element of a new order a `map` makes through `each(Order::getLines, ORDER_LINE)`. An updater with no `matching` makes
-no element of its own, so a `setOnce` there is refused: write `set` to write the property each time, or `matching` if
-elements are found by a key. Where the sent class names its key otherwise, write
+`setOnce` writes only an object a change makes: a new element of an `each`, or an element of a new order a `map` makes
+through `each(Order::getLines, ORDER_LINE)`. An updater with no `matching` makes no element of its own, so a `setOnce`
+there is refused: write `set` to write the property each time, or `matching` if elements are found by a key.
+
+An updater with a `matching` makes new elements, so it says where a new one gets each property: sent, given by a word,
+or named in `protect`. What `telescope-jpa` fills and the back-reference the owner fills need nothing. A property it
+gives nowhere stops the build:
+
+```text
+OrderMappers.ORDER_LINE: a new OrderLine gets no unitPrice
+    Write setOnce(OrderLine::getUnitPrice).using(...), or .to(null) to leave it empty
+```
+
+`setOnce(OrderLine::getNote).to(null)` leaves a new line's note empty on purpose, and a primitive at its default. An
+updater with no `matching` needs none of this. Where the sent class names its key otherwise, write
 `matching(OrderLine::getId).from(LineEdit::lineId)`. Both starters inject the updater with its catalog; elsewhere,
 `ORDER_CHANGES.with(catalog).update(order, changes)`.
 
@@ -126,7 +138,7 @@ merged, so an empty one changes nothing. On `update`:
 | matched elements                                           | each changes its own or is added; none is removed; one of nulls only with no key, nothing |
 | a map                                                      | merged by key; no entry is removed                                                        |
 
-An empty list or set of values still changes nothing. `replace` writes a null everywhere: it leaves no element that was
+An empty list or set of values empties the held one. `replace` writes a null everywhere: it leaves no element that was
 not sent and never takes a held container away, so a collection or map sent null empties the one held, keeping it, and
 leaves a held null as null; an element of nulls only sent with no key is an element, built as sent. A list of matched
 elements takes the order sent, in the list held: only the places holding another element are written, so a list already

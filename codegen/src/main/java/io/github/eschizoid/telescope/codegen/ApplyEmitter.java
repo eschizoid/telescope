@@ -314,7 +314,7 @@ final class ApplyEmitter {
       needs.add(
         new Need(
           word.service(),
-          "set(" + word.written() + ").using(" + called + ")",
+          (word.once() ? "setOnce(" : "set(") + word.written() + ").using(" + called + ")",
           null,
           read.held().getSimpleName() + "." + word.property() + ": computed by " + called,
           null
@@ -1347,6 +1347,8 @@ final class ApplyEmitter {
           value = at;
         }
         case TO -> {
+          // A new object's primitive left empty on purpose keeps the default its class gives it.
+          if (primitive && word.value().equals("null")) return;
           out.line(indent + (building ? write + "(" + word.value() + ");" : setTo(property, word.value())));
           return;
         }
