@@ -431,8 +431,8 @@ class ApplyGuaranteesTest {
       RefusedValueException: lines[1].quantity: unlucky
       RefusedValueException: lines[1].quantity: unlucky
       RefusedValueException: tags.quantity: unlucky
-      RefusedValueException: byKey[k].quantity: null was sent, and replace needs a value here (Line.quantity is an \
-      int); nothing was written""",
+      RefusedValueException: byKey[k].quantity: a value is needed here (Line.quantity is an int); nothing was \
+      written""",
       both("positions")
     );
   }
