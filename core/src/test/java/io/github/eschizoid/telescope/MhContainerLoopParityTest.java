@@ -15,7 +15,8 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Isolates the two container-lift loop strategies against each other. {@link
@@ -73,9 +74,10 @@ final class MhContainerLoopParityTest {
 
   record MapHolder2(Map<String, Elem2> byKey) {}
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("sorted source, unsorted target: the fused direction still matches the Java loop")
-  void sortedSourceUnsortedTargetLoopParity() {
+  void sortedSourceUnsortedTargetLoopParity(final Declared declared) {
     // The forward half builds a Set, which orders nothing, so it keeps the fused loop and is the
     // half this holds: with the toggle clear it fuses, with the toggle set it does not, and the
     // two answers have to match. The backward half builds the SortedSet and takes the Java loop
@@ -84,41 +86,44 @@ final class MhContainerLoopParityTest {
     final var items = new TreeSet<OrderedElem>();
     items.add(new OrderedElem("b"));
     items.add(new OrderedElem("a"));
-    assertLoopParity(SortedSrcHolder.class, UnsortedTgtHolder.class, new SortedSrcHolder(items));
-    assertLoopParity(SortedSrcHolder.class, UnsortedTgtHolder.class, new SortedSrcHolder(new TreeSet<>()));
-    assertLoopParity(SortedSrcHolder.class, UnsortedTgtHolder.class, new SortedSrcHolder(null));
+    assertLoopParity(declared, SortedSrcHolder.class, UnsortedTgtHolder.class, new SortedSrcHolder(items));
+    assertLoopParity(declared, SortedSrcHolder.class, UnsortedTgtHolder.class, new SortedSrcHolder(new TreeSet<>()));
+    assertLoopParity(declared, SortedSrcHolder.class, UnsortedTgtHolder.class, new SortedSrcHolder(null));
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("List lift: MH loop == Java loop over the same Leaf element")
-  void listLoopParity() {
+  void listLoopParity(final Declared declared) {
     for (final ListHolder sample : List.of(
       new ListHolder(List.of(new Elem("a", 1), new Elem("b", 2), new Elem("c", 3))),
       new ListHolder(List.of()),
       new ListHolder(nullableList(new Elem("x", 7), null, new Elem("z", 9)))
     )) {
-      assertLoopParity(ListHolder.class, ListHolder2.class, sample);
+      assertLoopParity(declared, ListHolder.class, ListHolder2.class, sample);
     }
-    assertLoopParity(ListHolder.class, ListHolder2.class, new ListHolder(null));
-    assertLoopParity(ListHolder.class, ListHolder2.class, null);
+    assertLoopParity(declared, ListHolder.class, ListHolder2.class, new ListHolder(null));
+    assertLoopParity(declared, ListHolder.class, ListHolder2.class, null);
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("Set lift: MH loop == Java loop over the same Leaf element")
-  void setLoopParity() {
+  void setLoopParity(final Declared declared) {
     for (final SetHolder sample : List.of(
       new SetHolder(new LinkedHashSet<>(List.of(new Elem("a", 1), new Elem("b", 2)))),
       new SetHolder(Set.of()),
       new SetHolder(nullableSet(new Elem("x", 7), null))
     )) {
-      assertLoopParity(SetHolder.class, SetHolder2.class, sample);
+      assertLoopParity(declared, SetHolder.class, SetHolder2.class, sample);
     }
-    assertLoopParity(SetHolder.class, SetHolder2.class, new SetHolder(null));
+    assertLoopParity(declared, SetHolder.class, SetHolder2.class, new SetHolder(null));
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("Map-values lift: MH loop == Java loop over the same Leaf element")
-  void mapLoopParity() {
+  void mapLoopParity(final Declared declared) {
     final Map<String, Elem> multi = new LinkedHashMap<>();
     multi.put("k1", new Elem("m1", 11));
     multi.put("k2", new Elem("m2", 12));
@@ -130,9 +135,9 @@ final class MhContainerLoopParityTest {
       new MapHolder(Map.of()),
       new MapHolder(withNullValue)
     )) {
-      assertLoopParity(MapHolder.class, MapHolder2.class, sample);
+      assertLoopParity(declared, MapHolder.class, MapHolder2.class, sample);
     }
-    assertLoopParity(MapHolder.class, MapHolder2.class, new MapHolder(null));
+    assertLoopParity(declared, MapHolder.class, MapHolder2.class, new MapHolder(null));
   }
 
   /**
@@ -140,11 +145,16 @@ final class MhContainerLoopParityTest {
    * when the forward result is a non-null match, backward — are byte-identical. Rebuilds the mapper
    * per toggle so the flag is read at construction time.
    */
-  private <A, B> void assertLoopParity(final Class<A> src, final Class<B> tgt, final A sample) {
+  private <A, B> void assertLoopParity(
+    final Declared declared,
+    final Class<A> src,
+    final Class<B> tgt,
+    final A sample
+  ) {
     System.clearProperty(MhIso.CONTAINER_DISABLE_PROPERTY);
-    final B mh = Telescope.mapperForward(src, tgt).map(sample);
+    final B mh = declared.of(src, tgt).map(sample);
     System.setProperty(MhIso.CONTAINER_DISABLE_PROPERTY, "true");
-    final B java = Telescope.mapperForward(src, tgt).map(sample);
+    final B java = declared.of(src, tgt).map(sample);
     assertEquals(java, mh, "forward diverged for " + sample);
 
     if (mh != null && Objects.equals(mh, java)) {

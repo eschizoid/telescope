@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.github.eschizoid.telescope.internal.MetadataHolderProbe;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * A mapper between records that carry sibling {@code <X>Telescope} metadata holders reads each
@@ -15,10 +17,11 @@ import org.junit.jupiter.api.Test;
  */
 class DeepMapHolderIsoReadTest {
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("both sides annotated: a mapper converts through the holder-driven structural iso")
-  void bothSidesAnnotatedRoundTrip() {
-    final var mapper = Telescope.mapperForward(HolderIsoSrc.class, HolderIsoDst.class);
+  void bothSidesAnnotatedRoundTrip(final Declared declared) {
+    final var mapper = declared.of(HolderIsoSrc.class, HolderIsoDst.class);
     final var src = new HolderIsoSrc("alice", 30);
     final var dst = mapper.map(src);
     assertEquals(new HolderIsoDst("alice", 30), dst, "forward map must produce a same-valued target record");
@@ -37,10 +40,11 @@ class DeepMapHolderIsoReadTest {
     );
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("neither side annotated: the structural-iso reflective fallback converts the same")
-  void neitherSideAnnotatedRoundTrip() {
-    final var mapper = Telescope.mapperForward(HolderIsoPlainSrc.class, HolderIsoPlainDst.class);
+  void neitherSideAnnotatedRoundTrip(final Declared declared) {
+    final var mapper = declared.of(HolderIsoPlainSrc.class, HolderIsoPlainDst.class);
     final var src = new HolderIsoPlainSrc("bob", 42);
     final var dst = mapper.map(src);
     assertEquals(new HolderIsoPlainDst("bob", 42), dst, "fallback forward map must produce a same-valued target");
@@ -55,10 +59,11 @@ class DeepMapHolderIsoReadTest {
     );
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("mixed: one side annotated, the other plain, converts the same")
-  void mixedAnnotatedAndPlainRoundTrip() {
-    final var mapper = Telescope.mapperForward(HolderIsoSrc.class, HolderIsoPlainDst.class);
+  void mixedAnnotatedAndPlainRoundTrip(final Declared declared) {
+    final var mapper = declared.of(HolderIsoSrc.class, HolderIsoPlainDst.class);
     final var src = new HolderIsoSrc("carol", 27);
     final var dst = mapper.map(src);
     assertEquals(new HolderIsoPlainDst("carol", 27), dst, "mixed forward map must produce a same-valued target");
