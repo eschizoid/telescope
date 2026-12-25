@@ -237,7 +237,9 @@ public final class ApplyRules<T> {
   /**
    * The held property copied from its sent namesake. {@code primitive} where the held side holds no
    * null; {@code key} where it is the matching key, which only a new object is given; {@code
-   * widen}, the held type's boxed simple name, where the sent number widens into it, else null.
+   * widen}, the held type's boxed simple name, where the sent number widens into it, else null;
+   * {@code converts}, the sent type, where the value takes a built-in conversion of {@code map},
+   * else null.
    */
   public record Copy<T>(
     String property,
@@ -245,7 +247,8 @@ public final class ApplyRules<T> {
     T type,
     boolean primitive,
     boolean key,
-    String widen
+    String widen,
+    T converts
   ) implements Step<T> {}
 
   /**
@@ -255,8 +258,12 @@ public final class ApplyRules<T> {
    */
   public record Nested<T>(String property, String sent, String pair) implements Step<T> {}
 
-  /** The held property, a collection or a map, written as values from its sent namesake. */
-  public record Values<T>(String property, String sent, T type) implements Step<T> {}
+  /**
+   * The held property, a collection or a map, written as values from its sent namesake; {@code
+   * converts}, the sent type, where the sent container takes a built-in conversion of {@code map}
+   * first, its values included, else null.
+   */
+  public record Values<T>(String property, String sent, T type, T converts) implements Step<T> {}
 
   /**
    * The held property, a map of objects of {@code type}, written from its sent namesake key by key:
@@ -310,7 +317,8 @@ public final class ApplyRules<T> {
    * objects the change reaches, by {@link #pairKey}, shared by every plan of one mapper. {@code
    * incomplete} holds, for a mapper with no {@code matching}, the refusal of each property a new
    * {@code held} it made would get nowhere: the refusals of the mapper where another names it for a
-   * nested object, which it then makes.
+   * nested object, which it then makes. {@code keyConverts} is the sent key's type where it
+   * converts into the held key's by a built-in conversion of {@code map}, else null.
    */
   public record Plan<T>(
     T sent,
@@ -320,7 +328,8 @@ public final class ApplyRules<T> {
     String keySent,
     boolean zeroIsNone,
     Map<String, Plan<T>> pairs,
-    List<String> incomplete
+    List<String> incomplete,
+    T keyConverts
   ) {}
 
   /** The key of the plan of a pair of nested objects among {@link Plan#pairs()}. */
@@ -333,10 +342,13 @@ public final class ApplyRules<T> {
 
   private final PropertySystem<T> props;
   private final Facts<T> facts;
+  // The built-in conversions of map, which a property a change writes takes as map takes them.
+  private final ChainRules<T> chains;
 
   public ApplyRules(final PropertySystem<T> props, final Facts<T> facts) {
     this.props = props;
     this.facts = facts;
+    this.chains = new ChainRules<>(props);
   }
 
   /** The plan of {@code declared}, or every refusal of it. */
@@ -407,7 +419,11 @@ public final class ApplyRules<T> {
       final var heldAccessor = heldName + "::" + facts.accessor(held, declared.keyHeld());
       if (sentKey == null) {
         refusals.add(ApplyWording.keyNotSent(field, heldAccessor, keySent, sentName));
-      } else if (heldKey != null && !comparable(heldKey.member(), sentKey.member())) {
+      } else if (
+        heldKey != null &&
+        !comparable(heldKey.member(), sentKey.member()) &&
+        !chains.convertsAsValue(sentKey.member(), heldKey.member(), declared.keyHeld())
+      ) {
         refusals.add(
           ApplyWording.keysNeverEqual(
             field,
@@ -494,7 +510,15 @@ public final class ApplyRules<T> {
         if (!facts.generated(held, name)) {
           final var sentKey = sentProps.get(keySent);
           if (sentKey != null && facts.setter(held, name)) steps.add(
-            new Copy<>(name, keySent, property.member(), props.isPrimitive(property.member()), true, null)
+            new Copy<>(
+              name,
+              keySent,
+              property.member(),
+              props.isPrimitive(property.member()),
+              true,
+              null,
+              keyConverts(property.member(), sentKey.member())
+            )
           );
         }
         continue;
@@ -617,10 +641,12 @@ public final class ApplyRules<T> {
       return new Checked<>(null, String.join("\n", refusals));
     }
     var zeroIsNone = false;
+    T keyConverts = null;
     if (declared.keyHeld() != null) {
       final var heldKey = heldProps.get(declared.keyHeld());
       final var sentKey = sentProps.get(keySent);
       zeroIsNone = (heldKey != null && props.isPrimitive(heldKey.member())) || props.isPrimitive(sentKey.member());
+      if (heldKey != null) keyConverts = keyConverts(heldKey.member(), sentKey.member());
     }
     final var plan = new Plan<>(
       sent,
@@ -630,7 +656,8 @@ public final class ApplyRules<T> {
       keySent,
       zeroIsNone,
       pairs,
-      declared.keyHeld() == null ? List.copyOf(incomplete) : List.of()
+      declared.keyHeld() == null ? List.copyOf(incomplete) : List.of(),
+      keyConverts
     );
     if (below != null) pairs.put(own, plan);
     else pairs.remove(own);
@@ -1080,7 +1107,13 @@ public final class ApplyRules<T> {
         return;
       }
       if (valuesFit(heldType, sentType)) {
-        steps.add(new Values<>(name, sentKey, heldType));
+        steps.add(new Values<>(name, sentKey, heldType, null));
+        return;
+      }
+      // A container of values another container holds once converted, its values as map converts
+      // them, a list against a set included.
+      if (chains.convertsAsValue(sentType, heldType, name)) {
+        steps.add(new Values<>(name, sentKey, heldType, sentType));
         return;
       }
       final var heldElement = element(heldType);
@@ -1118,6 +1151,10 @@ public final class ApplyRules<T> {
     if (scalar) {
       final var widen = props.sameType(boxedSent, boxedHeld) ? null : widens(sentType, heldType);
       if (widen == null && !props.sameType(boxedSent, boxedHeld)) {
+        if (chains.convertsAsValue(sentType, heldType, name)) {
+          converted(field, path, held, name, sentKey, heldType, sentType, protect, refusals, steps);
+          return;
+        }
         differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, top, sentKey, refusals);
         return;
       }
@@ -1125,7 +1162,7 @@ public final class ApplyRules<T> {
         refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
         return;
       }
-      steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, widen));
+      steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, widen, null));
       return;
     }
     if (props.isAssignable(sentType, heldType) && !nestable(heldType)) {
@@ -1133,7 +1170,14 @@ public final class ApplyRules<T> {
         refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
         return;
       }
-      steps.add(new Copy<>(name, sentKey, heldType, false, false, null));
+      steps.add(new Copy<>(name, sentKey, heldType, false, false, null, null));
+      return;
+    }
+    // A value of another type, which map converts by name into a property of the held one's type:
+    // text into an enum, a number or a boolean, an enum by its constants' names, a wider number, a
+    // value into an Optional and out of one.
+    if (!(nestable(heldType) && nestable(sentType)) && chains.convertsAsValue(sentType, heldType, name)) {
+      converted(field, path, held, name, sentKey, heldType, sentType, protect, refusals, steps);
       return;
     }
     if (nestable(heldType) && nestable(sentType)) {
@@ -1209,6 +1253,33 @@ public final class ApplyRules<T> {
       return;
     }
     differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, top, sentKey, refusals);
+  }
+
+  /** The held property {@code name}, a value of another type map converts, written converted. */
+  private void converted(
+    final String field,
+    final String path,
+    final T held,
+    final String name,
+    final String sentKey,
+    final T heldType,
+    final T sentType,
+    final String protect,
+    final List<String> refusals,
+    final List<Step<T>> steps
+  ) {
+    if (!facts.setter(held, name)) {
+      refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
+      return;
+    }
+    steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, null, sentType));
+  }
+
+  /**
+   * The sent key's type where it converts into the held key's, else null where Java compares them.
+   */
+  private T keyConverts(final T held, final T sent) {
+    return comparable(held, sent) ? null : sent;
   }
 
   /**
@@ -1291,7 +1362,7 @@ public final class ApplyRules<T> {
         )
       );
     }
-    pairs.put(key, new Plan<>(sent, held, List.copyOf(nestedSteps), null, null, false, pairs, List.of()));
+    pairs.put(key, new Plan<>(sent, held, List.copyOf(nestedSteps), null, null, false, pairs, List.of(), null));
     return key;
   }
 
@@ -1326,13 +1397,17 @@ public final class ApplyRules<T> {
     final String sentKey,
     final List<String> refusals
   ) {
-    // At the mapper's own pair a from with a step converts what no change converts by name, where
-    // one method of the held or the sent type does.
-    final var step = top == null ? null : conversion(heldType, sentType);
+    // At the mapper's own pair a word reaches the property: the line map proposes for the pair.
     final var line =
-      step == null
+      top == null
         ? null
-        : "set(" + top + ").from(" + props.simpleName(sent) + "::" + name(sent, sentKey) + ", " + step + ")";
+        : chains.lineFor(
+            "set(" + top + ").from(" + props.simpleName(sent) + "::" + name(sent, sentKey) + ")",
+            sent,
+            sentType,
+            heldType,
+            name
+          );
     refusals.add(
       ApplyWording.typesDiffer(
         field,
@@ -1340,43 +1415,9 @@ public final class ApplyRules<T> {
         props.simpleName(props.erasure(heldType)),
         sentAt,
         props.simpleName(props.erasure(sentType)),
-        protect == null ? null : (line == null ? "Make the two of one type" : "Write " + line) + ", or " + protect
+        protect == null ? null : line == null ? "Make the two of one type, or " + protect : line + ", or " + protect
       )
     );
-  }
-
-  /** The text types a {@code valueOf} reads, by their names. */
-  private static final Set<String> FROM_TEXT = Set.of(
-    "java.lang.Integer",
-    "java.lang.Long",
-    "java.lang.Short",
-    "java.lang.Byte",
-    "java.lang.Double",
-    "java.lang.Float",
-    "java.lang.Boolean"
-  );
-
-  /**
-   * The method reference that converts a {@code sent} value into a {@code held} one, where one
-   * method does it: an enum's or a number's {@code valueOf} of text, a big number's constructor of
-   * text, and {@code String.valueOf} of anything into text; else null.
-   */
-  private String conversion(final T held, final T sent) {
-    final var heldBoxed = props.boxed(props.erasure(held));
-    final var sentBoxed = props.boxed(props.erasure(sent));
-    final var heldName = props.typeName(heldBoxed);
-    final var sentName = props.typeName(sentBoxed);
-    if (sentName.equals("java.lang.String")) {
-      if (props.isEnumType(heldBoxed) || FROM_TEXT.contains(heldName)) return props.simpleName(heldBoxed) + "::valueOf";
-      if (heldName.equals("java.math.BigDecimal") || heldName.equals("java.math.BigInteger")) {
-        return props.simpleName(heldBoxed) + "::new";
-      }
-      return null;
-    }
-    if (heldName.equals("java.lang.String") && (props.isEnumType(sentBoxed) || FROM_TEXT.contains(sentName))) {
-      return "String::valueOf";
-    }
-    return null;
   }
 
   /**
