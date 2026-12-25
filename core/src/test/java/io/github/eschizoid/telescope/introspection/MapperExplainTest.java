@@ -47,7 +47,7 @@ class MapperExplainTest {
     @DisplayName("every same-name field is a Mapped row and the strict mapper skips nothing")
     void allMappedNoSkips() {
       final var mapper = Telescope.mapperForward(Source.class, Target.class);
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertEquals(List.of(new Mapped("name", "name"), new Mapped("city", "city")), report.mapped());
       assertTrue(report.skipped().isEmpty(), () -> "strict mapper must skip nothing, got: " + report.skipped());
       assertTrue(report.transformations().isEmpty(), report::toString);
@@ -66,7 +66,7 @@ class MapperExplainTest {
         RenameTarget.class,
         to(RenameSource::firstName, RenameTarget::givenName)
       );
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertTrue(
         report.mapped().contains(new Mapped("firstName", "givenName")),
         () -> "expected the rename row; got " + report.mapped()
@@ -87,7 +87,7 @@ class MapperExplainTest {
         TypedTarget.class,
         to(TypedSource::count, TypedTarget::count, Integer::parseInt, String::valueOf)
       );
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertTrue(
         report.transformations().contains(new Transformed("count", "count", "String", "Integer")),
         () -> "expected the typed transform; got " + report.transformations()
@@ -106,7 +106,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("a same-name field whose types differ (int → Integer) auto-resolves to a Transformed row")
     void autoBoxingIsTransformed() {
-      final var report = Telescope.mapperForward(BoxSource.class, BoxTarget.class).explain();
+      final var report = Telescope.mapperForward(BoxSource.class, BoxTarget.class).explain().report();
       assertTrue(
         report.transformations().contains(new Transformed("count", "count", "int", "Integer")),
         () -> "expected an auto boxing transform; got " + report.transformations()
@@ -130,7 +130,7 @@ class MapperExplainTest {
     @DisplayName("a drop row surfaces as Skipped(DROPPED) — the dropped source field is claimed, not mapped")
     void dropIsSkipped() {
       final var mapper = Telescope.mapperForward(DropSource.class, DropTarget.class, drop(DropSource::legacyId));
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertTrue(
         report.skipped().contains(new Skipped("legacyId", Reason.DROPPED)),
         () -> "expected the dropped field; got " + report.skipped()
@@ -161,7 +161,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("a 3-level auto mapper recurses into nested fields with dotted paths, not a single row")
     void dottedPathsToThreeLevels() {
-      final var report = Telescope.mapperForward(Order.class, OrderDto.class).explain();
+      final var report = Telescope.mapperForward(Order.class, OrderDto.class).explain().report();
       assertTrue(report.mapped().contains(new Mapped("id", "id")), report::toString);
       assertTrue(report.mapped().contains(new Mapped("customer.name", "customer.name")), report::toString);
       assertTrue(
@@ -196,7 +196,7 @@ class MapperExplainTest {
     void cyclicExplainTerminates() {
       // The dotted-path walk (collectNested) must sever Node → NodeDto at its second encounter via
       // the seen-guard; without it this recurses forever. Assert it returns and records the scalar.
-      final var report = Telescope.mapperForward(Node.class, NodeDto.class).explain();
+      final var report = Telescope.mapperForward(Node.class, NodeDto.class).explain().report();
       assertTrue(report.mapped().contains(new Mapped("value", "value")), report::toString);
     }
   }
@@ -217,7 +217,7 @@ class MapperExplainTest {
     @DisplayName("a target field with no source is Skipped(MISSING_SOURCE) on a forward mapper")
     void missingSourceIsSkipped() {
       final var mapper = Telescope.mapperForward(NarrowSource.class, WideTarget.class);
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertTrue(
         report.skipped().contains(new Skipped("region", Reason.MISSING_SOURCE)),
         () -> "expected region as missing source; got " + report.skipped()
@@ -229,7 +229,7 @@ class MapperExplainTest {
     @DisplayName("a source field with no consumer is an UnusedSource on a forward mapper")
     void unmappedSourceIsUnusedSource() {
       final var mapper = Telescope.mapperForward(WideSource.class, NarrowTarget.class);
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertTrue(
         report.unusedSources().contains(new UnusedSource("legacyId")),
         () -> "expected legacyId as an unused source; got " + report.unusedSources()
@@ -253,7 +253,7 @@ class MapperExplainTest {
     @DisplayName("a constant-populated target field is not reported as a missing-source skip")
     void constantFieldIsNotSkipped() {
       final var mapper = Telescope.mapperForward(CtSource.class, CtTarget.class, constant(CtTarget::status, "ACTIVE"));
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertTrue(
         report
           .skipped()

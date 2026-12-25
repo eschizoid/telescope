@@ -28,7 +28,9 @@ class FromMapExplainTest {
       Row.class,
       extract("n", Row::name, Object::toString),
       required("c", Row::count, v -> Integer.parseInt(v.toString()))
-    ).explain();
+    )
+      .explain()
+      .report();
 
     assertEquals(
       List.of(
@@ -48,7 +50,7 @@ class FromMapExplainTest {
 
     assertEquals(new Row(null, 0), optional.map(Map.of()));
     assertThrows(IllegalArgumentException.class, () -> must.map(Map.of()));
-    assertNotEquals(optional.explain().nodes(), must.explain().nodes());
+    assertNotEquals(optional.explain().report().nodes(), must.explain().report().nodes());
     assertTrue(
       optional.explain().toString().contains("→ name String (default when absent)"),
       optional.explain()::toString
@@ -59,7 +61,7 @@ class FromMapExplainTest {
   @Test
   @DisplayName("a slot no row names is reported as read from the key with its own name")
   void aSlotNoRowNamesIsReportedAsReadByItsOwnName() {
-    final var report = Telescope.fromMap(Row.class, extract("n", Row::name, Object::toString)).explain();
+    final var report = Telescope.fromMap(Row.class, extract("n", Row::name, Object::toString)).explain().report();
 
     assertEquals(
       List.of(
@@ -92,7 +94,7 @@ class FromMapExplainTest {
   @Test
   @DisplayName("a bean property no row names and the writer cannot set is reported as skipped")
   void anUnwritablePropertyIsReportedAsSkipped() {
-    final var report = Telescope.fromMap(Derived.class).explain();
+    final var report = Telescope.fromMap(Derived.class).explain().report();
 
     assertEquals(List.of(new Extracted("name", "name", "String", WhenAbsent.DEFAULTS)), report.extractions());
     assertEquals(List.of(new Skipped("length", Reason.MISSING_SOURCE)), report.skipped());

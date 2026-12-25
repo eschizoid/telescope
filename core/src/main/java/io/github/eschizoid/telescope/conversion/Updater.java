@@ -2,10 +2,6 @@ package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.ApplyChain;
 import io.github.eschizoid.telescope.Telescope;
-import io.github.eschizoid.telescope.introspection.OpticNode;
-import io.github.eschizoid.telescope.introspection.OpticReport;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -44,12 +40,12 @@ public abstract class Updater<P, E> {
   private final Class<P> sourceClass;
   private final Class<E> targetClass;
   private final ServiceNeeds services;
-  private final Supplier<List<OpticNode>> trail;
+  private final Supplier<Explanation> explained;
 
   /**
    * <b>Module-internal seam — NOT public API.</b> The state of the updater a chain started by
    * {@code Telescope.apply(...)} is: {@link #needs()} and {@link #with} answer through {@code
-   * services}, and {@link #explain()} reports what {@code trail} gives the first time it is asked.
+   * services}, and {@link #explain()} answers what {@code explained} gives.
    *
    * @throws IllegalArgumentException for any class but the chain's own
    */
@@ -57,7 +53,7 @@ public abstract class Updater<P, E> {
     final Class<P> sourceClass,
     final Class<E> targetClass,
     final ServiceNeeds services,
-    final Supplier<List<OpticNode>> trail
+    final Supplier<Explanation> explained
   ) {
     if (!(this instanceof ApplyChain<?, ?>)) throw new IllegalArgumentException(
       "Only a chain started by Telescope.apply(...) is an Updater"
@@ -65,7 +61,7 @@ public abstract class Updater<P, E> {
     this.sourceClass = sourceClass;
     this.targetClass = targetClass;
     this.services = services;
-    this.trail = trail;
+    this.explained = explained;
   }
 
   /**
@@ -123,15 +119,25 @@ public abstract class Updater<P, E> {
   }
 
   /**
-   * What this updater does, as a queryable {@link OpticReport}: which path runs it, and each
-   * service a word calls, its own and those of the updaters it names, once, bound or not.
+   * Says what this updater does: one line for each property of what it changes that something
+   * writes or {@code protect} names, in the order its class declares them, each the word written
+   * for it, its {@code matching}, or {@code by name}; then the sent properties {@code except}
+   * names, and the properties nothing ever writes. The first line names the updater and says
+   * whether it runs generated code. Worked out when it is asked for, and holding no value a change
+   * sent.
+   *
+   * <pre>{@code
+   * OrderMappers.ORDER_CHANGES  OrderChanges → Order  generated code, shop.OrderMappers_ORDER_CHANGES
+   *   items          each(Order::getItems, OrderMappers.ITEM_CHANGE)
+   *   margin         protect(Order::getMargin)
+   *   never written  number, customer, shipTo, payment
+   * }</pre>
+   *
+   * @return what this updater does; never null
+   * @throws IllegalStateException for an updater whose words are refused, as its first use is
    */
-  public final OpticReport explain() {
-    final var calls = new LinkedHashSet<OpticNode>();
-    for (final var need : services.needs()) calls.add(need.node(services.isBound()));
-    final var nodes = new ArrayList<>(trail.get());
-    nodes.addAll(calls);
-    return new OpticReport(nodes);
+  public final Explanation explain() {
+    return explained.get();
   }
 
   /** The class a change sends. */

@@ -163,7 +163,9 @@ class MapStructVsTelescopeTest {
       Customer.class,
       CustomerDto.class,
       to(Customer::email, CustomerDto::getContactEmail)
-    ).explain();
+    )
+      .explain()
+      .report();
     assertFalse(report.isEmpty(), "the mapper describes its own structure");
     assertTrue(
       report

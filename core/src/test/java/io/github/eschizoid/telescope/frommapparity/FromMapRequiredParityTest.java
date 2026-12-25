@@ -87,7 +87,7 @@ class FromMapRequiredParityTest {
         new Extracted("count", "count", "int", WhenAbsent.REFUSES),
         new Extracted("note", "note", "String", WhenAbsent.DEFAULTS)
       ),
-      runtime.explain().extractions()
+      runtime.explain().report().extractions()
     );
   }
 

@@ -1,11 +1,11 @@
 package io.github.eschizoid.telescope.codegen.lombok;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.codegen.lombok.fixtures.FieldBridgedLombokUser;
 import io.github.eschizoid.telescope.codegen.lombok.fixtures.FieldBridgedLombokView;
 import io.github.eschizoid.telescope.codegen.lombok.fixtures.LombokFieldMappers;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -20,7 +20,7 @@ class BridgeFieldLombokTest {
   @DisplayName("a field over a @Data source runs its generated bridge, renaming and converting")
   void aFieldOverALombokSourceRunsItsBridge() {
     final var mapper = LombokFieldMappers.USER;
-    assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
+    assertTrue(mapper.explain().generated());
     final var view = mapper.map(new FieldBridgedLombokUser("ada", "Ada@Example.COM"));
     assertEquals(new FieldBridgedLombokView("ada", "ada@example.com"), view);
   }

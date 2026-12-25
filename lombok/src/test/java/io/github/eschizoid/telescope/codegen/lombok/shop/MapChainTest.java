@@ -3,8 +3,8 @@ package io.github.eschizoid.telescope.codegen.lombok.shop;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -49,7 +49,7 @@ class MapChainTest {
       OrderMappers.RECEIPT,
       OrderMappers.PICK_LIST
     )) {
-      assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
+      assertTrue(mapper.explain().generated());
     }
   }
 
@@ -152,14 +152,14 @@ class MapChainTest {
     assertEquals("rioja-21", row.getCrates().getFirst().getBottles().getFirst().getSku());
     assertEquals("rioja-21", row.getCrates().getFirst().getBottles().getFirst().getCode());
     for (final var mapper : List.of(PalletMappers.PALLET, CrateMappers.CRATE, WineMappers.BOTTLE)) {
-      assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
+      assertTrue(mapper.explain().generated());
     }
   }
 
   @Test
   @DisplayName("a @Bridge field reaching a pair a chain reaches runs its own generated bridge")
   void aBridgeFieldBesideAChainRunsItsBridge() {
-    assertEquals(OpticNode.Runs.GENERATED, TagMappers.LEGACY.explain().declared().orElseThrow().runs());
+    assertTrue(TagMappers.LEGACY.explain().generated());
     final var tag = new Tag();
     tag.setCode("fragile");
     final var tagged = new Tagged();
@@ -178,7 +178,7 @@ class MapChainTest {
     assertEquals(new OrderView("A-1", null), OrderMappers.VIEW.map(Order.builder().number("A-1").build()));
     assertNull(OrderMappers.STATUS.map(null));
     for (final var mapper : List.of(OrderMappers.STATUS, OrderMappers.VIEW)) {
-      assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
+      assertTrue(mapper.explain().generated());
     }
   }
 

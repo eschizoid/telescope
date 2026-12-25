@@ -54,7 +54,7 @@ class NestedOwnBridgeTest {
   @Test
   @DisplayName("explain names a pair its own bridge converts as one node, not by the fields a walk would read")
   void explainNamesABridgedPairAsOneNode() {
-    final var nodes = RuntimeWalk.walked(ObOrder.class, ObOrderDto.class).explain().nodes();
+    final var nodes = RuntimeWalk.walked(ObOrder.class, ObOrderDto.class).explain().report().nodes();
     assertTrue(nodes.contains(new OpticNode.Transformed("line", "line", "ObLine", "ObLineDto")), nodes::toString);
     assertTrue(
       nodes.stream().noneMatch(node -> node instanceof OpticNode.Mapped m && m.to().startsWith("line.")),

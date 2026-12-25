@@ -285,7 +285,7 @@ class OrderDeskTest {
   @Test
   @DisplayName("explain says the public mapper runs the bridge generated from its rows")
   void explainSaysTheGeneratedBridgeRuns() {
-    assertThat(OrderMappers.DTO.explain().declared()).hasValueSatisfying(declared ->
+    assertThat(OrderMappers.DTO.explain().report().declared()).hasValueSatisfying(declared ->
       assertThat(declared.runs()).isEqualTo(OpticNode.Runs.GENERATED)
     );
     assertThat(OrderMappers.DTO.explain().toString()).contains("OrderToOrderDtoBridge");

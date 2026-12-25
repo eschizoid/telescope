@@ -110,7 +110,7 @@ class CollectionTiesTest {
         List.of(
           "Basket.items: refilled in place, back-reference Entry.basket set by backReference and cleared on removal"
         ),
-        NAMED.explain().collections().stream().map(Object::toString).toList()
+        NAMED.explain().report().collections().stream().map(Object::toString).toList()
       );
     }
   }
@@ -210,7 +210,7 @@ class CollectionTiesTest {
       assertNull(trip.getLegs().getFirst().getPrevious());
       assertEquals(
         List.of("Trip.legs: refilled in place"),
-        mapper.explain().collections().stream().map(Object::toString).toList()
+        mapper.explain().report().collections().stream().map(Object::toString).toList()
       );
     }
 
@@ -223,7 +223,7 @@ class CollectionTiesTest {
       assertNull(trip.getLegs().getFirst().getPrevious());
       assertEquals(
         List.of("Trip.legs: refilled in place, back-reference Leg.trip set by backReference and cleared on removal"),
-        mapper.explain().collections().stream().map(Object::toString).toList()
+        mapper.explain().report().collections().stream().map(Object::toString).toList()
       );
     }
 

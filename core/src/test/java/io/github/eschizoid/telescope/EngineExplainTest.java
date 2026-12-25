@@ -43,7 +43,7 @@ class EngineExplainTest {
         extract("ccy", Payment::currency, Object::toString)
       );
 
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertFalse(report.isEmpty(), "fromMap must explain itself");
       assertEquals(
         List.of(new OpticNode.Extracted("payment_id", "id", "String", OpticNode.WhenAbsent.DEFAULTS)),
@@ -76,7 +76,7 @@ class EngineExplainTest {
         from(Audit::createdBy, Profile::createdBy)
       );
 
-      final var report = mapper.explain();
+      final var report = mapper.explain().report();
       assertFalse(report.isEmpty(), "merge must explain itself");
       assertTrue(report.mapped().contains(new OpticNode.Mapped("Customer.id", "id")), report.mapped().toString());
       assertTrue(report.mapped().contains(new OpticNode.Mapped("Customer.email", "email")));

@@ -2,13 +2,14 @@ package io.github.eschizoid.telescope.jpa;
 
 import static io.github.eschizoid.telescope.Telescope.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Catalog;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.LineEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.NewLine;
@@ -101,12 +102,9 @@ class MapEntitiesTest {
   @Test
   @DisplayName("the shop's mappers run their generated code, and the nested ones the runtime path")
   void eachPathRunsItsOwn() {
-    assertEquals(OpticNode.Runs.GENERATED, OrderMappers.NEW_ORDER.explain().declared().orElseThrow().runs());
+    assertTrue(OrderMappers.NEW_ORDER.explain().generated());
     // Inside a native image a chain no processor compiled records no declaration.
-    assertEquals(
-      OpticNode.Runs.RUNTIME,
-      Runtime.NEW_ORDER.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME)
-    );
+    assertFalse(Runtime.NEW_ORDER.explain().generated());
   }
 
   @Test

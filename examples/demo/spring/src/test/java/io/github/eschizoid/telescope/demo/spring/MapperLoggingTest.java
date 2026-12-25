@@ -21,14 +21,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
- * A mapper narrates through the application's own logging when its logger's level is turned up,
- * with no code change. Telescope logs through {@code System.Logger}, which in a Spring Boot app
- * reaches Logback through the {@code jul-to-slf4j} bridge Spring Boot installs, and Logback's level
- * change propagates back to the level {@code System.Logger} checks.
+ * A mapper says what it does through the application's own logging when its logger's level is
+ * turned up, with no code change. Telescope logs through {@code System.Logger}, which in a Spring
+ * Boot app reaches Logback through the {@code jul-to-slf4j} bridge Spring Boot installs, and
+ * Logback's level change propagates back to the level {@code System.Logger} checks.
  *
- * <p>The bridge maps {@code System.Logger.TRACE} onto Logback's {@code DEBUG}, so both lines arrive
- * at {@code DEBUG}. What separates them is the threshold: at {@code DEBUG} only the structure is
- * logged, once, when the mapper is built; at {@code TRACE} each conversion's values are logged too.
+ * <p>At {@code DEBUG} the structure is logged, once, when the mapper is built. No level logs the
+ * values a conversion is given: a trace shows them only when someone asks for one.
  *
  * <p>The mappers are the version 2 request's rows built at run time: a {@code @Bridge} field runs
  * its generated bridge, whose report says only which class runs.
@@ -43,15 +42,15 @@ class MapperLoggingTest {
   void debugLogsTheStructure() {
     final var events = captureAt(Level.DEBUG);
     assertThat(any(events, "buyerEmail")).as("the structure reaches Logback at DEBUG").isTrue();
-    assertThat(any(events, "grace@example.com")).as("values stay off until TRACE").isFalse();
+    assertThat(any(events, "grace@example.com")).as("no level logs a value").isFalse();
   }
 
   @Test
-  @DisplayName("at TRACE the mapper also logs each conversion's values")
-  void traceLogsTheValues() {
+  @DisplayName("at TRACE the mapper still logs no values")
+  void traceLogsNoValues() {
     final var events = captureAt(Level.TRACE);
     assertThat(any(events, "buyerEmail")).as("the structure still reaches Logback").isTrue();
-    assertThat(any(events, "grace@example.com")).as("the value reaches Logback at TRACE").isTrue();
+    assertThat(any(events, "grace@example.com")).as("no level logs a value").isFalse();
   }
 
   private static void mapOneRequest() {

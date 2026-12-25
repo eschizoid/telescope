@@ -23230,7 +23230,7 @@ class CrossPathCorpusTest {
         final var made = String.valueOf(mapper.map(sale)).replace(column, p);
         if (!made.equals(entry.getValue())) failures.add(column + " " + entry.getKey() + " gave " + made);
         if (column.equals(p)) {
-          final var declared = mapper.explain().declared().orElseThrow();
+          final var declared = mapper.explain().report().declared().orElseThrow();
           if (!declared.runs().name().equals("GENERATED") || !declared.why().contains(p + holder + "_" + fieldName)) {
             failures.add(entry.getKey() + " runs " + declared.runs() + ": " + declared.why());
           }

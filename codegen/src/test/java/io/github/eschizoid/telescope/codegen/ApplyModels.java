@@ -648,7 +648,7 @@ final class ApplyModels {
           }
 
           public static String runs() {
-            return OrderMappers.ORDER_CHANGES.explain().declared().orElseThrow().runs().toString();
+            return OrderMappers.ORDER_CHANGES.explain().generated() ? "GENERATED" : "RUNTIME";
           }
         }
         """

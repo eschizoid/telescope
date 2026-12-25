@@ -208,8 +208,28 @@ public final class ReadsAll<T> {
     );
   }
 
+  /**
+   * The places of {@code source} its words and pairs, reading {@code reads}, leave unread, each as
+   * {@code check} names it, as {@code Order.internalNote}, in the order it names them: with {@code
+   * excepted} empty, every place read by no word, below a place read through; otherwise only those
+   * of the places an {@code except} names that no word reads.
+   */
+  public List<String> unread(final T source, final Reads<T> reads, final List<ExceptRules.Named<T>> excepted) {
+    final var walk = new Walk(reads, excepted);
+    walk.listExcepted = !excepted.isEmpty();
+    walk.visit(source, "", null, props.simpleName(props.rawType(source)), true, new HashSet<>());
+    walk.unread.sort((a, b) -> a[0].compareToIgnoreCase(b[0]));
+    final var names = new ArrayList<String>(walk.unread.size());
+    for (final var each : walk.unread) names.add(each[0]);
+    return List.copyOf(names);
+  }
+
   /** One walk of the source's places. */
   private final class Walk {
+
+    // Whether the walk lists the places an except names that no word reads, rather than the
+    // places no word reads and no except names.
+    private boolean listExcepted;
 
     private final Map<String, Kind> marks = new HashMap<>();
     private final Map<String, String> words = new HashMap<>();
@@ -362,14 +382,17 @@ public final class ReadsAll<T> {
             )
           );
         }
-        if (excepts(raw, name)) continue;
+        final var exceptedHere = excepts(raw, name);
         if (kind == null) {
           // A container read only for its size is named whole: what it holds is not read.
           final var listedAs =
             sized.contains(at) || (also != null && sized.contains(also)) ? place + " beyond its size" : place;
-          unread.add(new String[] { listedAs, props.simpleName(raw) + "::" + property.reader() });
+          if (exceptedHere == listExcepted) unread.add(
+            new String[] { listedAs, props.simpleName(raw) + "::" + property.reader() }
+          );
           continue;
         }
+        if (exceptedHere) continue;
         if (kind == Kind.WHOLE) continue;
         for (final var each : held) {
           final var heldName = props.typeName(props.rawType(each));

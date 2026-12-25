@@ -206,8 +206,8 @@ class BridgeFieldTest {
         final var fromRuntime = runtime.map(user);
         final var runtimeCallers = List.copyOf(callers(loader));
         assertEquals(fromRuntime, fromGenerated);
-        assertEquals(OpticNode.Runs.GENERATED, generated.explain().declared().orElseThrow().runs());
-        assertTrue(runtime.explain().declared().isEmpty());
+        assertEquals(OpticNode.Runs.GENERATED, generated.explain().report().declared().orElseThrow().runs());
+        assertTrue(runtime.explain().report().declared().isEmpty());
         assertTrue(
           generatedCallers.stream().allMatch(n -> n.startsWith("fb.UserToUserDtoBridge")),
           generatedCallers::toString
@@ -516,8 +516,8 @@ class BridgeFieldTest {
         .loadClass("fb.MergeMappers")
         .getMethod("runtime")
         .invoke(null);
-      assertEquals(OpticNode.Runs.GENERATED, generated.explain().declared().orElseThrow().runs());
-      assertTrue(runtime.explain().declared().isEmpty());
+      assertEquals(OpticNode.Runs.GENERATED, generated.explain().report().declared().orElseThrow().runs());
+      assertTrue(runtime.explain().report().declared().isEmpty());
       final var customer = loader.loadClass("fb.MergedCustomer").getConstructors()[0].newInstance("c-1", "Ada");
       final var audit = loader.loadClass("fb.MergedAudit").getConstructors()[0].newInstance("sys");
       final var sources = Sources.of(customer, audit);
@@ -1140,13 +1140,13 @@ class BridgeFieldTest {
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
       final var field = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
-      assertEquals(OpticNode.Runs.GENERATED, field.explain().declared().orElseThrow().runs());
+      assertEquals(OpticNode.Runs.GENERATED, field.explain().report().declared().orElseThrow().runs());
       @SuppressWarnings("unchecked")
       final var plain = (Mapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
-      assertTrue(plain.explain().declared().isEmpty());
+      assertTrue(plain.explain().report().declared().isEmpty());
       @SuppressWarnings("unchecked")
       final var same = (Mapper<Object, Object>) field(loader, "fb.Mappers$Inner", "SAME");
-      assertTrue(same.explain().declared().isEmpty(), "a nested class is its own caller");
+      assertTrue(same.explain().report().declared().isEmpty(), "a nested class is its own caller");
       final var user = user(loader, "lovelace");
       assertNotEquals(field.map(user), same.map(user), "the nested class's rows run, not the field's bridge");
     }
@@ -2392,10 +2392,10 @@ class BridgeFieldTest {
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
       final var field = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
-      assertEquals(OpticNode.Runs.GENERATED, field.explain().declared().orElseThrow().runs());
+      assertEquals(OpticNode.Runs.GENERATED, field.explain().report().declared().orElseThrow().runs());
       @SuppressWarnings("unchecked")
       final var plain = (Mapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
-      assertTrue(plain.explain().declared().isEmpty());
+      assertTrue(plain.explain().report().declared().isEmpty());
     }
   }
 
@@ -2707,12 +2707,12 @@ class BridgeFieldTest {
     try (final var loader = load(c)) {
       @SuppressWarnings("unchecked")
       final var mapper = (Mapper<Object, Object>) field(loader, "fb.Mappers", "USER");
-      final var declared = mapper.explain().declared().orElseThrow();
+      final var declared = mapper.explain().report().declared().orElseThrow();
       assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
       assertTrue(declared.why().contains("was compiled without the javac tree API"), declared::why);
       @SuppressWarnings("unchecked")
       final var plain = (Mapper<Object, Object>) field(loader, "fb.Mappers", "PLAIN");
-      assertTrue(plain.explain().declared().isEmpty(), "a pair no field declares carries no node");
+      assertTrue(plain.explain().report().declared().isEmpty(), "a pair no field declares carries no node");
       assertEquals(
         "UserDto[userId=7, contact=ada@example.com, name=ada, nick=lovelace, kind=web, region=eu," +
           " handle=Handle[value=@ada], address=Address[city=Paris, zip=75001]]",
@@ -3060,7 +3060,7 @@ class BridgeFieldTest {
         final var user = user(loader, nick);
         assertEquals(runtime.map(user), generated.map(user));
       }
-      assertEquals(OpticNode.Runs.GENERATED, generated.explain().declared().orElseThrow().runs());
+      assertEquals(OpticNode.Runs.GENERATED, generated.explain().report().declared().orElseThrow().runs());
     }
   }
 

@@ -279,13 +279,13 @@ class SealedRootsTest {
         new Dispatched("", SrCircle.class, SrCircleDto.class),
         new Dispatched("", SrSquare.class, SrSquareDto.class)
       ),
-      mapper.explain().dispatched()
+      mapper.explain().report().dispatched()
     );
     assertTrue(mapper.explain().toString().contains("Cases:"), () -> mapper.explain().toString());
     final var trace = mapper.trace(SQUARE).toString();
     assertTrue(trace.contains("SrCircleDto (not taken)"), trace);
     assertTrue(trace.contains("✓ SrSquare"), trace);
-    final var nested = RuntimeWalk.walked(SrDrawing.class, SrDrawingDto.class).explain().dispatched();
+    final var nested = RuntimeWalk.walked(SrDrawing.class, SrDrawingDto.class).explain().report().dispatched();
     assertTrue(nested.contains(new Dispatched("main", SrCircle.class, SrCircleDto.class)), nested::toString);
   }
 }

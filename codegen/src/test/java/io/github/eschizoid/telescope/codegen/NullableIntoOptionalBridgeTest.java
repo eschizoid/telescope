@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -63,8 +62,7 @@ class NullableIntoOptionalBridgeTest {
     assertTrue(c.success(), c::errorMessages);
     try (final var loader = load(c)) {
       final var mapper = (Mapper<Object, Object>) loader.loadClass("no.Mappers").getField("M").get(null);
-      final var runs = mapper.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME);
-      assertEquals(bridged ? OpticNode.Runs.GENERATED : OpticNode.Runs.RUNTIME, runs);
+      assertEquals(bridged, mapper.explain().generated());
       final var note = loader.loadClass("no.Note").getConstructors()[0];
       final var author = loader.loadClass("no.Author").getConstructors()[0].newInstance("ann");
       return mapper.map(note.newInstance("hi", author)) + " " + mapper.map(note.newInstance("hi", null));

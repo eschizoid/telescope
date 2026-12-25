@@ -23,7 +23,7 @@ public final class RuntimeWalk {
    */
   public static <A, B> Mapper<A, B> walked(final Class<A> source, final Class<B> target) {
     final var mapper = Telescope.mapperForward(source, target, nullSourceValues(PROPAGATE));
-    final var report = mapper.explain();
+    final var report = mapper.explain().report();
     assertFalse(report.isEmpty(), () -> source.getSimpleName() + " → " + target.getSimpleName() + " took a bridge");
     assertTrue(report.declared().isEmpty(), report::toString);
     return mapper;

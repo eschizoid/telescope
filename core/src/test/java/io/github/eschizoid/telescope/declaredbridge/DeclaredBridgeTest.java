@@ -126,7 +126,7 @@ class DeclaredBridgeTest {
   @DisplayName("a write hint among the rows is compared by its kind, and the declaring class's mapper runs the bridge")
   void aWriteHintRowKeepsTheGeneratedBridge() {
     final var mapper = HintedMappers.HINTED;
-    assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
+    assertEquals(OpticNode.Runs.GENERATED, mapper.explain().report().declared().orElseThrow().runs());
     final var bean = mapper.map(new Hinted("n"));
     assertEquals("n", bean.getLabel());
     assertEquals("setters", bean.how(), "the hint's strategy builds the bean, not the builder AUTO prefers");
@@ -150,7 +150,7 @@ class DeclaredBridgeTest {
     assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
     assertEquals(null, mapper.patch(null, new PointDto("c", null)));
     assertInstanceOf(DeclaredFixtures.ForwardFieldMapper.class, ForwardMappers.FORWARD);
-    assertEquals(OpticNode.Runs.GENERATED, ForwardMappers.FORWARD.explain().declared().orElseThrow().runs());
+    assertEquals(OpticNode.Runs.GENERATED, ForwardMappers.FORWARD.explain().report().declared().orElseThrow().runs());
   }
 
   @Test

@@ -1947,6 +1947,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var parsed = (FieldRows.Parsed) read;
+    // The places of the source the chain reads nowhere, lambdas included, which explain() lists.
+    List<String> unread = null;
     if (parsed.chain() != null && parsed.constants() == null) {
       final var label = carrier.getSimpleName() + "." + field.getSimpleName();
       final var types = processingEnv.getTypeUtils();
@@ -1981,6 +1983,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         elementNotes.add(new ElementNote(field, carrier.getQualifiedName() + "#" + field.getSimpleName(), note));
       }
       final var verdict = mapAllVerdict(label, parsed, checked.byName(), rows);
+      unread = unreadPlaces(label, parsed, checked.byName(), rows);
       if (verdict != null) {
         for (final var note : verdict.notes()) {
           if (notedReads.add(note)) processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
@@ -2242,6 +2245,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     ) {
       takingFunctions.add(pair.lane() + " " + FieldRows.chainSimpleName(field));
     }
+    if (unread != null) chainUnread.put(pair.lane() + " " + FieldRows.chainSimpleName(field), unread);
     if (pair.chain()) ownLanes.put(pair.lane(), parsed.ownLanes());
     if (
       !roundEnv.processingOver() && (carriesLombokTrigger(parsed.source()) || carriesLombokTrigger(parsed.target()))
@@ -2281,6 +2285,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * its simple name: two chains of one class and field name in two packages share the simple name.
    */
   private final Set<String> takingFunctions = new HashSet<>();
+
+  /**
+   * The places of its source each chain's generated class reads nowhere, by lane and class, which
+   * its {@code BridgeFn} answers {@code explain()} with.
+   */
+  private final Map<String, List<String>> chainUnread = new HashMap<>();
 
   /** The extras of each chain whose words need any, by its pair. */
   private final Map<TypePair, ChainExtras> chainExtras = new HashMap<>();
@@ -6554,10 +6564,22 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     } else out.println("      return " + bridgeName + ".backward(t);");
     out.println("    }");
     out.println();
+    if (forwardOnly && chainUnread.containsKey(lane + " " + bridgeName)) {
+      out.println("    @Override");
+      out.println("    public java.util.List<String> unread() {");
+      out.println("      return java.util.List.of(" + quotedList(chainUnread.get(lane + " " + bridgeName)) + ");");
+      out.println("    }");
+      out.println();
+    }
     if (forwardOnly && takingFunctions.contains(lane + " " + bridgeName)) {
       out.println("    @Override");
       out.println("    public void withFunctions(final java.util.List<Object> functions) {");
       out.println("      " + bridgeName + ".__functions(functions);");
+      out.println("    }");
+      out.println();
+      out.println("    @Override");
+      out.println("    public String lambdaText(final int place) {");
+      out.println("      return " + bridgeName + ".__lambdaText(place);");
       out.println("    }");
       out.println();
     }
@@ -12376,6 +12398,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return new ReadsAll<>(props)
       .check(label, parsed.source().asType(), reads, mapAll.excepted(), true)
       .into(label, parsed.source().getQualifiedName().toString(), parsed.target().getQualifiedName().toString());
+  }
+
+  /**
+   * The places of its source the chain {@code label}, as {@code parsed} reads it, reads nowhere,
+   * each as {@code Order.internalNote}: for a {@code mapAll}, those its {@code except} names; for a
+   * plain {@code map}, every one no word and no pair of one name reads, a lambda's reads included,
+   * which the running program cannot see.
+   */
+  private List<String> unreadPlaces(
+    final String label,
+    final FieldRows.Parsed parsed,
+    final ReadsAll.Reads<TypeMirror> byName,
+    final FieldRows rows
+  ) {
+    final var mapAll = parsed.mapAll();
+    if (mapAll == null) return null;
+    final var props = new MirrorProps(processingEnv.getTypeUtils(), processingEnv.getElementUtils());
+    var reads = byName.and(new ReadsAll.Reads<>(mapAll.paths(), Map.of(), Set.of(), mapAll.notes(), mapAll.blind()));
+    final var seen = new HashSet<String>();
+    for (final var whole : mapAll.wholeFrom()) {
+      reads = reads.and(chainReads(label, whole.field(), whole.narrowed(), parsed.source(), rows, props, seen));
+    }
+    return new ReadsAll<>(props).unread(parsed.source().asType(), reads, mapAll.all() ? mapAll.excepted() : List.of());
   }
 
   /**

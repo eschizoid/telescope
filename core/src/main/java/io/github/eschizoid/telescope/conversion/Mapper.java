@@ -41,10 +41,6 @@ public class Mapper<A, B> implements Function<A, B> {
   // mapper, whose A→C projection has no single property table.
   private final List<OpticNode> explainTrail;
 
-  // Whether a value trace would show a property: a trail of only the node naming the generated
-  // bridge a mapper runs has none, so its map skips the logger as a bridge called directly does.
-  private final boolean traced;
-
   // Whether this mapper converts through a generated bridge, which a generated class may then
   // specialise.
   private final boolean generated;
@@ -55,14 +51,16 @@ public class Mapper<A, B> implements Function<A, B> {
   // null for every other mapper.
   private final Supplier<Mapper<A, B>> chain;
 
-  private static boolean traced(final List<OpticNode> trail) {
-    for (final var node : trail) if (!(node instanceof OpticNode.Declared)) return true;
-    return false;
-  }
+  // For a mapper declared as a chain, and every copy of it bound to its services, what explain()
+  // says, worked out when it is asked for, and what it says of a copy bound to its services; null
+  // for every other mapper.
+  private final Supplier<Explanation> explained;
+  private final Supplier<Explanation> explainedBound;
 
-  // System.Logger from java.base: the structure at DEBUG when built, each conversion's values at
-  // TRACE from map(), each built lazily and only when its level is on. The logger is named by the
-  // simple names of the pair, which two pairs of one simple name in two packages share.
+  // System.Logger from java.base: the structure at DEBUG when built, lazily and only when the
+  // level is on. No level logs a conversion's values, which only a trace someone asks for shows.
+  // The logger is named by the simple names of the pair, which two pairs of one simple name in two
+  // packages share.
   private static final String LOGGER_PREFIX = "io.github.eschizoid.telescope.mapper.";
   private final Logger logger;
 
@@ -86,16 +84,28 @@ public class Mapper<A, B> implements Function<A, B> {
     final List<OpticNode> explainTrail,
     final boolean generated
   ) {
+    this(forward, sourceClass, targetClass, explainTrail, generated, true);
+  }
+
+  private Mapper(
+    final Getter<A, B> forward,
+    final Class<A> sourceClass,
+    final Class<B> targetClass,
+    final List<OpticNode> explainTrail,
+    final boolean generated,
+    final boolean logged
+  ) {
     this.generated = generated;
     this.services = null;
     this.chain = null;
+    this.explained = null;
+    this.explainedBound = null;
     this.forward = forward;
     this.sourceClass = sourceClass;
     this.targetClass = targetClass;
     this.explainTrail = List.copyOf(explainTrail);
-    this.traced = traced(this.explainTrail);
     this.logger = System.getLogger(LOGGER_PREFIX + sourceClass.getSimpleName() + "." + targetClass.getSimpleName());
-    if (!this.explainTrail.isEmpty() && logger.isLoggable(Level.DEBUG)) logger.log(
+    if (logged && !this.explainTrail.isEmpty() && logger.isLoggable(Level.DEBUG)) logger.log(
       Level.DEBUG,
       () -> "map " + sourceClass.getSimpleName() + " → " + targetClass.getSimpleName() + "\n" + explain()
     );
@@ -123,22 +133,30 @@ public class Mapper<A, B> implements Function<A, B> {
     this.sourceClass = built.sourceClass;
     this.targetClass = built.targetClass;
     this.explainTrail = built.explainTrail;
-    this.traced = built.traced;
     this.logger = built.logger;
     this.generated = true;
     this.services = built.services;
     this.chain = null;
+    this.explained = built.explained;
+    this.explainedBound = built.explainedBound;
   }
 
   /**
    * <b>Module-internal seam — NOT public API.</b> The mapper a chain declared by {@code
    * Telescope.map(...)} is: every method answers as {@code built} does, the mapper of the chain's
-   * words, built the first time a conversion, {@link #explain()}, {@link #needs()} or {@link #with}
-   * needs it, and refused then.
+   * words, built the first time a conversion, {@link #needs()} or {@link #with} needs it, and
+   * refused then; {@link #explain()} answers what {@code explained} gives, and on a copy {@link
+   * #with} binds what {@code explainedBound} gives.
    *
    * @throws IllegalArgumentException for any class but the chain's own
    */
-  protected Mapper(final Class<A> source, final Class<B> target, final Supplier<Mapper<A, B>> built) {
+  protected Mapper(
+    final Class<A> source,
+    final Class<B> target,
+    final Supplier<Mapper<A, B>> built,
+    final Supplier<Explanation> explained,
+    final Supplier<Explanation> explainedBound
+  ) {
     if (!(this instanceof MapChain<?, ?>)) throw new IllegalArgumentException(
       "Only a chain started by Telescope.map(...) is built on first use"
     );
@@ -146,24 +164,39 @@ public class Mapper<A, B> implements Function<A, B> {
     this.sourceClass = source;
     this.targetClass = target;
     this.explainTrail = List.of();
-    this.traced = false;
     this.logger = System.getLogger(LOGGER_PREFIX + source.getSimpleName() + "." + target.getSimpleName());
     this.generated = false;
     this.services = null;
     this.chain = built;
+    this.explained = explained;
+    this.explainedBound = explainedBound;
   }
 
   /** {@code from}, holding {@code services}. */
   private Mapper(final Mapper<A, B> from, final ServiceNeeds services) {
+    this(from, services, from.explained, from.explainedBound);
+  }
+
+  /**
+   * {@code from}, holding {@code services}, explained as {@code explained} says, and bound copies
+   * of it as {@code explainedBound} says.
+   */
+  private Mapper(
+    final Mapper<A, B> from,
+    final ServiceNeeds services,
+    final Supplier<Explanation> explained,
+    final Supplier<Explanation> explainedBound
+  ) {
     this.forward = from.forward;
     this.sourceClass = from.sourceClass;
     this.targetClass = from.targetClass;
     this.explainTrail = from.explainTrail;
-    this.traced = from.traced;
     this.logger = from.logger;
     this.generated = from.generated;
     this.services = services;
     this.chain = null;
+    this.explained = explained;
+    this.explainedBound = explainedBound;
   }
 
   /**
@@ -199,7 +232,11 @@ public class Mapper<A, B> implements Function<A, B> {
    */
   @SuppressWarnings("unchecked")
   public final Mapper<A, B> with(final Object... services) {
-    if (chain != null) return chain.get().with(services);
+    if (chain != null) {
+      // The bound copy says what the chain says, its words, bound.
+      final var bound = chain.get().with(services);
+      return new Mapper<>(bound, bound.services, explainedBound, explainedBound);
+    }
     if (this.services == null) {
       ServiceNeeds.refuseAny(
         "Mapper<" + sourceClass.getSimpleName() + ", " + targetClass.getSimpleName() + ">",
@@ -246,6 +283,21 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
+   * <b>Module-internal seam — NOT public API.</b> The mapper a chain's words are built into,
+   * running {@code forward}: the chain says what it does itself, so this mapper logs nothing when
+   * it is built, and keeps {@code explainTrail} for its value trace alone.
+   */
+  public static <A, B> Mapper<A, B> ofChain(
+    final Function<? super A, ? extends B> forward,
+    final Class<A> sourceClass,
+    final Class<B> targetClass,
+    final List<OpticNode> explainTrail
+  ) {
+    final Getter<A, B> getter = forward::apply;
+    return new Mapper<>(getter, sourceClass, targetClass, explainTrail, false, false);
+  }
+
+  /**
    * <b>Module-internal seam — NOT public API.</b> As {@link #create(Function, Class, Class)}, with
    * the decisions the deep-mapping engine resolved, which {@link #explain()} reports.
    */
@@ -260,16 +312,27 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
-   * Describes what this mapper does, as a queryable {@link OpticReport}: the properties it pairs,
-   * the conversions it applies, the target properties it skips and why, the source properties it
-   * leaves unused, and whether it runs generated code. Built from the decisions the mapper converts
-   * with, so it cannot drift from them.
+   * Says what this mapper does: one line for each property of what it makes, in the order its class
+   * declares them, each the word written for it, or {@code by name} and the conversion, with
+   * objects mapped by name shown property by property below their line; then the source properties
+   * no line reads. The first line names the mapper and says whether it runs generated code. Worked
+   * out when it is asked for, never when the mapper is built, and holding no value a conversion was
+   * given.
    *
-   * @return the structure of this mapper's conversion; never null
+   * <pre>{@code
+   * Mappers.RECEIPT  Order → Receipt  generated code, shop.Mappers_RECEIPT
+   *   number        by name
+   *   customerName  set(Receipt::customerName).from(Order::customer, Customer::name).orElse("walk-in")
+   *   not read      Order.internalNote
+   * }</pre>
+   *
+   * @return what this mapper does; never null
+   * @throws IllegalStateException for a chain whose words are refused, as its first use is
    */
-  public final OpticReport explain() {
+  public final Explanation explain() {
+    if (explained != null) return explained.get();
     if (chain != null) return chain.get().explain();
-    return new OpticReport(ServiceNeeds.withNested(explainTrail, services));
+    return Explanation.ofReport(new OpticReport(ServiceNeeds.withNested(explainTrail, services)));
   }
 
   /**
@@ -293,13 +356,7 @@ public class Mapper<A, B> implements Function<A, B> {
   public B map(final A a) {
     requireBound();
     if (a == null) return null;
-    final B result = forward.get(a);
-    // The value trace comes from the result already made, never from mapping again, and the level
-    // is asked first, so a conversion with TRACE off allocates nothing for it.
-    if (traced && logger.isLoggable(Level.TRACE)) logger.log(Level.TRACE, () ->
-      MappingTraces.of(a, result, explainTrail).toString()
-    );
-    return result;
+    return forward.get(a);
   }
 
   /**

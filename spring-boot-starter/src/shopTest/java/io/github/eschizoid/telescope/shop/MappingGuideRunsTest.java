@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -97,7 +96,7 @@ class MappingGuideRunsTest {
   @DisplayName("every mapper the guide shows runs the code the processor generated")
   void generated() {
     for (final var mapper : List.of(ShippingMappers.EMAIL, CategoryMappers.MENU)) {
-      assertThat(mapper.explain().declared()).map(OpticNode.Declared::runs).contains(OpticNode.Runs.GENERATED);
+      assertThat(mapper.explain().generated()).isTrue();
     }
   }
 

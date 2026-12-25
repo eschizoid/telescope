@@ -397,7 +397,7 @@ class FromMapRefusalCrossPathTest {
         failures.add(c.name() + ": the runtime refused it: " + e.getMessage());
         continue;
       }
-      final var skipped = runtime.explain().skipped();
+      final var skipped = runtime.explain().report().skipped();
       if (!skipped.equals(List.of(new OpticNode.Skipped(c.property(), OpticNode.Reason.MISSING_SOURCE)))) {
         failures.add(c.name() + ": the runtime explains the property as " + skipped);
       }

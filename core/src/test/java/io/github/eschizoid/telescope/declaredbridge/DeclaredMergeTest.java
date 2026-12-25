@@ -46,8 +46,8 @@ class DeclaredMergeTest {
     assertEquals(before + 1, MergeFixtures.CALLS.get());
     assertEquals(runtime().map(sources), built);
     assertEquals(new Profile("c-1", "Ada", "sys"), built);
-    assertEquals(OpticNode.Runs.GENERATED, Declared.PROFILE.explain().declared().orElseThrow().runs());
-    assertTrue(runtime().explain().declared().isEmpty());
+    assertEquals(OpticNode.Runs.GENERATED, Declared.PROFILE.explain().report().declared().orElseThrow().runs());
+    assertTrue(runtime().explain().report().declared().isEmpty());
   }
 
   @Test
@@ -66,7 +66,7 @@ class DeclaredMergeTest {
     final var before = MergeFixtures.CALLS.get();
     assertEquals(new Profile("c-1", "Ada", "sys"), OtherKinds.PROFILE.map(Sources.of(CUSTOMER, AUDIT)));
     assertEquals(before, MergeFixtures.CALLS.get());
-    final var declared = OtherKinds.PROFILE.explain().declared().orElseThrow();
+    final var declared = OtherKinds.PROFILE.explain().report().declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertTrue(
       declared
@@ -84,7 +84,7 @@ class DeclaredMergeTest {
     final var before = MergeFixtures.CALLS.get();
     assertEquals(new Profile("c-1", "Ada", "Ada"), OtherAccessors.PROFILE.map(Sources.of(CUSTOMER, AUDIT)));
     assertEquals(before, MergeFixtures.CALLS.get());
-    final var declared = OtherAccessors.PROFILE.explain().declared().orElseThrow();
+    final var declared = OtherAccessors.PROFILE.explain().report().declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertTrue(declared.why().contains("name>by"), declared.why());
   }

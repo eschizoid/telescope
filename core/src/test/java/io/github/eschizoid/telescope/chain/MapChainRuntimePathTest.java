@@ -12,7 +12,6 @@ import io.github.eschizoid.telescope.chain.Shop.Order;
 import io.github.eschizoid.telescope.chain.Shop.PickList;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Handler;
@@ -79,12 +78,12 @@ class MapChainRuntimePathTest {
       messages
     );
     assertEquals(
-      "telescope-codegen compiled io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and generated no" +
-        " code for this mapper, since io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested" +
-        " class",
-      Warned.PICK_LIST.explain().declared().orElseThrow().why()
+      "Warned.PICK_LIST  Order → PickList  at run time: telescope-codegen compiled" +
+        " io.github.eschizoid.telescope.chain.MapChainRuntimePathTest$Warned and generated no code for this mapper," +
+        " since io.github.eschizoid.telescope.chain.MapChainRuntimePathTest.Warned is a nested class",
+      Warned.PICK_LIST.explain().toString().lines().findFirst().orElseThrow()
     );
-    assertEquals(OpticNode.Runs.RUNTIME, Warned.PICK_LIST.explain().declared().orElseThrow().runs());
+    assertFalse(Warned.PICK_LIST.explain().generated());
   }
 
   @Test

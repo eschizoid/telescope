@@ -133,6 +133,6 @@ class CollectionPathsTest {
   }
 
   private static List<String> collections(final Mapper<?, ?> mapper) {
-    return mapper.explain().collections().stream().map(OpticNode.CollectionWrite::toString).sorted().toList();
+    return mapper.explain().report().collections().stream().map(OpticNode.CollectionWrite::toString).sorted().toList();
   }
 }

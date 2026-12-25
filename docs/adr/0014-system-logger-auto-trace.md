@@ -1,6 +1,6 @@
 # ADR-0014: Auto-logging explain()/trace() via `System.Logger`
 
-**Status:** Accepted · **Date:** 2026-07-05
+**Status:** Accepted · **Date:** 2026-07-05 · **Amended:** 2026-12-25
 
 ## Context
 
@@ -84,3 +84,16 @@ TRACE io...mapper.UserDto.User - ✓ firstName "Ada" → givenName "Ada"
   logger to `TRACE` additionally fires the per-forward values. An adopter who wants the two lines to carry distinct
   SLF4J levels installs the direct `slf4j-jdk-platform-logging` provider (a `System.LoggerFinder`), bypassing JUL.
   Pinned end-to-end by `MapperLoggingTest` in the Spring order-service demo.
+
+## Amendment (2026-12-25): no level logs a value
+
+A trace prints the values a mapper is given, and nothing else in telescope does: a log line holding a customer's address
+or an order's note reaches every place the application's logs go. So no log level turns a trace on. `map` and `forward`
+log nothing, at any level, and `trace(value)` is only ever something called, in a test or a debugger, with a value
+chosen for it. In production a failure names the mapper and the line, `in Mappers.RECEIPT, set(Receipt::day)`, and that
+is enough to find it.
+
+`explain()` holds no value but those written in the mapper, so it stays at `DEBUG`, once for each mapper, on the same
+logger names. A mapper of `map(...).to(...)`, `mapAll` or `apply(...).to(...)` logs what its `explain()` says when it is
+first used, which is when it is built, and works the text out only when `DEBUG` is on; the older factories keep logging
+their report when they are built, until they leave.

@@ -193,7 +193,7 @@ class FromMapRegistrationFaultsTest {
           new Extracted("length", "length", "int", WhenAbsent.REFUSES),
           new Extracted("origin", "origin", "Other", WhenAbsent.REFUSES)
         ),
-        mapper.explain().extractions()
+        mapper.explain().report().extractions()
       );
     }
   }

@@ -21,7 +21,7 @@ class MappingTelescopeIntrospectionTest {
   @Test
   @DisplayName("mapper(...).explain() surfaces the same-name field rows")
   void mapperExplainSurfacesRows() {
-    final var report = Telescope.mapperForward(Source.class, Target.class).explain();
+    final var report = Telescope.mapperForward(Source.class, Target.class).explain().report();
     assertTrue(report.mapped().contains(new Mapped("name", "name")), report::toString);
     assertTrue(report.mapped().contains(new Mapped("city", "city")), report::toString);
     assertTrue(report.skipped().isEmpty(), report::toString);

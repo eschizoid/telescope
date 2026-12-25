@@ -203,6 +203,7 @@ class MapperIntoCollectionTest {
         List.of("OrderEntity.lines: through OrderEntity.addLine(LineEntity)"),
         Telescope.mapperForward(Order.class, OrderEntity.class)
           .explain()
+          .report()
           .collections()
           .stream()
           .map(Object::toString)

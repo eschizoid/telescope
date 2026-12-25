@@ -33,6 +33,7 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
+import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -2584,10 +2585,8 @@ final class FieldRows {
             : "switch (0) { default -> { try { yield " +
               entry.getValue() +
               "; } catch (final RuntimeException __failure) { throw io.github.eschizoid.telescope.conversion.MappedAt.at(" +
-              "__failure, \"in " +
-              fieldName +
-              ", " +
-              place +
+              "__failure, \"" +
+              ChainWording.place(fieldName, place) +
               "\"); } } }"
         );
       }
@@ -2601,6 +2600,9 @@ final class FieldRows {
 
     /** The place among all the steps of the chain's from words of each function above. */
     private final List<Integer> functionPlaces = new ArrayList<>();
+
+    /** The source text of each function above, or null where the compiler gives none. */
+    private final List<String> functionTexts = new ArrayList<>();
 
     /** How many steps the from words read so far hold, as the chain counts them. */
     private int fromSteps;
@@ -2664,7 +2666,56 @@ final class FieldRows {
           .append(");\n");
       }
       all.add(taking.append("  }\n").toString());
+      // explain() shows each lambda as written, which the running program does not hold.
+      final var texts = new StringBuilder(
+        "  static String __lambdaText(final int place) {\n    return switch (place) {\n"
+      );
+      for (var i = 0; i < functions.size(); i++) {
+        if (functionTexts.get(i) == null) continue;
+        texts
+          .append("      case ")
+          .append(functionPlaces.get(i))
+          .append(" -> \"")
+          .append(escaped(functionTexts.get(i)))
+          .append("\";\n");
+      }
+      all.add(texts.append("      default -> null;\n    };\n  }\n").toString());
       return List.copyOf(all);
+    }
+
+    /**
+     * The text of {@code tree} as the source writes it, each line break and the spaces around it
+     * one space, or null where the compiler holds no text for it.
+     */
+    private String sourceText(final Tree tree) {
+      final var positions = trees.getSourcePositions();
+      final var start = positions.getStartPosition(unit, tree);
+      final var end = positions.getEndPosition(unit, tree);
+      try {
+        final var content = unit.getSourceFile().getCharContent(true);
+        if (start < 0 || end <= start || end > content.length()) return null;
+        return content.subSequence((int) start, (int) end).toString().replaceAll("\\s*\\R\\s*", " ");
+      } catch (final IOException e) {
+        return null;
+      }
+    }
+
+    /** {@code text} escaped to stand between the quotes of a Java string literal. */
+    private static String escaped(final String text) {
+      final var out = new StringBuilder();
+      for (var i = 0; i < text.length(); i++) {
+        final var c = text.charAt(i);
+        switch (c) {
+          case '\\' -> out.append("\\\\");
+          case '"' -> out.append("\\\"");
+          case '\t' -> out.append("\\t");
+          default -> {
+            if (c < ' ') out.append(String.format(Locale.ROOT, "\\u%04x", (int) c));
+            else out.append(c);
+          }
+        }
+      }
+      return out.toString();
     }
 
     /**
@@ -3226,7 +3277,7 @@ final class FieldRows {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), valueText);
-      places.put(t.property(), "set(" + simple(target) + "::" + t.method() + ")");
+      places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
       lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");
@@ -3603,6 +3654,7 @@ final class FieldRows {
         final var function = "__fn" + functions.size();
         functions.add(typeText(type));
         functionPlaces.add(stepPlaces.get(lambda));
+        functionTexts.add(sourceText(lambda));
         return function + "().apply(" + value + ")";
       }
       if (!(arg instanceof MemberReferenceTree reference)) return Refused.javacReports(arg);
@@ -4806,7 +4858,7 @@ final class FieldRows {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
-      places.put(t.property(), "set(" + simple(target) + "::" + t.method() + ")");
+      places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
       lastFilled = t.property();
       rowKinds.add(supplier ? "Compute" : "ComputeFromSource");
       rowAccessors.add(">");
@@ -6548,7 +6600,7 @@ final class FieldRows {
         return new Refused(row, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));
       }
       computedFrom.put(t.property(), value);
-      places.put(t.property(), "set(" + simple(target) + "::" + t.method() + ")");
+      places.put(t.property(), ChainWording.setWord(simple(target), t.method()));
       lastFilled = t.property();
       rowKinds.add("ComputeFromSource");
       rowAccessors.add(">");

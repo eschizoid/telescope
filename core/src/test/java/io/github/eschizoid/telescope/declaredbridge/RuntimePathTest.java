@@ -196,7 +196,7 @@ class RuntimePathTest {
       ),
       warnings.messages()
     );
-    final var declared = ((Mapper<?, ?>) warnings.value()).explain().declared().orElseThrow();
+    final var declared = ((Mapper<?, ?>) warnings.value()).explain().report().declared().orElseThrow();
     assertEquals(OpticNode.Runs.RUNTIME, declared.runs());
     assertEquals(
       "telescope-codegen did not compile rp.Mappers, so no bridge was generated from its rows",
@@ -262,7 +262,10 @@ class RuntimePathTest {
       }
     });
     assertEquals(List.of(), warnings.messages());
-    assertEquals(OpticNode.Runs.GENERATED, ((Mapper<?, ?>) warnings.value()).explain().declared().orElseThrow().runs());
+    assertEquals(
+      OpticNode.Runs.GENERATED,
+      ((Mapper<?, ?>) warnings.value()).explain().report().declared().orElseThrow().runs()
+    );
   }
 
   @Test
