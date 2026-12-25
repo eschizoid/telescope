@@ -245,8 +245,10 @@ would: a nested object in the one held, a list or set of values by the rules of 
 assertEquals(BY_NAME.update(held(), new X(v)), RENAMED.update(held(), new Z(v)));
 ```
 
-Not true by design where by name the change is refused, as for a held record: there the word hands the sent value
-across.
+Where by name the change is refused, the renamed one is refused in the same words, except for a held record or a class
+of the JDK, which the word hands across as a value: a mutable object of the sender's never becomes part of the held
+object without a step that makes it. An `orElse` gives its default only where nothing is sent; what is sent merges as
+without it.
 
 **A protected property is never written.** Neither `update` nor `replace` writes it, nor a new element's build.
 

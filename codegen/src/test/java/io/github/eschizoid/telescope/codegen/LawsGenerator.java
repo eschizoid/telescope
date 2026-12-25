@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * Invents models, mappers over them and values for them, from one seed. Everything it makes is
@@ -395,11 +396,15 @@ final class LawsGenerator {
 
   // ---- apply models -----------------------------------------------------------------------
 
+  /** Whether the apply model being invented renames an object whose twin by name is refused. */
+  private boolean refusedTwin;
+
   /** A model of {@code apply(X.class).to(H.class)}. */
   ApplyModel applyModel() {
     final var held = new ArrayList<Prop>();
     final var sent = new ArrayList<Prop>();
     final var renames = new LinkedHashMap<String, String>();
+    refusedTwin = false;
     held.add(new Prop("id", Scalar.STRING));
     final var pool = new ArrayList<>(
       List.of("name", "count", "level", "big", "flag", "color", "inner", "tags", "set", "flags", "rooms", "lines")
@@ -423,7 +428,11 @@ final class LawsGenerator {
         // container is sent as the held class; an object as NB, N with no primitive, since a sent
         // class holds none.
         if (!(props[0].ty() instanceof Scalar)) {
-          final var same = boxedNested(props[0].ty());
+          // Now and then an object as N, whose int a sent class may not hold: refused by name,
+          // and so renamed.
+          final var refused = name.equals("inner") && !refusedTwin && chance(20);
+          if (refused) refusedTwin = true;
+          final var same = refused ? props[0].ty() : boxedNested(props[0].ty());
           props = new Prop[] { new Prop(name, same), new Prop(name, same) };
         }
       }
@@ -441,7 +450,9 @@ final class LawsGenerator {
       List.of("id"),
       renames,
       lines,
-      lines != null && chance(50)
+      lines != null && chance(50),
+      renames.containsKey("inner") && !refusedTwin && chance(50) ? Set.of("inner") : Set.of(),
+      refusedTwin
     );
   }
 

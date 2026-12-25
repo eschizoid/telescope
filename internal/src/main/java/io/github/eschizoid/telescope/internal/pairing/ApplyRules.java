@@ -63,8 +63,9 @@ public final class ApplyRules<T> {
    * the classes its mapper changes, whether that mapper has a {@code matching}, and the mapper as a
    * message names it; a {@code using} names in {@code mapper} the method it calls, as {@code
    * Catalog::price}. A {@code from} is {@code alone} where its one step reads {@code reads} and no
-   * {@code orElse} follows it: the held property is then written as from a sent property of its own
-   * name.
+   * {@code orElse} follows it, and {@code aloneOrElse} where an {@code orElse} does: the held
+   * property is then written as from a sent property of its own name, the default where nothing
+   * was sent.
    */
   public record Word<T>(
     Kind kind,
@@ -76,7 +77,8 @@ public final class ApplyRules<T> {
     boolean elementKeyed,
     String mapper,
     Set<String> elementExcepted,
-    boolean alone
+    boolean alone,
+    boolean aloneOrElse
   ) {
     public Word {
       elementExcepted = Set.copyOf(elementExcepted);
@@ -93,7 +95,7 @@ public final class ApplyRules<T> {
       final boolean elementKeyed,
       final String mapper
     ) {
-      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, Set.of(), false);
+      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, Set.of(), false, false);
     }
 
     /** A word that is no {@code from} of one step alone. */
@@ -108,7 +110,19 @@ public final class ApplyRules<T> {
       final String mapper,
       final Set<String> elementExcepted
     ) {
-      this(kind, property, written, reads, elementSent, elementHeld, elementKeyed, mapper, elementExcepted, false);
+      this(
+        kind,
+        property,
+        written,
+        reads,
+        elementSent,
+        elementHeld,
+        elementKeyed,
+        mapper,
+        elementExcepted,
+        false,
+        false
+      );
     }
   }
 
@@ -152,7 +166,7 @@ public final class ApplyRules<T> {
   }
 
   /** What writes one held property. */
-  public sealed interface Step<T> permits Copy, Nested, Values, Entries, Refer, Worded, Each {
+  public sealed interface Step<T> permits Copy, Nested, Values, Entries, Refer, Worded, Each, Defaulted {
     /** The held property written. */
     String property();
   }
@@ -203,6 +217,18 @@ public final class ApplyRules<T> {
    * {@code key} a {@code matching} names, only on a new object, so a matched one keeps its key.
    */
   public record Worded<T>(String property, int word, T type, boolean key) implements Step<T> {}
+
+  /**
+   * The held property, renamed by a {@code from} with an {@code orElse}: changed by {@code step}
+   * where sent property {@code sent} gives a value, else written by the word, which gives the
+   * default.
+   */
+  public record Defaulted<T>(Step<T> step, Worded<T> otherwise, String sent) implements Step<T> {
+    @Override
+    public String property() {
+      return step.property();
+    }
+  }
 
   /** The held collection, written by the {@code each} at {@code word} from its sent namesake. */
   public record Each<T>(String property, String sent, int word) implements Step<T> {}
@@ -331,8 +357,15 @@ public final class ApplyRules<T> {
           continue;
         }
         // A from reading one sent property alone changes the held object, collection or map as
-        // that property would if it had the held one's name; a value is written by the word.
-        if (word.kind() == Kind.FROM && word.alone() && word.reads() != null && !name.equals(declared.keyHeld())) {
+        // A from reading one sent property alone changes the held object, collection or map as
+        // that property would if it had the held one's name, and is refused where that one is; a
+        // value is written by the word, and so is the default where nothing was sent.
+        if (
+          word.kind() == Kind.FROM &&
+          (word.alone() || word.aloneOrElse()) &&
+          word.reads() != null &&
+          !name.equals(declared.keyHeld())
+        ) {
           final var renamed = renamed(
             field,
             heldName,
@@ -341,12 +374,17 @@ public final class ApplyRules<T> {
             sent,
             property,
             sentProps.get(word.reads()),
+            accessor,
             pairs,
             excepted
           );
           if (renamed != null) {
             read.add(word.reads());
-            steps.add(renamed);
+            if (renamed.step() == null) refusals.addAll(renamed.refusals());
+            else if (word.aloneOrElse()) steps.add(
+              new Defaulted<>(renamed.step(), new Worded<>(name, at, property.member(), false), word.reads())
+            );
+            else steps.add(renamed.step());
             continue;
           }
         }
@@ -460,6 +498,7 @@ public final class ApplyRules<T> {
           case Refer<T> refer -> refer.sent();
           case Each<T> written -> written.sent();
           case Worded<T> __ -> null;
+          case Defaulted<T> defaulted -> defaulted.sent();
         };
         if (read == null) continue;
         if (step instanceof Each<T> written) reads.add(
@@ -586,12 +625,14 @@ public final class ApplyRules<T> {
   }
 
   /**
-   * The step writing held {@code property} of {@code held} from {@code sentProperty}, as from a
-   * sent property of the held one's name: a nested object, a collection or a map, or a reference;
-   * null where that writes a value, or would be refused, which the word then writes. The plans of
-   * nested pairs it makes are kept only where it gives a step.
+   * What a {@code from} reading {@code sentProperty} alone does to held {@code property}: the step
+   * a sent property of the held one's name would take, a nested object, a collection or a map, or
+   * a reference, or the refusals that one would meet, in its words; null where it writes a value,
+   * which the word then writes. A held record or a class of the JDK the change refuses by name is
+   * a value too, handed across. The plans of nested pairs it makes are kept only where it gives a
+   * step.
    */
-  private Step<T> renamed(
+  private Renamed<T> renamed(
     final String field,
     final String heldName,
     final String sentName,
@@ -599,6 +640,7 @@ public final class ApplyRules<T> {
     final T sent,
     final Property<T> property,
     final Property<T> sentProperty,
+    final String top,
     final Map<String, Plan<T>> pairs,
     final Set<String> excepted
   ) {
@@ -607,7 +649,6 @@ public final class ApplyRules<T> {
     final var steps = new ArrayList<Step<T>>();
     final var tried = new LinkedHashMap<>(pairs);
     final var name = property.name();
-    final var as = new Property<T>(name, sentProperty.member(), sentProperty.declared());
     pair(
       field,
       heldName,
@@ -615,8 +656,8 @@ public final class ApplyRules<T> {
       held,
       sent,
       property,
-      Map.of(name, as),
-      null,
+      Map.of(name, sentProperty),
+      top,
       null,
       refusals,
       steps,
@@ -624,18 +665,26 @@ public final class ApplyRules<T> {
       tried,
       excepted
     );
-    if (!refusals.isEmpty() || steps.size() != 1) return null;
-    final var sentAs = sentProperty.name();
+    if (!refusals.isEmpty()) {
+      final var heldType = props.erasure(property.member());
+      final var value = props.isRecordType(heldType) || props.typeName(heldType).startsWith("java.");
+      return value ? null : new Renamed<>(null, List.copyOf(refusals));
+    }
+    if (steps.size() != 1) return null;
     final Step<T> step = switch (steps.getFirst()) {
-      case Nested<T> nested -> new Nested<>(name, sentAs, nested.pair());
-      case Values<T> values -> new Values<>(name, sentAs, values.type());
-      case Entries<T> entries -> new Entries<>(name, sentAs, entries.type(), entries.pair());
-      case Refer<T> refer -> new Refer<>(name, sentAs, refer.reference(), refer.carried());
+      case Nested<T> nested -> nested;
+      case Values<T> values -> values;
+      case Entries<T> entries -> entries;
+      case Refer<T> refer -> new Refer<>(name, sentProperty.name(), refer.reference(), refer.carried());
       default -> null;
     };
-    if (step != null) pairs.putAll(tried);
-    return step;
+    if (step == null) return null;
+    pairs.putAll(tried);
+    return new Renamed<>(step, List.of());
   }
+
+  /** What a renamed property does: its step, or the refusals it meets. */
+  private record Renamed<T>(Step<T> step, List<String> refusals) {}
 
   /**
    * The step writing held {@code property} of {@code held} from its sent namesake on {@code sent},
@@ -669,12 +718,14 @@ public final class ApplyRules<T> {
       );
       return;
     }
-    read.add(name);
+    // The sent property read, which a renamed held property reads under another name.
+    final var sentKey = sentProperty.name();
+    read.add(sentKey);
     // At the mapper's own pair, protecting the held property also leaves its sent namesake unread.
-    final var protect = top == null ? handOver : "protect(" + top + ") and take " + name + " out of " + sentName;
+    final var protect = top == null ? handOver : "protect(" + top + ") and take " + sentKey + " out of " + sentName;
     final var heldType = property.member();
     final var sentType = sentProperty.member();
-    final var sentAt = sentPath + "." + name;
+    final var sentAt = sentPath + "." + sentKey;
     final var reference = facts.reference(held, name);
     if (reference != null && !props.isAssignable(sentType, reference.entity())) {
       refer(field, path, sentAt, held, sent, name, sentType, reference, protect, refusals, steps);
@@ -698,11 +749,11 @@ public final class ApplyRules<T> {
           return;
         }
         final var key = planPair(field, path, sentAt, heldValue, sentValue, handOver, refusals, pairs, excepted);
-        steps.add(new Entries<>(name, name, heldType, key));
+        steps.add(new Entries<>(name, sentKey, heldType, key));
         return;
       }
       if (valuesFit(heldType, sentType)) {
-        steps.add(new Values<>(name, name, heldType));
+        steps.add(new Values<>(name, sentKey, heldType));
         return;
       }
       final var heldElement = element(heldType);
@@ -747,7 +798,7 @@ public final class ApplyRules<T> {
         refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
         return;
       }
-      steps.add(new Copy<>(name, name, heldType, props.isPrimitive(heldType), false, widen));
+      steps.add(new Copy<>(name, sentKey, heldType, props.isPrimitive(heldType), false, widen));
       return;
     }
     if (props.isAssignable(sentType, heldType) && !nestable(heldType)) {
@@ -755,7 +806,7 @@ public final class ApplyRules<T> {
         refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
         return;
       }
-      steps.add(new Copy<>(name, name, heldType, false, false, null));
+      steps.add(new Copy<>(name, sentKey, heldType, false, false, null));
       return;
     }
     if (nestable(heldType) && nestable(sentType)) {
@@ -767,7 +818,7 @@ public final class ApplyRules<T> {
               ").from(" +
               sentName +
               "::" +
-              name(sent, name) +
+              name(sent, sentKey) +
               "), which hands the sent " +
               props.simpleName(heldType) +
               " across, or " +
@@ -782,33 +833,23 @@ public final class ApplyRules<T> {
         refusals.add(ApplyWording.noSetter(field, path, props.simpleName(held), setter(name), protect));
         return;
       }
-      // Below the mapper's own pair no word reaches; a held object the sent one can stand for is
-      // handed across.
+      // Below the mapper's own pair no word reaches. A mutable object of the sender's becomes part
+      // of the held graph only through a step that makes the held one.
       final var across =
-        top != null && props.isAssignable(sentType, heldType)
+        top != null
           ? "write set(" +
             top +
             ").from(" +
             sentName +
             "::" +
-            name(sent, name) +
-            "), which hands the sent " +
-            props.simpleName(heldType) +
-            " across"
-          : top != null
-            ? "write set(" +
-              top +
-              ").from(" +
-              sentName +
-              "::" +
-              name(sent, name) +
-              ", ...) with a step making " +
-              ApplyWording.article(props.simpleName(heldType)) +
-              " of " +
-              ApplyWording.article(props.simpleName(props.erasure(sentType))) +
-              ", or " +
-              protect
-            : handOver;
+            name(sent, sentKey) +
+            ", ...) with a step making " +
+            ApplyWording.article(props.simpleName(heldType)) +
+            " of " +
+            ApplyWording.article(props.simpleName(props.erasure(sentType))) +
+            ", or " +
+            protect
+          : handOver;
       if (!facts.buildable(heldType)) {
         refusals.add(
           ApplyWording.notBuildable(field, path, props.simpleName(heldType), props.isAbstractType(heldType), across)
@@ -826,7 +867,7 @@ public final class ApplyRules<T> {
         pairs,
         excepted
       );
-      steps.add(new Nested<>(name, name, key));
+      steps.add(new Nested<>(name, sentKey, key));
       return;
     }
     differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);

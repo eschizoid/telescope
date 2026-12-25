@@ -117,8 +117,8 @@ place.
 | Word                            | `update` writes the property                                              | `replace`                                              |
 | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
 | (none)                          | where the sent property of its name is not null                           | always; a null writes null                             |
-| `set(H::x).from(S::y)`          | as a property `x` sent by name: an object, a collection or a map too      | as a property `x` sent by name                         |
-| `set(H::x).from(S::y, ...)`     | where `S::y` gives a value; the later steps and `orElse` run then         | always                                                 |
+| `set(H::x).from(S::y)`          | as a property `x` sent by name: an object, a collection or a map too, and refused where that is; with `orElse`, the default only where nothing is sent | as a property `x` sent by name |
+| `set(H::x).from(S::y, ...)`     | where `S::y` gives a value; the later steps and `orElse` run then. One property read alone is a rename and merges; a further step, or a method that is no property, gives a value and replaces whole; a getter that makes a new object counts as a property and merges | always |
 | `set(H::x).using(Bean::method)` | of a new element only                                                     | always                                                 |
 | `set(H::x).to(value)`           | of a new element only                                                     | always                                                 |
 | `protect(H::x, ...)`            | never                                                                     | never                                                  |
