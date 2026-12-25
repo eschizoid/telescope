@@ -21,6 +21,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.lang.reflect.TypeVariable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -239,7 +240,7 @@ public final class Beans {
       if (
         Modifier.isStatic(builderMethod.getModifiers()) &&
         Modifier.isPublic(builderMethod.getModifiers()) &&
-        builderRoute(type, builderMethod.getReturnType())
+        builderRoute(type, builderMethod)
       ) {
         return builderDefaultSupplier(type, builderMethod);
       }
@@ -250,18 +251,31 @@ public final class Beans {
   }
 
   /**
-   * Whether {@code builder}, the type a static {@code builder()} of {@code type} returns, is a
-   * route to an instance of {@code type}: no class it is nested in is private, since code outside
-   * them, generated or written by hand, cannot call a method on it, and its public {@code build()}
-   * taking nothing gives {@code type} or a subclass, so what it builds is one.
+   * Whether {@code builderMethod}, a static {@code builder()} of {@code type}, is a route to an
+   * instance of {@code type}: no class the type it returns is nested in is private, since code
+   * outside them, generated or written by hand, cannot call a method on it, and that type's public
+   * {@code build()} taking nothing gives {@code type} or a subclass, so what it builds is one. What
+   * {@code build()} gives is read as the builder's type arguments fix it, as Java reads a call of
+   * it: a {@code Builder<Bag>} whose {@code build()} gives its {@code T} gives a {@code Bag}.
    */
-  private static boolean builderRoute(final Class<?> type, final Class<?> builder) {
+  private static boolean builderRoute(final Class<?> type, final Method builderMethod) {
+    final var builder = builderMethod.getReturnType();
     for (var c = builder; c != null; c = c.getEnclosingClass()) if (Modifier.isPrivate(c.getModifiers())) return false;
+    final Method build;
     try {
-      return type.isAssignableFrom(builder.getMethod("build").getReturnType());
+      build = builder.getMethod("build");
     } catch (final NoSuchMethodException e) {
       return false;
     }
+    var built = PROPS.memberOf(build.getGenericReturnType(), build.getDeclaringClass(), builder);
+    if (
+      built instanceof TypeVariable<?> variable &&
+      builderMethod.getGenericReturnType() instanceof ParameterizedType given
+    ) {
+      final var at = Arrays.asList(builder.getTypeParameters()).indexOf(variable);
+      if (at >= 0) built = given.getActualTypeArguments()[at];
+    }
+    return type.isAssignableFrom(erasureOr(built, build.getReturnType()));
   }
 
   /**

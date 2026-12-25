@@ -86,6 +86,15 @@ class ChainContainerBuilderTest {
       "$.C$Impl"
     ),
     new Case(
+      "a generic builder whose build() gives its type argument",
+      abstractWith(
+        "public static Builder<C<%4$s>> builder() { return new Builder<>(); }" +
+          " public static final class Builder<T> { @SuppressWarnings(\"unchecked\") public T build() {" +
+          " return (T) new Impl<>(); } }"
+      ),
+      "$.C$Impl"
+    ),
+    new Case(
       "a class with a constructor, built through it beside its builder",
       "public class C<%2$s> extends %3$s<%2$s> { private static final long serialVersionUID = 1L; public C() {}" +
         IMPL +
