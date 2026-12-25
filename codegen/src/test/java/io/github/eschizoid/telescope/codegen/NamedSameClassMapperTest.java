@@ -193,4 +193,82 @@ class NamedSameClassMapperTest {
     }
     assertEquals(List.of(owed.toString(), owed.toString()), answers);
   }
+
+  @Test
+  @DisplayName(
+    "each from a container of a subclass into a container of its superclass runs the superclass's mapper on each" +
+      " element, on both paths"
+  )
+  void eachFromASubclassIntoItsSuperclass() throws ReflectiveOperationException {
+    final var files = new ArrayList<String>(
+      List.of(
+        "$.P",
+        "public class P { private String a; public String getA() { return a; } public void setA(String v) { a = v; }" +
+          " public String toString() { return getClass().getSimpleName() + a; } }",
+        "$.Q",
+        "public class Q extends P {}"
+      )
+    );
+    final var shapes = List.of(
+      List.of("L", "java.util.List<Q>", "java.util.List<P>", "java.util.List.of(q)"),
+      List.of("St", "java.util.Set<Q>", "java.util.Set<P>", "java.util.Set.of(q)"),
+      List.of("Mp", "java.util.Map<String, Q>", "java.util.Map<String, P>", "java.util.Map.of(\"k\", q)")
+    );
+    final var mappers = new StringBuilder(
+      "  Mapper<P, P> PP = map(P.class).to(P.class).set(P::getA).from(P::getA, String::toUpperCase);\n"
+    );
+    final var runs = new StringBuilder();
+    for (final var shape : shapes) {
+      final var p = shape.get(0);
+      files.addAll(
+        List.of(
+          "$." + p + "S",
+          "public record " + p + "S(" + shape.get(1) + " one) {}",
+          "$." + p + "T",
+          "public record " + p + "T(" + shape.get(2) + " one) {}"
+        )
+      );
+      mappers
+        .append("  Mapper<")
+        .append(p)
+        .append("S, ")
+        .append(p)
+        .append("T> ")
+        .append(p)
+        .append(" = map(")
+        .append(p)
+        .append("S.class).to(")
+        .append(p)
+        .append("T.class).each(")
+        .append(p)
+        .append("T::one, PP);\n");
+      runs
+        .append("    out.append(M.")
+        .append(p)
+        .append(".map(new ")
+        .append(p)
+        .append("S(")
+        .append(shape.get(3))
+        .append("))).append(' ');\n");
+    }
+    files.addAll(
+      List.of(
+        "$.M",
+        "import static io.github.eschizoid.telescope.Telescope.map;\nimport io.github.eschizoid.telescope.conversion.Mapper;\n" +
+          "public interface M {\n" +
+          mappers +
+          "}\n",
+        "$.Run",
+        "public class Run {\n  public static String run() {\n    final var q = new Q(); q.setA(\"a\");\n" +
+          "    final var out = new StringBuilder();\n" +
+          runs +
+          "    return out.toString().strip();\n  }\n}\n"
+      )
+    );
+    final var answers = bothColumns(PACKAGE + ".nsw", files.toArray(String[]::new), (classes, q) ->
+      String.valueOf(classes.get(q + ".Run").getMethod("run").invoke(null))
+    );
+    final var owed = "LT[one=[PA]] StT[one=[PA]] MpT[one={k=PA}]";
+    assertEquals(List.of(owed, owed), answers);
+  }
 }

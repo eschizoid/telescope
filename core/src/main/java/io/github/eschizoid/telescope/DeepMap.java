@@ -4406,7 +4406,8 @@ public final class DeepMap {
   /**
    * Whether an {@code each} converting {@code mapperSrc} into {@code mapperTgt} fills a container
    * of the source's kind whose elements are declared as a class the mapper's result is a subclass
-   * of.
+   * of, from elements of the class the mapper takes or a subclass of it, as the mapper's {@code
+   * map} takes each.
    */
   private static boolean fillsWider(
     final ContainerView<Type> srcShape,
@@ -4418,7 +4419,8 @@ public final class DeepMap {
       srcShape != null &&
       tgtShape != null &&
       srcShape.kind() == tgtShape.kind() &&
-      elementTypeMatches(srcShape.elementType(), mapperSrc) &&
+      (elementTypeMatches(srcShape.elementType(), mapperSrc) ||
+        (srcShape.elementType() instanceof Class<?> element && mapperSrc.isAssignableFrom(element))) &&
       tgtShape.elementType() instanceof Class<?> written &&
       written.isAssignableFrom(mapperTgt)
     );
