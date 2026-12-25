@@ -9,6 +9,8 @@ interface OrderMappers {
   Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class)
     .to(OrderLine.class)
     .matching(OrderLine::getId)
+    .setOnce(OrderLine::getSku)
+    .from(LineEdit::sku)
     .setOnce(OrderLine::getUnitPrice)
     .using(Catalog::price);
 

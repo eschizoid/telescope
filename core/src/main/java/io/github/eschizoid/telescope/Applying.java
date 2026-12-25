@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -851,15 +852,33 @@ final class Applying implements ApplyCode<Object, Object> {
     final var declared = (Class<?>) PROPS.erasure(values.type());
     final var setter = setterOf(values.property());
     final var field = field(sentPath);
+    // A class that puts a rule in its adder or remover has its values change through them.
+    final var members = Beans.collectionMembers(held, values.property());
+    final var adder = members.adder();
+    final var remover = members.remover();
     return new Op() {
       @Override
       public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
-        Changes.values(h, holds, write, read.apply(s), update, declared, name, path, setter, field, writes);
+        Changes.values(
+          h,
+          holds,
+          write,
+          adder,
+          remover,
+          read.apply(s),
+          update,
+          declared,
+          name,
+          path,
+          setter,
+          field,
+          writes
+        );
       }
 
       @Override
       public void build(final Object made, final Object s, final Writes writes) {
-        Changes.valuesBuilt(made, holds, write, read.apply(s), declared, name, path, setter, field);
+        Changes.valuesBuilt(made, holds, write, adder, read.apply(s), declared, name, path, setter, field);
       }
     };
   }
@@ -1034,11 +1053,24 @@ final class Applying implements ApplyCode<Object, Object> {
         final var first = (Function<Object, Object>) from.steps().getFirst();
         final var rest = new ChainWord.Steps(from.steps().subList(1, from.steps().size()), fallback(from.orElse()));
         final var reads = read(from.steps().getFirst(), sent);
-        yield written(worded, write, holds, first, rest, true, primitive, () ->
-          new RefusedValueException(
-            reads == null ? worded.property() : reads,
-            ApplyWording.nullIntoPrimitive(path, type)
-          )
+        yield written(
+          worded,
+          write,
+          holds,
+          first,
+          rest,
+          true,
+          primitive,
+          () ->
+            new RefusedValueException(
+              reads == null ? worded.property() : reads,
+              ApplyWording.nullIntoPrimitive(path, type)
+            ),
+          () ->
+            new RefusedValueException(
+              reads == null ? worded.property() : reads,
+              ApplyWording.onlyNew(worded.property())
+            )
         );
       }
       case ChainWord.Through through -> {
@@ -1063,7 +1095,8 @@ final class Applying implements ApplyCode<Object, Object> {
             new RefusedValueException(
               reads == null ? worded.property() : reads,
               ApplyWording.nullIntoPrimitive(path, type)
-            )
+            ),
+          null
         );
       }
       case ChainWord.Using using -> {
@@ -1081,7 +1114,8 @@ final class Applying implements ApplyCode<Object, Object> {
           v -> v != null || fallback == null ? v : fallback.get(),
           false,
           primitive,
-          () -> new IllegalStateException(ApplyWording.nullFromBean(name, serviceOf.name(), path, type))
+          () -> new IllegalStateException(ApplyWording.nullFromBean(name, serviceOf.name(), path, type)),
+          null
         );
       }
       // A new object's primitive left empty on purpose keeps the default its class gives it.
@@ -1092,7 +1126,17 @@ final class Applying implements ApplyCode<Object, Object> {
         @Override
         public void build(final Object made, final Object s, final Writes writes) {}
       };
-      case ChainWord.Fixed fixed -> written(worded, write, holds, s -> fixed.value(), v -> v, false, primitive, null);
+      case ChainWord.Fixed fixed -> written(
+        worded,
+        write,
+        holds,
+        s -> fixed.value(),
+        v -> v,
+        false,
+        primitive,
+        null,
+        null
+      );
       default -> throw new IllegalStateException("not a set word: " + word);
     };
   }
@@ -1112,12 +1156,22 @@ final class Applying implements ApplyCode<Object, Object> {
     final Function<Object, Object> then,
     final boolean sent,
     final boolean primitive,
-    final Supplier<? extends RuntimeException> refused
+    final Supplier<? extends RuntimeException> refused,
+    final Supplier<? extends RuntimeException> onlyNew
   ) {
     return new Op() {
       @Override
       public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
-        if (worded.key() || worded.once()) return;
+        if (worded.key()) return;
+        // A setOnce writes a property when the element is made. Sent again for a held one, the
+        // same value is fine and another is refused, before anything is written.
+        if (worded.once()) {
+          if (onlyNew == null) return;
+          final var first = read.apply(s);
+          if (first == null) return;
+          if (!Objects.equals(then.apply(first), holds.apply(h))) throw onlyNew.get();
+          return;
+        }
         final var first = read.apply(s);
         final var notSent = update && sent;
         if (notSent && first == null) return;

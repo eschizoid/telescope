@@ -825,6 +825,8 @@ final class ApplyEmitter {
           "    Changes.valuesBuilt(made, " +
             accessors(property) +
             ", " +
+            adderOf(values.property()) +
+            ", " +
             read(sent, "sent", values.sent()) +
             ", " +
             declared(values.type()) +
@@ -1071,6 +1073,10 @@ final class ApplyEmitter {
           "    Changes.values(held, " +
             accessors(property) +
             ", " +
+            adderOf(values.property()) +
+            ", " +
+            removerOf(values.property()) +
+            ", " +
             read(sent, "sent", values.sent()) +
             ", " +
             update +
@@ -1286,7 +1292,7 @@ final class ApplyEmitter {
       final var type = propertyType(held, property);
       final var primitive = ApplyWords.primitive(type);
       final var building = update == null;
-      if (!building && (worded.key() || worded.once())) return;
+      if (!building && (worded.key() || (worded.once() && word.kind() != ApplyRules.Kind.FROM))) return;
       final var write = building ? "made." + setter(property) : "held." + setter(property);
       final String value;
       var indent = "    ";
@@ -1358,6 +1364,26 @@ final class ApplyEmitter {
       if (building) {
         if (primitive) out.line(indent + "if (" + value + " != null) " + write + "(" + value + ");");
         else out.line(indent + write + "(" + value + ");");
+        return;
+      }
+      // A setOnce writes a property when the element is made. Sent again for a held one, the same
+      // value is fine and another is refused, before anything is written.
+      if (worded.once()) {
+        out.line(
+          indent +
+            "if (" +
+            value +
+            " != null && !java.util.Objects.equals(" +
+            value +
+            ", held." +
+            getter(held, property) +
+            "())) throw new RefusedValueException(\"" +
+            escape(word.reads() != null ? word.reads() : property) +
+            "\", \"" +
+            escape(ApplyWording.onlyNew(property)) +
+            "\");"
+        );
+        if (update) out.line("    }");
         return;
       }
       if (update && word.kind() == ApplyRules.Kind.FROM) {
@@ -1499,6 +1525,35 @@ final class ApplyEmitter {
         keys.line("  );");
       }
       return constant;
+    }
+
+    /**
+     * The class's adder of the collection {@code property}, as a lambda taking the owner and a
+     * value, or null: a list or set of values changes through it, as the elements of an {@code
+     * each} do.
+     */
+    private String adderOf(final String property) {
+      final var members = links().membersOf(held, property);
+      return members.adder() == null
+        ? "null"
+        : "(__o, __v) -> __o." + members.adder().getSimpleName() + "(" + elementCast(property) + "__v)";
+    }
+
+    /**
+     * The class's remover of the collection {@code property}, as {@link #adderOf} writes it, or
+     * null.
+     */
+    private String removerOf(final String property) {
+      final var members = links().membersOf(held, property);
+      return members.remover() == null
+        ? "null"
+        : "(__o, __v) -> __o." + members.remover().getSimpleName() + "(" + elementCast(property) + "__v)";
+    }
+
+    /** The cast of a value to the element type the collection {@code property} declares. */
+    private String elementCast(final String property) {
+      final var element = links().elementOf(held, property);
+      return element == null ? "" : "(" + element + ") ";
     }
 
     /** The class's adder of collection {@code each} as a method reference, or null. */

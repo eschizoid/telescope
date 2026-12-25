@@ -575,6 +575,142 @@ class MapChainProcessorTest {
   }
 
   @Test
+  @DisplayName(
+    "a list of values changes through the class's adder and remover, on update and replace, in the order sent," +
+      " on both paths"
+  )
+  void valuesGoThroughTheAdderAndTheRemover() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "tags.TagChanges",
+        "package tags; public record TagChanges(java.util.List<String> tags) {}"
+      ),
+      ProcessorHarness.source(
+        "tags.Tagged",
+        """
+        package tags;
+        import java.util.ArrayList;
+        import java.util.List;
+        public class Tagged {
+          public static final List<String> CALLS = new ArrayList<>();
+          private final List<String> tags = new ArrayList<>(List.of("gift"));
+          public List<String> getTags() { return tags; }
+          public void addTag(String tag) { CALLS.add("+" + tag); if (!tags.contains(tag)) tags.add(tag); }
+          public void removeTag(String tag) { CALLS.add("-" + tag); tags.remove(tag); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "tags.Mappers",
+        """
+        package tags;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        public interface Mappers {
+          Updater<TagChanges, Tagged> TAGS = apply(TagChanges.class).to(Tagged.class);
+          static String run() {
+            final var updated = TAGS.update(new Tagged(), new TagChanges(List.of("rush", "gift", "rush")));
+            final var first = updated.getTags() + " " + Tagged.CALLS;
+            Tagged.CALLS.clear();
+            final var replaced = TAGS.replace(new Tagged(), new TagChanges(List.of()));
+            final var second = replaced.getTags() + " " + Tagged.CALLS;
+            Tagged.CALLS.clear();
+            return first + " | " + second;
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals("[rush, gift] [+rush, +rush] | [] [-gift]", ApplyColumns.run(column, "tags.Mappers", "run"));
+    }
+    assertTrue(columns.processed.generated().containsKey("tags.Mappers_TAGS"));
+  }
+
+  @Test
+  @DisplayName(
+    "setOnce(...).from(...) writes a property when an element is made; sent again for a held one, the same value" +
+      " is fine and another is refused before anything is written, on both paths"
+  )
+  void setOnceFromRefusesAnotherValueForAHeldElement() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "once.LineEdit",
+        "package once; public record LineEdit(Long id, String sku, Integer quantity) {}"
+      ),
+      ProcessorHarness.source("once.Changes", "package once; public record Changes(java.util.List<LineEdit> lines) {}"),
+      ProcessorHarness.source(
+        "once.Line",
+        """
+        package once;
+        public class Line {
+          private Long id; private String sku; private int quantity;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public int getQuantity() { return quantity; } public void setQuantity(int v) { quantity = v; }
+          public String toString() { return id + ":" + sku + "x" + quantity; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Order",
+        """
+        package once;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "once.Mappers",
+        """
+        package once;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.util.List;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .setOnce(Line::getSku).from(LineEdit::sku);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static Order order() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("PEN");
+            held.setQuantity(2);
+            final var order = new Order();
+            order.getLines().add(held);
+            return order;
+          }
+          static String run() {
+            final var same = ORDER.update(order(), new Changes(List.of(new LineEdit(1L, "PEN", 9), new LineEdit(null, "BAG", 1))));
+            final var refused = order();
+            String answer;
+            try {
+              ORDER.replace(refused, new Changes(List.of(new LineEdit(1L, "BAG", 9))));
+              answer = "not refused";
+            } catch (RefusedValueException e) {
+              answer = e.getField() + ": " + e.getReason();
+            }
+            return same.getLines() + " | " + answer + " | " + refused.getLines();
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals(
+        "[1:PENx9, null:BAGx1] | lines[0].sku: only a new element takes a sku | [1:PENx2]",
+        ApplyColumns.run(column, "once.Mappers", "run")
+      );
+    }
+    assertTrue(columns.processed.generated().containsKey("once.Mappers_LINE"));
+  }
+
+  @Test
   @DisplayName("what the generated mapper cannot repeat is refused by the processor alone, naming what to write")
   void unrepeatableWordsAreRefused() {
     final var refusals = new TreeMap<String, String>();
