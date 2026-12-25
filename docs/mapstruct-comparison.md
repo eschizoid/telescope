@@ -50,6 +50,7 @@ Telescope has no setting: a field nothing fills always stops the build.
 ```text
 OrderMappers.RECEIPT: nothing fills Receipt.giftNote from Order
     Add giftNote to Order, or set(Receipt::giftNote).from(...)
+    To leave it empty on purpose: set(Receipt::giftNote).to(null)
 ```
 
 Both reach the same safety. The difference is that you cannot forget to turn it on.

@@ -26976,7 +26976,6 @@ class CrossPathCorpusTest {
       "$Mappers.LAMBDA: set($Labelled::label).from(...) ends in a lambda whose parameter is typed, so Java does not" +
         " check what it gives against the property"
     ),
-    Map.entry("TO_NULL", "$Mappers.TO_NULL: to(null) for $Labelled::label gives the property no value"),
     Map.entry(
       "OR_ELSE_NULL",
       "$Mappers.OR_ELSE_NULL: orElse(null) for $Labelled::label fills nothing, since the property is null already" +
@@ -27032,11 +27031,6 @@ class CrossPathCorpusTest {
       "LAMBDA",
       "Mapper<$Order, $Labelled> LAMBDA = map($Order.class).to($Labelled.class)\n" +
         "  .set($Labelled::label).from(($Order o) -> o.getNumber().length());\n"
-    );
-    mistakes.put(
-      "TO_NULL",
-      "Mapper<$Order, $Labelled> TO_NULL = map($Order.class).to($Labelled.class)\n" +
-        "  .set($Labelled::label).to(null);\n"
     );
     mistakes.put(
       "OR_ELSE_NULL",

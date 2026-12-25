@@ -471,6 +471,40 @@ class MapChainProcessorTest {
   }
 
   @Test
+  @DisplayName("set(...).to(null) leaves a property empty on purpose, null or a primitive's default, on both paths")
+  void toNullLeavesItEmpty() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source("empty.Placed", "package empty; public record Placed(String number) {}"),
+      ProcessorHarness.source(
+        "empty.Slip",
+        "package empty; public record Slip(String number, String giftNote, int boxes, Integer bags) {}"
+      ),
+      ProcessorHarness.source(
+        "empty.Mappers",
+        """
+        package empty;
+        import static io.github.eschizoid.telescope.Telescope.map;
+        import io.github.eschizoid.telescope.conversion.Mapper;
+        public interface Mappers {
+          Mapper<Placed, Slip> SLIP = map(Placed.class).to(Slip.class)
+              .set(Slip::giftNote).to(null)
+              .set(Slip::boxes).to(null)
+              .set(Slip::bags).to((Integer) null);
+          static String slip() { return SLIP.map(new Placed("A-1")).toString(); }
+        }
+        """
+      )
+    );
+    final var expected = "Slip[number=A-1, giftNote=null, boxes=0, bags=null]";
+    assertEquals(expected, ApplyColumns.run(columns.runtime, "empty.Mappers", "slip"));
+    assertEquals(expected, ApplyColumns.run(columns.generated, "empty.Mappers", "slip"));
+    assertTrue(
+      columns.processed.generated().containsKey("empty.Mappers_SLIP"),
+      columns.processed.generated().keySet()::toString
+    );
+  }
+
+  @Test
   @DisplayName("what the generated mapper cannot repeat is refused by the processor alone, naming what to write")
   void unrepeatableWordsAreRefused() {
     final var refusals = new TreeMap<String, String>();

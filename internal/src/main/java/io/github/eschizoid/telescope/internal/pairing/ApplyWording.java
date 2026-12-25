@@ -12,29 +12,6 @@ public final class ApplyWording {
   private ApplyWording() {}
 
   /**
-   * A held property nothing writes and nothing protects. {@code path} names it from the mapper's
-   * held class, as {@code Order.address.zip}; {@code other} is the second way out, or null.
-   */
-  public static String unhandled(
-    final String field,
-    final String path,
-    final String property,
-    final String sent,
-    final String other
-  ) {
-    return (
-      field +
-      ": nothing says what a change does with " +
-      path +
-      "\n  Add " +
-      (path.indexOf('.') == path.lastIndexOf('.') ? "it" : property) +
-      " to " +
-      sent +
-      (other == null ? "" : ", or " + other)
-    );
-  }
-
-  /**
    * A sent property nothing reads. {@code path} names it from the mapper's sent class, {@code read}
    * is the {@code from} that reads it at the mapper's own pair, or null below it, {@code except}
    * the accessor an {@code except} names it by, and {@code sent} the class sending it.
@@ -58,31 +35,6 @@ public final class ApplyWording {
           "), or name it in except(" +
           except +
           ") and read it in your service")
-    );
-  }
-
-  /**
-   * A sent property whose held namesake {@code protect} names, so nothing reads it; {@code except}
-   * is the accessor an {@code except} names it by.
-   */
-  public static String unreadProtected(
-    final String field,
-    final String path,
-    final String sent,
-    final String protect,
-    final String except
-  ) {
-    return (
-      field +
-      ": " +
-      path +
-      " is sent, and nothing reads it, since protect(" +
-      protect +
-      ") says no change writes the property of its name" +
-      "\n  Name it in except(" +
-      except +
-      ") and read it in your service, or take it out of " +
-      sent
     );
   }
 
@@ -183,9 +135,7 @@ public final class ApplyWording {
       field +
       " itself, or a field declared after it, is while " +
       field +
-      " is initialised, so an updater cannot change a collection of its own kind\n  Write protect(" +
-      accessor +
-      "), take " +
+      " is initialised, so an updater cannot change a collection of its own kind\n  Take " +
       property +
       " out of " +
       sent +
@@ -312,18 +262,55 @@ public final class ApplyWording {
   }
 
   /**
-   * A {@code using} or a {@code to(value)}, as {@code word} writes it, in an updater with no {@code
-   * matching}, which runs it on {@code replace} alone.
+   * A sent property, {@code path}, whose held namesake {@code protect} names: a protect guards its
+   * property, which what is sent never names.
    */
-  public static String neverOnUpdate(final String field, final String word, final String accessor) {
+  public static String protectedSent(final String field, final String path, final String protect, final String sent) {
+    final var property = path.substring(path.lastIndexOf('.') + 1);
     return (
       field +
       ": " +
-      word +
-      " runs only on replace, so update would never run it" +
-      "\n  Set it in your service after update, and protect(" +
-      accessor +
-      ")"
+      path +
+      " is sent, and protect(" +
+      protect +
+      ") says no change writes it" +
+      "\n  Take " +
+      property +
+      " out of " +
+      sent +
+      ", or out of protect"
+    );
+  }
+
+  /**
+   * A {@code setOnce} writing {@code written} in an updater with no {@code matching}, whose every
+   * run writes either the held object or, on {@code replace} and in a {@code map}'s {@code each},
+   * only new ones, so it never tells apart two cases a reader could see.
+   */
+  public static String onceUnmatched(final String field, final String written) {
+    return (
+      field +
+      ": setOnce(" +
+      written +
+      ") writes only an object a change makes, and an updater with no matching makes one exactly where" +
+      " set writes it" +
+      "\n  Write set(" +
+      written +
+      ") to write it each time, or matching(...) if elements are found by a key"
+    );
+  }
+
+  /**
+   * A {@code set(written).to(null)} in an updater: what nothing names is not written, so the word
+   * would only clear the property on every change.
+   */
+  public static String toNull(final String field, final String written) {
+    return (
+      field +
+      ": set(" +
+      written +
+      ").to(null) would clear the property on every change, and a property nothing names is left as it is" +
+      "\n  Leave it out to keep what it holds, or clear it in your service"
     );
   }
 
@@ -361,7 +348,7 @@ public final class ApplyWording {
       path +
       ", " +
       article(type) +
-      ", which replace must write; nothing was written"
+      ", which a change must write; nothing was written"
     );
   }
 

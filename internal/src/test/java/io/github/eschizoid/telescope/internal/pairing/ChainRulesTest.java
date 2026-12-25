@@ -106,7 +106,8 @@ class ChainRulesTest {
   @DisplayName("a target property nothing fills at the chain's own pair is refused, offering set")
   void unfilledAtTop() {
     assertEquals(
-      "Mappers.X: nothing fills Gift.note from Order\n  Add note to Order, or set(Gift::note).from(...)",
+      "Mappers.X: nothing fills Gift.note from Order\n  Add note to Order, or set(Gift::note).from(...)" +
+        "\n  To leave it empty on purpose: set(Gift::note).to(null)",
       check(Order.class, Gift.class, List.of()).refusal()
     );
   }

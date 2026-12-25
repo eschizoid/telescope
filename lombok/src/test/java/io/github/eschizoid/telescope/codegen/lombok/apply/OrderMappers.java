@@ -16,7 +16,7 @@ public interface OrderMappers {
   Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class)
     .to(OrderLine.class)
     .matching(OrderLine::getId)
-    .set(OrderLine::getUnitPrice)
+    .setOnce(OrderLine::getUnitPrice)
     .using(Catalog::price);
 
   Mapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class)

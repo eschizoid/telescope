@@ -67,14 +67,17 @@ class ApplyLombokTest {
   }
 
   @Test
-  @DisplayName("a replace makes the list sent the list, and the line mapper makes the lines of a new order")
+  @DisplayName(
+    "a replace makes the list sent the list, a held line keeping the price setOnce gave it, and the line mapper makes" +
+      " the lines of a new order"
+  )
   void replaceAndNewOrder() {
     final var order = order();
     OrderMappers.ORDER_CHANGES.with(CATALOG).replace(
       order,
       new OrderChanges("2 Side St", "ring", List.of(new LineEdit(3L, "mug", 1), new LineEdit(null, "tea", 4)))
     );
-    assertEquals("A-1 ada v3 2 Side St note=ring [3:mugx1@4.50, null:teax4@3.00]", order.toString());
+    assertEquals("A-1 ada v3 2 Side St note=ring [3:mugx1@3.00, null:teax4@3.00]", order.toString());
     assertEquals(
       "A-100 bo v3 3 Oak St note=null [null:mugx2@4.50]",
       OrderMappers.NEW_ORDER.with(new Numbers(), CATALOG)

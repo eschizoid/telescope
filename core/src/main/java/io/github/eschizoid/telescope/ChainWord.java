@@ -67,6 +67,17 @@ sealed interface ChainWord {
     }
   }
 
+  /**
+   * {@code setOnce(target)} and the word after it, {@code word}: a {@code from}, a {@code using} or
+   * a {@code to} that writes only an object a change makes, never a held one.
+   */
+  record Once(ChainWord word) implements ChainWord {
+    @Override
+    public Accessor<?, ?> target() {
+      return word.target();
+    }
+  }
+
   /** {@code protect(properties...)}, of either side. */
   record Protect(List<Accessor<?, ?>> properties) implements ChainWord {
     @Override

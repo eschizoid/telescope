@@ -35,7 +35,10 @@ class ProfilesGuideTest {
   }
 
   @Test
-  @DisplayName("the theme changes and the sound stays, a map merges by key, and a list of values is the one sent")
+  @DisplayName(
+    "the theme changes and the sound stays, a map merges by key, and a list of values is the one sent, an empty one" +
+      " included"
+  )
   void eachKindFollowsTheRuleTheGuideGives() throws IOException {
     final var themed = ProfileMappers.PROFILE_CHANGES.update(
       aProfile(),
@@ -49,12 +52,14 @@ class ProfilesGuideTest {
     );
     GuidePage.assertSays("`{beta=on, dark=off}` sent `{\"dark\": \"on\"}` hold `" + flagged.getFlags() + "`");
     GuidePage.assertSays("`[early, gold]` sent `[\"silver\"]` hold `" + flagged.getBadges() + "`");
-    final var untouched = ProfileMappers.PROFILE_CHANGES.update(
+    final var emptied = ProfileMappers.PROFILE_CHANGES.update(
       aProfile(),
       new ProfileChanges(null, null, Map.of(), List.of())
     );
-    assertThat(untouched.getFlags()).isEqualTo(aProfile().getFlags());
-    assertThat(untouched.getBadges()).isEqualTo(aProfile().getBadges());
+    assertThat(emptied.getFlags()).isEqualTo(aProfile().getFlags());
+    assertThat(emptied.getBadges()).isEmpty();
+    final var leftOut = ProfileMappers.PROFILE_CHANGES.update(aProfile(), new ProfileChanges(null, null, null, null));
+    assertThat(leftOut.getBadges()).isEqualTo(aProfile().getBadges());
   }
 
   @Test
