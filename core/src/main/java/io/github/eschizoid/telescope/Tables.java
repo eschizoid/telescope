@@ -12,9 +12,9 @@ import java.util.List;
 
 /**
  * The text of {@code explain()} and of a trace: a first line in words, a blank line, then a table,
- * a line of column names in capitals and a row for each field saying in words where its value
- * comes from, laid out by {@link Columns}; {@code explain()} closes it with what is not used, not
- * seen or not changed, and how the mapper runs.
+ * a line of column names in capitals and a row for each field saying in words where its value comes
+ * from, laid out by {@link Columns}; {@code explain()} closes it with what is not used, not seen or
+ * not changed, and how the mapper runs.
  */
 final class Tables {
 
@@ -53,9 +53,9 @@ final class Tables {
   }
 
   /**
-   * Adds the rows of {@code lines}, {@code depth} levels below the mapper, to {@code rows}, and what
-   * closes the table to {@code closing}: what maps by name is opened below its row, a named mapper
-   * is named and not opened.
+   * Adds the rows of {@code lines}, {@code depth} levels below the mapper, to {@code rows}, and
+   * what closes the table to {@code closing}: what maps by name is opened below its row, a named
+   * mapper is named and not opened.
    */
   private static void rows(
     final List<Line> lines,
@@ -76,7 +76,11 @@ final class Tables {
       switch (comes.kind()) {
         case NOT_READ -> {
           if (depth == 0) closing.add(
-            Columns.Row.of(Columns.Mark.NONE, "on purpose".equals(comes.note()) ? "NOT USED, ON PURPOSE" : "NOT USED", String.join(", ", comes.reads()))
+            Columns.Row.of(
+              Columns.Mark.NONE,
+              "on purpose".equals(comes.note()) ? "NOT USED, ON PURPOSE" : "NOT USED",
+              String.join(", ", comes.reads())
+            )
           );
         }
         case NOT_SEEN -> {
@@ -89,10 +93,12 @@ final class Tables {
           );
         }
         case NEVER_WRITTEN -> {
-          if (depth == 0) closing.add(Columns.Row.of(Columns.Mark.NONE, "NOT CHANGED", String.join(", ", comes.reads())));
+          if (depth == 0) closing.add(
+            Columns.Row.of(Columns.Mark.NONE, "NOT CHANGED", String.join(", ", comes.reads()))
+          );
         }
         default -> {
-          rows.add(Columns.Row.of(Columns.Mark.NONE, in + line.key(), words(comes, about)));
+          rows.add(Columns.Row.of(Columns.Mark.NONE, in + line.key(), words(comes, about, line.key())));
           for (final Block below : line.below()) {
             // What maps by name is opened; a named mapper, a report and a pair met again are not.
             if (below.header() == null && below.raw().isEmpty() && !below.lines().isEmpty()) rows(
@@ -108,20 +114,37 @@ final class Tables {
     }
   }
 
-  /** Where a field's value comes from, in words, as {@code explain()} says it. */
-  static String words(final Comes comes, final About about) {
+  /** Where the value of {@code field} comes from, in words, as {@code explain()} says it. */
+  static String words(final Comes comes, final About about, final String field) {
     final var text = switch (comes.kind()) {
       case BY_NAME -> place(comes) + note(comes) + (about.changes() ? ", if sent" : "");
       case FROM -> fromWords(comes, about) + orElse(comes);
-      case BEAN -> comes.bean() + ", asked " + (comes.reads().isEmpty() && about.changes() ? "at every change" : "for each " + comes.source()) + note(comes) + orElse(comes);
+      case BEAN -> comes.bean() +
+      ", asked " +
+      (comes.reads().isEmpty() && about.changes() ? "at every change" : "for each " + comes.source()) +
+      note(comes) +
+      orElse(comes);
       case FIXED -> "always " + (comes.value() != null ? comes.value() : "a fixed text");
       case LEFT_EMPTY -> "nothing, left empty on purpose";
-      case MAPPED -> (comes.reads().isEmpty() ? "the whole " + comes.source() : place(comes)) + ", by " + comes.mapper() + orElse(comes);
-      case EACH -> place(comes) + ", each one by " + comes.mapper();
+      case MAPPED -> (comes.reads().isEmpty() ? "the whole " + comes.source() : place(comes)) +
+      ", by " +
+      comes.mapper() +
+      orElse(comes);
+      case EACH -> place(comes) +
+      ", each one by " +
+      comes.mapper() +
+      (about.changes() ? "; " + field + " not sent stay on update" : "");
       case REFERENCE -> place(comes) + ", as a reference to the entity it names";
-      case MATCHING -> "finds the element: " + place(comes) + "; " + article(comes.source()) + " without one makes a new one";
+      case MATCHING -> "finds the element: " +
+      place(comes) +
+      "; " +
+      article(comes.source()) +
+      " without one makes a new one";
       case PROTECTED -> "nothing, protected";
-      case SET_BY -> "the " + comes.setBy().substring(0, comes.setBy().indexOf('.')) + " holding it, set by " + comes.setBy();
+      case SET_BY -> "the " +
+      comes.setBy().substring(0, comes.setBy().indexOf('.')) +
+      " holding it, set by " +
+      comes.setBy();
       case CONSTANT -> {
         final var named = new ArrayList<String>(comes.reads().size());
         for (final var each : comes.reads()) named.add(comes.source() + "." + each);
@@ -130,7 +153,10 @@ final class Tables {
       case CASE -> caseText(comes);
       case NOT_READ, NOT_SEEN, NEVER_WRITTEN -> String.join(", ", comes.reads());
     };
-    return comes.once() ? text + ", for a new one only" : text;
+    if (!comes.once()) return text;
+    // A value sent for a held element that differs from the one it holds is refused.
+    final var refused = comes.kind() == Kind.FROM || comes.kind() == Kind.BY_NAME;
+    return text + ", for a new one only" + (refused ? "; another value for a held one is refused" : "");
   }
 
   /** The words of a {@code from}: the place it reads and the methods after it. */
@@ -166,7 +192,9 @@ final class Tables {
 
   /** The words of a case of a sealed interface: the source case it is made of. */
   private static String caseText(final Comes comes) {
-    return comes.reads().isEmpty() ? "" : article(comes.reads().getFirst()) + (comes.note() == null ? "" : ", " + comes.note());
+    return comes.reads().isEmpty()
+      ? ""
+      : article(comes.reads().getFirst()) + (comes.note() == null ? "" : ", " + comes.note());
   }
 
   /** The source place {@code comes} reads, as {@code Order.customer.name}. */
@@ -200,7 +228,11 @@ final class Tables {
     else if (problems.size() > 1) first =
       label + " could not make " + article(made) + ": " + problems.size() + " values refused";
     else if (failed != null) first =
-      label + " could not make " + article(made) + ": " + (failed.path().isEmpty() ? failed.reason() : failed.path() + " (" + failed.reason() + ")");
+      label +
+      " could not make " +
+      article(made) +
+      ": " +
+      (failed.path().isEmpty() ? failed.reason() : failed.path() + " (" + failed.reason() + ")");
     else first = label + " made " + article(made);
     final var rows = new ArrayList<Columns.Row>(fields.size() + 1);
     rows.add(Columns.Row.of(Columns.Mark.NONE, "FIELD", "VALUE", "COMES FROM"));
@@ -237,10 +269,15 @@ final class Tables {
           : traced(comes, place);
       case NONE -> field.reason() == null ? "" : field.reason();
     };
-    final var value = field.mark() == Columns.Mark.FILLED || field.mark() == Columns.Mark.NONE && field.value() != null
-      ? field.value()
-      : "-";
-    return new Columns.Row(field.mark(), List.of(field.path(), value, from), field.mark() == Columns.Mark.FILLED ? 1 : 2);
+    final var value =
+      field.mark() == Columns.Mark.FILLED || (field.mark() == Columns.Mark.NONE && field.value() != null)
+        ? field.value()
+        : "-";
+    return new Columns.Row(
+      field.mark(),
+      List.of(field.path(), value, from),
+      field.mark() == Columns.Mark.FILLED ? 1 : 2
+    );
   }
 
   /** Where a filled field's value came from, its value in the column before. */

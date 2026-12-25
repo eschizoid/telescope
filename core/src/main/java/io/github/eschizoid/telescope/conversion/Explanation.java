@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
+import java.io.PrintStream;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -117,7 +118,17 @@ public class Explanation {
     return said().unread();
   }
 
-  /** The lines, the first saying how the mapper runs. */
+  /** Writes {@link #toString()} to {@code System.out}. */
+  public final void print() {
+    print(System.out);
+  }
+
+  /** Writes {@link #toString()} to {@code out}. */
+  public final void print(final PrintStream out) {
+    out.println(toString());
+  }
+
+  /** The table, as {@link #print()} writes it. */
   @Override
   public final String toString() {
     return said().text();

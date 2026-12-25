@@ -16,6 +16,7 @@ import io.github.eschizoid.telescope.codegen.LawsValues.EnumV;
 import io.github.eschizoid.telescope.codegen.LawsValues.ObjV;
 import io.github.eschizoid.telescope.codegen.LawsValues.SetV;
 import io.github.eschizoid.telescope.conversion.Checked;
+import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -69,6 +70,11 @@ final class LawsMachine {
       "map.check",
       "check accepts exactly where map succeeds, with an equal object, and refuses where map refuses, first with" +
         " the value map refuses"
+    ),
+    Map.entry(
+      "map.trace",
+      "trace marks a field failed exactly where check refuses, and each field it marks filled holds the value it" +
+        " shows"
     ),
     Map.entry(
       "map.processor",
@@ -279,6 +285,124 @@ final class LawsMachine {
   }
 
   /**
+   * What is false in the trace of {@code source}, or null: a field marked failed where {@code
+   * check} accepts, none where it refuses, or a field marked filled whose value is not the one the
+   * object {@code check} made holds there. The value is compared as the trace shows it; a place in
+   * a set, whose order the trace and the object need not share, is not compared.
+   */
+  private static String traceWrong(final ClassLoader column, final MapModel m, final ObjV source) {
+    if (source == null) return null;
+    final var bridge = new Bridge(m.classes(), column, m.pkg());
+    LawsFaults.stop();
+    final var built = bridge.build(source, new Obj(m.source()));
+    final Mapper<Object, Object> mapper;
+    final Checked<Object> checked;
+    try {
+      @SuppressWarnings("unchecked")
+      var found = (Mapper<Object, Object>) field(column, m.pkg(), "MAP");
+      if (m.usesBean()) found = found.with(bridge.type("Labels").getConstructor().newInstance());
+      mapper = found;
+      checked = mapper.check(built);
+    } catch (final Throwable e) {
+      // What check throws, map.check judges.
+      return null;
+    }
+    final String text;
+    try {
+      text = mapper.trace(built).toString();
+    } catch (final Throwable e) {
+      return "threw " + describe(e);
+    }
+    final var lines = text.lines().toList();
+    var header = -1;
+    for (var i = 0; i < lines.size(); i++) if (lines.get(i).startsWith("  FIELD ")) header = i;
+    if (header < 0) return "no table:\n" + text;
+    final var valueAt = lines.get(header).indexOf("VALUE");
+    final var fromAt = lines.get(header).indexOf("COMES FROM");
+    var failed = false;
+    for (final var line : lines.subList(header + 1, lines.size())) {
+      if (line.startsWith("✗")) failed = true;
+      if (!line.startsWith("✓") || line.length() <= valueAt) continue;
+      final var path = line.substring(2, valueAt).trim();
+      final var shown = line.substring(valueAt, Math.min(fromAt, line.length())).trim();
+      if (!(checked instanceof Checked.Accepted<Object>(var made))) continue;
+      final var at = at(made, path);
+      // Only a value whose text is its content is compared: an object's may name its identity.
+      final var plain =
+        at == null ||
+        at instanceof CharSequence ||
+        at instanceof Number ||
+        at instanceof Boolean ||
+        at instanceof Character ||
+        at instanceof Enum<?>;
+      if (at == UNREAD || !plain) continue;
+      if (!Checks.shown(at).equals(shown)) return (
+        path + " shows " + shown + " but holds " + Checks.shown(at) + ":\n" + text
+      );
+    }
+    if (checked instanceof Checked.Accepted<Object> && failed) return "a field failed where check accepts:\n" + text;
+    if (checked instanceof Checked.Refused<Object> && !failed) return "no field failed where check refuses:\n" + text;
+    return null;
+  }
+
+  /** A place {@link #at} does not read: one in a set, or one it cannot reach. */
+  private static final Object UNREAD = new Object();
+
+  /**
+   * What {@code object} holds at {@code path}, as {@code lines[0].sku}: each property by its
+   * accessor, each position of a list or a map by its index or key, an {@code Optional} by its
+   * value; {@link #UNREAD} for a place in a set, or one it cannot reach.
+   */
+  private static Object at(final Object object, final String path) {
+    Object at = object;
+    final var parts = Pattern.compile("\\.|(?=\\[)").split(path);
+    for (final var part : parts) {
+      if (part.isEmpty()) continue;
+      if (at instanceof Optional<?> optional) at = optional.orElse(null);
+      if (at == null) return UNREAD;
+      if (part.startsWith("[")) {
+        final var position = part.substring(1, part.length() - 1);
+        switch (at) {
+          case List<?> list -> {
+            final var index = Integer.parseInt(position);
+            if (index >= list.size()) return UNREAD;
+            at = list.get(index);
+          }
+          case Map<?, ?> map -> {
+            Object found = UNREAD;
+            for (final var entry : map.entrySet())
+              if (String.valueOf(entry.getKey()).equals(position)) found = entry.getValue();
+            if (found == UNREAD) return UNREAD;
+            at = found;
+          }
+          default -> {
+            return UNREAD;
+          }
+        }
+        continue;
+      }
+      at = property(at, part);
+      if (at == UNREAD) return UNREAD;
+    }
+    return at instanceof Optional<?> optional ? optional.orElse(null) : at;
+  }
+
+  /** The property {@code name} of {@code owner}, by its accessor, or {@link #UNREAD}. */
+  private static Object property(final Object owner, final String name) {
+    final var cap = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    for (final var method : List.of(name, "get" + cap, "is" + cap)) {
+      try {
+        final var accessor = owner.getClass().getMethod(method);
+        accessor.setAccessible(true);
+        return accessor.invoke(owner);
+      } catch (final ReflectiveOperationException | RuntimeException e) {
+        // The next form of the accessor, or none.
+      }
+    }
+    return UNREAD;
+  }
+
+  /**
    * Whether {@code checked}, what {@code check} gave, is what {@code mapped}, what {@code map}
    * gave, says it must be: the same object, the same failure, or a refusal whose first problem is
    * the value {@code map} refused.
@@ -385,6 +509,17 @@ final class LawsMachine {
         m.pkg(),
         source,
         shown + "\n" + (run == rt ? "runtime" : "generated") + " check: " + checked
+      );
+    }
+    for (final var column : List.of(columns.runtime(), columns.generated())) {
+      final var wrong = traceWrong(column, m, value);
+      if (wrong != null) holds &= fail(
+        report,
+        "map.trace",
+        seed,
+        m.pkg(),
+        source,
+        shown + "\n" + (column == columns.runtime() ? "runtime" : "generated") + " trace: " + wrong
       );
     }
     if (!rt.result().equals(gen.result())) {

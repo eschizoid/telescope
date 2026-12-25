@@ -156,8 +156,8 @@ public final class Checks {
 
   /**
    * <b>Module-internal seam — NOT public API.</b> What {@code conversion}, the conversion {@code
-   * check} runs, sees of {@code source}, place by place: nothing it refuses and no failure of a step
-   * or a bean is thrown, each stands at its place, and nothing is logged.
+   * check} runs, sees of {@code source}, place by place: nothing it refuses and no failure of a
+   * step or a bean is thrown, each stands at its place, and nothing is logged.
    */
   public static Recording record(final Function<?, ?> conversion, final Object source) {
     final var previous = OPEN.get();
@@ -202,7 +202,9 @@ public final class Checks {
     };
   }
 
-  /** The first {@value #ELEMENTS} of {@code elements}, of {@code size} in all, with how many more. */
+  /**
+   * The first {@value #ELEMENTS} of {@code elements}, of {@code size} in all, with how many more.
+   */
   private static String elements(final Iterable<?> elements, final int size) {
     final var shown = new ArrayList<String>();
     for (final var element : elements) {
@@ -292,12 +294,7 @@ public final class Checks {
    * A trace records that {@code failure}, thrown at the current place when it was handed {@code
    * input} where {@code handed}, stands there: a refused value, or a bug where {@code bug}.
    */
-  public void failed(
-    final boolean handed,
-    final Object input,
-    final RuntimeException failure,
-    final boolean bug
-  ) {
+  public void failed(final boolean handed, final Object input, final RuntimeException failure, final boolean bug) {
     if (recording == null) return;
     final var seen = recording.seen(target());
     if (seen.failure == null) seen.failure = failure;
@@ -501,8 +498,8 @@ public final class Checks {
   }
 
   /**
-   * Whether a place records {@code failure}, which it would throw on as a bug, in its place and goes
-   * on: in a trace, which throws nothing.
+   * Whether a place records {@code failure}, which it would throw on as a bug, in its place and
+   * goes on: in a trace, which throws nothing.
    */
   public boolean keepsBug(final RuntimeException failure) {
     if (recording == null) return false;
