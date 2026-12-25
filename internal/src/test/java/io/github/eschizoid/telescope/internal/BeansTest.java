@@ -1252,7 +1252,7 @@ class BeansTest {
       // constructor (-parameters, the CONSTRUCTOR hint), not to add one it already has.
       final var ex = assertThrows(IllegalStateException.class, () -> Beans.autoWriter(NoArgPlusMismatchedCtor.class));
       final var message = ex.getMessage();
-      assertTrue(message.contains("No name-based write strategy"), message);
+      assertTrue(message.contains("cannot be built by name"), message);
       assertTrue(message.contains("-parameters"), message);
       assertFalse(message.contains("does not write private fields"), message);
     }

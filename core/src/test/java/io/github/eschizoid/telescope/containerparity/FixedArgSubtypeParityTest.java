@@ -66,7 +66,7 @@ class FixedArgSubtypeParityTest {
       RuntimeWalk.walked(RawSrc.class, FixedTgt.class)
     );
     assertTrue(refusal.getMessage().contains("a generic container used raw"), refusal::getMessage);
-    assertTrue(refusal.getMessage().contains("convert it with a step: set(Target::"), refusal::getMessage);
+    assertTrue(refusal.getMessage().contains("convert it with a step on '"), refusal::getMessage);
   }
 
   /** The fixed side as the source, so the raw use is the target. */

@@ -81,9 +81,15 @@ public final class PairingMessages {
    */
   private static final String STEP = "set(...).from(..., step)";
 
-  /** The words of a chain converting {@code property} through a step of the reader's. */
+  /**
+   * The words of a chain converting the property {@code property} names through a step of the
+   * reader's: a step on it where it is the pair's own, and a step in a mapper of its own, named by
+   * {@code each(...)} or {@code from(step, MAPPER)}, where it is an element's or lies deeper.
+   */
   private static String step(final String property) {
-    return "set(Target::" + property + ").from(Source::" + property + ", step)";
+    return property.contains("[") || property.contains(".")
+      ? "a step in a mapper of its own, named where it is reached by each(...) or from(step, MAPPER)"
+      : "a step on '" + property + "', set(...).from(..., step)";
   }
 
   /**
@@ -124,9 +130,10 @@ public final class PairingMessages {
       missing +
       ", and the class offers no constructor or setters to write them instead. Building through" +
       " the builder would drop those values. Add a builder member for each, a public all-args" +
-      " constructor (compiled with -parameters or -g), or setters; or supply an explicit Mapping row" +
-      " that produces " +
+      " constructor (compiled with -parameters or -g), or setters; or make " +
       simpleName +
+      " in a step, " +
+      STEP +
       "."
     );
   }
@@ -136,8 +143,8 @@ public final class PairingMessages {
    */
   public static String noNameBasedWriteStrategy(final String binaryName, final int properties) {
     return (
-      "No name-based write strategy for " +
       binaryName +
+      " cannot be built by name" +
       " — needs a static builder(), a no-arg constructor with setters, or exactly one public" +
       " constructor whose arity matches the property count (" +
       properties +
@@ -467,16 +474,16 @@ public final class PairingMessages {
       source +
       " → " +
       target +
-      ": via row hands the " +
+      ": the mapper named for the " +
       side +
       "'s '" +
       property +
-      "' to a mapper of " +
+      "' is a mapper of " +
       mapperClass +
       ", but it never holds a " +
       mapperClass +
-      ", nor is it a List, Set, Optional or map's values of one. Give the row a mapper of the whole" +
-      " property, or of the elements of one of those containers."
+      ", nor is it a List, Set, Optional or map's values of one. Name a mapper of the whole property," +
+      " or of the elements of one of those containers."
     );
   }
 
@@ -498,18 +505,18 @@ public final class PairingMessages {
       source +
       " → " +
       target +
-      ": via row hands the " +
+      ": the mapper named for the " +
       side +
       "'s '" +
       property +
-      "', a " +
+      "' is handed it as a " +
       propertyType +
       ", to a mapper of " +
       parameterType +
       ", but a " +
       propertyType +
-      " is never one, since it gives that class other type arguments. Give the row a mapper of the" +
-      " property's own type."
+      " is never one, since it gives that class other type arguments. Name a mapper of the property's" +
+      " own type."
     );
   }
 
@@ -531,7 +538,7 @@ public final class PairingMessages {
       source +
       " → " +
       target +
-      ": via row writes its mapper's result, " +
+      ": the mapper named for it writes its result, " +
       withArticle(resultClass) +
       ", into the " +
       side +
@@ -543,7 +550,7 @@ public final class PairingMessages {
       resultClass +
       " is " +
       withArticle(takenClass) +
-      ". Give the row a mapper whose result is of the class the property takes."
+      ". Name a mapper whose result is of the class the property takes."
     );
   }
 
@@ -915,14 +922,14 @@ public final class PairingMessages {
       "' steps through " +
       intermediate +
       ", and " +
-      (strategy == null ? "the write strategy it takes" : "writeStrategy = " + strategy + " for it") +
+      (strategy == null ? "the way it is built" : "writeStrategy = " + strategy + " for it") +
       " writes no '" +
       property +
       "' into it, so a write through the path would drop the value. Give " +
       intermediate +
       " a member that writes '" +
       property +
-      "', or name a strategy that writes it."
+      (strategy == null ? "'." : "', or name a strategy that writes it.")
     );
   }
 
@@ -949,14 +956,14 @@ public final class PairingMessages {
       "' into " +
       bean +
       ", and " +
-      (strategy == null ? "the write strategy it takes" : "writeStrategy = " + strategy + " for it") +
+      (strategy == null ? "the way it is built" : "writeStrategy = " + strategy + " for it") +
       " writes no '" +
       property +
       "' into it, so the value would be dropped. Give " +
       bean +
       " a member that writes '" +
       property +
-      "', or name a strategy that writes it."
+      (strategy == null ? "', or make it in a step, " + STEP + "." : "', or name a strategy that writes it.")
     );
   }
 
@@ -2291,7 +2298,7 @@ public final class PairingMessages {
       ", a generic container used raw, with " +
       fixedType +
       ", which fixes its element types. Nothing says the raw side's elements are of those types, so they " +
-      "cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with a step: " +
+      "cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with " +
       step(componentName) +
       "."
     );
@@ -2313,8 +2320,8 @@ public final class PairingMessages {
       " does not implement Comparable. The source's elements are converted to it, so no" +
       " comparator the source carries can order them either. Make " +
       elementType +
-      " Comparable, declare the field as a set that keeps no order, or build the set with a comparator in a" +
-      " step: " +
+      " Comparable, declare the field as a set that keeps no order, or build the set with a comparator in" +
+      " " +
       step(componentName) +
       "."
     );
@@ -2368,7 +2375,7 @@ public final class PairingMessages {
       " so nothing can order its keys. Make " +
       keyType +
       " Comparable, declare the field as a map that keeps no order, declare a constructor taking a" +
-      " Comparator, or build the map with a comparator in a step: " +
+      " Comparator, or build the map with a comparator in " +
       step(componentName) +
       "."
     );
@@ -3280,7 +3287,7 @@ public final class PairingMessages {
       ", sealed interfaces whose type arguments are not the same, one by one. A case converts as its" +
       " class pairs with the other side's, passing each type variable across unchanged, so it converts" +
       " only between arguments that are the same type. Give both sides the same type arguments, or convert" +
-      " it with a step: " +
+      " it with " +
       step(componentName) +
       "."
     );
@@ -3310,7 +3317,7 @@ public final class PairingMessages {
       " not copied across, a copied container's elements included, is held by both sides, so its" +
       " arguments have to be the receiving side's own or contained by a wildcard there. Give both" +
       " sides the same type arguments, hold the value through a wildcard such as ? extends, or" +
-      " convert it with a step: " +
+      " convert it with " +
       step(componentName) +
       "."
     );
@@ -3339,7 +3346,7 @@ public final class PairingMessages {
       " map's key type, so that argument has to be the same on both sides. Give both sides the same" +
       " type argument, declare the container as a class that keeps no comparator, such as HashSet or" +
       " HashMap, hold it through a wildcard such as ? extends on the receiving side, or convert it with" +
-      " a step: " +
+      " " +
       step(componentName) +
       "."
     );
@@ -3419,7 +3426,7 @@ public final class PairingMessages {
       ", but the value handed across for it is a " +
       foundClass +
       ". The other side passes the type variable through, and the value it holds there is not of the" +
-      " class this side fixes. Give both sides the same type argument, or convert it with a step: " +
+      " class this side fixes. Give both sides the same type argument, or convert it with " +
       step(propertyName) +
       "."
     );
@@ -3441,7 +3448,7 @@ public final class PairingMessages {
       ", generic classes whose type arguments are not the same, one by one. A generic class converts as" +
       " it pairs with the other side's, passing each type variable across unchanged, so it converts only" +
       " between arguments that are the same type. Give both sides the same type arguments, or convert it" +
-      " with a step: " +
+      " with " +
       step(componentName) +
       "."
     );
@@ -3469,7 +3476,7 @@ public final class PairingMessages {
       caseGives +
       ", which are not the component's. A case converts as its class pairs with the other side's, not as" +
       " the component's type arguments read it, so it is refused rather than converted for a type it does" +
-      " not hold. Remove the case from the permits clause, or convert it with a step: " +
+      " not hold. Remove the case from the permits clause, or convert it with " +
       step(componentName) +
       "."
     );
@@ -3767,11 +3774,11 @@ public final class PairingMessages {
       names.property() +
       " is a reference to " +
       names.entity() +
-      ", whose identifier has several properties, and an edit makes a reference from one. Name a row for " +
+      ", whose identifier has several properties, and an edit makes a reference from one. Fill " +
       names.owner() +
       "." +
       names.property() +
-      "."
+      " with a word of its own, set(...).from(...)."
     );
   }
 
@@ -3805,11 +3812,11 @@ public final class PairingMessages {
       identifierType +
       ", and carries no " +
       identifier +
-      ". Send the identifier, or name a row for " +
+      ". Send the identifier, or fill " +
       names.owner() +
       "." +
       names.property() +
-      "."
+      " with a word of its own, set(...).from(...)."
     );
   }
 
@@ -3847,11 +3854,11 @@ public final class PairingMessages {
       ". Send it as " +
       article(identifierType) +
       identifierType +
-      ", or name a row for " +
+      ", or fill " +
       names.owner() +
       "." +
       names.property() +
-      "."
+      " with a word of its own, set(...).from(...)."
     );
   }
 

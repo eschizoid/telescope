@@ -16,8 +16,8 @@ class ViaResultMessagesTest {
   @DisplayName("a forward result the target's property never takes names the target side and both classes")
   void forwardResultNeverFits() {
     assertEquals(
-      "Deep map Src → Tgt: via row writes its mapper's result, an OtherDto, into the target's 'child', which" +
-        " takes ChDto, and no OtherDto is a ChDto. Give the row a mapper whose result is of the class the" +
+      "Deep map Src → Tgt: the mapper named for it writes its result, an OtherDto, into the target's 'child'," +
+        " which takes ChDto, and no OtherDto is a ChDto. Name a mapper whose result is of the class the" +
         " property takes.",
       PairingMessages.viaResultNeverFits("Src", "Tgt", "target", "child", "OtherDto", "ChDto")
     );
@@ -27,8 +27,8 @@ class ViaResultMessagesTest {
   @DisplayName("a backward result the source's property never takes names the source side")
   void backwardResultNeverFits() {
     assertEquals(
-      "Deep map Src → Tgt: via row writes its mapper's result, an Other, into the source's 'child', which" +
-        " takes Ch, and no Other is a Ch. Give the row a mapper whose result is of the class the property" +
+      "Deep map Src → Tgt: the mapper named for it writes its result, an Other, into the source's 'child'," +
+        " which takes Ch, and no Other is a Ch. Name a mapper whose result is of the class the property" +
         " takes.",
       PairingMessages.viaResultNeverFits("Src", "Tgt", "source", "child", "Other", "Ch")
     );

@@ -6,10 +6,10 @@ import java.util.regex.Pattern;
 
 /**
  * The words of the older form a refusal of a chain must not hold: the rows of {@code
- * Telescope.mapper} and {@code mapperForward} by name, {@code Mapping.}, {@code @Bridge} and the
- * word "row" itself. A chain says the same with {@code map}, {@code set}, {@code from}, {@code to},
- * {@code orElse}, {@code each} and {@code using}, so a remedy in those older words names something
- * its reader cannot write.
+ * Telescope.mapper} and {@code mapperForward} by name, {@code Mapping.}, {@code @Bridge}, and the
+ * words "row" and "strategy". A chain says the same with {@code map}, {@code set}, {@code from},
+ * {@code to}, {@code orElse}, {@code each} and {@code using}, and builds each class the one way it
+ * can, so a remedy in those older words names something its reader cannot write.
  */
 final class ChainRefusalWords {
 
@@ -20,7 +20,7 @@ final class ChainRefusalWords {
   private static final Pattern OLDER = Pattern.compile(
     "Mapping\\.\\w+|@Bridge|(?<![.\\w])(?:via|to|compute|constant|drop|keep|toOrElse|toOrElseGet|toOneWay|when|" +
       "zip|cases|writeBean|writeBeans|enumTo|backReference|extract)\\(|\\bmapperForward\\b|Telescope\\.mapper\\b|" +
-      "\\brows?\\b"
+      "\\brows?\\b|\\bstrateg(?:y|ies)\\b"
   );
 
   private ChainRefusalWords() {}
