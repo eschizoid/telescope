@@ -103,17 +103,31 @@ final class LawsGenerator {
       if (kind < 45) {
         final var pair = pick(SCALAR_PAIRS);
         final var sourceName = chance(25) ? name + "Src" : name;
+        // Now and then an Optional of the value is read under another name, with an orElse: an
+        // empty Optional is nothing, which the orElse answers whatever the property holds.
+        if (!sourceName.equals(name) && pair[0] != Scalar.INT && chance(30)) {
+          addSource(sProps, "S", sourceName, new Opt(pair[0]), pair[1]);
+          tProps.add(new Prop(name, pair[1]));
+          words.add(new Rename(name, sourceName, chance(70) ? fallback(pair[1]) : null));
+          continue;
+        }
         addSource(sProps, "S", sourceName, pair[0], pair[1]);
         tProps.add(new Prop(name, pair[1]));
         if (!sourceName.equals(name)) {
           final var orElse = pair[1] == Scalar.STRING && pair[0] != Scalar.INT && chance(50) ? "\"dflt\"" : null;
           words.add(new Rename(name, sourceName, orElse));
         }
+        // Now and then a second target reads the same source property under its own name: a
+        // renaming word is one more reader, never the property's owner.
+        if (chance(15)) {
+          tProps.add(new Prop(name + "Too", pair[1]));
+          words.add(new Rename(name + "Too", sourceName, null));
+        }
       } else if (kind < 70) {
         final var pair = pair(1);
         // A renamed object, list of objects or Optional is refused on both paths: only scalars and
         // their containers are renamed.
-        final var sourceName = !holdsObject(pair[1]) && !(pair[1] instanceof Opt) && chance(20) ? name + "Src" : name;
+        final var sourceName = !holdsObject(pair[1]) && chance(20) ? name + "Src" : name;
         addSource(sProps, "S", sourceName, pair[0], pair[1]);
         tProps.add(new Prop(name, pair[1]));
         // A mapper of the pair is declared only where a word names it: the processor refuses a
@@ -126,6 +140,11 @@ final class LawsGenerator {
         }
         if (!sourceName.equals(name) && words.stream().noneMatch(w -> w.target().equals(name))) {
           words.add(new Rename(name, sourceName, null));
+        }
+        // A container of values read again into a second target, under its own name.
+        if (!holdsObject(pair[1]) && chance(15)) {
+          tProps.add(new Prop(name + "Too", pair[1]));
+          words.add(new Rename(name + "Too", sourceName, null));
         }
       } else if (kind < 78) {
         final var fn = pick(List.of("upper", "twice", "len"));
@@ -188,6 +207,18 @@ final class LawsGenerator {
     final var tKind = random.nextInt(3);
     classes.put("T", new Cls("T", tKind == 0, tKind == 2, tProps));
     return new MapModel(pkg, new LinkedHashMap<>(classes), "S", "T", words, inners, Map.copyOf(flavors));
+  }
+
+  /** A literal of scalar {@code ty}, as an orElse gives it. */
+  private static String fallback(final Scalar ty) {
+    return switch (ty) {
+      case STRING -> "\"dflt\"";
+      case INTEGER, INT -> "7";
+      case LONG -> "7L";
+      case BOOLEAN -> "true";
+      case COLOR -> "Color.RED";
+      case HUE -> "Hue.GOLD";
+    };
   }
 
   private void addSource(final List<Prop> props, final String cls, final String name, final Ty ty, final Ty target) {

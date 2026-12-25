@@ -244,3 +244,12 @@ The one-way mapper this ADR calls `ForwardMapper` is now `Mapper`, and the two-w
 (`beforeForward`, `afterForward`) and the container lifts (`liftList`, `liftSet`, `liftOptional`, `liftMapValues`) are
 gone: a function written after `map`, or an `each` word, says the same. `via(src, tgt, mapper)` takes a one-way mapper,
 and `Telescope.merge` returns one.
+
+## Note, 2026-12-25: a renamed property converts as one of the same name
+
+`set(T::x).from(S::y)` gives what a property `y` of `T` would be given by name where no object is in the value: a
+nullable value into an `Optional` and back, and collections, maps and `Optional`s of values, besides the built-in
+conversions. Both paths convert the value through `ChainValues`, as they convert a built-in pair. A renaming word is one
+more reader of the source property, never its owner: the property still fills its namesake and any number of targets. An
+object, or a container of objects, is refused under another name with the word naming a mapper, as before. A `from` of
+several steps still converts only by the built-in rules.

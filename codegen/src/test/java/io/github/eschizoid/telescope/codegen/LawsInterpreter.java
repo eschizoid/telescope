@@ -98,7 +98,14 @@ final class LawsInterpreter {
     final IdentityHashMap<Object, Boolean> converting
   ) throws Refused {
     return switch (w) {
-      case Rename r -> orElse(convert(m, src.get(r.source()), s.prop(r.source()).ty(), target, converting), r.orElse());
+      case Rename r -> {
+        // Nothing sent, a null or an empty Optional, is what an orElse answers.
+        final var sent = src.get(r.source());
+        if (r.orElse() != null && (sent == null || (sent instanceof Optional<?> o && o.isEmpty()))) {
+          yield literal(r.orElse());
+        }
+        yield orElse(convert(m, sent, s.prop(r.source()).ty(), target, converting), r.orElse());
+      }
       case Step st -> {
         // A null skips the steps after it and the word gives null.
         final var v = src.get(st.source());
@@ -157,6 +164,11 @@ final class LawsInterpreter {
       return null;
     }
     if (from instanceof Scalar f && to instanceof Scalar t) return scalar(v, f, t);
+    // An Optional of a value into the value: an empty one is a null.
+    if (from instanceof Opt f && f.element() instanceof Scalar e && to instanceof Scalar t) {
+      final var inner = (Optional<?>) v;
+      return inner.isEmpty() ? convert(m, null, e, t, converting) : scalar(inner.get(), e, t);
+    }
     if (from instanceof Obj f && to instanceof Obj t) {
       // The words of the chain are words of its pair, wherever the pair is reached.
       final var own = f.cls().equals(m.source()) && t.cls().equals(m.target());

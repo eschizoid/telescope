@@ -45,8 +45,10 @@ among other steps, stops the build with the line to write. When a step fails whi
 and its stack trace says where: `Suppressed: MappedAt: in Clinic.EVENT, set(CalendarEvent::start)`.
 
 A renamed property converts as a property of the same name would, element by element: text fills an enum, a number or a
-boolean, an `int` fills a `long`, and a `List<Integer>` fills a `Set<String>`. What converts by no such rule, a date
-written as text, a `long` into an `int`, or a value into an `Optional`, is refused with the step to add, such as
+boolean, an `int` fills a `long`, a `List<Integer>` fills a `Set<String>`, and a nullable value fills an `Optional`. A
+source property read under another name still fills its namesake, and may fill several targets. An object read under
+another name converts through a mapper the word names, `set(T::x).from(S::y, MAPPER)`. What converts by no such rule, a
+date written as text or a `long` into an `int`, is refused with the step to add, such as
 `.from(CustomerRow::birthDate, LocalDate::parse)`, or the method to write. A step whose method reference does not say
 the type it gives, as `List::copyOf` does not, is refused too, since nothing can check what it hands the property.
 
@@ -193,7 +195,7 @@ Two more rules:
 
 - A null source gives a null result: `RECEIPT.map(null)` is null.
 - A null written into a primitive gives its default. A `null` `Integer` fills an `int` with `0`, and a null `Boolean`
-  fills a `boolean` with `false`.
+  fills a `boolean` with `false`. An empty `Optional` written into a primitive gives its default too.
 
 `orElse(null)` stops the build, because a field nothing else fills is null already. A field the source has nothing for
 is refused unless you say so: `set(Receipt::giftNote).to(null)` leaves it empty on purpose.

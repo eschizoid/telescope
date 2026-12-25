@@ -8,6 +8,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderColumn;
+import jakarta.persistence.Transient;
 import jakarta.persistence.Version;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -87,6 +88,18 @@ public class Rack {
 
   public void setSlabs(final List<Slab> slabs) {
     this.slabs = slabs;
+  }
+
+  /** Notes the rack keeps for the page, which the provider does not store. */
+  @Transient
+  private List<String> notes = new ArrayList<>();
+
+  public List<String> getNotes() {
+    return Collections.unmodifiableList(notes);
+  }
+
+  public void setNotes(final List<String> notes) {
+    this.notes = new ArrayList<>(notes);
   }
 
   /** A view of the bins, which a change cannot write where it is. */

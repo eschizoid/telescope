@@ -31,5 +31,6 @@ public final class RackMappers {
     .each(Rack::getHooks, HOOK)
     .each(Rack::getSlabs, SLAB)
     .each(Rack::getRods, ROD)
-    .each(Rack::getBins, BIN);
+    .each(Rack::getBins, BIN)
+    .protect(Rack::getNotes);
 }
