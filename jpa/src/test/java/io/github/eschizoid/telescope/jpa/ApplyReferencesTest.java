@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -127,19 +128,17 @@ class ApplyReferencesTest {
         .buildSessionFactory();
       final var session = other.openSession()
     ) {
-      for (final var path : Map.of(
-        "ReferenceMappers.ITEM",
-        ReferenceMappers.ITEM,
-        "Runtime.ITEM",
-        Runtime.ITEM
-      ).entrySet()) {
-        assertEquals(
-          path.getKey() +
-            " references Product, which the bound EntityManager's persistence unit does not manage. Bind the" +
-            " EntityManager of the unit that manages Product.",
-          assertThrows(IllegalArgumentException.class, () -> path.getValue().with(session)).getMessage()
-        );
-      }
+      final var refusal =
+        " references Product, which the bound EntityManager's persistence unit does not manage. Bind the" +
+        " EntityManager of the unit that manages Product.";
+      assertEquals(
+        "ReferenceMappers.ITEM" + refusal,
+        assertThrows(IllegalArgumentException.class, () -> ReferenceMappers.ITEM.with(session)).getMessage()
+      );
+      // The runtime path names the updater by its field where it finds one, which a native image's
+      // accessors do not, so only what follows the name is held to.
+      final var runtime = assertThrows(IllegalArgumentException.class, () -> Runtime.ITEM.with(session));
+      assertTrue(runtime.getMessage().endsWith(refusal), runtime::getMessage);
     }
   }
 
