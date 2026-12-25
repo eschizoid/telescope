@@ -121,9 +121,10 @@ Anything with the same name maps without a word from you, at every depth:
 | two sealed interfaces                                      | case by case: each case becomes the case of the other side whose fields it has                  |
 
 A bean's field is written through its setter. Where several methods carry the setter's name, the setter is the one Java
-would call with a value of the getter's type: one taking it as it is or widened, then one that boxes or unboxes it, then
-a variable-arity one, the most specific of them. Setters none of which takes the value, or several of which take it
-equally, stop the build and are named. A setter taking a primitive behind a boxed getter refuses a null.
+would call with a value of the getter's type, its type arguments included: one taking it as it is or widened, then one
+that boxes or unboxes it, then a variable-arity one, the most specific of them. Setters none of which takes the value,
+or several of which take it equally, stop the build and are named. A setter taking a primitive behind a boxed getter
+refuses a null.
 
 The pick list needs no words at all. Its items are the order's items, and each `Picked` takes the item's `sku` and
 `quantity`:

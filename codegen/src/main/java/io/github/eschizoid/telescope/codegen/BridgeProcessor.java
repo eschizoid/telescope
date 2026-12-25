@@ -13440,7 +13440,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             choice.argument() != null &&
             types.isAssignable(gives, choice.argument())
           ) {
-            final var call = "{ final " + boundArgumentText(to, choice) + " __arg = __tv; out." + setter + "(__arg); }";
+            final var call =
+              "{ final " +
+              boundArgumentText(to, choice) +
+              " __arg = __tv; out." +
+              setter +
+              "(" +
+              choice.passed("__arg") +
+              "); }";
             if (choice.argument().getKind().isPrimitive() && !gives.getKind().isPrimitive() && chainLane()) {
               // A chain refuses the null the setter would be skipped for.
               sb.append("{ final ").append(gives).append(" __tv = ");
@@ -13477,7 +13484,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
               .append(choice.argumentText())
               .append(" __arg = __tv; out.")
               .append(setter)
-              .append("(__arg); } } ");
+              .append("(")
+              .append(choice.passed("__arg"))
+              .append("); } } ");
           } else if (
             choice.argument() != null &&
             choice.argument().getKind().isPrimitive() &&
@@ -13507,7 +13516,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
               .append(literal(f.name()))
               .append("); out.")
               .append(setter)
-              .append("(__arg); } } ");
+              .append("(")
+              .append(choice.passed("__arg"))
+              .append("); } } ");
           } else if (castsToChosen(gives, choice.argument())) {
             // The local's type is the one the call binds the chosen setter by. A parameter with
             // type arguments is reached through a cast javac cannot check, which only this
@@ -13543,7 +13554,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
               )
               .append("; out.")
               .append(setter)
-              .append("(__arg); } } ");
+              .append("(")
+              .append(choice.passed("__arg"))
+              .append("); } } ");
           } else if (!transformed.contains(f.name()) && choice.argumentType() != null) {
             sb
               .append("{ final ")
@@ -13552,7 +13565,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
               .append(value)
               .append("; out.")
               .append(setter)
-              .append("(__arg); } ");
+              .append("(")
+              .append(choice.passed("__arg"))
+              .append("); } ");
           } else {
             sb.append("out.").append(setter).append("(").append(value).append("); ");
           }
@@ -14171,7 +14186,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var write =
       choice.argumentType() == null
         ? "target." + setter + "(" + local + ");"
-        : "{ final " + choice.argumentType() + " __arg = " + local + "; target." + setter + "(__arg); }";
+        : "{ final " +
+          choice.argumentType() +
+          " __arg = " +
+          local +
+          "; target." +
+          setter +
+          "(" +
+          choice.passed("__arg") +
+          "); }";
     final var guarded = choice.argument().getKind().isPrimitive() && !field.type().getKind().isPrimitive();
     return guarded ? "if (" + local + " != null) " + write : write;
   }
@@ -14357,7 +14380,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       split.base() +
       "; out." +
       setter +
-      "(__arg); } else { final " +
+      "(" +
+      choice.passed("__arg") +
+      "); } else { final " +
       (inferred ? "Object" : split.gives().toString()) +
       " __tv = " +
       split.partial() +
@@ -14367,7 +14392,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       converted +
       "; out." +
       setter +
-      "(__arg); } } "
+      "(" +
+      choice.passed("__arg") +
+      "); } } "
     );
   }
 

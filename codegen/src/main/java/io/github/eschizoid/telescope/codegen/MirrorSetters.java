@@ -47,7 +47,8 @@ final class MirrorSetters {
    * generated local declares it, its erasure where it names a type variable only the method
    * declares. {@code argumentType} is {@code argumentText} where the setter has overloads, the case
    * in which a generated call assigns its value to such a local so javac binds the chosen method,
-   * and null otherwise.
+   * and null otherwise. {@code spreadArray} is the erasure of {@code argument} where the value
+   * spreads into a setter that has overloads, and null otherwise.
    */
   record SetterChoice(
     ExecutableElement member,
@@ -57,8 +58,19 @@ final class MirrorSetters {
     boolean spreads,
     TypeMirror argument,
     String argumentText,
-    String argumentType
-  ) {}
+    String argumentType,
+    String spreadArray
+  ) {
+    /**
+     * {@code local}, a value of {@code argument}'s type, as a generated call passes it so javac
+     * binds {@code member}: as it is, or, where it spreads into a setter that has overloads, as the
+     * one element of an array it creates. An overload taking the value by boxing outranks a
+     * variable-arity method in Java's choice, so only the array binds the variable-arity one.
+     */
+    String passed(final String local) {
+      return spreadArray == null ? local : "new " + spreadArray + "[] { " + local + " }";
+    }
+  }
 
   /**
    * The setter choice for {@code property} of {@code type}, whose read type, its getter's return
@@ -77,9 +89,9 @@ final class MirrorSetters {
         candidates.add(m);
       }
     }
-    if (candidates.isEmpty()) return new SetterChoice(null, null, null, List.of(), false, null, null, null);
+    if (candidates.isEmpty()) return new SetterChoice(null, null, null, List.of(), false, null, null, null, null);
     final var writeTypes = new ArrayList<TypeMirror>(candidates.size());
-    final var erased = new ArrayList<TypeMirror>(candidates.size());
+    final var chosen = new ArrayList<TypeMirror>(candidates.size());
     final var components = new ArrayList<TypeMirror>(candidates.size());
     for (final var m : candidates) {
       final var member = (
@@ -87,7 +99,7 @@ final class MirrorSetters {
       ).getParameterTypes().getFirst();
       final var erasure = types.erasure(member);
       writeTypes.add(member);
-      erased.add(erasure);
+      chosen.add(chosenAs(member, erasure));
       components.add(m.isVarArgs() && erasure instanceof ArrayType array ? array.getComponentType() : null);
     }
     if (read == null) {
@@ -100,14 +112,15 @@ final class MirrorSetters {
             false,
             writeTypes.getFirst(),
             null,
+            null,
             null
           )
-        : new SetterChoice(null, null, null, candidates, false, null, null, null);
+        : new SetterChoice(null, null, null, candidates, false, null, null, null, null);
     }
-    final var readErasure = types.erasure(read);
-    final var index = rules.chooseSetter(readErasure, erased, components);
-    if (index < 0) return new SetterChoice(null, null, null, candidates, false, null, null, null);
-    final var spreads = rules.spreads(readErasure, erased.get(index), components.get(index));
+    final var readChosen = chosenAs(read, types.erasure(read));
+    final var index = rules.chooseSetter(readChosen, chosen, components);
+    if (index < 0) return new SetterChoice(null, null, null, candidates, false, null, null, null, null);
+    final var spreads = rules.spreads(readChosen, chosen.get(index), components.get(index));
     final var argument = spreads ? ((ArrayType) writeTypes.get(index)).getComponentType() : writeTypes.get(index);
     final var argumentText = props.mentionsTypeVariable(argument)
       ? types.erasure(argument).toString()
@@ -115,13 +128,25 @@ final class MirrorSetters {
     return new SetterChoice(
       candidates.get(index),
       writeTypes.get(index),
-      rules.setterFit(readErasure, erased.get(index), components.get(index)),
+      rules.setterFit(readChosen, chosen.get(index), components.get(index)),
       candidates,
       spreads,
       argument,
       argumentText,
-      candidates.size() > 1 ? argumentText : null
+      candidates.size() > 1 ? argumentText : null,
+      spreads && candidates.size() > 1 ? types.erasure(argument).toString() : null
     );
+  }
+
+  /**
+   * {@code member}, a type as a member of a bean, as the setter choice reads it: with its type
+   * arguments where it is a declared type naming no type variable, and as {@code erased} otherwise,
+   * whose class alone the choice can decide by. The runtime writers read the same types.
+   */
+  private TypeMirror chosenAs(final TypeMirror member, final TypeMirror erased) {
+    final var exact =
+      member.getKind().isPrimitive() || (member instanceof DeclaredType && !props.mentionsTypeVariable(member));
+    return exact ? member : erased;
   }
 
   /** What a write through a property's setter asks of the value it passes. */
