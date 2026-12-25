@@ -322,4 +322,14 @@ class NestedOwnBridgeTest {
       RuntimeWalk.walked(ObNode.class, ObNodeDto.class).map(node)
     );
   }
+
+  @Test
+  @DisplayName("a nested pair converts through a carrier bridge registered for it")
+  void aNestedPairConvertsThroughItsCarrierBridge() {
+    // By name the pin's status A would stay A; the carrier bridge's own conversion makes it C.
+    assertEquals(
+      new ObBoardDto(new ObPinDto(ObStatusDto.C)),
+      RuntimeWalk.walked(ObBoard.class, ObBoardDto.class).map(new ObBoard(new ObPin(ObStatus.A)))
+    );
+  }
 }
