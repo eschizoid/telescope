@@ -13,15 +13,20 @@ public final class RequestMappers {
 
   private RequestMappers() {}
 
+  /** One item of the mobile app's order, whose two fields the app names its own way. */
+  public static final Mapper<NewLineV2, NewLine> V2_LINE = map(NewLineV2.class).to(NewLine.class)
+    .set(NewLine::sku).from(NewLineV2::product)
+    .set(NewLine::quantity).from(NewLineV2::qty);
+
   /**
    * The mobile app's order, mapped to the request the service places orders from. The app names
-   * three fields its own way, and both fields of each item, so the items convert through {@link
-   * ItemsV2}; the app's set of labels becomes the service's list of tags by name.
+   * three fields its own way, so each item converts through {@link #V2_LINE}, named after the step
+   * reading the app's items; the app's set of labels becomes the service's list of tags by name.
    */
   public static final Mapper<PlaceOrderV2, PlaceOrder> V2 = map(PlaceOrderV2.class).to(PlaceOrder.class)
     .set(PlaceOrder::customerEmail).from(PlaceOrderV2::buyerEmail)
     .set(PlaceOrder::discountCode).from(PlaceOrderV2::coupon)
-    .set(PlaceOrder::lines).from(PlaceOrderV2::items, ItemsV2::lines);
+    .set(PlaceOrder::lines).from(PlaceOrderV2::items, V2_LINE);
 
   /**
    * One line of a partner's order. Partners type SKUs by hand, with stray spaces and in lower case,

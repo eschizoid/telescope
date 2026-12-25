@@ -222,8 +222,8 @@ public final class OrderRun {
     expect(request.equals(back), "back: " + back);
   }
 
-  // The step names ItemsV2::lines, which the generated code calls directly, so the method reference
-  // is never read back and needs no serialization registration.
+  // Each item converts through V2_LINE, which the generated code calls directly, so no method
+  // reference of the word is read back and none needs a serialization registration.
   private static void versionTwoItems() {
     expect(
       RequestMappers.V2.explain().generated(),

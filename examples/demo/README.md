@@ -161,15 +161,19 @@ its price with two decimals through `Pricing::twoPlaces`. The status converts fr
 widens from `int` to `long`, and the tags turn from a list into a set, each by name and without a word.
 
 The app's cart sends its own request shape too: the buyer's email, each item as `product` and `qty`, and a `coupon`. It
-maps to the one request the service places orders from. Both fields of an item are renamed, and so is the list, so the
-items go through a hand-written method, `ItemsV2::lines`, as a step:
+maps to the one request the service places orders from. Both fields of an item are renamed, and so is the list, so a
+mapper of one item is named after the step that reads the app's items, and converts each of them:
 
 <!-- prettier-ignore -->
 ```java
+public static final Mapper<NewLineV2, NewLine> V2_LINE = map(NewLineV2.class).to(NewLine.class)
+  .set(NewLine::sku).from(NewLineV2::product)
+  .set(NewLine::quantity).from(NewLineV2::qty);
+
 public static final Mapper<PlaceOrderV2, PlaceOrder> V2 = map(PlaceOrderV2.class).to(PlaceOrder.class)
   .set(PlaceOrder::customerEmail).from(PlaceOrderV2::buyerEmail)
   .set(PlaceOrder::discountCode).from(PlaceOrderV2::coupon)
-  .set(PlaceOrder::lines).from(PlaceOrderV2::items, ItemsV2::lines);
+  .set(PlaceOrder::lines).from(PlaceOrderV2::items, V2_LINE);
 ```
 
 On Spring the handler takes the type on the wire and maps it before the service places the order:
