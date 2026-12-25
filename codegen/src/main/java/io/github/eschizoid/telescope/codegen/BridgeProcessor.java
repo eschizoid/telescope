@@ -1279,6 +1279,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           continue;
         }
         if (FieldRows.chainField(trees, field) && new ApplyWords(processingEnv, trees).namesApply(field)) {
+          applyEmitter().namedBy(new ApplyWords(processingEnv, trees).appliesNamed(field));
           leaveToRuntime(
             type,
             field,

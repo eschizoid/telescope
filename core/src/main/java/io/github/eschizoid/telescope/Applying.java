@@ -259,6 +259,40 @@ final class Applying implements ApplyCode<Object, Object> {
               );
               nested.add(through.mapper());
             }
+            case ChainWord.Updating updating -> {
+              // A null updater is the field being initialised, or one declared after it.
+              final var mapper = updating.updater();
+              if (mapper == null) {
+                refusals.add(
+                  ApplyWording.nestedOfItself(
+                    name,
+                    written,
+                    ApplyChain.nameOf(updating.step()),
+                    sent.getSimpleName()
+                  )
+                );
+                continue;
+              }
+              final var matched = mapper instanceof ApplyChain<?, ?> chain && chain.code().keyed();
+              ruleWords.add(
+                new ApplyRules.Word<>(
+                  ApplyRules.Kind.UPDATER,
+                  property,
+                  written,
+                  read(updating.step(), sent),
+                  mapper.sourceClass(),
+                  mapper.targetClass(),
+                  matched,
+                  nameOfMapper(mapper),
+                  Set.of(),
+                  false,
+                  false,
+                  once,
+                  matched ? List.of() : incomplete((ApplyChain<?, ?>) mapper)
+                )
+              );
+              nested.add(mapper);
+            }
             case ChainWord.Using using -> {
               final var service = LambdaIntrospection.serviceOf(using.method());
               own.add(
@@ -355,6 +389,7 @@ final class Applying implements ApplyCode<Object, Object> {
     final List<? extends Serializable> functions = switch (word) {
       case ChainWord.FromSource from -> from.steps();
       case ChainWord.Through through -> List.of(through.step());
+      case ChainWord.Updating updating -> List.of(updating.step());
       case ChainWord.Using using -> List.of(using.method());
       default -> List.of();
     };
@@ -393,6 +428,7 @@ final class Applying implements ApplyCode<Object, Object> {
     final List<Accessor<?, ?>> steps = switch (word) {
       case ChainWord.FromSource from -> from.steps();
       case ChainWord.Through through -> List.of(through.step());
+      case ChainWord.Updating updating -> List.of(updating.step());
       default -> List.of();
     };
     for (final var step : steps) {
@@ -411,6 +447,7 @@ final class Applying implements ApplyCode<Object, Object> {
       case ChainWord.FromSource from -> from.orElse();
       case ChainWord.Using using -> using.orElse();
       case ChainWord.Through through -> through.orElse();
+      case ChainWord.Updating updating -> updating.orElse();
       default -> null;
     };
   }
@@ -428,6 +465,18 @@ final class Applying implements ApplyCode<Object, Object> {
       }
     }
     return names;
+  }
+
+  /**
+   * The refusals of the properties a new object {@code chain} made would get nowhere, which it
+   * makes where another updater names it for a nested object: read from its plan, or from its
+   * words again where code was generated for it.
+   */
+  private static List<String> incomplete(final ApplyChain<?, ?> chain) {
+    final var built = chain.built();
+    final var plan =
+      built.plan() != null ? built.plan() : plan(built.name(), chain.sourceClass(), chain.targetClass(), chain.words());
+    return plan.rules().incomplete();
   }
 
   /** How a message names {@code mapper}: the field holding it, or its type. */
@@ -571,18 +620,22 @@ final class Applying implements ApplyCode<Object, Object> {
     private String held;
     private List<Function<Object, Object>> sentReads = List.of();
     private List<Node> sentNodes = List.of();
+    private List<ApplyChain<?, ?>> sentUpdaters = List.of();
 
     /**
      * Whether {@code sent} sends nothing: each of its properties null, or an object of a pair this
-     * node reaches that sends nothing itself, at every depth. An object met again is something.
+     * node reaches, or that an updater a word names changes, that sends nothing itself, at every
+     * depth. An object met again is something.
      */
+    @SuppressWarnings("unchecked")
     boolean nothing(final Object sent, final Set<Object> seen) {
       if (!seen.add(sent)) return false;
       for (var i = 0; i < sentReads.size(); i++) {
         final var value = sentReads.get(i).apply(sent);
         if (value == null) continue;
         final var node = sentNodes.get(i);
-        if (node == null || !node.nothing(value, seen)) return false;
+        final var updater = (ApplyChain<Object, Object>) sentUpdaters.get(i);
+        if (node != null ? !node.nothing(value, seen) : updater == null || !updater.code().nothing(value)) return false;
       }
       return true;
     }
@@ -638,6 +691,7 @@ final class Applying implements ApplyCode<Object, Object> {
       node.held = held.getSimpleName();
       final var ops = new ArrayList<Op>();
       final var nestedBySent = new HashMap<String, Node>();
+      final var updatersBySent = new HashMap<String, ApplyChain<?, ?>>();
       for (final var step : rules.steps()) {
         final var path = heldPath + "." + step.property();
         final var seen = step instanceof ApplyRules.Defaulted<Type> defaulted ? defaulted.step() : step;
@@ -645,17 +699,27 @@ final class Applying implements ApplyCode<Object, Object> {
           nested.sent(),
           pairNode(nested.pair(), rules, path, sentPath + "." + nested.sent())
         );
+        if (
+          seen instanceof ApplyRules.Worded<Type> worded &&
+          plan.words().get(worded.word()) instanceof ChainWord.Updating updating
+        ) {
+          final var reads = read(updating.step(), sent);
+          if (reads != null) updatersBySent.put(reads, (ApplyChain<?, ?>) updating.updater());
+        }
         ops.add(op(step, rules, sent, held, path, sentPath, element));
       }
       node.ops = List.copyOf(ops);
       final var reads = new ArrayList<Function<Object, Object>>();
       final var nodes = new ArrayList<Node>();
+      final var updaters = new ArrayList<ApplyChain<?, ?>>();
       for (final var property : PROPS.properties(sent)) {
         reads.add(reader(sent, property.name()));
         nodes.add(nestedBySent.get(property.name()));
+        updaters.add(updatersBySent.get(property.name()));
       }
       node.sentReads = List.copyOf(reads);
       node.sentNodes = Collections.unmodifiableList(nodes);
+      node.sentUpdaters = Collections.unmodifiableList(updaters);
       return node;
     }
 
@@ -1129,6 +1193,7 @@ final class Applying implements ApplyCode<Object, Object> {
           element
         );
       }
+      case ChainWord.Updating updating -> updating(sent, held, worded, updating, services);
       case ChainWord.Using using -> {
         final var serviceOf = LambdaIntrospection.serviceOf(using.method());
         final var service = serviceOf.service();
@@ -1167,6 +1232,75 @@ final class Applying implements ApplyCode<Object, Object> {
         element
       );
       default -> throw new IllegalStateException("not a set word: " + word);
+    };
+  }
+
+  /**
+   * The write of a {@code set(...).from(step, UPDATER)}: where the step gives null, an update writes
+   * nothing and a replace writes the {@code orElse}, else null; otherwise the nested object held
+   * takes the updater's change, or one it makes complete is written where none is held. A new
+   * object of the owner is given one the updater makes. A refusal names the field sent.
+   */
+  @SuppressWarnings({ "unchecked", "rawtypes" })
+  private static Op updating(
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.Worded<Type> worded,
+    final ChainWord.Updating word,
+    final Map<Class<?>, Object> services
+  ) {
+    final var write = Beans.capturedWriter(held, worded.property());
+    final var holds = Beans.capturedReader(held, worded.property());
+    final var step = (Function<Object, Object>) (Function) word.step();
+    final var chain = (ApplyChain<Object, Object>) (services == null
+      ? word.updater()
+      : ServiceNeeds.bindFrom(word.updater(), ServiceNeeds.of(word.updater()), services));
+    final var fallback = fallback(word.orElse());
+    final var reads = read(word.step(), sent);
+    final var under = reads == null ? worded.property() : reads;
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        // A setOnce writes the property when the owner is made, never into a held one.
+        if (worded.once()) return;
+        final var value = step.apply(s);
+        if (value == null) {
+          if (!update) writes.set(() -> holds.apply(h), v -> write.accept(h, v), fallback == null ? null : fallback.get());
+          return;
+        }
+        writes.enter(value, under);
+        final var at = holds.apply(h);
+        try {
+          if (at != null) {
+            chain.code().prepare(at, value, update, chain.values(), writes);
+            // A getter giving a new object each time took the change into a copy: write it back.
+            if (holds.apply(h) != at) writes.set(() -> holds.apply(h), v -> write.accept(h, v), at);
+          } else if (!update || !chain.code().nothing(value)) {
+            // An update sending an object of nulls only where none is held makes none.
+            final var made = chain.make(value);
+            writes.set(() -> holds.apply(h), v -> write.accept(h, v), made);
+          }
+        } catch (final RefusedValueException refused) {
+          throw Changes.under(refused, under);
+        }
+        writes.leave(value);
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        final var value = step.apply(s);
+        if (value == null) {
+          if (fallback != null) write.accept(made, fallback.get());
+          return;
+        }
+        writes.enter(value, under);
+        try {
+          write.accept(made, chain.make(value));
+        } catch (final RefusedValueException refused) {
+          throw Changes.under(refused, under);
+        }
+        writes.leave(value);
+      }
     };
   }
 

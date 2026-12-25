@@ -1,5 +1,7 @@
 package io.github.eschizoid.telescope.internal.pairing;
 
+import java.util.List;
+
 /**
  * The words a refusal of a mapper declared by {@code apply(Sent.class).to(Held.class)} reads in:
  * the first line names the field holding the mapper, as {@code OrderMappers.CHANGES}, and says what
@@ -144,6 +146,32 @@ public final class ApplyWording {
   }
 
   /**
+   * A {@code set(accessor).from(step, ...)} handed null for its updater, as {@link #eachOfItself}
+   * says of an {@code each}.
+   */
+  public static String nestedOfItself(
+    final String field,
+    final String accessor,
+    final String property,
+    final String sent
+  ) {
+    return (
+      field +
+      ": set(" +
+      accessor +
+      ").from(..., ...) is handed null, as " +
+      field +
+      " itself, or a field declared after it, is while " +
+      field +
+      " is initialised, so an updater cannot change a nested object of its own kind\n  Take " +
+      property +
+      " out of " +
+      sent +
+      ", and change that object in your service"
+    );
+  }
+
+  /**
    * A set that tells its elements apart by the elements themselves, two of which this change makes
    * one; the writes into them are put back.
    */
@@ -283,21 +311,73 @@ public final class ApplyWording {
   }
 
   /**
-   * A {@code setOnce} writing {@code written} in an updater with no {@code matching}, whose every
-   * run writes either the held object or, on {@code replace} and in a {@code map}'s {@code each},
-   * only new ones, so it never tells apart two cases a reader could see.
+   * The note on a {@code setOnce} writing {@code written} in an updater with no {@code matching}:
+   * such an updater makes an object only where another updater names it, for a nested object or
+   * the value of a map, or where a {@code map}'s {@code each} builds an element through it.
    */
   public static String onceUnmatched(final String field, final String written) {
+    return field + ": setOnce(" + written + ") runs only where another updater names this one, or beside matching";
+  }
+
+  /**
+   * A nested object of class {@code held}, made from a {@code sent} where none is held, which gets
+   * none of {@code properties}: nothing sent names them, and no word reaches them below the
+   * mapper's own pair. {@code naming} is the word naming an updater of the pair in its place.
+   */
+  public static String nestedGetsNone(
+    final String field,
+    final String held,
+    final List<String> properties,
+    final String sent,
+    final String naming
+  ) {
     return (
       field +
-      ": setOnce(" +
-      written +
-      ") writes only an object a change makes, and an updater with no matching makes one exactly where" +
-      " set writes it" +
-      "\n  Write set(" +
-      written +
-      ") to write it each time, or matching(...) if elements are found by a key"
+      ": a new " +
+      held +
+      " gets no " +
+      String.join(" or ", properties) +
+      "\n  Declare an Updater<" +
+      sent +
+      ", " +
+      held +
+      "> that says where " +
+      String.join(" and ", properties) +
+      (properties.size() == 1 ? " comes" : " come") +
+      " from, with setOnce, and name it: " +
+      naming
     );
+  }
+
+  /**
+   * The updater {@code mapper}, named by {@code word} for a nested object or the values of a map,
+   * which has a {@code matching}: such an object is found by its place, never by a key.
+   */
+  public static String nestedKeyed(final String field, final String word, final String mapper) {
+    return (
+      field +
+      ": " +
+      word +
+      " names " +
+      mapper +
+      ", which has a matching, and a nested object has no key" +
+      "\n  Take the matching out of " +
+      mapper
+    );
+  }
+
+  /**
+   * The name a refusal proposes for the constant holding an updater of the objects {@code
+   * property} holds: the property's name in capitals, its words joined by underscores.
+   */
+  public static String constant(final String property) {
+    final var out = new StringBuilder();
+    for (var i = 0; i < property.length(); i++) {
+      final var c = property.charAt(i);
+      if (Character.isUpperCase(c) && i > 0) out.append('_');
+      out.append(Character.toUpperCase(c));
+    }
+    return out.toString();
   }
 
   /**

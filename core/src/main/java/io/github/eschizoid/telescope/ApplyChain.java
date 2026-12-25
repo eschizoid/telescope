@@ -177,6 +177,25 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       );
     }
 
+    /**
+     * Changes the nested object the property holds through {@code updater}, from what {@code step}
+     * reads, or makes it complete through {@code updater} where none is held:
+     *
+     * <pre>{@code
+     * Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
+     *     .setOnce(Settings::getSince).using(Clock::instant);
+     *
+     * .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
+     * }</pre>
+     *
+     * <p>Where {@code step} gives null, an update writes nothing and a replace clears the property;
+     * otherwise the held object takes the updater's {@code update} or {@code replace}. The updater
+     * has no {@code matching}: a nested object is found by its place, never by a key.
+     */
+    public <M> Sourced<P, E, X> from(final Accessor<P, M> step, final Updater<? super M, X> updater) {
+      return chain.sourced(held(new ChainWord.Updating(target, Objects.requireNonNull(step, "step"), updater, null)));
+    }
+
     private Sourced<P, E, X> path(final Accessor<?, ?>... steps) {
       for (final var step : steps) Objects.requireNonNull(step, "step");
       return chain.sourced(held(new ChainWord.FromSource(target, List.of(steps), null)));
@@ -251,6 +270,12 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
           through.target(),
           through.step(),
           through.mapper(),
+          given
+        );
+        case ChainWord.Updating updating -> new ChainWord.Updating(
+          updating.target(),
+          updating.step(),
+          updating.updater(),
           given
         );
         default -> throw new IllegalStateException("orElse follows a from or a using");
@@ -642,6 +667,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
           switch (word) {
             case ChainWord.FromSource from -> "From" + (from.orElse() == null ? "" : "?");
             case ChainWord.Through through -> "From" + (through.orElse() == null ? "" : "?");
+            case ChainWord.Updating updating -> "Updating" + (updating.orElse() == null ? "" : "?");
             case ChainWord.Using using -> "Using" + (using.orElse() == null ? "" : "?");
             case ChainWord.Fixed __ -> "To";
             case ChainWord.EachEdit __ -> "Each";
@@ -680,6 +706,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
         case ChainWord.FromSource from -> from.orElse() == null ? null : from.orElse().held();
         case ChainWord.Using using -> using.orElse() == null ? null : using.orElse().held();
         case ChainWord.Through through -> through.orElse() == null ? null : through.orElse().held();
+        case ChainWord.Updating updating -> updating.orElse() == null ? null : updating.orElse().held();
         default -> null;
       };
       if (given != null) return given;

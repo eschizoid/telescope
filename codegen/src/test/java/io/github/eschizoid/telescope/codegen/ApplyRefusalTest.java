@@ -182,13 +182,10 @@ class ApplyRefusalTest {
   }
 
   @Test
-  @DisplayName("a setOnce in an updater with no matching is refused, saying both ways out")
-  void onceWithoutMatchingIsRefused() {
+  @DisplayName("a setOnce in an updater with no matching is no refusal: another updater may name it")
+  void onceWithoutMatchingIsAccepted() {
     assertEquals(
-      """
-      Mappers.M: setOnce(Order::getGiftNote) writes only an object a change makes, and an updater with no \
-      matching makes one exactly where set writes it
-        Write set(Order::getGiftNote) to write it each time, or matching(...) if elements are found by a key""",
+      "[]",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).setOnce(Order::getGiftNote)" +
           ".to(\"x\");",

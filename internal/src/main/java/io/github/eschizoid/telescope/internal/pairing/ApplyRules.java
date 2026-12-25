@@ -60,6 +60,11 @@ public final class ApplyRules<T> {
     TO,
     /** {@code each(...)}. */
     EACH,
+    /**
+     * {@code set(...).from(step, UPDATER)}: the nested object held is changed by the updater, or
+     * made by it where none is held.
+     */
+    UPDATER,
   }
 
   /**
@@ -71,7 +76,8 @@ public final class ApplyRules<T> {
    * Catalog::price}. A {@code from} is {@code alone} where its one step reads {@code reads} and no
    * {@code orElse} follows it, and {@code aloneOrElse} where an {@code orElse} does: the held
    * property is then written as from a sent property of its own name, the default where nothing was
-   * sent.
+   * sent. An updater named for a nested object lists in {@code elementIncomplete} the refusals of
+   * the properties a new object it made would get nowhere, which {@link Plan#incomplete()} holds.
    */
   public record Word<T>(
     Kind kind,
@@ -85,10 +91,44 @@ public final class ApplyRules<T> {
     Set<String> elementExcepted,
     boolean alone,
     boolean aloneOrElse,
-    boolean once
+    boolean once,
+    List<String> elementIncomplete
   ) {
     public Word {
       elementExcepted = Set.copyOf(elementExcepted);
+      elementIncomplete = List.copyOf(elementIncomplete);
+    }
+
+    /** A word naming no updater whose new objects could miss a property. */
+    public Word(
+      final Kind kind,
+      final String property,
+      final String written,
+      final String reads,
+      final T elementSent,
+      final T elementHeld,
+      final boolean elementKeyed,
+      final String mapper,
+      final Set<String> elementExcepted,
+      final boolean alone,
+      final boolean aloneOrElse,
+      final boolean once
+    ) {
+      this(
+        kind,
+        property,
+        written,
+        reads,
+        elementSent,
+        elementHeld,
+        elementKeyed,
+        mapper,
+        elementExcepted,
+        alone,
+        aloneOrElse,
+        once,
+        List.of()
+      );
     }
 
     /**
@@ -260,7 +300,10 @@ public final class ApplyRules<T> {
    * What a change of {@code sent} into {@code held} does, property by property, and the key a
    * {@code matching} compares, both sides null without one, {@code zeroIsNone} where a side of it
    * is primitive, so 0 names no element. {@code pairs} holds the plan of every pair of nested
-   * objects the change reaches, by {@link #pairKey}, shared by every plan of one mapper.
+   * objects the change reaches, by {@link #pairKey}, shared by every plan of one mapper. {@code
+   * incomplete} holds, for a mapper with no {@code matching}, the refusal of each property a new
+   * {@code held} it made would get nowhere: the refusals of the mapper where another names it for
+   * a nested object, which it then makes.
    */
   public record Plan<T>(
     T sent,
@@ -269,7 +312,8 @@ public final class ApplyRules<T> {
     String keyHeld,
     String keySent,
     boolean zeroIsNone,
-    Map<String, Plan<T>> pairs
+    Map<String, Plan<T>> pairs,
+    List<String> incomplete
   ) {}
 
   /** The key of the plan of a pair of nested objects among {@link Plan#pairs()}. */
@@ -325,10 +369,6 @@ public final class ApplyRules<T> {
         );
         continue;
       }
-      // A setOnce writes an object a change makes. With no matching, every run writes either the
-      // held object, or on replace and in a map's each only new ones, so it never tells apart two
-      // cases a reader could see.
-      if (word.once() && declared.keyHeld() == null) refusals.add(ApplyWording.onceUnmatched(field, word.written()));
       written.put(word.property(), i);
     }
     final var excepted = new HashSet<String>();
@@ -370,6 +410,10 @@ public final class ApplyRules<T> {
         }
         if (!facts.setter(held, name)) {
           refusals.add(ApplyWording.noSetter(field, heldName + "." + name, heldName, setter(name), null));
+          continue;
+        }
+        if (word.kind() == Kind.UPDATER) {
+          updater(field, word, at, held, property, heldName, refusals, steps, read);
           continue;
         }
         // A set(...).from(...) reading one sent property alone changes the held object, collection
@@ -450,32 +494,33 @@ public final class ApplyRules<T> {
         excepted
       );
     }
-    // An updater that can make an element says, for each property of it, where a new one gets it:
+    // An updater that can make an object says, for each property of it, where a new one gets it:
     // sent, a word, or named in protect; what the persistence mapping fills and the owner's
-    // back-reference aside.
-    if (declared.keyHeld() != null) {
-      for (final var property : heldProps.values()) {
-        final var name = property.name();
-        if (
-          protectedHeld.containsKey(name) ||
-          written.containsKey(name) ||
-          sentProps.containsKey(name) ||
-          name.equals(declared.keyHeld()) ||
-          facts.generated(held, name) ||
-          !facts.setter(held, name) ||
-          EntityFacts.pointsBack(props, facts, held, name)
-        ) continue;
-        refusals.add(
-          ApplyWording.newGetsNone(
-            field,
-            heldName,
-            name,
-            heldName + "::" + facts.accessor(held, name),
-            facts.buildable(held)
-          )
-        );
-      }
+    // back-reference aside. One with a matching makes elements; one without makes an object only
+    // where another names it, which refuses what this one gives nowhere.
+    final var incomplete = new ArrayList<String>();
+    for (final var property : heldProps.values()) {
+      final var name = property.name();
+      if (
+        protectedHeld.containsKey(name) ||
+        written.containsKey(name) ||
+        sentProps.containsKey(name) ||
+        name.equals(declared.keyHeld()) ||
+        facts.generated(held, name) ||
+        !facts.setter(held, name) ||
+        EntityFacts.pointsBack(props, facts, held, name)
+      ) continue;
+      incomplete.add(
+        ApplyWording.newGetsNone(
+          field,
+          heldName,
+          name,
+          heldName + "::" + facts.accessor(held, name),
+          facts.buildable(held)
+        )
+      );
     }
+    if (declared.keyHeld() != null) refusals.addAll(incomplete);
     for (final var name : written.keySet()) {
       final var word = words.get(written.get(name));
       if (!heldProps.containsKey(name)) refusals.add(
@@ -518,7 +563,16 @@ public final class ApplyRules<T> {
       final var sentKey = sentProps.get(keySent);
       zeroIsNone = (heldKey != null && props.isPrimitive(heldKey.member())) || props.isPrimitive(sentKey.member());
     }
-    final var plan = new Plan<>(sent, held, List.copyOf(steps), declared.keyHeld(), keySent, zeroIsNone, pairs);
+    final var plan = new Plan<>(
+      sent,
+      held,
+      List.copyOf(steps),
+      declared.keyHeld(),
+      keySent,
+      zeroIsNone,
+      pairs,
+      declared.keyHeld() == null ? List.copyOf(incomplete) : List.of()
+    );
     final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), reads(plan, words));
     if (named != null) return new Checked<>(null, named);
     return new Checked<>(plan, null);
@@ -582,6 +636,48 @@ public final class ApplyRules<T> {
   /** How a refusal writes a sent accessor: a record's component, or a bean's getter. */
   private String name(final T owner, final String property) {
     return props.isRecordType(owner) ? property : facts.accessor(owner, property);
+  }
+
+  /**
+   * A {@code set(...).from(step, UPDATER)} at {@code at}, writing nested object {@code property}
+   * through the updater it names: one with no {@code matching}, of a class a change can build,
+   * giving a new object every property.
+   */
+  private void updater(
+    final String field,
+    final Word<T> word,
+    final int at,
+    final T held,
+    final Property<T> property,
+    final String heldName,
+    final List<String> refusals,
+    final List<Step<T>> steps,
+    final Set<String> read
+  ) {
+    final var name = property.name();
+    final var wordText = "set(" + word.written() + ").from(..., " + word.mapper() + ")";
+    if (word.reads() != null) read.add(word.reads());
+    if (word.elementKeyed()) {
+      refusals.add(ApplyWording.nestedKeyed(field, wordText, word.mapper()));
+      return;
+    }
+    if (!facts.buildable(word.elementHeld())) {
+      refusals.add(
+        ApplyWording.notBuildable(
+          field,
+          heldName + "." + name,
+          props.simpleName(word.elementHeld()),
+          props.isAbstractType(word.elementHeld()),
+          null
+        )
+      );
+      return;
+    }
+    if (!word.elementIncomplete().isEmpty()) {
+      refusals.addAll(word.elementIncomplete());
+      return;
+    }
+    steps.add(new Worded<>(name, at, property.member(), false, word.once()));
   }
 
   /** An {@code each} at {@code at}, writing collection {@code property} from its sent namesake. */
@@ -778,6 +874,8 @@ public final class ApplyRules<T> {
     final var heldType = property.member();
     final var sentType = sentProperty.member();
     final var sentAt = sentPath + "." + sentKey;
+    // The constant an updater of the objects this property holds would be declared as.
+    final var constant = ApplyWording.constant(name);
     final var reference = facts.reference(held, name);
     if (reference != null && !props.isAssignable(sentType, reference.entity())) {
       refer(field, path, sentAt, held, sent, name, sentType, reference, protect, refusals, steps);
@@ -800,7 +898,19 @@ public final class ApplyRules<T> {
           );
           return;
         }
-        final var key = planPair(field, path, sentAt, heldValue, sentValue, handOver, refusals, pairs, excepted);
+        final var naming = "each(" + props.simpleName(held) + "::" + facts.accessor(held, name) + ", " + constant + ")";
+        final var key = planPair(
+          field,
+          path,
+          sentAt,
+          heldValue,
+          sentValue,
+          handOver,
+          naming,
+          refusals,
+          pairs,
+          excepted
+        );
         steps.add(new Entries<>(name, sentKey, heldType, key));
         return;
       }
@@ -915,6 +1025,17 @@ public final class ApplyRules<T> {
         heldType,
         sentType,
         top != null && props.isAssignable(sentType, heldType) ? across : handOver,
+        "set(" +
+          props.simpleName(held) +
+          "::" +
+          facts.accessor(held, name) +
+          ").from(" +
+          sentName +
+          "::" +
+          name(sent, sentKey) +
+          ", " +
+          constant +
+          ")",
         refusals,
         pairs,
         excepted
@@ -928,7 +1049,10 @@ public final class ApplyRules<T> {
   /**
    * The key of the plan changing a {@code held} object from a {@code sent} one, property by
    * property, made the first time the pair is met; a pair met again, as a recursive type meets it,
-   * takes the plan made the first time.
+   * takes the plan made the first time. A change makes a new {@code held} from a {@code sent}
+   * where none is held, and no word reaches below the mapper's own pair, so each property of it
+   * that nothing sent names, that the persistence mapping does not fill and that is no
+   * back-reference is refused, with {@code naming}, the word naming an updater in its place.
    */
   private String planPair(
     final String field,
@@ -937,6 +1061,7 @@ public final class ApplyRules<T> {
     final T held,
     final T sent,
     final String handOver,
+    final String naming,
     final List<String> refusals,
     final Map<String, Plan<T>> pairs,
     final Set<String> excepted
@@ -966,6 +1091,20 @@ public final class ApplyRules<T> {
         excepted
       );
     }
+    final var missing = new ArrayList<String>();
+    for (final var nested : byName(held).values()) {
+      final var name = nested.name();
+      if (
+        nestedSent.containsKey(name) ||
+        facts.generated(held, name) ||
+        !facts.setter(held, name) ||
+        EntityFacts.pointsBack(props, facts, held, name)
+      ) continue;
+      missing.add(name);
+    }
+    if (!missing.isEmpty()) refusals.add(
+      ApplyWording.nestedGetsNone(field, props.simpleName(held), missing, props.simpleName(sent), naming)
+    );
     for (final var sentOne : nestedSent.values()) {
       final var except = !nestedRead.contains(sentOne.name()) && excepted.contains(exceptKey(sent, sentOne.name()));
       if (props.isPrimitive(sentOne.member()) && !except) refusals.add(
@@ -981,7 +1120,7 @@ public final class ApplyRules<T> {
         )
       );
     }
-    pairs.put(key, new Plan<>(sent, held, List.copyOf(nestedSteps), null, null, false, pairs));
+    pairs.put(key, new Plan<>(sent, held, List.copyOf(nestedSteps), null, null, false, pairs, List.of()));
     return key;
   }
 

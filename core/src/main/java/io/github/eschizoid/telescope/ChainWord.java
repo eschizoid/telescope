@@ -45,6 +45,17 @@ sealed interface ChainWord {
     Default orElse
   ) implements ChainWord {}
 
+  /**
+   * {@code set(target).from(step, updater)} of an {@code apply} chain, with its {@code orElse} or
+   * null: the nested object held is changed by {@code updater}, or made by it where none is held.
+   */
+  record Updating(
+    Accessor<?, ?> target,
+    Accessor<?, ?> step,
+    Updater<?, ?> updater,
+    Default orElse
+  ) implements ChainWord {}
+
   /** {@code set(target).to(value)}. */
   record Fixed(Accessor<?, ?> target, Object value) implements ChainWord {}
 
