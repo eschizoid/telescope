@@ -217,7 +217,7 @@ class ChainContainerParityTest {
         "M",
         "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n" +
           "  Mapper<Outer, OuterDto> LAMBDA = map(Outer.class).to(OuterDto.class)" +
-          ".set(OuterDto::v).from(Outer::v, s -> R.map(s));\n" +
+          ".set(OuterDto::v).from(o -> R.map(o.v()));\n" +
           "  Mapper<Outer, OuterDto> STEP = map(Outer.class).to(OuterDto.class)" +
           ".set(OuterDto::v).from(Outer::v, Conv::tgt);\n"
       )
