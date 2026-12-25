@@ -348,7 +348,11 @@ public final class ApplyRules<T> {
     final var sentName = props.simpleName(sent);
     final var heldName = props.simpleName(held);
     if (props.isRecordType(held)) return new Checked<>(null, ApplyWording.record(field, heldName, sentName));
-    if (props.isSealedType(held)) return new Checked<>(null, ApplyWording.sealed(field, heldName));
+    // A sealed class with instances of its own is a class like any other.
+    if (props.isSealedType(held) && props.isAbstractType(held)) return new Checked<>(
+      null,
+      ApplyWording.sealed(field, heldName)
+    );
     // An updater with a matching makes the elements sent with no key; one with none only changes
     // what is held, which an abstract class can be.
     if (declared.keyHeld() != null && props.isAbstractType(held)) return new Checked<>(
@@ -1103,7 +1107,7 @@ public final class ApplyRules<T> {
         );
         return;
       }
-      differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);
+      differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, top, sentKey, refusals);
       return;
     }
     // A number or a boolean is copied only into its own type, boxed or not, or widened as
@@ -1114,7 +1118,7 @@ public final class ApplyRules<T> {
     if (scalar) {
       final var widen = props.sameType(boxedSent, boxedHeld) ? null : widens(sentType, heldType);
       if (widen == null && !props.sameType(boxedSent, boxedHeld)) {
-        differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);
+        differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, top, sentKey, refusals);
         return;
       }
       if (!facts.setter(held, name)) {
@@ -1204,7 +1208,7 @@ public final class ApplyRules<T> {
       steps.add(new Nested<>(name, sentKey, key));
       return;
     }
-    differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, refusals);
+    differ(field, path, held, sent, name, heldType, sentAt, sentType, protect, top, sentKey, refusals);
   }
 
   /**
@@ -1318,8 +1322,17 @@ public final class ApplyRules<T> {
     final String sentAt,
     final T sentType,
     final String protect,
+    final String top,
+    final String sentKey,
     final List<String> refusals
   ) {
+    // At the mapper's own pair a from with a step converts what no change converts by name, where
+    // one method of the held or the sent type does.
+    final var step = top == null ? null : conversion(heldType, sentType);
+    final var line =
+      step == null
+        ? null
+        : "set(" + top + ").from(" + props.simpleName(sent) + "::" + name(sent, sentKey) + ", " + step + ")";
     refusals.add(
       ApplyWording.typesDiffer(
         field,
@@ -1327,9 +1340,43 @@ public final class ApplyRules<T> {
         props.simpleName(props.erasure(heldType)),
         sentAt,
         props.simpleName(props.erasure(sentType)),
-        protect == null ? null : "Make the two of one type, or " + protect
+        protect == null ? null : (line == null ? "Make the two of one type" : "Write " + line) + ", or " + protect
       )
     );
+  }
+
+  /** The text types a {@code valueOf} reads, by their names. */
+  private static final Set<String> FROM_TEXT = Set.of(
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Short",
+    "java.lang.Byte",
+    "java.lang.Double",
+    "java.lang.Float",
+    "java.lang.Boolean"
+  );
+
+  /**
+   * The method reference that converts a {@code sent} value into a {@code held} one, where one
+   * method does it: an enum's or a number's {@code valueOf} of text, a big number's constructor of
+   * text, and {@code String.valueOf} of anything into text; else null.
+   */
+  private String conversion(final T held, final T sent) {
+    final var heldBoxed = props.boxed(props.erasure(held));
+    final var sentBoxed = props.boxed(props.erasure(sent));
+    final var heldName = props.typeName(heldBoxed);
+    final var sentName = props.typeName(sentBoxed);
+    if (sentName.equals("java.lang.String")) {
+      if (props.isEnumType(heldBoxed) || FROM_TEXT.contains(heldName)) return props.simpleName(heldBoxed) + "::valueOf";
+      if (heldName.equals("java.math.BigDecimal") || heldName.equals("java.math.BigInteger")) {
+        return props.simpleName(heldBoxed) + "::new";
+      }
+      return null;
+    }
+    if (heldName.equals("java.lang.String") && (props.isEnumType(sentBoxed) || FROM_TEXT.contains(sentName))) {
+      return "String::valueOf";
+    }
+    return null;
   }
 
   /**

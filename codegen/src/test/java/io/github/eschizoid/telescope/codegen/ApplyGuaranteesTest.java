@@ -119,6 +119,78 @@ class ApplyGuaranteesTest {
 
       public static class Bolt extends Part {}
 
+      /** A sealed class with instances of its own. */
+      public static sealed class Bin permits Tray {
+        private String name;
+        public String getName() { return name; }
+        public void setName(String v) { name = v; }
+      }
+
+      public static final class Tray extends Bin {}
+
+      public enum Co { A, B }
+
+      /** A held object of a property each converted from the sent one by a step. */
+      public static class Typed {
+        private Co co;
+        private Integer count;
+        private String label;
+        public Co getCo() { return co; }
+        public void setCo(Co v) { co = v; }
+        public Integer getCount() { return count; }
+        public void setCount(Integer v) { count = v; }
+        public String getLabel() { return label; }
+        public void setLabel(String v) { label = v; }
+      }
+
+      public record TypedSent(String co, String count, Integer label) {}
+
+      public static String converted() {
+        final var typed = new Typed();
+        Mappers.TYPED.update(typed, new TypedSent("B", "7", 3));
+        return typed.getCo() + " " + typed.getCount() + " " + typed.getLabel();
+      }
+
+      /** A spot of a bay, keyed by a code the application assigns. */
+      public static class Spot {
+        private String code;
+        private Integer quantity;
+        public String getCode() { return code; }
+        public void setCode(String v) { code = v; }
+        public Integer getQuantity() { return quantity; }
+        public void setQuantity(Integer v) { quantity = v; }
+      }
+
+      public static class Bay {
+        private List<Spot> spots = new ArrayList<>();
+        public List<Spot> getSpots() { return spots; }
+        public void setSpots(List<Spot> v) { spots = v; }
+      }
+
+      public record SpotChange(String code, String newCode, Integer quantity) {}
+
+      public record BayChange(List<SpotChange> spots) {}
+
+      public static String assignedKeys() {
+        final var bay = new Bay();
+        final var held = new Spot();
+        held.setCode("a");
+        held.setQuantity(1);
+        bay.getSpots().add(held);
+        Mappers.BAY.update(bay, new BayChange(List.of(new SpotChange("a", null, 5), new SpotChange(null, "b", 2))));
+        final var out = new StringBuilder();
+        for (final var spot : bay.getSpots()) out.append(spot.getCode()).append(':').append(spot.getQuantity()).append(' ');
+        return out + run(() -> Mappers.BAY.update(bay, new BayChange(List.of(new SpotChange("c", null, 1)))));
+      }
+
+      public static String concreteSealed() {
+        final var bin = new Bin();
+        final var tray = new Tray();
+        Mappers.BIN.update(bin, new PartSent("b"));
+        Mappers.BIN.replace(tray, new PartSent("t"));
+        return bin.getName() + " " + tray.getName();
+      }
+
       public record PartSent(String name) {}
 
       public static String abstractHeld() {
@@ -193,6 +265,25 @@ class ApplyGuaranteesTest {
 
       Updater<PartSent, Part> PART = apply(PartSent.class).to(Part.class);
 
+      Updater<PartSent, Bin> BIN = apply(PartSent.class).to(Bin.class);
+
+      Updater<TypedSent, Typed> TYPED = apply(TypedSent.class)
+        .to(Typed.class)
+        .set(Typed::getCo)
+        .from(TypedSent::co, Co::valueOf)
+        .set(Typed::getCount)
+        .from(TypedSent::count, Integer::valueOf)
+        .set(Typed::getLabel)
+        .from(TypedSent::label, String::valueOf);
+
+      Updater<SpotChange, Spot> SPOT = apply(SpotChange.class)
+        .to(Spot.class)
+        .matching(Spot::getCode)
+        .setOnce(Spot::getCode)
+        .from(SpotChange::newCode);
+
+      Updater<BayChange, Bay> BAY = apply(BayChange.class).to(Bay.class).each(Bay::getSpots, SPOT);
+
       Updater<KidSent, Kid> KID = apply(KidSent.class).to(Kid.class).matching(Kid::getId).protect(Kid::getOwner);
 
       Updater<OwnerSent, Owner> OWNER = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, KID);
@@ -239,7 +330,7 @@ class ApplyGuaranteesTest {
   static String refused(final String mapper, final String... models) {
     final var sources = new ArrayList<JavaFileObject>();
     for (final var model : models) {
-      final var name = model.replaceFirst("(?s)^.*?(?:class|record|interface)\\s+(\\w+).*$", "$1");
+      final var name = model.replaceFirst("(?s)^.*?(?:class|record|interface|enum)\\s+(\\w+).*$", "$1");
       sources.add(ProcessorHarness.source("r." + name, "package r;\n\nimport java.util.*;\n\n" + model));
     }
     sources.add(
@@ -395,8 +486,12 @@ class ApplyGuaranteesTest {
   }
 
   @Test
-  @DisplayName("a held class that is sealed is refused by name, an interface and an abstract class alike")
+  @DisplayName(
+    "a held class that is sealed and abstract is refused by name, an interface and a class alike, and a sealed class" +
+      " with instances of its own is changed"
+  )
   void aSealedHeldClassIsRefused() {
+    assertEquals("b t", both("concreteSealed"));
     assertEquals(
       """
       Mappers.M: Pet is sealed, and an updater changes an object of one class
@@ -455,6 +550,55 @@ class ApplyGuaranteesTest {
           " public void setName(String v) { name = v; } }",
         "public record LineSent(Long id, String name) {}"
       )
+    );
+  }
+
+  @Test
+  @DisplayName("a property no change converts by name is refused offering the from that converts it, which runs")
+  void aConversionByNameOffersTheStepThatWorks() {
+    assertEquals("B 7 3", both("converted"));
+    final var held =
+      "public class H { private Co c; private Integer n; private String s; public Co getC() { return c; }" +
+      " public void setC(Co v) { c = v; } public Integer getN() { return n; } public void setN(Integer v) { n = v; }" +
+      " public String getS() { return s; } public void setS(String v) { s = v; } }";
+    assertEquals(
+      """
+      Mappers.M: H.c is a Co and X.c a String
+        Write set(H::getC).from(X::c, Co::valueOf), or take c out of X
+      Mappers.M: H.n is an Integer and X.n a String
+        Write set(H::getN).from(X::n, Integer::valueOf), or take n out of X
+      Mappers.M: H.s is a String and X.s an Integer
+        Write set(H::getS).from(X::s, String::valueOf), or take s out of X""",
+      refused(
+        "Updater<X, H> M = apply(X.class).to(H.class);",
+        held,
+        "public record X(String c, String n, Integer s) {}",
+        "public enum Co { A, B }"
+      )
+    );
+    assertEquals(
+      """
+      Mappers.M: H.c is a Co and X.c a Ko
+        Make the two of one type, or take c out of X""",
+      refused(
+        "Updater<X, H> M = apply(X.class).to(H.class);",
+        held,
+        "public record X(Ko c) {}",
+        "public enum Co { A, B }",
+        "public enum Ko { A, B }"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "with keys the application assigns, a new element sends its key under another name, and a key no element holds" +
+      " is refused"
+  )
+  void anAssignedKeyIsSentUnderAnotherName() {
+    assertEquals(
+      "a:5 b:2 RefusedValueException: spots[0].code: Bay.spots holds no Spot whose code is c; nothing was written",
+      both("assignedKeys")
     );
   }
 

@@ -473,7 +473,8 @@ class ApplyMatrixTest {
         scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "String", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
         "\"9\""
       ),
-      "MMismatchByName.U: H.v is an int and S.v a String\n" + "  Make the two of one type, or take v out of S"
+      "MMismatchByName.U: H.v is an int and S.v a String\n" +
+        "  Write set(H::getV).from(S::v, Integer::valueOf), or take v out of S"
     ),
     refused(
       scalar(
