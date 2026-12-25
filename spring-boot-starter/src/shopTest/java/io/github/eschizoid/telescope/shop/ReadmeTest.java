@@ -443,6 +443,18 @@ class ReadmeTest {
 
   private static final String COPY = "io\\.github\\.eschizoid\\.telescope\\.conversion\\.ContainerCopy";
 
+  /** The catch a chain adds for its refusal of a null into a primitive, under the property. */
+  private static final String NEEDED_UNDER =
+    "(?:\\s*catch \\(final java\\.lang\\.IllegalArgumentException __needed\\) \\{ throw " +
+    COPY +
+    "\\.under\\(__needed, \"\\w+\"\\);\\s*\\})?";
+
+  /** The same catch in an element loop, at the element's position. */
+  private static final String NEEDED_AT =
+    "(?: catch \\(final java\\.lang\\.IllegalArgumentException __needed\\) \\{\n *throw " +
+    COPY +
+    "\\.at\\(__needed, [^\n]*\\);\n *\\})?";
+
   /**
    * {@code method}, generated code of a chain, without the catches that name where a refused value
    * was sent: a property's conversion caught in a switch that yields it, and an element's in the
@@ -455,7 +467,9 @@ class ReadmeTest {
           REFUSED +
           " __refusedValue\\) \\{ throw " +
           COPY +
-          "\\.under\\(__refusedValue, \"\\w+\"\\);\\s*\\} \\} \\}",
+          "\\.under\\(__refusedValue, \"\\w+\"\\);\\s*\\}" +
+          NEEDED_UNDER +
+          " \\} \\}",
         "$1"
       )
       .replaceAll("(?m)^ *var __index = 0;\n", "")
@@ -464,7 +478,9 @@ class ReadmeTest {
           REFUSED +
           " __refusedValue\\) \\{\n *throw " +
           COPY +
-          "\\.refusedAt\\(__refusedValue, [^\n]*\\);\n *\\}\n(?: *__index\\+\\+;\n)? *\\}",
+          "\\.refusedAt\\(__refusedValue, [^\n]*\\);\n *\\}" +
+          NEEDED_AT +
+          "\n(?: *__index\\+\\+;\n)? *\\}",
         "for (final var $1 : $2) $3;"
       );
   }
