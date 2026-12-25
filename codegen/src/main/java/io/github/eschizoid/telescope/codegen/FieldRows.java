@@ -601,8 +601,8 @@ final class FieldRows {
 
   /**
    * The first class with a supertype the compilation does not have yet that a {@code @Bridge} field
-   * declared in {@code outermost}, a top-level class, or in a class nested in it reaches ({@link
-   * #unwrittenSupertype}), or null where none does. Reading one field's rows can type the
+   * or a chain declared in {@code outermost}, a top-level class, or in a class nested in it reaches
+   * ({@link #unwrittenSupertype}), or null where none does. Reading one field's rows can type the
    * initializers of the others in its class, and javac keeps an error it reports then, so the
    * fields of such a class are read together, once nothing they reach is missing.
    */
@@ -612,7 +612,8 @@ final class FieldRows {
       final var type = pending.removeLast();
       pending.addAll(ElementFilter.typesIn(type.getEnclosedElements()));
       for (final var declared : ElementFilter.fieldsIn(type.getEnclosedElements())) {
-        if (!(trees.getTree(declared) instanceof VariableTree tree) || !bridgeAnnotated(tree)) continue;
+        if (!(trees.getTree(declared) instanceof VariableTree tree)) continue;
+        if (!bridgeAnnotated(tree) && chainSides(declared).isEmpty()) continue;
         final var reached = unwrittenSupertype(declared, initializerCall(declared));
         if (reached != null) return reached;
       }
@@ -628,9 +629,10 @@ final class FieldRows {
    * inherited properties the bridge pairs and whose inherited methods a converter may call; a class
    * a referenced method returns, or a type argument of it, whose inherited accessors a path's next
    * step may read; or a class of a pair the bridge walks below the call's own pair, through
-   * properties and containers, whose inherited properties that pair's bridge pairs. Such a class
-   * lacks every member it inherits through the missing supertype, and javac reports an error it
-   * meets while typing a row against it even after the supertype is written.
+   * properties and containers, whose inherited properties that pair's bridge pairs. A chain's own
+   * pair is the two classes its {@code map(...)} and {@code to(...)} name. Such a class lacks every
+   * member it inherits through the missing supertype, and javac reports an error it meets while
+   * typing a row against it even after the supertype is written.
    *
    * <p>The classes are looked up by name, so nothing is attributed; a name the lookup is not
    * certain of reaches none.
@@ -668,27 +670,29 @@ final class FieldRows {
       }
     }
       .scan(initializer, null);
-    return reached[0] != null ? reached[0] : walkReachesIncomplete(unit, initializer, enclosing);
+    if (reached[0] != null) return reached[0];
+    final var chain = chainSides(field);
+    final List<? extends ExpressionTree> sides = chain.size() == 2 ? chain : initializer.getArguments();
+    return walkReachesIncomplete(unit, sides, enclosing);
   }
 
   /**
-   * The class with a supertype the compilation does not have yet that the bridge of {@code
-   * initializer} walks to, from the pair its first two arguments name as class literals, which the
-   * caller has found complete, as a property's type or a type argument of it; or null. The walk is
-   * the shared {@link PairWalk} with no rows, which follows same-named properties, containers and
-   * optionals; a property a row pairs under another name is reached by the referenced method's
-   * return instead. Each property's type is checked before the walk decides where the property
-   * leads, and the walk stops at the first that reaches such a class: deciding a pair makes type
-   * checks on the class's erasure, which javac keeps from one round into the next, so a subtype
-   * check made on it once the supertype exists would still fail. The walk visits each pair once, so
-   * it ends on a recursive type.
+   * The class with a supertype the compilation does not have yet that the mapper walks to, from the
+   * pair the first two of {@code args} name as class literals, which the caller has found complete,
+   * as a property's type or a type argument of it; or null. The walk is the shared {@link PairWalk}
+   * with no rows, which follows same-named properties, containers and optionals; a property a row
+   * pairs under another name is reached by the referenced method's return instead. Each property's
+   * type is checked before the walk decides where the property leads, and the walk stops at the
+   * first that reaches such a class: deciding a pair makes type checks on the class's erasure,
+   * which javac keeps from one round into the next, so a subtype check made on it once the
+   * supertype exists would still fail. The walk visits each pair once, so it ends on a recursive
+   * type.
    */
   private TypeElement walkReachesIncomplete(
     final CompilationUnitTree unit,
-    final MethodInvocationTree initializer,
+    final List<? extends ExpressionTree> args,
     final TypeElement enclosing
   ) {
-    final var args = initializer.getArguments();
     if (args.size() < 2) return null;
     final var source = literalClass(unit, args.get(0), enclosing);
     final var target = literalClass(unit, args.get(1), enclosing);

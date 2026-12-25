@@ -994,7 +994,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var owner = (TypeElement) element.getEnclosingElement();
       final var key = owner.getQualifiedName() + "#" + element.getSimpleName();
       if (!chainFields.contains(key) || refusedSteps.contains(key)) continue;
-      final var refused = new FieldRows(processingEnv, stepTrees).unknownSteps(
+      // A class whose supertype a later round writes lacks every method it inherits through it, so
+      // its steps are named once the supertype exists, or not at all where it never does.
+      final var stepRows = new FieldRows(processingEnv, stepTrees);
+      if (stepRows.classUnwrittenSupertype(outermost(owner)) != null) continue;
+      final var refused = stepRows.unknownSteps(
         (VariableElement) element,
         owner.getSimpleName() + "." + element.getSimpleName()
       );
@@ -1902,7 +1906,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             .getMessager()
             .printMessage(
               Diagnostic.Kind.ERROR,
-              "@Bridge field " +
+              (chained ? "" : "@Bridge field ") +
                 carrier.getSimpleName() +
                 "." +
                 field.getSimpleName() +
@@ -1912,7 +1916,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                 missing.supertype() +
                 " is not on the class path, so the processor cannot read what " +
                 declaring +
-                " inherits and generates no bridge; put " +
+                " inherits and generates no " +
+                (chained ? "mapper" : "bridge") +
+                "; put " +
                 missing.supertype() +
                 " on the class path",
               field
