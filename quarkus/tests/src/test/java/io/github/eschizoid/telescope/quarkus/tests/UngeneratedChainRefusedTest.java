@@ -36,7 +36,7 @@ class UngeneratedChainRefusedTest {
       // processor's
       // records, so the field, its pair and the refusal are what is pinned.
       assertThat(messages.toString()).contains(
-        "\nCoinMappers.COIN: telescope.require-generated is set, and the mapper " +
+        "\ntelescope.require-generated is set, and the mapper " +
           AT +
           "CoinMappers.COIN (Coin → CoinDto) has no generated code: "
       );

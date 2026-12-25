@@ -740,6 +740,18 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     return code.words().equals(kinds()) ? code : null;
   }
 
+  /**
+   * Null where this updater runs the code generated for the field holding it, or no field holds it;
+   * otherwise the words its first use is refused in while generated code is required. Its code is
+   * looked up as that first use looks it up, and nothing is built.
+   */
+  String ungeneratedRefusal() {
+    if (bound != null) return bound.origin().ungeneratedRefusal();
+    final var field = RuntimePaths.chainField(caller, this, sent, held);
+    if (field == null || generated(field) != null) return null;
+    return RuntimePaths.requiredChainRefusal(caller, field, sent, held, null);
+  }
+
   /** The name of the class the processor generates for this chain, held by {@code field}. */
   private String generatedName(final String field) {
     final var declaring = new ArrayList<String>();

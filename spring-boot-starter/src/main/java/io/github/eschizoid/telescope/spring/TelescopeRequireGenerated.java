@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.spring;
 
+import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,10 +21,11 @@ import org.springframework.util.ClassUtils;
  * before any singleton is built, for every mapper and updater field of the application that has no
  * generated code, naming them all at once in the words their first {@code map} or {@code update}
  * would use. The application's fields are those of the classes under its auto-configuration
- * packages, and of the class each registered provider declares its field in; a library's field is
- * refused where its bean is built, as the beans are. The classes the processor recorded for the
- * older form are initialised first. The classes are not registered for reflection, so in a native
- * image one can be passed over here. Without the property it does nothing.
+ * packages, and of the class each registered provider declares its field in; a library's field with
+ * no generated code has no provider and no bean, and is refused at its first use. The classes the
+ * processor recorded for the older form are initialised first. The classes are not registered for
+ * reflection, so in a native image one can be passed over here. Without the property it does
+ * nothing.
  */
 public final class TelescopeRequireGenerated implements BeanFactoryPostProcessor, BeanClassLoaderAware {
 
@@ -45,7 +47,7 @@ public final class TelescopeRequireGenerated implements BeanFactoryPostProcessor
     if (AutoConfigurationPackages.has(beanFactory)) {
       for (final var root : AutoConfigurationPackages.get(beanFactory)) classes.addAll(classesUnder(root));
     }
-    BridgeRegistry.refuseUngenerated(classes, loader);
+    Telescope.refuseUngenerated(classes, loader);
   }
 
   /** The binary names of the classes under the package {@code root}, read without loading them. */

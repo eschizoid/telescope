@@ -341,7 +341,7 @@ class TelescopeProcessor {
    * updater field of the application's index that has no generated code, as {@link
    * TelescopeRequireGenerated} describes, rather than at the first request that reaches one; it
    * first initialises the classes the processor recorded for the older form. A field of a module
-   * the application does not index is refused where its bean is built. Without the property it does
+   * the application does not index is refused at its first use. Without the property it does
    * nothing. The lambda's body runs in the application and captures nothing.
    */
   @BuildStep

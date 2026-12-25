@@ -179,13 +179,10 @@ public final class TelescopeBridgeFields
    * bean of a field whose rows call no service. The class is loaded through {@code factory}'s bean
    * class loader.
    *
-   * @throws IllegalStateException where no provider records the field, or, with {@code
-   *     telescope.require-generated} set, where the field has no generated code
+   * @throws IllegalStateException where no provider records the field
    */
   public static Object field(final String field, final ConfigurableListableBeanFactory factory) {
-    final var value = providerOf(field, factory).field();
-    BridgeRegistry.refuseIfUngenerated(value);
-    return value;
+    return providerOf(field, factory).field();
   }
 
   /**
@@ -193,13 +190,11 @@ public final class TelescopeBridgeFields
    * to the one bean of each of its services in {@code factory}; the bean, named {@code name}, of a
    * field whose rows call a service.
    *
-   * @throws IllegalStateException where a service has no bean, or several with none primary, or,
-   *     with {@code telescope.require-generated} set, where the field has no generated code
+   * @throws IllegalStateException where a service has no bean, or several with none primary
    */
   public static Object bound(final String field, final String name, final ConfigurableListableBeanFactory factory) {
     final var provider = providerOf(field, factory);
     final var mapper = provider.field();
-    BridgeRegistry.refuseIfUngenerated(mapper);
     final var services = provider.services();
     final var values = new Object[services.size()];
     for (var i = 0; i < values.length; i++) {

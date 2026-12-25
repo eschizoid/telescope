@@ -707,6 +707,21 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   // ---------------------------------------------------------------- building
 
+  /**
+   * Null where this chain runs the code generated for the field holding it, or no field holds it;
+   * otherwise the words its first use is refused in while generated code is required. Its code is
+   * looked up as that first use looks it up, and nothing is built.
+   */
+  String ungeneratedRefusal() {
+    final var field = RuntimePaths.chainField(caller, this, source, target);
+    if (field == null) return null;
+    final var kinds = new ArrayList<String>(words.size());
+    for (final var word : words) kinds.add(kind(word));
+    final var declaration = DeepMap.chainDeclaration(caller, field, source, target, kinds, this::accessors);
+    if (declaration.provider() != null) return null;
+    return RuntimePaths.requiredChainRefusal(caller, field, source, target, declaration.node());
+  }
+
   /** The mapper as a refusal names it: the field holding it, as {@code OrderMappers.NEW_LINE}. */
   String label() {
     final var field = RuntimePaths.chainField(caller, this, source, target);

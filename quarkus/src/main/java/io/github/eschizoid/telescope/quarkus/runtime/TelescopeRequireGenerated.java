@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.runtime;
 
+import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -27,7 +28,7 @@ public final class TelescopeRequireGenerated {
     final var listed = loader.getResource(CLASSES);
     if (listed == null) return;
     try (final var in = listed.openStream()) {
-      BridgeRegistry.refuseUngenerated(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), loader);
+      Telescope.refuseUngenerated(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().toList(), loader);
     } catch (final IOException unreadable) {
       throw new UncheckedIOException(unreadable);
     }

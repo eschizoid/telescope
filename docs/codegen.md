@@ -268,9 +268,10 @@ It is a switch on the JVM, set at launch, and no starter setting turns it on. Wi
 startup, before the beans are built, every such field of the application, naming them all at once, a line each, in the
 words their first use would: on Spring the fields of the classes under the application's auto-configuration packages, on
 Quarkus those of the classes in the application's index, and on both those of the class each registered provider
-declares its field in. A field of a library is refused where its bean is built, which is at startup when a bean of the
-application injects it. Without a starter, in a plain `main` or a test with no container, a field keeps its refusal at
-its first use.
+declares its field in. A library's field with no generated code has no provider, and so no bean, and the starters look
+in the application's classes alone, so it is refused at its first use. So is every field without a starter, in a plain
+`main` or a test with no container. A mapper held by a private field is refused too, saying so, since no generated
+provider names a private field; declare it package-private or wider.
 
 The Quarkus build registers the classes it reads for reflection with their fields; nothing verifies that check inside a
 native executable. Spring registers nothing for it, so in a Spring native image a field can be passed over at startup,

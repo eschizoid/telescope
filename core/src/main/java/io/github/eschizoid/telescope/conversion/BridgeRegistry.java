@@ -5,8 +5,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -117,96 +115,6 @@ public final class BridgeRegistry {
         // A list from another compilation can name a class this loader does not hold.
       }
     }
-  }
-
-  /**
-   * Codegen-support seam: when {@link #REQUIRE_GENERATED} is set, refuses together every mapper and
-   * updater field of the classes {@code classes} names that has no generated code. A class {@code
-   * loader} holds that declares a static field typed as a {@link Mapper} or an {@link Updater} is
-   * initialised, and each such field's value is worked out as its first {@code map} or {@code
-   * update} works it out; where that is refused for having no generated code, the refusal is kept,
-   * and all of them are thrown in one exception, a line each, in the words that first call uses. A
-   * value worked out with no such refusal is left alone, as is one refused for another reason,
-   * which its first use refuses again; a class {@code loader} cannot load or initialise is passed
-   * over. When the property is not set, it does nothing.
-   *
-   * @throws IllegalStateException naming every such field, one refusal a line
-   */
-  public static void refuseUngenerated(final Iterable<String> classes, final ClassLoader loader) {
-    if (!Boolean.getBoolean(REQUIRE_GENERATED)) return;
-    final var effective = loader != null ? loader : BridgeRegistry.class.getClassLoader();
-    final var refusals = new ArrayList<String>();
-    final var seen = new LinkedHashSet<String>();
-    for (final var name : classes) {
-      if (!seen.add(name)) continue;
-      final List<Field> fields;
-      try {
-        fields = mapperFields(Class.forName(name, false, effective));
-        if (fields.isEmpty()) continue;
-        Class.forName(name, true, effective);
-      } catch (final ClassNotFoundException | LinkageError unloadable) {
-        continue;
-      }
-      for (final var field : fields) {
-        final Object value;
-        try {
-          if (!field.canAccess(null) && !field.trySetAccessible()) continue;
-          value = field.get(null);
-        } catch (final IllegalAccessException | RuntimeException unreadable) {
-          continue;
-        }
-        final var refusal = ungenerated(value);
-        if (refusal != null) refusals.add(refusal);
-      }
-    }
-    if (!refusals.isEmpty()) throw new IllegalStateException(String.join("\n", refusals));
-  }
-
-  /**
-   * Codegen-support seam: when {@link #REQUIRE_GENERATED} is set, refuses {@code mapper}, a {@link
-   * Mapper} or an {@link Updater}, where it has no generated code, in the words its first {@code
-   * map} or {@code update} would use, so a container building the bean of a field refuses it there.
-   * Anything else, and a mapper worked out with no such refusal, is passed over. When the property
-   * is not set, it does nothing.
-   *
-   * @throws IllegalStateException the refusal
-   */
-  public static void refuseIfUngenerated(final Object mapper) {
-    if (!Boolean.getBoolean(REQUIRE_GENERATED)) return;
-    final var refusal = ungenerated(mapper);
-    if (refusal != null) throw new IllegalStateException(refusal);
-  }
-
-  /**
-   * The refusal {@code value} is worked out with for having no generated code, while {@link
-   * #REQUIRE_GENERATED} is set; null where it is worked out without one, is refused for another
-   * reason, or is no mapper or updater.
-   */
-  private static String ungenerated(final Object value) {
-    try {
-      if (value instanceof Mapper<?, ?> mapper) mapper.explain();
-      else if (value instanceof Updater<?, ?> updater) updater.explain();
-      return null;
-    } catch (final IllegalStateException refused) {
-      // A chain's refusal leads with the field's name, the require-generated refusal its cause.
-      for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
-        if (PairingMessages.isRequireGeneratedRefusal(cause.getMessage())) return refused.getMessage();
-      }
-      return null;
-    } catch (final RuntimeException other) {
-      return null;
-    }
-  }
-
-  /** The static fields of {@code type} declared as a {@link Mapper} or an {@link Updater}. */
-  private static List<Field> mapperFields(final Class<?> type) {
-    final var found = new ArrayList<Field>();
-    for (final var field : type.getDeclaredFields()) {
-      if (!Modifier.isStatic(field.getModifiers())) continue;
-      final var declared = field.getType();
-      if (Mapper.class.isAssignableFrom(declared) || Updater.class.isAssignableFrom(declared)) found.add(field);
-    }
-    return found;
   }
 
   /** Throws telescope's refusal when {@code message} is one, caused by {@code failed}. */

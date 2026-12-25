@@ -44,7 +44,6 @@ public final class TelescopeFieldCreator implements BeanCreator<Object> {
       "No @Bridge field provider for the bean " + name + " is registered; re-run the @Bridge processor"
     );
     final var field = provider.field();
-    BridgeRegistry.refuseIfUngenerated(field);
     final var services = provider.services();
     if (services.isEmpty()) return field;
     final var values = new Object[services.size()];

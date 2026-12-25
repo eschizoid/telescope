@@ -1653,6 +1653,25 @@ public sealed class Telescope<
   }
 
   /**
+   * <b>Starter-support seam — not for hand-written call sites.</b> When the {@code
+   * telescope.require-generated} system property is set, refuses together every {@code
+   * map(...).to(...)} and {@code apply(...).to(...)} chain held by a static field, typed as a
+   * {@code Mapper} or an {@code Updater}, of the classes {@code classes} names, that has no
+   * generated code: a class {@code loader} holds that declares such a field is initialised, and
+   * each chain is asked whether its code is generated, as its first use asks, with nothing built.
+   * The refusals are thrown in one exception, a line each, in the words that first use is refused
+   * in. A class {@code loader} cannot load or initialise is passed over. When the property is not
+   * set, it does nothing.
+   *
+   * @param classes the binary names of the classes to look in
+   * @param loader the class loader to load them through
+   * @throws IllegalStateException naming every such field, a line each
+   */
+  public static void refuseUngenerated(final Iterable<String> classes, final ClassLoader loader) {
+    RuntimePaths.refuseUngenerated(classes, loader);
+  }
+
+  /**
    * <b>Codegen-support seam — NOT for hand-written call sites.</b> The failure a generated bridge
    * throws when the predicate of a {@code when(...)} row throws {@code failure}, carrying it as its
    * cause: the same words the runtime mapper reports, naming {@code inner}, the class of the row
