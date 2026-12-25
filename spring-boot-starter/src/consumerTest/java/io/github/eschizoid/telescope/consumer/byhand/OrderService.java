@@ -69,8 +69,7 @@ public class OrderService {
         // a field the client left out is null, and writing it erases the stored value
         if (changes.delivery() != null) order.setDelivery(changes.delivery());
         if (changes.lines() != null) {
-          // without this, a line of another order is written into this one, or half the lines
-          // are
+          // without this, a PATCH writes into a line of another order
           for (var i = 0; i < changes.lines().size(); i++) {
             final var id = changes.lines().get(i).id();
             if (
