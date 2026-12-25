@@ -1894,7 +1894,26 @@ final class ApplyEmitter {
     private String classLiteral(final TypeMirror type) {
       final var erased = env.getTypeUtils().erasure(type);
       if (erased.getKind().isPrimitive() || erased.getKind() == TypeKind.ARRAY) return erased + ".class";
-      return name(asElement(erased)) + ".class";
+      final var element = asElement(erased);
+      if (nameableHere(element)) return name(element) + ".class";
+      // A class the generated package cannot name is worded as the refusal words its family: a
+      // number as Number, anything else as Object, which words a class of the application alike.
+      final var number = env.getElementUtils().getTypeElement("java.lang.Number").asType();
+      return env.getTypeUtils().isSubtype(erased, number) ? "Number.class" : "Object.class";
+    }
+
+    /**
+     * Whether the generated class's package can name {@code type}: no class it is nested in is
+     * private, and each that is not public is of that package.
+     */
+    private boolean nameableHere(final TypeElement type) {
+      for (Element el = type; el instanceof TypeElement enclosing; el = enclosing.getEnclosingElement()) {
+        final var modifiers = enclosing.getModifiers();
+        if (modifiers.contains(Modifier.PRIVATE)) return false;
+        if (modifiers.contains(Modifier.PUBLIC)) continue;
+        if (!env.getElementUtils().getPackageOf(enclosing).getQualifiedName().contentEquals(genPkg)) return false;
+      }
+      return true;
     }
 
     /**
