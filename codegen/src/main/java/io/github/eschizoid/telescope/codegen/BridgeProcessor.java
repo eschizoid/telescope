@@ -37,6 +37,7 @@ import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -3139,9 +3140,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         return;
       }
     }
-    // A pair is lenient if its own config says so, or if an enclosing lenient @Bridge referenced it
-    // as a sub-pair (leniency propagates down the nesting).
-    final var lenient = cfg.lenient() || lenientPairs.contains(thisPair);
+    // A pair is lenient if its own config says so, or if an enclosing lenient @Bridge reaches it as
+    // a
+    // sub-pair and it has no @Bridge of its own: a declared pair is as strict as its declaration,
+    // whichever mapper reaches it.
+    final var lenient = cfg.lenient() || (lenientPairs.contains(thisPair) && !configsByPair.containsKey(thisPair));
     // An edit mapper's bridge, or the bridge of a pair one converts, writes a target in place.
     final var edits = cfg.edits() || editPairs.contains(thisPair);
     planningEdits = edits;
@@ -7510,6 +7513,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           subTargetEl.getQualifiedName().toString(),
           subLane
         );
+        final var library = compiledApart(subPair, subSourceEl, subTargetEl);
+        if (library != null) {
+          if (!lenient && !convertsBack(library)) {
+            error(source, convertsForwardOnly(source, target, subSourceEl, subTargetEl, library));
+            return null;
+          }
+          plans.put(sf.name(), FieldPlan.recurse(library));
+          continue;
+        }
         final var sealedSub = dispatchesCases(st, tt, sf.name());
         if (sealedSub) sealedSubPairParents.putIfAbsent(subPair, source);
         final var abstractSub = sealedSub
@@ -7743,6 +7755,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         subTargetEl.getQualifiedName().toString(),
         subLane
       );
+      final var library = compiledApart(subPair, subSourceEl, subTargetEl);
+      if (library != null) {
+        if (!lenient && !convertsBack(library)) {
+          error(parentSource, convertsForwardOnly(parentSource, parentTarget, subSourceEl, subTargetEl, library));
+          return null;
+        }
+        return FieldPlan.ofKind(kind, library);
+      }
       if (dispatchesCases(sd, td, fieldName)) sealedSubPairParents.putIfAbsent(subPair, parentSource);
       if (!lenient) recordStrictReference(subPair, parentSource, parentTarget, srcElement, tgtElement, fieldName);
       // Container-element sub-pair: same Lombok deferral as the field sub-bridge path above.
@@ -11984,6 +12004,82 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /** The markers this compilation wrote, by name. */
   private final Set<String> markersWritten = new HashSet<>();
+
+  /**
+   * The bridge a carrier compiled apart from this compilation declares for the pair {@code subPair}
+   * of {@code source} and {@code target}, as its marker ({@link CarrierMarkers}) names it, where
+   * this compilation declares nothing for the pair and the pair is not in a chain's lane, which
+   * converts below it by name; else null. A pair a library's {@code @Bridge} field declares
+   * converts through that field's bridge, as the runtime path finds it through the field's service
+   * registration, and never by name.
+   */
+  private String compiledApart(final TypePair subPair, final TypeElement source, final TypeElement target) {
+    if (subPair.chain() || configsByPair.containsKey(subPair)) return null;
+    final var elements = processingEnv.getElementUtils();
+    final var name = CarrierMarkers.relativeName(
+      elements.getBinaryName(source).toString(),
+      elements.getBinaryName(target).toString()
+    );
+    if (markersWritten.contains(name)) return null;
+    final var bridge = markerText(StandardLocation.CLASS_PATH, "", name);
+    if (bridge == null) return null;
+    final var declared = elements.getTypeElement(bridge);
+    return declared != null && declared.getModifiers().contains(Modifier.PUBLIC) ? bridge : null;
+  }
+
+  /**
+   * The first line of {@code name} at {@code location} under {@code moduleAndPackage}, or null
+   * where it cannot be read: a file manager may hand back an object for a name it cannot read, so
+   * reading it is the test.
+   */
+  private String markerText(final StandardLocation location, final String moduleAndPackage, final String name) {
+    try (final var in = processingEnv.getFiler().getResource(location, moduleAndPackage, name).openInputStream()) {
+      final var text = new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
+      return text.isEmpty() ? null : text.lines().findFirst().orElse(null);
+    } catch (final IOException | RuntimeException missing) {
+      return null;
+    }
+  }
+
+  /** Whether the bridge named {@code bridge} converts backward as well as forward. */
+  private boolean convertsBack(final String bridge) {
+    final var declared = processingEnv.getElementUtils().getTypeElement(bridge);
+    for (final var method : ElementFilter.methodsIn(declared.getEnclosedElements())) {
+      if (method.getSimpleName().contentEquals("backward") && method.getModifiers().contains(Modifier.PUBLIC)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The refusal of a bridge of {@code parentSource} and {@code parentTarget} converting both ways
+   * that holds the pair of {@code source} and {@code target}, whose bridge {@code bridge}, compiled
+   * apart, converts forward alone.
+   */
+  private static String convertsForwardOnly(
+    final TypeElement parentSource,
+    final TypeElement parentTarget,
+    final TypeElement source,
+    final TypeElement target,
+    final String bridge
+  ) {
+    return (
+      "@Bridge " +
+      parentSource.getSimpleName() +
+      " -> " +
+      parentTarget.getSimpleName() +
+      ": the pair " +
+      source.getSimpleName() +
+      " -> " +
+      target.getSimpleName() +
+      " converts through " +
+      bridge +
+      ", compiled apart, which converts forward alone, and this bridge converts both ways. Convert " +
+      parentSource.getSimpleName() +
+      " forward alone, or declare a bridge of the pair that converts both ways."
+    );
+  }
 
   /**
    * Write the marker that tells a compilation with the carrier only on its class path that the pair
