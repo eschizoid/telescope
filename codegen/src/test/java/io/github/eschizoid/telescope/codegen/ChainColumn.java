@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
@@ -137,6 +138,11 @@ final class ChainColumn {
       "(?:, below \\w+)?: (Mapper<[^\\n]+?);(?:\\n\\s*Then write in \\w+: ([^\\n]+))?"
   );
 
+  private static final Pattern WAY_BACK = Pattern.compile(
+    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name\\s+Write ([^\\n]+?) in ([\\w.$]+) to leave the way" +
+      " back empty, and name it: ([^\\n]+?),?\\n[\\s\\S]*"
+  );
+  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*and move (\\w+) before (\\w+)");
   private static final Pattern UNNAMED = Pattern.compile(
     "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name\\s+Write ([^\\n]+?) to convert it through"
   );
@@ -188,6 +194,25 @@ final class ChainColumn {
           named.add(below.group(5).strip());
         }
         said = declared;
+        continue;
+      }
+      // On a cycle the way back is left empty in the mapper of the pair the refusal names, which
+      // the chain then names, that mapper moved before the chain where the refusal says so.
+      final var back = wayBack(processed, said);
+      if (back != null) {
+        final var mapper = back.group(4).contains(".") ? back.group(4) : back.group(1) + "." + back.group(4);
+        final var emptying = back.group(3).strip();
+        // A property the mapper fills with a word of its own is not left empty there as well; the
+        // chain names the mapper still, as the refusal's first word says.
+        var next = said.writes(mapper, emptying.substring(0, emptying.indexOf(')') + 1))
+          ? said
+          : said.with(mapper, "\n    ." + emptying);
+        if (next != null) next = next.with(back.group(1) + "." + back.group(2), "\n    ." + back.group(5).strip());
+        final var move = MOVE_BEFORE.matcher(back.group());
+        if (next != null && move.find()) next = next.moveBefore(back.group(1), move.group(1), move.group(2));
+        if (next == null) break;
+        named.add(back.group(5).strip());
+        said = next;
         continue;
       }
       final var m = UNNAMED.matcher(processed.errorMessages());
@@ -252,6 +277,23 @@ final class ChainColumn {
       unprefixed(said.chain(), generatedPrefix),
       fingerprint(said, generatedPrefix, owed)
     );
+  }
+
+  /**
+   * The refusal of a pair on a cycle that leaves its way back empty, matched by {@link #WAY_BACK}:
+   * the one refusing the cell's own chain where there is one, since the data is converted from its
+   * pair and the way back leads to it, and otherwise the first; null where none is refused so.
+   */
+  private static Matcher wayBack(final ProcessorHarness.Compilation processed, final ChainForm.Said said) {
+    final var own = said.holder().substring(said.holder().lastIndexOf('.') + 1) + "." + said.field();
+    Matcher first = null;
+    for (final var error : processed.errors()) {
+      final var matched = WAY_BACK.matcher(error.getMessage(Locale.ROOT) + "\n");
+      if (!matched.find()) continue;
+      if ((matched.group(1) + "." + matched.group(2)).equals(own)) return matched;
+      if (first == null) first = matched;
+    }
+    return first;
   }
 
   /**

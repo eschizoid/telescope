@@ -968,6 +968,34 @@ public final class ChainRules<T> {
           kind,
           mapper
         );
+      // On a cycle the way back is left empty in the pair's own mapper, which then no longer leads
+      // back and is named by a step; a lambda calling it only where the data never leads back.
+      final var wayBack = onCycle ? wayBack(t, rootTarget) : null;
+      if (wayBack != null) {
+        final var lambda = cycleWord(
+          props.simpleName(targetOwner),
+          targetAccessor,
+          sourceAccessor,
+          many,
+          written.member()
+        );
+        return ChainWording.onCycle(
+          otherMappers(
+            field,
+            props.simpleName(sourceOwner),
+            props.simpleName(targetOwner),
+            read.name(),
+            props.simpleName(s),
+            props.simpleName(t),
+            other,
+            word,
+            false,
+            false
+          ),
+          "set(" + props.simpleName(t) + "::" + wayBack + ").to(null)",
+          lambda
+        );
+      }
       final Function<String, String> said;
       if (onCycle) {
         said = cycleWord(props.simpleName(targetOwner), targetAccessor, sourceAccessor, many, written.member());
@@ -1310,6 +1338,24 @@ public final class ChainRules<T> {
       (many
         ? "s." + sourceAccessor + "().stream().map(" + mapper + "::map).toList())"
         : mapper + ".map(s." + sourceAccessor + "()))");
+  }
+
+  /**
+   * The accessor of the property of {@code target}, the target of a pair on a cycle, that leads
+   * back to {@code rootTarget}, as a word names it; null where none of its own properties does.
+   */
+  private String wayBack(final T target, final T rootTarget) {
+    final var owner = props.rawType(target);
+    for (final var property : props.properties(owner)) {
+      final var member = property.member();
+      final var view = rules.containerViewOf(member);
+      final var held = view != null && view.elementType() != null ? view.elementType() : member;
+      if (props.isTypeVariable(held) || props.isWildcard(held) || props.isPrimitive(held)) continue;
+      if (props.sameType(props.rawType(held), props.rawType(rootTarget)) || reaches(held, rootTarget)) {
+        return ChainWording.accessor(property.name(), props.isRecordType(owner), false);
+      }
+    }
+    return null;
   }
 
   /**

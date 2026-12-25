@@ -187,6 +187,10 @@ class ChainProposalsCompileTest {
   private static final Pattern DECLARE = Pattern.compile("\\n\\s*Declare above (\\w+)(?:, below \\w+)?: ([^\\n]+)");
   private static final Pattern THEN = Pattern.compile("\\n\\s*Then write in (\\w+): ([^\\n]+)");
   private static final Pattern WRITE = Pattern.compile("\\n\\s*Write ([^\\n]+?) to convert it through");
+  private static final Pattern WAY_BACK = Pattern.compile(
+    "\\n\\s*Write ([^\\n]+?) in (?:\\w+\\.)?(\\w+) to leave the way back empty, and name it: ([^\\n]+?),?\\n"
+  );
+  private static final Pattern MOVE_BEFORE = Pattern.compile("\\n\\s*and move (\\w+) before (\\w+)");
 
   /** The index of the line declaring field {@code name}. */
   private static int lineOf(final List<String> fields, final String name) {
@@ -229,6 +233,12 @@ class ChainProposalsCompileTest {
       final var move = MOVE.matcher(message);
       final var declare = DECLARE.matcher(message);
       final var write = WRITE.matcher(message);
+      final var wayBack = WAY_BACK.matcher(message + "\n");
+      final var moveBefore = MOVE_BEFORE.matcher(message);
+      if (moveBefore.find()) {
+        final var moved = fields.remove(lineOf(fields, moveBefore.group(1)));
+        fields.add(lineOf(fields, moveBefore.group(2)), moved);
+      }
       if (move.find()) {
         final var moved = fields.remove(lineOf(fields, move.group(1)));
         fields.add(lineOf(fields, move.group(2)), moved);
@@ -237,6 +247,9 @@ class ChainProposalsCompileTest {
         fields.add(lineOf(fields, declare.group(1)), "  " + declare.group(2));
         final var then = THEN.matcher(message);
         if (then.find()) append(fields, then.group(1), then.group(2));
+      } else if (wayBack.find()) {
+        append(fields, wayBack.group(2), wayBack.group(1));
+        append(fields, refused.group(2), wayBack.group(3));
       } else if (write.find()) {
         append(fields, refused.group(2), write.group(1));
       } else {

@@ -334,17 +334,17 @@ class ChainColumnEdgesTest {
     "public record HolderDto(String tag, Tgt back) {}",
   };
 
-  /** What the refusal {@code message} says to write, after its {@code Write}. */
+  /** What the refusal {@code message} says to write where the data never leads back. */
   private static String proposed(final String message) {
-    final var write = WRITE.matcher(message);
+    final var write = NEVER_BACK.matcher(message);
     assertTrue(write.find(), message);
     return write.group(1);
   }
 
-  private static final Pattern WRITE = Pattern.compile("(?s)\\n\\s*Write (.+?) to convert it through");
+  private static final Pattern NEVER_BACK = Pattern.compile("\\n\\s*or, where the data never leads back, ([^\\n]+)");
 
   @Test
-  @DisplayName("a refusal naming a mapper on a cycle proposes a lambda, which compiles and maps")
+  @DisplayName("a refusal naming a mapper on a cycle proposes, where the data never leads back, a lambda that maps")
   void aRefusalOnACycleProposesALambda() throws ReflectiveOperationException {
     final var q = PACKAGE + ".cerc";
     final var refused = ProcessorHarness.compileFully(
