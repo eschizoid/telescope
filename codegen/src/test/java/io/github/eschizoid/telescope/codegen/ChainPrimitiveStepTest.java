@@ -175,7 +175,7 @@ class ChainPrimitiveStepTest {
       final var source = classes.get(column + ".S").getConstructors()[0].newInstance(value);
       return String.valueOf(((Mapper<Object, Object>) classes.get(column + ".M").getField("R").get(null)).map(source));
     } catch (final ReflectiveOperationException | RuntimeException | ExceptionInInitializerError e) {
-      var cause = (Throwable) e;
+      Throwable cause = e;
       while (
         (cause instanceof InvocationTargetException || cause instanceof ExceptionInInitializerError) &&
         cause.getCause() != null
