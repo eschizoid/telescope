@@ -1585,6 +1585,33 @@ public final class ChainRules<T> {
    * empty one has no value to write into a primitive.
    */
   private boolean convertsByName(final T gives, final T holds, final String property) {
+    return converts(gives, holds, property, false);
+  }
+
+  /**
+   * Whether a value of {@code gives} becomes one of {@code holds} by the built-in conversions a
+   * property of the same name, {@code property}, takes, every element included, as a change of
+   * {@code apply(...).to(...)} writes a property it is sent: text into an enum, a number or a
+   * boolean, an enum into another by its constants' names, a number into a wider one, a value into
+   * an {@code Optional} and out of one, containers of such values, and a list against a set. A pair
+   * of records or beans, or of sealed interfaces, is no value.
+   */
+  public boolean convertsAsValue(final T gives, final T holds, final String property) {
+    return plain(gives) && plain(holds) && converts(gives, holds, property, true);
+  }
+
+  /**
+   * The line a refusal of a value of {@code given} into property {@code property}, a {@code held},
+   * proposes, as {@code map} proposes it for {@code word}, a {@code from} of one step reading a
+   * property of {@code source}: the JDK step that converts the pair exactly, a method to write, or
+   * a mapper of the pair.
+   */
+  public String lineFor(final String word, final T source, final T given, final T held, final String property) {
+    return proposal(word, source, 1, props.boxed(given), props.boxed(held), property);
+  }
+
+  /** The decision of the pair, read for a value; {@code optionals} where an Optional converts. */
+  private boolean converts(final T gives, final T holds, final String property, final boolean optionals) {
     return switch (rules.decidePair(gives, holds, property, true)) {
       case PairDecision.Identity<T> __ -> true;
       case PairDecision.PrimitiveWrapper<T> __ -> true;
@@ -1592,11 +1619,13 @@ public final class ChainRules<T> {
       case PairDecision.EnumByName<T> __ -> true;
       case PairDecision.CollectionCopy<T> __ -> true;
       case PairDecision.MapCopy<T> __ -> true;
-      case PairDecision.OptionalToNullable<T> __ -> false;
-      case PairDecision.NullableToOptional<T> __ -> false;
+      case PairDecision.OptionalToNullable<T> d -> optionals &&
+      converts(d.elementSrc(), d.elementTgt(), property, true);
+      case PairDecision.NullableToOptional<T> d -> optionals &&
+      converts(d.elementSrc(), d.elementTgt(), property, true);
       case PairDecision.LiftContainer<T> d -> (d.src().keyType() == null ||
         (d.tgt().keyType() != null && props.sameType(d.src().keyType(), d.tgt().keyType()))) &&
-      convertsByName(d.src().elementType(), d.tgt().elementType(), property + "[*]");
+      converts(d.src().elementType(), d.tgt().elementType(), property + "[*]", optionals);
       case PairDecision.RecursePair<T> __ -> false;
       case PairDecision.DispatchCases<T> __ -> false;
       case PairDecision.Incompatible<T> __ -> false;

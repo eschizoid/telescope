@@ -470,11 +470,12 @@ class ApplyMatrixTest {
     ),
     refused(
       sentByName(
-        scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "String", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
-        "\"9\""
+        scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "Money", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
+        "new Money(\"9\")"
       ),
-      "MMismatchByName.U: H.v is an int and S.v a String\n" +
-        "  Write set(H::getV).from(S::v, Integer::valueOf), or take v out of S"
+      "MMismatchByName.U: H.v is an int and S.v a Money\n" +
+        "  Write a static method that takes a Money and gives an Integer, and add it as a step:" +
+        " set(H::getV).from(S::v, Conversions::toInteger), or take v out of S"
     ),
     refused(
       scalar(
@@ -733,9 +734,11 @@ class ApplyMatrixTest {
         if (update) yield ok(held);
         yield row.kind() == Kind.PRIMITIVE ? nullSent("w", row, held) : ok("null");
       }
-      // A using and a to write on every change, update and replace alike.
+      // A using and a to write on every change, update and replace alike, but an update never
+      // writes a null, whoever gives it.
       case "using" -> {
         if (sending) yield ok(row.word());
+        if (update) yield ok(held);
         yield row.kind() == Kind.PRIMITIVE
           ? "IllegalStateException: " +
             cell +

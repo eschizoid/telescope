@@ -409,7 +409,8 @@ final class LawsMachine {
     var identity = "";
     try {
       @SuppressWarnings("unchecked")
-      final var updater = (Updater<Object, Object>) field(column, m.pkg(), "U");
+      var updater = (Updater<Object, Object>) field(column, m.pkg(), "U");
+      if (m.bean() != null) updater = updater.with(bridge.type("Notes").getConstructor().newInstance());
       LawsFaults.start(fault);
       var back = replace ? updater.replace(h, s) : updater.update(h, s);
       if (twice) back = updater.update(h, s);

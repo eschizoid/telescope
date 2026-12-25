@@ -535,7 +535,14 @@ final class Applying implements ApplyCode<Object, Object> {
     final var rules = plan.rules();
     this.root = new Nodes(plan, services).node(rules, held.getSimpleName(), sent.getSimpleName());
     final var zero = rules.zeroIsNone();
-    final var readSent = rules.keyHeld() == null ? null : reader(sent, rules.keySent());
+    final var readKey = rules.keyHeld() == null ? null : reader(sent, rules.keySent());
+    // A sent key of another type is converted into the held key's, as map converts it.
+    final var convertKey =
+      rules.keyConverts() == null
+        ? null
+        : ChainValues.applying(rules.keyConverts(), propertyType(held, rules.keyHeld()), rules.keyHeld());
+    final Function<Object, Object> readSent =
+      readKey == null ? null : convertKey == null ? readKey : s -> convertKey.apply(readKey.apply(s));
     final var readHeld = rules.keyHeld() == null ? null : reader(held, rules.keyHeld());
     this.sentKey = readSent == null ? null : s -> Matching.named(readSent.apply(s), zero);
     this.heldKey = readHeld == null ? null : h -> Matching.named(readHeld.apply(h), zero);
@@ -572,7 +579,12 @@ final class Applying implements ApplyCode<Object, Object> {
   ) {
     // A change sent for another object answers alone: nothing below it is worked out.
     if (heldKey != null) {
-      final var key = sentKey.apply(sent);
+      final Object key;
+      try {
+        key = sentKey.apply(sent);
+      } catch (final RefusedValueException refused) {
+        throw Changes.placed(refused, plan.rules().keySent());
+      }
       final var holds = heldKey.apply(held);
       if (key != null && !key.equals(holds)) throw new RefusedValueException(
         plan.rules().keySent(),
@@ -621,6 +633,11 @@ final class Applying implements ApplyCode<Object, Object> {
   private static final class Node {
 
     private List<Op> ops = List.of();
+    // The place a refusal of each op names where it names none: the property it reads, else writes.
+    private List<String> places = List.of();
+    // The properties of the class sent, in the order a record declares them, which orders the
+    // values refused; none for a bean, whose properties keep the order they are worked out in.
+    private List<String> declared = List.of();
     private Supplier<Object> make;
     private String held;
     private List<Function<Object, Object>> sentReads = List.of();
@@ -651,16 +668,16 @@ final class Applying implements ApplyCode<Object, Object> {
      */
     void prepare(final Object held, final Object sent, final boolean update, final Writes writes) {
       final var refused = Changes.refusals();
-      for (final var op : ops) {
+      for (var i = 0; i < ops.size(); i++) {
         try {
-          op.prepare(held, sent, update, writes);
+          ops.get(i).prepare(held, sent, update, writes);
         } catch (final RefusedValueException one) {
-          refused.add(one);
+          refused.add(Changes.placed(one, places.get(i)));
         } catch (final RuntimeException failure) {
           throw Changes.failed(refused, failure);
         }
       }
-      Changes.refuse(refused);
+      Changes.refuse(refused, declared);
     }
 
     /** A new object of this pair, every property given, or every value refused together. */
@@ -670,16 +687,16 @@ final class Applying implements ApplyCode<Object, Object> {
       );
       final var made = make.get();
       final var refused = Changes.refusals();
-      for (final var op : ops) {
+      for (var i = 0; i < ops.size(); i++) {
         try {
-          op.build(made, sent, writes);
+          ops.get(i).build(made, sent, writes);
         } catch (final RefusedValueException one) {
-          refused.add(one);
+          refused.add(Changes.placed(one, places.get(i)));
         } catch (final RuntimeException failure) {
           throw Changes.failed(refused, failure);
         }
       }
-      Changes.refuse(refused);
+      Changes.refuse(refused, declared);
       return made;
     }
   }
@@ -720,6 +737,7 @@ final class Applying implements ApplyCode<Object, Object> {
       node.make = Beans.noArgConstructor(held);
       node.held = held.getSimpleName();
       final var ops = new ArrayList<Op>();
+      final var places = new ArrayList<String>();
       final var nestedBySent = new HashMap<String, Node>();
       final var updatersBySent = new HashMap<String, ApplyChain<?, ?>>();
       for (final var step : rules.steps()) {
@@ -737,8 +755,11 @@ final class Applying implements ApplyCode<Object, Object> {
           if (reads != null) updatersBySent.put(reads, (ApplyChain<?, ?>) updating.updater());
         }
         ops.add(op(step, rules, sent, held, path, sentPath, element));
+        places.add(placeOf(step, sent));
       }
       node.ops = List.copyOf(ops);
+      node.places = List.copyOf(places);
+      node.declared = declaredOrder(sent);
       final var reads = new ArrayList<Function<Object, Object>>();
       final var nodes = new ArrayList<Node>();
       final var updaters = new ArrayList<ApplyChain<?, ?>>();
@@ -829,6 +850,33 @@ final class Applying implements ApplyCode<Object, Object> {
       };
     }
 
+    /**
+     * The place a refusal of {@code step} names where it names none: the sent property it reads,
+     * else the held property it writes.
+     */
+    private String placeOf(final ApplyRules.Step<Type> step, final Class<?> sent) {
+      return switch (step) {
+        case ApplyRules.Copy<Type> copy -> copy.sent();
+        case ApplyRules.Nested<Type> nested -> nested.sent();
+        case ApplyRules.Values<Type> values -> values.sent();
+        case ApplyRules.Entries<Type> entries -> entries.sent();
+        case ApplyRules.Refer<Type> refer -> refer.sent();
+        case ApplyRules.Each<Type> each -> each.sent();
+        case ApplyRules.EachValue<Type> each -> each.sent();
+        case ApplyRules.Defaulted<Type> defaulted -> defaulted.sent();
+        case ApplyRules.Worded<Type> worded -> {
+          final var word = plan.words().get(worded.word());
+          final var read = switch (word instanceof ChainWord.Once once ? once.word() : word) {
+            case ChainWord.FromSource from -> read(from.steps().getFirst(), sent);
+            case ChainWord.Through through -> read(through.step(), sent);
+            case ChainWord.Updating updating -> read(updating.step(), sent);
+            default -> null;
+          };
+          yield read != null ? read : worded.property();
+        }
+      };
+    }
+
     /** The node of {@code pair}, made now where no node of it is made or being made. */
     private Node pairNode(
       final String pair,
@@ -866,7 +914,18 @@ final class Applying implements ApplyCode<Object, Object> {
     final var write = Beans.capturedWriter(held, copy.property());
     final var holds = Beans.capturedReader(held, copy.property());
     final var type = ((Class<?>) PROPS.erasure(copy.type())).getSimpleName();
-    final Function<Object, Object> convert = copy.widen() == null ? v -> v : v -> widened((Number) v, copy.widen());
+    final var applying =
+      copy.converts() == null ? null : ChainValues.applying(copy.converts(), copy.type(), copy.property());
+    final Function<Object, Object> convert =
+      applying != null
+        ? copy.primitive()
+          ? v -> Changes.needed(applying.apply(v), field(sentPath), ApplyWording.nullIntoPrimitive(path, type))
+          : applying
+        : copy.widen() == null
+          ? v -> v
+          : v -> widened((Number) v, copy.widen());
+    // A null converted is the empty value of the held type: an empty Optional where it holds one.
+    final var empty = copy.converts() == null ? null : MapChain.emptyOf(copy.type());
     return new Op() {
       @Override
       public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
@@ -879,7 +938,7 @@ final class Applying implements ApplyCode<Object, Object> {
             ApplyWording.nullIntoPrimitive(path, type)
           );
         }
-        final var converted = value == null ? null : convert.apply(value);
+        final var converted = value == null ? empty : convert.apply(value);
         writes.set(() -> holds.apply(h), v -> write.accept(h, v), converted);
       }
 
@@ -894,7 +953,7 @@ final class Applying implements ApplyCode<Object, Object> {
           );
           return;
         }
-        write.accept(made, value == null ? null : convert.apply(value));
+        write.accept(made, value == null ? empty : convert.apply(value));
       }
     };
   }
@@ -978,7 +1037,11 @@ final class Applying implements ApplyCode<Object, Object> {
     final String path,
     final String sentPath
   ) {
-    final var read = reader(sent, values.sent());
+    final var reads = reader(sent, values.sent());
+    // A container of values of other types is converted first, its values included, as map does.
+    final var convert =
+      values.converts() == null ? null : ChainValues.applying(values.converts(), values.type(), values.property());
+    final Function<Object, Object> read = convert == null ? reads : s -> convert.apply(reads.apply(s));
     final var holds = Beans.capturedReader(held, values.property());
     final var write = Beans.capturedWriter(held, values.property());
     final var declared = (Class<?>) PROPS.erasure(values.type());
@@ -1234,10 +1297,11 @@ final class Applying implements ApplyCode<Object, Object> {
    * The write of a word. Each reads a first value, {@code first} of what was sent, or the bean's
    * answer, or the value given, then makes {@code then} of it. A word reading a property of what
    * was sent ({@code sent}) writes on an update only where that property gives a value and so does
-   * the rest; a {@code using} and a {@code to} write on every change. A change and a new element
-   * refuse a null for a primitive they must write, which another new object leaves at its default,
-   * and a word writing the key a {@code matching} names, or after {@code setOnce}, writes a new
-   * object alone.
+   * the rest; a {@code using} and a {@code to} write on every change. An update never writes a
+   * null, whoever gives it: the held value stays, and an {@code orElse} gives the value written. A
+   * replace and a new element refuse a null for a primitive they must write, which another new
+   * object leaves at its default, and a word writing the key a {@code matching} names, or after
+   * {@code setOnce}, writes a new object alone.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Op worded(
@@ -1457,11 +1521,11 @@ final class Applying implements ApplyCode<Object, Object> {
           return;
         }
         final var first = read.apply(s);
-        final var notSent = update && sent;
-        if (notSent && first == null) return;
+        if (update && sent && first == null) return;
         final var value = then.apply(first);
         if (value == null) {
-          if (notSent) return;
+          // An update never writes a null: a null is not sent, whoever gives it.
+          if (update) return;
           if (primitive) throw refused.get();
         }
         writes.set(() -> holds.apply(h), v -> write.accept(h, v), value);
@@ -1603,6 +1667,22 @@ final class Applying implements ApplyCode<Object, Object> {
   private static String field(final String sentPath) {
     final var dot = sentPath.indexOf('.');
     return dot < 0 ? sentPath : sentPath.substring(dot + 1);
+  }
+
+  /**
+   * The components of {@code sent} in the order it declares them where it is a record, else none.
+   */
+  private static List<String> declaredOrder(final Class<?> sent) {
+    if (!sent.isRecord()) return List.of();
+    final var names = new ArrayList<String>();
+    for (final var component : sent.getRecordComponents()) names.add(component.getName());
+    return List.copyOf(names);
+  }
+
+  /** The full type of {@code property} of {@code owner}. */
+  private static Type propertyType(final Class<?> owner, final String property) {
+    for (final var each : PROPS.properties(owner)) if (each.name().equals(property)) return each.member();
+    throw new IllegalStateException(owner.getSimpleName() + " has no property " + property);
   }
 
   /** A reader of {@code property} of {@code owner}, a record or a bean. */

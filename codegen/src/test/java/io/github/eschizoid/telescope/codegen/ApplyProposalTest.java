@@ -23,6 +23,7 @@ class ApplyProposalTest {
     import static io.github.eschizoid.telescope.Telescope.apply;
 
     import io.github.eschizoid.telescope.conversion.Updater;
+    import java.time.LocalDate;
     import java.util.*;
 
     """;
@@ -365,30 +366,26 @@ class ApplyProposalTest {
   }
 
   @Test
-  @DisplayName("a property of another type: make the two of one type, or protect it and stop sending it")
+  @DisplayName("a property of a type map does not convert: the line map proposes, or protect it and stop sending it")
   void typesDiffer() {
+    final var counted = COUNTED.replace(
+      "public int getCount() { return count; }",
+      "public int getCount() { return count; }\n    public void setCount(int v) { count = v; }"
+    );
     refused(
       program(
-        COUNTED.replace(
-            "public int getCount() { return count; }",
-            "public int getCount() { return count; }\n    public void setCount(int v) { count = v; }"
-          ) +
-          "  public record S(String name, String count) {}\n",
+        counted + "  public record S(String name, LocalDate count) {}\n",
         "apply(C.S.class).to(C.H.class)",
         "new H()",
-        "new S(\"new\", \"2\")"
+        "new S(\"new\", LocalDate.of(2026, 1, 2))"
       ),
-      "M.U: H.count is an int and S.count a String\n  Write set(H::getCount).from(S::count, Integer::valueOf), or take count" +
-        " out of S"
+      "M.U: H.count is an int and S.count a LocalDate\n  Write a static method that takes a LocalDate and gives an Integer," +
+        " and add it as a step: set(H::getCount).from(S::count, Conversions::toInteger), or take count out of S"
     );
     works(
       program(
-        COUNTED.replace(
-            "public int getCount() { return count; }",
-            "public int getCount() { return count; }\n    public void setCount(int v) { count = v; }"
-          ) +
-          "  public record S(String name, String count) {}\n",
-        "apply(C.S.class).to(C.H.class).set(C.H::getCount).from(C.S::count, Integer::valueOf)",
+        counted + "  public record S(String name, String count) {}\n",
+        "apply(C.S.class).to(C.H.class)",
         "new H()",
         "new S(\"new\", \"2\")"
       ),

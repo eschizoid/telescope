@@ -15,6 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.SortedMap;
+import java.util.SortedSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -61,6 +63,15 @@ public final class Changes {
   }
 
   /**
+   * {@code value}, a value converted for a primitive property, refused naming {@code field} with
+   * {@code reason} where it is null, as an empty {@code Optional} converts: a primitive holds none.
+   */
+  public static Object needed(final Object value, final String field, final String reason) {
+    if (value == null) throw new RefusedValueException(field, reason);
+    return value;
+  }
+
+  /**
    * A new list of the values one object of a change refuses, which each of its writes adds to as it
    * is worked out, so every write is worked out and every bean asked whatever was refused before
    * it; {@link #refuse} throws them together.
@@ -81,6 +92,36 @@ public final class Changes {
   }
 
   /**
+   * Throws the values of {@code refused}, where there are any, as {@link #refuse(List)} does, each
+   * in the place the class sent declares the property it names: {@code declared} lists its
+   * properties in that order, and a value at a place it does not list comes after them, in the
+   * order found.
+   *
+   * @throws RefusedValueException where {@code refused} holds any
+   */
+  public static void refuse(final List<RefusedValueException> refused, final List<String> declared) {
+    if (refused.isEmpty()) return;
+    refused.sort(Comparator.comparingInt(one -> rank(one, declared)));
+    throw combined(refused);
+  }
+
+  /**
+   * Where the property {@code refused} names first stands among {@code declared}: its first
+   * segment, before a {@code .} or a {@code [}, else after every property declared.
+   */
+  private static int rank(final RefusedValueException refused, final List<String> declared) {
+    final var field = refused.problems().getFirst().field();
+    if (field == null) return declared.size();
+    var end = field.length();
+    final var dot = field.indexOf('.');
+    final var bracket = field.indexOf('[');
+    if (dot >= 0) end = dot;
+    if (bracket >= 0 && bracket < end) end = bracket;
+    final var at = declared.indexOf(field.substring(0, end));
+    return at < 0 ? declared.size() : at;
+  }
+
+  /**
    * What to throw for {@code failure}, an error met while a change is worked out: itself where
    * nothing was refused before it, else the values of {@code refused}, which a failure after them
    * does not hide, with {@code failure} suppressed.
@@ -88,7 +129,7 @@ public final class Changes {
   public static RuntimeException failed(final List<RefusedValueException> refused, final RuntimeException failure) {
     if (refused.isEmpty()) return failure;
     final var thrown = combined(refused);
-    thrown.addSuppressed(failure);
+    suppress(thrown, failure);
     return thrown;
   }
 
@@ -105,7 +146,33 @@ public final class Changes {
         if (problem.field() == null || places.add(problem.field())) all.add(problem);
     }
     final var first = refused.getFirst();
-    return all.equals(first.problems()) ? first : new RefusedValueException(all);
+    final var thrown = all.equals(first.problems()) ? first : new RefusedValueException(all);
+    // A failure kept with a refusal stays kept, whatever refusals of other places join it.
+    for (final var each : refused) if (each != thrown) suppress(thrown, each.getSuppressed());
+    return thrown;
+  }
+
+  /** Adds each of {@code failures} that {@code refused} does not keep yet to those it keeps. */
+  private static void suppress(final RefusedValueException refused, final Throwable... failures) {
+    final var kept = List.of(refused.getSuppressed());
+    for (final var failure : failures)
+      if (failure != refused && !kept.contains(failure)) refused.addSuppressed(failure);
+  }
+
+  /**
+   * {@code refused}, its problems naming no place given {@code place}, the property a word reads,
+   * else the one it writes: two values one object refuses without naming them stay two problems
+   * once the object's property names them both.
+   */
+  public static RefusedValueException placed(final RefusedValueException refused, final String place) {
+    final var problems = refused.problems();
+    if (problems.stream().allMatch(problem -> problem.field() != null)) return refused;
+    final var named = new ArrayList<Problem>(problems.size());
+    for (final var problem : problems)
+      named.add(problem.field() != null ? problem : new Problem(place, problem.reason()));
+    final var placed = new RefusedValueException(named);
+    suppress(placed, refused.getSuppressed());
+    return placed;
   }
 
   /**
@@ -177,7 +244,7 @@ public final class Changes {
     if (update && (sent == null || (sent instanceof Map<?, ?> map && map.isEmpty()))) return;
     final var held = getter.apply(owner);
     if (update && sent instanceof Map<?, ?> map) {
-      merged(owner, getter, setter, held, given(map), declared, field, path, setterName, sentField, writes);
+      merged(owner, getter, setter, held, map, given(map), declared, field, path, setterName, sentField, writes);
       return;
     }
     // The new contents are read before anything is written: what was sent may be the very container
@@ -284,7 +351,9 @@ public final class Changes {
    * {@code owner} holds: each written over the one of its key, every entry not sent kept. The map
    * as it will be is put together first, in one of the kind held, so a kind refusing an entry
    * refuses it before anything is written; then the entries go into the held map where it can take
-   * them, else the whole map through the setter, else the change is refused by name.
+   * them, else the whole map through the setter, else the change is refused by name. Where none is
+   * held, a sorted map {@code sent} keeps its comparator, where it is given and {@code declared}
+   * takes it.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static <O, C> void merged(
@@ -292,6 +361,7 @@ public final class Changes {
     final Function<? super O, ? extends C> getter,
     final BiConsumer<? super O, ? super C> setter,
     final Object held,
+    final Object sent,
     final Map<Object, Object> given,
     final Class<?> declared,
     final String field,
@@ -301,7 +371,7 @@ public final class Changes {
     final Writes writes
   ) {
     if (given.isEmpty()) return;
-    final var next = (Map) emptyOf(held, declared, field, path);
+    final var next = (Map) emptyOf(kindOf(held, sent, declared), declared, field, path);
     try {
       if (held != null) next.putAll((Map) held);
       next.putAll(given);
@@ -392,7 +462,7 @@ public final class Changes {
       refuse(refused);
     }
     if (update) {
-      merged(owner, getter, setter, held, written, declared, field, path, setterName, sentField, writes);
+      merged(owner, getter, setter, held, null, written, declared, field, path, setterName, sentField, writes);
       return;
     }
     final var next = held == null && sent == null ? null : (Map) emptyOf(held, declared, field, path);
@@ -810,8 +880,10 @@ public final class Changes {
   }
 
   /**
-   * {@code sent} in a new container of the kind of {@code held}, or of {@code declared} where none
-   * is held; a sent {@code EnumSet} where nothing else says which to build.
+   * {@code sent} in a new container of the kind of {@code held}, or, where none is held, of the
+   * class {@code declared} is rebuilt as, a sorted one sent keeping its comparator where {@code
+   * declared} takes it, as {@code map} copies it, so no order sent is lost. A sent {@code EnumSet}
+   * where nothing else says which to build.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Object filled(
@@ -823,7 +895,7 @@ public final class Changes {
     final String sentField
   ) {
     if (held == null && sent instanceof EnumSet<?> set && declared.isAssignableFrom(EnumSet.class)) return set.clone();
-    final var next = emptyOf(held, declared, field, path);
+    final var next = emptyOf(kindOf(held, sent, declared), declared, field, path);
     try {
       if (next instanceof Map map) map.putAll((Map) sent);
       else ((Collection) next).addAll((Collection) sent);
@@ -831,6 +903,15 @@ public final class Changes {
       throw new RefusedValueException(sentField, ApplyWording.cannotHold(path, kind(held, next)));
     }
     return next;
+  }
+
+  /**
+   * The container whose kind a new one takes: {@code held}, else a sorted {@code sent} where {@code
+   * declared} takes it, so the order a comparator gives what was sent is kept where none is held.
+   */
+  private static Object kindOf(final Object held, final Object sent, final Class<?> declared) {
+    if (held != null || !declared.isInstance(sent)) return held;
+    return sent instanceof SortedSet<?> || sent instanceof SortedMap<?, ?> ? sent : null;
   }
 
   /** The kind a refusal names: the held container's class, else the new one's. */

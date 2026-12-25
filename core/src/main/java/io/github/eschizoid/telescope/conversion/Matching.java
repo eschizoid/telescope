@@ -130,9 +130,18 @@ public final class Matching<H, S> {
       return matched(held, sent, false, listed(sent), code);
     }
 
-    /** Whether {@code element}, sent on an {@code update}, has no key and sends nothing. */
+    /**
+     * Whether {@code element}, sent on an {@code update}, has no key and sends nothing. A key that
+     * does not convert into the held key's type is a key sent, which the matching refuses.
+     */
     private static <S> boolean nothing(final S element, final ApplyCode<? super S, ?> code) {
-      return element != null && code.key(element) == null && code.nothing(element);
+      if (element == null) return false;
+      try {
+        if (code.key(element) != null) return false;
+      } catch (final RefusedValueException refused) {
+        return false;
+      }
+      return code.nothing(element);
     }
 
     /** Whether the elements of {@code sent} are named by their index: those of a list. */
@@ -251,7 +260,14 @@ public final class Matching<H, S> {
           continue;
         }
         if (code != null && nothing(element, code)) continue;
-        final var value = named(sentKey.apply(element));
+        // A key sent as a value that does not convert into the held key's type is refused there.
+        final Object value;
+        try {
+          value = named(sentKey.apply(element));
+        } catch (final RefusedValueException refused) {
+          keys.add(new RefusedValueException(at(index, listed), refused.getReason()));
+          continue;
+        }
         if (value == null) {
           added.add(element);
           addedAt.add(index);

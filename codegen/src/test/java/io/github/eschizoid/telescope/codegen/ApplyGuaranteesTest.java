@@ -554,7 +554,10 @@ class ApplyGuaranteesTest {
   }
 
   @Test
-  @DisplayName("a property no change converts by name is refused offering the from that converts it, which runs")
+  @DisplayName(
+    "a property of another type converts by name as map converts it, a from naming the step runs, and a pair map" +
+      " refuses is refused with the line map proposes"
+  )
   void aConversionByNameOffersTheStepThatWorks() {
     assertEquals("B 7 3", both("converted"));
     final var held =
@@ -562,13 +565,7 @@ class ApplyGuaranteesTest {
       " public void setC(Co v) { c = v; } public Integer getN() { return n; } public void setN(Integer v) { n = v; }" +
       " public String getS() { return s; } public void setS(String v) { s = v; } }";
     assertEquals(
-      """
-      Mappers.M: H.c is a Co and X.c a String
-        Write set(H::getC).from(X::c, Co::valueOf), or take c out of X
-      Mappers.M: H.n is an Integer and X.n a String
-        Write set(H::getN).from(X::n, Integer::valueOf), or take n out of X
-      Mappers.M: H.s is a String and X.s an Integer
-        Write set(H::getS).from(X::s, String::valueOf), or take s out of X""",
+      "[]",
       refused(
         "Updater<X, H> M = apply(X.class).to(H.class);",
         held,
@@ -577,15 +574,25 @@ class ApplyGuaranteesTest {
       )
     );
     assertEquals(
-      """
-      Mappers.M: H.c is a Co and X.c a Ko
-        Make the two of one type, or take c out of X""",
+      "[]",
       refused(
         "Updater<X, H> M = apply(X.class).to(H.class);",
         held,
         "public record X(Ko c) {}",
         "public enum Co { A, B }",
         "public enum Ko { A, B }"
+      )
+    );
+    assertEquals(
+      """
+      Mappers.M: H.n is an Integer and X.n a Boolean
+        Write a static method that takes a Boolean and gives an Integer, and add it as a step: \
+      set(H::getN).from(X::n, Conversions::toInteger), or take n out of X""",
+      refused(
+        "Updater<X, H> M = apply(X.class).to(H.class);",
+        held,
+        "public record X(Boolean n) {}",
+        "public enum Co { A, B }"
       )
     );
   }

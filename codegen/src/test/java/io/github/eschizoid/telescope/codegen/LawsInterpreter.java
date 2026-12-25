@@ -262,6 +262,11 @@ final class LawsInterpreter {
     final var named = m.cls(m.sent()).props().stream().map(Prop::name).toList();
     for (final var hp : h.props()) {
       final var name = hp.name();
+      // The bean answers null: an update never writes a null, and a replace writes it.
+      if (root && name.equals(m.bean())) {
+        if (replace) held.put(name, null);
+        continue;
+      }
       // A held property the sent class does not name is not written, protected or not.
       if (root && !named.contains(m.sentOf(name))) continue;
       if (!root && !m.cls(sent.cls).has(name)) continue;
@@ -283,7 +288,10 @@ final class LawsInterpreter {
       final var updater = root ? m.updaters().get(name) : null;
       switch (hp.ty()) {
         case Scalar s -> {
-          if (sv != null) held.put(name, upper(through, name, scalar(sv, sentScalar(sv), s)));
+          if (sv != null) held.put(
+            name,
+            upper(through, name, scalar(sv, sentScalar(m, sent, root ? m.sentOf(name) : name, sv), s))
+          );
           else if (replace) {
             if (s == Scalar.INT) throw new Refused("replace needs a value for " + name);
             held.put(name, null);
@@ -327,6 +335,13 @@ final class LawsInterpreter {
   private static boolean nothing(final ObjV sent) {
     for (final var v : sent.props.values()) if (v != null && !(v instanceof ObjV o && nothing(o))) return false;
     return true;
+  }
+
+  /** The declared scalar type of sent property {@code name}, else the one {@code v} reads as. */
+  private static Scalar sentScalar(final ApplyModel m, final ObjV sent, final String name, final Object v) {
+    final var cls = m.cls(sent.cls);
+    if (cls != null && cls.has(name) && cls.prop(name).ty() instanceof Scalar declared) return declared;
+    return sentScalar(v);
   }
 
   private static Scalar sentScalar(final Object v) {
@@ -477,7 +492,7 @@ final class LawsInterpreter {
             : null;
           case Scalar s -> sv == null
             ? (s == Scalar.INT ? 0 : null)
-            : upper(through, hp.name(), scalar(sv, sentScalar(sv), s));
+            : upper(through, hp.name(), scalar(sv, sentScalar(m, sent, hp.name(), sv), s));
           case Obj o -> sv == null ? null : whole(m, (ObjV) sv, m.cls(o.cls()), false, null);
           case ListOf l -> sv == null ? null : values(null, (List<?>) sv, true, false);
           case SetOf s -> sv == null ? null : values(null, (List<?>) sv, true, true);

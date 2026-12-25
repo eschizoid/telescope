@@ -36,7 +36,7 @@ class FromAgainstByNameTest {
     "import java.util.*;\n\n";
 
   /** Each source type, with the values each pair maps from it. */
-  private static final Map<String, List<String>> SOURCES = sources();
+  static final Map<String, List<String>> SOURCES = sources();
 
   private static Map<String, List<String>> sources() {
     final var sources = new LinkedHashMap<String, List<String>>();
@@ -86,7 +86,7 @@ class FromAgainstByNameTest {
   }
 
   /** Each target type. */
-  private static final List<String> TARGETS = List.of(
+  static final List<String> TARGETS = List.of(
     "int",
     "Integer",
     "long",
@@ -122,7 +122,7 @@ class FromAgainstByNameTest {
   );
 
   /** The targets Java assigns any value of the sources above into, boxed. */
-  private static final Set<String> WIDER = Set.of("Object", "Number", "CharSequence");
+  static final Set<String> WIDER = Set.of("Object", "Number", "CharSequence");
 
   private record Pair(int index, String source, String target) {}
 

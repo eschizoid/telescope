@@ -29,6 +29,7 @@ import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.ExecutableType;
+import javax.lang.model.type.PrimitiveType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.ElementFilter;
@@ -495,15 +496,27 @@ final class ApplyEmitter {
     body.line("    Changes.change(writes -> prepareReplace(held, sent" + args + ", writes));");
     body.line("    return held;");
     body.line("  }").blank();
-    new Pairs(analysis, keys).emit(body);
+    final var pairs = new Pairs(analysis, keys);
+    pairs.emit(body);
     final var plan = analysis.plan();
     body.line("  /** The key {@code sent} names, or null where it names none. */");
     body.line("  public static Object key(final " + sent + " sent) {");
+    // A sent key of another type is converted into the held key's, as map converts it.
+    final var sentKey = plan.keyHeld() == null ? null : read(read.sent(), "sent", plan.keySent());
     body.line(
       "    return " +
         (plan.keyHeld() == null
           ? "null"
-          : "Matching.named(" + read(read.sent(), "sent", plan.keySent()) + ", " + plan.zeroIsNone() + ")") +
+          : "Matching.named(" +
+            (plan.keyConverts() == null
+              ? sentKey
+              : pairs.converter(plan.keyConverts(), propertyType(read.held(), plan.keyHeld()), plan.keyHeld()) +
+                ".apply(" +
+                sentKey +
+                ")") +
+            ", " +
+            plan.zeroIsNone() +
+            ")") +
         ";"
     );
     body.line("  }").blank();
@@ -546,6 +559,7 @@ final class ApplyEmitter {
     final var text = body.toString() + keys;
     final var imports = new ArrayList<String>();
     if (text.contains("ApplyChain.")) imports.add("io.github.eschizoid.telescope.ApplyChain");
+    if (text.contains("ChainValues.")) imports.add("io.github.eschizoid.telescope.ChainValues");
     imports.add("io.github.eschizoid.telescope.conversion.ApplyCode");
     imports.add("io.github.eschizoid.telescope.conversion.Changes");
     if (text.contains("ContainerCopy.")) imports.add("io.github.eschizoid.telescope.conversion.ContainerCopy");
@@ -556,6 +570,7 @@ final class ApplyEmitter {
     imports.add("io.github.eschizoid.telescope.conversion.ServiceNeeds");
     imports.add("io.github.eschizoid.telescope.conversion.Writes");
     imports.add("java.util.List");
+    if (text.contains("Function<Object, Object>")) imports.add("java.util.function.Function");
     for (final var imported : imports) out.line("import " + imported + ";");
     out.blank();
     out.line("/**");
@@ -567,6 +582,8 @@ final class ApplyEmitter {
     );
     out.line(" * from " + article(read.sent().getSimpleName().toString()) + ".");
     out.line(" */");
+    // A converted value is cast to the generic type of the property it is written into.
+    if (text.contains("CONVERT_")) out.line("@SuppressWarnings(\"unchecked\")");
     out.line("public final class " + analysis.simple() + " {").blank();
     if (keys.length() > 0) out.raw(keys.toString()).blank();
     out.raw(body.toString());
@@ -689,6 +706,61 @@ final class ApplyEmitter {
     String matching() {
       return "MATCHING_" + ++matchings;
     }
+
+    /**
+     * The constant converting a value of {@code gives} into held property {@code property}, of
+     * {@code holds}, by the built-in conversions of {@code map}, declared the first time it is
+     * needed.
+     */
+    String converter(final TypeMirror gives, final TypeMirror holds, final String property) {
+      final var key = gives + ">" + holds + "#" + property;
+      final var known = converters.get(key);
+      if (known != null) return known;
+      final var constant = "CONVERT_" + (converters.size() + 1);
+      converters.put(key, constant);
+      keys.line(
+        "  private static final Function<Object, Object> " +
+          constant +
+          " = ChainValues.applying(" +
+          typeExpression(gives) +
+          ", " +
+          typeExpression(holds) +
+          ", \"" +
+          escape(property) +
+          "\");"
+      );
+      return constant;
+    }
+
+    private final Map<String, String> converters = new LinkedHashMap<>();
+  }
+
+  /**
+   * The expression naming the full type {@code type} at run time: a class literal, or {@code
+   * ChainValues.type} over the class and its arguments.
+   */
+  private String typeExpression(final TypeMirror type) {
+    final var types = env.getTypeUtils();
+    if (!(type instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
+      return (type.getKind().isPrimitive() ? type.toString() : name(asElement(type))) + ".class";
+    }
+    final var arguments = new ArrayList<String>();
+    for (final var argument : declared.getTypeArguments()) arguments.add(typeExpression(argument));
+    return "ChainValues.type(" + name(asElement(types.erasure(type))) + ".class, " + String.join(", ", arguments) + ")";
+  }
+
+  /**
+   * The type {@code type}, boxed where it is primitive, as the generated code writes a cast to it.
+   */
+  private String boxedText(final TypeMirror type) {
+    final var types = env.getTypeUtils();
+    if (type.getKind().isPrimitive()) return name(types.boxedClass((PrimitiveType) type));
+    if (!(type instanceof DeclaredType declared) || declared.getTypeArguments().isEmpty()) {
+      return name(asElement(type));
+    }
+    final var arguments = new ArrayList<String>();
+    for (final var argument : declared.getTypeArguments()) arguments.add(boxedText(argument));
+    return name(asElement(types.erasure(type))) + "<" + String.join(", ", arguments) + ">";
   }
 
   /** A new set of the objects a sent object's test for nothing has met, by identity. */
@@ -762,8 +834,8 @@ final class ApplyEmitter {
         out.line("    final var made = new " + heldName + "();");
         final var refused = fresh();
         out.line("    final var " + refused + " = Changes.refusals();");
-        for (final var step : plan.steps()) collected(out, refused, () -> build(out, step));
-        out.line("    Changes.refuse(" + refused + ");");
+        for (final var step : plan.steps()) collected(out, refused, placeOf(step), () -> build(out, step));
+        refuse(out, refused);
         out.line("    return made;");
       } else {
         // Only an updater with no matching holds such a class, and no change asks it to make one.
@@ -850,9 +922,32 @@ final class ApplyEmitter {
 
     /** The value a copy writes of {@code local}: itself, or widened. */
     private String converted(final ApplyRules.Copy<TypeMirror> copy, final String local) {
+      if (copy.converts() != null) {
+        final var applied = pairs.converter(copy.converts(), copy.type(), copy.property()) + ".apply(" + local + ")";
+        // A primitive holds no null, which an empty Optional converts to.
+        return (
+          "(" +
+          boxedText(copy.type()) +
+          ") " +
+          (copy.primitive()
+            ? "Changes.needed(" +
+              applied +
+              ", \"" +
+              escape(sentField(copy.sent())) +
+              "\", \"" +
+              escape(ApplyWording.nullIntoPrimitive(heldPath + "." + copy.property(), copy.type().toString())) +
+              "\")"
+            : applied)
+        );
+      }
       return copy.widen() == null
         ? local
         : local + "." + copy.widen().toLowerCase().replace("integer", "int") + "Value()";
+    }
+
+    /** What a copy writes for a null sent where it writes one: the empty value of a conversion. */
+    private String nullOf(final ApplyRules.Copy<TypeMirror> copy) {
+      return copy.converts() == null ? "null" : emptyValue(copy.type());
     }
 
     private void build(final Source out, final ApplyRules.Step<TypeMirror> step) {
@@ -878,8 +973,10 @@ final class ApplyEmitter {
             out.line("      );");
             out.line("    }");
             out.line("    " + write + "(" + converted(copy, value) + ");");
-          } else if (copy.widen() == null) out.line("    " + write + "(" + value + ");");
-          else out.line("    " + write + "(" + value + " == null ? null : " + converted(copy, value) + ");");
+          } else if (copy.widen() == null && copy.converts() == null) out.line("    " + write + "(" + value + ");");
+          else out.line(
+            "    " + write + "(" + value + " == null ? " + nullOf(copy) + " : " + converted(copy, value) + ");"
+          );
         }
         case ApplyRules.Nested<TypeMirror> nested -> {
           final var number = nestedSuffix(nested);
@@ -904,7 +1001,7 @@ final class ApplyEmitter {
             ", " +
             adderOf(values.property()) +
             ", " +
-            read(sent, "sent", values.sent()) +
+            valuesRead(values) +
             ", " +
             declared(values.type()) +
             ", " +
@@ -1037,6 +1134,14 @@ final class ApplyEmitter {
       );
     }
 
+    /** The read of the sent container {@code values} writes, converted where it converts. */
+    private String valuesRead(final ApplyRules.Values<TypeMirror> values) {
+      final var read = read(sent, "sent", values.sent());
+      return values.converts() == null
+        ? read
+        : pairs.converter(values.converts(), values.type(), values.property()) + ".apply(" + read + ")";
+    }
+
     /** The class literal of the erasure of {@code type}. */
     private String declared(final TypeMirror type) {
       return name(asElement(type)) + ".class";
@@ -1079,7 +1184,17 @@ final class ApplyEmitter {
       if (top && plan.keyHeld() != null) {
         final var key = fresh();
         final var holds = fresh();
-        out.line("    final var " + key + " = key(sent);");
+        if (plan.keyConverts() == null) out.line("    final var " + key + " = key(sent);");
+        else {
+          // A key that does not convert is refused as the key sent.
+          final var refusedKey = fresh();
+          out.line("    final Object " + key + ";");
+          out.line("    try {");
+          out.line("      " + key + " = key(sent);");
+          out.line("    } catch (final RefusedValueException " + refusedKey + ") {");
+          out.line("      throw Changes.placed(" + refusedKey + ", \"" + escape(plan.keySent()) + "\");");
+          out.line("    }");
+        }
         out.line("    final var " + holds + " = heldKey(held);");
         // A change sent for another object answers alone: nothing below it is worked out.
         out.line("    if (" + key + " != null && !" + key + ".equals(" + holds + ")) {");
@@ -1095,21 +1210,65 @@ final class ApplyEmitter {
         out.line("      );");
         out.line("    }");
       }
-      for (final var step : plan.steps()) collected(out, refused, () -> prepare(out, step, update));
-      out.line("    Changes.refuse(" + refused + ");");
+      for (final var step : plan.steps()) collected(out, refused, placeOf(step), () -> prepare(out, step, update));
+      refuse(out, refused);
       out.line("  }").blank();
+    }
+
+    /**
+     * The line throwing the values {@code refused} holds, ordered as a record sent declares its
+     * components; a bean's keep the order they are worked out in.
+     */
+    private void refuse(final Source out, final String refused) {
+      if (sent.getKind() != ElementKind.RECORD) {
+        out.line("    Changes.refuse(" + refused + ");");
+        return;
+      }
+      final var names = new ArrayList<String>();
+      for (final var component : sent.getRecordComponents())
+        names.add("\"" + escape(component.getSimpleName().toString()) + "\"");
+      out.line(
+        "    if (!" +
+          refused +
+          ".isEmpty()) Changes.refuse(" +
+          refused +
+          ", List.of(" +
+          String.join(", ", names) +
+          "));"
+      );
+    }
+
+    /**
+     * The place a refusal of {@code step} names where it names none: the sent property it reads,
+     * else the held property it writes.
+     */
+    private String placeOf(final ApplyRules.Step<TypeMirror> step) {
+      return switch (step) {
+        case ApplyRules.Copy<TypeMirror> copy -> copy.sent();
+        case ApplyRules.Nested<TypeMirror> nested -> nested.sent();
+        case ApplyRules.Values<TypeMirror> values -> values.sent();
+        case ApplyRules.Entries<TypeMirror> entries -> entries.sent();
+        case ApplyRules.Refer<TypeMirror> refer -> refer.sent();
+        case ApplyRules.Each<TypeMirror> each -> each.sent();
+        case ApplyRules.EachValue<TypeMirror> each -> each.sent();
+        case ApplyRules.Defaulted<TypeMirror> defaulted -> defaulted.sent();
+        case ApplyRules.Worded<TypeMirror> worded -> {
+          final var reads = analysis.read().words().get(worded.word()).reads();
+          yield reads != null ? reads : worded.property();
+        }
+      };
     }
 
     /**
      * The lines {@code step} writes, inside a block that adds a value they refuse to the list
      * {@code refused} names, so the steps after them are worked out too.
      */
-    private void collected(final Source out, final String refused, final Runnable step) {
+    private void collected(final Source out, final String refused, final String place, final Runnable step) {
       final var one = fresh();
       out.line("    try {");
       step.run();
       out.line("    } catch (final RefusedValueException " + one + ") {");
-      out.line("      " + refused + ".add(" + one + ");");
+      out.line("      " + refused + ".add(Changes.placed(" + one + ", \"" + escape(place) + "\"));");
       // A failure after a refusal does not hide it.
       out.line("    } catch (final RuntimeException " + one + ") {");
       out.line("      throw Changes.failed(" + refused + ", " + one + ");");
@@ -1141,8 +1300,10 @@ final class ApplyEmitter {
             out.line("      );");
             out.line("    }");
             out.line("    " + setTo(property, converted(copy, value)));
-          } else if (copy.widen() == null) out.line("    " + setTo(property, value));
-          else out.line("    " + setTo(property, value + " == null ? null : " + converted(copy, value)));
+          } else if (copy.widen() == null && copy.converts() == null) out.line("    " + setTo(property, value));
+          else out.line(
+            "    " + setTo(property, value + " == null ? " + nullOf(copy) + " : " + converted(copy, value))
+          );
         }
         case ApplyRules.Nested<TypeMirror> nested -> {
           final var number = nestedSuffix(nested);
@@ -1197,7 +1358,7 @@ final class ApplyEmitter {
             ", " +
             removerOf(values.property()) +
             ", " +
-            read(sent, "sent", values.sent()) +
+            valuesRead(values) +
             ", " +
             update +
             ", " +
@@ -1566,9 +1727,10 @@ final class ApplyEmitter {
         if (update) out.line("    }");
         return;
       }
-      if (update && word.kind() == ApplyRules.Kind.FROM) {
+      // An update never writes a null: a null is not sent, whoever gives it.
+      if (update) {
         out.line(indent + "if (" + value + " != null) " + setTo(property, value));
-        out.line("    }");
+        if (word.kind() == ApplyRules.Kind.FROM) out.line("    }");
         return;
       }
       if (primitive) refuseNull(out, indent, word, property, type, value);
@@ -1983,8 +2145,10 @@ final class ApplyEmitter {
     "ApplyChain",
     "ApplyCode",
     "BridgeProvider",
+    "ChainValues",
     "Changes",
     "ContainerCopy",
+    "Function",
     "List",
     "Matching",
     "RefusedValueException",

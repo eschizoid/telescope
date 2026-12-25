@@ -488,6 +488,9 @@ final class LawsGenerator {
       held.add(new Prop("next", new Obj("H")));
       sent.add(new Prop("next", new Obj("X")));
     }
+    // Now and then a property a bean writes, whose bean answers null.
+    final var bean = !self && chance(40) ? "note" : null;
+    if (bean != null) held.add(new Prop(bean, Scalar.STRING));
     classes.put("H", new Cls("H", false, held));
     classes.put("X", new Cls("X", chance(70), sent));
     // The held id is never sent, so it needs no word; protect guards it in half the models.
@@ -505,7 +508,8 @@ final class LawsGenerator {
       renames.containsKey("inner") && !refusedTwin && chance(50) ? Set.of("inner") : Set.of(),
       refusedTwin,
       updaters,
-      given
+      given,
+      bean
     );
   }
 
@@ -513,11 +517,14 @@ final class LawsGenerator {
   private Prop[] heldProp(final String name) {
     return switch (name) {
       case "name" -> props(name, Scalar.STRING, Scalar.STRING);
-      case "count" -> props(name, Scalar.INTEGER, Scalar.INTEGER);
-      case "level" -> props(name, Scalar.INT, Scalar.INTEGER);
+      // Now and then sent as text, which a change converts as map converts it.
+      case "count" -> props(name, Scalar.INTEGER, chance(30) ? Scalar.STRING : Scalar.INTEGER);
+      case "level" -> props(name, Scalar.INT, chance(30) ? Scalar.STRING : Scalar.INTEGER);
       case "big" -> props(name, Scalar.LONG, chance(50) ? Scalar.INTEGER : Scalar.LONG);
       case "flag" -> props(name, Scalar.BOOLEAN, Scalar.BOOLEAN);
-      case "color" -> props(name, Scalar.COLOR, Scalar.COLOR);
+      // Now and then held as a Hue and sent as a Color, each of whose constants a Hue holds, so map
+      // converts it by constant name; a Hue sent into a Color is refused, GOLD having no constant.
+      case "color" -> chance(30) ? props(name, Scalar.HUE, Scalar.COLOR) : props(name, Scalar.COLOR, Scalar.COLOR);
       case "inner" -> {
         innerClasses();
         yield props(name, new Obj("N"), new Obj("NX"));
@@ -691,6 +698,10 @@ final class LawsGenerator {
 
   private Object sent(final Ty ty, final String heldName, final ObjV held) {
     return switch (ty) {
+      // Text sent for a number is a number as text, now and then one that is none.
+      case Scalar s when s == Scalar.STRING && (heldName.equals("count") || heldName.equals("level")) -> pick(
+        List.of("12", "-3", "0", chance(30) ? "x1" : "7")
+      );
       case Scalar s -> scalar(s, "");
       case Obj o -> nx(o.cls());
       case ListOf l when l.element() instanceof Obj -> lineChanges(held == null ? null : (List<?>) held.get(heldName));

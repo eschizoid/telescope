@@ -473,6 +473,8 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
 
   @Override
   public String simpleName(final TypeMirror t) {
+    // An array is named as the runtime names it, by its component's simple name.
+    if (t instanceof ArrayType array) return simpleName(array.getComponentType()) + "[]";
     final var element = elementOf(types.erasure(t));
     return element == null ? t.toString() : element.getSimpleName().toString();
   }

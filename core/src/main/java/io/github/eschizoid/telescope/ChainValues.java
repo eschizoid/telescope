@@ -1,10 +1,14 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
+import java.lang.reflect.GenericArrayType;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
+import java.time.DateTimeException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -78,6 +82,41 @@ public final class ChainValues {
       type == Optional.class ||
       (type instanceof ParameterizedType parameterized && parameterized.getRawType() == Optional.class)
     );
+  }
+
+  /**
+   * The conversion a change of {@code apply(...).to(...)} writes a sent value of {@code gives} with
+   * into held property {@code property}, of {@code holds}: the one {@link #converter} gives, so
+   * {@code apply} converts what {@code map} converts and no more, a value that does not convert
+   * refused with a {@link RefusedValueException} that names no place and says what the value is
+   * not, never repeating it. The change names the property it was sent as. It gives null for null.
+   */
+  public static Function<Object, Object> applying(final Type gives, final Type holds, final String property) {
+    final var converts = converter(gives, holds, property);
+    final var reason = CheckWording.reason(wanted(holds));
+    return value -> {
+      try {
+        return converts.apply(value);
+      } catch (final IllegalArgumentException | DateTimeException refused) {
+        throw new RefusedValueException(reason);
+      }
+    };
+  }
+
+  /** The class of the values {@code type} holds: itself, or what its containers hold, innermost. */
+  private static Class<?> wanted(final Type type) {
+    if (type instanceof ParameterizedType parameterized) {
+      final var raw = (Class<?>) parameterized.getRawType();
+      final var arguments = parameterized.getActualTypeArguments();
+      if (Map.class.isAssignableFrom(raw) && arguments.length == 2) return wanted(arguments[1]);
+      if ((Optional.class == raw || Iterable.class.isAssignableFrom(raw)) && arguments.length == 1) {
+        return wanted(arguments[0]);
+      }
+      return raw;
+    }
+    if (type instanceof GenericArrayType array) return wanted(array.getGenericComponentType());
+    if (type instanceof Class<?> raw && raw.isArray()) return wanted(raw.getComponentType());
+    return type instanceof Class<?> raw ? raw : Object.class;
   }
 
   /**
