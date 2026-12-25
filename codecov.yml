@@ -28,6 +28,12 @@ coverage:
         target: auto
         threshold: 10%
 
+# Four CI jobs upload a report each (codegen, core, spring-lombok, quarkus); a status read
+# before the last of them lands would measure only part of the project.
+codecov:
+  notify:
+    after_n_builds: 4
+
 # A pull request that only deletes code should not be read as a coverage drop.
 github_checks:
   annotations: true

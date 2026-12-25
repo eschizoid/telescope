@@ -112,9 +112,24 @@ spotless {
     }
 }
 
+// The check for a builder between edits: every source set of every module compiled, its annotation
+// processors and the mapper verifier run over it, formatting checked, and the unit suites of the
+// substrate, the DSL and the JSON binder run. Everything else waits for `check`, the full gate:
+// the processor tests in :codegen, the image and module-less reruns, telescope-lombok, telescope-jpa
+// over Hibernate, and the Spring and Quarkus applications.
+val quick = tasks.register("quick") {
+    group = "verification"
+    description = "Compiles everything, checks formatting and runs the fast unit suites; `check` is the full gate."
+    dependsOn("spotlessCheck", ":internal:test", ":core:test", ":jackson:test")
+}
+
 subprojects {
     if (path == ":examples" || path == ":examples:demo") return@subprojects
     apply(plugin = "com.diffplug.spotless")
+    quick.configure {
+        dependsOn(tasks.named("spotlessCheck"))
+        dependsOn(tasks.withType<JavaCompile>())
+    }
     configure<SpotlessExtension> {
         java {
             target("src/**/*.java")

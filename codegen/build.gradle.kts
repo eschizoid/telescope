@@ -52,6 +52,11 @@ tasks.withType<Test>().configureEach {
     inputs.file(rootProject.file("docs/changing-an-entity.md")).withPathSensitivity(PathSensitivity.NONE)
     // RowMistakeErrorsTest holds javac's messages to the ones the conversion docs quote.
     inputs.file(rootProject.file("docs/type-conversion.md")).withPathSensitivity(PathSensitivity.NONE)
+    // The test classes compile in the test JVM and write only to temporary directories and
+    // in-memory databases of their own, so they can run in several JVMs at once. One unless
+    // `-Ptelescope.codegenTestForks=N` asks for more: each fork is a JVM of its own, which a laptop
+    // running other builds pays for in swap.
+    maxParallelForks = providers.gradleProperty("telescope.codegenTestForks").map(String::toInt).getOrElse(1)
     testLogging {
         events("passed", "failed", "skipped")
     }
