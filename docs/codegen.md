@@ -240,10 +240,10 @@ which path runs:
 
 `@Bridge` is kept at run time for this. The factory reads the static fields of the class whose static initialiser called
 it, once, only after it has found no generated bridge, to tell a `@Bridge` field from a plain one. Only a field whose
-own initializer calls `Telescope.mapper`, `mapperForward`, `edits` or `merge` is seen: a field filled through a helper
-method, `static final TwoWayMapper<Order, OrderDto> DTO = make();`, has the helper as the factory's caller, and is
-neither warned on nor refused. The field is found by its type and its pair, so a static initialiser's other call for a
-pair one of the class's mapper fields declares, such as
+own initializer calls `Telescope.mapper`, `mapperForward` or `merge` is seen: a field filled through a helper method,
+`static final TwoWayMapper<Order, OrderDto> DTO = make();`, has the helper as the factory's caller, and is neither
+warned on nor refused. The field is found by its type and its pair, so a static initialiser's other call for a pair one
+of the class's mapper fields declares, such as
 `static final Function<Order, OrderDto> VIEW = mapperForward(Order.class, OrderDto.class)::map;` beside that field, is
 taken as the field's. The processor also records, under `META-INF/telescope/bridge-fields/`, the fields it generated a
 bridge for, which is how a missing provider is told from a processor that never ran.

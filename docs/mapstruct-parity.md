@@ -1033,8 +1033,8 @@ repository.save(managed);
 // sparse sibling: only non-null fields of a partial target overlay the base
 final OrderDto updated = mapper.patch(dto, entityPatch); // patch(base A, partial B) -> A, a new A
 // a sparse update written in place, MapStruct's @MappingTarget with NullValuePropertyMappingStrategy.IGNORE:
-final EditMapper<OrderChanges, OrderEntity> edits = Telescope.edits(OrderChanges.class, OrderEntity.class);
-edits.patchInto(managed, changes); // only the fields the client sent, collections refilled in place
+final Updater<OrderChanges, OrderEntity> changes = apply(OrderChanges.class).to(OrderEntity.class);
+changes.update(managed, sent); // only the fields the client sent
 
 // Codegen (@Bridge field) form — the same rows; into is generated with the bridge:
 public final class OrderMappers {
@@ -1050,12 +1050,8 @@ UnsupportedOperationException naming the record (MapStruct can't mutate records 
 writes that has no public setter is refused where MapStruct's @MappingTarget skips it: when the mapper is built, for a
 bean built through its setters, since forward would drop the value as well, and on the first into call, for a bean built
 by a builder or a constructor, which forward writes through and into cannot. Bonus over MapStruct: patch() gives
-null-skipping sparse update without NullValuePropertyMappingStrategy.IGNORE config, and an edit mapper's
-`patchInto(target, partial)` writes a sparse update in place, its rows running from the partial into the target: each
-property the partial sends, written as `into` writes it, so a field the partial leaves null keeps the target's value and
-a held collection is refilled with its identity kept. A property the partial sends that the target has no setter for is
-refused by name before anything is written; one it leaves out is never written. A path written into the target is
-written into the objects it holds.
+null-skipping sparse update without NullValuePropertyMappingStrategy.IGNORE config, and an updater's
+`update(held, sent)` writes a sparse update in place, as [changing an object](changing-an-object.md) explains.
 
 **Generated path:** a strict `@Bridge` whose target is a bean with a setter for every property it writes gets a static
 `into(target, source)`, and the mapper a `@Bridge` field declares calls it for a target of exactly that class; a
@@ -1068,10 +1064,6 @@ without such a setter, a setter that takes the value only after a check of its c
 has no `into`, so a direct call does not compile, and the field's mapper runs the runtime `into`, which refuses in the
 same words or writes the same result. A generated `into` builds the new object `forward` builds and copies it across;
 where `forward` inlines, as on a flat bean, the JIT can remove that object, and `IntoBenchmark` measures what is left.
-The bridge of a `@Bridge` field initialised by `Telescope.edits` gets a static `editPatchInto(target, partial)` and
-`editPatch(base, partial)` beside its `into`, which the field's edit mapper calls for a target of exactly that class,
-and which write what the runtime edit mapper writes, refusing a sent property with no setter in the same words; a
-subclass, and a bridge with a row writing a path into the target, go to the runtime edit mapper.
 
 <sub>Evidence: core/src/main/java/io/github/eschizoid/telescope/conversion/TwoWayMapper.java, `into(Object, Object)`
 (javadoc says 'Closes MapStruct's @MappingTarget for the bean path'; two-phase staged writes, returns the same

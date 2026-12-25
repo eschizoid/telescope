@@ -9,80 +9,20 @@ longer paths like any other telescope.
 
 ## Which factory
 
-Three factories build a mapper from the same rows. Pick by the job, not by the types:
+Two factories build a mapper from the same rows. Pick by the job, not by the types:
 
-| The job                                                                   | The factory     |
-| ------------------------------------------------------------------------- | --------------- |
-| what a client sees of an entity or a service value                        | `mapperForward` |
-| two types that convert both ways, where the round trip is the point       | `mapper`        |
-| writing into an entity or another target, new or held: create, PUT, PATCH | `edits`         |
+| The job                                                             | The factory     |
+| ------------------------------------------------------------------- | --------------- |
+| what a client sees of an entity or a service value                  | `mapperForward` |
+| two types that convert both ways, where the round trip is the point | `mapper`        |
 
 `Telescope.mapperForward(A.class, B.class, rows...)` returns a `Mapper`: it converts one way, and a target property
 nothing fills stays at its default, which is right for a response. `Telescope.mapper(A.class, B.class, rows...)` returns
 a `TwoWayMapper`, which converts both ways and refuses, when it is built, a property on either side that nothing pairs
 with, since `backward` would lose it.
 
-`Telescope.edits(P.class, E.class, rows...)` returns an `EditMapper`. `P` is what an edit sends, a partial body, a
-create request or the changes a service works out, and `E` is what it writes into, usually an entity. The rows are
-written in the direction the edit flows, so a `compute` or a `constant` row runs on the way in:
-
-```java
-@Bridge
-public static final EditMapper<OrderChanges, Order> EDITS = edits(
-  OrderChanges.class,
-  Order.class,
-  keep(Order::getNumber, Order::getCustomer) // no edit writes these
-);
-
-// The lines of EDITS go through it, found by its pair.
-@Bridge
-public static final EditMapper<LineRequest, OrderLine> LINE = edits(
-  LineRequest.class,
-  OrderLine.class,
-  compute(OrderLine::getUnitPrice, service(Catalog::price)) // catalog.price(line) on the Catalog bean
-);
-```
-
-| Call                         | What it writes                                                                               |
-| ---------------------------- | -------------------------------------------------------------------------------------------- |
-| `forward(source)`            | a new `E`, every property the mapper accounts for, a null included                           |
-| `into(target, source)`       | every property the mapper accounts for into `target`, a null included: a PUT                 |
-| `patchInto(target, partial)` | only what the partial sends into `target`: a PATCH                                           |
-| `patch(base, partial)`       | the same overlay on a copy of `base`, for a record or an `E` that cannot be written in place |
-
-An edit mapper is strict on both sides, as `mapper` is. Every property of `E` that a member can write is filled by a
-row, by the property of its name on `P`, or as the back-reference of an element by the collection write that holds it,
-or `keep(E::x)` says no edit writes it; every property of `P` is read by a row or by the property of its name, or
-`drop(P::x)` leaves it out. One `keep(E::x, E::y)` or `drop(P::x, P::y)` names several properties of one class, and
-reads as a row of each. A `keep` beside a row writing the same property is refused by name. With `telescope-jpa`, an
-`@Id` with a generator and a `@Version` count as accounted for: no conversion of any pair the mapper writes writes them,
-at any level, into a new `E` or one it is handed, whatever the source sends under their name, so they need no setter. A
-merge by `@Id` matches an element by the identifier the source's element sends under the property's name, and a version
-the source sends under the property's name is compared with the one an entity it writes into holds, a stale one refused
-before anything is written, as [telescope-jpa's README](../jpa/README.md) shows.
-
-`patch` and `patchInto` never write a null. A property is sent when the value its row reads of the partial is not null,
-a primitive always being sent; a path read from the partial is sent when no object on it is null; `toOrElse` writes no
-default for a property the partial leaves out; `compute` and `constant` run on every call and write a value that is not
-null; `when` tests its predicate on the partial. A container the partial sends is written whole: an empty list empties
-the collection, and a null one leaves it alone. A path written into `E` is written into the objects the target holds
-along it, building an object only where it holds null.
-
-A pair with an edit mapper of its own converts through it wherever an edit mapper writes a value of that pair with no
-row naming its conversion: `EDITS` above names no row for its lines, and each line goes through `LINE`. The rule is the
-same on both paths: an edit mapper converts a pair through the pair's own edit mapper when that mapper is declared in
-the same class as the owner's mapper, or in the pair's source or target class; one declared anywhere else is named in a
-`via(...)` row. The processor refuses an edit `@Bridge` field for the pair declared anywhere else, naming both fields.
-The fields may come in any order, since the mapper is read the first time a value of the pair converts. Two fields for
-one pair where the mapper looks are refused by name, by the mapper, the processor and the verifier, and a `via` row
-naming another mapper wins. The verifier also refuses a plain `edits(...)` call whose element pair has an edit mapper
-elsewhere in the compilation; without the processor and the verifier, the runtime cannot see a mapper declared in
-another class and converts that pair by name. Pairs below an edit mapper's own are checked leniently on all three paths;
-strictness applies at each edit mapper's own pair. `explain()` reports
-`Order.lines: elements through OrderMappers.LINE`. The element's `compute` rows run for every element written, a matched
-one included, and with `telescope-jpa` a managed collection is merged by `@Id`: an element sent as it is held issues
-nothing, and a changed one exactly one UPDATE. Only `edits` accepts `keep` and a `via` row naming an edit mapper;
-`mapper` and `mapperForward` refuse both by name.
+A change written into an object you hold, such as a PATCH of an entity, is an updater of
+`apply(OrderChanges.class).to(Order.class)`, which [changing an object](changing-an-object.md) explains.
 
 ## Rows on a `@Bridge` field
 
@@ -126,13 +66,12 @@ Each kind of difference between the two types has one row.
 | a field converts through a mapper you wrote | `via(Order::lines, OrderDto::lines, LineMapper.class)`           |
 | a source field is left out                  | `drop(Order::internalNote)`                                      |
 
-| Call                           | What it does                                                        |
-| ------------------------------ | ------------------------------------------------------------------- |
-| `forward(source)`              | builds the target from the source                                   |
-| `backward(target)`             | builds the source from the target, the same rows run in reverse     |
-| `patch(base, partial)`         | returns a new object with only the fields the partial sets          |
-| `into(existing, source)`       | writes the source into an object you already hold                   |
-| `patchInto(existing, partial)` | on an `EditMapper`, writes into it only the fields the partial sets |
+| Call                     | What it does                                                    |
+| ------------------------ | --------------------------------------------------------------- |
+| `forward(source)`        | builds the target from the source                               |
+| `backward(target)`       | builds the source from the target, the same rows run in reverse |
+| `patch(base, partial)`   | returns a new object with only the fields the partial sets      |
+| `into(existing, source)` | writes the source into an object you already hold               |
 
 A mapper is a value you can hold, pass around and ask questions of. `explain()` lists the fields it pairs, converts or
 skips, and `trace(input)` shows the same for one input, with its values; [introspection](introspection.md) covers both.
@@ -152,17 +91,17 @@ applied to, or the first parameter of a static method. The mapper field stays a 
 | `toOneWay(LineRequest::sku, OrderLine::getProduct, service(Products::bySku))` | `(Products, String) -> Product`         |
 
 `constant`, `via`, a two-way `to(src, tgt, fwd, bwd)` and a `via` row naming a hand-written class take none. A mapper a
-`via` row names brings its services to the mapper naming it, and so does the edit mapper an element pair converts
-through: `needs()` lists them all, each class once, its own rows' first.
+`via` row names brings its services to the mapper naming it: `needs()` lists them all, each class once, its own rows'
+first.
 
 A mapper whose rows call a service runs only once it is bound. On either starter the container registers each `@Bridge`
-field as a bean of the field's own type, `EditMapper<OrderChanges, Order>`, named after the field, `OrderMappers.EDITS`;
-the bean of a field whose rows call a service is bound to the application's bean of each service once at startup, and a
+field as a bean of the field's own type, `Mapper<NewOrder, Order>`, named after the field, `OrderMappers.ORDERS`; the
+bean of a field whose rows call a service is bound to the application's bean of each service once at startup, and a
 class takes it by constructor injection. No bean of a service, or two the container cannot choose between, fails startup
 naming the field, the row and the service. Elsewhere `with(services...)` returns a bound copy:
 
 ```java
-final var edits = OrderMappers.EDITS.with(new Catalog(products)); // in a test
+final var orders = OrderMappers.ORDERS.with(new Catalog(products)); // in a test
 ```
 
 `with` refuses by name a null, a value no service accepts, two values for one service and a service not given. A call on
@@ -170,8 +109,8 @@ a mapper that is not bound is refused before it reads or writes anything, naming
 row belongs to:
 
 ```text
-OrderMappers.EDITS needs a bound Catalog for compute(OrderLine::getUnitPrice, service(Catalog::price)) in OrderMappers.LINE,
-and none is bound. Inject the EditMapper<OrderChanges, Order> bean, or bind one with OrderMappers.EDITS.with(catalog).
+OrderMappers.ORDERS needs a bound Catalog for compute(OrderLine::getUnitPrice, service(Catalog::price)) in OrderMappers.LINE,
+and none is bound. Inject the Mapper<NewOrder, Order> bean, or bind one with OrderMappers.ORDERS.with(catalog).
 ```
 
 `explain()` names each row that calls a service and whether one is bound:

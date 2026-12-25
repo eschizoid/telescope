@@ -94,7 +94,7 @@ class OrderController {
 
   private final OrderRepository orders;
   private final Mapper<Order, OrderDto> dtos; // OrderMappers.DTO
-  private final EditMapper<OrderChanges, Order> edits; // OrderMappers.EDITS, bound to the Catalog bean
+  private final Updater<OrderChanges, Order> changes; // OrderMappers.CHANGES, bound to the Catalog bean
 }
 ```
 
@@ -103,12 +103,12 @@ class OrderController {
   saw has no bean, and neither has a `private` field, which no provider can read.
 - A field whose rows call no service is a bean holding the field's own value, built only when something injects it, so a
   field nothing injects costs nothing beyond its definition, whatever the field's type.
-- The bean is named after the field as its class writes it, `OrderMappers.EDITS`, where no other field of the
-  application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one does, as two classes
-  named `OrderMappers` in two packages do. A field of a library, outside the packages `@SpringBootApplication` scans,
-  takes the short name only where no field of the application has it, so a library never renames the application's
-  beans. The binary name is always an alias of the bean, so `@Qualifier("shop.OrderMappers.EDITS")` picks it whatever
-  other fields the application holds.
+- The bean is named after the field as its class writes it, `OrderMappers.CHANGES`, where no other field of the
+  application gives that name, and by its class's binary name, `shop.OrderMappers.CHANGES`, where one does, as two
+  classes named `OrderMappers` in two packages do. A field of a library, outside the packages `@SpringBootApplication`
+  scans, takes the short name only where no field of the application has it, so a library never renames the
+  application's beans. The binary name is always an alias of the bean, so `@Qualifier("shop.OrderMappers.CHANGES")`
+  picks it whatever other fields the application holds.
 - The field's bean is an ordinary bean of its type. A bean of the same type the application declares as well, such as a
   `@Bean Mapper<Order, OrderDto>` returning the field, stands beside it: an injection point of that type with no
   qualifier fails with Spring's own ambiguity error, which names both beans, and the field's name picks the field's.
@@ -117,7 +117,7 @@ class OrderController {
   after its field, and each injected by that name with `@Qualifier`. An injection point of the pair with no qualifier is
   Spring's own ambiguity error, naming both.
 - At startup the starter logs the beans at `INFO` under `io.github.eschizoid.telescope.spring.TelescopeBridgeFields`,
-  one line each, as `OrderMappers.EDITS (OrderChanges → Order), bound to Catalog`, a merge field's sources as
+  one line each, as `OrderMappers.CHANGES (OrderChanges → Order), bound to Catalog`, a merge field's sources as
   `merged sources`. An AOT-processed context registers the beans from the code AOT wrote and logs nothing.
 - Each bean's definition calls a static factory method with the field's binary name as a string, so Spring AOT writes
   code for it whatever the access of the field's class, the bound beans of fields whose rows call a service included.
@@ -164,17 +164,17 @@ injection point asking for its type fails startup. When no bean at all has the i
 failure analysis says why, in place of Spring Boot's generic missing bean report:
 
 ```text
-Parameter 1 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.EditMapper<shop.OrderChanges, shop.Order>' that could not be found.
+Parameter 1 of constructor in shop.OrderController required a bean of type 'io.github.eschizoid.telescope.conversion.Updater<shop.OrderChanges, shop.Order>' that could not be found.
 
 telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order.
 
 Action:
 
-Mark the static final field holding the EditMapper<OrderChanges, Order> with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
+Mark the static final field holding the Updater<OrderChanges, Order> with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
 ```
 
 A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,
-`Mapper` and `EditMapper`, the report names it, and several such fields together by bean name, saying to pick one with
+`Mapper` and `Updater`, the report names it, and several such fields together by bean name, saying to pick one with
 `@Qualifier` and its bean name when two share a type:
 
 ```text
@@ -221,16 +221,15 @@ converts through, holds the field's mapper bound to the context's bean of each s
   bean is created once, for the field's bean, and every call goes through that one instance; a service that has to be
   new per call is the wrong shape for a row, and belongs in a `@RequestScope` bean.
 
-Outside a container, `OrderMappers.EDITS.with(catalog)` returns the bound copy a test needs.
+Outside a container, `OrderMappers.CHANGES.with(catalog)` returns the bound copy a test needs.
 
 ## A stale edit answers 409
 
-An edit mapper with telescope-jpa compares the version a request sends with the one the entity it writes into holds, and
-refuses a stale edit with telescope-jpa's `StaleEditException` before writing anything, as
-[telescope-jpa's README](../jpa/README.md) shows. The starter answers that exception `409 Conflict`, with a
-`ProblemDetail` whose `detail` names the kind of entity and both versions, and whose `heldVersion` and `sentVersion`
-properties carry the two versions. The entity's identifier and the name of its version property belong to the database,
-so they stay in the exception's message, which is what a log shows:
+A service compares the version a request sends with the one the entity holds, and refuses a stale change with
+telescope-jpa's `StaleEditException` before writing anything, as [telescope-jpa's README](../jpa/README.md) shows. The
+starter answers that exception `409 Conflict`, with a `ProblemDetail` whose `detail` names the kind of entity and both
+versions, and whose `heldVersion` and `sentVersion` properties carry the two versions. The entity's identifier and the
+name of its version property belong to the database, so they stay in the exception's message, which is what a log shows:
 
 ```json
 {
@@ -257,10 +256,10 @@ Spring answers any exception no handler takes, 500, unless the application maps 
 ## A refused value answers 422
 
 A row's function refuses a value it cannot accept by throwing core's `RefusedValueException`, naming the property of
-what it is handed, and an edit mapper with telescope-jpa refuses a reference sent by identifier that names no entity the
-same way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent
-the value: the property of the source holding it, and the position of an element in a list or the key of a value in a
-map. The starter answers it `422 Unprocessable Content`, with a `ProblemDetail` whose `detail` is the refusal's message,
+what it is handed, and a mapper with telescope-jpa refuses a reference sent by identifier that names no entity the same
+way, before anything is written. As the refusal travels out of the mapper, each level names where the request sent the
+value: the property of the source holding it, and the position of an element in a list or the key of a value in a map.
+The starter answers it `422 Unprocessable Content`, with a `ProblemDetail` whose `detail` is the refusal's message,
 whose `field` property is that path, and whose `errors` lists each value refused with its `field` and `reason`:
 
 ```java
@@ -308,11 +307,11 @@ database's catalog of unique indexes the first time a refusal names a constraint
 }
 ```
 
-The property is the entity's, and names what the request sent where the edit mapper pairs the two by name; nothing
-checks that an edit wrote it. A constraint over several properties, a column two entities of one table map, a name
-another persistence unit gives another property, one Hibernate does not name, one another persistence provider reports,
-and every other refusal of a write, a foreign key or a column that may not be null among them, is answered as it was
-before, 500 unless the application maps it.
+The property is the entity's, and names what the request sent where the mapper pairs the two by name; nothing checks
+that a change wrote it. A constraint over several properties, a column two entities of one table map, a name another
+persistence unit gives another property, one Hibernate does not name, one another persistence provider reports, and
+every other refusal of a write, a foreign key or a column that may not be null among them, is answered as it was before,
+500 unless the application maps it.
 
 Both answers apply at every endpoint of the application, a `repository.save` of a duplicate in a controller included.
 They come from `TelescopeRefusals`, an exception resolver ordered, as `TelescopeStaleEdits` is, after the resolver that

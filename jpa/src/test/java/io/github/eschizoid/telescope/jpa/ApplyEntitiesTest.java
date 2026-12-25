@@ -154,6 +154,42 @@ class ApplyEntitiesTest {
   }
 
   @Test
+  @DisplayName(
+    "lines sent with no ids are added beside the held ones, and a service that clears the held lines first is left" +
+      " with the lines sent"
+  )
+  void linesSentWithoutIdentifiers() {
+    final var sent = new OrderChanges(null, null, List.of(new LineEdit(null, "mug", 2), new LineEdit(null, "tea", 1)));
+    for (final var path : paths().entrySet()) {
+      final var added = store.seed();
+      store.withOrder(
+        added[0],
+        session ->
+          order -> {
+            path.getValue().with(CATALOG, session).update(order, sent);
+            return null;
+          }
+      );
+      assertEquals(
+        "[#:mugx1@4.50, #:teax2@3.00, #:teax3@3.00, #:mugx2@4.50, #:teax1@3.00]",
+        lines(store.stored(added[0])),
+        path.getKey()
+      );
+      final var cleared = store.seed();
+      store.withOrder(
+        cleared[0],
+        session ->
+          order -> {
+            order.getLines().clear();
+            path.getValue().with(CATALOG, session).update(order, sent);
+            return null;
+          }
+      );
+      assertEquals("[#:mugx2@4.50, #:teax1@3.00]", lines(store.stored(cleared[0])), path.getKey());
+    }
+  }
+
+  @Test
   @DisplayName("updating line 2's quantity writes only it, moves the order's version, and costs two statements")
   void updateOneLine() {
     for (final var path : paths().entrySet()) {

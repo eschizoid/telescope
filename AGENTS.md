@@ -169,8 +169,8 @@ common core rather than the full surface — `bridge`, `asList`/`asSet`/`asMap`/
   with each other, and `then` keeps the left side's hop record, recording a right side that carries none as one
   unfusible segment.
 - **Change an object you have — `Telescope.apply(P.class).to(E.class)`:** an `Updater<P, E>` (in `conversion`, no kind
-  of `EditMapper` and no `Function`) declared as a chain of the words of `map`, plus `protect(E::x, ...)` for held
-  properties no change writes and `matching(E::id)` (`.from(P::key)`) for the key an `each` matches elements by.
+  of mapper and no `Function`) declared as a chain of the words of `map`, plus `protect(E::x, ...)` for held properties
+  no change writes and `matching(E::id)` (`.from(P::key)`) for the key an `each` matches elements by.
   `update(held, sent)` writes only what was sent at every depth, a `using` and a `to(value)` sending nothing;
   `replace(held, sent)` writes everything. Both return the object given, after checking the whole change. Strict on both
   sides through `ApplyRules`; refusals of what was sent are `RefusedValueException`s; `Matching` matches the elements
@@ -179,28 +179,6 @@ common core rather than the full surface — `bridge`, `asList`/`asSet`/`asMap`/
   `<Declaring>_<FIELD>`, named by the shared `GeneratedNames` (`ApplyEmitter`, `ApplyWords`) and a provider, and the
   runtime finds it through the provider or by that name (ADR-0029). A `map` chain's `each` takes an updater and builds
   new elements through it.
-- **Write into a target — `Telescope.edits(P.class, E.class, rows...)`:** an `EditMapper<P, E>` whose rows run from what
-  an edit sends into what it writes, so `compute` and `constant` run on the way in. `forward` builds a new `E`, `into`
-  writes every property it accounts for (a PUT), `patchInto` only what the partial sends (a PATCH), and `patch` the same
-  overlay on a copy; no `backward`. Strict on both sides, with `keep(E::x)` for a target property no edit writes; with
-  telescope-jpa a generated `@Id`, a `@Version` and a `mappedBy` back-reference need no row. No conversion of any pair
-  an edit mapper writes, at any level, writes a generated `@Id` or `@Version` a row does not name
-  (`GeneratedProperties`), so neither needs a setter; the merge by `@Id` reads the key from the source's element
-  (`ContainerCopy.Elements.sentValue`). A version the source sends under the `@Version`'s name, boxed to its type, is
-  compared with the one a held target holds, before anything is written, on `into`, `patchInto`, `patch` and every
-  element merged by `@Id`, and a stale one refused with telescope-jpa's `StaleEditException`; a null sends none, and
-  `forward` ignores it, and a row writing a `@Version` is refused (`VersionChecks`, one rule for the runtime, the
-  processor and the verifier). The container seams take the operation a refusal names as a parameter. A pair with an
-  edit mapper of its own converts through it with no row when that mapper is declared in the class of the owner's mapper
-  or in the pair's source or target class, on both paths: at run time a static field read from the field types
-  (`EditRegistry`) and from its value at first use, so field order does not matter; on the generated path the `@Bridge`
-  field's bridge, the processor refusing one declared anywhere else, and the verifier refusing it for a plain
-  `edits(...)` call. Without the processor and the verifier the runtime cannot see a mapper declared in another class,
-  and converts that pair by name. `explain()` reports it as `OpticNode.ElementsThrough`. Pairs below an edit mapper's
-  own are checked leniently on all three paths. `via(src, tgt, EDIT_MAPPER)` names one explicitly and wins; with
-  telescope-jpa either merges a managed collection by `@Id`. Only `edits` takes `keep` and that `via`. The strictness
-  and null rules are `Unpaired.editRefusals` and `EditTargets`, one decision for the runtime, the processor and the
-  verifier.
 - **Write — multi-edit chain (alternative):** the inline-path shape, for edits built up in place rather than as rows.
   - `update(Telescope<S, X>, Function<X, X>)` — pre-built path; equivalent end-state to `over(...)` but accumulated
     inline.
@@ -383,47 +361,37 @@ from "compile-checked" to "runtime-checked" is a regression.
   that writes more makes `Telescope.all` fuse to a different result than the sequential fold.
 - `bridge(BridgeFn)` — the path a generated bridge's `BRIDGE` constant holds, converting through the bridge's own
   `BridgeFn` class; `read` and `set` on the constant call `forward` and `backward` directly.
-- `ContainerCopy.refuseUnwritable` and `refill`, which a generated `into` and `editPatchInto` call for each container
-  property, each handed the owner, the property's `ContainerCopy.Links` (its adder, remover and element back-reference,
-  null where nothing ties the elements), the source's container the value was converted from, and the
-  `ContainerCopy.Elements` of the element pair where its elements are written in place (null otherwise);
-  `refuseUnwritable` answers what the container policy's `check` prepared, which the same property's `refill` is handed
-  back. Every generated bridge declares the links of each collection it writes as `INTO_LINKS_<P>` and
-  `SOURCE_LINKS_<P>`, built by `ContainerCopy.links`, and points a value its `forward` or `backward` builds back through
-  `ContainerCopy.pointedBack` with `FORWARD_LINKS` / `BACKWARD_LINKS`; a links constant whose back-reference `mappedBy`
-  decides asks `ContainerCopy.backReference` at class load, so it takes `mappedBy` only where the runtime does.
-  `ContainerCopy.Elements` converts one sent element, checks one element's write, its own collections included, and
-  writes it. Every generated bridge declares its own as `INTO_ELEMENTS` (null where it writes none in place), with the
-  `writeConverted` / `checkConverted` statics it calls, and its `BridgeFn` answers it from `targetWrite`. On the runtime
-  path the same conversion is `TwoWayMapper.intoElements()`, final, of the element pair's mapper, or of the mapper an
-  edit mapper a `via` row names runs.
-- `ContainerCopy.located`, which a generated edit bridge's `forward` converts each nested property through, and
+- `ContainerCopy.refuseUnwritable` and `refill`, which a generated `into` calls for each container property, each handed
+  the owner, the property's `ContainerCopy.Links` (its adder, remover and element back-reference, null where nothing
+  ties the elements), the source's container the value was converted from, and the `ContainerCopy.Elements` of the
+  element pair where its elements are written in place (null otherwise); `refuseUnwritable` answers what the container
+  policy's `check` prepared, which the same property's `refill` is handed back. Every generated bridge declares the
+  links of each collection it writes as `INTO_LINKS_<P>` and `SOURCE_LINKS_<P>`, built by `ContainerCopy.links`, and
+  points a value its `forward` or `backward` builds back through `ContainerCopy.pointedBack` with `FORWARD_LINKS` /
+  `BACKWARD_LINKS`; a links constant whose back-reference `mappedBy` decides asks `ContainerCopy.backReference` at class
+  load, so it takes `mappedBy` only where the runtime does. `ContainerCopy.Elements` converts one sent element, checks
+  one element's write, its own collections included, and writes it. Every generated bridge declares its own as
+  `INTO_ELEMENTS` (null where it writes none in place), with the `writeConverted` / `checkConverted` statics it calls,
+  and its `BridgeFn` answers it from `targetWrite`. On the runtime path the same conversion is
+  `TwoWayMapper.intoElements()`, final, of the element pair's mapper, or of the mapper a `via` row names.
+- `ContainerCopy.located`, which a generated chain's `forward` converts each nested property through, and
   `ContainerCopy.refusedAt`, which the element loop of its container helpers calls, so a `RefusedValueException` names
-  the source property and the element's position as it travels out, with nothing converted again, as the runtime edit
-  mapper names it. `ContainerCopy.references()` opens the references of one edit, which a generated edit bridge's
-  `forward` opens around `__forward`, its conversion (in the overload carrying the active path, on a cycle), checks with
-  `exist()` and refuses from with `refusal()`; while it is open, `located` and each element loop, which reaches it
-  through `ContainerCopy.referencesOpen()` and `enter` / `leave`, record where the conversion is, so each reference is
-  recorded with where it was sent and nothing is converted again.
+  the source property and the element's position as it travels out, with nothing converted again, as the runtime path
+  names it. `ContainerCopy.references()` opens the references of one conversion, which a generated chain's `forward`
+  opens around `__forward`, its conversion (in the overload carrying the active path, on a cycle), checks with `exist()`
+  and refuses from with `refusal()`; while it is open, `located` and each element loop, which reaches it through
+  `ContainerCopy.referencesOpen()` and `enter` / `leave`, record where the conversion is, so each reference is recorded
+  with where it was sent and nothing is converted again.
 - `ApplyCode`, `Matching`, `Writes`, `Changes`, `ApplyChain.given`, and `ContainerCopy.requireReference`, `referenceTo`
   and `changed`: what the code generated for an `apply(...).to(...)` updater implements and calls, as the runtime path
   does. `Changes` puts a held collection's new contents together in a container of the kind held before anything is
   written, then writes them in place, through the setter, or refuses by name. `Policy.changed` hears that a change wrote
   a collection, which telescope-jpa answers by moving the owner's version.
-- `ContainerCopy.checkVersion`, which a generated edit bridge's `into`, `editPatchInto`, `editPatch` and
-  `checkConverted` call first among their checks, for each version the source sends, as the runtime mapper does; it asks
-  the container policy's `staleVersion` for the refusal, naming the entity by `Policy.identifier`.
-- `ContainerCopy.resolve` and `resolveCarried`, which the nested class a generated edit bridge writes for a reference
-  sent by identifier calls with the `EntityManager` the bridge takes as a service, as the runtime edit mapper does; the
-  shape of the source (the identifier, a value carrying it, or refused) is `ReferenceShapes` in the shared spec. The
-  bridge's `ServiceNeeds.Need` for it names the entity, which `ContainerCopy.manages` checks the bound `EntityManager`'s
-  unit manages when the mapper is bound.
-- `BridgeFn.writesEdits()`, `editInto`, `editPatchInto` and `editPatch`, with `EditMapper.ofGenerated` and the protected
-  `EditMapper(EditMapper, BridgeGrant)` constructor: the bridge of a field initialised by `Telescope.edits` answers
-  which of the three it writes itself, and the class written for the field overrides each it has with one static call
-  into the bridge; an operation it lacks, and a target of a subclass, run on the runtime edit mapper built from the same
-  rows. `EditMapper.engineOf` hands a `via` row the mapper an edit mapper runs, and `ContainerCopy.Policy.generated` the
-  properties a persistence module says no edit writes.
+- `ContainerCopy.resolve` and `resolveCarried`, which the nested class a generated chain writes for a reference sent by
+  identifier calls with the `EntityManager` the bridge takes as a service, as the runtime path does; the shape of the
+  source (the identifier, a value carrying it, or refused) is `ReferenceShapes` in the shared spec. The bridge's
+  `ServiceNeeds.Need` for it names the entity, which `ContainerCopy.manages` checks the bound `EntityManager`'s unit
+  manages when the mapper is bound.
 - `BridgeFn.serviceNeeds()` and `bind(services)`, `BridgeProvider.fieldName()`, `fieldType()`, `services()` and
   `field()`, and `BridgeRegistry.fields(loader)` and `beanName(provider)`: what a bridge whose rows call a service
   takes, the bound copy of its `BridgeFn`, which holds the services in final fields, and what a field's provider records
@@ -582,48 +550,46 @@ with Lombok loaded from a processor path.
 The entity end of the mapping layer, written against the Jakarta Persistence API (`compileOnly`,
 `requires static transitive jakarta.persistence`), with Hibernate at compile time for `HibernateVersions` alone
 (`requires static org.hibernate.orm.core`), a class linked only where Hibernate is present. It exports one package,
-`edits`, holding `StaleEditException`, an `OptimisticLockException` an edit made against a stale `@Version` is refused
-with, and registers two providers through `ServiceLoader`, each inactive where what it consults is absent:
+`edits`, holding `StaleEditException`, the `OptimisticLockException` a service throws for a change made against a stale
+`@Version`, and registers two providers through `ServiceLoader`, each inactive where what it consults is absent:
 
-| Class              | Core SPI               | Role                                                                                                                                                                                                                                                                                                                                 |
-| ------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `LoadedContainers` | `ContainerCopy.Policy` | a same-typed container `PersistenceUtil.isLoaded` reports as not loaded is shared, a loaded one copied; `@OneToMany(mappedBy)` answers a collection's back-reference, a generated `@Id` or a `@Version` what no edit writes, and a `@ManyToOne` or owning `@OneToOne` a reference an edit makes through `EntityManager.getReference` |
-| `HibernateProxies` | `ProxyResolver`        | resolves a Hibernate proxy to its entity class without initializing it, found by name, never linked                                                                                                                                                                                                                                  |
+| Class              | Core SPI               | Role                                                                                                                                                                                                                                                                                                                                     |
+| ------------------ | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LoadedContainers` | `ContainerCopy.Policy` | a same-typed container `PersistenceUtil.isLoaded` reports as not loaded is shared, a loaded one copied; `@OneToMany(mappedBy)` answers a collection's back-reference, a generated `@Id` or a `@Version` what the provider fills, and a `@ManyToOne` or owning `@OneToOne` a reference a chain makes through `EntityManager.getReference` |
+| `HibernateProxies` | `ProxyResolver`        | resolves a Hibernate proxy to its entity class without initializing it, found by name, never linked                                                                                                                                                                                                                                      |
 
 `LoadStates` holds the load check: a container whose class is in `java.base` is never asked about, and the persistence
 API is touched only once it is known to be on the class path. The same policy merges a collection of entities by
-identifier when `into` or an edit mapper's `patchInto` writes it into one the owner holds (`IdMerge`, over the `@Id`
-that `Identifiers` finds once per class): a converted element matching a held one is written into it in place through
-the element writer the write hands `ContainerCopy`, and refusals are made in `Policy.check`, before anything is written.
+identifier when a two-way mapper's `into` writes it into one the owner holds (`IdMerge`, over the `@Id` that
+`Identifiers` finds once per class): a converted element matching a held one is written into it in place through the
+element writer the write hands `ContainerCopy`, and refusals are made in `Policy.check`, before anything is written.
 Elements converted by a hand-written class or method pair have no element writer and are cleared and refilled.
 `Policy.backReference` answers, through `MappedBy`, the property `@OneToMany(mappedBy)` names on the owner's field or
 getter, which a write sets on every element the owner holds where no adder sets it, and clears on an element it takes
 out where the owner has no remover. `Policy.reference` answers, through `References`, a `@ManyToOne` or a `@OneToOne`
-naming no `mappedBy` that cascades no persist, which an edit mapper writes as the entity its source names by identifier,
-made by `Policy.resolve` through `EntityManager.getReference`; the `EntityManager` is a service the mapper needs, bound
-as ADR-0027 binds every service, and `Policy.manages` refuses one whose unit's metamodel lacks a referenced entity when
-it is bound. The references one edit makes are checked together once it has converted its source and before it writes
+naming no `mappedBy` that cascades no persist, which a chain writes as the entity its source names by identifier, made
+by `Policy.resolve` through `EntityManager.getReference`; the `EntityManager` is a service the mapper needs, bound as
+ADR-0027 binds every service, and `Policy.manages` refuses one whose unit's metamodel lacks a referenced entity when it
+is bound. The references one change makes are checked together once it has converted its source and before it writes
 anything (`ContainerCopy.References`): `Policy.missing` is asked once for each class of entity, which `References`
 answers with one query selecting the identifiers whose entity the persistence context has not loaded, and an identifier
 naming none is refused with core's `RefusedValueException` from where it was sent, by converting the source again. A
 back-reference sent by identifier, a primitive identifier and a source naming no entity are refused by name.
-`Policy.version` answers a `@Version`, which an edit compares with the version its source sends before anything is
-written, and `Policy.staleVersion` refuses a mismatch with a `StaleEditException` naming the entity by the identifier
-`Policy.identifier` reads. A write that changes a `mappedBy` collection of a versioned entity, its members or an element
-written in place, has the owner incremented once (`InverseVersions`), at the end of the next flush, through
-`LockModeType.PESSIMISTIC_FORCE_INCREMENT` on the Hibernate session holding the collection, since the provider
-increments it only for a collection the owner maps. `HibernateConstraints`, a Hibernate `Integrator` registered in
-`META-INF/services`, reads from the mapping each session factory is built from the unique constraints and unique indexes
-covering the columns of one property of one entity, and, the first time a refusal names one the mapping does not, the
-same from the database's catalog of unique indexes, which holds the names the database gives a `@Column(unique = true)`;
-`Policy.unique` answers a refused write Hibernate names such a constraint for with that property. What it reads is kept
-for each session factory from `integrate` until `disintegrate`, so a restart that builds a new factory over new entity
-classes lets the old ones go. `HibernateVersions` and `HibernateConstraints` are the module's classes linking Hibernate,
-loaded only where it is present. Because both paths copy and write through `ContainerCopy`, the runtime mapper and every
-generated bridge take the policy alike. Three test tasks run in `check`: `test`, `imageTest` (the `imagecode` property
-set, so the proxy accessors run as `MhAccessors` closures), and `testWithoutTheModule`, which runs
-`WithoutTheModuleTest` with the module's classes and resources off the class path, so the same Hibernate statistics
-count what a mapping costs with no policy registered.
+`Policy.version` answers a `@Version`, which a chain refuses a word writing. A write that changes a `mappedBy`
+collection of a versioned entity, its members or an element written in place, has the owner incremented once
+(`InverseVersions`), at the end of the next flush, through `LockModeType.PESSIMISTIC_FORCE_INCREMENT` on the Hibernate
+session holding the collection, since the provider increments it only for a collection the owner maps.
+`HibernateConstraints`, a Hibernate `Integrator` registered in `META-INF/services`, reads from the mapping each session
+factory is built from the unique constraints and unique indexes covering the columns of one property of one entity, and,
+the first time a refusal names one the mapping does not, the same from the database's catalog of unique indexes, which
+holds the names the database gives a `@Column(unique = true)`; `Policy.unique` answers a refused write Hibernate names
+such a constraint for with that property. What it reads is kept for each session factory from `integrate` until
+`disintegrate`, so a restart that builds a new factory over new entity classes lets the old ones go. `HibernateVersions`
+and `HibernateConstraints` are the module's classes linking Hibernate, loaded only where it is present. Because both
+paths copy and write through `ContainerCopy`, the runtime mapper and every generated bridge take the policy alike. Three
+test tasks run in `check`: `test`, `imageTest` (the `imagecode` property set, so the proxy accessors run as
+`MhAccessors` closures), and `testWithoutTheModule`, which runs `WithoutTheModuleTest` with the module's classes and
+resources off the class path, so the same Hibernate statistics count what a mapping costs with no policy registered.
 
 ## Module: `:jackson` (telescope-jackson)
 
@@ -681,25 +647,25 @@ causes of a `RefusedValueException` or a `PersistenceException`, so a refusal th
 another kind, an `IllegalStateException` say, answers 500 on Quarkus. A `StaleEditException` answers `409 Conflict` with
 `heldVersion` and `sentVersion`. Core's `RefusedValueException`, which a row's function throws and telescope-jpa refuses
 a reference naming no entity with, answers `422 Unprocessable Content` with `field`, the path where the request sent the
-value, which each level of an edit adds to as the refusal travels out (`ContainerCopy.located` for a property and
-`ContainerCopy.refusedAt` for an element, called alike by the runtime edit mapper and every generated edit bridge). A
-write Hibernate refuses for breaking a unique constraint `Policy.unique` places on one property answers `409 Conflict`
-with `field`, also where the application's own code wrote it, such as a plain `repository.save`, which answered 500
-without telescope; every other refused write, a provider's `OptimisticLockException` at flush included, is answered as
-it was before. An application's own handler for any of these exceptions, or a class one extends, answers instead, which
-is how an application opts out. Spring registers `TelescopeStaleEdits`, where the persistence API is on the class path,
-and `TelescopeRefusals`, both `ExceptionHandlerExceptionResolver`s ordered after the one that runs every
-`@ExceptionHandler` method, from `TelescopeWebMvcAutoConfiguration`, so a handler for the exception or any supertype
-answers instead, whatever order its advice declares. Quarkus REST takes the mapper of the closest exception type
-whatever its priority, so the deployment registers `TelescopeStaleEditMapper` for `StaleEditException`, and
-`TelescopeRefusalMapper` for `RefusedValueException` and for the persistence API's `PersistenceException`, which
-Hibernate's refusal reaches a resource wrapped in, at a flush and at a commit alike, each only where the application's
-index declares no concrete `ExceptionMapper`, and no `@ServerExceptionMapper` outside a resource class, for that
-exception or a supertype (`StaleEditMappers`). It answers a subclass of the refusal the application maps itself, which
-an edit carries as the cause of the refusal it throws, through the application's mapper, found through `Providers`, and
-throws on anything it cannot place, as Quarkus REST throws on an exception no mapper takes, so that exception is
-answered as before. The Spring tests of the stale edit run in the starter's `testWithJpa` suite, since the main suite
-holds telescope-jpa's providers inactive by running without the persistence API.
+value, which each level adds to as the refusal travels out (`ContainerCopy.located` for a property and
+`ContainerCopy.refusedAt` for an element, called alike by the runtime path and the generated code). A write Hibernate
+refuses for breaking a unique constraint `Policy.unique` places on one property answers `409 Conflict` with `field`,
+also where the application's own code wrote it, such as a plain `repository.save`, which answered 500 without telescope;
+every other refused write, a provider's `OptimisticLockException` at flush included, is answered as it was before. An
+application's own handler for any of these exceptions, or a class one extends, answers instead, which is how an
+application opts out. Spring registers `TelescopeStaleEdits`, where the persistence API is on the class path, and
+`TelescopeRefusals`, both `ExceptionHandlerExceptionResolver`s ordered after the one that runs every `@ExceptionHandler`
+method, from `TelescopeWebMvcAutoConfiguration`, so a handler for the exception or any supertype answers instead,
+whatever order its advice declares. Quarkus REST takes the mapper of the closest exception type whatever its priority,
+so the deployment registers `TelescopeStaleEditMapper` for `StaleEditException`, and `TelescopeRefusalMapper` for
+`RefusedValueException` and for the persistence API's `PersistenceException`, which Hibernate's refusal reaches a
+resource wrapped in, at a flush and at a commit alike, each only where the application's index declares no concrete
+`ExceptionMapper`, and no `@ServerExceptionMapper` outside a resource class, for that exception or a supertype
+(`StaleEditMappers`). It answers a subclass of the refusal the application maps itself, which a change carries as the
+cause of the refusal it throws, through the application's mapper, found through `Providers`, and throws on anything it
+cannot place, as Quarkus REST throws on an exception no mapper takes, so that exception is answered as before. The
+Spring tests of the stale change run in the starter's `testWithJpa` suite, since the main suite holds telescope-jpa's
+providers inactive by running without the persistence API.
 
 **Field beans, both starters (ADR-0027).** For every `@Bridge` field, a `Telescope.merge` field included, each starter
 registers one singleton bean of the field's declared generic type. The fields come from `BridgeRegistry.fields`, the
@@ -756,9 +722,9 @@ configuration classes, their constructors, their nested `@Configuration` classes
 Quarkus extension is covered by `QuarkusExtensionTest` applications in `:telescope-quarkus-tests`, a module that applies
 the Quarkus application plugin because the harness boots from the application model it writes: one for the field beans,
 one for two mappers of one pair, one for mapping an entity inside and outside a transaction, and one per refusal.
-Hibernate ORM over H2 is on it too, so `ReferenceFieldBeanTest` can bind an edit mapper that makes a reference to the
-ORM extension's `EntityManager`; an application with no entity leaves it inactive. Their execution data counts toward
-the runtime and the deployment module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the endpoints, and
+Hibernate ORM over H2 is on it too, so `ReferenceFieldBeanTest` can bind an updater that makes a reference to the ORM
+extension's `EntityManager`; an application with no entity leaves it inactive. Their execution data counts toward the
+runtime and the deployment module's reports. The demo's `@QuarkusTest` `OrderApiTest` covers the endpoints, and
 `OrderApiIT` makes the same calls on the native executable in the native-image workflow, including the shipping label,
 whose `@Bridge` field sits in the demo's `shop.warehouse` package, outside the telescope packages an image initializes
 at build time, so its recipient is filled only when ServiceLoader finds the generated bridge's provider in the image.
@@ -854,7 +820,6 @@ Allocation (`-Pjmh.profilers=gc`) is deterministic and does not have this proble
 | `CycleGuardBenchmark`                                            | a self-referencing type by bridge and mapper, chain and ring, against a plain copy                              |
 | `ContainerWriteBenchmark`                                        | `.each()` / `.eachValue()` rebuilds across cardinality                                                          |
 | `IntoBenchmark`                                                  | `TwoWayMapper.into` runtime and generated, against `forward` and a setter sequence                              |
-| `EditCollectionBenchmark`                                        | an edit mapper's `forward` over a list, runtime and generated, against two controls                             |
 | `LmfBenchmark`                                                   | the dispatch substrate: LMF vs reflection vs hand-rolled                                                        |
 | `EffectfulTraversalBenchmark`                                    | `updateOptional` and `updateValidated` against a pure update                                                    |
 | `MergeBenchmark`, `FromMapBenchmark`, `MultiEditBenchmark`       | the positional-bind and fusion engines                                                                          |
@@ -1110,21 +1075,11 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     SmallRye OpenAPI, a generated resource class per mapped method and a second scan through SmallRye's public builder
     document each body as its wire type. Amended: a same-name fallback that pairs no property is refused at startup, as
     on Spring; a method in a transaction has its response mapped inside it by an interceptor, after a flush.
-26. **0026 — A mapper whose direction is the edit's.** (Accepted, shipped.) `Telescope.edits(P.class, E.class, rows...)`
-    builds an `EditMapper<P, E>` from what an edit sends to what it writes into, with `forward`, `into`, `patch` and
-    `patchInto` and no `backward`, so `compute` and `constant` run on the way into an entity and a PATCH needs no
-    hand-written converter. Strict on both sides: `keep(E::x)` names a target property no edit writes and `drop(P::x)` a
-    partial property nothing reads; `patch` and `patchInto` never write a null, and a `compute` function takes the
-    source of its pair. Collections follow the derived adder and back-reference rule, so an element edit mapper named in
-    a `via` row merges by `@Id` with telescope-jpa. Compiled by `FieldRows` like every `@Bridge` field; ADR-0024's
-    `before` and `after` rows apply in its one direction. `TwoWayMapper.patchInto` is removed. Amended: with
-    telescope-jpa a generated identifier and a version need no row, and no edit writes them into a held entity; and a
-    `@ManyToOne` or owning `@OneToOne` sent by identifier, by its own name, as a value carrying the `@Id` or through a
-    `to` row, is written as `EntityManager.getReference`, the `EntityManager` a service the mapper needs, with no row,
-    every reference of an edit checked before it writes; and a version the source sends is compared with the held
-    entity's before anything is written, a stale one refused with `StaleEditException`, which both starters answer with
-    409; and a value a row's function refuses with core's `RefusedValueException` names where the edit sent it,
-    `lines[0].sku`, which both starters answer with 422.
+26. **0026 — A mapper whose direction is the edit's.** (Superseded by ADR-0029 in 2.6.0.)
+    `Telescope.edits(P.class, E.class, rows...)` built an `EditMapper<P, E>` from what an edit sends to what it writes
+    into, with `forward`, `into`, `patch` and `patchInto`. Removed in 2.6.0: an updater of `apply(P.class).to(E.class)`
+    changes an object, a mapper of `map(P.class).to(E.class)` makes one, and a version the client sends is compared by
+    the service, which throws `StaleEditException`, still answered with 409 by both starters.
 27. **0027 — Rows that call an injected service.** (Accepted, shipped; amended 2026-12-04.) `service(Catalog::price)`
     marks a row's function as a call on a service bean, the class the function takes first:
     `compute(OrderLine::getUnitPrice, service(Catalog::price))`, also for `compute`'s supplier, `when`'s predicate,
@@ -1132,15 +1087,15 @@ decisions: ADR-0015. Core holds no persistence-provider code; telescope-jpa's Hi
     or an element pair converts through, brings its services along. Unlike a literal-free overload, the wrapper leaves
     every row written before it resolving as it did, and unlike a class literal it repeats no class. The field stays
     `static final`. Both starters register every `@Bridge` field as a bean of the field's own generic type
-    (`EditMapper<OrderChanges, Order>`), named after the field, or by its class's binary name where two fields share the
-    simple one; a field whose rows call a service is bound to the container's beans once at startup, with no bean or two
-    beans for a service refused naming the row in `EndpointMappers`' words, and any other field's bean is the field's
-    own value. A handler injects the bean like a repository and never calls `with`. `with(services...)` returns a bound
-    copy for code with no container and for tests, and a call on an unbound mapper is refused naming the field, the row
-    and the mapper the row is in, before anything is written. The generated bridge takes the services as arguments and
-    calls them directly, so a native image needs nothing beyond the container's bean lookup. The amendment makes every
-    field a bean and removes the `@TelescopeMapper` and `@TelescopeTransformer` interface beans, the `inject` contracts
-    and the `using` attribute of the mapped-body annotations.
+    (`Mapper<Order, OrderDto>`), named after the field, or by its class's binary name where two fields share the simple
+    one; a field whose rows call a service is bound to the container's beans once at startup, with no bean or two beans
+    for a service refused naming the row in `EndpointMappers`' words, and any other field's bean is the field's own
+    value. A handler injects the bean like a repository and never calls `with`. `with(services...)` returns a bound copy
+    for code with no container and for tests, and a call on an unbound mapper is refused naming the field, the row and
+    the mapper the row is in, before anything is written. The generated bridge takes the services as arguments and calls
+    them directly, so a native image needs nothing beyond the container's bean lookup. The amendment makes every field a
+    bean and removes the `@TelescopeMapper` and `@TelescopeTransformer` interface beans, the `inject` contracts and the
+    `using` attribute of the mapped-body annotations.
 28. **0028 — A mapper declared as a chain.** (Accepted.) `map(Source.class).to(Target.class)` and the words
     `set(...) .from(...)`, `set(...).using(...)` and `each(...)` declare a forward mapper with no annotation: the
     processor finds the field by its type and initializer. Every target property is filled at every depth, sealed

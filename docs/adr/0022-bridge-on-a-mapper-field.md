@@ -348,6 +348,11 @@ a field now speaks.
   every bean is registered and before ArC resolves injection points, by ArC's assignability, since ArC stops at its
   first unsatisfied point.
 
+## Amendment (2026-12-25): `Telescope.edits` removed
+
+A `@Bridge` field initialised by `Telescope.edits(...)` is no longer read: the factory and `EditMapper` are removed in
+2.6.0, and an updater of `apply(...).to(...)` takes their place (ADR-0029), whose field needs no annotation.
+
 ## Amendment (2026-12-24): `enumTo` and `mapperBuilder` removed
 
 Both are gone from the API. A property renamed between two enum types takes a plain `to` row, which converts by constant

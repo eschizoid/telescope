@@ -227,7 +227,7 @@ final class Notes {
 | `@SubclassMapping` on sealed types             | nothing: the cases match by their fields                                   |
 | `unmappedTargetPolicy = ReportingPolicy.ERROR` | always on: a field nothing fills stops the build                           |
 | `componentModel = "spring"` or `"cdi"`         | each mapper is a bean on the Spring Boot and Quarkus starters              |
-| `@MappingTarget`                               | `Telescope.edits(...)`, in [changing an entity](changing-an-entity.md)     |
+| `@MappingTarget`                               | `apply(...).to(...)`, in [changing an entity](changing-an-entity.md)       |
 
 ## What to leave on MapStruct for now
 

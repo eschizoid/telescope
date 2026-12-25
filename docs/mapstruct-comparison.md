@@ -127,7 +127,7 @@ with a `set`.
 
 Both write into an object you already hold. MapStruct marks a parameter `@MappingTarget`
 ([updating instances](https://mapstruct.org/documentation/1.6/reference/html/#updating-bean-instances)); telescope has
-`Telescope.edits(...)`, which [changing an entity](changing-an-entity.md) shows on JPA entities.
+`apply(...).to(...)`, which [changing an entity](changing-an-entity.md) shows on JPA entities.
 
 ## What telescope does that MapStruct does not
 

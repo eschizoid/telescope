@@ -235,6 +235,9 @@ read:
 
 ## Amendment (2026-11-26): what an edit mapper never writes
 
+> **Note (2026-12-25).** Edit mappers are removed in 2.6.0 (ADR-0029). A generated identifier and a version are still
+> the provider's under `map` and `apply`, and the merge by `@Id` stays for a two-way mapper's `into`.
+
 The policy also answers, through `ContainerCopy.Policy.generated`, which properties of an entity its mapping generates:
 an `@Id` or `@EmbeddedId` with `@GeneratedValue` or a Hibernate generator annotation, and a `@Version`. An edit mapper
 (ADR-0026) counts them as accounted for and no conversion of any pair it writes writes them, so they need no setter, and
@@ -242,6 +245,9 @@ the processor reads the same annotations by name, so both paths need no row for 
 identifier from the source's element. An assigned identifier still needs a row.
 
 ## Amendment (2026-12-04): a change to a `mappedBy` collection moves the version
+
+> **Note (2026-12-25).** Since 2.6.0 telescope compares no version a client sends: the service compares it and throws
+> `StaleEditException` (ADR-0029). An updater's change to a `mappedBy` collection still moves the owner's version once.
 
 The provider increments an entity's version when a collection the entity maps changes, and a `@OneToMany(mappedBy)`
 collection is mapped by its elements, so an edit changing only such a collection left the owner's version where it was,
