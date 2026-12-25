@@ -152,17 +152,6 @@ class ChainContainerBuilderTest {
     )
   );
 
-  /**
-   * Cases a path answers otherwise than the rule, each with what it does instead. A case here fails
-   * the test once both paths answer as the rule says, so the list cannot outlive its finds.
-   */
-  private static final Map<String, String> FINDS = Map.of(
-    "a private builder type",
-    "the runtime path builds the container through the private builder",
-    "a build() giving the JDK class the container extends",
-    "the runtime path calls build() and fails casting its value, with no words of telescope's"
-  );
-
   @Test
   @DisplayName("a container a chain cannot construct is built through its builder where that is a route, or refused")
   void aContainerIsBuiltThroughARouteOrRefused() throws ReflectiveOperationException {
@@ -190,9 +179,7 @@ class ChainContainerBuilderTest {
           ? c.owed()
           : (f.label().equals("Map") ? "{k=SB[v=a]}" : "[SB[v=a]]") + " in " + c.owed();
         final var name = c.name() + ", " + f.label();
-        if (FINDS.containsKey(c.name())) {
-          if (owes(owed, answers)) failures.add(name + ": answers as the rule says now; take it out of FINDS");
-        } else if (!owes(owed, answers)) failures.add(name + ": owed " + owed + ", got " + answers);
+        if (!owes(owed, answers)) failures.add(name + ": owed " + owed + ", got " + answers);
       }
     }
     assertTrue(failures.isEmpty(), () -> failures.size() + " case(s) failed:\n  " + String.join("\n  ", failures));
@@ -220,14 +207,9 @@ class ChainContainerBuilderTest {
       holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n")
     );
     final var answers = columns(PACKAGE + ".ccbs", files, false);
-    // A find: the runtime path builds the container through the builder, and the source's order is
-    // lost. Once it refuses, this owes the refusal on both paths.
     assertTrue(
-      !owes(REFUSED + NO_INSTANCE, answers) &&
-        answers.get(0).startsWith(REFUSED + "M.R: field 'items'") &&
-        answers.get(0).contains(NO_INSTANCE) &&
-        answers.get(1).equals("[a] in $.C$Impl"),
-      () -> "the runtime path refuses now; owe the refusal on both paths: " + answers
+      owes(REFUSED + NO_INSTANCE, answers) && answers.get(0).startsWith(REFUSED + "M.R: field 'items'"),
+      answers::toString
     );
   }
 

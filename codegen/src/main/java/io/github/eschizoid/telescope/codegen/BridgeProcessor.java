@@ -10532,10 +10532,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private String builderAllocExpr(final TypeMirror container, final FieldPlan.Kind kind, final String bridgePkg) {
     if (!needsBuilderRoute(container, kind, bridgePkg)) return null;
-    // A container allocated by its builder carries whatever ordering build() chose, which nothing
-    // here can pass a comparator to. A declared type promising an order would keep the promise only
-    // by luck, so the route is not offered and the pairing is refused by name instead.
-    if (promisesOrdering(container)) return null;
+    if (!allocation.builderKeepsPromise(container)) return null;
     final var route = builderRouteFor(container, bridgePkg);
     // Through Object, because two parameterizations of one type are unrelated: a build() declared
     // to return Buildable<Object> cannot be cast straight to Buildable<E>, and the raw type would
@@ -10557,19 +10554,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return (
       container.getKind() == TypeKind.DECLARED && allocationOf(container, kind, bridgePkg) instanceof Allocation.Refuse
     );
-  }
-
-  /**
-   * Whether the declared container's type promises an iteration order, which is the contract a
-   * comparator carries and an allocation that takes no comparator cannot reproduce.
-   */
-  private boolean promisesOrdering(final TypeMirror container) {
-    final var types = processingEnv.getTypeUtils();
-    for (final var fqn : List.of("java.util.SortedSet", "java.util.SortedMap")) {
-      final var el = processingEnv.getElementUtils().getTypeElement(fqn);
-      if (el != null && types.isAssignable(types.erasure(container), types.erasure(el.asType()))) return true;
-    }
-    return false;
   }
 
   /**

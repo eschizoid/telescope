@@ -840,7 +840,8 @@ final class ContainerLifts {
    * carried into it where it keeps one.
    *
    * <p>Where the rules refuse, a static {@code builder()} is the one route left, as it is on the
-   * generated path; a class with none is refused in the rules' words, while the plan is built.
+   * generated path, for a container whose type promises nothing a builder cannot keep; a class with
+   * none is refused in the rules' words, while the plan is built.
    */
   private static Function<Object, Object> allocatorFor(
     final Class<?> raw,
@@ -856,8 +857,10 @@ final class ContainerLifts {
       final var ctor = Beans.noArgConstructor(raw);
       if (ctor != null && ctor.get() != null) return orderingAware(raw, declared, kind, ignored -> ctor.get());
     }
-    final var builder = Beans.intermediateAllocator(raw);
-    if (builder.get() != null) return orderingAware(raw, declared, kind, ignored -> builder.get());
+    if (ALLOCATION.builderKeepsPromise(declared)) {
+      final var builder = Beans.intermediateAllocator(raw);
+      if (builder.get() != null) return orderingAware(raw, declared, kind, ignored -> builder.get());
+    }
     throw new IllegalStateException(
       decision instanceof Allocation.Refuse refuse
         ? refuse.reason()
