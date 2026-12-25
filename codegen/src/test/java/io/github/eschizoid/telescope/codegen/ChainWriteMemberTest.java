@@ -177,7 +177,7 @@ class ChainWriteMemberTest {
       final var out = chain.map(source.getConstructors()[0].newInstance("x"));
       return String.valueOf(out.getClass().getMethod("getV").invoke(out));
     } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
-      var cause = (Throwable) e;
+      Throwable cause = e;
       while (
         (cause instanceof InvocationTargetException || cause instanceof ExceptionInInitializerError) &&
         cause.getCause() != null

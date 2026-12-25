@@ -205,7 +205,7 @@ class ChainWrittenValueTest {
       final var source = classes.get(q + ".S").getConstructors()[0].newInstance("n");
       return String.valueOf(((Mapper<Object, Object>) classes.get(q + ".M").getField("R").get(null)).map(source));
     } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
-      var cause = (Throwable) e;
+      Throwable cause = e;
       while (cause.getCause() != null && !(cause instanceof IllegalStateException)) cause = cause.getCause();
       return cause.getClass().getSimpleName() + ": " + cause.getMessage();
     }
