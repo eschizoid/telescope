@@ -113,8 +113,8 @@ final class ApplyEmitter {
   }
 
   /**
-   * Records that a chain of this compilation names {@code fields}, so a {@code setOnce} in one
-   * with no {@code matching} runs where that chain makes an object, and draws no note.
+   * Records that a chain of this compilation names {@code fields}, so a {@code setOnce} in one with
+   * no {@code matching} runs where that chain makes an object, and draws no note.
    */
   void namedBy(final List<VariableElement> fields) {
     for (final var field : fields) named.add(keyOf(field));
@@ -1568,7 +1568,9 @@ final class ApplyEmitter {
       final var refused = fresh();
       out.line("    final var " + value + " = " + call(word.steps().getFirst(), "sent") + ";");
       if (update == null) {
-        if (word.orElse() != null) out.line("    if (" + value + " == null) made." + setter(property) + "(" + fallback + ");");
+        if (word.orElse() != null) out.line(
+          "    if (" + value + " == null) made." + setter(property) + "(" + fallback + ");"
+        );
         out.line("    if (" + value + " != null) {");
         out.line("      writes.enter(" + value + ", \"" + under + "\");");
         out.line("      try {");

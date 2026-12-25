@@ -7,9 +7,9 @@ then where it is not true by design and why. [← back to README](../README.md)
 `LawsTest` in `:codegen` holds them. It invents models (records and beans, nested, self-containing, enums, lists, sets,
 maps and `Optional`s, renamed and missing properties, element types that differ), mappers over them (words, steps,
 lambdas, a bean, named mappers, `matching` and `each`, and updaters named for a nested object or the objects of a map,
-one of them of a single class whose word changes a value), values (nulls, empties, duplicates, shared instances and cycles)
-and faults (a getter, a setter, a step or a bean that throws at its n-th call). It compiles each model once with no
-processor and once with the telescope processor, and holds every run to both a small interpreter of the rules on this
+one of them of a single class whose word changes a value), values (nulls, empties, duplicates, shared instances and
+cycles) and faults (a getter, a setter, a step or a bean that throws at its n-th call). It compiles each model once with
+no processor and once with the telescope processor, and holds every run to both a small interpreter of the rules on this
 page and the other path. A broken law is printed with its seed, the model's source and the Java that builds the value.
 
 In the lines of Java, `s` is a source, `h` a held object, `x` a change sent, `NOTHING` a change sending only nulls,

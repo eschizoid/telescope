@@ -270,12 +270,7 @@ final class Applying implements ApplyCode<Object, Object> {
               final var mapper = updating.updater();
               if (mapper == null) {
                 refusals.add(
-                  ApplyWording.nestedOfItself(
-                    name,
-                    written,
-                    ApplyChain.nameOf(updating.step()),
-                    sent.getSimpleName()
-                  )
+                  ApplyWording.nestedOfItself(name, written, ApplyChain.nameOf(updating.step()), sent.getSimpleName())
                 );
                 continue;
               }
@@ -475,8 +470,8 @@ final class Applying implements ApplyCode<Object, Object> {
 
   /**
    * The refusals of the properties a new object {@code chain} made would get nowhere, which it
-   * makes where another updater names it for a nested object: read from its plan, or from its
-   * words again where code was generated for it.
+   * makes where another updater names it for a nested object: read from its plan, or from its words
+   * again where code was generated for it.
    */
   private static List<String> incomplete(final ApplyChain<?, ?> chain) {
     final var built = chain.built();
@@ -1318,9 +1313,9 @@ final class Applying implements ApplyCode<Object, Object> {
   }
 
   /**
-   * The write of a {@code set(...).from(step, UPDATER)}: where the step gives null, an update writes
-   * nothing and a replace writes the {@code orElse}, else null; otherwise the nested object held
-   * takes the updater's change, or one it makes complete is written where none is held. A new
+   * The write of a {@code set(...).from(step, UPDATER)}: where the step gives null, an update
+   * writes nothing and a replace writes the {@code orElse}, else null; otherwise the nested object
+   * held takes the updater's change, or one it makes complete is written where none is held. A new
    * object of the owner is given one the updater makes. A refusal names the field sent.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
@@ -1347,7 +1342,11 @@ final class Applying implements ApplyCode<Object, Object> {
         if (worded.once()) return;
         final var value = step.apply(s);
         if (value == null) {
-          if (!update) writes.set(() -> holds.apply(h), v -> write.accept(h, v), fallback == null ? null : fallback.get());
+          if (!update) writes.set(
+            () -> holds.apply(h),
+            v -> write.accept(h, v),
+            fallback == null ? null : fallback.get()
+          );
           return;
         }
         writes.enter(value, under);

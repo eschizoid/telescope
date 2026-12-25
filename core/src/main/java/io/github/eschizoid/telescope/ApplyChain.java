@@ -399,18 +399,19 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   /**
    * Names the held property {@code target}, written by the word after it only where a change makes
    * an object: a new element of an {@code each}, a nested object or a map's value made through this
-   * updater where another names it, or an element a {@code map}'s {@code each} builds through it. {@code setOnce(target).to(null)} writes a new object's property empty:
-   * null, 0 or false for a primitive, an empty {@code Optional}. A held object keeps what it holds,
-   * on {@code update} and {@code replace}. Its pair is {@link #set}, which writes on every change:
+   * updater where another names it, or an element a {@code map}'s {@code each} builds through it.
+   * {@code setOnce(target).to(null)} writes a new object's property empty: null, 0 or false for a
+   * primitive, an empty {@code Optional}. A held object keeps what it holds, on {@code update} and
+   * {@code replace}. Its pair is {@link #set}, which writes on every change:
    *
    * <pre>{@code
    * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made
    * .set(Order::getUpdatedAt).using(Clock::instant)         // written on every change
    * }</pre>
    *
-   * <p>An updater with no {@code matching} makes an object only where another updater names it,
-   * for a nested object or the value of a map, or where a {@code map}'s {@code each} builds an
-   * element through it; used alone it never runs the word.
+   * <p>An updater with no {@code matching} makes an object only where another updater names it, for
+   * a nested object or the value of a map, or where a {@code map}'s {@code each} builds an element
+   * through it; used alone it never runs the word.
    *
    * @param target the held property, as a method reference
    * @param <X> its type

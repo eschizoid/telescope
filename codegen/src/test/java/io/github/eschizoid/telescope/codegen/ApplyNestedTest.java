@@ -522,7 +522,17 @@ class ApplyNestedTest {
   @DisplayName("each updater named for a nested object gets code of its own, which the owner's calls")
   void generated() {
     final var generated = columns().processed.generated();
-    for (final var field : List.of("FONT", "DISPLAY", "SETTINGS", "PLAYER", "DEFAULTED", "PET", "KEEPER", "TREE", "OWNER")) {
+    for (final var field : List.of(
+      "FONT",
+      "DISPLAY",
+      "SETTINGS",
+      "PLAYER",
+      "DEFAULTED",
+      "PET",
+      "KEEPER",
+      "TREE",
+      "OWNER"
+    )) {
       assertTrue(generated.containsKey("nest.Mappers_" + field), () -> field + " in " + generated.keySet());
     }
     assertTrue(generated.get("nest.Mappers_PLAYER").contains("Mappers_SETTINGS.prepareUpdate("));
@@ -667,7 +677,12 @@ class ApplyNestedTest {
       Mappers.M: a new Pet gets no since
         Declare an Updater<PetChanges, Pet> that says where since comes from, with setOnce, and name it: \
       each(Keeper::getPets, PETS)""",
-      refused("Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class);", KEEPER, PET, KEEPER_CHANGES)
+      refused(
+        "Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class);",
+        KEEPER,
+        PET,
+        KEEPER_CHANGES
+      )
     );
   }
 
@@ -760,8 +775,16 @@ class ApplyNestedTest {
     return outcomeOf("Mappers", "M", mappers, models);
   }
 
-  /** The outcome of an interface {@code iface} holding {@code mappers}, and of its field {@code field}. */
-  private static Outcome outcomeOf(final String iface, final String field, final String mappers, final String... models) {
+  /**
+   * The outcome of an interface {@code iface} holding {@code mappers}, and of its field {@code
+   * field}.
+   */
+  private static Outcome outcomeOf(
+    final String iface,
+    final String field,
+    final String mappers,
+    final String... models
+  ) {
     final var sources = new ArrayList<JavaFileObject>();
     for (final var model : models) {
       final var name = model.substring(model.indexOf("class ") + 6, model.indexOf(' ', model.indexOf("class ") + 6));
@@ -790,12 +813,12 @@ class ApplyNestedTest {
       ProcessorHarness.source(
         "bad.Use",
         """
-        package bad;
+          package bad;
 
-        public final class Use {
-          public static String run() {
-            try {
-        """ +
+          public final class Use {
+            public static String run() {
+              try {
+          """ +
           "      " +
           iface +
           "." +
@@ -831,8 +854,15 @@ class ApplyNestedTest {
     return refusedOf("Mappers", "M", mappers, models);
   }
 
-  /** The refusal of field {@code field} of {@code iface}, holding {@code mappers}, on both paths. */
-  private static String refusedOf(final String iface, final String field, final String mappers, final String... models) {
+  /**
+   * The refusal of field {@code field} of {@code iface}, holding {@code mappers}, on both paths.
+   */
+  private static String refusedOf(
+    final String iface,
+    final String field,
+    final String mappers,
+    final String... models
+  ) {
     final var outcome = outcomeOf(iface, field, mappers, models);
     assertEquals(List.of(outcome.runtime()), outcome.errors(), "the processor refuses in the runtime path's words");
     return outcome.runtime();
@@ -858,7 +888,9 @@ class ApplyNestedTest {
     """;
 
   @Test
-  @DisplayName("the guide's section on a nested object shows the updater that compiles and the refusals both paths give")
+  @DisplayName(
+    "the guide's section on a nested object shows the updater that compiles and the refusals both paths give"
+  )
   void guide() throws IOException {
     var root = Path.of(System.getProperty("user.dir"));
     if (!Files.isDirectory(root.resolve("docs"))) root = root.getParent();
@@ -893,14 +925,21 @@ class ApplyNestedTest {
   }
 
   @Test
-  @DisplayName("a nested object a change makes by name and that misses a property is refused, naming the updater to write")
+  @DisplayName(
+    "a nested object a change makes by name and that misses a property is refused, naming the updater to write"
+  )
   void byNameMissesAProperty() {
     assertEquals(
       """
       Mappers.M: a new Settings gets no since
         Declare an Updater<SettingsChanges, Settings> that says where since comes from, with setOnce, and name it: \
       set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)""",
-      refused("Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class);", PLAYER, SETTINGS, CHANGES)
+      refused(
+        "Updater<PlayerChanges, Player> M = apply(PlayerChanges.class).to(Player.class);",
+        PLAYER,
+        SETTINGS,
+        CHANGES
+      )
     );
   }
 
@@ -1001,7 +1040,9 @@ class ApplyNestedTest {
       new Outcome(
         "none",
         List.of(),
-        List.of("Mappers.M: setOnce(Settings::getSince) runs only where another updater names this one, or beside matching")
+        List.of(
+          "Mappers.M: setOnce(Settings::getSince) runs only where another updater names this one, or beside matching"
+        )
       ),
       alone
     );
@@ -1041,7 +1082,9 @@ class ApplyNestedTest {
     """;
 
   @Test
-  @DisplayName("a class that contains itself, made by name below the updater's own pair, is refused where it misses a property")
+  @DisplayName(
+    "a class that contains itself, made by name below the updater's own pair, is refused where it misses a property"
+  )
   void selfContainingMissesAProperty() {
     assertEquals(
       """

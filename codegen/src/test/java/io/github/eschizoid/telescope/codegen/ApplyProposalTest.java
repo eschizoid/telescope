@@ -359,12 +359,7 @@ class ApplyProposalTest {
   @DisplayName("a setOnce with no matching leaves a held object's property as it is")
   void onceUnmatched() {
     works(
-      program(
-        RANKED,
-        "apply(C.S.class).to(C.H.class).setOnce(C.H::getRank).to(9)",
-        "new H()",
-        "new S(\"new\")"
-      ),
+      program(RANKED, "apply(C.S.class).to(C.H.class).setOnce(C.H::getRank).to(9)", "new H()", "new S(\"new\")"),
       "new 1"
     );
   }

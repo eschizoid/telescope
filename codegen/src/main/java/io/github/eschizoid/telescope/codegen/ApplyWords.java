@@ -253,8 +253,8 @@ final class ApplyWords {
   }
 
   /**
-   * The fields {@code each} and {@code from(step, NAME)} name in the chain of {@code field}, read by
-   * their names: a field of the enclosing classes, or one qualified by a class of the same
+   * The fields {@code each} and {@code from(step, NAME)} name in the chain of {@code field}, read
+   * by their names: a field of the enclosing classes, or one qualified by a class of the same
    * compilation unit's package.
    */
   List<VariableElement> eachFields(final VariableElement field) {
@@ -493,7 +493,9 @@ final class ApplyWords {
                   label,
                   sent,
                   held,
-                  "from names " + args.get(1) + ", which is not a mapper of apply(...).to(...) this compilation declares"
+                  "from names " +
+                    args.get(1) +
+                    ", which is not a mapper of apply(...).to(...) this compilation declares"
                 );
                 if (args.getFirst() instanceof LambdaExpressionTree) {
                   errors.add(

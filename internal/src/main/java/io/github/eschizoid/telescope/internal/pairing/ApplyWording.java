@@ -312,8 +312,8 @@ public final class ApplyWording {
 
   /**
    * The note on a {@code setOnce} writing {@code written} in an updater with no {@code matching}:
-   * such an updater makes an object only where another updater names it, for a nested object or
-   * the value of a map, or where a {@code map}'s {@code each} builds an element through it.
+   * such an updater makes an object only where another updater names it, for a nested object or the
+   * value of a map, or where a {@code map}'s {@code each} builds an element through it.
    */
   public static String onceUnmatched(final String field, final String written) {
     return field + ": setOnce(" + written + ") runs only where another updater names this one, or beside matching";
@@ -367,8 +367,8 @@ public final class ApplyWording {
   }
 
   /**
-   * The name a refusal proposes for the constant holding an updater of the objects {@code
-   * property} holds: the property's name in capitals, its words joined by underscores.
+   * The name a refusal proposes for the constant holding an updater of the objects {@code property}
+   * holds: the property's name in capitals, its words joined by underscores.
    */
   public static String constant(final String property) {
     final var out = new StringBuilder();

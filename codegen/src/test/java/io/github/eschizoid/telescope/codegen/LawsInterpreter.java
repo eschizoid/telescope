@@ -372,10 +372,7 @@ final class LawsInterpreter {
         final var was = held == null ? null : (ObjV) held.get(key);
         if (was == null) {
           // An update sending an object of nulls only under a new key builds none.
-          if (replace || !nothing((ObjV) v)) out.put(
-            key,
-            whole(m, (ObjV) v, m.cls(o.cls()), through != null, through)
-          );
+          if (replace || !nothing((ObjV) v)) out.put(key, whole(m, (ObjV) v, m.cls(o.cls()), through != null, through));
         } else {
           into(m, was, m.cls(o.cls()), (ObjV) v, replace, false, through);
           out.put(key, was);

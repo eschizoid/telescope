@@ -309,8 +309,8 @@ public final class ApplyRules<T> {
    * is primitive, so 0 names no element. {@code pairs} holds the plan of every pair of nested
    * objects the change reaches, by {@link #pairKey}, shared by every plan of one mapper. {@code
    * incomplete} holds, for a mapper with no {@code matching}, the refusal of each property a new
-   * {@code held} it made would get nowhere: the refusals of the mapper where another names it for
-   * a nested object, which it then makes.
+   * {@code held} it made would get nowhere: the refusals of the mapper where another names it for a
+   * nested object, which it then makes.
    */
   public record Plan<T>(
     T sent,
@@ -693,8 +693,8 @@ public final class ApplyRules<T> {
 
   /**
    * An {@code each} at {@code at}, writing map {@code property} of objects from its sent namesake
-   * through the updater it names, key by key: one with no {@code matching}, since the key finds
-   * the held object, of a class a change can build, giving a new object every property.
+   * through the updater it names, key by key: one with no {@code matching}, since the key finds the
+   * held object, of a class a change can build, giving a new object every property.
    */
   private void eachValue(
     final String field,
@@ -738,7 +738,9 @@ public final class ApplyRules<T> {
           word.mapper(),
           props.simpleName(word.elementSent()),
           props.simpleName(word.elementHeld()),
-          sentArgs.size() == 2 ? props.simpleName(props.erasure(sentArgs.get(1))) : props.simpleName(sentProperty.member()),
+          sentArgs.size() == 2
+            ? props.simpleName(props.erasure(sentArgs.get(1)))
+            : props.simpleName(sentProperty.member()),
           heldArgs.size() == 2 ? props.simpleName(props.erasure(heldArgs.get(1))) : props.simpleName(heldType)
         )
       );
@@ -1140,10 +1142,10 @@ public final class ApplyRules<T> {
   /**
    * The key of the plan changing a {@code held} object from a {@code sent} one, property by
    * property, made the first time the pair is met; a pair met again, as a recursive type meets it,
-   * takes the plan made the first time. A change makes a new {@code held} from a {@code sent}
-   * where none is held, and no word reaches below the mapper's own pair, so each property of it
-   * that nothing sent names, that the persistence mapping does not fill and that is no
-   * back-reference is refused, with {@code naming}, the word naming an updater in its place.
+   * takes the plan made the first time. A change makes a new {@code held} from a {@code sent} where
+   * none is held, and no word reaches below the mapper's own pair, so each property of it that
+   * nothing sent names, that the persistence mapping does not fill and that is no back-reference is
+   * refused, with {@code naming}, the word naming an updater in its place.
    */
   private String planPair(
     final String field,

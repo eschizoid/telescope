@@ -143,9 +143,9 @@ the client sends it.
 
 ## A nested object with an updater of its own
 
-An object just made is complete, and an object held keeps what was not sent. A player whose settings remember since
-when they were set sends only the theme, so settings made by name, where the player holds none, would get no `since`.
-The build stops there:
+An object just made is complete, and an object held keeps what was not sent. A player whose settings remember since when
+they were set sends only the theme, so settings made by name, where the player holds none, would get no `since`. The
+build stops there:
 
 ```text
 PlayerMappers.PLAYER: a new Settings gets no since
@@ -181,8 +181,8 @@ PlayerMappers.PLAYER: set(Player::getSettings).from(..., PlayerMappers.SETTINGS)
 ```
 
 The objects of a map are written the same way, the key finding the one held: `each(Player::getPets, PET)` changes the
-pet held under a key sent through `PET`, and makes the pet of a new key, complete. `update` keeps the keys not sent,
-and `replace` keeps the keys sent alone. The whole change is worked out before the first write, and a refusal names its
+pet held under a key sent through `PET`, and makes the pet of a new key, complete. `update` keeps the keys not sent, and
+`replace` keeps the keys sent alone. The whole change is worked out before the first write, and a refusal names its
 place, as `settings.sound` or `pets[rex].legs`. The beans the named updater asks for are the owner's: both starters
 inject them, and `PLAYER.with(clock)` binds them elsewhere.
 
@@ -272,8 +272,8 @@ The build stops as well, each time with the line to write, for:
 - a property `protect` names that the class sent names too, at that place or in a named updater's element;
 - a property a change writes with no setter, or a record to change;
 - two keys that are never equal, as a `Long` held and a `String` sent;
-- a nested object, or the object of a new key of a map, that a change makes and that would get no value for a
-  property, and an updater named for one with a `matching`;
+- a nested object, or the object of a new key of a map, that a change makes and that would get no value for a property,
+  and an updater named for one with a `matching`;
 - a `set(...).to(null)`, which would clear the property on every change.
 
 Two held lines with one key, and an `update` through an `each` whose updater has no `matching`, are refused when they

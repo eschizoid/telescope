@@ -325,7 +325,9 @@ class ApplyEntitiesTest {
       });
       final var made = store.inSession(session -> {
         final var profile = session.find(Account.class, id).getProfile();
-        return profile.getBio() + " " + profile.getSince() + " " + (profile.getId() != null) + " " + profile.getVersion();
+        return (
+          profile.getBio() + " " + profile.getSince() + " " + (profile.getId() != null) + " " + profile.getVersion()
+        );
       });
       assertEquals("hello day one true 0", made, path.getKey());
       store.inSession(session -> {
