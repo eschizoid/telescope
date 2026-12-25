@@ -13579,7 +13579,26 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           );
           return null;
         }
-        error(annotationSite, noStrategyMessage(annotationSite, toFq, writeStrategy));
+        // A no-argument constructor that is neither public nor private is one a chain's generated
+        // class, in another package, cannot call: the class is refused for that, not for lacking a
+        // way in.
+        final var unreachable =
+          chainLane() &&
+          (writeStrategy == null || "AUTO".equals(writeStrategy)) &&
+          ElementFilter.constructorsIn(to.getEnclosedElements())
+            .stream()
+            .anyMatch(
+              c ->
+                c.getParameters().isEmpty() &&
+                !c.getModifiers().contains(Modifier.PUBLIC) &&
+                !c.getModifiers().contains(Modifier.PRIVATE)
+            );
+        error(
+          annotationSite,
+          unreachable
+            ? PairingMessages.noReachableConstructor(toFq)
+            : noStrategyMessage(annotationSite, toFq, writeStrategy)
+        );
         return null;
       }
     }
