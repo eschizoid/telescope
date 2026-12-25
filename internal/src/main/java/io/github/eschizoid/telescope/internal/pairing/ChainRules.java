@@ -51,6 +51,7 @@ public final class ChainRules<T> {
    * @param elementNotes the back-references at the chain's own pair it leaves null, which the
    *     processor notes unless an owner's {@code each} in the compilation names the chain, whose
    *     collection fills them
+   * @param byName what the chain's pairs of one name read, for a {@code mapAll}
    * @param <T> the world's type handle
    */
   public record Checked<T>(
@@ -58,16 +59,17 @@ public final class ChainRules<T> {
     List<PairWalk.Pair<T>> casePairs,
     List<String> unnamed,
     List<String> notes,
-    List<String> elementNotes
+    List<String> elementNotes,
+    ReadsAll.Reads<T> byName
   ) {
-    /** What a check found where another mapper's pairs are refused, with no notes. */
-    public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> unnamed) {
-      this(refusal, casePairs, unnamed, List.of(), List.of());
-    }
-
     /** What a check found where no pair below the chain is another mapper's. */
     public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs) {
-      this(refusal, casePairs, List.of());
+      this(refusal, casePairs, List.of(), List.of(), List.of(), ReadsAll.Reads.none());
+    }
+
+    /** What a check found where another mapper's pairs are refused, with no notes. */
+    public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> unnamed) {
+      this(refusal, casePairs, unnamed, List.of(), List.of(), ReadsAll.Reads.none());
     }
   }
 
@@ -516,7 +518,14 @@ public final class ChainRules<T> {
         );
       }
     }
-    return new Checked<>(null, List.copyOf(cases), List.of(), List.copyOf(notes), List.copyOf(elementNotes));
+    return new Checked<>(
+      null,
+      List.copyOf(cases),
+      List.of(),
+      List.copyOf(notes),
+      List.copyOf(elementNotes),
+      readByName(walk, byName)
+    );
   }
 
   /**
@@ -527,6 +536,23 @@ public final class ChainRules<T> {
    */
   private boolean filledElsewhere(final T owner, final String property) {
     return generated(owner, property) || pointsBack(owner, property);
+  }
+
+  /**
+   * What the pairs of one name of {@code walk} read: by each pair's source class, the source
+   * properties {@code byName}, by pair, holds, and the source classes of the pairs it converts.
+   */
+  private ReadsAll.Reads<T> readByName(final PairWalk.Walk<T> walk, final Map<String, Set<String>> byName) {
+    final var read = new HashMap<String, Set<String>>();
+    final var converted = new HashSet<String>();
+    for (final var pair : walk.visited()) {
+      final var source = props.typeName(props.rawType(pair.source()));
+      converted.add(source);
+      read
+        .computeIfAbsent(source, __ -> new HashSet<>())
+        .addAll(byName.getOrDefault(key(pair.source(), pair.target()), Set.of()));
+    }
+    return new ReadsAll.Reads<>(List.of(), Map.copyOf(read), Set.copyOf(converted), List.of());
   }
 
   /**

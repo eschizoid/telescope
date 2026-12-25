@@ -16,6 +16,8 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -25,6 +27,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.SortedSet;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * The reflection-world {@link PropertySystem}: type handles are {@link Type}, class handles are
@@ -632,6 +635,58 @@ public final class ReflectionProps implements PropertySystem<Type> {
     return alloc != null && alloc.get() != null;
   }
 
+  /** The name of the getter that reads the bean property {@code name} of {@code cls}. */
+  private static String reader(final Class<?> cls, final String name) {
+    final var capitalised = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    try {
+      cls.getMethod("get" + capitalised);
+      return "get" + capitalised;
+    } catch (final NoSuchMethodException e) {
+      return "is" + capitalised;
+    }
+  }
+
+  @Override
+  public List<Property<Type>> interfaceReaders(final Type t) {
+    if (!(t instanceof Class<?> cls) || !cls.isInterface()) return List.of();
+    final var readers = new ArrayList<Property<Type>>();
+    final var seen = new HashSet<String>();
+    for (final var method : cls.getMethods()) {
+      if (!Modifier.isAbstract(method.getModifiers()) || method.getParameterCount() != 0) continue;
+      if (method.getReturnType() == void.class || !seen.add(method.getName())) continue;
+      final var name = PropertyNames.readerProperty(
+        method.getName(),
+        method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class
+      );
+      readers.add(new Property<>(name, method.getGenericReturnType(), method.getGenericReturnType(), method.getName()));
+    }
+    return List.copyOf(readers);
+  }
+
+  @Override
+  public List<String> unseenReaders(final Type t) {
+    if (!(t instanceof Class<?> cls) || cls.isInterface()) return List.of();
+    final var unseen = new ArrayList<String>();
+    for (final var field : cls.getFields()) if (!Modifier.isStatic(field.getModifiers())) unseen.add(field.getName());
+    // A record's properties are its components, so any other method of its, a getX among them,
+    // is unseen; a class's getters are its properties.
+    final var components = cls.isRecord() ? Set.of(Records.componentNames(cls)) : Set.<String>of();
+    for (final var method : cls.getMethods()) {
+      if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 0) continue;
+      if (
+        method.getReturnType() == void.class || method.getDeclaringClass().getPackageName().startsWith("java.")
+      ) continue;
+      final var name = method.getName();
+      // Object's own, which a record declares again, read no property.
+      if (name.equals("toString") || name.equals("hashCode")) continue;
+      // A record's method named as a getter looks like data it does not hold; any other computes.
+      final var getterNamed = PropertyNames.afterGet(name) != null || PropertyNames.afterIs(name) != null;
+      if (cls.isRecord() ? components.contains(name) || !getterNamed : getterNamed) continue;
+      unseen.add(name + "()");
+    }
+    return List.copyOf(unseen);
+  }
+
   /** Each class's properties, listed once: a class's getters and components do not change. */
   private static final ClassValue<List<Property<Type>>> PROPERTIES = new ClassValue<>() {
     @Override
@@ -644,7 +699,14 @@ public final class ReflectionProps implements PropertySystem<Type> {
         }
       } else {
         for (final var name : Beans.propertyNames(cls)) {
-          properties.add(new Property<>(name, Beans.resolvedPropertyType(cls, name), Beans.propertyType(cls, name)));
+          properties.add(
+            new Property<>(
+              name,
+              Beans.resolvedPropertyType(cls, name),
+              Beans.propertyType(cls, name),
+              reader(cls, name)
+            )
+          );
         }
       }
       return List.copyOf(properties);
@@ -715,6 +777,10 @@ public final class ReflectionProps implements PropertySystem<Type> {
       case BOOLEAN_WRAPPER -> Boolean.class;
       case CHARACTER_WRAPPER -> Character.class;
       case COMPARABLE -> Comparable.class;
+      case ITERABLE -> Iterable.class;
+      case ITERATOR -> Iterator.class;
+      case MAP_ENTRY -> Map.Entry.class;
+      case STREAM -> Stream.class;
     };
   }
 }

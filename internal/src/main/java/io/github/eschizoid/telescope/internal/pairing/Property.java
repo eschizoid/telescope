@@ -10,6 +10,12 @@ package io.github.eschizoid.telescope.internal.pairing;
  *     declares kept as that variable, so a type a generic superclass leaves to a variable reads as
  *     the type the class gives it
  * @param declared the property's type as its accessor declares it
+ * @param reader the name of the method that reads it: the component's, or the getter's
  * @param <T> the world's type handle
  */
-public record Property<T>(String name, T member, T declared) {}
+public record Property<T>(String name, T member, T declared, String reader) {
+  /** A property read by a method of its own name, as a record component is. */
+  public Property(final String name, final T member, final T declared) {
+    this(name, member, declared, name);
+  }
+}
