@@ -477,10 +477,85 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
     final var members = propertyTypes((DeclaredType) element.asType(), element);
     final var declared = propertyTypes(null, element);
     final var properties = new ArrayList<Property<TypeMirror>>(members.size());
+    final var readers = element.getKind() == ElementKind.RECORD ? Map.<String, String>of() : readerNames(element);
     for (final var entry : members.entrySet()) {
-      properties.add(new Property<>(entry.getKey(), entry.getValue(), declared.get(entry.getKey())));
+      properties.add(
+        new Property<>(
+          entry.getKey(),
+          entry.getValue(),
+          declared.get(entry.getKey()),
+          readers.getOrDefault(entry.getKey(), entry.getKey())
+        )
+      );
     }
     return properties;
+  }
+
+  /**
+   * The getter's name for each bean property of {@code element}, the first found as the runtime
+   * finds it.
+   */
+  private Map<String, String> readerNames(final TypeElement element) {
+    final var readers = new LinkedHashMap<String, String>();
+    for (final var method : ElementFilter.methodsIn(elements.getAllMembers(element))) {
+      if (!method.getParameters().isEmpty() || method.getModifiers().contains(Modifier.STATIC)) continue;
+      final var name = method.getSimpleName().toString();
+      final var afterGet = PropertyNames.afterGet(name);
+      if (afterGet != null && method.getReturnType().getKind() != TypeKind.VOID) readers.put(afterGet, name);
+    }
+    for (final var method : ElementFilter.methodsIn(elements.getAllMembers(element))) {
+      if (!method.getParameters().isEmpty() || method.getModifiers().contains(Modifier.STATIC)) continue;
+      final var name = method.getSimpleName().toString();
+      final var afterIs = PropertyNames.afterIs(name);
+      if (afterIs != null && booleanReturn(method)) readers.putIfAbsent(afterIs, name);
+    }
+    return readers;
+  }
+
+  @Override
+  public List<Property<TypeMirror>> interfaceReaders(final TypeMirror t) {
+    final var element = elementOf(types.erasure(t));
+    if (element == null || !element.getKind().isInterface()) return List.of();
+    final var readers = new ArrayList<Property<TypeMirror>>();
+    for (final var method : ElementFilter.methodsIn(elements.getAllMembers(element))) {
+      if (!method.getModifiers().contains(Modifier.ABSTRACT) || !method.getParameters().isEmpty()) continue;
+      if (method.getReturnType().getKind() == TypeKind.VOID) continue;
+      if (!((TypeElement) method.getEnclosingElement()).getKind().isInterface()) continue;
+      final var name = method.getSimpleName().toString();
+      final var type =
+        t instanceof DeclaredType declared
+          ? ((ExecutableType) types.asMemberOf(declared, method)).getReturnType()
+          : method.getReturnType();
+      readers.add(
+        new Property<>(PropertyNames.readerProperty(name, booleanReturn(method)), type, method.getReturnType(), name)
+      );
+    }
+    return readers;
+  }
+
+  @Override
+  public List<String> unseenReaders(final TypeMirror t) {
+    final var element = elementOf(types.erasure(t));
+    if (element == null || element.getKind().isInterface()) return List.of();
+    final var unseen = new ArrayList<String>();
+    for (final var field : ElementFilter.fieldsIn(elements.getAllMembers(element))) {
+      if (field.getModifiers().contains(Modifier.STATIC) || !field.getModifiers().contains(Modifier.PUBLIC)) continue;
+      unseen.add(field.getSimpleName().toString());
+    }
+    if (element.getKind() != ElementKind.RECORD) {
+      for (final var method : ElementFilter.methodsIn(elements.getAllMembers(element))) {
+        if (
+          !method.getModifiers().contains(Modifier.PUBLIC) || method.getModifiers().contains(Modifier.STATIC)
+        ) continue;
+        if (!method.getParameters().isEmpty() || method.getReturnType().getKind() == TypeKind.VOID) continue;
+        final var owner = (TypeElement) method.getEnclosingElement();
+        if (elements.getPackageOf(owner).getQualifiedName().toString().startsWith("java.")) continue;
+        final var name = method.getSimpleName().toString();
+        if (PropertyNames.afterGet(name) != null || PropertyNames.afterIs(name) != null) continue;
+        unseen.add(name + "()");
+      }
+    }
+    return unseen;
   }
 
   /**

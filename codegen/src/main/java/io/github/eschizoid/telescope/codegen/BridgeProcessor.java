@@ -30,6 +30,7 @@ import io.github.eschizoid.telescope.internal.pairing.PairDecision;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
@@ -1744,6 +1745,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (checked.refusal() != null) {
         error(field, checked.refusal());
         return;
+      }
+      final var verdict = mapAllVerdict(label, parsed, checked.byName(), rows);
+      if (verdict != null) {
+        for (final var note : verdict.notes()) {
+          if (notedReads.add(note)) processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
+        }
+        if (verdict.refusal() != null) {
+          error(field, verdict.refusal());
+          return;
+        }
       }
       for (final var pair : checked.casePairs()) {
         final var sourceCase = (TypeElement) types.asElement(pair.source());
@@ -12165,6 +12176,94 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return rules.decidePair(source, target, name) instanceof PairDecision.Incompatible<TypeMirror> refused
       ? refused.message()
       : null;
+  }
+
+  /**
+   * The notes of what a mapAll counts read without seeing it, each printed once whatever the
+   * rounds.
+   */
+  private final Set<String> notedReads = new HashSet<>();
+
+  /**
+   * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map},
+   * the refusal of an {@code except}; for a {@code mapAll}, {@link ReadsAll}'s, over what its words
+   * read and {@code byName}, what its pairs of one name read; null for a chain of neither.
+   */
+  private ReadsAll.Verdict mapAllVerdict(
+    final String label,
+    final FieldRows.Parsed parsed,
+    final ReadsAll.Reads<TypeMirror> byName,
+    final FieldRows rows
+  ) {
+    final var mapAll = parsed.mapAll();
+    if (mapAll == null) return null;
+    if (!mapAll.all()) {
+      return mapAll.excepted().isEmpty() ? null : new ReadsAll.Verdict(ChainWording.exceptOffMapAll(label), List.of());
+    }
+    final var props = new MirrorProps(processingEnv.getTypeUtils(), processingEnv.getElementUtils());
+    var reads = byName.and(new ReadsAll.Reads<>(mapAll.paths(), Map.of(), Set.of(), mapAll.notes()));
+    final var seen = new HashSet<String>();
+    for (final var whole : mapAll.wholeFrom()) {
+      reads = reads.and(chainReads(label, whole, parsed.source(), rows, props, seen));
+    }
+    return new ReadsAll<>(props).check(label, parsed.source().asType(), reads, mapAll.excepted(), true);
+  }
+
+  /**
+   * What the mapper {@code field} reads of {@code source}, the class of the chain {@code label}
+   * handing it the whole source or a case of it: a chain's reads, its pairs of one name included,
+   * where it maps {@code source}, a class {@code source} extends or a case of {@code source}; for a
+   * mapper that is no chain, with a note, every property of the case it maps, or of the source;
+   * nothing for one read already, as {@code seen} holds them.
+   */
+  private ReadsAll.Reads<TypeMirror> chainReads(
+    final String label,
+    final VariableElement field,
+    final TypeElement source,
+    final FieldRows rows,
+    final MirrorProps props,
+    final Set<String> seen
+  ) {
+    if (!seen.add(FieldRows.chainKey(field))) return ReadsAll.Reads.none();
+    final var name = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
+    final var types = processingEnv.getTypeUtils();
+    final var sourceType = types.erasure(source.asType());
+    if (!(rows.read(field) instanceof FieldRows.Parsed named) || named.chain() == null || named.mapAll() == null) {
+      final var mapped =
+        field.asType() instanceof DeclaredType declared && !declared.getTypeArguments().isEmpty()
+          ? types.erasure(declared.getTypeArguments().getFirst())
+          : sourceType;
+      final var hops =
+        types.isSameType(mapped, sourceType) || !types.isAssignable(mapped, sourceType)
+          ? List.<ReadsAll.Hop<TypeMirror>>of()
+          : List.of(new ReadsAll.Hop<>(mapped, ReadsAll.EVERY));
+      return new ReadsAll.Reads<>(
+        List.of(new ReadsAll.Path<>(hops, "from(" + field.getSimpleName() + ")")),
+        Map.of(),
+        Set.of(),
+        List.of(ChainWording.wholeToMapper(label, types.asElement(mapped).getSimpleName().toString(), name))
+      );
+    }
+    final var mapped = types.erasure(named.source().asType());
+    if (!types.isAssignable(sourceType, mapped) && !types.isAssignable(mapped, sourceType)) {
+      return ReadsAll.Reads.none();
+    }
+    final var checked = new ChainRules<>(props).check(
+      FieldRows.chainKey(field),
+      named.source().asType(),
+      named.target().asType(),
+      named.chain(),
+      (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property)
+    );
+    var reads = checked
+      .byName()
+      .and(
+        new ReadsAll.Reads<TypeMirror>(named.mapAll().paths(), Map.of(), Set.of(), List.of()).placedIn(" of " + name)
+      );
+    for (final var whole : named.mapAll().wholeFrom()) {
+      reads = reads.and(chainReads(label, whole, source, rows, props, seen));
+    }
+    return reads;
   }
 
   /** Whether {@code type} is a sealed interface. */

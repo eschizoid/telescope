@@ -262,6 +262,24 @@ public interface PropertySystem<T> {
   List<Property<T>> properties(T t);
 
   /**
+   * The readers of the interface {@code t} names, as properties: its abstract, public methods
+   * taking nothing and returning something, its own and inherited, a {@code getX} or {@code isX}
+   * named for {@code x} and any other for itself; empty for a class.
+   */
+  default List<Property<T>> interfaceReaders(final T t) {
+    return List.of();
+  }
+
+  /**
+   * What the class {@code t} names lets a caller read that no property is: each public field that
+   * is not static, as its name, and each public method taking nothing named as a field of the class
+   * is, as its name followed by {@code ()}.
+   */
+  default List<String> unseenReaders(final T t) {
+    return List.of();
+  }
+
+  /**
    * The types the class {@code t} names directly extends and implements, as it writes them, type
    * arguments included: its superclass, where it has one, then its interfaces in declaration order.
    */

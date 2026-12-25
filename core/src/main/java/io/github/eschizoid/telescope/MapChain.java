@@ -7,8 +7,10 @@ import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.ExceptRules;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
+import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.Cases;
@@ -21,12 +23,16 @@ import io.github.eschizoid.telescope.mapping.Served;
 import java.io.Serializable;
 import java.lang.reflect.Array;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -124,10 +130,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
     private final Class<A> source;
     private final Class<?> caller;
+    private final boolean all;
 
-    From(final Class<A> source, final Class<?> caller) {
+    From(final Class<A> source, final Class<?> caller, final boolean all) {
       this.source = Objects.requireNonNull(source, "source");
       this.caller = caller;
+      this.all = all;
     }
 
     /**
@@ -139,7 +147,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @return the chain, which is a mapper already
      */
     public <B> MapChain<A, B> to(final Class<B> target) {
-      return new MapChain<>(source, Objects.requireNonNull(target, "target"), caller, List.of(), new Holder<>());
+      return new MapChain<>(
+        source,
+        Objects.requireNonNull(target, "target"),
+        caller,
+        List.of(),
+        new Reading(all, List.of()),
+        new Holder<>()
+      );
     }
   }
 
@@ -320,7 +335,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   public static final class Sourced<A, B, X> extends MapChain<A, B> {
 
     private Sourced(final MapChain<A, B> chain, final List<ChainWord> words) {
-      super(chain.source, chain.target, chain.caller, words, new Holder<>());
+      super(chain.source, chain.target, chain.caller, words, chain.reading, new Holder<>());
     }
 
     /**
@@ -362,7 +377,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           default -> throw new IllegalStateException("orElse follows a from or a using");
         }
       );
-      return new MapChain<>(super.source, super.target, super.caller, List.copyOf(words), new Holder<>());
+      return new MapChain<>(
+        super.source,
+        super.target,
+        super.caller,
+        List.copyOf(words),
+        super.reading,
+        new Holder<>()
+      );
     }
   }
 
@@ -414,13 +436,21 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   private final Class<B> target;
   private final Class<?> caller;
   private final List<ChainWord> words;
+  private final Reading reading;
   private volatile Mapper<A, B> built;
+
+  /**
+   * Whether the chain insists every source property is read, as {@code mapAll} does, and what its
+   * {@code except} words name as not read on purpose.
+   */
+  private record Reading(boolean all, List<Accessor<?, ?>> excepted) {}
 
   private MapChain(
     final Class<A> source,
     final Class<B> target,
     final Class<?> caller,
     final List<ChainWord> words,
+    final Reading reading,
     final Holder<A, B> holder
   ) {
     super(source, target, () -> holder.chain.built());
@@ -429,12 +459,87 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     this.target = target;
     this.caller = caller;
     this.words = words;
+    this.reading = reading;
   }
 
   private MapChain<A, B> and(final ChainWord word) {
     final var more = new ArrayList<>(words);
     more.add(word);
-    return new MapChain<>(source, target, caller, List.copyOf(more), new Holder<>());
+    return new MapChain<>(source, target, caller, List.copyOf(more), reading, new Holder<>());
+  }
+
+  /** This chain with {@code properties} named in its {@code except}. */
+  private MapChain<A, B> excepting(final Accessor<?, ?>... properties) {
+    final var excepted = new ArrayList<>(reading.excepted());
+    for (final var property : properties) excepted.add(Objects.requireNonNull(property, "property"));
+    return new MapChain<>(
+      source,
+      target,
+      caller,
+      words,
+      new Reading(reading.all(), List.copyOf(excepted)),
+      new Holder<>()
+    );
+  }
+
+  /**
+   * Says that a property of the source, or of a class it reaches, is sent and not read on purpose,
+   * as {@code except(Signup::captchaToken)}: a {@code mapAll} mapper then does not ask a word to
+   * read it.
+   *
+   * @param property the property, as a method reference of its class
+   * @param <O> its class
+   * @return the chain
+   */
+  public <O> MapChain<A, B> except(final Accessor<O, ?> property) {
+    return excepting(property);
+  }
+
+  /** As {@link #except(Accessor)}, for two properties, of any classes the source reaches. */
+  public <O, P> MapChain<A, B> except(final Accessor<O, ?> first, final Accessor<P, ?> second) {
+    return excepting(first, second);
+  }
+
+  /** As {@link #except(Accessor)}, for three properties. */
+  public <O, P, Q> MapChain<A, B> except(
+    final Accessor<O, ?> first,
+    final Accessor<P, ?> second,
+    final Accessor<Q, ?> third
+  ) {
+    return excepting(first, second, third);
+  }
+
+  /** As {@link #except(Accessor)}, for four properties. */
+  public <O, P, Q, U> MapChain<A, B> except(
+    final Accessor<O, ?> first,
+    final Accessor<P, ?> second,
+    final Accessor<Q, ?> third,
+    final Accessor<U, ?> fourth
+  ) {
+    return excepting(first, second, third, fourth);
+  }
+
+  /** As {@link #except(Accessor)}, for five properties. */
+  public <O, P, Q, U, V> MapChain<A, B> except(
+    final Accessor<O, ?> first,
+    final Accessor<P, ?> second,
+    final Accessor<Q, ?> third,
+    final Accessor<U, ?> fourth,
+    final Accessor<V, ?> fifth
+  ) {
+    return excepting(first, second, third, fourth, fifth);
+  }
+
+  /** As {@link #except(Accessor)}, for six properties; more take another {@code except}. */
+  public <O, P, Q, U, V, W> MapChain<A, B> except(
+    final Accessor<O, ?> first,
+    final Accessor<P, ?> second,
+    final Accessor<Q, ?> third,
+    final Accessor<U, ?> fourth,
+    final Accessor<V, ?> fifth,
+    final Accessor<W, ?> sixth
+  ) {
+    return excepting(first, second, third, fourth, fifth, sixth);
   }
 
   /** This chain with {@code word} after its words, waiting for an {@code orElse}. */
@@ -674,6 +779,194 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return named;
   }
 
+  private static final ReadsAll<Type> READS = new ReadsAll<>(PROPS);
+
+  /**
+   * Refuses, for a {@code mapAll} chain, an {@code except} naming what it may not and a place of
+   * the source that no word reads and no {@code except} names, and logs what it counts read without
+   * seeing it; and refuses an {@code except} on a plain {@code map}. {@code byName} is what its
+   * pairs of one name read. A lambda's reads the runtime path cannot see: where a word is one, it
+   * checks only what {@code except} names, and says so, once.
+   */
+  private void refuseUnread(final String name, final ReadsAll.Reads<Type> byName) {
+    if (!reading.all()) {
+      if (!reading.excepted().isEmpty()) throw new IllegalStateException(ChainWording.exceptOffMapAll(name));
+      return;
+    }
+    final var lambdas = new boolean[1];
+    final var reads = byName.and(wordReads(name, lambdas, new HashSet<>()));
+    final var named = new ArrayList<ExceptRules.Named<Type>>();
+    for (final var accessor : reading.excepted()) {
+      final Class<?> owner = LambdaIntrospection.receiverClassOf(accessor);
+      final var method = LambdaIntrospection.methodNameOf(accessor);
+      final var property = READS.propertyRead(owner, method);
+      named.add(
+        new ExceptRules.Named<>(owner, property == null ? method : property, owner.getSimpleName() + "::" + method)
+      );
+    }
+    final var verdict = READS.check(name, source, reads, named, !lambdas[0]);
+    for (final var note : verdict.notes()) RuntimePaths.mapAllNote(caller, source, note);
+    if (verdict.refusal() != null) throw new IllegalStateException(verdict.refusal());
+    if (lambdas[0]) RuntimePaths.lambdaReadsUnseen(caller, source, target, name);
+  }
+
+  /**
+   * What this chain's words read, as {@link ReadsAll} counts it, for the chain {@code name}: {@code
+   * lambdas} is set where a word is a lambda, whose reads the runtime path cannot see. {@code seen}
+   * holds the chains read already, so a chain naming itself is read once.
+   */
+  private ReadsAll.Reads<Type> wordReads(final String name, final boolean[] lambdas, final Set<MapChain<?, ?>> seen) {
+    if (!seen.add(this)) return ReadsAll.Reads.none();
+    final var paths = new ArrayList<ReadsAll.Path<Type>>();
+    final var notes = new ArrayList<String>();
+    var named = ReadsAll.Reads.<Type>none();
+    for (final var word : words) {
+      switch (word) {
+        case ChainWord.FromSource from -> {
+          if (from.steps().stream().anyMatch(LambdaIntrospection::isLambda)) {
+            lambdas[0] = true;
+            continue;
+          }
+          final var hops = new ArrayList<ReadsAll.Hop<Type>>();
+          Type receiver = source;
+          for (final var step : from.steps()) {
+            final var gives = LambdaIntrospection.givesOf(step);
+            if (gives == null) break;
+            if (!gives.unbound()) {
+              // A static method a step hands a property to takes it whole.
+              if (!hops.isEmpty() && reaches(receiver)) {
+                notes.add(
+                  ChainWording.readWhole(
+                    name,
+                    place(hops),
+                    gives.declaring().getSimpleName() + "." + LambdaIntrospection.methodNameOf(step)
+                  )
+                );
+              }
+              break;
+            }
+            final var property = READS.propertyRead(receiver, LambdaIntrospection.methodNameOf(step));
+            if (property == null) break;
+            hops.add(new ReadsAll.Hop<>(PROPS.rawType(receiver), property));
+            receiver = READS.memberType(receiver, property);
+            if (receiver == null) break;
+          }
+          if (!hops.isEmpty()) paths.add(new ReadsAll.Path<>(List.copyOf(hops), written(word)));
+        }
+        case ChainWord.Through through when through.step() != null -> {
+          final var property = READS.propertyRead(source, LambdaIntrospection.methodNameOf(through.step()));
+          if (property == null) continue;
+          final var hops = List.of(new ReadsAll.Hop<Type>(source, property));
+          paths.add(new ReadsAll.Path<>(hops, written(word)));
+          final var held = READS.memberType(source, property);
+          if (through.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all() && holdsApplication(held)) {
+            notes.add(ChainWording.plainMapperHanded(name, place(hops), held(chain)));
+          }
+        }
+        case ChainWord.Through through -> {
+          if (through.mapper() instanceof MapChain<?, ?> chain && chain.source.isAssignableFrom(source)) {
+            named = named.and(chain.chainReads(lambdas, seen, held(chain)));
+          } else if (through.mapper() != null) {
+            // A mapper that is no chain reads what it reads; every property counts as read.
+            paths.add(new ReadsAll.Path<>(List.of(), written(word)));
+            notes.add(ChainWording.wholeToMapper(name, source.getSimpleName(), mapperName(through.mapper())));
+          }
+        }
+        case ChainWord.EachOf each -> {
+          final var property = property(each.target(), target);
+          if (READS.memberType(source, property) == null) continue;
+          final var hops = List.of(new ReadsAll.Hop<Type>(source, property));
+          paths.add(new ReadsAll.Path<>(hops, written(word)));
+          final var held = READS.memberType(source, property);
+          if (each.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all() && holdsApplication(held)) {
+            notes.add(ChainWording.plainMapperHanded(name, place(hops), held(chain)));
+          }
+        }
+        default -> {
+          // A using, a fixed value and a constant read no property of the source.
+        }
+      }
+    }
+    return new ReadsAll.Reads<Type>(List.copyOf(paths), Map.of(), Set.of(), List.copyOf(notes)).and(named);
+  }
+
+  /**
+   * The place {@code hops} read, written from the source's simple name, as {@code S.billing.city}.
+   */
+  private String place(final List<ReadsAll.Hop<Type>> hops) {
+    final var place = new StringBuilder(source.getSimpleName());
+    for (final var hop : hops) place.append('.').append(hop.property());
+    return place.toString();
+  }
+
+  /**
+   * Whether {@code type}, or what it holds as a collection, an {@code Optional} or a map's values,
+   * is a class of the application.
+   */
+  private static boolean holdsApplication(final Type type) {
+    if (type == null) return false;
+    if (reaches(type)) return true;
+    if (!(type instanceof ParameterizedType parameterized)) return false;
+    for (final var argument : parameterized.getActualTypeArguments()) if (holdsApplication(argument)) return true;
+    return false;
+  }
+
+  /** Whether {@code type} holds a class of the application, outside the JDK and no enum. */
+  private static boolean reaches(final Type type) {
+    final var raw = (Class<?>) PROPS.rawType(type);
+    final var name = raw.getPackageName();
+    return (
+      !raw.isPrimitive() &&
+      !raw.isEnum() &&
+      !(name.equals("java") || name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk."))
+    );
+  }
+
+  /**
+   * The name a mapper is known by in a note: the field of this chain's class holding it, or its
+   * class's.
+   */
+  private String mapperName(final Mapper<?, ?> mapper) {
+    final var field = RuntimePaths.chainField(caller, mapper, source, target);
+    return field != null ? caller.getSimpleName() + "." + field : mapper.getClass().getSimpleName();
+  }
+
+  /**
+   * What this chain reads, its pairs of one name included, for a chain that names it in a {@code
+   * from(MAPPER)} reading the same source.
+   */
+  private ReadsAll.Reads<Type> chainReads(final boolean[] lambdas, final Set<MapChain<?, ?>> seen, final String name) {
+    final var keyed = new ArrayList<PairWalk.KeyedRow<Type>>();
+    for (final var word : words) {
+      if (word.target() == null) continue;
+      keyed.add(
+        new PairWalk.KeyedRow<>(
+          source,
+          target,
+          PairWalk.RowKind.KEEP,
+          null,
+          LambdaIntrospection.methodNameOf(word.target())
+        )
+      );
+    }
+    final var checked = RULES.check(unheldName(), source, target, keyed, (owner, property) ->
+      Beans.noWriteMember((Class<?>) owner, property)
+    );
+    return checked.byName().and(wordReads(name, lambdas, seen).placedIn(" of " + name));
+  }
+
+  /** The {@code set} or {@code each} {@code word} as written, its filler left out. */
+  private String written(final ChainWord word) {
+    final var accessor = target.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(word.target());
+    return word instanceof ChainWord.EachOf ? "each(" + accessor + ", ...)" : "set(" + accessor + ")";
+  }
+
+  /** The name of {@code chain}, as its field's class writes it, or as a chain no field holds. */
+  private String held(final MapChain<?, ?> chain) {
+    final var field = RuntimePaths.chainField(chain.caller, chain, chain.source, chain.target);
+    return field != null ? chain.caller.getSimpleName() + "." + field : chain.unheldName();
+  }
+
   /**
    * Refuses a word handed null for the mapper it names, on both paths: a mapper field holds null
    * until its class has set it, so one declared after the field this chain initialises, that field
@@ -802,6 +1095,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       Beans.noWriteMember((Class<?>) owner, property)
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
+    refuseUnread(name, checked.byName());
     try {
       final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
       final var all = new ArrayList<MapStep>(rows);

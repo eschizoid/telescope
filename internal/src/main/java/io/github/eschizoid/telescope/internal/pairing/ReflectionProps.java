@@ -16,6 +16,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -632,6 +633,54 @@ public final class ReflectionProps implements PropertySystem<Type> {
     return alloc != null && alloc.get() != null;
   }
 
+  /** The name of the getter that reads the bean property {@code name} of {@code cls}. */
+  private static String reader(final Class<?> cls, final String name) {
+    final var capitalised = Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    try {
+      cls.getMethod("get" + capitalised);
+      return "get" + capitalised;
+    } catch (final NoSuchMethodException e) {
+      return "is" + capitalised;
+    }
+  }
+
+  @Override
+  public List<Property<Type>> interfaceReaders(final Type t) {
+    if (!(t instanceof Class<?> cls) || !cls.isInterface()) return List.of();
+    final var readers = new ArrayList<Property<Type>>();
+    final var seen = new HashSet<String>();
+    for (final var method : cls.getMethods()) {
+      if (!Modifier.isAbstract(method.getModifiers()) || method.getParameterCount() != 0) continue;
+      if (method.getReturnType() == void.class || !seen.add(method.getName())) continue;
+      final var name = PropertyNames.readerProperty(
+        method.getName(),
+        method.getReturnType() == boolean.class || method.getReturnType() == Boolean.class
+      );
+      readers.add(new Property<>(name, method.getGenericReturnType(), method.getGenericReturnType(), method.getName()));
+    }
+    return List.copyOf(readers);
+  }
+
+  @Override
+  public List<String> unseenReaders(final Type t) {
+    if (!(t instanceof Class<?> cls) || cls.isInterface()) return List.of();
+    final var unseen = new ArrayList<String>();
+    for (final var field : cls.getFields()) if (!Modifier.isStatic(field.getModifiers())) unseen.add(field.getName());
+    if (!cls.isRecord()) {
+      for (final var method : cls.getMethods()) {
+        if (Modifier.isStatic(method.getModifiers()) || method.getParameterCount() != 0) continue;
+        if (
+          method.getReturnType() == void.class || method.getDeclaringClass().getPackageName().startsWith("java.")
+        ) continue;
+        if (
+          PropertyNames.afterGet(method.getName()) != null || PropertyNames.afterIs(method.getName()) != null
+        ) continue;
+        unseen.add(method.getName() + "()");
+      }
+    }
+    return List.copyOf(unseen);
+  }
+
   /** Each class's properties, listed once: a class's getters and components do not change. */
   private static final ClassValue<List<Property<Type>>> PROPERTIES = new ClassValue<>() {
     @Override
@@ -644,7 +693,14 @@ public final class ReflectionProps implements PropertySystem<Type> {
         }
       } else {
         for (final var name : Beans.propertyNames(cls)) {
-          properties.add(new Property<>(name, Beans.resolvedPropertyType(cls, name), Beans.propertyType(cls, name)));
+          properties.add(
+            new Property<>(
+              name,
+              Beans.resolvedPropertyType(cls, name),
+              Beans.propertyType(cls, name),
+              reader(cls, name)
+            )
+          );
         }
       }
       return List.copyOf(properties);

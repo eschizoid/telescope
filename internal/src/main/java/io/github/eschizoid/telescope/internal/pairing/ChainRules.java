@@ -47,10 +47,20 @@ public final class ChainRules<T> {
    *     every pair of sealed interfaces the chain reaches, in the order met
    * @param <T> the world's type handle
    */
-  public record Checked<T>(String refusal, List<PairWalk.Pair<T>> casePairs, List<String> unnamed) {
+  public record Checked<T>(
+    String refusal,
+    List<PairWalk.Pair<T>> casePairs,
+    List<String> unnamed,
+    ReadsAll.Reads<T> byName
+  ) {
     /** What a check found where no pair below the chain is another mapper's. */
     public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs) {
-      this(refusal, casePairs, List.of());
+      this(refusal, casePairs, List.of(), ReadsAll.Reads.none());
+    }
+
+    /** What a check found, refused for a pair another mapper maps. */
+    public Checked(final String refusal, final List<PairWalk.Pair<T>> casePairs, final List<String> unnamed) {
+      this(refusal, casePairs, unnamed, ReadsAll.Reads.none());
     }
   }
 
@@ -382,7 +392,24 @@ public final class ChainRules<T> {
         );
       }
     }
-    return new Checked<>(null, List.copyOf(cases));
+    return new Checked<>(null, List.copyOf(cases), List.of(), readByName(walk, byName));
+  }
+
+  /**
+   * What the pairs of one name of {@code walk} read: by each pair's source class, the source
+   * properties {@code byName}, by pair, holds, and the source classes of the pairs it converts.
+   */
+  private ReadsAll.Reads<T> readByName(final PairWalk.Walk<T> walk, final Map<String, Set<String>> byName) {
+    final var read = new HashMap<String, Set<String>>();
+    final var converted = new HashSet<String>();
+    for (final var pair : walk.visited()) {
+      final var source = props.typeName(props.rawType(pair.source()));
+      converted.add(source);
+      read
+        .computeIfAbsent(source, __ -> new HashSet<>())
+        .addAll(byName.getOrDefault(key(pair.source(), pair.target()), Set.of()));
+    }
+    return new ReadsAll.Reads<>(List.of(), Map.copyOf(read), Set.copyOf(converted), List.of());
   }
 
   /**
