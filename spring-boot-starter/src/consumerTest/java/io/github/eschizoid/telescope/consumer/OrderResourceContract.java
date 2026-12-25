@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.net.URI;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,6 +49,29 @@ abstract class OrderResourceContract {
   void anOrderOfAdaLovelace() {
     entities = SharedEntityManagerCreator.createSharedEntityManager(factory);
     customer = HeroApplication.seed(transactions, entities);
+  }
+
+  /** The identifier of the line of order {@code number} whose SKU is {@code sku}. */
+  private Long lineId(final String number, final String sku) {
+    return transactions.execute(status ->
+      entities
+        .createQuery("select l.id from OrderLine l where l.order.number = :number and l.sku = :sku", Long.class)
+        .setParameter("number", number)
+        .setParameter("sku", sku)
+        .getSingleResult()
+    );
+  }
+
+  /** {@code lines} as a response shows them, each without its {@code id}. */
+  @SuppressWarnings("unchecked")
+  private static List<Map<String, Object>> withoutIds(final Object lines) {
+    return ((List<Map<String, Object>>) lines).stream()
+      .map(line -> {
+        final var copy = new LinkedHashMap<>(line);
+        copy.remove("id");
+        return (Map<String, Object>) copy;
+      })
+      .toList();
   }
 
   private RestClient client() {
@@ -94,7 +118,7 @@ abstract class OrderResourceContract {
         "delivery",
         "STANDARD",
         "lines",
-        List.of(Map.of("sku", "PEN-01", "quantity", 2, "unitPrice", 1.5)),
+        List.of(Map.of("id", lineId("SO-1001", "PEN-01").intValue(), "sku", "PEN-01", "quantity", 2, "unitPrice", 1.5)),
         "total",
         3.0
       )
@@ -145,8 +169,10 @@ abstract class OrderResourceContract {
       .containsEntry("number", "SO-1002")
       .containsEntry("version", 0)
       .containsEntry("customerName", "Ada Lovelace")
-      .containsEntry("lines", List.of(Map.of("sku", "BAG-04", "quantity", 3, "unitPrice", 10.0)))
       .containsEntry("total", 30.0);
+    assertThat(created.getBody().get("lines")).isEqualTo(
+      List.of(Map.of("id", lineId("SO-1002", "BAG-04").intValue(), "sku", "BAG-04", "quantity", 3, "unitPrice", 10.0))
+    );
   }
 
   @Test
@@ -200,7 +226,9 @@ abstract class OrderResourceContract {
   }
 
   @Test
-  @DisplayName("a PATCH of the lines alone moves the order's version on")
+  @DisplayName(
+    "a PATCH of the lines alone, adding one, moves the order's version on and keeps the line it did not send"
+  )
   void aPatchOfTheLinesAloneMovesTheVersion() {
     final var answered = client()
       .patch()
@@ -209,26 +237,68 @@ abstract class OrderResourceContract {
       .body("{\"version\":0,\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":1}]}")
       .retrieve()
       .body(JSON_OBJECT);
-    assertThat(stored("SO-1001")).isEqualTo("STANDARD v1 customer ok [BAG-04 x1 at 10.00 of SO-1001]");
-    assertThat(answered).containsEntry("version", 1).containsEntry("total", 10.0);
+    assertThat(stored("SO-1001")).isEqualTo(
+      "STANDARD v1 customer ok [PEN-01 x2 at 1.50 of SO-1001, BAG-04 x1 at 10.00 of SO-1001]"
+    );
+    assertThat(answered).containsEntry("version", 1).containsEntry("total", 13.0);
   }
 
   @Test
-  @DisplayName("PATCH writes what the client sent into the order, which answers with its new version and lines")
+  @DisplayName("a PATCH naming a line of another order by its id answers 422 naming the line, and writes nothing")
+  void aLineOfAnotherOrderIsRefused() {
+    client()
+      .post()
+      .uri("/orders")
+      .contentType(MediaType.APPLICATION_JSON)
+      .body("{\"number\":\"SO-1002\",\"customer\":" + customer + ",\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":3}]}")
+      .retrieve()
+      .toBodilessEntity();
+    final var other = lineId("SO-1002", "BAG-04");
+    final var refused = client()
+      .patch()
+      .uri("/orders/SO-1001")
+      .contentType(MediaType.APPLICATION_JSON)
+      .body("{\"version\":0,\"lines\":[{\"id\":" + other + ",\"quantity\":9}]}")
+      .retrieve()
+      .onStatus(status -> true, (request, response) -> {})
+      .toEntity(JSON_OBJECT);
+    assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+    assertThat(refused.getBody()).containsEntry("field", "lines[0].id");
+    assertThat(stored("SO-1001")).isEqualTo("STANDARD v0 customer ok [PEN-01 x2 at 1.50 of SO-1001]");
+    assertThat(stored("SO-1002")).isEqualTo("null v0 customer ok [BAG-04 x3 at 10.00 of SO-1002]");
+  }
+
+  @Test
+  @DisplayName(
+    "PATCH writes what the client sent into the order, a line by its id and a new one without, and answers with its" +
+      " new version and lines"
+  )
   void patchChangesAnOrder() {
+    final var pen = lineId("SO-1001", "PEN-01");
     final var answered = client()
       .patch()
       .uri("/orders/SO-1001")
       .contentType(MediaType.APPLICATION_JSON)
-      .body("{\"version\":0,\"delivery\":\"EXPRESS\",\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":3}]}")
+      .body(
+        "{\"version\":0,\"delivery\":\"EXPRESS\",\"lines\":[{\"id\":" +
+          pen +
+          ",\"quantity\":5},{\"sku\":\"BAG-04\",\"quantity\":3}]}"
+      )
       .retrieve()
       .body(JSON_OBJECT);
-    assertThat(stored("SO-1001")).isEqualTo("EXPRESS v1 customer ok [BAG-04 x3 at 10.00 of SO-1001]");
+    assertThat(stored("SO-1001")).isEqualTo(
+      "EXPRESS v1 customer ok [PEN-01 x5 at 1.50 of SO-1001, BAG-04 x3 at 10.00 of SO-1001]"
+    );
     assertThat(answered)
       .containsEntry("delivery", "EXPRESS")
       .containsEntry("version", 1)
       .containsEntry("customerName", "Ada Lovelace")
-      .containsEntry("lines", List.of(Map.of("sku", "BAG-04", "quantity", 3, "unitPrice", 10.0)))
-      .containsEntry("total", 30.0);
+      .containsEntry("total", 37.5);
+    assertThat(withoutIds(answered.get("lines"))).isEqualTo(
+      List.of(
+        Map.of("sku", "PEN-01", "quantity", 5, "unitPrice", 1.5),
+        Map.of("sku", "BAG-04", "quantity", 3, "unitPrice", 10.0)
+      )
+    );
   }
 }

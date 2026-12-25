@@ -5,6 +5,7 @@ import io.github.eschizoid.telescope.consumer.Order;
 import io.github.eschizoid.telescope.consumer.OrderChanges;
 import io.github.eschizoid.telescope.consumer.OrderDto;
 import io.github.eschizoid.telescope.consumer.PlaceOrder;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -26,9 +27,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The entity guide's controller written without telescope: each handler converts the order the
- * service answers to an {@code OrderDto} itself, and a stale edit is answered with {@code 409} by a
- * handler of its own. It holds the transaction, so each conversion reads the lazy customer and
- * lines inside it.
+ * service answers to an {@code OrderDto} itself, and a stale edit and a refused line are answered
+ * with {@code 409} and {@code 422} by handlers of its own. It holds the transaction, so each
+ * conversion reads the lazy customer and lines inside it.
  */
 @RestController
 @RequestMapping("/orders")
@@ -59,6 +60,13 @@ class OrderController {
     return ResponseEntity.of(service.change(number, changes).map(OrderController::dto));
   }
 
+  @ExceptionHandler(RefusedValueException.class)
+  ProblemDetail refused(final RefusedValueException refused) {
+    final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getMessage());
+    problem.setProperty("field", refused.getField());
+    return problem;
+  }
+
   @ExceptionHandler(OptimisticLockException.class)
   ProblemDetail stale(final OptimisticLockException stale) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, stale.getMessage());
@@ -73,7 +81,7 @@ class OrderController {
       order
         .getLines()
         .stream()
-        .map(l -> new LineDto(l.getSku(), l.getQuantity(), l.getUnitPrice()))
+        .map(l -> new LineDto(l.getId(), l.getSku(), l.getQuantity(), l.getUnitPrice()))
         .toList(),
       order.getTotal()
     );
