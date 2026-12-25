@@ -48,8 +48,8 @@ class ExceptRulesTest {
   @DisplayName("the classes a source reaches are its own and those its properties hold, in lists and Optionals too")
   void reachesThroughContainers() {
     assertEquals(
-      Set.of(Visit.class.getTypeName(), Patient.class.getTypeName(), Clinician.class.getTypeName(), "java.lang.String"),
-      RULES.reached(Visit.class)
+      Set.of(Visit.class, Patient.class, Clinician.class, String.class),
+      Set.copyOf(RULES.reached(Visit.class))
     );
     assertEquals(
       Map.of(

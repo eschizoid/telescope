@@ -1019,7 +1019,7 @@ final class FieldRows {
     List<ReadsAll.Path<TypeMirror>> paths,
     List<VariableElement> wholeFrom,
     List<ExceptRules.Named<TypeMirror>> excepted,
-    List<String> readWhole
+    List<String> notes
   ) {}
 
   /** Whether {@code field} is declared as a mapper. */
@@ -1397,30 +1397,46 @@ final class FieldRows {
   }
 
   /**
-   * Whether {@code field}'s initializer is a chain started at {@code Telescope.map}, as javac
-   * resolves the call: a class's own {@code map} method starts no chain.
+   * Whether {@code field}'s initializer is a chain started at {@code Telescope.map} or {@code
+   * Telescope.mapAll}, however the call is written: a class's own method of that name starts no
+   * chain.
    */
   boolean telescopeChain(final VariableElement field) {
     final var path = trees.getPath(field);
     if (path == null || !(path.getLeaf() instanceof VariableTree variable)) return false;
     final var chain = chainOf(variable.getInitializer());
     if (chain == null) return false;
-    // Read by the names written, attributing nothing: a class Lombok has yet to fill in would have
-    // its references resolved against the class without the members Lombok adds.
-    final var select = chain.start().getMethodSelect();
-    if (select instanceof MemberSelectTree member) {
+    // Read by the names written first, attributing nothing: a class Lombok has yet to fill in would
+    // have its references resolved against the class without the members Lombok adds.
+    if (startsAtTelescope(path.getCompilationUnit(), field, chain.start())) return true;
+    // Any other way of writing the call, javac's resolution decides.
+    return startsAtTelescopeMap(path.getCompilationUnit(), chain);
+  }
+
+  /**
+   * Whether {@code start}, a call starting a chain in {@code field}'s initializer, names {@code
+   * Telescope}'s method of its name by the names written: qualified by {@code Telescope}, or a static
+   * import of it, or of every member, with no method of that name in the enclosing classes.
+   */
+  static boolean startsAtTelescope(
+    final CompilationUnitTree unit,
+    final VariableElement field,
+    final MethodInvocationTree start
+  ) {
+    final var name = selectedName(start);
+    if (start.getMethodSelect() instanceof MemberSelectTree member) {
       final var qualifier = member.getExpression().toString();
       return qualifier.equals("Telescope") || qualifier.equals(TELESCOPE_FQN);
     }
     for (Element at = field.getEnclosingElement(); at instanceof TypeElement type; at = type.getEnclosingElement()) {
       for (final var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
-        if (method.getSimpleName().contentEquals("map")) return false;
+        if (method.getSimpleName().contentEquals(name)) return false;
       }
     }
-    for (final var imported : path.getCompilationUnit().getImports()) {
+    for (final var imported : unit.getImports()) {
       if (!imported.isStatic()) continue;
       final var text = imported.getQualifiedIdentifier().toString();
-      if (text.equals(TELESCOPE_FQN + ".*") || text.equals(TELESCOPE_FQN + ".map")) return true;
+      if (text.equals(TELESCOPE_FQN + ".*") || text.equals(TELESCOPE_FQN + "." + name)) return true;
     }
     return false;
   }
@@ -1855,8 +1871,8 @@ final class FieldRows {
     /** What the chain's {@code except} words name. */
     private final List<ExceptRules.Named<TypeMirror>> excepted = new ArrayList<>();
 
-    /** The notes that a static method a step hands a property to counts it read whole. */
-    private final List<String> readWhole = new ArrayList<>();
+    /** The notes of what the chain's words count read without the build seeing the read. */
+    private final List<String> readNotes = new ArrayList<>();
 
     /** Reads the properties an {@code except} {@code word} names, each a method reference. */
     private Refused except(final MethodInvocationTree word, final MirrorProps props) {
@@ -1888,9 +1904,9 @@ final class FieldRows {
         if (selectedName(word).equals("each")) {
           final var property = propertyNamed(unit, word.getArguments().getFirst(), target);
           if (property != null && reads.propertyRead(source.asType(), property) != null) {
-            readPaths.add(
-              new ReadsAll.Path<>(List.of(new ReadsAll.Hop<>(source.asType(), property)), written(word, true))
-            );
+            final var hops = List.of(new ReadsAll.Hop<>(source.asType(), property));
+            readPaths.add(new ReadsAll.Path<>(hops, written(word, true)));
+            if (word.getArguments().size() == 2) notePlainMapper(word.getArguments().get(1), place(hops));
           }
           continue;
         }
@@ -1900,7 +1916,18 @@ final class FieldRows {
         if (!selectedName(filler).equals("from")) continue;
         final var args = filler.getArguments().stream().map(Rows::unwrapped).toList();
         if (args.size() == 1 && args.getFirst() instanceof LambdaExpressionTree lambda) {
-          lambdaReads(lambda, reads, props, written(word, false));
+          final var read = new LambdaReads(
+            env,
+            trees,
+            unit,
+            props,
+            fieldName,
+            written(word, false),
+            source.asType(),
+            this::plainMapperNote
+          ).of(lambda);
+          readPaths.addAll(read.paths());
+          for (final var note : read.notes()) if (!readNotes.contains(note)) readNotes.add(note);
           continue;
         }
         if (args.size() == 1 && !(args.getFirst() instanceof MemberReferenceTree)) {
@@ -1909,16 +1936,26 @@ final class FieldRows {
         }
         final var hops = new ArrayList<ReadsAll.Hop<TypeMirror>>();
         TypeMirror receiver = env.getTypeUtils().erasure(source.asType());
+        ExpressionTree stopped = null;
         for (final var arg : args) {
           if (
             !(arg instanceof MemberReferenceTree reference) ||
             !(trees.getElement(TreePath.getPath(unit, arg)) instanceof ExecutableElement method) ||
-            !(trees.getElement(TreePath.getPath(unit, reference.getQualifierExpression())) instanceof TypeElement owner)
+            !(trees.getElement(TreePath.getPath(unit, reference.getQualifierExpression())) instanceof TypeElement)
           ) {
+            stopped = arg;
             break;
           }
           if (method.getModifiers().contains(Modifier.STATIC)) {
-            if (!hops.isEmpty() && reaches(receiver)) noteReadWhole(hops.getLast(), method);
+            if (!hops.isEmpty() && reaches(receiver)) {
+              note(
+                ChainWording.readWhole(
+                  fieldName,
+                  place(hops),
+                  method.getEnclosingElement().getSimpleName() + "." + method.getSimpleName()
+                )
+              );
+            }
             break;
           }
           final var property = reads.propertyRead(receiver, method.getSimpleName().toString());
@@ -1927,8 +1964,41 @@ final class FieldRows {
           receiver = memberType(props, receiver, property);
           if (receiver == null) break;
         }
-        if (!hops.isEmpty()) readPaths.add(new ReadsAll.Path<>(List.copyOf(hops), written(word, false)));
+        if (hops.isEmpty()) continue;
+        readPaths.add(new ReadsAll.Path<>(List.copyOf(hops), written(word, false)));
+        if (stopped != null) notePlainMapper(stopped, place(hops));
       }
+    }
+
+    /** Adds {@code note}, once. */
+    private void note(final String note) {
+      if (note != null && !readNotes.contains(note)) readNotes.add(note);
+    }
+
+    /** Notes that {@code mapper}, where it names a plain {@code map} chain, is handed {@code place}. */
+    private void notePlainMapper(final ExpressionTree mapper, final String place) {
+      if (elementAt(unit, mapper) instanceof VariableElement field) note(plainMapperNote(field, place));
+    }
+
+    /**
+     * The note that the mapper {@code field}, a plain {@code map(...)} chain, is handed {@code
+     * place}, which it reads only as its words name; null for any other mapper.
+     */
+    private String plainMapperNote(final VariableElement field, final String place) {
+      final var chain = trees.getTree(field) instanceof VariableTree tree ? chainOf(tree.getInitializer()) : null;
+      if (chain == null || !selectedName(chain.start()).equals("map")) return null;
+      return ChainWording.plainMapperHanded(
+        fieldName,
+        place,
+        field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName()
+      );
+    }
+
+    /** The place {@code hops} read, written from the source's simple name, as {@code S.billing.city}. */
+    private String place(final List<ReadsAll.Hop<TypeMirror>> hops) {
+      final var place = new StringBuilder(source.getSimpleName());
+      for (final var hop : hops) place.append('.').append(hop.property());
+      return place.toString();
     }
 
     /**
@@ -1942,25 +2012,13 @@ final class FieldRows {
       return each ? "each(" + accessor + ", ...)" : "set(" + accessor + ")";
     }
 
-    /**
-     * Notes that the static {@code method} takes the property {@code last} reads whole, once per
-     * property and method.
-     */
-    private void noteReadWhole(final ReadsAll.Hop<TypeMirror> last, final ExecutableElement method) {
-      final var note = ChainWording.readWhole(
-        fieldName,
-        env.getTypeUtils().asElement(last.owner()).getSimpleName() + "." + last.property(),
-        method.getEnclosingElement().getSimpleName() + "." + method.getSimpleName()
-      );
-      if (!readWhole.contains(note)) readWhole.add(note);
-    }
-
     /** Whether {@code type} is a class of the application, whose properties a mapAll asks about. */
     private boolean reaches(final TypeMirror type) {
-      return (
-        env.getTypeUtils().asElement(type) instanceof TypeElement element &&
-        !env.getElementUtils().getPackageOf(element).getQualifiedName().toString().startsWith("java")
-      );
+      if (!(env.getTypeUtils().asElement(type) instanceof TypeElement element) || element.getKind() == ElementKind.ENUM) {
+        return false;
+      }
+      final var name = env.getElementUtils().getPackageOf(element).getQualifiedName().toString();
+      return !(name.equals("java") || name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk."));
     }
 
     /** The type of property {@code property} of {@code owner}, or null. */
@@ -1969,91 +2027,6 @@ final class FieldRows {
         if (each.name().equals(property)) return each.member();
       }
       return null;
-    }
-
-    /**
-     * What a lambda of one expression reads: each chain of properties it calls on its parameter,
-     * the last of a chain read whole, where the chain stops at a call that is no property or at the
-     * expression's edge.
-     */
-    private void lambdaReads(
-      final LambdaExpressionTree lambda,
-      final ReadsAll<TypeMirror> reads,
-      final MirrorProps props,
-      final String word
-    ) {
-      if (lambda.getParameters().size() != 1 || !(lambda.getBody() instanceof ExpressionTree body)) return;
-      final var parameter = lambda.getParameters().getFirst().getName();
-      final var root = TreePath.getPath(unit, body);
-      new TreePathScanner<Void, Void>() {
-        @Override
-        public Void visitMethodInvocation(final MethodInvocationTree call, final Void unused) {
-          final var hops = chainFrom(call);
-          // A chain read further by a property call around it is read there, through this one.
-          if (hops != null && !extended(getCurrentPath())) {
-            readPaths.add(new ReadsAll.Path<>(hops, word));
-            noteStaticTaking(call, hops.getLast());
-          }
-          return super.visitMethodInvocation(call, unused);
-        }
-
-        /**
-         * Notes that {@code last}, the property {@code call} reads, counts read whole where {@code
-         * call} is an argument of a static method and the property holds a class of the
-         * application.
-         */
-        private void noteStaticTaking(final MethodInvocationTree call, final ReadsAll.Hop<TypeMirror> last) {
-          final var parent = getCurrentPath().getParentPath();
-          if (
-            parent == null ||
-            !(parent.getLeaf() instanceof MethodInvocationTree outer) ||
-            !outer.getArguments().contains(call) ||
-            !(elementAt(unit, outer.getMethodSelect()) instanceof ExecutableElement method) ||
-            !method.getModifiers().contains(Modifier.STATIC)
-          ) {
-            return;
-          }
-          final var held = memberType(props, last.owner(), last.property());
-          if (held == null || !reaches(held)) return;
-          noteReadWhole(last, method);
-        }
-
-        /** The properties {@code call} reads from the parameter, one through another, or null. */
-        private List<ReadsAll.Hop<TypeMirror>> chainFrom(final MethodInvocationTree call) {
-          if (
-            !call.getArguments().isEmpty() || !(call.getMethodSelect() instanceof MemberSelectTree select)
-          ) return null;
-          final var base = select.getExpression();
-          final List<ReadsAll.Hop<TypeMirror>> before;
-          final TypeMirror receiver;
-          if (base instanceof IdentifierTree identifier && identifier.getName().contentEquals(parameter)) {
-            before = List.of();
-            receiver = env.getTypeUtils().erasure(source.asType());
-          } else if (base instanceof MethodInvocationTree inner) {
-            before = chainFrom(inner);
-            if (before == null || before.isEmpty()) return null;
-            final var last = before.getLast();
-            receiver = memberType(props, last.owner(), last.property());
-            if (receiver == null) return null;
-          } else {
-            return null;
-          }
-          final var property = reads.propertyRead(receiver, select.getIdentifier().toString());
-          if (property == null) return null;
-          final var hops = new ArrayList<>(before);
-          hops.add(new ReadsAll.Hop<>(env.getTypeUtils().erasure(receiver), property));
-          return List.copyOf(hops);
-        }
-
-        /** Whether the call at {@code path} is the receiver of a property call reading further. */
-        private boolean extended(final TreePath path) {
-          final var parent = path.getParentPath();
-          if (parent == null || !(parent.getLeaf() instanceof MemberSelectTree)) return false;
-          final var outer = parent.getParentPath();
-          return outer != null && outer.getLeaf() instanceof MethodInvocationTree call && chainFrom(call) != null;
-        }
-      }
-        .scan(root, null);
     }
 
     /**
@@ -3515,7 +3488,7 @@ final class FieldRows {
               List.copyOf(readPaths),
               List.copyOf(wholeFrom),
               List.copyOf(excepted),
-              List.copyOf(readWhole)
+              List.copyOf(readNotes)
             )
       );
     }

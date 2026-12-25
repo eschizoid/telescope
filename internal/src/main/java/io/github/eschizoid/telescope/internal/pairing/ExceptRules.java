@@ -52,17 +52,14 @@ public final class ExceptRules<T> {
       if (!hasProperty(owner, each.property())) {
         return ChainWording.exceptNoProperty(field, each.written(), props.simpleName(owner));
       }
-      if (!reached.contains(props.typeName(owner))) {
+      if (reached.stream().noneMatch(at -> props.isAssignable(at, owner))) {
         return ChainWording.exceptUnreached(field, each.written(), props.simpleName(owner), props.simpleName(source));
       }
       if (!seen.add(props.typeName(owner) + "#" + each.property())) {
         return ChainWording.exceptTwice(field, each.written());
       }
       for (final var reading : read) {
-        if (
-          props.typeName(props.rawType(reading.owner())).equals(props.typeName(owner)) &&
-          reading.property().equals(each.property())
-        ) {
+        if (props.isAssignable(props.rawType(reading.owner()), owner) && reading.property().equals(each.property())) {
           return ChainWording.exceptRead(field, each.written(), reading.word());
         }
       }
@@ -72,32 +69,55 @@ public final class ExceptRules<T> {
 
   /** Whether {@code owner} has a property named {@code property}. */
   private boolean hasProperty(final T owner, final String property) {
-    for (final var each : props.properties(owner)) if (each.name().equals(property)) return true;
+    for (final var each : propertiesOf(owner)) if (each.name().equals(property)) return true;
     return false;
   }
 
+  /** The properties of {@code type}: a record's or bean's, or an interface's readers. */
+  private List<Property<T>> propertiesOf(final T type) {
+    final var listed = props.properties(type);
+    return listed.isEmpty() && props.isInterfaceType(type) ? props.interfaceReaders(type) : listed;
+  }
+
   /**
-   * The classes {@code source} reaches through its properties, at any depth, itself included, the
-   * elements of a collection, an array, a map's values and an {@code Optional} included, by name.
+   * The classes {@code source} reaches through its properties, at any depth, itself included,
+   * through the elements of a collection, an array, a map's values and an {@code Optional}, nested
+   * or not, and every case of a sealed interface.
    */
-  public Set<String> reached(final T source) {
-    final var reached = new HashSet<String>();
+  public List<T> reached(final T source) {
+    final var reached = new ArrayList<T>();
+    final var names = new HashSet<String>();
     final var queue = new ArrayDeque<T>();
     queue.add(props.rawType(source));
     while (!queue.isEmpty()) {
       final var at = props.rawType(queue.poll());
-      if (!reached.add(props.typeName(at))) continue;
-      if (!props.isRecordType(at) && props.properties(at).isEmpty()) continue;
-      if (props.packageName(at).startsWith("java")) continue;
-      for (final var property : props.properties(at)) {
-        final var member = property.member();
-        final var view = rules.containerViewOf(member);
-        final var held = view != null && view.elementType() != null ? view.elementType() : member;
-        if (props.isArrayType(held)) queue.add(props.componentType(held));
-        else if (!props.isPrimitive(held) && !props.isTypeVariable(held)) queue.add(held);
+      if (!names.add(props.typeName(at))) continue;
+      reached.add(at);
+      if (jdk(at)) continue;
+      if (props.isSealedInterfaceType(at)) queue.addAll(props.permittedSubclasses(at));
+      for (final var property : propertiesOf(at)) {
+        final var held = held(property.member());
+        if (held != null) queue.add(held);
       }
     }
     return reached;
+  }
+
+  /** The class a property of type {@code member} holds, through containers at any depth; or null. */
+  private T held(final T member) {
+    var held = member;
+    for (var view = rules.containerViewOf(held); view != null && view.elementType() != null; view = rules.containerViewOf(held)) {
+      held = view.elementType();
+    }
+    if (props.isWildcard(held)) held = props.upperBound(held);
+    if (props.isArrayType(held)) return held(props.componentType(held));
+    return props.isPrimitive(held) || props.isTypeVariable(held) ? null : held;
+  }
+
+  /** Whether {@code type} is a class of the JDK. */
+  private boolean jdk(final T type) {
+    final var name = props.packageName(type);
+    return name.equals("java") || name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.");
   }
 
   /**
@@ -112,7 +132,7 @@ public final class ExceptRules<T> {
     while (!queue.isEmpty()) {
       final var at = props.rawType(queue.poll());
       if (!seen.add(props.typeName(at))) continue;
-      if (props.packageName(at).startsWith("java")) continue;
+      if (jdk(at)) continue;
       final var names = new ArrayList<String>();
       for (final var property : props.properties(at)) {
         names.add(property.name());

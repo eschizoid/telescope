@@ -341,6 +341,15 @@ final class RuntimePaths {
     return null;
   }
 
+  /** What was warned of for a chain no class was initialising when it was built, by what was said. */
+  private static final Set<String> UNHELD_WARNED = ConcurrentHashMap.newKeySet();
+
+  /** Logs, once, a note of what a {@code mapAll} chain counts read without seeing the read. */
+  static void mapAllNote(final Class<?> caller, final String note) {
+    if (caller == null ? !UNHELD_WARNED.add(note) : !WARNED.get(caller).add(note)) return;
+    LOGGER.log(Level.INFO, note);
+  }
+
   /**
    * Warns, once, that the {@code mapAll} chain {@code name}, run without telescope-codegen, cannot
    * check what its lambdas read, and checks only the rest.
@@ -351,7 +360,8 @@ final class RuntimePaths {
     final Class<?> target,
     final String name
   ) {
-    if (caller == null || !WARNED.get(caller).add("lambdas " + name)) return;
+    // A chain built in a method has no initialising class; it is warned of once by its name.
+    if (caller == null ? !UNHELD_WARNED.add("lambdas " + name) : !WARNED.get(caller).add("lambdas " + name)) return;
     LOGGER.log(Level.WARNING, () -> ChainWording.lambdaReadsUnseen(name));
   }
 

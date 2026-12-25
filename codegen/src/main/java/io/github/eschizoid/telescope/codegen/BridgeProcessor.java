@@ -1747,14 +1747,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         error(field, checked.refusal());
         return;
       }
-      final var unread = unreadByAll(label, parsed, checked.byName(), rows);
-      if (unread != null) {
-        error(field, unread);
-        return;
-      }
-      if (parsed.mapAll() != null && parsed.mapAll().all()) {
-        for (final var note : parsed.mapAll().readWhole()) {
+      final var verdict = mapAllVerdict(label, parsed, checked.byName(), rows);
+      if (verdict != null) {
+        for (final var note : verdict.notes()) {
           if (notedReads.add(note)) processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
+        }
+        if (verdict.refusal() != null) {
+          error(field, verdict.refusal());
+          return;
         }
       }
       for (final var pair : checked.casePairs()) {
@@ -12179,16 +12179,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       : null;
   }
 
-  /** The notes of what a mapAll counts read whole, each printed once whatever the rounds. */
+  /** The notes of what a mapAll counts read without seeing it, each printed once whatever the rounds. */
   private final Set<String> notedReads = new HashSet<>();
 
   /**
-   * The refusal of the chain {@code label}, as {@code parsed} reads it, for an {@code except} on a
-   * plain {@code map}, and for a {@code mapAll} whose {@code except} names what it may not or whose
-   * source has a property no word reads and no {@code except} names; or null. {@code byName} is
-   * what its pairs of one name read.
+   * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map}, the
+   * refusal of an {@code except}; for a {@code mapAll}, {@link ReadsAll}'s, over what its words read
+   * and {@code byName}, what its pairs of one name read; null for a chain of neither.
    */
-  private String unreadByAll(
+  private ReadsAll.Verdict mapAllVerdict(
     final String label,
     final FieldRows.Parsed parsed,
     final ReadsAll.Reads<TypeMirror> byName,
@@ -12196,42 +12195,26 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   ) {
     final var mapAll = parsed.mapAll();
     if (mapAll == null) return null;
-    if (!mapAll.all()) return mapAll.excepted().isEmpty() ? null : ChainWording.exceptOffMapAll(label);
+    if (!mapAll.all()) {
+      return mapAll.excepted().isEmpty() ? null : new ReadsAll.Verdict(ChainWording.exceptOffMapAll(label), List.of());
+    }
     final var props = new MirrorProps(processingEnv.getTypeUtils(), processingEnv.getElementUtils());
-    var reads = byName.and(new ReadsAll.Reads<>(mapAll.paths(), Map.of(), Set.of()));
+    var reads = byName.and(new ReadsAll.Reads<>(mapAll.paths(), Map.of(), Set.of(), mapAll.notes()));
     final var seen = new HashSet<String>();
-    for (final var whole : mapAll.wholeFrom()) reads = reads.and(chainReads(whole, parsed.source(), rows, props, seen));
-    final var read = new ArrayList<ExceptRules.Read<TypeMirror>>();
-    for (final var path : reads.paths()) {
-      for (final var hop : path.hops()) read.add(new ExceptRules.Read<>(hop.owner(), hop.property(), path.word()));
+    for (final var whole : mapAll.wholeFrom()) {
+      reads = reads.and(chainReads(label, whole, parsed.source(), rows, props, seen));
     }
-    for (final var entry : reads.byName().entrySet()) {
-      final var owner = processingEnv.getElementUtils().getTypeElement(entry.getKey().replace('$', '.'));
-      if (owner == null) continue;
-      for (final var property : entry.getValue()) {
-        read.add(new ExceptRules.Read<>(owner.asType(), property, "its pair of one name"));
-      }
-    }
-    final var refusedExcept = new ExceptRules<>(props).refusal(
-      label,
-      parsed.source().asType(),
-      mapAll.excepted(),
-      read
-    );
-    if (refusedExcept != null) return refusedExcept;
-    final var excepted = new HashSet<String>();
-    for (final var named : mapAll.excepted()) {
-      excepted.add(props.typeName(props.rawType(named.owner())) + "#" + named.property());
-    }
-    return new ReadsAll<>(props).refusal(label, parsed.source().asType(), reads, excepted);
+    return new ReadsAll<>(props).check(label, parsed.source().asType(), reads, mapAll.excepted(), true);
   }
 
   /**
-   * What the chain {@code field} holds reads, its pairs of one name included, where it maps {@code
-   * source}, the class of a chain handing it the whole source; nothing for another field, or one
-   * read already, as {@code seen} holds them.
+   * What the mapper {@code field} reads of {@code source}, the class of the chain {@code label}
+   * handing it the whole source: a chain's reads, its pairs of one name included, where it maps
+   * {@code source} or a class {@code source} extends; every property, with a note, for a mapper
+   * that is no chain; nothing for one read already, as {@code seen} holds them.
    */
   private ReadsAll.Reads<TypeMirror> chainReads(
+    final String label,
     final VariableElement field,
     final TypeElement source,
     final FieldRows rows,
@@ -12239,11 +12222,19 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<String> seen
   ) {
     if (!seen.add(FieldRows.chainKey(field))) return ReadsAll.Reads.none();
+    final var name = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
+    final var types = processingEnv.getTypeUtils();
     if (!(rows.read(field) instanceof FieldRows.Parsed named) || named.chain() == null || named.mapAll() == null) {
+      return new ReadsAll.Reads<>(
+        List.of(new ReadsAll.Path<>(List.of(), "from(" + field.getSimpleName() + ")")),
+        Map.of(),
+        Set.of(),
+        List.of(ChainWording.wholeToMapper(label, source.getSimpleName().toString(), name))
+      );
+    }
+    if (!types.isAssignable(types.erasure(source.asType()), types.erasure(named.source().asType()))) {
       return ReadsAll.Reads.none();
     }
-    if (!named.source().equals(source)) return ReadsAll.Reads.none();
-    final var types = processingEnv.getTypeUtils();
     final var checked = new ChainRules<>(props).check(
       FieldRows.chainKey(field),
       named.source().asType(),
@@ -12251,12 +12242,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       named.chain(),
       (type, property) -> types.asElement(type) instanceof TypeElement owner && noWriteMember(owner, property)
     );
-    final var name = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
-    final var paths = new ArrayList<ReadsAll.Path<TypeMirror>>();
-    for (final var path : named.mapAll().paths())
-      paths.add(new ReadsAll.Path<>(path.hops(), path.word() + " of " + name));
-    var reads = checked.byName().and(new ReadsAll.Reads<>(List.copyOf(paths), Map.of(), Set.of()));
-    for (final var whole : named.mapAll().wholeFrom()) reads = reads.and(chainReads(whole, source, rows, props, seen));
+    var reads = checked
+      .byName()
+      .and(new ReadsAll.Reads<TypeMirror>(named.mapAll().paths(), Map.of(), Set.of(), List.of()).placedIn(" of " + name));
+    for (final var whole : named.mapAll().wholeFrom()) {
+      reads = reads.and(chainReads(label, whole, source, rows, props, seen));
+    }
     return reads;
   }
 

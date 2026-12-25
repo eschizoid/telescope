@@ -167,22 +167,12 @@ final class ApplyWords {
     if (path == null || !(path.getLeaf() instanceof VariableTree variable)) return false;
     final var calls = calls(variable.getInitializer());
     if (calls == null) return false;
-    final var select = calls.getFirst().getMethodSelect();
-    if (select instanceof MemberSelectTree member) {
-      final var qualifier = member.getExpression().toString();
-      return qualifier.equals("Telescope") || qualifier.equals(TELESCOPE_FQN);
-    }
-    for (Element at = field.getEnclosingElement(); at instanceof TypeElement type; at = type.getEnclosingElement()) {
-      for (final var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
-        if (method.getSimpleName().contentEquals("apply")) return false;
-      }
-    }
-    for (final var imported : path.getCompilationUnit().getImports()) {
-      if (!imported.isStatic()) continue;
-      final var text = imported.getQualifiedIdentifier().toString();
-      if (text.equals(TELESCOPE_FQN + ".*") || text.equals(TELESCOPE_FQN + ".apply")) return true;
-    }
-    return false;
+    if (FieldRows.startsAtTelescope(path.getCompilationUnit(), field, calls.getFirst())) return true;
+    // Any other way of writing the call, javac's resolution decides.
+    return (
+      trees.getElement(new TreePath(path, calls.getFirst())) instanceof ExecutableElement start &&
+      ((TypeElement) start.getEnclosingElement()).getQualifiedName().contentEquals(TELESCOPE_FQN)
+    );
   }
 
   /**

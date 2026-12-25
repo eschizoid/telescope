@@ -409,7 +409,7 @@ public final class ChainRules<T> {
         .computeIfAbsent(source, __ -> new HashSet<>())
         .addAll(byName.getOrDefault(key(pair.source(), pair.target()), Set.of()));
     }
-    return new ReadsAll.Reads<>(List.of(), Map.copyOf(read), Set.copyOf(converted));
+    return new ReadsAll.Reads<>(List.of(), Map.copyOf(read), Set.copyOf(converted), List.of());
   }
 
   /**

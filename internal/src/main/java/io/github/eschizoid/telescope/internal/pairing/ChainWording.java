@@ -1208,10 +1208,18 @@ public final class ChainWording {
       listed(unread) +
       "\n  Read " +
       (unread.size() == 1 ? "it" : "each") +
-      " in a word, or say it is not read on purpose: except(" +
-      String.join(", ", accessors) +
-      ")"
+      " in a word, or say it is not read on purpose: " +
+      excepts(accessors)
     );
+  }
+
+  /** {@code accessors} as {@code except} calls, six to a call, the most one call takes. */
+  private static String excepts(final List<String> accessors) {
+    final var calls = new ArrayList<String>();
+    for (var i = 0; i < accessors.size(); i += 6) {
+      calls.add("except(" + String.join(", ", accessors.subList(i, Math.min(i + 6, accessors.size()))) + ")");
+    }
+    return String.join(".", calls);
   }
 
   /**
@@ -1239,6 +1247,72 @@ public final class ChainWording {
       " as read, every property below it included, since " +
       method +
       " takes it whole"
+    );
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} counts {@code place}, written {@code
+   * Source.property...}, as read with everything below it, for {@code reason}, a clause, as {@code
+   * "Texts.door takes it whole"} or {@code "a lambda turns it into text"}.
+   */
+  public static String readWholeBecause(final String field, final String place, final String reason) {
+    return field + ": mapAll counts " + place + " as read, every property below it included, since " + reason;
+  }
+
+  /**
+   * The note that a {@code mapAll} cannot see {@code member} of {@code owner}: a public field, as
+   * {@code secret}, or a method of no getter's name, as {@code secret()}.
+   */
+  public static String unseenReader(final String owner, final String member) {
+    return (
+      "mapAll does not ask about " +
+      owner +
+      "." +
+      member +
+      (member.endsWith("()") ? ", a method of no getter's name" : ", a public field") +
+      ", since only a record component or a getter is a property"
+    );
+  }
+
+  /** The note that a {@code mapAll} cannot follow the type variable {@code variable} at {@code place}. */
+  public static String unseenVariable(final String place, final String variable) {
+    return "mapAll does not ask about what " + place + " holds, a " + variable + " no class gives a type";
+  }
+
+  /** The note that a {@code mapAll} does not ask about the keys, of class {@code keys}, of the map at {@code place}. */
+  public static String unseenKeys(final String place, final String keys) {
+    return "mapAll does not ask about the keys of " + place + ", each a " + keys;
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} hands {@code place} to {@code mapper}, a
+   * plain {@code map}, which reads only what its words name.
+   */
+  public static String plainMapperHanded(final String field, final String place, final String mapper) {
+    return (
+      field +
+      ": mapAll counts " +
+      place +
+      " as read by " +
+      mapper +
+      ", a map(...) mapper, which reads only what its words name; write " +
+      mapper +
+      " with mapAll to have it ask about the rest"
+    );
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} hands its whole source, {@code source},
+   * to {@code mapper}, which is no chain, and so counts every property read.
+   */
+  public static String wholeToMapper(final String field, final String source, final String mapper) {
+    return (
+      field +
+      ": mapAll counts every property of " +
+      source +
+      " as read, since it hands the whole source to " +
+      mapper +
+      ", whose reads it cannot see"
     );
   }
 

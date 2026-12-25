@@ -17,6 +17,17 @@ package io.github.eschizoid.telescope.internal.pairing;
  */
 public final class PropertyNames {
 
+  /**
+   * The property a reader named {@code method} reads: {@code x} for {@code getX}, and for {@code
+   * isX} where it gives a boolean ({@code bool}); else the method's own name, as a fluent reader's.
+   */
+  public static String readerProperty(final String method, final boolean bool) {
+    final var afterGet = afterGet(method);
+    if (afterGet != null) return afterGet;
+    final var afterIs = bool ? afterIs(method) : null;
+    return afterIs != null ? afterIs : method;
+  }
+
   private PropertyNames() {}
 
   /**
