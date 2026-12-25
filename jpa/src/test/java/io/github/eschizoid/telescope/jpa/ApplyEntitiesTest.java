@@ -146,7 +146,7 @@ class ApplyEntitiesTest {
       OrderMappers.ORDER_CHANGES  OrderChanges → Order  generated code, %1$sOrderMappers_ORDER_CHANGES
         number         protect(Order::getNumber)
         address        by name
-        customer       by name, a reference to Customer
+        customer       by name, a reference to Customer by id through EntityManager, no EntityManager bound
         lines          each(Order::getLines, OrderMappers.ORDER_LINE)
                          OrderMappers.ORDER_LINE  LineEdit → OrderLine  generated code, %1$sOrderMappers_ORDER_LINE
                            id         matching(OrderLine::getId)
