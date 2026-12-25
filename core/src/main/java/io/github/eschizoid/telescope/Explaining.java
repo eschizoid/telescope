@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
@@ -456,11 +457,7 @@ final class Explaining {
         "by name" + converted(sentProperties.get(entries.sent()), property),
         nestedPlan(entries.pair(), steps, plan, chain, context, pairs)
       );
-      case ApplyRules.Refer<Type> refer -> new Line(
-        name,
-        "by name, a reference to " + PROPS.simpleName(refer.reference().entity()),
-        List.of()
-      );
+      case ApplyRules.Refer<Type> refer -> new Line(name, referText(held, refer, context.bound), List.of());
       case ApplyRules.Worded<Type> worded -> {
         final var word = plan.words().get(worded.word());
         final var text = text(word, held, sent, chain.caller(), context.bound, null);
@@ -485,6 +482,28 @@ final class Explaining {
       case ApplyRules.Each<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
       case ApplyRules.EachValue<Type> each -> eachLine(name, plan.words().get(each.word()), held, sent, chain, context);
     };
+  }
+
+  /**
+   * The text of {@code refer}, a reference to an entity written into a property of {@code held}:
+   * what it refers to and by which identifier, the service it is made through, and whether one is
+   * bound, as {@code by name, a reference to Product by id through EntityManager, no EntityManager
+   * bound}.
+   */
+  private static String referText(final Class<?> held, final ApplyRules.Refer<Type> refer, final boolean bound) {
+    final var resolver = ContainerCopy.reference(held, refer.property()).resolver().getSimpleName();
+    return (
+      "by name, a reference to " +
+      PROPS.simpleName(refer.reference().entity()) +
+      " by " +
+      refer.reference().identifier() +
+      " through " +
+      resolver +
+      ", " +
+      (bound ? "" : "no ") +
+      resolver +
+      " bound"
+    );
   }
 
   /** The line of the {@code each} {@code word} writing held property {@code name}. */
