@@ -738,6 +738,7 @@ class EntityGuideTest {
           .each(Order::getLines, NEW_LINE);
       Updater<LineChanges, OrderLine> LINE = apply(LineChanges.class).to(OrderLine.class)
           .matching(OrderLine::getId)
+          .setOnce(OrderLine::getSku).from(LineChanges::sku)
           .setOnce(OrderLine::getUnitPrice).using(Catalog::price);
       Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
           .each(Order::getLines, LINE)

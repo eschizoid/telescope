@@ -8,6 +8,7 @@ import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
@@ -41,6 +43,9 @@ abstract class OrderResourceContract {
   @Autowired
   private EntityManagerFactory factory;
 
+  @Autowired
+  private RacingCatalog catalog;
+
   private EntityManager entities;
 
   private Long customer;
@@ -50,6 +55,12 @@ abstract class OrderResourceContract {
     entities = SharedEntityManagerCreator.createSharedEntityManager(factory);
     customer = HeroApplication.seed(transactions, entities);
   }
+
+  /**
+   * What the resource answers the later of two PATCHes that both read version 0 and write at the
+   * same moment, which the version check passes and the flush refuses.
+   */
+  protected abstract HttpStatus atTheSameMoment();
 
   /** The identifier of the line of order {@code number} whose SKU is {@code sku}. */
   private Long lineId(final String number, final String sku) {
@@ -266,6 +277,57 @@ abstract class OrderResourceContract {
     assertThat(refused.getBody()).containsEntry("field", "lines[0].id");
     assertThat(stored("SO-1001")).isEqualTo("STANDARD v0 customer ok [PEN-01 x2 at 1.50 of SO-1001]");
     assertThat(stored("SO-1002")).isEqualTo("null v0 customer ok [BAG-04 x3 at 10.00 of SO-1002]");
+  }
+
+  /** What a PATCH of order SO-1001 sending {@code body} answers. */
+  private ResponseEntity<Map<String, Object>> patch(final String body) {
+    return client()
+      .patch()
+      .uri("/orders/SO-1001")
+      .contentType(MediaType.APPLICATION_JSON)
+      .body(body)
+      .retrieve()
+      .onStatus(status -> true, (request, response) -> {})
+      .toEntity(JSON_OBJECT);
+  }
+
+  @Test
+  @DisplayName(
+    "of two PATCHes that read version 0 and write at the same moment, the later one is refused at flush, and" +
+      " writes nothing"
+  )
+  void twoAtOnce() {
+    catalog.beforeNextPrice(() -> {
+      final var first = CompletableFuture.supplyAsync(() -> patch("{\"version\":0,\"delivery\":\"EXPRESS\"}")).join();
+      assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
+    });
+    final var later = patch("{\"version\":0,\"lines\":[{\"sku\":\"BAG-04\",\"quantity\":1}]}");
+    assertThat(later.getStatusCode()).isEqualTo(atTheSameMoment());
+    assertThat(stored("SO-1001")).isEqualTo("EXPRESS v1 customer ok [PEN-01 x2 at 1.50 of SO-1001]");
+  }
+
+  @Test
+  @DisplayName(
+    "a held line sent with its own SKU keeps it, one sent with another SKU answers 422 naming it, and a new line" +
+      " without a quantity answers 422 naming it, each writing nothing"
+  )
+  void aLineIsMadeForOneProduct() {
+    final var pen = lineId("SO-1001", "PEN-01");
+    final var anotherSku = patch("{\"version\":0,\"lines\":[{\"id\":" + pen + ",\"sku\":\"BAG-04\"}]}");
+    assertThat(anotherSku.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+    assertThat(anotherSku.getBody())
+      .containsEntry("field", "lines[0].sku")
+      .containsEntry("detail", "lines[0].sku: only a new element takes a sku");
+    assertThat(stored("SO-1001")).isEqualTo("STANDARD v0 customer ok [PEN-01 x2 at 1.50 of SO-1001]");
+    final var noQuantity = patch(
+      "{\"version\":0,\"lines\":[{\"id\":" + pen + ",\"quantity\":9},{\"sku\":\"BAG-04\"}]}"
+    );
+    assertThat(noQuantity.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
+    assertThat(noQuantity.getBody()).containsEntry("field", "lines[1].quantity");
+    assertThat(stored("SO-1001")).isEqualTo("STANDARD v0 customer ok [PEN-01 x2 at 1.50 of SO-1001]");
+    final var ownSku = patch("{\"version\":0,\"lines\":[{\"id\":" + pen + ",\"sku\":\"PEN-01\",\"quantity\":9}]}");
+    assertThat(ownSku.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(stored("SO-1001")).isEqualTo("STANDARD v1 customer ok [PEN-01 x9 at 1.50 of SO-1001]");
   }
 
   @Test

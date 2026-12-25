@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.consumer;
 import io.github.eschizoid.telescope.consumer.byhand.ByHandApplication;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.HttpStatus;
 
 /**
  * The entity guide's resource written by hand, with no telescope mapper and no telescope
@@ -14,4 +15,10 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
   webEnvironment = WebEnvironment.RANDOM_PORT,
   properties = "spring.jpa.open-in-view=false"
 )
-class ByHandOrderResourceTest extends OrderResourceContract {}
+class ByHandOrderResourceTest extends OrderResourceContract {
+
+  @Override
+  protected HttpStatus atTheSameMoment() {
+    return HttpStatus.CONFLICT;
+  }
+}

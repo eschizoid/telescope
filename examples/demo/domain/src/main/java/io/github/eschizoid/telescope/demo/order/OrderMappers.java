@@ -182,6 +182,8 @@ public final class OrderMappers {
   public static final Updater<LineChanges, OrderLine> LINE_CHANGES = apply(LineChanges.class)
     .to(OrderLine.class)
     .matching(OrderLine::getId)
+    .setOnce(OrderLine::getSku)
+    .from(LineChanges::sku)
     .setOnce(OrderLine::getName)
     .using(Catalog::name)
     .setOnce(OrderLine::getUnitPrice)

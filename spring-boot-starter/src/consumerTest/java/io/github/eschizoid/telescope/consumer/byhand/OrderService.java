@@ -69,27 +69,37 @@ public class OrderService {
         // a field the client left out is null, and writing it erases the stored value
         if (changes.delivery() != null) order.setDelivery(changes.delivery());
         if (changes.lines() != null) {
-          // without this, a PATCH writes into a line of another order
+          // without this, a PATCH writes into a line of another order, makes a line with no
+          // quantity,
+          // or moves a line to another product at the price of the old one
           for (var i = 0; i < changes.lines().size(); i++) {
-            final var id = changes.lines().get(i).id();
-            if (
-              id != null &&
-              order
-                .getLines()
-                .stream()
-                .noneMatch(l -> l.getId().equals(id))
-            ) {
-              throw new RefusedValueException(
-                "lines[" + i + "].id",
-                "Order.lines holds no OrderLine whose id is " + id + "; nothing was written"
+            final var sent = changes.lines().get(i);
+            if (sent.id() == null) {
+              if (sent.quantity() == null) throw new RefusedValueException(
+                "lines[" + i + "].quantity",
+                "a new line needs a quantity"
               );
+              continue;
             }
+            final var held = order
+              .getLines()
+              .stream()
+              .filter(l -> l.getId().equals(sent.id()))
+              .findFirst();
+            if (held.isEmpty()) throw new RefusedValueException(
+              "lines[" + i + "].id",
+              "Order.lines holds no OrderLine whose id is " + sent.id() + "; nothing was written"
+            );
+            if (sent.sku() != null && !sent.sku().equals(held.get().getSku())) throw new RefusedValueException(
+              "lines[" + i + "].sku",
+              "only a new element takes a sku"
+            );
           }
           for (final var sent : changes.lines()) {
             if (sent.id() == null) {
               final var line = new OrderLine();
               line.setSku(sent.sku());
-              line.setQuantity(sent.quantity() == null ? 0 : sent.quantity());
+              line.setQuantity(sent.quantity());
               line.setUnitPrice(catalog.price(sent));
               line.setOrder(order); // without this, the line is stored with no order
               order.getLines().add(line);
@@ -101,7 +111,6 @@ public class OrderService {
               .filter(l -> l.getId().equals(sent.id()))
               .findFirst()
               .orElseThrow();
-            if (sent.sku() != null) held.setSku(sent.sku());
             if (sent.quantity() != null) held.setQuantity(sent.quantity());
           }
         }

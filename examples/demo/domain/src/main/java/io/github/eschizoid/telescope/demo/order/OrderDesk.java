@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.demo.order;
 
 import io.github.eschizoid.telescope.Sources;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
 import io.github.eschizoid.telescope.demo.api.LineChanges;
@@ -141,8 +142,13 @@ public final class OrderDesk {
     }
   }
 
+  /** Each changed line's quantity, which a new line must send and a held one may leave out. */
   private static void checkChangedLines(final List<LineChanges> lines) {
-    for (final var line : lines) {
+    for (var i = 0; i < lines.size(); i++) {
+      final var line = lines.get(i);
+      if (line.id() == null && line.quantity() == null) {
+        throw new RefusedValueException("lines[" + i + "].quantity", "a new line needs a quantity");
+      }
       if (line.quantity() != null && line.quantity() < 1) {
         throw new IllegalArgumentException("line " + line.sku() + " has a quantity of " + line.quantity());
       }

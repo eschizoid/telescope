@@ -148,11 +148,11 @@ class OrderDeskTest {
   }
 
   @Test
-  @DisplayName("a PATCH writes the tags it sends, as sent, into the list the order holds")
-  void aPatchWritesTheTagsAsSent() {
+  @DisplayName("a PATCH that sends a tag twice stores it once, through addTag, in the list the order holds")
+  void aPatchStoresEachTagOnce() {
     final var order = desk.get("SO-1001");
     final var heldTags = order.getTags();
-    desk.change("SO-1001", new OrderChanges(null, null, null, null, List.of("rush", "gift"), null));
+    desk.change("SO-1001", new OrderChanges(null, null, null, null, List.of("rush", "gift", "rush"), null));
     assertThat(order.getTags()).isSameAs(heldTags).containsExactly("rush", "gift");
   }
 

@@ -27,6 +27,8 @@ public interface OrderMappers {
   Updater<LineChanges, OrderLine> LINE = apply(LineChanges.class)
     .to(OrderLine.class)
     .matching(OrderLine::getId)
+    .setOnce(OrderLine::getSku)
+    .from(LineChanges::sku)
     .setOnce(OrderLine::getUnitPrice)
     .using(Catalog::price);
 

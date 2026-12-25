@@ -19,26 +19,32 @@ public Optional<Order> change(String number, OrderChanges changes) {
     // a field the client left out is null, and writing it erases the stored value
     if (changes.delivery() != null) order.setDelivery(changes.delivery());
     if (changes.lines() != null) {
-      // without this, a PATCH writes into a line of another order
+      // without this, a PATCH writes into a line of another order, makes a line with no quantity,
+      // or moves a line to another product at the price of the old one
       for (var i = 0; i < changes.lines().size(); i++) {
-        final var id = changes.lines().get(i).id();
-        if (id != null && order.getLines().stream().noneMatch(l -> l.getId().equals(id))) {
-          throw new RefusedValueException("lines[" + i + "].id",
-            "Order.lines holds no OrderLine whose id is " + id + "; nothing was written");
+        final var sent = changes.lines().get(i);
+        if (sent.id() == null) {
+          if (sent.quantity() == null)
+            throw new RefusedValueException("lines[" + i + "].quantity", "a new line needs a quantity");
+          continue;
         }
+        final var held = order.getLines().stream().filter(l -> l.getId().equals(sent.id())).findFirst();
+        if (held.isEmpty()) throw new RefusedValueException("lines[" + i + "].id",
+          "Order.lines holds no OrderLine whose id is " + sent.id() + "; nothing was written");
+        if (sent.sku() != null && !sent.sku().equals(held.get().getSku()))
+          throw new RefusedValueException("lines[" + i + "].sku", "only a new element takes a sku");
       }
       for (final var sent : changes.lines()) {
         if (sent.id() == null) {
           final var line = new OrderLine();
           line.setSku(sent.sku());
-          line.setQuantity(sent.quantity() == null ? 0 : sent.quantity());
+          line.setQuantity(sent.quantity());
           line.setUnitPrice(catalog.price(sent));
           line.setOrder(order); // without this, the line is stored with no order
           order.getLines().add(line);
           continue;
         }
         final var held = order.getLines().stream().filter(l -> l.getId().equals(sent.id())).findFirst().orElseThrow();
-        if (sent.sku() != null) held.setSku(sent.sku());
         if (sent.quantity() != null) held.setQuantity(sent.quantity());
       }
     }
@@ -61,7 +67,8 @@ public interface OrderMappers {
   // apply(sent).to(held): what a PATCH writes into an order it holds; a property is written from the one of its name
   Updater<LineChanges, OrderLine> LINE = apply(LineChanges.class).to(OrderLine.class)
     .matching(OrderLine::getId)                               // a line sent with an id changes the line of that id
-    .setOnce(OrderLine::getUnitPrice).using(Catalog::price);  // a new line is priced by the Catalog bean
+    .setOnce(OrderLine::getSku).from(LineChanges::sku)        // a line keeps the product it was made for
+    .setOnce(OrderLine::getUnitPrice).using(Catalog::price);  // and that day's price, from the Catalog bean
 
   Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
     .each(Order::getLines, LINE)
@@ -92,7 +99,7 @@ PATCH /orders/SO-1001
 HTTP/1.1 200 OK
 {"number": "SO-1001", "version": 1,
  "lines": [{"id": 1, "sku": "PEN-01", "quantity": 5, "unitPrice": 1.50},
-           {"sku": "BAG-04", "quantity": 1, "unitPrice": 10.00}], "total": 17.50, …}
+           {"id": 2, "sku": "BAG-04", "quantity": 1, "unitPrice": 10.00}], "total": 17.50, …}
 
 PATCH /orders/SO-1001
 {"version": 0, "delivery": "EXPRESS"}
@@ -101,12 +108,14 @@ HTTP/1.1 409 Conflict
 {"detail": "The order has changed since you read it: it is at version 1, and the edit sends version 0. Read it again and resend the edit.", …}
 ```
 
-The hand-written version gives both the same status and writes the same rows, with a 409 detail of its own. What you
-stop getting wrong:
+For an edit sent against a version the order has moved past, the hand-written version gives the same status and writes
+the same rows, with a 409 detail of its own. Two edits written at the same moment answer differently
+([two people at once](#two-people-at-once)). What you stop getting wrong:
 
 - A field the client leaves out is never written, so a PATCH cannot erase it with a null, in the order or in a line.
 - A line is found by its `id` among the order's own lines: an `id` of another order's line answers 422, and nothing is
   written.
+- A line keeps the product it was made for, and the price of that day: another SKU for a held line answers 422.
 - Each new line points back at its order, and a change to the lines alone still moves the order's version.
 - A property sent that nothing reads fails the build, and so does a protected property a change sends.
 
@@ -122,10 +131,19 @@ The mapper fields live in an interface of your own, here `OrderMappers`, which i
   no word. `protect` is a guard: it names what no change may write, and the build stops if `OrderChanges` ever sends it.
 - The version travels with the change, named in `except` so the updater leaves it to the service. With `telescope-jpa`,
   which both starters bring, the generated identifier and the version are never written by a change.
-- A line sent with its `id` is changed in place, and a field it leaves out stays. A line sent without one is built whole
-  and priced by `setOnce`, which runs only for a line the change makes, never for a held one. `update` never removes a
-  line: remove one in the service, with `order.getLines().removeIf(...)`
+- A line sent with its `id` is changed in place, and a field it leaves out stays. A line sent without one is built
+  whole. `update` never removes a line: remove one in the service, with `order.getLines().removeIf(...)`
   ([changing an object](changing-an-object.md#an-orders-items)).
+- `setOnce` writes a property when the element is made. Sent again for a held one, the same value is fine and another is
+  refused. Order SO-1001 holds line 1, `PEN-01 ×2 @1.50`:
+
+  | A line sent                        | What the PATCH does                                                        |
+  | ---------------------------------- | -------------------------------------------------------------------------- |
+  | `{"id": 1, "quantity": 9}`         | line 1 becomes `PEN-01 ×9 @1.50`                                           |
+  | `{"id": 1, "sku": "PEN-01"}`       | changes nothing                                                            |
+  | `{"sku": "BAG-04", "quantity": 1}` | makes a new line, `BAG-04 ×1 @10.00`                                       |
+  | `{"id": 1, "sku": "BAG-04"}`       | answers 422 `lines[0].sku: only a new element takes a sku`, writes nothing |
+
 - Each new line points back at its order through the property `mappedBy` names, so `Order` needs no `addLine`
   ([back-references](../jpa/README.md#a-new-element-points-back-at-its-owner)), and a change to the lines alone moves
   the order's version with no annotation on the collection.
@@ -140,6 +158,25 @@ The mapper fields live in an interface of your own, here `OrderMappers`, which i
   Gradle puts it under `build/generated/sources/annotationProcessor`, and Maven under
   `target/generated-sources/annotations`.
 
+## Two people at once
+
+Two checks catch two clients who change one order. The version in the request catches the one who read before: the order
+has moved past the version their PATCH sends, and the service refuses it with `StaleEditException` before anything is
+written, which the starter answers with 409, as above. `@Version` catches the one who writes at the same moment: both
+read version 0, both pass the service's check, and the later transaction fails at flush, when Hibernate's update of the
+order finds no row at version 0. Spring reports that as `ObjectOptimisticLockingFailureException`. The starter answers
+only its own `StaleEditException`, so the later PATCH answers 500, with nothing written. The hand-written controller at
+the end of this page answers it with 409, since its flush throws the `OptimisticLockException` its handler takes. To
+answer 409 on this resource too, add a handler to the controller:
+
+<!-- prettier-ignore -->
+```java
+@ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+ProblemDetail concurrent(ObjectOptimisticLockingFailureException e) {
+  return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "The order changed while you saved yours. Read it again.");
+}
+```
+
 ## Placing an order
 
 A POST names the customer by id, and sends each line as a SKU and a quantity. The server prices each line:
@@ -152,7 +189,7 @@ POST /orders
 HTTP/1.1 201 Created
 Location: /orders/SO-1002
 {"number": "SO-1002", "version": 0, "customerName": "Ada Lovelace", "delivery": "EXPRESS",
- "lines": [{"sku": "BAG-04", "quantity": 3, "unitPrice": 10.00}], "total": 30.00, …}
+ "lines": [{"id": 3, "sku": "BAG-04", "quantity": 3, "unitPrice": 10.00}], "total": 30.00, …}
 ```
 
 The request is two records:
@@ -253,7 +290,7 @@ GET /orders/SO-1001
 HTTP/1.1 200 OK
 {"number": "SO-1001", "version": 1, "customerName": "Ada Lovelace", "delivery": "STANDARD",
  "lines": [{"id": 1, "sku": "PEN-01", "quantity": 5, "unitPrice": 1.50},
-           {"sku": "BAG-04", "quantity": 1, "unitPrice": 10.00}], "total": 17.50, …}
+           {"id": 2, "sku": "BAG-04", "quantity": 1, "unitPrice": 10.00}], "total": 17.50, …}
 ```
 
 The handler maps the entity the service answers through the bean of `DTO`:
@@ -423,7 +460,8 @@ The tests both resources share cover reading one order and a page of them, placi
 not exist, a PATCH changing a line by its `id` and adding one, a PATCH of the lines alone moving the version, 422 for an
 `id` of another order's line, and 409 with nothing written for a stale PATCH. Only the resource telescope maps is tested
 for the rest of this page: 422 naming `customer` for an unknown customer, 422 naming `lines[1].sku` for an unknown SKU,
-and 409 naming `number` for a number already taken. The code below has none of those answers.
+and 409 naming `number` for a number already taken. By hand, an unknown SKU answers 422 too, since the catalog refuses
+it, but names `sku` without the line; the code below has no answer of its own for the other two.
 
 <!-- prettier-ignore -->
 ```java

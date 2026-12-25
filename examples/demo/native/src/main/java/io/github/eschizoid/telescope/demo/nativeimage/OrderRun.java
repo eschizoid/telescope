@@ -45,6 +45,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -547,6 +548,16 @@ public final class OrderRun {
   }
 
   private static void shelfRestock() {
+    final var stockRuns = ShelfEdits.STOCK.explain().declared().map(OpticNode.Declared::runs);
+    expect(
+      stockRuns.equals(Optional.of(OpticNode.Runs.GENERATED)),
+      "the stock mapper is not on the generated path: " + ShelfEdits.STOCK.explain()
+    );
+    final var restockRuns = ShelfEdits.RESTOCK.explain().declared().map(OpticNode.Declared::runs);
+    expect(
+      restockRuns.equals(Optional.of(OpticNode.Runs.GENERATED)),
+      "the restock updater is not on the generated path: " + ShelfEdits.RESTOCK.explain()
+    );
     expect(ShelfEdits.STOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.STOCK.needs());
     expect(ShelfEdits.RESTOCK.needs().equals(List.of(Bins.class)), "services: " + ShelfEdits.RESTOCK.needs());
     final var bins = new Bins("A3");
