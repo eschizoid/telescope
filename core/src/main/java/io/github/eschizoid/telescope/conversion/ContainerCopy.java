@@ -1271,6 +1271,23 @@ public final class ContainerCopy {
   }
 
   /**
+   * The failure a generated mapper throws where the constructor of a container class it builds as
+   * itself threw {@code thrown}: the refusal naming the class, with {@code thrown} as its cause,
+   * which the conversion of the property holding the container names by the property as it travels
+   * out. The runtime path calls the constructor when it builds the mapper, and refuses the mapper
+   * with what it threw instead.
+   *
+   * <p>Codegen-support seam: a generated mapper calls it in the handler around the constructor.
+   *
+   * @param thrown what the constructor threw
+   * @param container the container class
+   * @return the refusal, to be thrown
+   */
+  public static RuntimeException notBuilt(final RuntimeException thrown, final Class<?> container) {
+    return ValueRefused.unbuilt(container.getCanonicalName(), thrown);
+  }
+
+  /**
    * {@code value}, source property {@code property} of a pair an edit writes, converted by {@code
    * convert}, with a value it refuses thrown on named by the property, as it travels out. Nothing
    * is converted again: the position of an element refused is added by the loop converting it, as

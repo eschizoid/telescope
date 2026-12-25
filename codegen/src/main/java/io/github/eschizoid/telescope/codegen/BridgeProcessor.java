@@ -7253,7 +7253,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String ordering
   ) {
     if (!ordering.isEmpty()) {
-      return (
+      return constructed(
+        implFqn,
         ordering + " == null ? new " + implFqn + typeArgs + "() : new " + implFqn + typeArgs + "(" + ordering + ")"
       );
     }
@@ -7273,8 +7274,28 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       case COUNT -> "new " + implFqn + typeArgs + "(src.size())";
       case TABLE_ARITHMETIC -> "new " + implFqn + typeArgs + "((int) Math.ceil(src.size() / 0.75d))";
       case KEY_CLASS -> "new " + implFqn + typeArgs + "(" + keyClassLiteral(container) + ")";
-      case NO_ARG, ORDERING -> "new " + implFqn + typeArgs + "()";
+      case NO_ARG, ORDERING -> constructed(implFqn, "new " + implFqn + typeArgs + "()");
     };
+  }
+
+  /**
+   * {@code alloc}, a call to the constructor of {@code implFqn}, with a failure the constructor
+   * throws rethrown as {@code ContainerCopy.notBuilt} words it, naming the class with the failure
+   * as its cause, where the class is an application's own; a {@code java.*} class is called as it
+   * is. The processor cannot call a constructor, so a generated mapper learns of its failure only
+   * when it builds one. A switch expression holds the handler, so the call keeps its own type.
+   */
+  private static String constructed(final String implFqn, final String alloc) {
+    if (implFqn.startsWith("java.")) return alloc;
+    return (
+      "switch (0) { default -> { try { yield " +
+      alloc +
+      "; } catch (final RuntimeException __thrown) { throw " +
+      CONTAINER_COPY +
+      ".notBuilt(__thrown, " +
+      implFqn +
+      ".class); } } }"
+    );
   }
 
   /**
@@ -10675,9 +10696,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // A type that declares no parameters still keeps whatever order its declaration promises, so
       // it is allocated the same way, only without the arguments it has nowhere to put.
       final var ordering = orderingArg(kind, container, implFqn, elementsPreserved);
-      return ordering.isEmpty()
-        ? "new " + implFqn + "()"
-        : ordering + " == null ? new " + implFqn + "() : new " + implFqn + "(" + ordering + ")";
+      return constructed(
+        implFqn,
+        ordering.isEmpty()
+          ? "new " + implFqn + "()"
+          : ordering + " == null ? new " + implFqn + "() : new " + implFqn + "(" + ordering + ")"
+      );
     }
     final var args = allocTypeArguments(container, kind)
       .stream()

@@ -16,7 +16,8 @@ import java.util.function.Function;
  * <p>It is the {@link IllegalArgumentException} a caller of {@code Telescope.fromMap} or of a
  * generated {@code @FromMap} binder sees, and the one a {@code map(...).to(...)} mapper throws for
  * a null it would have to write into a primitive, its path named by the source properties and
- * positions it was read through.
+ * positions it was read through. A generated mapper throws it too for a container class whose
+ * constructor threw while it built one, with what the constructor threw as its cause.
  */
 public final class ValueRefused extends IllegalArgumentException {
 
@@ -90,6 +91,18 @@ public final class ValueRefused extends IllegalArgumentException {
   public static ValueRefused needed(final String property, final String type) {
     final var reason = PairingMessages.valueNeeded(property, type);
     return new ValueRefused(path -> path.isEmpty() ? reason : path + ": " + reason, null, true);
+  }
+
+  /**
+   * The refusal of a container of class {@code container} whose constructor threw {@code thrown},
+   * which it carries as its cause, in the words {@link PairingMessages#containerNotBuilt} gives,
+   * after the path where there is one.
+   *
+   * @param container the container class, as source code names it
+   */
+  public static ValueRefused unbuilt(final String container, final Throwable thrown) {
+    final var reason = PairingMessages.containerNotBuilt(container, thrown);
+    return new ValueRefused(path -> path.isEmpty() ? reason : path + ": " + reason, thrown);
   }
 
   /**
