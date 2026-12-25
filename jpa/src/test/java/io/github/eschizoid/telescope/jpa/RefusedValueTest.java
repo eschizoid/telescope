@@ -143,7 +143,7 @@ class RefusedValueTest {
   }
 
   @Test
-  @DisplayName("a warehouse that does not exist is refused naming warehouse and its id, before anything is written")
+  @DisplayName("a warehouse that does not exist is refused naming warehouse, never its id, before anything is written")
   void aMissingReferenceIsRefusedBeforeAnythingIsWritten() {
     for (final var path : PATHS.entrySet()) {
       final var ids = seed();
@@ -159,13 +159,13 @@ class RefusedValueTest {
         );
       });
       assertEquals("warehouse", refused.getField(), path.getKey());
-      assertEquals("warehouse: no Warehouse with id -1", refused.getMessage(), path.getKey());
+      assertEquals("warehouse: no Warehouse has this id", refused.getMessage(), path.getKey());
       assertEquals(before, stored(ids[4]), path.getKey() + ": nothing is written");
     }
   }
 
   @Test
-  @DisplayName("a product of the third parcel that does not exist is refused naming parcels[2].product and its id")
+  @DisplayName("a product of the third parcel that does not exist is refused naming parcels[2].product, never its id")
   void aMissingReferenceInAnElementIsNamedByItsPosition() {
     for (final var path : PATHS.entrySet()) {
       final var ids = seed();
@@ -183,7 +183,7 @@ class RefusedValueTest {
             )
         )
       );
-      assertEquals("parcels[2].product: no Product with id -7", refused.getMessage(), path.getKey());
+      assertEquals("parcels[2].product: no Product has this id", refused.getMessage(), path.getKey());
     }
   }
 
@@ -262,7 +262,7 @@ class RefusedValueTest {
             .forward(new NodeForm(ids[1], List.of(new NodeForm(ids[2], List.of(new NodeForm(-9L, List.of()))))))
         )
       );
-      assertEquals("children[0].children[0].holds: no Product with id -9", refused.getMessage(), path.getKey());
+      assertEquals("children[0].children[0].holds: no Product has this id", refused.getMessage(), path.getKey());
     }
   }
 
@@ -284,7 +284,7 @@ class RefusedValueTest {
               .forward(new DispatchForm("D-stock", ids[0], List.of(new ParcelForm(ids[1], 1), new ParcelForm(-5L, 1))))
           )
         );
-        assertEquals("parcels[1].product: no Product with id -5", refused.getMessage(), path.getKey());
+        assertEquals("parcels[1].product: no Product has this id", refused.getMessage(), path.getKey());
         assertEquals(0, ParcelCounts.STOCK.get(), path.getKey() + ": each parcel is counted once");
       } finally {
         ParcelCounts.STOCK.set(-1);

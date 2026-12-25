@@ -112,8 +112,11 @@ public final class Matching<H, S> {
         List.of(),
         List.of()
       );
-      refuseNulls(sent);
-      if (heldKey == null) throw new IllegalStateException(ApplyWording.eachUnmatched(field, word, mapper, line));
+      if (heldKey == null) {
+        // A null the client sent is refused before the program's own error is reported.
+        Changes.refuse(every(new ArrayList<>(sent), List.of()).refused);
+        throw new IllegalStateException(ApplyWording.eachUnmatched(field, word, mapper, line));
+      }
       return matched(held, sent, false);
     }
 
@@ -135,15 +138,30 @@ public final class Matching<H, S> {
     }
 
     private Matching<H, S> replaced(final Collection<? extends H> held, final Collection<? extends S> sent) {
-      if (sent != null) refuseNulls(sent);
-      final List<S> sending = sent == null ? List.of() : List.copyOf(sent);
+      final List<S> sending = sent == null ? List.of() : new ArrayList<>(sent);
       final List<H> holding = held == null ? List.of() : new ArrayList<>(held);
-      if (heldKey == null) {
-        final var at = new ArrayList<Integer>(sending.size());
-        for (var i = 0; i < sending.size(); i++) at.add(i);
-        return new Matching<>(collection(), List.of(), sending, at, holding);
-      }
+      if (heldKey == null) return every(sending, holding);
       return matched(holding, sending, true);
+    }
+
+    /**
+     * Every element of {@code sending} as new, and every one of {@code holding} removed; a null
+     * element is refused, and the rest go on.
+     */
+    private Matching<H, S> every(final List<S> sending, final List<H> holding) {
+      final var refused = new ArrayList<RefusedValueException>();
+      final var added = new ArrayList<S>(sending.size());
+      final var at = new ArrayList<Integer>(sending.size());
+      for (var i = 0; i < sending.size(); i++) {
+        if (sending.get(i) == null) refused.add(nullAt(i));
+        else {
+          added.add(sending.get(i));
+          at.add(i);
+        }
+      }
+      final var every = new Matching<H, S>(collection(), List.of(), List.copyOf(added), List.copyOf(at), holding);
+      every.refused.addAll(refused);
+      return every;
     }
 
     /**
@@ -154,23 +172,12 @@ public final class Matching<H, S> {
      */
     public Matching<H, S> all(final Collection<? extends S> sent) {
       if (sent == null) return new Matching<>(collection(), List.of(), List.of(), List.of(), List.of());
-      refuseNulls(sent);
-      final List<S> sending = List.copyOf(sent);
-      final var at = new ArrayList<Integer>(sending.size());
-      for (var i = 0; i < sending.size(); i++) at.add(i);
-      return new Matching<>(collection(), List.of(), sending, at, List.of());
+      return every(new ArrayList<>(sent), List.of());
     }
 
-    /** Refuses a null among {@code sent}, the client's elements, naming where it sent it. */
-    private void refuseNulls(final Collection<? extends S> sent) {
-      var index = 0;
-      for (final var element : sent) {
-        if (element == null) throw new RefusedValueException(
-          collection() + "[" + index + "]",
-          ApplyWording.nullElement(sentElement)
-        );
-        index++;
-      }
+    /** The refusal of a null element the client sent at {@code index}. */
+    private RefusedValueException nullAt(final int index) {
+      return new RefusedValueException(collection() + "[" + index + "]", ApplyWording.nullElement(sentElement));
     }
 
     /** The sent collection as a refused value's field names it: the path less the sent class. */
@@ -203,34 +210,48 @@ public final class Matching<H, S> {
       final var addedAt = new ArrayList<Integer>();
       final var seen = new HashSet<Object>();
       final var taken = new IdentityHashMap<H, Boolean>();
+      // A null element, a key sent twice and a key naming no held element are each refused, and the
+      // other elements go on, so every refusal of the change is found.
+      final var nulls = new ArrayList<RefusedValueException>();
+      final var keys = new ArrayList<RefusedValueException>();
       var index = -1;
       for (final var element : sent) {
         index++;
+        if (element == null) {
+          nulls.add(nullAt(index));
+          continue;
+        }
         final var value = named(sentKey.apply(element));
         if (value == null) {
           added.add(element);
           addedAt.add(index);
           continue;
         }
-        if (!seen.add(value)) throw new RefusedValueException(at(index), ApplyWording.keySentTwice(sentName, value));
+        if (!seen.add(value)) {
+          keys.add(new RefusedValueException(at(index), ApplyWording.keySentTwice(sentName)));
+          continue;
+        }
         final var match = byKey.get(value);
-        if (match == null) throw new RefusedValueException(
-          at(index),
-          ApplyWording.keyUnknown(path, this.element, key, value)
-        );
+        if (match == null) {
+          keys.add(new RefusedValueException(at(index), ApplyWording.keyUnknown(path, this.element, key)));
+          continue;
+        }
         taken.put(match, Boolean.TRUE);
         matched.add(new Pair<>(match, element, index));
       }
       final var removed = new ArrayList<H>();
       if (removing && held != null) for (final var element : held)
         if (!taken.containsKey(element)) removed.add(element);
-      return new Matching<>(
+      final var matching = new Matching<H, S>(
         collection(),
         List.copyOf(matched),
         List.copyOf(added),
         List.copyOf(addedAt),
         List.copyOf(removed)
       );
+      matching.refused.addAll(nulls);
+      matching.refused.addAll(keys);
+      return matching;
     }
   }
 
@@ -303,6 +324,8 @@ public final class Matching<H, S> {
   }
 
   private final String collection;
+  // The values refused so far, each named inside the sent collection, which build throws together.
+  private final List<RefusedValueException> refused = new ArrayList<>();
   private boolean replacing;
   private boolean sentNull;
   private boolean writesInPlace;
@@ -353,10 +376,16 @@ public final class Matching<H, S> {
     final var before = into.size();
     if (selfDeciding) for (final var pair : matched) hashes.put(pair.held(), pair.held().hashCode());
     for (final var pair : matched) {
+      final var made = ContainerCopy.referencesOpen();
+      if (made != null) made.enterElement(collection, pair.index());
       try {
         change.prepare(pair.held(), pair.sent(), into);
-      } catch (final RefusedValueException refused) {
-        throw refused.at(pair.index()).under(collection);
+      } catch (final RefusedValueException one) {
+        refused.add(one.at(pair.index()).under(collection));
+      } catch (final RuntimeException failure) {
+        throw Changes.failed(refused, failure);
+      } finally {
+        if (made != null) made.leaveElement();
       }
     }
     writesInPlace = into.size() > before || into.madeAny();
@@ -449,17 +478,28 @@ public final class Matching<H, S> {
 
   /**
    * What {@code make} builds of each sent element with no key, in order; a value it refuses is
-   * named inside the sent collection, at the element's place.
+   * named inside the sent collection, at the element's place. Every element is built, and then
+   * every value refused in this collection, by the matching, by {@link #prepare} or here, is thrown
+   * together, in that order.
+   *
+   * @throws RefusedValueException holding each value refused in the collection
    */
   public <T> List<T> build(final Function<? super S, ? extends T> make) {
     final var made = new ArrayList<T>(added.size());
     for (var i = 0; i < added.size(); i++) {
+      final var references = ContainerCopy.referencesOpen();
+      if (references != null) references.enterElement(collection, addedAt.get(i));
       try {
         made.add(make.apply(added.get(i)));
-      } catch (final RefusedValueException refused) {
-        throw refused.at(addedAt.get(i)).under(collection);
+      } catch (final RefusedValueException one) {
+        refused.add(one.at(addedAt.get(i)).under(collection));
+      } catch (final RuntimeException failure) {
+        throw Changes.failed(refused, failure);
+      } finally {
+        if (references != null) references.leaveElement();
       }
     }
+    Changes.refuse(refused);
     return made;
   }
 

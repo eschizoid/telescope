@@ -231,7 +231,8 @@ POST /orders
 HTTP/1.1 422 Unprocessable Content
 Content-Type: application/problem+json
 {"detail": "lines[1].sku: no product with SKU BAG-99",
- "status": 422, "title": "Unprocessable Content", "field": "lines[1].sku"}
+ "status": 422, "title": "Unprocessable Content", "field": "lines[1].sku",
+ "errors": [{"field": "lines[1].sku", "reason": "no product with SKU BAG-99"}]}
 ```
 
 Nothing is written. `NEW_LINE` asks the `Catalog` bean for each price, and the catalog refuses the SKU, naming only

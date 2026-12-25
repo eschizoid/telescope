@@ -4,12 +4,16 @@ import static io.github.eschizoid.telescope.Telescope.edits;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.when;
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
 
 import io.github.eschizoid.telescope.consumer.Catalog;
 import io.github.eschizoid.telescope.consumer.Order;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.QuarkusExtensionTest;
@@ -149,6 +153,14 @@ class RefusalCauseChainTest {
     }
 
     @POST
+    @Path("/many")
+    public String many() {
+      throw new RefusedValueException(
+        List.of(new Problem("lines[1].sku", "no product with SKU MUG-9"), new Problem("lines[2].sku", "too long"))
+      );
+    }
+
+    @POST
     @Path("/plain")
     public String plain() {
       throw new IllegalStateException("plain");
@@ -192,7 +204,23 @@ class RefusalCauseChainTest {
       .statusCode(422)
       .contentType("application/problem+json")
       .body("detail", equalTo("sku: no product with SKU MUG-9"))
-      .body("field", equalTo("sku"));
+      .body("field", equalTo("sku"))
+      .body("errors.field", contains("sku"))
+      .body("errors.reason", contains("no product with SKU MUG-9"));
+  }
+
+  @Test
+  @DisplayName("a refusal of several values answers one 422 listing each as errors, with no field")
+  void severalRefusedValuesAreUnprocessable() {
+    given()
+      .post("/chain/many")
+      .then()
+      .statusCode(422)
+      .contentType("application/problem+json")
+      .body("detail", equalTo("2 values were refused: lines[1].sku, lines[2].sku"))
+      .body("$", not(hasKey("field")))
+      .body("errors.field", contains("lines[1].sku", "lines[2].sku"))
+      .body("errors.reason", contains("no product with SKU MUG-9", "too long"));
   }
 
   @Test

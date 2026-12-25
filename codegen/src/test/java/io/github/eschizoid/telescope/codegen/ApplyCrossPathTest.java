@@ -159,7 +159,7 @@ class ApplyCrossPathTest {
   @DisplayName("a sent key the order holds no line of is refused as a refused value, and nothing is written")
   void unknownKeyRefused() {
     assertEquals(
-      "lines[0].id: Order.lines holds no OrderLine whose id is 7; nothing was written" +
+      "lines[0].id: Order.lines holds no OrderLine of this id; nothing was written" +
         " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "updateUnknownKey")
     );
@@ -169,7 +169,7 @@ class ApplyCrossPathTest {
   @DisplayName("a key sent twice, and two held lines of one key, are refused before anything is written")
   void duplicateKeysRefused() {
     assertEquals(
-      "lines[1].id: id 2 is sent twice; nothing was written" +
+      "lines[1].id: this id is sent for an element before it; nothing was written" +
         " | A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:teax2@2.00, 3:teax3@3.00]",
       both(shop, "shop.Scenarios", "updateKeyTwice")
     );

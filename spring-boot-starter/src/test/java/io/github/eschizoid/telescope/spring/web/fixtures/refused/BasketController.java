@@ -4,6 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.edits;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 
 import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import java.util.List;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,6 +48,14 @@ public class BasketController {
   @PostMapping("/baskets")
   public Basket place(@RequestBody final BasketForm basket) {
     return BASKET.forward(basket);
+  }
+
+  /** A POST a change refuses two values of, as a change refuses every value it cannot take. */
+  @PostMapping("/baskets/many")
+  public Basket many(@RequestBody final BasketForm basket) {
+    throw new RefusedValueException(
+      List.of(new Problem("items[1].sku", "no product with SKU MUG-9"), new Problem("items[1].quantity", "too many"))
+    );
   }
 
   /** The same POST through a layer that wraps what it throws. */

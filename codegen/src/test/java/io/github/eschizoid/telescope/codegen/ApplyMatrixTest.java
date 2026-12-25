@@ -715,7 +715,7 @@ class ApplyMatrixTest {
         }
         final var written =
           update && MERGED.containsKey(row.name()) ? MERGED.get(row.name()).get(at) : row.written().get(at);
-        if (written.equals("!")) yield "RefusedValueException: v[0].id: H.v holds no L whose id is 2; nothing was" +
+        if (written.equals("!")) yield "RefusedValueException: v[0].id: H.v holds no L of this id; nothing was" +
         " written | " +
         held;
         if (written.startsWith("!")) yield "RefusedValueException: v: H.v is " +

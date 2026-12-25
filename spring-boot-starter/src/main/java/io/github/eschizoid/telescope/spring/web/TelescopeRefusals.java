@@ -4,6 +4,10 @@ import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.pairing.EndpointMappers;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -15,13 +19,14 @@ import org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHan
 
 /**
  * Answers the refusals of what a request sent that telescope names the field of. A value refused
- * with a {@link RefusedValueException}, by a row's function or as a reference naming no entity,
- * answers {@code 422 Unprocessable Content} with a problem detail whose {@code detail} is the
- * refusal's message and whose property {@code field} is where the request sent the value. A write
- * the persistence provider refuses for breaking a unique constraint answers {@code 409 Conflict},
- * naming the property in {@code detail} and {@code field}, where the provider names the constraint
- * and its mapping places it on one property of one entity, as telescope-jpa reads it; any other
- * failure of a write is answered as it was before.
+ * with a {@link RefusedValueException}, by a row's function, as a reference naming no entity, or as
+ * every value a change refused, answers {@code 422 Unprocessable Content} with a problem detail
+ * whose {@code detail} is the refusal's message and whose property {@code errors} lists each value
+ * as its {@code field} and {@code reason}; a refusal of one value also has the property {@code
+ * field}, where the request sent it. A write the persistence provider refuses for breaking a unique
+ * constraint answers {@code 409 Conflict}, naming the property in {@code detail} and {@code field},
+ * where the provider names the constraint and its mapping places it on one property of one entity,
+ * as telescope-jpa reads it; any other failure of a write is answered as it was before.
  *
  * <p>A resolver of its own, ordered after the one Spring MVC resolves every {@code
  * ExceptionHandler} with, so a handler the application declares for the exception, or for any class
@@ -54,12 +59,20 @@ public class TelescopeRefusals extends ExceptionHandlerExceptionResolver {
    * The answer to a refused value.
    *
    * @param refused the refusal
-   * @return {@code 422} with the refusal's message as the detail and where it was sent as {@code
-   *     field}
+   * @return {@code 422} with the refusal's message as the detail, each value refused in {@code
+   *     errors}, and where a value was sent as {@code field} where only one was refused
    */
   public ResponseEntity<ProblemDetail> unprocessable(final RefusedValueException refused) {
     final var problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, refused.getMessage());
     if (refused.getField() != null) problem.setProperty("field", refused.getField());
+    final List<Map<String, String>> errors = new ArrayList<>();
+    for (final var each : refused.problems()) {
+      final var error = new LinkedHashMap<String, String>();
+      if (each.field() != null) error.put("field", each.field());
+      error.put("reason", each.reason());
+      errors.add(error);
+    }
+    problem.setProperty("errors", errors);
     return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(problem);
   }
 

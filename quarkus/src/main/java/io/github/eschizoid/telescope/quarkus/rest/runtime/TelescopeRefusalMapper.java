@@ -11,14 +11,16 @@ import jakarta.ws.rs.ext.Providers;
 /**
  * Answers the refusals of what a request sent that telescope names the field of, found in the
  * exception handed to it or any exception it was caused by. A value refused with a {@link
- * RefusedValueException}, by a row's function or as a reference naming no entity, answers {@code
- * 422 Unprocessable Content} with an {@code application/problem+json} body whose {@code detail} is
- * the refusal's message and whose property {@code field} is where the request sent the value. A
- * write Hibernate refused for breaking a unique constraint telescope-jpa places on one property of
- * one entity answers {@code 409 Conflict}, naming the property in {@code detail} and {@code field}.
- * A refusal of a class the application maps itself, found among the causes, is answered by the
- * application's mapper, and every other exception is thrown on, as Quarkus REST does with an
- * exception no mapper takes, so it is answered as it was before.
+ * RefusedValueException}, by a row's function, as a reference naming no entity, or as every value a
+ * change refused, answers {@code 422 Unprocessable Content} with an {@code
+ * application/problem+json} body whose {@code detail} is the refusal's message and whose property
+ * {@code errors} lists each value as its {@code field} and {@code reason}; a refusal of one value
+ * also has the property {@code field}, where the request sent it. A write Hibernate refused for
+ * breaking a unique constraint telescope-jpa places on one property of one entity answers {@code
+ * 409 Conflict}, naming the property in {@code detail} and {@code field}. A refusal of a class the
+ * application maps itself, found among the causes, is answered by the application's mapper, and
+ * every other exception is thrown on, as Quarkus REST does with an exception no mapper takes, so it
+ * is answered as it was before.
  *
  * <p>The build registers it for the refusal itself and for the persistence API's base exception,
  * which Hibernate's refusal reaches a resource wrapped in, each only where the application declares
@@ -63,12 +65,24 @@ public class TelescopeRefusalMapper implements ExceptionMapper<Throwable> {
 
   private static Response unprocessable(final RefusedValueException refused) {
     final var field = refused.getField();
+    final var errors = new StringBuilder();
+    for (final var each : refused.problems()) {
+      errors.append(errors.isEmpty() ? "[" : ",").append('{');
+      if (each.field() != null) errors
+        .append("\"field\":")
+        .append(TelescopeStaleEditMapper.quoted(each.field()))
+        .append(',');
+      errors.append("\"reason\":").append(TelescopeStaleEditMapper.quoted(each.reason())).append('}');
+    }
+    errors.append(']');
     return Response.status(422)
       .type(TelescopeStaleEditMapper.PROBLEM_JSON)
       .entity(
         "{\"type\":\"about:blank\",\"title\":\"Unprocessable Content\",\"status\":422,\"detail\":" +
           TelescopeStaleEditMapper.quoted(refused.getMessage()) +
           (field == null ? "" : ",\"field\":" + TelescopeStaleEditMapper.quoted(field)) +
+          ",\"errors\":" +
+          errors +
           "}"
       )
       .build();

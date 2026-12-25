@@ -174,7 +174,8 @@ Not true by design for an element sent with no key, which is added each time it 
 bean a `using` asks that answers differently each time.
 
 **A refused change leaves the object exactly as it was**, whatever is refused and wherever: a value sent, a key, a step,
-a bean, a getter.
+a bean, a getter. However many values it refuses, one exception names every one, and both paths name the same ones in
+the same order.
 
 ```java
 var before = copy(h); assertThrows(RuntimeException.class, () -> U.update(h, x)); assertEquals(before, h);

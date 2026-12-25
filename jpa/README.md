@@ -444,7 +444,7 @@ none for an entity the persistence context holds loaded. An identifier that name
 
 ```java
 lines.patchInto(line, new LineChanges(9999L, null));
-// RefusedValueException: product: no Product with id 9999
+// RefusedValueException: product: no Product has this id
 // getField() is "product"; a product sent by the third line of an order's lines is "lines[2].product".
 ```
 
