@@ -1,0 +1,368 @@
+package io.github.eschizoid.telescope.codegen;
+
+import io.github.eschizoid.telescope.conversion.Mapper;
+import java.lang.invoke.MethodHandles;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
+import javax.annotation.processing.Processor;
+import javax.tools.Diagnostic;
+import javax.tools.JavaFileObject;
+
+/**
+ * A cell of the cross-path corpus said as a {@code map(...).to(...)} chain and run on both paths.
+ *
+ * <p>The cell's own description gives its declarations, its input and what it owes forward. {@link
+ * ChainForm} writes the declarations again as chains; the chain is compiled once without the
+ * processor, which leaves the runtime path, and once with it, whose generated mapper is called
+ * directly. Both answers are held to what the cell owes, never to what the older form gives, since
+ * the two forms share one engine and a defect in it would agree with itself.
+ */
+final class ChainColumn {
+
+  /** The input of a cell, made from the classes of one column's compilation. */
+  @FunctionalInterface
+  interface Input {
+    Object of(Map<String, Class<?>> classes, String prefix) throws ReflectiveOperationException;
+  }
+
+  /** How a cell renders what a conversion gave, in the words its owed value is written in. */
+  @FunctionalInterface
+  interface Render {
+    String of(Object value, String prefix) throws ReflectiveOperationException;
+  }
+
+  /**
+   * One cell: its family and name, its sources for a prefix, the root pair's simple names for a
+   * prefix, its input and rendering, what it owes forward for a prefix, and whether that is a
+   * refusal; with the processors its compilations also need.
+   */
+  record Cell(
+    String family,
+    String name,
+    Function<String, List<JavaFileObject>> sources,
+    Function<String, String> rootSource,
+    Function<String, String> rootTarget,
+    Input input,
+    Render render,
+    Function<String, String> owed,
+    boolean owesRefusal,
+    Supplier<List<Processor>> generators,
+    List<String> options
+  ) {
+    String key() {
+      return family + ": " + name;
+    }
+  }
+
+  /** What the chain column made of a cell. */
+  enum Verdict {
+    /** Both paths give what the cell owes, a refusal where it owes one. */
+    HELD,
+    /** A path gives something else. */
+    DIFFERS,
+    /**
+     * Both paths refuse a target property nothing fills, which the older form left at its default.
+     */
+    AWAITS_NULL,
+    /** The cell cannot be said as a chain. */
+    UNSAYABLE,
+  }
+
+  record Outcome(
+    Cell cell,
+    Verdict verdict,
+    String generated,
+    String runtime,
+    String owed,
+    String note,
+    String chain,
+    String fingerprint
+  ) {
+    String line() {
+      return (
+        verdict +
+        " | " +
+        cell.key() +
+        " | owed " +
+        owed +
+        " | generated " +
+        generated +
+        " | runtime " +
+        runtime +
+        (note == null ? "" : " | " + note) +
+        " | chain " +
+        chain +
+        " | fingerprint " +
+        fingerprint
+      );
+    }
+  }
+
+  static final String REFUSED = "refused: ";
+
+  /** How a cell writes a failure while converting, followed by words the failure contains. */
+  static final String FAILS = "fails: ";
+
+  /**
+   * What a compilation error of a chain says about the chain, by the words javac uses: the kind and
+   * the reason a cell lists.
+   */
+  private static final List<Map.Entry<Pattern, String>> COMPILE_ERRORS = List.of(
+    Map.entry(
+      Pattern.compile("no suitable method found for set\\("),
+      "GAP: a mapper below the chain's own pair is named only by a chain of the pair holding it, which would" +
+        " have to be declared for every pair between"
+    ),
+    Map.entry(
+      Pattern.compile("inference variable \\w+ has incompatible bounds|cannot infer type-variable"),
+      "GAP: javac cannot type a step through a generic class used raw, and from takes no type witness the older" +
+        " row was given"
+    ),
+    Map.entry(
+      Pattern.compile("no suitable method found for from\\("),
+      "RIGHT_REFUSAL: javac refuses a step whose parameter does not take the value, which the older row cast at" +
+        " run time"
+    )
+  );
+
+  private static final Pattern UNNAMED = Pattern.compile(
+    "(?s)(\\w+)\\.(\\w+): .*? which this mapper does not name\\s+Write (.+?) to convert it through"
+  );
+
+  private ChainColumn() {}
+
+  /**
+   * {@code cell} said as a chain and run on both paths, its classes led by {@code generatedPrefix}
+   * where the processor runs and by {@code runtimePrefix} where it does not.
+   */
+  static Outcome run(
+    final Cell cell,
+    final String generatedPrefix,
+    final String runtimePrefix,
+    final MethodHandles.Lookup lookup
+  ) {
+    var said = ChainForm.of(
+      cell.sources().apply(generatedPrefix),
+      cell.rootSource().apply(generatedPrefix),
+      cell.rootTarget().apply(generatedPrefix)
+    );
+    final var owed = cell.owed().apply(generatedPrefix);
+    if (!said.said()) return new Outcome(cell, Verdict.UNSAYABLE, "-", "-", owed, said.unsayable().toString(), "", "");
+    // A mapper the chain does not name below it is refused with the word naming it, which the
+    // older form's nested bridge stood for: the word is added, as its author would.
+    final var named = new ArrayList<String>();
+    ProcessorHarness.Compilation processed = null;
+    for (var round = 0; round < 6; round++) {
+      final var processors = new ArrayList<Processor>(cell.generators().get());
+      processors.add(new BridgeProcessor());
+      processed = ProcessorHarness.compileFully(
+        processors,
+        cell.options(),
+        said.sources().toArray(JavaFileObject[]::new)
+      );
+      if (processed.success()) break;
+      final var m = UNNAMED.matcher(processed.errorMessages());
+      if (!m.find()) break;
+      final var next = said.with(m.group(1) + "." + m.group(2), "\n    ." + m.group(3).strip());
+      if (next == null) break;
+      named.add(m.group(3).strip());
+      said = next;
+    }
+    final var runtimeSaid = respell(said, generatedPrefix, runtimePrefix);
+    final var plain = ProcessorHarness.compileFully(
+      cell.generators().get(),
+      cell.options(),
+      runtimeSaid.sources().toArray(JavaFileObject[]::new)
+    );
+    final var note = named.isEmpty() ? null : "named " + String.join(", ", named);
+    if (!plain.success()) {
+      return new Outcome(
+        cell,
+        Verdict.UNSAYABLE,
+        "-",
+        "-",
+        owed,
+        unprefixed(compileError(firstError(plain)), runtimePrefix),
+        unprefixed(said.chain(), generatedPrefix),
+        fingerprint(said, generatedPrefix, owed)
+      );
+    }
+    final var generated = generatedAnswer(cell, processed, said, generatedPrefix, lookup);
+    final var runtime = runtimeAnswer(cell, plain, runtimeSaid, runtimePrefix, lookup).replace(
+      runtimePrefix,
+      generatedPrefix
+    );
+    final Verdict verdict;
+    if (owed.startsWith(FAILS)) {
+      // A failure while converting is the engine's, which the chain shares, so it owes the words.
+      final var fragment = owed.substring(FAILS.length());
+      verdict =
+        generated.startsWith(REFUSED) &&
+        generated.contains(fragment) &&
+        runtime.startsWith(REFUSED) &&
+        runtime.contains(fragment)
+          ? Verdict.HELD
+          : Verdict.DIFFERS;
+    } else if (cell.owesRefusal()) {
+      // A refusal of the older form is worded in its rows; the chain's is worded in its words.
+      verdict = generated.startsWith(REFUSED) && runtime.startsWith(REFUSED) ? Verdict.HELD : Verdict.DIFFERS;
+    } else if (generated.equals(owed) && runtime.equals(owed)) {
+      verdict = Verdict.HELD;
+    } else if (unfilled(generated) && unfilled(runtime)) {
+      verdict = Verdict.AWAITS_NULL;
+    } else {
+      verdict = Verdict.DIFFERS;
+    }
+    return new Outcome(
+      cell,
+      verdict,
+      unprefixed(generated, generatedPrefix),
+      unprefixed(runtime, generatedPrefix),
+      unprefixed(owed, generatedPrefix),
+      note == null ? null : unprefixed(note, generatedPrefix),
+      unprefixed(said.chain(), generatedPrefix),
+      fingerprint(said, generatedPrefix, owed)
+    );
+  }
+
+  /**
+   * {@code text} with {@code prefix} written as {@code $}, so an answer reads alike in every cell.
+   */
+  private static String unprefixed(final String text, final String prefix) {
+    return text.replace(prefix, "$").replace('\n', ' ');
+  }
+
+  /**
+   * What a cell is as a chain, whatever its name: its sources and what it owes, with its prefix
+   * written as {@code $}. Two cells of one fingerprint hold the chain column to the same thing.
+   */
+  private static String fingerprint(final ChainForm.Said said, final String prefix, final String owed) {
+    final var all = new StringBuilder(unprefixed(owed, prefix));
+    said
+      .sources()
+      .stream()
+      .map(source -> unprefixed(ChainForm.text(source), prefix).replaceAll("\\s+", " "))
+      .sorted()
+      .forEach(all::append);
+    return Integer.toHexString(all.toString().hashCode());
+  }
+
+  /** What {@code error}, javac's first on a chain, says the cell is. */
+  private static String compileError(final String error) {
+    for (final var known : COMPILE_ERRORS) if (known.getKey().matcher(error).find()) return known.getValue();
+    return "GAP: the chain does not compile: " + error;
+  }
+
+  private static boolean unfilled(final String answer) {
+    return answer.startsWith(REFUSED) && answer.contains("nothing fills");
+  }
+
+  /** {@code said} with every {@code from} prefix written as {@code to}, for the runtime column. */
+  private static ChainForm.Said respell(final ChainForm.Said said, final String from, final String to) {
+    final var pattern = Pattern.compile("\\b" + Pattern.quote(from) + "(?=[A-Z_])");
+    final var sources = new ArrayList<JavaFileObject>();
+    for (final var source : said.sources()) {
+      sources.add(
+        ProcessorHarness.source(
+          pattern.matcher(ChainForm.binaryName(source)).replaceAll(to),
+          pattern.matcher(ChainForm.text(source)).replaceAll(to)
+        )
+      );
+    }
+    return new ChainForm.Said(sources, pattern.matcher(said.holder()).replaceAll(to), said.field(), null);
+  }
+
+  private static String generatedAnswer(
+    final Cell cell,
+    final ProcessorHarness.Compilation processed,
+    final ChainForm.Said said,
+    final String prefix,
+    final MethodHandles.Lookup lookup
+  ) {
+    if (!processed.success()) return REFUSED + firstError(processed);
+    final var generatedWarnings = processed.warningsInGenerated();
+    try {
+      final var classes = processed.define(lookup);
+      final var bridge = classes.get(said.holder() + "_" + said.field());
+      if (bridge == null) {
+        return REFUSED + "no generated mapper " + said.holder() + "_" + said.field() + " among " + classes.keySet();
+      }
+      final var input = cell.input().of(classes, prefix);
+      for (final var method : bridge.getMethods()) {
+        if (!method.getName().equals("forward") || !Modifier.isStatic(method.getModifiers())) continue;
+        if (method.getParameterCount() != 1) continue;
+        final var value = attempt(() -> method.invoke(null, input), cell, prefix);
+        return generatedWarnings.isEmpty() ? value : value + " (generated code warns: " + generatedWarnings + ")";
+      }
+      return REFUSED + "no static forward on " + bridge.getName();
+    } catch (final ReflectiveOperationException | RuntimeException | LinkageError e) {
+      return REFUSED + describe(e);
+    }
+  }
+
+  @SuppressWarnings("unchecked")
+  private static String runtimeAnswer(
+    final Cell cell,
+    final ProcessorHarness.Compilation plain,
+    final ChainForm.Said said,
+    final String prefix,
+    final MethodHandles.Lookup lookup
+  ) {
+    try {
+      final var classes = plain.define(lookup);
+      final var input = cell.input().of(classes, prefix);
+      return attempt(
+        () -> ((Mapper<Object, Object>) classes.get(said.holder()).getField(said.field()).get(null)).map(input),
+        cell,
+        prefix
+      );
+    } catch (final ReflectiveOperationException | RuntimeException | LinkageError e) {
+      return REFUSED + describe(e);
+    }
+  }
+
+  @FunctionalInterface
+  private interface Attempt {
+    Object get() throws ReflectiveOperationException;
+  }
+
+  private static String attempt(final Attempt attempt, final Cell cell, final String prefix) {
+    final Object value;
+    try {
+      value = attempt.get();
+    } catch (final ReflectiveOperationException | RuntimeException | LinkageError | StackOverflowError e) {
+      return REFUSED + describe(e);
+    }
+    try {
+      return cell.render().of(value, prefix);
+    } catch (final ReflectiveOperationException | RuntimeException e) {
+      return "unrenderable: " + describe(e);
+    }
+  }
+
+  private static String describe(final Throwable thrown) {
+    Throwable cause = thrown;
+    while (
+      (cause instanceof InvocationTargetException || cause instanceof ExceptionInInitializerError) &&
+      cause.getCause() != null
+    ) {
+      cause = cause.getCause();
+    }
+    final var message = cause.getMessage();
+    return cause.getClass().getSimpleName() + (message == null ? "" : ": " + message.lines().findFirst().orElse(""));
+  }
+
+  private static String firstError(final ProcessorHarness.Compilation compilation) {
+    for (final var d : compilation.diagnostics()) {
+      if (d.getKind() == Diagnostic.Kind.ERROR) return d.getMessage(Locale.ROOT).lines().findFirst().orElse("");
+    }
+    return "no error reported";
+  }
+}
