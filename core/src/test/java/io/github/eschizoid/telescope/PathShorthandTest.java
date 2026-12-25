@@ -238,7 +238,7 @@ class PathShorthandTest {
       );
       assertEquals(new InvoiceDto("ANN@X.IO", "Paris", 3), shorthand.map(INVOICE));
       assertEquals(chain.map(INVOICE), shorthand.map(INVOICE));
-      assertEquals(chain.explain(), shorthand.explain());
+      assertEquals(chain.explain().report(), shorthand.explain().report());
     }
 
     @Test
@@ -259,7 +259,7 @@ class PathShorthandTest {
       final var flat = new Flat("a@b", "Oslo", 2);
       assertEquals(new Invoice(new Customer(new Address("Oslo", 0), "a@b"), 2), shorthand.map(flat));
       assertEquals(chain.map(flat), shorthand.map(flat));
-      assertEquals(chain.explain(), shorthand.explain());
+      assertEquals(chain.explain().report(), shorthand.explain().report());
     }
 
     @Test

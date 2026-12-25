@@ -215,12 +215,18 @@ final class Explaining {
     if (chain.source().isEnum() || chain.target().isEnum()) return List.of();
     final var generated = chain.generatedUnread();
     if (generated != null) return generated;
-    final var reads = chain.reads(lambdas);
-    if (chain.readsAll()) {
+    try {
+      final var reads = chain.reads(lambdas);
+      if (chain.readsAll()) {
+        lambdas[0] = false;
+        return READS.unread(chain.source(), reads, chain.exceptNamed());
+      }
+      return READS.unread(chain.source(), reads, List.of());
+    } catch (final RuntimeException unreadable) {
+      // A shape the walk cannot read lists nothing, rather than stop explain().
       lambdas[0] = false;
-      return READS.unread(chain.source(), reads, chain.exceptNamed());
+      return List.of();
     }
-    return READS.unread(chain.source(), reads, List.of());
   }
 
   /**

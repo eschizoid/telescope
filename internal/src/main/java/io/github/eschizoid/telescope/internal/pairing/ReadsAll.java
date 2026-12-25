@@ -311,10 +311,13 @@ public final class ReadsAll<T> {
       if (props.isPrimitive(raw) || jdk(raw) || props.isEnumType(raw)) return;
       if (props.isSealedInterfaceType(raw)) {
         // A case's place names the case, as S.payment[Card].number, so a property read under one
-        // case is not read under another; a read naming no case counts for each.
+        // case is not read under another; a read naming no case counts for each. The interface is
+        // walked once on a path, so a case holding the interface again is not followed into it.
+        final var below = new HashSet<>(path);
+        below.add(props.typeName(raw));
         for (final var each : props.permittedSubclasses(raw)) {
           final var name = "[" + props.simpleName(props.rawType(each)) + "]";
-          visit(each, join(key, name), alias == null ? key : join(alias, name), shown + name, byName, path);
+          visit(each, join(key, name), alias == null ? key : join(alias, name), shown + name, byName, below);
         }
         return;
       }
@@ -549,15 +552,16 @@ public final class ReadsAll<T> {
       final var parameters = props.typeParameters(raw);
       final var arguments = props.typeArguments(type);
       if (parameters.isEmpty() || parameters.size() != arguments.size()) return member;
-      // A wildcard with no bound stands for its parameter's bound, as Box<?> for Box<X extends Ad>.
+      // A wildcard stands for its bound, as Box<? extends Ad> for Box<Ad>, and one with none for
+      // its
+      // parameter's bound, as Box<?> for Box<X extends Ad>.
       final var given = new ArrayList<T>(arguments.size());
       for (var i = 0; i < arguments.size(); i++) {
         final var argument = arguments.get(i);
         final var bounds = props.upperBounds(parameters.get(i));
+        final var bound = props.isWildcard(argument) ? props.upperBound(argument) : null;
         given.add(
-          props.isWildcard(argument) && props.upperBound(argument) == null && !bounds.isEmpty()
-            ? bounds.getFirst()
-            : argument
+          bound != null ? bound : props.isWildcard(argument) && !bounds.isEmpty() ? bounds.getFirst() : argument
         );
       }
       return props.substitute(member, parameters, given);

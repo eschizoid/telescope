@@ -23230,9 +23230,10 @@ class CrossPathCorpusTest {
         final var made = String.valueOf(mapper.map(sale)).replace(column, p);
         if (!made.equals(entry.getValue())) failures.add(column + " " + entry.getKey() + " gave " + made);
         if (column.equals(p)) {
-          final var declared = mapper.explain().report().declared().orElseThrow();
-          if (!declared.runs().name().equals("GENERATED") || !declared.why().contains(p + holder + "_" + fieldName)) {
-            failures.add(entry.getKey() + " runs " + declared.runs() + ": " + declared.why());
+          final var explained = mapper.explain();
+          final var first = explained.toString().lines().findFirst().orElse("");
+          if (!explained.generated() || !first.endsWith("generated code, " + p + holder + "_" + fieldName)) {
+            failures.add(entry.getKey() + " runs: " + first);
           }
         }
       }

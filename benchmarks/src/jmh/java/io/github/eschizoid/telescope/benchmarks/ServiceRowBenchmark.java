@@ -5,7 +5,6 @@ import static io.github.eschizoid.telescope.mapping.Mapping.service;
 
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.util.concurrent.TimeUnit;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -58,12 +57,7 @@ public class ServiceRowBenchmark {
       compute(SrvServedCard::full, service(SrvNamer::full))
     ).with(namer);
     for (final var mapper : new Mapper<?, ?>[] { SrvMappers.STATIC, servedGenerated }) {
-      if (
-        mapper.explain().declared().map(OpticNode.Declared::runs).orElse(OpticNode.Runs.RUNTIME) !=
-        OpticNode.Runs.GENERATED
-      ) {
-        throw new IllegalStateException(mapper.explain().toString());
-      }
+      if (!mapper.explain().generated()) throw new IllegalStateException(mapper.explain().toString());
     }
   }
 

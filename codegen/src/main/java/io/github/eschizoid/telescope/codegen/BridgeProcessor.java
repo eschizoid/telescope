@@ -1983,7 +1983,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         elementNotes.add(new ElementNote(field, carrier.getQualifiedName() + "#" + field.getSimpleName(), note));
       }
       final var verdict = mapAllVerdict(label, parsed, checked.byName(), rows);
-      unread = unreadPlaces(label, parsed, checked.byName(), rows);
+      // What explain() lists never stops a build: a shape the walk cannot read leaves the list to
+      // the running program.
+      try {
+        unread = unreadPlaces(label, parsed, checked.byName(), rows);
+      } catch (final RuntimeException unreadable) {
+        unread = null;
+      }
       if (verdict != null) {
         for (final var note : verdict.notes()) {
           if (notedReads.add(note)) processingEnv.getMessager().printMessage(Diagnostic.Kind.NOTE, note, field);
