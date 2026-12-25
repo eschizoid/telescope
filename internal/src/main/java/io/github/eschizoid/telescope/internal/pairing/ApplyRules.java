@@ -229,7 +229,7 @@ public final class ApplyRules<T> {
   }
 
   /** What writes one held property. */
-  public sealed interface Step<T> permits Copy, Nested, Values, Entries, Refer, Worded, Each, Defaulted {
+  public sealed interface Step<T> permits Copy, Nested, Values, Entries, Refer, Worded, Each, EachValue, Defaulted {
     /** The held property written. */
     String property();
   }
@@ -295,6 +295,13 @@ public final class ApplyRules<T> {
 
   /** The held collection, written by the {@code each} at {@code word} from its sent namesake. */
   public record Each<T>(String property, String sent, int word) implements Step<T> {}
+
+  /**
+   * The held map of objects, of {@code type}, written by the {@code each} at {@code word} from its
+   * sent namesake key by key: the object held under a key sent is changed by the updater the word
+   * names, and one under a new key made by it.
+   */
+  public record EachValue<T>(String property, String sent, T type, int word) implements Step<T> {}
 
   /**
    * What a change of {@code sent} into {@code held} does, property by property, and the key a
@@ -607,11 +614,15 @@ public final class ApplyRules<T> {
           case Entries<T> entries -> entries.sent();
           case Refer<T> refer -> refer.sent();
           case Each<T> written -> written.sent();
+          case EachValue<T> written -> written.sent();
           case Worded<T> __ -> null;
           case Defaulted<T> defaulted -> defaulted.sent();
         };
         if (read == null) continue;
         if (step instanceof Each<T> written) reads.add(
+          new ExceptRules.Read<>(each.sent(), read, "each(" + words.get(written.word()).written() + ", ...)")
+        );
+        else if (step instanceof EachValue<T> written) reads.add(
           new ExceptRules.Read<>(each.sent(), read, "each(" + words.get(written.word()).written() + ", ...)")
         );
         else reads.add(new ExceptRules.Read<>(each.sent(), read, heldName + "." + step.property(), true));
@@ -680,6 +691,82 @@ public final class ApplyRules<T> {
     steps.add(new Worded<>(name, at, property.member(), false, word.once()));
   }
 
+  /**
+   * An {@code each} at {@code at}, writing map {@code property} of objects from its sent namesake
+   * through the updater it names, key by key: one with no {@code matching}, since the key finds
+   * the held object, of a class a change can build, giving a new object every property.
+   */
+  private void eachValue(
+    final String field,
+    final Word<T> word,
+    final int at,
+    final Property<T> property,
+    final Map<String, Property<T>> sentProps,
+    final String heldName,
+    final String sentName,
+    final List<String> refusals,
+    final List<Step<T>> steps,
+    final Set<String> read
+  ) {
+    final var name = property.name();
+    final var wordText = "each(" + word.written() + ", " + word.mapper() + ")";
+    final var heldType = property.member();
+    final var sentProperty = sentProps.get(name);
+    if (sentProperty == null) {
+      refusals.add(ApplyWording.eachUnsent(field, wordText, name, sentName));
+      return;
+    }
+    read.add(name);
+    final var heldArgs = props.typeArgumentsAs(heldType, PropertySystem.WellKnown.MAP);
+    final var sentArgs = map(sentProperty.member())
+      ? props.typeArgumentsAs(sentProperty.member(), PropertySystem.WellKnown.MAP)
+      : List.<T>of();
+    final var fits =
+      heldArgs.size() == 2 &&
+      sentArgs.size() == 2 &&
+      !props.isWildcard(heldArgs.get(1)) &&
+      !props.isWildcard(sentArgs.get(1)) &&
+      props.isAssignable(sentArgs.get(0), heldArgs.get(0)) &&
+      props.isAssignable(word.elementHeld(), heldArgs.get(1)) &&
+      props.isAssignable(heldArgs.get(1), word.elementHeld()) &&
+      props.isAssignable(sentArgs.get(1), word.elementSent());
+    if (!fits) {
+      refusals.add(
+        ApplyWording.eachMisfit(
+          field,
+          wordText,
+          word.mapper(),
+          props.simpleName(word.elementSent()),
+          props.simpleName(word.elementHeld()),
+          sentArgs.size() == 2 ? props.simpleName(props.erasure(sentArgs.get(1))) : props.simpleName(sentProperty.member()),
+          heldArgs.size() == 2 ? props.simpleName(props.erasure(heldArgs.get(1))) : props.simpleName(heldType)
+        )
+      );
+      return;
+    }
+    if (word.elementKeyed()) {
+      refusals.add(ApplyWording.nestedKeyed(field, wordText, word.mapper()));
+      return;
+    }
+    if (!facts.buildable(word.elementHeld())) {
+      refusals.add(
+        ApplyWording.notBuildable(
+          field,
+          heldName + "." + name,
+          props.simpleName(word.elementHeld()),
+          props.isAbstractType(word.elementHeld()),
+          null
+        )
+      );
+      return;
+    }
+    if (!word.elementIncomplete().isEmpty()) {
+      refusals.addAll(word.elementIncomplete());
+      return;
+    }
+    steps.add(new EachValue<>(name, name, heldType, at));
+  }
+
   /** An {@code each} at {@code at}, writing collection {@code property} from its sent namesake. */
   private void each(
     final String field,
@@ -698,6 +785,10 @@ public final class ApplyRules<T> {
     final var name = property.name();
     final var wordText = "each(" + word.written() + ", " + word.mapper() + ")";
     final var heldType = property.member();
+    if (map(heldType)) {
+      eachValue(field, word, at, property, sentProps, heldName, sentName, refusals, steps, read);
+      return;
+    }
     if (!props.isSubtypeOf(props.rawType(heldType), PropertySystem.WellKnown.COLLECTION)) {
       refusals.add(ApplyWording.eachNoCollection(field, wordText, heldName + "." + name));
       return;

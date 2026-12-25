@@ -295,7 +295,7 @@ final class ApplyEmitter {
           word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() == null,
           word.kind() == ApplyRules.Kind.FROM && word.steps().size() == 1 && word.orElse() != null,
           word.once(),
-          word.kind() == ApplyRules.Kind.UPDATER && analysed.containsKey(keyOf(word.element()))
+          word.element() != null && !word.elementKeyed() && analysed.containsKey(keyOf(word.element()))
             ? analysed.get(keyOf(word.element())).plan().incomplete()
             : List.of()
         )
@@ -939,6 +939,30 @@ final class ApplyEmitter {
           out.line("    final var " + value + " = " + sentRead(refer.sent()) + ";");
           out.line("    " + write + "(" + referred(refer, value) + ");");
         }
+        case ApplyRules.EachValue<TypeMirror> each -> {
+          final var element = elementOf(each.word());
+          final var value = fresh();
+          out.line(
+            "    Changes.entriesBuilt(made, " +
+              accessors(property) +
+              ", " +
+              read(sent, "sent", each.sent()) +
+              ", " +
+              declared(each.type()) +
+              ", " +
+              value +
+              " -> " +
+              element.simple() +
+              ".forward(" +
+              value +
+              elementArgs(element) +
+              "), " +
+              messages(property) +
+              ", \"" +
+              escape(sentField(each.sent())) +
+              "\");"
+          );
+        }
         case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, null);
         case ApplyRules.Defaulted<TypeMirror> defaulted -> {
           out.line("    if (" + sentRead(defaulted.sent()) + " == null) {");
@@ -1251,6 +1275,54 @@ final class ApplyEmitter {
           );
           out.line(indent + setTo(property, made));
           if (update) out.line("    }");
+        }
+        case ApplyRules.EachValue<TypeMirror> each -> {
+          final var element = elementOf(each.word());
+          final var args = elementArgs(element);
+          final var at = fresh();
+          final var value = fresh();
+          final var into = fresh();
+          final var made = fresh();
+          out.line(
+            "    Changes.entries(held, " +
+              accessors(property) +
+              ", " +
+              read(sent, "sent", each.sent()) +
+              ", " +
+              update +
+              ", " +
+              declared(each.type()) +
+              ", (" +
+              at +
+              ", " +
+              value +
+              ", " +
+              into +
+              ") -> " +
+              element.simple() +
+              ".prepare" +
+              (update ? "Update" : "Replace") +
+              "(" +
+              at +
+              ", " +
+              value +
+              args +
+              ", " +
+              into +
+              "), " +
+              made +
+              " -> " +
+              (update ? element.simple() + ".CODE.nothing(" + made + ") ? null : " : "") +
+              element.simple() +
+              ".forward(" +
+              made +
+              args +
+              "), " +
+              messages(property) +
+              ", \"" +
+              escape(sentField(each.sent())) +
+              "\", writes);"
+          );
         }
         case ApplyRules.Worded<TypeMirror> worded -> worded(out, worded, update);
         case ApplyRules.Defaulted<TypeMirror> defaulted -> {
@@ -1633,7 +1705,12 @@ final class ApplyEmitter {
     }
 
     private Analysis element(final ApplyRules.Each<TypeMirror> each) {
-      return analysed.get(keyOf(analysis.read().words().get(each.word()).element()));
+      return elementOf(each.word());
+    }
+
+    /** The analysis of the updater the word at {@code word} names. */
+    private Analysis elementOf(final int word) {
+      return analysed.get(keyOf(analysis.read().words().get(word).element()));
     }
 
     /** A new constant matching the elements of {@code each}. */

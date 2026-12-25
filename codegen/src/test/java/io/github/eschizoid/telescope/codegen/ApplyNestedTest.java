@@ -153,12 +153,63 @@ class ApplyNestedTest {
         """
       ),
       ProcessorHarness.source(
+        "nest.Keeper",
+        """
+        package nest;
+
+        import java.util.Map;
+        import java.util.TreeMap;
+
+        public class Keeper {
+          private String name;
+          private Map<String, Pet> pets = new TreeMap<>();
+
+          public String getName() { return name; }
+          public void setName(String v) { name = v; }
+          public Map<String, Pet> getPets() { return pets; }
+          public void setPets(Map<String, Pet> v) { pets = v; }
+
+          @Override
+          public String toString() { return name + " " + pets; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "nest.Pet",
+        """
+        package nest;
+
+        import java.time.Instant;
+
+        public class Pet {
+          private String name;
+          private int legs;
+          private Instant since;
+
+          public String getName() { return name; }
+          public void setName(String v) { name = v; }
+          public int getLegs() { return legs; }
+          public void setLegs(int v) { legs = v; }
+          public Instant getSince() { return since; }
+          public void setSince(Instant v) { since = v; }
+
+          @Override
+          public String toString() { return name + "/" + legs + " since " + since; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
         "nest.Changes",
         """
         package nest;
 
+        import java.util.Map;
+
         public final class Changes {
           private Changes() {}
+
+          public record KeeperChanges(String name, Map<String, PetChanges> pets) {}
+          public record PetChanges(String name, Integer legs) {}
 
           public record PlayerChanges(String name, SettingsChanges settings) {}
           public record SettingsChanges(String theme, Boolean sound, DisplayChanges display) {}
@@ -227,6 +278,10 @@ class ApplyNestedTest {
             .from(PlayerChanges::settings, SETTINGS)
             .orElse(Defaults::settings);
 
+          Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class).setOnce(Pet::getSince).using(Clock::instant);
+
+          Updater<KeeperChanges, Keeper> KEEPER = apply(KeeperChanges.class).to(Keeper.class).each(Keeper::getPets, PET);
+
           Updater<NodeChanges, Node> TREE = apply(NodeChanges.class).to(Node.class);
 
           Updater<OwnerChanges, Owner> OWNER = apply(OwnerChanges.class)
@@ -245,6 +300,9 @@ class ApplyNestedTest {
         import java.time.Clock;
         import java.time.Instant;
         import java.time.ZoneOffset;
+        import java.util.HashMap;
+        import java.util.List;
+        import java.util.Map;
         import nest.Changes.*;
 
         public final class Scenarios {
@@ -365,6 +423,60 @@ class ApplyNestedTest {
             return Mappers.PLAYER.needs() + " " + Mappers.SETTINGS.needs() + " " + Mappers.DISPLAY.needs();
           }
 
+          private static Keeper keeper() {
+            final var keeper = new Keeper();
+            keeper.setName("kim");
+            for (final var name : List.of("fifi", "rex")) {
+              final var pet = new Pet();
+              pet.setName(name);
+              pet.setLegs(4);
+              pet.setSince(THEN);
+              keeper.getPets().put(name, pet);
+            }
+            return keeper;
+          }
+
+          private static Updater<KeeperChanges, Keeper> keepers() {
+            return Mappers.KEEPER.with(CLOCK);
+          }
+
+          public static String mapUpdated() {
+            final var keeper = keeper();
+            final var pets = keeper.getPets();
+            final var rex = pets.get("rex");
+            final var sent = new HashMap<String, PetChanges>();
+            sent.put("rex", new PetChanges("Rex", null));
+            sent.put("tom", new PetChanges("Tom", 3));
+            sent.put("fifi", null);
+            sent.put("none", new PetChanges(null, null));
+            keepers().update(keeper, new KeeperChanges(null, sent));
+            return keeper + " same " + (keeper.getPets() == pets && pets.get("rex") == rex);
+          }
+
+          public static String mapReplaced() {
+            final var keeper = keeper();
+            final var pets = keeper.getPets();
+            keepers().replace(keeper, new KeeperChanges("kay", Map.of("rex", new PetChanges("Rex", 3))));
+            return keeper + " same " + (keeper.getPets() == pets);
+          }
+
+          public static String mapMade() {
+            final var keeper = new Keeper();
+            keeper.setPets(null);
+            keepers().update(keeper, new KeeperChanges(null, Map.of("tom", new PetChanges("Tom", 3))));
+            return keeper.toString();
+          }
+
+          public static String mapRefused() {
+            final var keeper = keeper();
+            try {
+              keepers().update(keeper, new KeeperChanges("kay", Map.of("tom", new PetChanges("Tom", null))));
+              return "written " + keeper;
+            } catch (RuntimeException e) {
+              return e.getMessage() + " | " + keeper;
+            }
+          }
+
           public static String selfContaining() {
             final var b = new Node();
             b.setName("b");
@@ -407,7 +519,7 @@ class ApplyNestedTest {
   @DisplayName("each updater named for a nested object gets code of its own, which the owner's calls")
   void generated() {
     final var generated = columns().processed.generated();
-    for (final var field : List.of("FONT", "DISPLAY", "SETTINGS", "PLAYER", "DEFAULTED", "TREE", "OWNER")) {
+    for (final var field : List.of("FONT", "DISPLAY", "SETTINGS", "PLAYER", "DEFAULTED", "PET", "KEEPER", "TREE", "OWNER")) {
       assertTrue(generated.containsKey("nest.Mappers_" + field), () -> field + " in " + generated.keySet());
     }
     assertTrue(generated.get("nest.Mappers_PLAYER").contains("Mappers_SETTINGS.prepareUpdate("));
@@ -487,7 +599,122 @@ class ApplyNestedTest {
     assertEquals("o a>B>c | p x>y | same true", run("selfContaining"));
   }
 
+  @Test
+  @DisplayName("each over a map of objects changes the object held under a key sent in place, and makes a new key's")
+  void mapUpdated() {
+    assertEquals(
+      "kim {fifi=fifi/4 since 2020-01-01T00:00:00Z, rex=Rex/4 since 2020-01-01T00:00:00Z," +
+        " tom=Tom/3 since 2026-01-01T00:00:00Z} same true",
+      run("mapUpdated")
+    );
+    assertEquals("null {tom=Tom/3 since 2026-01-01T00:00:00Z}", run("mapMade"));
+  }
+
+  @Test
+  @DisplayName("on replace, the map holds the keys sent alone, each held object replaced by the updater")
+  void mapReplaced() {
+    assertEquals("kay {rex=Rex/3 since 2020-01-01T00:00:00Z} same true", run("mapReplaced"));
+  }
+
+  @Test
+  @DisplayName("a refusal under a key of a map names the key, and nothing is written")
+  void mapRefused() {
+    assertEquals(
+      "pets[tom].legs: null was sent, and replace needs a value here (Pet.legs is an int); nothing was written |" +
+        " kim {fifi=fifi/4 since 2020-01-01T00:00:00Z, rex=rex/4 since 2020-01-01T00:00:00Z}",
+      run("mapRefused")
+    );
+  }
+
   // ---------------------------------------------------------------- refusals
+
+  private static final String KEEPER = """
+    import java.util.Map;
+    public class Keeper {
+      private Map<String, Pet> pets;
+      public Map<String, Pet> getPets() { return pets; }
+      public void setPets(Map<String, Pet> v) { pets = v; }
+    }
+    """;
+
+  private static final String PET = """
+    public class Pet {
+      private String name;
+      private String since;
+      public String getName() { return name; }
+      public void setName(String v) { name = v; }
+      public String getSince() { return since; }
+      public void setSince(String v) { since = v; }
+    }
+    """;
+
+  private static final String KEEPER_CHANGES = """
+    import java.util.Map;
+    public final class Changes {
+      public record KeeperChanges(Map<String, PetChanges> pets) {}
+      public record PetChanges(String name) {}
+    }
+    """;
+
+  @Test
+  @DisplayName("an object a change makes by name under a new key of a map, that misses a property, is refused")
+  void mapByNameMissesAProperty() {
+    assertEquals(
+      """
+      Mappers.M: a new Pet gets no since
+        Declare an Updater<PetChanges, Pet> that says where since comes from, with setOnce, and name it: \
+      each(Keeper::getPets, PETS)""",
+      refused("Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class);", KEEPER, PET, KEEPER_CHANGES)
+    );
+  }
+
+  @Test
+  @DisplayName("an updater named for the values of a map gives a new one every property, and has no matching")
+  void mapUpdaterRules() {
+    assertEquals(
+      """
+      Mappers.PET: a new Pet gets no since
+        Write setOnce(Pet::getSince).using(...), or .to(null) to leave it empty, or protect(Pet::getSince) to keep \
+      what new Pet() gives it""",
+      refused(
+        """
+        Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class);
+        Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class).each(Keeper::getPets, PET);
+        """,
+        KEEPER,
+        PET,
+        KEEPER_CHANGES
+      )
+    );
+    assertEquals(
+      """
+      Mappers.M: each(Keeper::getPets, Mappers.PET) names Mappers.PET, which has a matching, and a nested object has \
+      no key
+        Take the matching out of Mappers.PET""",
+      refused(
+        """
+        Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class)
+          .matching(Pet::getName).setOnce(Pet::getSince).to("today");
+        Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class).each(Keeper::getPets, PET);
+        """,
+        KEEPER,
+        PET,
+        KEEPER_CHANGES
+      )
+    );
+    assertEquals(
+      new Outcome("none", List.of(), List.of()),
+      outcome(
+        """
+        Updater<PetChanges, Pet> PET = apply(PetChanges.class).to(Pet.class).setOnce(Pet::getSince).to("today");
+        Updater<KeeperChanges, Keeper> M = apply(KeeperChanges.class).to(Keeper.class).each(Keeper::getPets, PET);
+        """,
+        KEEPER,
+        PET,
+        KEEPER_CHANGES
+      )
+    );
+  }
 
   private static final String PLAYER = """
     public class Player {

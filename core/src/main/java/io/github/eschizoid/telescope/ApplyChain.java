@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
+import io.github.eschizoid.telescope.Telescope.MapAccessor;
 import io.github.eschizoid.telescope.conversion.ApplyCode;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -436,6 +437,25 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       // updater is first used, naming the field.
       new ChainWord.EachEdit(Objects.requireNonNull(target, "target"), mapper)
     );
+  }
+
+  /**
+   * Writes each value of the held map of objects {@code target} through {@code mapper}, from the
+   * sent map of its name, key by key: the object held under a key sent is changed by the mapper,
+   * and one under a new key made complete by it. An update keeps the keys not sent, and a null
+   * value changes nothing; a replace makes the map hold the keys sent alone. The key finds the held
+   * object, so the mapper has no {@code matching}.
+   *
+   * @param target the held map, as a method reference
+   * @param mapper the mapper changing one value
+   * @param <Y> the held value
+   * @return the chain
+   */
+  // Overloads differing only in the functional interface one position takes are ambiguous for an
+  // implicitly typed lambda there, which the overloads lint reports; a chain refuses a lambda.
+  @SuppressWarnings("overloads")
+  public <Y> ApplyChain<P, E> each(final MapAccessor<E, Y> target, final Updater<?, Y> mapper) {
+    return and(new ChainWord.EachEdit(Objects.requireNonNull(target, "target"), mapper));
   }
 
   /**

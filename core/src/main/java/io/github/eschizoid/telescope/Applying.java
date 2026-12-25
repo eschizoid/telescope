@@ -191,6 +191,7 @@ final class Applying implements ApplyCode<Object, Object> {
             continue;
           }
           final var mapper = each.mapper();
+          final var matched = mapper instanceof ApplyChain<?, ?> chain && chain.code().keyed();
           ruleWords.add(
             new ApplyRules.Word<>(
               ApplyRules.Kind.EACH,
@@ -199,9 +200,14 @@ final class Applying implements ApplyCode<Object, Object> {
               null,
               mapper.sourceClass(),
               mapper.targetClass(),
-              mapper instanceof ApplyChain<?, ?> chain && chain.code().keyed(),
+              matched,
               nameOfMapper(mapper),
-              excepted(mapper)
+              excepted(mapper),
+              false,
+              false,
+              false,
+              // The values of a map an updater with no matching makes are complete.
+              matched ? List.of() : incomplete((ApplyChain<?, ?>) mapper)
             )
           );
           kept.add(word);
@@ -786,6 +792,16 @@ final class Applying implements ApplyCode<Object, Object> {
           sentPath + "." + each.sent(),
           services
         );
+        case ApplyRules.EachValue<Type> each -> eachValue(
+          plan.name(),
+          sent,
+          held,
+          each,
+          (ChainWord.EachEdit) plan.words().get(each.word()),
+          path,
+          sentPath + "." + each.sent(),
+          services
+        );
       };
     }
 
@@ -1024,6 +1040,72 @@ final class Applying implements ApplyCode<Object, Object> {
           (Map<Object, Object>) read.apply(s),
           declared,
           value -> node.build(value, writes),
+          name,
+          path,
+          setter,
+          field
+        );
+      }
+    };
+  }
+
+  /**
+   * The write of an {@code each} over a map of objects: the object held under a key sent is changed
+   * by the updater the word names, and one under a new key made by it, as a map of objects of one
+   * name is written by its pair.
+   */
+  @SuppressWarnings("unchecked")
+  private static Op eachValue(
+    final String name,
+    final Class<?> sent,
+    final Class<?> held,
+    final ApplyRules.EachValue<Type> each,
+    final ChainWord.EachEdit word,
+    final String path,
+    final String sentPath,
+    final Map<Class<?>, Object> services
+  ) {
+    final var read = reader(sent, each.sent());
+    final var holds = (Function<Object, Map<Object, Object>>) (Function<?, ?>) Beans.capturedReader(
+      held,
+      each.property()
+    );
+    final var write = Beans.capturedWriter(held, each.property());
+    final var declared = (Class<?>) PROPS.erasure(each.type());
+    final var setter = setterOf(each.property());
+    final var field = field(sentPath);
+    final var chain = (ApplyChain<Object, Object>) (services == null
+      ? word.mapper()
+      : ServiceNeeds.bindFrom(word.mapper(), ServiceNeeds.of(word.mapper()), services));
+    return new Op() {
+      @Override
+      public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
+        Changes.entries(
+          h,
+          holds,
+          write,
+          (Map<Object, Object>) read.apply(s),
+          update,
+          declared,
+          (at, value, into) -> chain.code().prepare(at, value, update, chain.values(), into),
+          value -> update && chain.code().nothing(value) ? null : chain.make(value),
+          name,
+          path,
+          setter,
+          field,
+          writes
+        );
+      }
+
+      @Override
+      public void build(final Object made, final Object s, final Writes writes) {
+        Changes.entriesBuilt(
+          made,
+          holds,
+          write,
+          (Map<Object, Object>) read.apply(s),
+          declared,
+          chain::make,
           name,
           path,
           setter,
