@@ -77,6 +77,16 @@ public final class PairingMessages {
   }
 
   /**
+   * The words of a chain that convert a property through a step of the reader's, whatever it is.
+   */
+  private static final String STEP = "set(...).from(..., step)";
+
+  /** The words of a chain converting {@code property} through a step of the reader's. */
+  private static String step(final String property) {
+    return "set(Target::" + property + ").from(Source::" + property + ", step)";
+  }
+
+  /**
    * A bean whose only write path is its private fields: a no-arg constructor and no other
    * constructor, no public setter, and no static {@code builder()}. The runtime writer and the
    * {@code @FromJson} processor refuse such a bean in these words.
@@ -89,7 +99,9 @@ public final class PairingMessages {
       " constructor, and telescope does not write private fields. Add public setters, an" +
       " all-args constructor (compiled with -parameters or -g), or a static builder() to " +
       simpleName +
-      ", or supply an explicit Mapping row that produces it."
+      ", or make it in a step, " +
+      STEP +
+      "."
     );
   }
 
@@ -132,12 +144,9 @@ public final class PairingMessages {
       "), whose parameter names are known, and whose parameter names line up with the" +
       " getter-derived properties. Primary fix: compile the target class with javac" +
       " -parameters or -g so its constructor arguments can be matched by name; inside a" +
-      " native image only -parameters keeps them. The writeBean(targetClass, CONSTRUCTOR) hint" +
-      " among the mapper's rows is an escape hatch. It matches arguments by name" +
-      " when -parameters or -g keeps the names and every one names a property, refuses a" +
-      " constructor only some of whose names are properties, and otherwise falls back to" +
-      " POSITIONAL argument matching, in getter-discovery order (not a stable, user-defined" +
-      " canonical order), so the hint should still be paired with -parameters or -g to be safe."
+      " native image only -parameters keeps them. Or make it in a step, " +
+      STEP +
+      "."
     );
   }
 
@@ -2282,8 +2291,9 @@ public final class PairingMessages {
       ", a generic container used raw, with " +
       fixedType +
       ", which fixes its element types. Nothing says the raw side's elements are of those types, so they " +
-      "cannot be copied across unconverted. Declare the raw side's type arguments, or convert the component " +
-      "with an explicit Mapping.to(src, tgt, fwd, bwd) row."
+      "cannot be copied across unconverted. Declare the raw side's type arguments, or convert it with a step: " +
+      step(componentName) +
+      "."
     );
   }
 
@@ -2303,8 +2313,10 @@ public final class PairingMessages {
       " does not implement Comparable. The source's elements are converted to it, so no" +
       " comparator the source carries can order them either. Make " +
       elementType +
-      " Comparable, declare the field as a set that keeps no order, or supply an explicit" +
-      " Mapping.via(...) row that builds the set with a comparator."
+      " Comparable, declare the field as a set that keeps no order, or build the set with a comparator in a" +
+      " step: " +
+      step(componentName) +
+      "."
     );
   }
 
@@ -2315,7 +2327,9 @@ public final class PairingMessages {
   public static String comparatorAcrossConversion() {
     return (
       "Deep map: a custom sorted-set comparator cannot be reused with changed element types." +
-      " Supply an explicit Mapping.via(...) row with a target comparator."
+      " Build the set with a comparator of its own in a step, " +
+      STEP +
+      "."
     );
   }
 
@@ -2328,8 +2342,9 @@ public final class PairingMessages {
       "Deep map: " +
       implName +
       " declares no public constructor taking a Comparator, so the source's ordering cannot be carried" +
-      " into it. Declare one, declare the field as the interface, or convert it with an explicit" +
-      " Mapping.to(src, tgt, fwd, bwd) row."
+      " into it. Declare one, declare the field as the interface, or build it in a step, " +
+      STEP +
+      "."
     );
   }
 
@@ -2353,7 +2368,9 @@ public final class PairingMessages {
       " so nothing can order its keys. Make " +
       keyType +
       " Comparable, declare the field as a map that keeps no order, declare a constructor taking a" +
-      " Comparator, or supply an explicit Mapping.via(...) row that builds the map with a comparator."
+      " Comparator, or build the map with a comparator in a step: " +
+      step(componentName) +
+      "."
     );
   }
 
@@ -2369,7 +2386,9 @@ public final class PairingMessages {
       familyDefault +
       ", is not a " +
       declared +
-      ". Declare the field as a concrete container, or convert it with an explicit Mapping.via(...) row."
+      ". Declare the field as a concrete container, or build it in a step, " +
+      STEP +
+      "."
     );
   }
 
@@ -2384,7 +2403,9 @@ public final class PairingMessages {
       declared +
       " has no no-argument constructor a rebuild can call. A public one is called from anywhere, and a" +
       " package-private or protected one only by a rebuild generated into its own package. Declare one," +
-      " or convert the field with an explicit Mapping.via(...) row."
+      " or build it in a step, " +
+      STEP +
+      "."
     );
   }
 
@@ -2394,7 +2415,9 @@ public final class PairingMessages {
       "Deep map: " +
       declared +
       " is built from the class of its keys, and this declaration names none. Declare its key type, or" +
-      " convert the field with an explicit Mapping.via(...) row."
+      " build it in a step, " +
+      STEP +
+      "."
     );
   }
 
@@ -2431,7 +2454,9 @@ public final class PairingMessages {
   public static String unorderableInsertAdvice(final boolean map) {
     return (
       (map ? ". Supply an ordering these keys accept" : ". Supply an ordering these elements accept") +
-      " through a Mapping.via(...) row, or declare the target as a " +
+      " in a step, " +
+      STEP +
+      ", or declare the target as a " +
       (map ? "map" : "set") +
       " that keeps no order. The cause is the cast itself."
     );
@@ -3255,7 +3280,9 @@ public final class PairingMessages {
       ", sealed interfaces whose type arguments are not the same, one by one. A case converts as its" +
       " class pairs with the other side's, passing each type variable across unchanged, so it converts" +
       " only between arguments that are the same type. Give both sides the same type arguments, or convert" +
-      " the component with an explicit Mapping.to(src, tgt, fwd, bwd) row."
+      " it with a step: " +
+      step(componentName) +
+      "."
     );
   }
 
@@ -3283,7 +3310,9 @@ public final class PairingMessages {
       " not copied across, a copied container's elements included, is held by both sides, so its" +
       " arguments have to be the receiving side's own or contained by a wildcard there. Give both" +
       " sides the same type arguments, hold the value through a wildcard such as ? extends, or" +
-      " convert the component with an explicit Mapping.to(src, tgt, fwd, bwd) row."
+      " convert it with a step: " +
+      step(componentName) +
+      "."
     );
   }
 
@@ -3309,8 +3338,10 @@ public final class PairingMessages {
       " comparator the source orders it by, which takes only the sending side's element type, or a" +
       " map's key type, so that argument has to be the same on both sides. Give both sides the same" +
       " type argument, declare the container as a class that keeps no comparator, such as HashSet or" +
-      " HashMap, hold it through a wildcard such as ? extends on the receiving side, or convert the" +
-      " component with an explicit Mapping.to(src, tgt, fwd, bwd) row."
+      " HashMap, hold it through a wildcard such as ? extends on the receiving side, or convert it with" +
+      " a step: " +
+      step(componentName) +
+      "."
     );
   }
 
@@ -3388,8 +3419,9 @@ public final class PairingMessages {
       ", but the value handed across for it is a " +
       foundClass +
       ". The other side passes the type variable through, and the value it holds there is not of the" +
-      " class this side fixes. Give both sides the same type argument, or convert the property with an" +
-      " explicit Mapping.to(src, tgt, fwd, bwd) row."
+      " class this side fixes. Give both sides the same type argument, or convert it with a step: " +
+      step(propertyName) +
+      "."
     );
   }
 
@@ -3408,8 +3440,10 @@ public final class PairingMessages {
       tgtType +
       ", generic classes whose type arguments are not the same, one by one. A generic class converts as" +
       " it pairs with the other side's, passing each type variable across unchanged, so it converts only" +
-      " between arguments that are the same type. Give both sides the same type arguments, or convert the" +
-      " component with an explicit Mapping.to(src, tgt, fwd, bwd) row."
+      " between arguments that are the same type. Give both sides the same type arguments, or convert it" +
+      " with a step: " +
+      step(componentName) +
+      "."
     );
   }
 
@@ -3435,8 +3469,9 @@ public final class PairingMessages {
       caseGives +
       ", which are not the component's. A case converts as its class pairs with the other side's, not as" +
       " the component's type arguments read it, so it is refused rather than converted for a type it does" +
-      " not hold. Remove the case from the permits clause, or convert the component with an explicit" +
-      " Mapping.to(src, tgt, fwd, bwd) row."
+      " not hold. Remove the case from the permits clause, or convert it with a step: " +
+      step(componentName) +
+      "."
     );
   }
 

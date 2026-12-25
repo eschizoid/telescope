@@ -84,7 +84,8 @@ final class ChainColumn {
     String owed,
     String note,
     String chain,
-    String fingerprint
+    String fingerprint,
+    String spoken
   ) {
     String line() {
       return (
@@ -165,7 +166,10 @@ final class ChainColumn {
       cell.rootTarget().apply(generatedPrefix)
     );
     final var owed = cell.owed().apply(generatedPrefix);
-    if (!said.said()) return new Outcome(cell, Verdict.UNSAYABLE, "-", "-", owed, said.unsayable().toString(), "", "");
+    SPOKEN.get().setLength(0);
+    if (!said.said()) {
+      return new Outcome(cell, Verdict.UNSAYABLE, "-", "-", owed, said.unsayable().toString(), "", "", "");
+    }
     // A mapper the chain does not name below it is refused with the word naming it, which the
     // older form's nested bridge stood for: the word is added, as its author would.
     final var named = new ArrayList<String>();
@@ -179,6 +183,7 @@ final class ChainColumn {
         said.sources().toArray(JavaFileObject[]::new)
       );
       if (processed.success()) break;
+      heard(processed);
       final var below = BELOW.matcher(processed.errorMessages());
       if (below.find()) {
         // A mapper below the chain's own pair is declared before the chain and named in it, as the
@@ -238,7 +243,8 @@ final class ChainColumn {
         owed,
         unprefixed(compileError(firstError(plain)), runtimePrefix),
         unprefixed(said.chain(), generatedPrefix),
-        fingerprint(said, generatedPrefix, owed)
+        fingerprint(said, generatedPrefix, owed),
+        SPOKEN.get().toString()
       );
     }
     final var generated = generatedAnswer(cell, processed, said, generatedPrefix, lookup);
@@ -275,8 +281,24 @@ final class ChainColumn {
       unprefixed(owed, generatedPrefix),
       note == null ? null : unprefixed(note, generatedPrefix),
       unprefixed(said.chain(), generatedPrefix),
-      fingerprint(said, generatedPrefix, owed)
+      fingerprint(said, generatedPrefix, owed),
+      SPOKEN.get().toString()
     );
+  }
+
+  /**
+   * The whole text of every refusal telescope gave a cell's chain while the column ran it: what the
+   * processor reported in each round, and what each path threw.
+   */
+  private static final ThreadLocal<StringBuilder> SPOKEN = ThreadLocal.withInitial(StringBuilder::new);
+
+  /** Adds the refusals the processor reported in {@code compilation}, not javac's own errors. */
+  private static void heard(final ProcessorHarness.Compilation compilation) {
+    for (final var d : compilation.diagnostics()) {
+      if (d.getKind() == Diagnostic.Kind.ERROR && "compiler.err.proc.messager".equals(d.getCode())) {
+        SPOKEN.get().append(d.getMessage(Locale.ROOT)).append('\n');
+      }
+    }
   }
 
   /**
@@ -422,6 +444,7 @@ final class ChainColumn {
       cause = cause.getCause();
     }
     final var message = cause.getMessage();
+    if (message != null) SPOKEN.get().append(message).append('\n');
     return cause.getClass().getSimpleName() + (message == null ? "" : ": " + message.lines().findFirst().orElse(""));
   }
 

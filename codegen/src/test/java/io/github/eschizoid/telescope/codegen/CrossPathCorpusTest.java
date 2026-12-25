@@ -1106,7 +1106,7 @@ class CrossPathCorpusTest {
       container +
       " keeps its elements in order, and %sA could not be ordered there, " +
       implementing +
-      ". Supply an ordering these elements accept through a Mapping.via(...) row, or declare the" +
+      ". Supply an ordering these elements accept in a step, set(...).from(..., step), or declare the" +
       " target as a set that keeps no order. The cause is the cast itself. <- ClassCastException"
     );
   }

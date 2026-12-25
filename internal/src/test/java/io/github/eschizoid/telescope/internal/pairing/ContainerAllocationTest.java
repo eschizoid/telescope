@@ -331,8 +331,8 @@ class ContainerAllocationTest {
     void aSetRefusalReadsAsOneSentence() {
       assertEquals(
         "Deep map: java.util.TreeSet keeps its elements in order, and demo.Leaf could not be ordered there, and its" +
-          " type does not implement Comparable. Supply an ordering these elements accept through a Mapping.via(...)" +
-          " row, or declare the target as a set that keeps no order. The cause is the cast itself.",
+          " type does not implement Comparable. Supply an ordering these elements accept in a step, set(...).from(..., step)," +
+          " or declare the target as a set that keeps no order. The cause is the cast itself.",
         PairingMessages.unorderableInsertHead("java.util.TreeSet", false) +
           "demo.Leaf" +
           PairingMessages.unorderableInsertComparable(false) +
@@ -345,7 +345,7 @@ class ContainerAllocationTest {
     void aMapRefusalNamesKeys() {
       assertEquals(
         "Deep map: java.util.TreeMap keeps its keys in order, and demo.Key could not be ordered there, though its" +
-          " type implements Comparable. Supply an ordering these keys accept through a Mapping.via(...) row, or" +
+          " type implements Comparable. Supply an ordering these keys accept in a step, set(...).from(..., step), or" +
           " declare the target as a map that keeps no order. The cause is the cast itself.",
         PairingMessages.unorderableInsertHead("java.util.TreeMap", true) +
           "demo.Key" +

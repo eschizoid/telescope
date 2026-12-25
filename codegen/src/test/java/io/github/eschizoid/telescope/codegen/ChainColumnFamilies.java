@@ -462,6 +462,9 @@ final class ChainColumnFamilies {
       ChainColumnRegisters.report(outcome);
       final var problem = ChainColumnRegisters.problem(outcome);
       if (problem != null) failures.add(problem);
+      for (final var older : ChainRefusalWords.in(outcome.spoken())) {
+        failures.add(cell.key() + ": a refusal of the chain names what a chain does not write: " + older);
+      }
     }
     failures.addAll(ChainColumnRegisters.unreached(family.name(), seen));
     return failures;
