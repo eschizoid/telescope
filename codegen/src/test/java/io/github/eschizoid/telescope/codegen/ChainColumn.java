@@ -412,7 +412,8 @@ final class ChainColumn {
     final String prefix,
     final ChainForm.Said said
   ) {
-    final var body = owed.substring(REFUSED.length());
+    // A cell may owe a refusal without words of its own, as the container grid owes one.
+    final var body = owed.startsWith(REFUSED) ? owed.substring(REFUSED.length()) : "";
     final var out = new LinkedHashSet<String>();
     final var quoted = Pattern.compile("'([^']+)'").matcher(body);
     while (quoted.find()) {
