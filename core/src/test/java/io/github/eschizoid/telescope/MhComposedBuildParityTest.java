@@ -6,6 +6,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.SETTERS;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.writeBean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
@@ -19,6 +20,8 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The composed build of a bean written through its constructor or its builder, against the array
@@ -415,12 +418,13 @@ final class MhComposedBuildParityTest {
     assertForwardComposed(BuiltBean.class);
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("the composed constructor and builder builds equal the array leaf")
-  void composedBuildsEqualTheArrayLeaf() {
+  void composedBuildsEqualTheArrayLeaf(final Declared declared) {
     for (final var sample : SAMPLES) {
-      diff("Src→CtorBean", () -> Telescope.mapperForward(Src.class, CtorBean.class), sample);
-      diff("Src→BuiltBean", () -> Telescope.mapperForward(Src.class, BuiltBean.class), sample);
+      diff("Src→CtorBean", () -> declared.of(Src.class, CtorBean.class), sample);
+      diff("Src→BuiltBean", () -> declared.of(Src.class, BuiltBean.class), sample);
       diff(
         "Src→CtorBean (CONSTRUCTOR hint)",
         () -> Telescope.mapperForward(Src.class, CtorBean.class, writeBean(CtorBean.class, CONSTRUCTOR)),
@@ -431,18 +435,14 @@ final class MhComposedBuildParityTest {
         () -> Telescope.mapperForward(Src.class, CtorBean.class, writeBean(CtorBean.class, SETTERS)),
         sample
       );
-      diff(
-        "OuterRec→OuterBuilt",
-        () -> Telescope.mapperForward(OuterRec.class, OuterBuilt.class),
-        new OuterRec(" t ", sample)
-      );
+      diff("OuterRec→OuterBuilt", () -> declared.of(OuterRec.class, OuterBuilt.class), new OuterRec(" t ", sample));
     }
     for (final var sample : NULLABLE_SAMPLES) {
-      diff("NullableSrc→CtorBean", () -> Telescope.mapperForward(NullableSrc.class, CtorBean.class), sample);
-      diff("NullableSrc→BuiltBean", () -> Telescope.mapperForward(NullableSrc.class, BuiltBean.class), sample);
+      diff("NullableSrc→CtorBean", () -> declared.of(NullableSrc.class, CtorBean.class), sample);
+      diff("NullableSrc→BuiltBean", () -> declared.of(NullableSrc.class, BuiltBean.class), sample);
     }
     final var ctorSample = new CtorBean(5, null, " c ", 6L);
-    diff("CtorBean→BuiltBean", () -> Telescope.mapperForward(CtorBean.class, BuiltBean.class), ctorSample);
+    diff("CtorBean→BuiltBean", () -> declared.of(CtorBean.class, BuiltBean.class), ctorSample);
     diff(
       "CtorBean→BuiltBean (BUILDER hint)",
       () -> Telescope.mapperForward(CtorBean.class, BuiltBean.class, writeBean(BuiltBean.class, BUILDER)),
@@ -450,7 +450,7 @@ final class MhComposedBuildParityTest {
     );
     diff(
       "OuterRec→OuterBuilt (null child)",
-      () -> Telescope.mapperForward(OuterRec.class, OuterBuilt.class),
+      () -> declared.of(OuterRec.class, OuterBuilt.class),
       new OuterRec("t", null)
     );
     // A transform that yields null for a primitive property: the writers pass its default.
@@ -472,29 +472,29 @@ final class MhComposedBuildParityTest {
     assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("a slot no writer takes is read by neither leaf, so a throwing getter behind it is not called")
-  void aSlotNoWriterTakesIsReadByNeither() {
+  void aSlotNoWriterTakesIsReadByNeither(final Declared declared) {
     final var src = new ThrowingSrc();
     src.setI(3);
     src.setStr("ab");
-    diffForward("ThrowingSrc→ComputedBuilt", () ->
-      Telescope.mapperForward(ThrowingSrc.class, ComputedBuilt.class).map(src)
-    );
+    diffForward("ThrowingSrc→ComputedBuilt", () -> declared.of(ThrowingSrc.class, ComputedBuilt.class).map(src));
     System.clearProperty(MhIso.DISABLE_PROPERTY);
-    assertEquals("AB", Telescope.mapperForward(ThrowingSrc.class, ComputedBuilt.class).map(src).getUpper());
+    assertEquals("AB", declared.of(ThrowingSrc.class, ComputedBuilt.class).map(src).getUpper());
     assertTrue(divergences.isEmpty(), () -> String.join("\n", divergences));
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("fusing a constructor-built child into a builder-built parent equals the proxy dispatch")
-  void fusionThroughABuilderParentEqualsTheProxy() {
+  void fusionThroughABuilderParentEqualsTheProxy(final Declared declared) {
     for (final var sample : SAMPLES) {
       final var outer = new OuterRec(" t ", sample);
       System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
-      final var fused = Telescope.mapperForward(OuterRec.class, OuterBuilt.class).map(outer);
+      final var fused = declared.of(OuterRec.class, OuterBuilt.class).map(outer);
       System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-      final var proxied = Telescope.mapperForward(OuterRec.class, OuterBuilt.class).map(outer);
+      final var proxied = declared.of(OuterRec.class, OuterBuilt.class).map(outer);
       assertEquals(proxied, fused, "forward diverged for " + outer);
 
       System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
@@ -502,16 +502,22 @@ final class MhComposedBuildParityTest {
     }
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("the composed builds run the writer's normalisation, not the setters'")
-  void composedBuildsNormaliseAsTheirWriter() {
+  void composedBuildsNormaliseAsTheirWriter(final Declared declared) {
     final var src = new Src(1, 2, "  padded  ", 3L);
-    assertEquals("padded", Telescope.mapperForward(Src.class, CtorBean.class).map(src).getStr());
-    assertEquals("  PADDED  ", Telescope.mapperForward(Src.class, BuiltBean.class).map(src).getStr());
-    assertEquals(
-      0,
-      Telescope.mapperForward(NullableSrc.class, CtorBean.class).map(new NullableSrc(null, 1, "", null)).getI()
-    );
+    assertEquals("padded", declared.of(Src.class, CtorBean.class).map(src).getStr());
+    assertEquals("  PADDED  ", declared.of(Src.class, BuiltBean.class).map(src).getStr());
+    final var nullCount = new NullableSrc(null, 1, "", null);
+    if (declared == Declared.FACTORY) {
+      assertEquals(0, declared.of(NullableSrc.class, CtorBean.class).map(nullCount).getI());
+    } else {
+      final var refused = assertThrows(IllegalArgumentException.class, () ->
+        declared.of(NullableSrc.class, CtorBean.class).map(nullCount)
+      );
+      assertTrue(refused.getMessage().contains(NEEDED), refused.getMessage());
+    }
   }
 
   /**
@@ -528,6 +534,7 @@ final class MhComposedBuildParityTest {
     final var composed = outcome(() -> build.get().map(sample));
     System.setProperty(MhIso.DISABLE_PROPERTY, "true");
     final var array = outcome(() -> build.get().map(sample));
+    if (unexpected(composed)) divergences.add(shape + " refused: " + composed.failure());
     if (!composed.equals(array)) divergences.add(shape + " forward: composed=" + composed + " array=" + array);
   }
 
@@ -536,8 +543,21 @@ final class MhComposedBuildParityTest {
     final var composed = outcome(forward);
     System.setProperty(MhIso.DISABLE_PROPERTY, "true");
     final var array = outcome(forward);
+    if (unexpected(composed)) divergences.add(shape + " refused: " + composed.failure());
     if (!composed.equals(array)) divergences.add(shape + ": composed=" + composed + " array=" + array);
   }
+
+  /**
+   * Whether {@code outcome} is a refusal the shape does not owe. A chain refuses a null a primitive
+   * would have to take, which the factory writes as the primitive's default; any other refusal is
+   * owed by neither.
+   */
+  private static boolean unexpected(final Outcome outcome) {
+    return outcome.failure() != null && !outcome.failure().contains(NEEDED);
+  }
+
+  /** The words of a chain's refusal of a null a primitive would have to take. */
+  private static final String NEEDED = "a value is needed here";
 
   /** A value, or the class and message of what was thrown. */
   private record Outcome(Object value, String failure) {}

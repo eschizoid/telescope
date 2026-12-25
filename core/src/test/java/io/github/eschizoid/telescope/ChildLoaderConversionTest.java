@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Conversion between classes that a child class loader holds, the way a plugin host or an
@@ -82,8 +84,13 @@ class ChildLoaderConversionTest {
   }
 
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static Object forward(final Class<?> source, final Class<?> target, final Object value) {
-    return Telescope.mapperForward((Class) source, (Class) target).map(value);
+  private static Object forward(
+    final Declared declared,
+    final Class<?> source,
+    final Class<?> target,
+    final Object value
+  ) {
+    return declared.of((Class) source, (Class) target).map(value);
   }
 
   private static Object get(final Object bean, final String getter) throws Exception {
@@ -91,10 +98,11 @@ class ChildLoaderConversionTest {
     return method.invoke(bean);
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("a public container subtype from a child loader is allocated and filled")
-  void aPublicContainerSubtypeConverts() throws Exception {
-    final var converted = forward(load("cl.Tags"), load("cl.PubTags"), instance("cl.Tags", Set.of("b", "a")));
+  void aPublicContainerSubtypeConverts(final Declared declared) throws Exception {
+    final var converted = forward(declared, load("cl.Tags"), load("cl.PubTags"), instance("cl.Tags", Set.of("b", "a")));
 
     final var tags = get(converted, "tags");
     assertEquals(load("cl.Pub"), tags.getClass());
@@ -116,11 +124,12 @@ class ChildLoaderConversionTest {
     assertEquals(instance("cl.Point", 3, "q"), label.set(point, "q"));
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("a bean from a child loader is read and rebuilt through a path")
-  void aBeanIsNavigated() throws Exception {
+  void aBeanIsNavigated(final Declared declared) throws Exception {
     final var label = path(Telescope.ofBean(load("cl.PointBean")), "label");
-    final var bean = forward(load("cl.Point"), load("cl.PointBean"), instance("cl.Point", 3, "p"));
+    final var bean = forward(declared, load("cl.Point"), load("cl.PointBean"), instance("cl.Point", 3, "p"));
 
     assertEquals("p", label.read(bean));
     final var updated = label.set(bean, "q");
@@ -128,11 +137,12 @@ class ChildLoaderConversionTest {
     assertEquals("q", get(updated, "getLabel"));
   }
 
-  @Test
+  @ParameterizedTest
+  @EnumSource(Declared.class)
   @DisplayName("a builder-built class from a child loader is read and rebuilt through a path")
-  void aBuiltClassIsNavigated() throws Exception {
+  void aBuiltClassIsNavigated(final Declared declared) throws Exception {
     final var label = path(Telescope.ofBean(load("cl.PointBuilt")), "label");
-    final var built = forward(load("cl.Point"), load("cl.PointBuilt"), instance("cl.Point", 3, "p"));
+    final var built = forward(declared, load("cl.Point"), load("cl.PointBuilt"), instance("cl.Point", 3, "p"));
 
     assertEquals("p", label.read(built));
     final var updated = label.set(built, "q");
