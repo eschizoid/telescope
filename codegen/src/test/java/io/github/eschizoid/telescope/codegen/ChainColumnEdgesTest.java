@@ -111,6 +111,10 @@ class ChainColumnEdgesTest {
     final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sourcesOf(q, files));
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sourcesOf(q + "r", files));
     assertTrue(plain.success(), plain::errorMessages);
+    for (final var error : processed.errors()) {
+      final var older = ChainRefusalWords.in(error.getMessage(Locale.ROOT));
+      assertTrue(older.isEmpty(), () -> "a refusal of the chain names what a chain does not write: " + older);
+    }
     final var generated = processed.success()
       ? run.answer(loadedApart(processed), q)
       : "refused: " + processed.errors().getFirst().getMessage(Locale.ROOT).lines().findFirst().orElse("");

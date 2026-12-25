@@ -52,14 +52,14 @@ class ReferenceShapesTest {
   void refusals() {
     assertEquals(
       "OrderLine.product is a reference to Product, and LineDto.product, a String, is not its id, a Long, and" +
-        " carries no id. Send the identifier, or name a row for OrderLine.product.",
+        " carries no id. Send the identifier, or fill OrderLine.product with a word of its own, set(...).from(...).",
       (
         (ReferenceShapes.Refused) decide(new ReferenceShapes.Source("java.lang.String", "String", false, name -> null))
       ).message()
     );
     assertEquals(
       "OrderLine.product is a reference to Product, whose id is a Long, and LineDto.product, a ProductCode, carries" +
-        " its id as a String. Send it as a Long, or name a row for OrderLine.product.",
+        " its id as a String. Send it as a Long, or fill OrderLine.product with a word of its own, set(...).from(...).",
       (
         (ReferenceShapes.Refused) decide(
           new ReferenceShapes.Source("shop.ProductCode", "ProductCode", false, name -> "java.lang.String")
@@ -68,7 +68,7 @@ class ReferenceShapesTest {
     );
     assertEquals(
       "OrderLine.product is a reference to Product, whose identifier has several properties, and an edit makes a" +
-        " reference from one. Name a row for OrderLine.product.",
+        " reference from one. Fill OrderLine.product with a word of its own, set(...).from(...).",
       (
         (ReferenceShapes.Refused) ReferenceShapes.decide(
           NAMES,

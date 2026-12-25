@@ -2583,11 +2583,10 @@ public final class Beans {
      */
     private Object verifyBuilt(final Object built) {
       if (!beanType.isInstance(built)) throw new IllegalStateException(
-        "writeBean(" +
-          beanType.getName() +
-          ", BUILDER): builder " +
+        beanType.getName() +
+          " is built through its builder " +
           builderType.getName() +
-          " build() returned " +
+          ", whose build() returned " +
           (built == null ? "null" : built.getClass().getName()) +
           ", which is not a " +
           beanType.getName()

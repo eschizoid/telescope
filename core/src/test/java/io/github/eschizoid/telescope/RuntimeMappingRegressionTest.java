@@ -228,7 +228,7 @@ class RuntimeMappingRegressionTest {
     final var failure = assertThrows(IllegalStateException.class, () ->
       Telescope.mapperForward(SortedValues.class, SortedValuesDto.class)
     );
-    assertTrue(failure.getMessage().contains("Mapping.via"));
+    assertTrue(failure.getMessage().contains("build the set with a comparator in a step"));
   }
 
   record OrderedValueDto(int n) implements Comparable<OrderedValueDto> {

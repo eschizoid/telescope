@@ -85,9 +85,9 @@ class SortedComparatorParameterParityTest {
   private static final String REFUSAL = "declares no public constructor taking a Comparator";
 
   /**
-   * The remedy both refusals name: a row converting the whole component, which works for any side.
+   * The remedy both refusals name: a step building the whole property, which works for any side.
    */
-  private static final String REMEDY = "Mapping.to(src, tgt, fwd, bwd)";
+  private static final String REMEDY = "build it in a step, set(...).from(..., step)";
 
   private static void assertGeneratedRefuses(final Pair pair, final Object source) {
     final var thrown = assertThrows(InvocationTargetException.class, () -> pair.forward().invoke(null, source));

@@ -740,10 +740,7 @@ class DeepMappingTest {
       // strategy.
       final var mapper = Telescope.mapperForward(AmbiguousRecord.class, AmbiguousCtorPojo.class);
       final var ex = assertThrows(IllegalStateException.class, () -> mapper.map(new AmbiguousRecord("x", "y")));
-      assertTrue(
-        ex.getMessage().contains("name-based write strategy") || ex.getMessage().contains("writeBean"),
-        ex.getMessage()
-      );
+      assertTrue(ex.getMessage().contains("AmbiguousCtorPojo cannot be built by name"), ex.getMessage());
     }
   }
 

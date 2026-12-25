@@ -335,3 +335,10 @@ conversions. Both paths convert the value through `ChainValues`, as they convert
 more reader of the source property, never its owner: the property still fills its namesake and any number of targets. An
 object, or a container of objects, is refused under another name with the word naming a mapper, as before. A `from` of
 several steps still converts only by the built-in rules.
+
+## Note, 2026-12-25: elements across unconverted
+
+A container's elements, and any value, go across unconverted only where both sides declare the same type, and a wildcard
+is the same type only as the same wildcard: `?` is `? extends Object`, while `? super String` is neither `?` nor
+`? super Integer`, and no conversion takes one wildcard to another. Such a pair is refused on both paths, naming both
+types; a step converts it. `ChainContainerShapesTest` holds it.

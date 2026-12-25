@@ -1106,7 +1106,7 @@ class CrossPathCorpusTest {
       container +
       " keeps its elements in order, and %sA could not be ordered there, " +
       implementing +
-      ". Supply an ordering these elements accept through a Mapping.via(...) row, or declare the" +
+      ". Supply an ordering these elements accept in a step, set(...).from(..., step), or declare the" +
       " target as a set that keeps no order. The cause is the cast itself. <- ClassCastException"
     );
   }
@@ -3122,7 +3122,7 @@ class CrossPathCorpusTest {
       "package-private name-matched constructor",
       "AUTO",
       "public class %1$sTgt {\n  %1$sTgt(final String name) { this.name = name; }\n" + FINAL_NAME + "}\n",
-      REFUSED + "No name-based write strategy"
+      REFUSED + "cannot be built by name"
     ),
     new Construction(
       "package-private static builder()",
@@ -3132,7 +3132,7 @@ class CrossPathCorpusTest {
         FINAL_NAME +
         TGT_BUILDER +
         "}\n",
-      REFUSED + "No name-based write strategy"
+      REFUSED + "cannot be built by name"
     ),
     new Construction(
       "package-private static builder(), builder asked for",
@@ -25088,16 +25088,16 @@ class CrossPathCorpusTest {
       final var cases = Map.of(
         "public record ByName(String product, int quantity) {}",
         "Entry.product is a reference to Product, and ByName.product, a String, is not its id, a Long, and carries" +
-          " no id. Send the identifier, or name a row for Entry.product.",
+          " no id. Send the identifier, or fill Entry.product with a word of its own, set(...).from(...).",
         "public record ByPart(Long product, int quantity) {}",
         "Entry.product is a reference to Product, whose identifier has several properties, and an edit makes a" +
-          " reference from one. Name a row for Entry.product.",
+          " reference from one. Fill Entry.product with a word of its own, set(...).from(...).",
         "public record ByPrimitive(long product, int quantity) {}",
         "Entry.product is a reference to Product, and ByPrimitive.product is a long, which is always sent, so it" +
           " names a Product even where none is meant. Send a Long so an absent product is null.",
         "public record ByCode(ProductCode product, int quantity) {}",
         "Entry.product is a reference to Product, whose id is a Long, and ByCode.product, a ProductCode, carries its" +
-          " id as a String. Send it as a Long, or name a row for Entry.product."
+          " id as a String. Send it as a Long, or fill Entry.product with a word of its own, set(...).from(...)."
       );
       for (final var entry : cases.entrySet()) {
         final var source = entry.getKey().substring("public record ".length(), entry.getKey().indexOf('('));

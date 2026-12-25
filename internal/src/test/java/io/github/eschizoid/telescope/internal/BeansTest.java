@@ -1241,7 +1241,7 @@ class BeansTest {
       assertTrue(message.contains("does not write private fields"), message);
       assertTrue(message.contains("Add public setters, an all-args constructor"), message);
       assertTrue(message.contains("static builder()"), message);
-      assertTrue(message.contains("explicit Mapping row"), message);
+      assertTrue(message.contains("make it in a step"), message);
     }
 
     @Test
@@ -1252,7 +1252,7 @@ class BeansTest {
       // constructor (-parameters, the CONSTRUCTOR hint), not to add one it already has.
       final var ex = assertThrows(IllegalStateException.class, () -> Beans.autoWriter(NoArgPlusMismatchedCtor.class));
       final var message = ex.getMessage();
-      assertTrue(message.contains("No name-based write strategy"), message);
+      assertTrue(message.contains("cannot be built by name"), message);
       assertTrue(message.contains("-parameters"), message);
       assertFalse(message.contains("does not write private fields"), message);
     }
@@ -1279,7 +1279,7 @@ class BeansTest {
     @DisplayName("autoWriter refuses ambiguous multi-ctor POJO with a descriptive message")
     void autoRefusesAmbiguousCtor() {
       final var ex = assertThrows(IllegalStateException.class, () -> Beans.autoWriter(TwoCtorsSameArity.class));
-      assertTrue(ex.getMessage().contains("writeBean") || ex.getMessage().contains("name-based"), ex.getMessage());
+      assertTrue(ex.getMessage().contains("TwoCtorsSameArity cannot be built by name"), ex.getMessage());
     }
 
     @Test

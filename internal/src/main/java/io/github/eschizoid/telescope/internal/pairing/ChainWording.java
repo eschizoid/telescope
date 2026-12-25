@@ -366,6 +366,14 @@ public final class ChainWording {
     if (abstractTarget.lookingAt()) return cannotMake(field, simple(abstractTarget.group(1)), "abstract");
     final var interfaceTarget = INTERFACE_TARGET.matcher(unled);
     if (interfaceTarget.lookingAt()) return cannotMake(field, simple(interfaceTarget.group(1)), "an interface");
+    final var abstractNested = ABSTRACT_NESTED.matcher(unled);
+    if (abstractNested.lookingAt()) return cannotMake(field, simple(abstractNested.group(1)), "abstract");
+    final var unbridgedCase = UNBRIDGED_CASE.matcher(unled);
+    if (unbridgedCase.lookingAt()) return caseUnconverted(
+      field,
+      unbridgedCase.group(1),
+      simple(unbridgedCase.group(2))
+    );
     final var unbuildable = NO_STRATEGY.matcher(unled);
     if (unbuildable.lookingAt()) return cannotBuild(field, simple(unbuildable.group(1)));
     final var named = named(field, unled);
@@ -419,6 +427,35 @@ public final class ChainWording {
 
   /** The start of the processor's refusal of a class it finds no way to build. */
   private static final Pattern NO_STRATEGY = Pattern.compile("@Bridge: (\\S+) has no usable construction strategy");
+
+  /** The processor's refusal of a nested pair whose target is abstract. */
+  private static final Pattern ABSTRACT_NESTED = Pattern.compile(
+    "@Bridge field \"\\w+\" needs a sub-bridge for (\\S+), which is abstract"
+  );
+
+  /** The processor's refusal of a case of a sealed source that has no bridge of its own. */
+  private static final Pattern UNBRIDGED_CASE = Pattern.compile(
+    "Subtype (\\w+) of (?:@Bridge )?sealed ([\\w.$]+)[^.]*? must itself be @Bridge-annotated"
+  );
+
+  /**
+   * The case {@code caseName} of the sealed {@code sealed} the chain {@code field} converts, which
+   * converts into a case of the target only by its property names, since a chain names no mapper
+   * for a case.
+   */
+  private static String caseUnconverted(final String field, final String caseName, final String sealed) {
+    return (
+      field +
+      ": " +
+      caseName +
+      ", a case of the sealed " +
+      sealed +
+      ", converts into a case of the target only by its property names, and a chain names no mapper" +
+      " for a case\n  Convert the property holding " +
+      sealed +
+      " with a step, set(...).from(..., step)"
+    );
+  }
 
   /**
    * A property read as {@code from} and written as {@code to}, two types no built-in rule turns one

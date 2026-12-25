@@ -79,7 +79,7 @@ class PrivateFieldsOnlyRefusalTest {
     assertTrue(message.contains("does not write private fields"), message);
     assertTrue(message.contains("Add public setters, an all-args constructor"), message);
     assertTrue(message.contains("static builder()"), message);
-    assertTrue(message.contains("explicit Mapping row"), message);
+    assertTrue(message.contains("make it in a step"), message);
   }
 
   @Test

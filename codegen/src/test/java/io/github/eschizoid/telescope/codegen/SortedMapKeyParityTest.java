@@ -61,7 +61,7 @@ class SortedMapKeyParityTest {
       container +
       " keeps its keys in order, and %sK could not be ordered there, " +
       implementing +
-      ". Supply an ordering these keys accept through a Mapping.via(...) row, or declare the" +
+      ". Supply an ordering these keys accept in a step, set(...).from(..., step), or declare the" +
       " target as a map that keeps no order. The cause is the cast itself. <- ClassCastException"
     );
   }

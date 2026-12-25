@@ -2160,7 +2160,7 @@ class BridgeFieldTest {
         "ItemDto5",
         "  public static ItemDto5 forward(final Item5... i) { return new ItemDto5(i[0].name()); }\n" +
         "  public static Item5 backward(final ItemDto5 d) { return new Item5(d.label()); }\n",
-        "Deep map Src → Dst: via row hands the source's 'value' to a mapper of Item5[], but it never holds a" +
+        "Deep map Src → Dst: the mapper named for the source's 'value' is a mapper of Item5[], but it never holds a" +
         " Item5[]",
       }
     );
