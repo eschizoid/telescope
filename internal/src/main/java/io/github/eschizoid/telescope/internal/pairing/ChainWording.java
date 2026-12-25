@@ -1064,4 +1064,65 @@ public final class ChainWording {
       proposal
     );
   }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, no property of {@code
+   * owner}.
+   */
+  public static String exceptNoProperty(final String field, final String written, final String owner) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names no property of " +
+      owner +
+      "\n  Name a property of " +
+      owner +
+      ": a record component, or a getter"
+    );
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, a property of {@code
+   * owner}, a class the mapper's source {@code source} does not reach through its properties.
+   */
+  public static String exceptUnreached(
+    final String field,
+    final String written,
+    final String owner,
+    final String source
+  ) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names a property of " +
+      owner +
+      ", a class " +
+      source +
+      " does not reach through its properties\n  Name a property of " +
+      source +
+      ", or of a class one of its properties holds"
+    );
+  }
+
+  /** An {@code except} of the mapper {@code field} naming {@code written} twice. */
+  public static String exceptTwice(final String field, final String written) {
+    return field + ": except names " + written + " twice\n  Name it once";
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, a property the mapper
+   * reads, at {@code word}: a property is read, or named as not read on purpose, and not both.
+   */
+  public static String exceptRead(final String field, final String written, final String word) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names a property the mapper reads, at " +
+      word +
+      "\n  Take it out of except, or out of that word"
+    );
+  }
 }
