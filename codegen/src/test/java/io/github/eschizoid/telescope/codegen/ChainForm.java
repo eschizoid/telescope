@@ -90,6 +90,53 @@ final class ChainForm {
       return changed ? new Said(out, holder, field(), null) : null;
     }
 
+    /**
+     * Whether the chain {@code holderField} names, as {@code X.F}, holds a word beginning {@code
+     * set}, as {@code set(T::p)}, already.
+     */
+    boolean writes(final String holderField, final String set) {
+      final var dot = holderField.lastIndexOf('.');
+      final var owner = holderField.substring(0, dot);
+      final var declared = "> " + holderField.substring(dot + 1) + " = ";
+      for (final var source : sources) {
+        final var name = binaryName(source);
+        final var code = text(source);
+        final var at = code.indexOf(declared);
+        if (at < 0 || !name.substring(name.lastIndexOf('.') + 1).equals(owner)) continue;
+        return code.substring(at, code.indexOf(";\n", at)).contains(set);
+      }
+      return false;
+    }
+
+    /**
+     * The sources with the field {@code moved} of the class {@code owner} declared right before its
+     * field {@code before}, or null where the class does not declare both.
+     */
+    Said moveBefore(final String owner, final String moved, final String before) {
+      final var out = new ArrayList<JavaFileObject>();
+      var changed = false;
+      for (final var source : sources) {
+        final var code = text(source);
+        final var name = binaryName(source);
+        final var from = code.indexOf("> " + moved + " = ");
+        if (!name.substring(name.lastIndexOf('.') + 1).equals(owner) || from < 0) {
+          out.add(source);
+          continue;
+        }
+        final var start = code.lastIndexOf("public static final", from);
+        var end = code.indexOf(";\n", from) + 1;
+        while (end < code.length() && Character.isWhitespace(code.charAt(end))) end++;
+        final var declaration = code.substring(start, end);
+        final var rest = code.substring(0, start) + code.substring(end);
+        final var at = rest.indexOf("> " + before + " = ");
+        if (at < 0) return null;
+        final var to = rest.lastIndexOf("public static final", at);
+        out.add(ProcessorHarness.source(name, rest.substring(0, to) + declaration + rest.substring(to)));
+        changed = true;
+      }
+      return changed ? new Said(out, holder, field, null) : null;
+    }
+
     /** The root chain as written, from its {@code map} to its last word. */
     String chain() {
       if (holder == null) return "";

@@ -456,22 +456,6 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "CYCLES: a nested pair on the cycle whose own bridge computes a value",
-      new Difference(
-        "refused: StackOverflowError",
-        "refused: StackOverflowError",
-        "GAP: a pair on a cycle with words of its own is named through a lambda calling its mapper, which maps a graph leading back to an object being mapped outside the cycle guard, so the graph is walked until the stack overflows"
-      )
-    ),
-    Map.entry(
-      "CYCLES: a nested pair on the cycle whose own bridge fills a constant",
-      new Difference(
-        "refused: StackOverflowError",
-        "refused: StackOverflowError",
-        "GAP: a pair on a cycle with words of its own is named through a lambda calling its mapper, which maps a graph leading back to an object being mapped outside the cycle guard, so the graph is walked until the stack overflows"
-      )
-    ),
-    Map.entry(
       "CYCLES: a nested pair on the cycle whose own bridge renames the property leading back",
       new Difference(
         "refused: $GroupCarrier.MAPPER: set($GroupDto::getChild).from($Group::getNode) gives a $Holder, which the child property, a $HolderDto, takes by no conversion a property of its name would",
@@ -482,9 +466,9 @@ final class ChainColumnRegisters {
     Map.entry(
       "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
       new Difference(
-        "refused: StackOverflowError",
-        "refused: StackOverflowError",
-        "GAP: a pair on a cycle with words of its own is named through a lambda calling its mapper, which maps a graph leading back to an object being mapped outside the cycle guard, so the graph is walked until the stack overflows"
+        "#0(a=#1(m=#2(back=null, label=\"M\")))",
+        "refused: IllegalStateException: $MidCarrier.MAPPER: set($MidDto::getBack).from($Mid::getBack, ...) is handed null for its mapper, which a mapper field holds until its class has set it: one declared after $MidCarrier.MAPPER, $MidCarrier.MAPPER itself, or one of a class whose initialisation started $MidCarrier's",
+        "DEFECT: the refusal of the pair on the cycle says to leave its way back empty in the mapper of the walked pair, which fills that property with a word of its own; named by each other, the two mappers of two classes convert in generated code, and on the runtime path one holds the other while it is still null"
       )
     ),
     Map.entry(
@@ -517,6 +501,14 @@ final class ChainColumnRegisters {
         "#0(items=[])",
         "#0(items=[])",
         "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
+      )
+    ),
+    Map.entry(
+      "ENUM_CELLS: an enum pair below a sub-pair whose own bridge transforms it, where the sub-pair reaches back to the parent",
+      new Difference(
+        "#0(m=#1(status=Eb.A, back=null))",
+        "#0(m=#1(status=Eb.A, back=null))",
+        "RIGHT: on a cycle the way back is left empty in the pair's own mapper, which is right for any data; the older form converted the way back, here an empty list, as the lambda the refusal offers where the data never leads back does"
       )
     ),
     Map.entry(

@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.internal.pairing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
@@ -302,6 +303,39 @@ public final class ChainWording {
         .append(others.get(i));
     }
     if (byName != null) out.append("\n  To map it by name here, declare ").append(byName);
+    return out.toString();
+  }
+
+  /**
+   * {@code refusal}, the refusal of a property on a cycle through the chain's own pair whose words
+   * name the mappers of the pair, rewritten: each mapper leaves the way back empty with {@code
+   * leaveEmpty} and is named by the word, which is right for any data; or, where the data never
+   * leads back, {@code lambda} names it, where it gives a word.
+   */
+  public static String onCycle(final String refusal, final String leaveEmpty, final Function<String, String> lambda) {
+    final var out = new StringBuilder();
+    for (final var line : refusal.split("\n", -1)) {
+      final var trimmed = line.strip();
+      final var through = trimmed.indexOf(" to convert it through ");
+      final var write = trimmed.startsWith("Write ");
+      if (through < 0 || (!write && !trimmed.startsWith("or "))) {
+        if (!out.isEmpty()) out.append('\n');
+        out.append(line);
+        continue;
+      }
+      final var word = trimmed.substring(write ? "Write ".length() : "or ".length(), through);
+      final var mapper = trimmed.substring(through + " to convert it through ".length());
+      final var named = lambda.apply(mapper);
+      out
+        .append("\n  ")
+        .append(write ? "Write " : "or ")
+        .append(leaveEmpty)
+        .append(" in ")
+        .append(mapper)
+        .append(" to leave the way back empty, and name it: ")
+        .append(word);
+      if (named != null) out.append(",\n  or, where the data never leads back, ").append(named);
+    }
     return out.toString();
   }
 
