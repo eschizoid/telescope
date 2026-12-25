@@ -1828,45 +1828,6 @@ final class Explaining {
 
   // ---------------------------------------------------------------- layout
 
-  /**
-   * {@code lines} as text, each indented by {@code indent}, its key padded to the widest of them
-   * and its text after; what a line shows below it starts two columns right of the texts.
-   */
-  private static List<String> render(final List<Line> lines, final int indent) {
-    var width = 0;
-    for (final var line : lines) if (line.key() != null) width = Math.max(width, line.key().length());
-    final var pad = " ".repeat(indent);
-    final var under = " ".repeat(indent + width + GAP.length() + 2);
-    final var out = new ArrayList<String>();
-    for (final var line : lines) {
-      if (line.key() == null) {
-        out.add(pad + line.text());
-        for (final var below : line.below()) out.addAll(block(below, indent + GAP.length()));
-        continue;
-      }
-      out.add(pad + line.key() + " ".repeat(width - line.key().length()) + GAP + line.text());
-      for (final var below : line.below()) out.addAll(block(below, under.length()));
-    }
-    return out;
-  }
-
-  /**
-   * {@code block} as text, at column {@code column}: its first line there, and its lines two
-   * columns right of it, or there where it has no first line.
-   */
-  private static List<String> block(final Block block, final int column) {
-    final var pad = " ".repeat(column);
-    final var out = new ArrayList<String>();
-    for (final var raw : block.raw()) out.add(pad + raw);
-    if (block.header() == null) {
-      out.addAll(render(block.lines(), column));
-      return out;
-    }
-    out.add(pad + block.header());
-    out.addAll(render(block.lines(), column + GAP.length()));
-    return out;
-  }
-
   /** {@code Source → Target}, by simple names. */
   private static String pair(final Type source, final Type target) {
     return PROPS.simpleName(source) + " → " + PROPS.simpleName(target);
