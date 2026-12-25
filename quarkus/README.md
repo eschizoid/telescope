@@ -91,21 +91,24 @@ public class OrderRepository implements PanacheRepository<Order> {
 @RequiredArgsConstructor
 public class OrderService {
   private final OrderRepository orders;
-  private final EditMapper<PlaceOrder, Order> place;
-  private final EditMapper<OrderChanges, Order> edits;
+  private final Mapper<PlaceOrder, Order> place;
+  private final Updater<OrderChanges, Order> changes;
 
   public Optional<Order> get(String number) { return orders.findByNumber(number); }
 
   public List<Order> list(int page) { return orders.findAll().page(page, 20).list(); }
 
   public Order create(PlaceOrder order) {
-    final var placed = place.forward(order);
+    final var placed = place.map(order);
     orders.persist(placed);
     return placed;
   }
 
-  public Optional<Order> change(String number, OrderChanges changes) {
-    final var changed = orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+  public Optional<Order> change(String number, OrderChanges sent) {
+    final var changed = orders.findByNumber(number).map(order -> {
+      if (!order.getVersion().equals(sent.version())) throw new StaleEditException(order, order.getVersion(), sent.version());
+      return changes.update(order, sent);
+    });
     orders.flush();
     return changed;
   }
@@ -254,6 +257,14 @@ report that says why:
 
 ```text
 No bean of type EditMapper<OrderChanges, Order> for parameter 'edits' of shop.OrderResource constructor: telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and none was registered for OrderChanges → Order. Mark the static final field holding it with @Bridge, and put telescope-codegen on the annotation processor path of the module that compiles it.
+```
+
+A mapper or updater declared in a class the application does not index registers no bean, as one in a module of its own
+that carries no index. The report names it, and the module is indexed with `quarkus.index-dependency` or a
+`META-INF/beans.xml` of its own:
+
+```text
+No bean of type Updater<OrderChanges, Order> for parameter 'changes' of shop.OrderResource constructor: shop.mappers.OrderMappers.CHANGES converts OrderChanges → Order, in a class the application does not index, and telescope registers a bean only for a field of a class it indexes. Index the module holding it, as with quarkus.index-dependency, or give it a META-INF/beans.xml.
 ```
 
 A field's bean has the field's own type, so when a `@Bridge` field of the pair is declared as another of `TwoWayMapper`,

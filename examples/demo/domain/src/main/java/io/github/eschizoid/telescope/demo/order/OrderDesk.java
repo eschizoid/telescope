@@ -1,42 +1,46 @@
 package io.github.eschizoid.telescope.demo.order;
 
 import io.github.eschizoid.telescope.Sources;
-import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
+import io.github.eschizoid.telescope.demo.api.LineChanges;
 import io.github.eschizoid.telescope.demo.api.NewLine;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
+import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * The order service's business rules, with no framework in them. Each app calls these from its own
  * endpoints, and the mapping in between is all in {@link OrderMappers} and {@code RequestMappers}.
- * The two edit mappers that write an order are handed in bound to the app's {@link Catalog}, which
- * prices each line they write: each app injects the beans its starter registers for {@link
- * OrderMappers#PLACE} and {@link OrderMappers#EDITS}.
+ * The mapper and the updater that write an order are handed in bound to the app's {@link Catalog},
+ * which prices each new line: each app injects the beans its starter registers for {@link
+ * OrderMappers#PLACE} and {@link OrderMappers#CHANGES}.
  */
 public final class OrderDesk {
 
   private final Orders orders;
   private final Seller seller;
   private final Clock clock;
-  private final EditMapper<PlaceOrder, Order> place;
-  private final EditMapper<OrderChanges, Order> edits;
+  private final Mapper<PlaceOrder, Order> place;
+  private final Updater<OrderChanges, Order> changes;
 
   public OrderDesk(
     final Orders orders,
     final Seller seller,
     final Clock clock,
-    final EditMapper<PlaceOrder, Order> place,
-    final EditMapper<OrderChanges, Order> edits
+    final Mapper<PlaceOrder, Order> place,
+    final Updater<OrderChanges, Order> changes
   ) {
     this.orders = orders;
     this.seller = seller;
     this.clock = clock;
     this.place = place;
-    this.edits = edits;
+    this.changes = changes;
   }
 
   public List<Order> list() {
@@ -57,7 +61,7 @@ public final class OrderDesk {
       .orElseThrow(() -> new IllegalArgumentException("no customer with email " + command.customerEmail()));
     checkLines(command.lines());
     checkDiscountCode(command.discountCode());
-    final var order = place.forward(command);
+    final var order = place.map(command);
     order.setNumber("SO-" + (1001 + orders.all().size()));
     order.setCustomer(customer);
     order.setStatus(OrderStatus.PLACED);
@@ -67,16 +71,19 @@ public final class OrderDesk {
   }
 
   /**
-   * Applies a PATCH. The client's changes are laid over what the order holds now, and the result is
-   * written into the entity in place, so the persistence context keeps tracking it and the list of
-   * lines it manages is refilled rather than replaced.
+   * Applies a PATCH against the version its client read. What the client sent is written into the
+   * entity in place, so the persistence context keeps tracking it: a line sent with its id changes
+   * that line, one sent without is added to the list the entity manages, and a line not sent stays.
    */
-  public Order change(final String number, final OrderChanges changes) {
+  public Order change(final String number, final OrderChanges sent) {
     final var order = get(number);
+    if (!Objects.equals(order.getVersion(), sent.version())) {
+      throw new StaleEditException(order, order.getVersion(), sent.version());
+    }
     require(order, OrderStatus.PLACED, "change");
-    checkDiscountCode(changes.discountCode());
-    if (changes.lines() != null) checkLines(changes.lines());
-    edits.patchInto(order, changes);
+    checkDiscountCode(sent.discountCode());
+    if (sent.lines() != null) checkChangedLines(sent.lines());
+    changes.update(order, sent);
     return orders.save(order);
   }
 
@@ -129,6 +136,18 @@ public final class OrderDesk {
     if (lines == null || lines.isEmpty()) throw new IllegalArgumentException("an order needs at least one line");
     for (final var line : lines) {
       if (line.quantity() < 1) {
+        throw new IllegalArgumentException("line " + line.sku() + " has a quantity of " + line.quantity());
+      }
+    }
+  }
+
+  /**
+   * Each quantity a change sends. A new line sent with none is refused by the updater, which leaves
+   * a held one its own.
+   */
+  private static void checkChangedLines(final List<LineChanges> lines) {
+    for (final var line : lines) {
+      if (line.quantity() != null && line.quantity() < 1) {
         throw new IllegalArgumentException("line " + line.sku() + " has a quantity of " + line.quantity());
       }
     }

@@ -7,40 +7,31 @@ import io.github.eschizoid.telescope.demo.api.ImportedOrder;
 import io.github.eschizoid.telescope.demo.api.InvoiceDto;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
 import io.github.eschizoid.telescope.demo.api.OrderDto;
-import io.github.eschizoid.telescope.demo.api.OrderRow;
 import io.github.eschizoid.telescope.demo.api.OrderSummary;
 import io.github.eschizoid.telescope.demo.api.OrderV2Dto;
 import io.github.eschizoid.telescope.demo.api.PartnerFeed;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.api.PlaceOrderV2;
 import io.github.eschizoid.telescope.demo.order.Order;
-import io.github.eschizoid.telescope.demo.order.OrderStatus;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort.Direction;
-import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The order API. Each handler hands the request to the service and maps the entity it answers
- * through the bean of a mapper field: {@code OrderMappers.DTO}, {@code SUMMARY} or {@code V2}. Two
- * handlers convert otherwise: the dashboard gets its rows from the service, which decides per
- * request whether they carry tags, and the partner import converts through the bean of {@code
- * RequestMappers.IMPORT} before the service places the order.
+ * through the bean of a mapper field: {@code OrderMappers.DTO}, {@code SUMMARY} or {@code V2}. The
+ * partner import converts otherwise, through the bean of {@code RequestMappers.IMPORT}, before the
+ * service places the order. The dashboard is {@link DashboardController}'s.
  */
 @RestController
 class OrderController {
@@ -77,21 +68,6 @@ class OrderController {
   @GetMapping("/orders")
   List<OrderSummary> list() {
     return orders.list().stream().map(summary::map).toList();
-  }
-
-  /**
-   * The back office's dashboard: one page of the orders in a status, newest first, one {@link
-   * OrderRow} each. The status is named in any case, and a missing or unknown one is a 400 that
-   * lists the statuses there are. A row carries its tags only when the client asks for them with
-   * {@code expand=tags}, which loads them for the whole page in one more query.
-   */
-  @GetMapping("/orders/dashboard")
-  Page<OrderRow> dashboard(
-    @RequestParam(required = false) final String status,
-    @PageableDefault(size = 20, sort = { "placedOn", "number" }, direction = Direction.DESC) final Pageable pageable,
-    @RequestParam(defaultValue = "") final Set<String> expand
-  ) {
-    return orders.dashboard(OrderStatus.named(status), pageable, expand.contains("tags"));
   }
 
   /** One order, as {@link OrderDto}. */

@@ -7,8 +7,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -124,20 +124,16 @@ class EntityGuideTest {
 
   private static final String ORDER_MAPPERS = """
     package rh;
-    import static io.github.eschizoid.telescope.Telescope.edits;
-    import static io.github.eschizoid.telescope.Telescope.mapperForward;
-    import static io.github.eschizoid.telescope.Telescope.path;
-    import static io.github.eschizoid.telescope.mapping.Mapping.keep;
-    import static io.github.eschizoid.telescope.mapping.Mapping.to;
-    import io.github.eschizoid.telescope.annotations.Bridge;
-    import io.github.eschizoid.telescope.conversion.EditMapper;
+    import static io.github.eschizoid.telescope.Telescope.apply;
+    import static io.github.eschizoid.telescope.Telescope.map;
     import io.github.eschizoid.telescope.conversion.Mapper;
-    public final class OrderMappers {
-      private OrderMappers() {}
-      @Bridge public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class,
-          keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
-      @Bridge public static final Mapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
-          to(path(Order::getCustomer, Customer::name), OrderDto::customerName));
+    import io.github.eschizoid.telescope.conversion.Updater;
+    public interface OrderMappers {
+      Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
+          .except(OrderChanges::version)
+          .protect(Order::getInternalNotes);
+      Mapper<Order, OrderDto> DTO = map(Order.class).to(OrderDto.class)
+          .set(OrderDto::customerName).from(Order::getCustomer, Customer::name);
     }
     """;
 
@@ -157,10 +153,10 @@ class EntityGuideTest {
 
   @Test
   @DisplayName(
-    "the hero's order keeps what its keep row names and sends its version, a stale PATCH is refused before" +
-      " anything is written, and the handler returns the order patchInto wrote into"
+    "the hero's updater writes what a PATCH sends, keeps what it does not name, and leaves the version it carries to" +
+      " the service, which the guide shows comparing it in one line"
   )
-  void heroRefusesAStalePatch() throws Exception {
+  void heroLeavesTheVersionToTheService() throws Exception {
     final var guide = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve(GUIDE));
     assertTrue(guide.contains("  @Version private Long version;"), "guide no longer shows the order's version");
     // ORDER is an SQL keyword, so a table named after the class is refused by the database.
@@ -170,6 +166,13 @@ class EntityGuideTest {
     );
     assertTrue(guide.contains("public record OrderChanges(@NotNull Long version,"), "guide no longer sends it");
     assertTrue(guide.contains("public record OrderDto(String number, Long version,"), "guide no longer returns it");
+    assertTrue(
+      guide.contains(
+        "if (!order.getVersion().equals(sent.version())) throw new StaleEditException(order, order.getVersion()," +
+          " sent.version());"
+      ),
+      "guide's service no longer compares the version in one line"
+    );
     // A change to a managed entity reaches the database only when a transaction around it commits:
     // the Spring service's, and on Quarkus the resource's, which spans the mapping of its response.
     assertTrue(
@@ -182,16 +185,13 @@ class EntityGuideTest {
       "the Quarkus guide's resource holds no transaction"
     );
     // The Spring controller holds the transaction too, so each response is mapped inside it and
-    // reads
-    // the lazy customer and lines whether Open Session In View is on or off.
+    // reads the lazy customer and lines whether Open Session In View is on or off.
     assertTrue(
       guide.contains("@RestController\n@RequestMapping(\"/orders\")\n@Transactional\n@RequiredArgsConstructor\nclass"),
       "guide's Spring controller holds no transaction"
     );
-    for (final var line : ORDER_MAPPERS.lines()
-      .filter(l -> l.contains("EDITS = ") || l.contains("keep("))
-      .toList()) {
-      assertTrue(guide.contains(line.strip()), () -> "guide no longer shows: " + line.strip());
+    for (final var line : List.of(".except(OrderChanges::version)", ".protect(Order::getInternalNotes);")) {
+      assertTrue(guide.contains(line), () -> "guide no longer shows: " + line);
     }
     final var sources = ORDER_MODEL.toArray(JavaFileObject[]::new);
     final var generated = ProcessorHarness.compileFully(
@@ -204,34 +204,22 @@ class EntityGuideTest {
       try (final var loader = load(compilation)) {
         final var mappers = loader.loadClass("rh.OrderMappers");
         @SuppressWarnings("unchecked")
-        final var edits = (EditMapper<Object, Object>) mappers.getField("EDITS").get(null);
+        final var changes = (Updater<Object, Object>) mappers.getField("CHANGES").get(null);
         @SuppressWarnings("unchecked")
         final var dto = (Mapper<Object, Object>) mappers.getField("DTO").get(null);
-        final var changes = loader.loadClass("rh.OrderChanges").getConstructors()[0];
-        // The client reads the order at version 3, and someone else's change takes it to 4.
-        final var read = dto.map(
-          loader.loadClass("rh.Order").getConstructor(Long.class, Long.class).newInstance(1L, 3L)
-        );
-        final var sent = (Long) read.getClass().getMethod("version").invoke(read);
-        assertEquals(3L, sent);
+        final var sent = loader.loadClass("rh.OrderChanges").getConstructors()[0];
         final var order = loader.loadClass("rh.Order").getConstructor(Long.class, Long.class).newInstance(1L, 4L);
-        final var stale = changes.newInstance(sent, "EXPRESS");
-        final var refused = assertThrows(RuntimeException.class, () -> edits.patchInto(order, stale));
-        assertEquals("StaleEditException", refused.getClass().getSimpleName());
-        assertEquals(
-          "Order 1 has changed since the edit read it: Order.version is 4, and the edit sends 3. Read it again and" +
-            " resend the edit.",
-          refused.getMessage()
-        );
-        assertNull(order.getClass().getMethod("getDelivery").invoke(order), "nothing is written");
         order.getClass().getMethod("setNumber", String.class).invoke(order, "SO-1001");
         order.getClass().getMethod("setInternalNotes", String.class).invoke(order, "call first");
-        final var reread = dto.map(order);
-        final var fresh = changes.newInstance(reread.getClass().getMethod("version").invoke(reread), "EXPRESS");
-        assertSame(order, edits.patchInto(order, fresh), "patchInto returns the order it wrote into");
+        // The client read version 3: the updater writes the change and leaves the version alone,
+        // since comparing it is the service's.
+        assertSame(order, changes.update(order, sent.newInstance(3L, "EXPRESS")), "update returns the order");
         assertEquals("EXPRESS", order.getClass().getMethod("getDelivery").invoke(order));
+        assertEquals(4L, order.getClass().getMethod("getVersion").invoke(order));
         assertEquals("SO-1001", order.getClass().getMethod("getNumber").invoke(order));
         assertEquals("call first", order.getClass().getMethod("getInternalNotes").invoke(order));
+        final var read = dto.map(order);
+        assertEquals(4L, read.getClass().getMethod("version").invoke(read));
       }
     }
   }
@@ -275,7 +263,7 @@ class EntityGuideTest {
   private static final List<List<String>> PART_FENCES = List.of(
     List.of(HAND_WRITTEN_CHANGE, BY_HAND + "OrderService.java"),
     List.of("Telescope needs neither", SPRING + "OrderMappers.java"),
-    List.of("and one call in the service", SPRING + "OrderService.java"),
+    List.of("compares the version in one line", SPRING + "OrderService.java"),
     List.of("is built from the request", SPRING + "OrderMappers.java"),
     List.of("The handler maps the entity the service answers", SPRING + "OrderController.java"),
     List.of("Its one row reads", SPRING + "OrderMappers.java")
@@ -324,6 +312,8 @@ class EntityGuideTest {
       SPRING + "OrderDto.java",
       SPRING + "LineDto.java",
       SPRING + "LineRequest.java",
+      SPRING + "LineChanges.java",
+      SPRING + "Priced.java",
       SPRING + "Delivery.java",
       SPRING + "Catalog.java",
       QUARKUS + "OrderRepository.java",
@@ -351,7 +341,7 @@ class EntityGuideTest {
       if (fence.get(1).endsWith("OrderMappers.java")) mapperFences.append(squashed(fenceAfter(guide, fence.get(0))));
     }
     for (final var line : ownLines(Files.readString(root.resolve(SPRING + "OrderMappers.java")), false)) {
-      if (line.startsWith("public final class OrderMappers")) continue;
+      if (line.startsWith("public interface OrderMappers")) continue;
       assertTrue(
         mapperFences.toString().contains(squashed(line)),
         () -> "guide shows no line of OrderMappers: " + line
@@ -483,6 +473,8 @@ class EntityGuideTest {
     "Customer",
     "Delivery",
     "LineRequest",
+    "LineChanges",
+    "Priced",
     "LineDto",
     "PlaceOrder",
     "OrderChanges",
@@ -522,8 +514,8 @@ class EntityGuideTest {
 
   @Test
   @DisplayName(
-    "the column the guide adds to its order fails the build with the errors the guide shows, the mapper refuses it" +
-      " at class load without the processor, and the keep row the guide shows lets it compile"
+    "the column the guide adds to its order stops the build of the mapper placing an order with the error the guide" +
+      " shows, the mapper refuses it when first used without the processor, and the word the guide shows lets it compile"
   )
   void aNewColumnFailsTheBuild() throws Exception {
     final var guide = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve(GUIDE));
@@ -536,15 +528,19 @@ class EntityGuideTest {
       List.of(),
       withTheColumn(UnaryOperator.identity())
     );
-    assertFalse(broken.success(), "the column compiles with no row for it");
-    final var said = textFence(guide, "the build stops").lines().toList();
+    assertFalse(broken.success(), "the column compiles with nothing filling it");
+    final var said = textFence(guide, "the annotation processor path, the build stops")
+      .lines()
+      .map(String::strip)
+      .toList();
     assertEquals(
       said,
       broken
         .diagnostics()
         .stream()
         .filter(d -> d.getKind() == Diagnostic.Kind.ERROR)
-        .map(d -> "error: " + d.getMessage(Locale.ROOT))
+        .flatMap(d -> ("error: " + d.getMessage(Locale.ROOT)).lines())
+        .map(String::strip)
         .toList()
     );
 
@@ -555,34 +551,27 @@ class EntityGuideTest {
     );
     assertTrue(unprocessed.success(), () -> unprocessed.diagnostics().toString());
     try (final var loader = load(unprocessed)) {
-      final var refused = assertThrows(ExceptionInInitializerError.class, () ->
-        Class.forName("io.github.eschizoid.telescope.consumer.OrderMappers", true, loader)
-      );
-      assertTrue(String.valueOf(refused.getCause().getMessage()).contains("'trackingNumber'"), () ->
-        String.valueOf(refused.getCause())
-      );
+      @SuppressWarnings("unchecked")
+      final var place = (Mapper<Object, Object>) loader
+        .loadClass("io.github.eschizoid.telescope.consumer.OrderMappers")
+        .getField("PLACE")
+        .get(null);
+      final var request = loader
+        .loadClass("io.github.eschizoid.telescope.consumer.PlaceOrder")
+        .getConstructors()[0].newInstance("SO-1", null, null, List.of());
+      final var refused = assertThrows(RuntimeException.class, () -> place.map(request));
+      assertTrue(String.valueOf(refused.getMessage()).contains("Order.trackingNumber"), () -> String.valueOf(refused));
     }
 
-    // The opening shows the error EDITS reports, shortened: each part between the ellipses is in
-    // it.
-    final var shortened = textFence(guide, "fails the build until").strip();
-    final var reported = said.get(1);
-    assertTrue(reported.startsWith("error: In the rows of @Bridge field OrderMappers.EDITS:"), reported);
-    assertTrue(shortened.startsWith("error: In the rows of @Bridge field OrderMappers.EDITS:"), shortened);
-    for (final var part : shortened.split("…")) {
-      assertTrue(reported.contains(part.strip()), () -> "the error EDITS reports has no: " + part.strip());
-    }
-
-    final var keep = fenceAfter(guide, "If they may not, add it to the").strip();
-    assertTrue(keep.startsWith("keep(") && keep.contains("Order::getTrackingNumber"), keep);
+    final var word = fenceAfter(guide, "If they may not, leave it empty on purpose").strip();
+    assertEquals(".set(Order::getTrackingNumber).to(null)", word);
     final var fixed = ProcessorHarness.compileFully(
       List.<Processor>of(new BridgeProcessor(), new MapperVerifierProcessor()),
       List.of(),
       withTheColumn(text -> {
-        final var edits = "keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes)";
-        final var place = "keep(Order::getInternalNotes)";
-        assertTrue(text.contains(edits) && text.contains(place), "the consumer's keep rows moved");
-        return text.replace(edits, keep).replace(place, "keep(Order::getInternalNotes, Order::getTrackingNumber)");
+        final var place = "    .to(null)\n    .each(Order::getLines, NEW_LINE);";
+        assertTrue(text.contains(place), "the consumer's PLACE moved");
+        return text.replace(place, "    .to(null)\n    " + word + "\n    .each(Order::getLines, NEW_LINE);");
       })
     );
     assertTrue(fixed.success(), () -> fixed.diagnostics().toString());
@@ -737,26 +726,26 @@ class EntityGuideTest {
    */
   private static final String HERO_MAPPERS = """
     package hero;
-    import static io.github.eschizoid.telescope.Telescope.edits;
-    import static io.github.eschizoid.telescope.Telescope.mapperForward;
-    import static io.github.eschizoid.telescope.Telescope.path;
-    import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-    import static io.github.eschizoid.telescope.mapping.Mapping.keep;
-    import static io.github.eschizoid.telescope.mapping.Mapping.service;
-    import static io.github.eschizoid.telescope.mapping.Mapping.to;
-    import io.github.eschizoid.telescope.annotations.Bridge;
-    import io.github.eschizoid.telescope.conversion.EditMapper;
+    import static io.github.eschizoid.telescope.Telescope.apply;
+    import static io.github.eschizoid.telescope.Telescope.map;
     import io.github.eschizoid.telescope.conversion.Mapper;
-    public final class OrderMappers {
-      private OrderMappers() {}
-      @Bridge public static final EditMapper<PlaceOrder, Order> PLACE = edits(PlaceOrder.class, Order.class,
-          keep(Order::getInternalNotes));
-      @Bridge public static final EditMapper<OrderChanges, Order> EDITS = edits(OrderChanges.class, Order.class,
-          keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes));
-      @Bridge public static final EditMapper<LineRequest, OrderLine> LINE = edits(LineRequest.class, OrderLine.class,
-          compute(OrderLine::getUnitPrice, service(Catalog::price)));
-      @Bridge public static final Mapper<Order, OrderDto> DTO = mapperForward(Order.class, OrderDto.class,
-          to(path(Order::getCustomer, Customer::getName), OrderDto::customerName));
+    import io.github.eschizoid.telescope.conversion.Updater;
+    public interface OrderMappers {
+      Mapper<LineRequest, OrderLine> NEW_LINE = map(LineRequest.class).to(OrderLine.class)
+          .set(OrderLine::getUnitPrice).using(Catalog::price);
+      Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class).to(Order.class)
+          .set(Order::getInternalNotes).to(null)
+          .each(Order::getLines, NEW_LINE);
+      Updater<LineChanges, OrderLine> LINE = apply(LineChanges.class).to(OrderLine.class)
+          .matching(OrderLine::getId)
+          .setOnce(OrderLine::getSku).from(LineChanges::sku)
+          .setOnce(OrderLine::getUnitPrice).using(Catalog::price);
+      Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
+          .each(Order::getLines, LINE)
+          .except(OrderChanges::version)
+          .protect(Order::getInternalNotes);
+      Mapper<Order, OrderDto> DTO = map(Order.class).to(OrderDto.class)
+          .set(OrderDto::customerName).from(Order::getCustomer, Customer::getName);
     }
     """;
 
@@ -764,14 +753,22 @@ class EntityGuideTest {
     ProcessorHarness.source("hero.Order", HERO_ORDER),
     ProcessorHarness.source("hero.OrderLine", HERO_LINE),
     ProcessorHarness.source("hero.Customer", HERO_CUSTOMER),
-    ProcessorHarness.source("hero.LineRequest", "package hero; public record LineRequest(String sku, int quantity) {}"),
+    ProcessorHarness.source("hero.Priced", "package hero; public interface Priced { String sku(); }"),
+    ProcessorHarness.source(
+      "hero.LineRequest",
+      "package hero; public record LineRequest(String sku, int quantity) implements Priced {}"
+    ),
+    ProcessorHarness.source(
+      "hero.LineChanges",
+      "package hero; public record LineChanges(Long id, String sku, Integer quantity) implements Priced {}"
+    ),
     ProcessorHarness.source(
       "hero.PlaceOrder",
       "package hero; public record PlaceOrder(String number, Long customer, java.util.List<LineRequest> lines) {}"
     ),
     ProcessorHarness.source(
       "hero.OrderChanges",
-      "package hero; public record OrderChanges(Long version, java.util.List<LineRequest> lines) {}"
+      "package hero; public record OrderChanges(Long version, java.util.List<LineChanges> lines) {}"
     ),
     ProcessorHarness.source(
       "hero.OrderDto",
@@ -782,7 +779,7 @@ class EntityGuideTest {
       """
       package hero;
       public class Catalog {
-        public java.math.BigDecimal price(final LineRequest line) { return java.math.BigDecimal.TEN; }
+        public java.math.BigDecimal price(final Priced line) { return java.math.BigDecimal.TEN; }
       }
       """
     ),
@@ -791,21 +788,14 @@ class EntityGuideTest {
 
   @Test
   @DisplayName(
-    "a line a POST's forward or a PATCH's patchInto adds is inserted pointing at its order, on both paths, with no" +
-      " addLine on the order, and the response carries the total the order derives from its lines, which Hibernate" +
-      " does not store"
+    "a line a POST's map or a PATCH's update adds is inserted pointing at its order, on both paths, with no addLine" +
+      " on the order, a held line not sent stays, and the response carries the total the order derives from its" +
+      " lines, which Hibernate does not store"
   )
   void heroLinesPointAtTheirOrder() throws Exception {
     final var guide = Files.readString(Path.of(System.getProperty("user.dir")).getParent().resolve(GUIDE));
     for (final var line : HERO_MAPPERS.lines()
-      .filter(
-        l ->
-          l.contains(" = edits(") ||
-          l.contains(" = mapperForward(") ||
-          l.contains("keep(") ||
-          l.contains("compute(") ||
-          l.contains("to(path(")
-      )
+      .filter(l -> l.contains(" = map(") || l.contains(" = apply(") || l.strip().startsWith("."))
       .toList()) {
       assertTrue(guide.contains(line.strip()), () -> "guide no longer shows: " + line.strip());
     }
@@ -831,8 +821,8 @@ class EntityGuideTest {
     }
     final var owed =
       "POST: 2 INSERT, 0 entities loaded, customer ok, A of the order; " +
-      "PATCH: 1 INSERT, 1 DELETE, version 1, B of the order, answers OrderDto[number=SO-1, customerName=Ada" +
-      " Lovelace, total=10]";
+      "PATCH: 1 INSERT, 0 DELETE, version 1, B of the order, answers OrderDto[number=SO-1, customerName=Ada" +
+      " Lovelace, total=30.00]";
     assertEquals(List.of(owed, owed), outcomes);
   }
 
@@ -874,8 +864,8 @@ class EntityGuideTest {
   @SuppressWarnings("unchecked")
   private static String heroOutcome(final ClassLoader loader, final SessionFactory sessions) throws Exception {
     final var mappers = loader.loadClass("hero.OrderMappers");
-    final var place = (EditMapper<Object, Object>) mappers.getField("PLACE").get(null);
-    final var edits = (EditMapper<Object, Object>) mappers.getField("EDITS").get(null);
+    final var place = (Mapper<Object, Object>) mappers.getField("PLACE").get(null);
+    final var edits = (Updater<Object, Object>) mappers.getField("CHANGES").get(null);
     final var dto = (Mapper<Object, Object>) mappers.getField("DTO").get(null);
     final var catalog = loader.loadClass("hero.Catalog").getConstructor().newInstance();
     final var lineRequest = loader.loadClass("hero.LineRequest").getConstructors()[0];
@@ -898,7 +888,7 @@ class EntityGuideTest {
         final var request = loader
           .loadClass("hero.PlaceOrder")
           .getConstructors()[0].newInstance("SO-1", customer, List.of(lineRequest.newInstance("A", 2)));
-        final var placed = place.with(catalog, session).forward(request);
+        final var placed = place.with(catalog, session).map(request);
         session.persist(placed);
         return orderClass.getMethod("getId").invoke(placed);
       } catch (final ReflectiveOperationException e) {
@@ -922,9 +912,11 @@ class EntityGuideTest {
           .loadClass("hero.OrderChanges")
           .getConstructors()[0].newInstance(
             orderClass.getMethod("getVersion").invoke(held),
-            List.of(lineRequest.newInstance("B", 1))
+            List.of(loader.loadClass("hero.LineChanges").getConstructors()[0].newInstance(null, "B", 1))
           );
-        return dto.map(edits.with(catalog).patchInto(held, changes));
+        final var changed = edits.with(catalog).update(held, changes);
+        session.flush();
+        return dto.map(changed);
       } catch (final ReflectiveOperationException e) {
         throw new IllegalStateException(e);
       }

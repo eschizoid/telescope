@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.demo.quarkus;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.demo.api.OrderChanges;
 import io.github.eschizoid.telescope.demo.api.PlaceOrder;
 import io.github.eschizoid.telescope.demo.order.Catalog;
@@ -46,17 +47,17 @@ public class OrderBeans {
 
   /**
    * The desk, handed the beans the extension registers for {@code OrderMappers.PLACE} and {@code
-   * OrderMappers.EDITS}, each bound to the catalog bean their line rows call.
+   * OrderMappers.CHANGES}, each bound to the catalog bean that prices their lines.
    */
   @Produces
   @Singleton
   OrderDesk orderDesk(
     final Orders orders,
     final Seller seller,
-    final EditMapper<PlaceOrder, Order> place,
-    final EditMapper<OrderChanges, Order> edits
+    final Mapper<PlaceOrder, Order> place,
+    final Updater<OrderChanges, Order> changes
   ) {
-    return new OrderDesk(orders, seller, Clock.systemDefaultZone(), place, edits);
+    return new OrderDesk(orders, seller, Clock.systemDefaultZone(), place, changes);
   }
 
   void loadSampleData(@Observes final StartupEvent started, final OrderDesk desk, final Orders orders) {

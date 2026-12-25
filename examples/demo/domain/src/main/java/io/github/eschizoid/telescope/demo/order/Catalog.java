@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.demo.order;
 
-import io.github.eschizoid.telescope.demo.api.NewLine;
+import io.github.eschizoid.telescope.demo.api.OrderedItem;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 
 /**
  * The products the shop sells, by SKU. Each app declares one as a bean, over the products it
- * stocks, and the edit mappers that price a line ask it through their {@code service(...)} rows.
+ * stocks, and the mappers that price a line ask it through their {@code using(...)} words.
  */
 public class Catalog {
 
@@ -30,17 +30,17 @@ public class Catalog {
   }
 
   /** The name of the product a line orders. */
-  public String name(final NewLine line) {
+  public String name(final OrderedItem line) {
     return product(line.sku()).name();
   }
 
   /** The price of the product a line orders. */
-  public BigDecimal price(final NewLine line) {
+  public BigDecimal price(final OrderedItem line) {
     return product(line.sku()).price();
   }
 
   /** What the shop paid for the product a line orders. */
-  public BigDecimal cost(final NewLine line) {
+  public BigDecimal cost(final OrderedItem line) {
     return product(line.sku()).cost();
   }
 

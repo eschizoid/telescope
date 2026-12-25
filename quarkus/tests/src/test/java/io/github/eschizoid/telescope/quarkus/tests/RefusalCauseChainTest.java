@@ -24,7 +24,6 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 import java.util.List;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -163,12 +162,7 @@ class RefusalCauseChainTest {
         .addPackage(Order.class.getPackage())
         .addClasses(Sent.class, Priced.class, Checks.class, Chain.class, Catalogs.class, OutOfStock.class)
         .addClasses(OutOfStockMapper.class, Want.class, Kept.class, Basket.class, Filled.class)
-        .addAsServiceProvider(
-          BridgeProvider.class.getName(),
-          Stream.of("PlaceOrderToOrder", "OrderChangesToOrder", "LineRequestToOrderLine", "OrderToOrderDto")
-            .map(pair -> Order.class.getPackageName() + "." + pair + "BridgeProvider")
-            .toArray(String[]::new)
-        )
+        .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
     .overrideConfigKey("quarkus.datasource.jdbc.url", "jdbc:h2:mem:refusal-chain;DB_CLOSE_DELAY=-1")

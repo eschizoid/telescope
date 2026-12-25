@@ -1,6 +1,8 @@
 package io.github.eschizoid.telescope.consumer;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 import java.util.Optional;
@@ -15,8 +17,8 @@ import lombok.RequiredArgsConstructor;
 public class OrderService {
 
   private final OrderRepository orders;
-  private final EditMapper<PlaceOrder, Order> place;
-  private final EditMapper<OrderChanges, Order> edits;
+  private final Mapper<PlaceOrder, Order> place;
+  private final Updater<OrderChanges, Order> changes;
 
   public Optional<Order> get(final String number) {
     return orders.findByNumber(number);
@@ -27,13 +29,22 @@ public class OrderService {
   }
 
   public Order create(final PlaceOrder order) {
-    final var placed = place.forward(order);
+    final var placed = place.map(order);
     orders.persist(placed);
     return placed;
   }
 
-  public Optional<Order> change(final String number, final OrderChanges changes) {
-    final var changed = orders.findByNumber(number).map(order -> edits.patchInto(order, changes));
+  public Optional<Order> change(final String number, final OrderChanges sent) {
+    final var changed = orders
+      .findByNumber(number)
+      .map(order -> {
+        if (!order.getVersion().equals(sent.version())) throw new StaleEditException(
+          order,
+          order.getVersion(),
+          sent.version()
+        );
+        return changes.update(order, sent);
+      });
     orders.flush();
     return changed;
   }

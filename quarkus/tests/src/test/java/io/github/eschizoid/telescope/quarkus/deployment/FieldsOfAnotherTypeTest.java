@@ -70,6 +70,25 @@ class FieldsOfAnotherTypeTest {
   }
 
   @Test
+  @DisplayName(
+    "a field of the pair whose class is outside the application's index is named as unindexed, and one inside" +
+      " is not"
+  )
+  void anUnindexedFieldIsNamed() throws ReflectiveOperationException, IOException {
+    final var coin = DotName.createSimple(Coin.class);
+    final var dto = DotName.createSimple(CoinDto.class);
+    assertEquals(
+      List.of(CoinMappers.class.getName() + ".COIN"),
+      TelescopeProcessor.unindexedFields(List.of(coins()), Index.of(Coin.class), coin, dto)
+    );
+    assertEquals(
+      List.of(),
+      TelescopeProcessor.unindexedFields(List.of(coins()), Index.of(CoinMappers.class), coin, dto)
+    );
+    assertEquals(List.of(), TelescopeProcessor.unindexedFields(List.of(coins()), Index.of(Coin.class), dto, coin));
+  }
+
+  @Test
   @DisplayName("a field declared as the asked type is not named")
   void aFieldOfTheAskedTypeIsNotNamed() throws ReflectiveOperationException, IOException {
     assertEquals(List.of(), named(List.of(coins()), Index.of(CoinMappers.class), MAPPER, Coin.class, CoinDto.class));

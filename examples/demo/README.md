@@ -57,12 +57,12 @@ curl -s -X PATCH localhost:8080/orders/SO-1001 -H 'Content-Type: application/jso
    client left out arrive as null.
 3. **Service.** [`OrderDesk.change`](domain/src/main/java/io/github/eschizoid/telescope/demo/order/OrderDesk.java)
    checks the rules: only a placed order changes, and every line has a quantity.
-4. **Entity.** `EDITS.patchInto(order, changes)`, from
-   [`OrderMappers`](domain/src/main/java/io/github/eschizoid/telescope/demo/order/OrderMappers.java), compares the
-   version sent with the one the order holds, and answers 409 without writing anything where another change came first;
-   otherwise it writes the fields that are not null into the `Order` the persistence context manages, and Hibernate
-   increments the version. The lines go through `addLine` into the `@OneToMany` list the entity already holds, so the
-   list keeps its identity, Hibernate deletes the old line rows and the new line gets its foreign key.
+4. **Entity.** The service compares the version sent with the one the order holds, and answers 409 without writing
+   anything where another change came first. Otherwise `CHANGES.update(order, changes)`, from
+   [`OrderMappers`](domain/src/main/java/io/github/eschizoid/telescope/demo/order/OrderMappers.java), writes only what
+   the client sent into the `Order` the persistence context manages, and Hibernate increments the version. A line sent
+   with its `id` changes that line, one sent without is added through `addLine` to the `@OneToMany` list the entity
+   already holds, pointing back at the order, and a line not sent stays.
 5. **Back out.**
    [`OrderController`](spring/src/main/java/io/github/eschizoid/telescope/demo/spring/OrderController.java) maps the
    entity the service answers through the bean of `OrderMappers.DTO`, which runs the bridge generated from the field.
@@ -276,67 +276,76 @@ public static final Mapper<Sources, InvoiceDto> INVOICE = Telescope.merge(
 
 **Each line points back at its order, and only `addLine` sets that pointer.** `Order` has no setter for its lines. The
 mapper fills them one element at a time through `addLine`, the method `Order` declares to take an `OrderLine`, with no
-row naming it. Each line converts through `NEW_LINE`, an edit mapper whose `compute` rows price it from the `Catalog`
-bean on the way in, so a client never sends a price. `PLACE` names no row for the lines: `NEW_LINE` is the edit mapper
-of the pair `NewLine` to `OrderLine`, so the lines go through it, though it is declared after `PLACE`. The line's
-generated `@Id` and its `order` back-reference, which `mappedBy` names, need no row:
+word naming it. Each new line goes through `NEW_LINE`, whose `using` words price it from the `Catalog` bean on the way
+in, so a client never sends a price. The line's generated `@Id` and its `order` back-reference, which `mappedBy` names,
+need no word, and what only the service knows is left empty on purpose:
 
 ```java
-@Bridge
-public static final EditMapper<PlaceOrder, Order> PLACE = edits(
-  PlaceOrder.class,
-  Order.class,
-  drop(PlaceOrder::customerEmail),
-  keep(Order::getNumber), // the service fills these
-  keep(Order::getCustomer),
-  keep(Order::getStatus),
-  keep(Order::getPlacedOn),
-  keep(Order::getTrackingNumber),
-  keep(Order::getInternalNotes)
-);
+public static final Mapper<NewLine, OrderLine> NEW_LINE = map(NewLine.class)
+  .to(OrderLine.class)
+  .set(OrderLine::getName)
+  .using(Catalog::name)
+  .set(OrderLine::getUnitPrice)
+  .using(Catalog::price)
+  .set(OrderLine::getCostPrice)
+  .using(Catalog::cost);
 
-@Bridge
-public static final EditMapper<NewLine, OrderLine> NEW_LINE = edits(
-  NewLine.class,
-  OrderLine.class,
-  compute(OrderLine::getName, service(Catalog::name)),
-  compute(OrderLine::getUnitPrice, service(Catalog::price)),
-  compute(OrderLine::getCostPrice, service(Catalog::cost))
-);
+public static final Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class)
+  .to(Order.class)
+  .set(Order::getNumber) // the service fills these
+  .to(null)
+  .set(Order::getCustomer)
+  .to(null)
+  .set(Order::getStatus)
+  .to(null)
+  .set(Order::getPlacedOn)
+  .to(null)
+  .set(Order::getTrackingNumber)
+  .to(null)
+  .set(Order::getInternalNotes)
+  .to(null)
+  .each(Order::getLines, NEW_LINE);
 ```
 
 `Catalog` is a bean each app declares over the products it stocks, a `@Bean` method on Spring and a `@Produces` method
-on Quarkus. Each starter registers `PLACE` and `EDITS`, whose lines call it, as beans of their own types bound to that
+on Quarkus. Each starter registers `PLACE` and `CHANGES`, whose lines call it, as beans of their own types bound to that
 catalog, and each app hands them to the framework-free `OrderDesk` by injection. The native run has no container, so it
-binds them itself, with `OrderMappers.EDITS.with(catalog)`.
+binds them itself, with `OrderMappers.CHANGES.with(catalog)`.
 
 **A PATCH changes only what the client sent, on the entity the persistence context manages, and keeps its list of
-lines.** `edits.patchInto(order, changes)` writes into the entity in place each field the client sent and nothing else,
-so a field left out keeps its value. The version the client sends is compared with the order's `@Version` first, and a
-stale one is refused with 409 before anything is written; the Quarkus app and the native run keep orders in memory,
-where no provider versions them, so their clients send none. A list the client sends is cleared and refilled in the list
-the entity already holds, through `addLine`, so Hibernate's orphan removal deletes the old rows and the new lines get
-their foreign key. Each line is priced through `NEW_LINE`, found by its pair as for the create request. The fields a
-PATCH may never change are kept by name, so a field added to `Order` later fails the build until someone decides whether
-a PATCH may change it:
+lines.** `changes.update(order, sent)` writes into the entity in place each field the client sent and nothing else, so a
+field left out keeps its value, and a property `OrderChanges` does not name is never written. The service compares the
+version the client sends with the order's `@Version` first, and a stale one is refused with 409 before anything is
+written; the Quarkus app and the native run keep orders in memory, where no provider versions them, so their clients
+send none. A line the client sends with its `id` changes the order's line of that id, and an `id` of another order's
+line is refused; a line sent without one is priced once by `setOnce` and added through `addLine` to the list the entity
+already holds, so it gets its foreign key; a line not sent stays.
 
 ```java
-@Bridge
-public static final EditMapper<OrderChanges, Order> EDITS = edits(
-  OrderChanges.class,
-  Order.class,
-  keep(Order::getNumber),
-  keep(Order::getCustomer),
-  keep(Order::getStatus),
-  keep(Order::getPlacedOn),
-  keep(Order::getTrackingNumber),
-  keep(Order::getInternalNotes),
-  keep(Order::getPayment)
-);
+public static final Updater<LineChanges, OrderLine> LINE_CHANGES = apply(LineChanges.class)
+  .to(OrderLine.class)
+  .matching(OrderLine::getId)
+  .setOnce(OrderLine::getSku)
+  .from(LineChanges::sku)
+  .setOnce(OrderLine::getName)
+  .using(Catalog::name)
+  .setOnce(OrderLine::getUnitPrice)
+  .using(Catalog::price)
+  .setOnce(OrderLine::getCostPrice)
+  .using(Catalog::cost);
+
+public static final Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class)
+  .to(Order.class)
+  .each(Order::getLines, LINE_CHANGES)
+  .except(OrderChanges::version) // the service compares it
+  .protect(Order::getStatus, Order::getInternalNotes);
 ```
 
 ```java
-edits.patchInto(order, changes); // the bean of OrderMappers.EDITS, bound to the Catalog bean
+if (!Objects.equals(order.getVersion(), sent.version())) {
+  throw new StaleEditException(order, order.getVersion(), sent.version());
+}
+changes.update(order, sent); // the bean of OrderMappers.CHANGES, bound to the Catalog bean
 ```
 
 **An order's customer is loaded only when something reads it.** On Spring the association is lazy, so the order holds a
@@ -352,10 +361,10 @@ status, the delivery, the gift wrap and the date. The repository joins the custo
 has no lines and no total, so no line is read. The status is named in any case, and a missing or unknown status is a 400
 that lists the statuses there are.
 
-The request decides whether a row carries the order's tags. With `expand=tags` the service loads the tags of the whole
-page in one more query and every row has a `tags` field, `"tags": []` for an order with none. Without it the service
-sets each row's tags to null and the field is left out, so a row with no `tags` field means the tags were not asked for,
-not that the order has none.
+The request decides whether a row carries the order's tags. With `expand=tags` the controller loads the tags of the
+whole page in one more query and every row has a `tags` field, `"tags": []` for an order with none. Without it the
+controller sets each row's tags to null and the field is left out, so a row with no `tags` field means the tags were not
+asked for, not that the order has none.
 
 The row mapper passes the tags through as a `List<String>`, and a mapper copies such a list, which loads a lazy one.
 `telescope-jpa` hands a list Hibernate has not loaded across as it is, so a row whose tags were not asked for costs no
@@ -390,7 +399,7 @@ fails naming `buyerEmail`.
 | `toOrElse`, `toFormatted`, `toFormattedNumber`, built-in conversions | `OrderDeskTest`, both apps' `OrderApiTest`                              |
 | `via` with methods and with a class, sealed cases                    | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | `merge`, with a lazy customer proxy among the sources                | `OrderDeskTest`, both apps' `OrderApiTest`                              |
-| `patchInto` through the entity's adders                              | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
+| `update` through the entity's adders                                 | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | the order lifecycle and its 409s                                     | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | `@FromMap`, `trace()` in the import's 400                            | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |
 | `telescope-jackson`'s `JsonBinder` reading the partner's JSON        | `OrderDeskTest`, both apps' `OrderApiTest`, `OrderRun`                  |

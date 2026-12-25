@@ -1,24 +1,18 @@
 package io.github.eschizoid.telescope.demo.nativeimage;
 
-import static io.github.eschizoid.telescope.Telescope.edits;
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.service;
+import static io.github.eschizoid.telescope.Telescope.apply;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 
 /**
- * An edit mapper whose row calls a service, in a class neither registration file names: binding it
- * and every operation it runs go through its generated bridge, which reads no method reference.
+ * A mapper and an updater whose word calls a service, in a class neither registration file names:
+ * binding them and every operation they run go through their generated code, which reads no method
+ * reference.
  */
-public final class ShelfEdits {
+public interface ShelfEdits {
+  Mapper<Restock, Shelf> STOCK = map(Restock.class).to(Shelf.class).set(Shelf::getBin).using(Bins::binFor);
 
-  private ShelfEdits() {}
-
-  @Bridge
-  public static final EditMapper<Restock, Shelf> RESTOCK = edits(
-    Restock.class,
-    Shelf.class,
-    compute(Shelf::getBin, service(Bins::binFor))
-  );
+  Updater<Restock, Shelf> RESTOCK = apply(Restock.class).to(Shelf.class).set(Shelf::getBin).using(Bins::binFor);
 }

@@ -17,7 +17,7 @@ public class Catalog {
     new BigDecimal("1.50")
   );
 
-  public BigDecimal price(final LineRequest line) {
+  public BigDecimal price(final Priced line) {
     final var price = PRICES.get(line.sku());
     if (price == null) throw new RefusedValueException("sku", "no product with SKU " + line.sku());
     return price;

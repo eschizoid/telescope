@@ -9,6 +9,7 @@ import io.github.eschizoid.telescope.consumer.OrderChanges;
 import io.github.eschizoid.telescope.consumer.OrderLine;
 import io.github.eschizoid.telescope.consumer.OrderRepository;
 import io.github.eschizoid.telescope.consumer.PlaceOrder;
+import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OptimisticLockException;
 import java.util.Optional;
@@ -68,14 +69,49 @@ public class OrderService {
         // a field the client left out is null, and writing it erases the stored value
         if (changes.delivery() != null) order.setDelivery(changes.delivery());
         if (changes.lines() != null) {
-          order.getLines().clear(); // setLines(...) would fail the flush, because of orphanRemoval
+          // without this, a PATCH writes into a line of another order, makes a line with no
+          // quantity,
+          // or moves a line to another product at the price of the old one
+          for (var i = 0; i < changes.lines().size(); i++) {
+            final var sent = changes.lines().get(i);
+            if (sent.id() == null) {
+              if (sent.quantity() == null) throw new RefusedValueException(
+                "lines[" + i + "].quantity",
+                "a new line needs a quantity"
+              );
+              continue;
+            }
+            final var held = order
+              .getLines()
+              .stream()
+              .filter(l -> l.getId().equals(sent.id()))
+              .findFirst();
+            if (held.isEmpty()) throw new RefusedValueException(
+              "lines[" + i + "].id",
+              "Order.lines holds no OrderLine whose id is " + sent.id() + "; nothing was written"
+            );
+            if (sent.sku() != null && !sent.sku().equals(held.get().getSku())) throw new RefusedValueException(
+              "lines[" + i + "].sku",
+              "only a new element takes a sku"
+            );
+          }
           for (final var sent : changes.lines()) {
-            final var line = new OrderLine();
-            line.setSku(sent.sku());
-            line.setQuantity(sent.quantity());
-            line.setUnitPrice(catalog.price(sent));
-            line.setOrder(order); // without this, the line is stored with no order
-            order.getLines().add(line);
+            if (sent.id() == null) {
+              final var line = new OrderLine();
+              line.setSku(sent.sku());
+              line.setQuantity(sent.quantity());
+              line.setUnitPrice(catalog.price(sent));
+              line.setOrder(order); // without this, the line is stored with no order
+              order.getLines().add(line);
+              continue;
+            }
+            final var held = order
+              .getLines()
+              .stream()
+              .filter(l -> l.getId().equals(sent.id()))
+              .findFirst()
+              .orElseThrow();
+            if (sent.quantity() != null) held.setQuantity(sent.quantity());
           }
         }
         entities.flush(); // without this, the response carries the version from before the change

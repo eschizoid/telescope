@@ -131,6 +131,18 @@ public final class MissingMapperBeanAnalyzer
         " annotation processor path of the module that compiles it.",
       cause
     );
+    if (type.resolve() == Updater.class) return new FailureAnalysis(
+      missing +
+        "telescope registers a bean for each updater telescope-codegen compiled, and none was registered for " +
+        pair +
+        ".",
+      "Declare the updater as a static final field initialised by apply(" +
+        source.getSimpleName() +
+        ".class).to(" +
+        target.getSimpleName() +
+        ".class), and put telescope-codegen on the annotation processor path of the module that compiles it.",
+      cause
+    );
     return new FailureAnalysis(
       missing +
         "telescope registers a bean for each mapper field marked @Bridge that telescope-codegen compiled, and" +

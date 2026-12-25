@@ -19,8 +19,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class HeroApplication {
 
   @Bean
-  Catalog catalog() {
-    return new Catalog();
+  RacingCatalog catalog() {
+    return new RacingCatalog();
   }
 
   /**

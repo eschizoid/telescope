@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.consumer.byhand;
 
-import io.github.eschizoid.telescope.consumer.Catalog;
 import io.github.eschizoid.telescope.consumer.Order;
+import io.github.eschizoid.telescope.consumer.RacingCatalog;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Import;
 public class ByHandApplication {
 
   @Bean
-  Catalog catalog() {
-    return new Catalog();
+  RacingCatalog catalog() {
+    return new RacingCatalog();
   }
 }

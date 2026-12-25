@@ -77,9 +77,9 @@ refused step into a 409 and an unknown order into a 404.
 ### 3. Service ↔ entity
 
 `Order` and its lines are JPA entities, the lines a `@OneToMany(mappedBy = "order", orphanRemoval = true)` that only
-`addLine` fills. A PATCH runs `EDITS.patchInto(order, changes)` on the entity the persistence context manages, which
-writes only the fields the client sent and refills the list Hibernate already holds through `addLine`, so the old rows
-are deleted and each new line gets its foreign key.
+`addLine` fills. A PATCH runs `CHANGES.update(order, changes)` on the entity the persistence context manages, which
+writes only the fields the client sent: a line named by its `id` changes, a new line is added through `addLine` to the
+list Hibernate already holds, so it gets its foreign key, and a line not sent stays.
 
 The order's customer is `@ManyToOne(fetch = LAZY)`, so until something reads it the order holds a Hibernate proxy, a
 generated subclass of `Customer`.
@@ -96,18 +96,19 @@ under its class, and without the module the proxy is filed under its generated s
 `from(Customer::getName, InvoiceDto::billTo)` would find no customer. And wherever a mapping only copies a collection
 whose type is the same on both sides, it leaves one Hibernate has not loaded as it is instead of loading it to copy it.
 
-The back office's dashboard, `GET /orders/dashboard`, is where that counts. `OrderService.dashboard` reads a page of
-orders with a query that joins the customer in, and maps each to an `OrderRow` through `OrderMappers.ROW.map(order)`. A
-row has no lines or total, so no line is read, and the mapper passes the order's tags through as a `List<String>`.
+The back office's dashboard, `GET /orders/dashboard`, is where that counts.
+[`DashboardController`](src/main/java/io/github/eschizoid/telescope/demo/spring/DashboardController.java) reads a page
+of orders with a query that joins the customer in, and maps each to an `OrderRow` through `OrderMappers.ROW.map(order)`.
+A row has no lines or total, so no line is read, and the mapper passes the order's tags through as a `List<String>`.
 Copying them would load them one order at a time; with telescope-jpa each row keeps the order's own unloaded list. The
-request decides whether the tags are sent: with `expand=tags` the service loads the page's tags in one query and every
-row carries them, `[]` for an order with none, and without it the service sets them to null and the response has no
-`tags` field. For a full page of 20 placed orders,
+request decides whether the tags are sent: with `expand=tags` the controller loads the page's tags in one query and
+every row carries them, `[]` for an order with none, and without it the controller sets them to null and the response
+has no `tags` field. For a full page of 20 placed orders,
 [`DashboardTest`](src/test/java/io/github/eschizoid/telescope/demo/spring/DashboardTest.java) counts 2 statements, the
 rows and their count, and 3 with `expand=tags`.
 [`DashboardWithoutTelescopeJpaTest`](src/test/java/io/github/eschizoid/telescope/demo/spring/DashboardWithoutTelescopeJpaTest.java)
-makes the same request with the module off the class path and counts 22: one more per row, to load tags the response
-then leaves out.
+makes the same request with the module off the class path, in an application holding the dashboard alone, and counts 22:
+one more per row, to load tags the response then leaves out.
 
 `spring.jpa.open-in-view` stays on in [`application.yml`](src/main/resources/application.yml) because a handler maps
 after the service's transaction has ended, when the lazy customer, lines and tags are read.

@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.demo.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.demo.order.Order;
 import io.github.eschizoid.telescope.demo.spring.reference.OrderTransfer;
 import jakarta.persistence.EntityManager;
@@ -25,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class ReferenceBeanTest {
 
   @Autowired
-  private EditMapper<OrderTransfer, Order> transfer;
+  private Updater<OrderTransfer, Order> transfer;
 
   @Autowired
   private OrderRepository orders;
@@ -40,12 +40,9 @@ class ReferenceBeanTest {
   private EntityManager entityManager;
 
   @Test
-  @DisplayName("the injected edit mapper is bound to the EntityManager and hands an order over with one UPDATE")
+  @DisplayName("the injected updater is bound to the EntityManager and hands an order over with one UPDATE")
   void theInjectedMapperMakesTheReference() {
     assertThat(transfer.needs()).containsExactly(EntityManager.class);
-    assertThat(transfer.explain().toString()).contains(
-      "Order.customer: reference to Customer by id, EntityManager bound"
-    );
     final var grace = customers.findByEmail("grace@example.com").orElseThrow().getId();
     final var statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
     final var wasEnabled = statistics.isStatisticsEnabled();
@@ -55,7 +52,7 @@ class ReferenceBeanTest {
         entityManager.clear();
         final var order = orders.findByNumber("SO-1001").orElseThrow();
         statistics.clear();
-        transfer.patchInto(order, new OrderTransfer(grace));
+        transfer.update(order, new OrderTransfer(grace));
         assertThat(Hibernate.isInitialized(order.getCustomer())).as("the customer is a reference").isFalse();
         entityManager.flush();
         assertThat(statistics.getEntityLoadCount()).as("nothing is loaded").isZero();
@@ -76,7 +73,7 @@ class ReferenceBeanTest {
     transaction.executeWithoutResult(status -> {
       final var grace = customers.findByEmail("grace@example.com").orElseThrow();
       final var order = orders.findByNumber("SO-1001").orElseThrow();
-      transfer.patchInto(order, new OrderTransfer(grace.getId()));
+      transfer.update(order, new OrderTransfer(grace.getId()));
       assertThat(order.getCustomer()).isSameAs(grace);
       status.setRollbackOnly();
     });

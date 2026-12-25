@@ -1,50 +1,45 @@
 package io.github.eschizoid.telescope.consumer;
 
-import static io.github.eschizoid.telescope.Telescope.edits;
-import static io.github.eschizoid.telescope.Telescope.mapperForward;
-import static io.github.eschizoid.telescope.Telescope.path;
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.keep;
-import static io.github.eschizoid.telescope.mapping.Mapping.service;
-import static io.github.eschizoid.telescope.mapping.Mapping.to;
+import static io.github.eschizoid.telescope.Telescope.apply;
+import static io.github.eschizoid.telescope.Telescope.map;
 
-import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 
 /**
- * The entity guide's mapper fields, compiled with the starter alone on the class path: no row names
- * the generated identifiers, the version, the back-reference or the customer sent by its
- * identifier, which telescope-jpa, a dependency of the starter, accounts for at compile time as it
- * does at run time.
+ * The entity guide's mappers, compiled with the starter alone on the class path: none names the
+ * generated identifiers, the version, the back-reference or the customer sent by its identifier,
+ * which telescope-jpa, a dependency of the starter, accounts for at compile time as it does at run
+ * time.
  */
-public final class OrderMappers {
+public interface OrderMappers {
+  Mapper<LineRequest, OrderLine> NEW_LINE = map(LineRequest.class)
+    .to(OrderLine.class)
+    .set(OrderLine::getUnitPrice)
+    .using(Catalog::price);
 
-  @Bridge
-  public static final EditMapper<PlaceOrder, Order> PLACE = edits(
-    PlaceOrder.class,
-    Order.class,
-    keep(Order::getInternalNotes)
-  );
+  Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class)
+    .to(Order.class)
+    .set(Order::getInternalNotes)
+    .to(null)
+    .each(Order::getLines, NEW_LINE);
 
-  @Bridge
-  public static final EditMapper<OrderChanges, Order> EDITS = edits(
-    OrderChanges.class,
-    Order.class,
-    keep(Order::getNumber, Order::getCustomer, Order::getInternalNotes)
-  );
+  Updater<LineChanges, OrderLine> LINE = apply(LineChanges.class)
+    .to(OrderLine.class)
+    .matching(OrderLine::getId)
+    .setOnce(OrderLine::getSku)
+    .from(LineChanges::sku)
+    .setOnce(OrderLine::getUnitPrice)
+    .using(Catalog::price);
 
-  @Bridge
-  public static final EditMapper<LineRequest, OrderLine> LINE = edits(
-    LineRequest.class,
-    OrderLine.class,
-    compute(OrderLine::getUnitPrice, service(Catalog::price))
-  );
+  Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class)
+    .to(Order.class)
+    .each(Order::getLines, LINE)
+    .except(OrderChanges::version)
+    .protect(Order::getInternalNotes);
 
-  @Bridge
-  public static final Mapper<Order, OrderDto> DTO = mapperForward(
-    Order.class,
-    OrderDto.class,
-    to(path(Order::getCustomer, Customer::getName), OrderDto::customerName)
-  );
+  Mapper<Order, OrderDto> DTO = map(Order.class)
+    .to(OrderDto.class)
+    .set(OrderDto::customerName)
+    .from(Order::getCustomer, Customer::getName);
 }
