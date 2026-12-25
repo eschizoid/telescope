@@ -36,7 +36,6 @@ import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.Scalar;
 import io.github.eschizoid.telescope.internal.pairing.SetterFit;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
-import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -205,8 +204,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       carrier.getSimpleName() +
       " declares a @Bridge field, and the runtime hands a field's bridge to a mapper of its pair this" +
       " class builds, so every mapper the class builds is a static field initialised by" +
-      " Telescope.mapper(...), mapperForward(...) or edits(...) written in place, naming its classes as" +
-      " literals," +
+      " Telescope.mapper(...) or mapperForward(...) written in place, naming its classes as literals," +
       " for a pair no @Bridge field of the class declares; build this one in another class"
     );
   }
@@ -607,12 +605,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // For a field's bridge, the property each backReference row names, and the class its getter
     // returns, both by the qualified name of the element class the row is keyed to.
     Map<String, String> backReferences,
-    Map<String, String> backReferenceTypes,
-    // For a field initialised by Telescope.edits: the bridge converts forward alone, with an into
-    // and the sparse writes of an edit mapper, and keeps are the target properties no edit
-    // writes.
-    boolean edits,
-    Set<String> keeps
+    Map<String, String> backReferenceTypes
   ) {
     static final BridgeConfig EMPTY = new BridgeConfig(
       Set.of(),
@@ -639,9 +632,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       Map.of(),
       null,
       Map.of(),
-      Map.of(),
-      false,
-      Set.of()
+      Map.of()
     );
 
     /**
@@ -675,9 +666,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         Map.of(),
         null,
         Map.of(),
-        Map.of(),
-        false,
-        Set.of()
+        Map.of()
       );
     }
   }
@@ -712,25 +701,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   // this set is refused where an enum pair below it converts forward only
   // (refuseStrictReferencesToLenientPairs).
   private final Set<TypePair> lenientPairs = new HashSet<>();
-
-  // Sub-pairs an edit mapper's bridge converts, which write one element into another in place as
-  // the edit's own pair does, so a collection of them is merged where a container policy matches
-  // its elements. Propagated as leniency is, and cleared with it.
-  private final Set<TypePair> editPairs = new HashSet<>();
-
-  // For each pair an edit mapper converts, the @Bridge field of that edit mapper, as its carrier's
-  // qualified name and the field: the class whose element pairs convert through their own mappers.
-  private final Map<TypePair, String[]> editOwners = new HashMap<>();
-
-  // The owner of the pair being planned, when it is one an edit mapper converts.
-  private String[] planningOwner;
-
-  // Whether the pair being planned is an edit mapper's or one of its sub-pairs.
-  private boolean planningEdits;
-
-  // For the pair being planned, each source property whose value converts through the edit mapper
-  // a @Bridge field declares for its pair, with that field as Class.FIELD.
-  private final Map<String, String> elementsThrough = new LinkedHashMap<>();
 
   // By element pair, the properties of the target's, and of the source's, elements whose type is
   // exactly the class of the owner of a collection a bridge converts them for, where the owner's
@@ -1245,9 +1215,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           Map.of(),
           null,
           Map.of(),
-          Map.of(),
-          false,
-          Set.of()
+          Map.of()
         );
         // Defer when source OR target carries a Lombok-synthesizing annotation: Lombok's lazy AST
         // patches may not have fired yet, so member lookups via Elements.getAllMembers would return
@@ -1338,8 +1306,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       multiTargetSources.clear();
       configsByPair.clear();
       lenientPairs.clear();
-      editPairs.clear();
-      editOwners.clear();
       pointerTargets.clear();
       pointerSources.clear();
       writeDefaults.clear();
@@ -2263,9 +2229,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       Map.copyOf(parsed.beanStrategies()),
       parsed.defaultStrategy(),
       Map.copyOf(parsed.backReferences()),
-      Map.copyOf(parsed.backReferenceTypes()),
-      parsed.edits(),
-      Set.copyOf(parsed.keeps())
+      Map.copyOf(parsed.backReferenceTypes())
     );
     if (!parsed.chainMethods().isEmpty() || !parsed.throughDefaults().isEmpty() || !parsed.fromReferences().isEmpty()) {
       chainExtras.put(pair, new ChainExtras(parsed.chainMethods(), parsed.throughDefaults(), parsed.fromReferences()));
@@ -3308,63 +3272,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var sourceFields = fieldsOf(source);
     final var targetFields = fieldsOf(target);
     final var cfg = configsByPair.getOrDefault(thisPair, BridgeConfig.EMPTY);
-    // At every pair an edit mapper writes, its own or one below it, a property the persistence
-    // mapping generates is written by no conversion. Its source namesake is left unread, as a drop
-    // leaves it: it is the key a merge by identifier matches a sent element by, read from the
-    // source.
     final var drops = new LinkedHashSet<>(cfg.drops());
     final var generatedUnwritten = new ArrayList<String>();
-    // A version the source sends under its name, read by no row, is checked against the version a
-    // held target holds, by target property the source property sending it.
-    final var versionChecks = new LinkedHashMap<String, Field>();
-    if (cfg.edits() || editPairs.contains(thisPair)) {
-      final var rowWritten = new HashSet<>(cfg.renames().values());
-      for (final var extras : cfg.renameFanouts().values()) rowWritten.addAll(extras);
-      rowWritten.addAll(cfg.computes().keySet());
-      rowWritten.addAll(cfg.computedFrom().keySet());
-      final var versions = mirrorLinks().versions(target);
-      for (final var sf : sourceFields) {
-        final var name = sf.name();
-        final var read =
-          cfg.renames().containsKey(name) || cfg.transforms().containsKey(name) || cfg.viaMappers().containsKey(name);
-        if (read || cfg.drops().contains(name) || hasField(targetFields, name)) continue;
-        if (mirrorLinks().versionNamed(target, name)) {
-          error(
-            source,
-            "@Bridge " +
-              source.getSimpleName() +
-              " -> " +
-              target.getSimpleName() +
-              ": " +
-              VersionChecks.noGetter(
-                new VersionChecks.Names(
-                  target.getSimpleName().toString(),
-                  name,
-                  source.getSimpleName().toString(),
-                  name
-                )
-              )
-          );
-          return;
-        }
-      }
-      for (final var name : GeneratedProperties.unwritten(mirrorLinks().generated(target), rowWritten::contains)) {
-        generatedUnwritten.add(name);
-        final var read =
-          cfg.renames().containsKey(name) || cfg.transforms().containsKey(name) || cfg.viaMappers().containsKey(name);
-        if (!hasField(sourceFields, name) || read) continue;
-        if (versions.contains(name) && !cfg.drops().contains(name)) {
-          final var sent = fieldByName(sourceFields, name);
-          final var refusal = mirrorLinks().versionRefusal(target, name, source, name, sent.type());
-          if (refusal != null) {
-            error(source, "@Bridge " + source.getSimpleName() + " -> " + target.getSimpleName() + ": " + refusal);
-            return;
-          }
-          versionChecks.put(name, sent);
-        }
-        drops.add(name);
-      }
-    } else if (thisPair.chain()) {
+    if (thisPair.chain()) {
       // A chain builds what it writes, at every pair, and leaves a property the persistence
       // mapping generates to the provider. Its source namesake is left unread.
       final var rowWritten = new HashSet<>(cfg.renames().values());
@@ -3466,14 +3376,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // A pair is lenient if its own config says so, or if an enclosing lenient @Bridge referenced it
     // as a sub-pair (leniency propagates down the nesting).
     final var lenient = cfg.lenient() || lenientPairs.contains(thisPair);
-    // An edit mapper's bridge, or the bridge of a pair one converts, writes a target in place.
-    final var edits = cfg.edits() || editPairs.contains(thisPair);
-    planningEdits = edits;
-    planningOwner =
-      cfg.edits() && cfg.declaringField() != null
-        ? new String[] { cfg.carrierFq(), cfg.declaringField() }
-        : editOwners.get(thisPair);
-    elementsThrough.clear();
     // What each source path reads at every level, and how a strict bridge rebuilds each object it
     // writes back through.
     // An object a path builds is built through the strategy a writeBean row names for its class,
@@ -4014,63 +3916,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (!targetNames.contains(root)) pathConsumed.add(root);
     }
 
-    // An edit mapper is strict at its own pair on both sides, with the properties no edit writes
-    // counted as filled: those keep rows name, those the persistence mapping generates and the
-    // back-reference a collection write sets. A target property a constant or compute row fills
-    // takes no source property of its name. The shared rule decides it for both paths.
-    final var unedited = new LinkedHashSet<String>(generatedUnwritten);
-    if (cfg.edits()) {
-      final var links = mirrorLinks();
-      final var noEdit = new LinkedHashSet<>(cfg.keeps());
-      noEdit.addAll(links.generated(target));
-      noEdit.addAll(links.backReferences(target));
-      final var pinned = cfg.backReferences().get(target.getQualifiedName().toString());
-      if (pinned != null) noEdit.add(pinned);
-      final var read = new HashSet<String>(drops);
-      read.addAll(renames.keySet());
-      read.addAll(transforms.keySet());
-      read.addAll(viaMappers.keySet());
-      read.addAll(pathConsumed);
-      read.addAll(targetPathSources);
-      final var claimed = new HashSet<String>(renames.values());
-      for (final var extras : renameFanouts.values()) claimed.addAll(extras);
-      for (final var name : transforms.keySet()) claimed.add(renames.getOrDefault(name, name));
-      for (final var name : viaMappers.keySet()) claimed.add(renames.getOrDefault(name, name));
-      claimed.addAll(computed);
-      claimed.addAll(parsedConstants.keySet());
-      claimed.addAll(cfg.keeps());
-      final var editSourceNames = sourceFields.stream().map(Field::name).toList();
-      final var match = PairingRules.matchFields(
-        editSourceNames,
-        targetFields.stream().map(Field::name).toList(),
-        read,
-        claimed
-      );
-      final var filled = new HashSet<>(injectedTargetFields);
-      filled.addAll(noEdit);
-      final var refusals = Unpaired.editRefusals(
-        new Unpaired.Sides(
-          source.getSimpleName().toString(),
-          target.getSimpleName().toString(),
-          slotWord(source),
-          slotWord(target)
-        ),
-        editSourceNames,
-        match,
-        filled,
-        Set.of(),
-        name -> noWriteMember(target, name),
-        name -> noWriteMember(source, name)
-      );
-      if (!refusals.isEmpty()) {
-        error(source, refusals.getFirst());
-        return;
-      }
-      // A property no edit writes is left out of into and the sparse writes; one with a source
-      // property of its name still takes it on forward, so a new target carries what was sent.
-      unedited.addAll(noEdit);
-    }
-
     // @Bridge(lenient = true): auto-fill the mismatch on both sides so the bijection check below
     // passes naturally without forcing the user to declare a drop or constant for every unmatched
     // field. Source fields with no target counterpart → drops. Target fields with no source
@@ -4164,11 +4009,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         if (
           injectedTargetFields.contains(name) || renameTargetNames.contains(name) || sourceMappedTargets.contains(name)
         ) continue;
-        // At a pair an edit mapper writes, its own or one below it, a derived getter takes no
-        // default: it is left out of every write, into, patchInto and the element write included.
-        // No row writes a property that reaches this point: one a rename, a path, a constant or a
-        // compute row writes is among the targets skipped above.
-        if (Unpaired.derivedLeftOut(edits, !lenient, false, () -> noWriteMember(target, name))) continue;
+        // At a pair a two-way mapper decides, a derived getter takes no default: it is left out of
+        // every write, into and the element write included. No row writes a property that reaches
+        // this point: one a rename, a path, a constant or a compute row writes is among the targets
+        // skipped above.
+        if (Unpaired.derivedLeftOut(!lenient, false, () -> noWriteMember(target, name))) continue;
         parsedConstants.put(name, defaultLiteralFor(tf.type()));
         injectedTargetFields.add(name);
       }
@@ -4309,20 +4154,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // value (and vice versa). Per-field decisions can also enqueue new TypePairs to emit. Plans are
     // keyed by SOURCE field name; the target side is looked up via the rename map.
     planningBridge = qualifiedBridge;
-    planningEdit = cfg.edits() || editPairs.contains(thisPair);
-    planningReferences = planningEdit || thisPair.chain();
+    planningReferences = thisPair.chain();
     planningOwnChain = thisPair.chain();
-    // An edit mapper and a chain name a refused value by the property it was read from and its
-    // position in a list. Only where the references a call makes are checked together, as in an
-    // edit mapper and a chain building what may hold one, is each position also recorded on the
-    // way in, for a reference refused once the conversion ends; the chain's own pair decides for
-    // its lane.
+    // A chain names a refused value by the property it was read from and its position in a list.
+    // Only where the references a call makes are checked together, as in a chain building what may
+    // hold one, is each position also recorded on the way in, for a reference refused once the
+    // conversion ends; the chain's own pair decides for its lane.
     if (thisPair.chain() && chainOwned(cfg)) laneLocates.put(
       thisPair.lane(),
       EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType())
     );
-    planningLocates = planningEdit || thisPair.chain();
-    planningReferencesOpen = planningEdit || (thisPair.chain() && laneLocates.getOrDefault(thisPair.lane(), false));
+    planningLocates = thisPair.chain();
+    planningReferencesOpen = thisPair.chain() && laneLocates.getOrDefault(thisPair.lane(), false);
     planningPinned = cfg.backReferences().get(target.getQualifiedName().toString());
     final var fieldPlans = planFields(
       source,
@@ -5189,13 +5032,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // nothing fills. A strict bridge updates a target in place itself where generated code can.
     final var intoNames = new ArrayList<String>();
     for (final var f : targetFields) {
-      if (unedited.contains(f.name())) continue;
+      if (generatedUnwritten.contains(f.name())) continue;
       if (!unwritten.targets().contains(f.name()) && !pointedTargets.contains(f.name())) intoNames.add(f.name());
     }
-    // An edit mapper writes a target path into the objects a target holds, which generated code
-    // does not yet do, so such an edit bridge writes nothing in place and its field's mapper runs
-    // the runtime path's into and patchInto.
-    final var editTargetPaths = cfg.edits() && (!targetPaths.isEmpty() || !pathsToPaths.isEmpty());
     // A collection whose elements convert through a generated bridge, a nested pair's or the one a
     // via row's mapper field declares, is handed that bridge's conversion of one element for the
     // container policy, and the source's container its value was converted from.
@@ -5221,33 +5060,26 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       intoSent.put(targetName, readExpr(source, "source", sf));
       writeSent.put(targetName, "sent == null ? null : " + readExpr(source, "((" + sourceFq + ") sent)", sf));
     }
-    final var intoStatements =
-      (lenient && !edits) || editTargetPaths
-        ? null
-        : intoStatements(
-            source,
-            target,
-            target,
-            targetFields,
-            intoNames,
-            linked.target(),
-            linked.targetConstants(),
-            true,
-            "forward(source)",
-            null,
-            intoElements,
-            intoSent,
-            false,
-            versionReads(source, versionChecks, "source")
-          );
-    // The second half of into, and of patchInto for every property patch overlays, over one
-    // element: the check before it writes and the write, which a bridge whose pair converts the
-    // elements of a collection hands the container policy. None where into or patchInto has none,
-    // a write goes through adders, or a row writes through a path.
-    final var writesInPlace = !((lenient && !edits) ||
-      (hasPathRows && !edits) ||
-      editTargetPaths ||
-      !PairLinks.adders(linked.target()).isEmpty());
+    final var intoStatements = lenient
+      ? null
+      : intoStatements(
+          source,
+          target,
+          target,
+          targetFields,
+          intoNames,
+          linked.target(),
+          linked.targetConstants(),
+          true,
+          "forward(source)",
+          intoElements,
+          intoSent,
+          false
+        );
+    // The second half of into over one element: the check before it writes and the write, which a
+    // bridge whose pair converts the elements of a collection hands the container policy. None
+    // where into has none, a write goes through adders, or a row writes through a path.
+    final var writesInPlace = !(lenient || hasPathRows || !PairLinks.adders(linked.target()).isEmpty());
     final var writeConverted = !writesInPlace
       ? null
       : intoStatements(
@@ -5260,11 +5092,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           linked.targetConstants(),
           false,
           "produced",
-          null,
           intoElements,
           writeSent,
-          false,
-          Map.of()
+          false
         );
     final var checkConverted = !writesInPlace
       ? null
@@ -5278,138 +5108,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           linked.targetConstants(),
           false,
           "produced",
-          null,
           intoElements,
           writeSent,
-          true,
-          versionReads(source, versionChecks, "((" + sourceFq + ") sent)", "sent")
+          true
         );
-    // An edit mapper's patchInto writes what the partial sends, as into writes it: a property whose
-    // row reads the partial is sent where that value is not null, and every one is written only
-    // where the value forward gives it is not null, a primitive always. A container the partial
-    // sends is written whole. Its patch lays the same overlay over a copy of the base.
-    List<String> editPatchIntoBuilt = null;
-    String editPatchBuilt = null;
-    if (cfg.edits() && !editTargetPaths) {
-      final var prelude = new ArrayList<String>();
-      final var sentByPartial = editSentByPartial(
-        source,
-        target,
-        sourceFields,
-        targetFields,
-        renames,
-        cfg,
-        sourcePaths,
-        drops,
-        prelude
-      );
-      final var patchFlags = new LinkedHashMap<String, String>();
-      final var writes = new CollectionWrites<>(mirrorProps());
-      for (var i = 0; i < intoNames.size(); i++) {
-        final var name = intoNames.get(i);
-        final var field = fieldByName(targetFields, name);
-        final var fromPartial = sentByPartial.get(name);
-        final var container = linked.target().containsKey(name) || writes.refilledInPlace(field.type());
-        final var produced = field.type().getKind().isPrimitive() || container ? null : "__in" + i + " != null";
-        patchFlags.put(name, joinedFlag(fromPartial, produced));
-      }
-      final var statements = intoStatements(
-        source,
-        target,
-        target,
-        targetFields,
-        intoNames,
-        linked.target(),
-        linked.targetConstants(),
-        true,
-        "forward(partial)",
-        patchFlags,
-        intoElements,
-        editSentReads(intoSent, sourceFields, source, renames),
-        false,
-        versionReads(source, versionChecks, "partial")
-      );
-      if (statements != null) {
-        editPatchIntoBuilt = new ArrayList<>(prelude);
-        editPatchIntoBuilt.addAll(statements);
-      }
-      final var flags = new LinkedHashMap<String, String>();
-      final var patchPrelude = new ArrayList<>(prelude);
-      for (final var name : intoNames) {
-        final var field = fieldByName(targetFields, name);
-        final var flag = "__es_" + name;
-        final var produced = field.type().getKind().isPrimitive()
-          ? null
-          : readExpr(target, "__produced", field) + " != null";
-        patchPrelude.add(
-          "final boolean " + flag + " = __produced != null && " + joinedFlag(sentByPartial.get(name), produced) + ";"
-        );
-        flags.put(name, flag);
-      }
-      final var patched = buildExpr(
-        target,
-        name -> {
-          final var field = fieldByName(targetFields, name);
-          final var held = readExpr(target, "base", field);
-          final var flag = flags.get(name);
-          return flag == null ? held : "(" + flag + " ? " + readExpr(target, "__produced", field) + " : " + held + ")";
-        },
-        targetFields,
-        writeStrategy,
-        source,
-        targetRebuild.withAdders(PairLinks.adders(linked.target())),
-        null,
-        Set.of(),
-        Map.of(),
-        Set.of(),
-        target,
-        writesTarget
-      );
-      if (patched == null) return;
-      final var body = new StringBuilder(
-        "{ final " + targetFq + " __produced = partial == null ? null : forward(partial); "
-      );
-      final var baseChecks = versionStatements(
-        target,
-        targetFields,
-        "base",
-        versionReads(source, versionChecks, "partial")
-      );
-      if (!baseChecks.isEmpty()) body
-        .append("if (__produced != null && base != null) { ")
-        .append(String.join(" ", baseChecks))
-        .append(" } ");
-      for (final var line : patchPrelude) body.append(line).append(" ");
-      final var trimmed = patched.trim();
-      if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-        body.append(trimmed, 1, trimmed.length() - 1).append(" }");
-      } else {
-        body.append("return ").append(patched).append("; }");
-      }
-      editPatchBuilt = body.toString().replaceAll("\\s+}$", " }");
-    }
-    final var editPatchIntoStatements = editPatchIntoBuilt;
-    final var editPatchBody = editPatchBuilt;
-    // Whether the bridge writes an edit mapper's target itself; its field's mapper runs the runtime
-    // path's into, patchInto and patch otherwise.
-    final var writesEdits = !cfg.edits()
-      ? 0
-      : (intoStatements != null ? 1 : 0) + (editPatchIntoStatements != null ? 2 : 0) + (editPatchBody != null ? 4 : 0);
-
     // Carrier-form bridges live in the carrier's package, unreachable by the source-keyed runtime
     // probe — register a ServiceLoader provider so mapperForward discovers them by (source,
     // target).
     if (carrierEl != null) {
-      emitBridgeProvider(
-        source,
-        target,
-        bridgeName,
-        pkg,
-        cfgForEmission,
-        intoNames,
-        intoStatements != null,
-        cfg.edits() && writesEdits == 7
-      );
+      emitBridgeProvider(source, target, bridgeName, pkg, cfgForEmission, intoNames, intoStatements != null);
       emitCarrierMarker(source, target, carrierEl, qualifiedBridge);
     }
 
@@ -5545,46 +5252,34 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         // Null in -> null out, matching the runtime structural Iso. Also lets a null container
         // element (subBridge.forward(null) in the container helpers) pass through as null.
         final var pathAccess = guarded ? pathOverloadAccess(source, pkg) : null;
-        // The references an edit or a chain makes are checked together, once its forward has made
-        // them all, at every depth: the outermost call opens the check, and a chain's own class
-        // may
-        // be the outermost, through the mappers its words name included.
+        // The references a chain makes are checked together, once its forward has made them all,
+        // at every depth: the outermost call opens the check, and a chain's own class may be the
+        // outermost, through the mappers its words name included.
         if (
-          cfg.edits() ||
-          editPairs.contains(thisPair) ||
           referenceUses.containsKey(qualifiedBridge) ||
           (chainOwned(cfg) && EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType()))
         ) emitReferencingForward(out, forwardSuppression, pathAccess, sourceFq, targetFq, forwardBody);
         else emitDirection(out, forwardSuppression, pathAccess, "forward", sourceFq, targetFq, "s", forwardBody);
-        // An edit mapper converts forward alone: its bridge's backward refuses, and it has no
-        // patch
-        // of the source; a bridge converting along an active path keeps the overload its path
-        // methods call.
-        // A chain's own bridge is forward-only as well: it has no backward and no patch.
+        // A chain's own bridge is forward-only: it reads its source and never builds one, so its
+        // class has no backward and no patch.
         final var chainOwned = readOnly;
-        if (chainOwned) {
-          // A chain reads its source and never builds one: its class has no backward.
-        } else if (cfg.edits() && pathAccess == null) {
-          out.println("  public static " + sourceFq + " backward(final " + targetFq + " t) {");
-          out.println(
-            "    throw new UnsupportedOperationException(" +
-              literal(
-                chainOwned
-                  ? bridgeName + " converts forward only: a map(...).to(...) mapper has no backward"
-                  : PairingMessages.editHasNoBackward(bridgeName)
-              ) +
-              ");"
-          );
-          out.println("  }");
-          out.println();
-        } else emitDirection(out, backwardSuppression, pathAccess, "backward", targetFq, sourceFq, "t", backwardBody);
+        if (!chainOwned) emitDirection(
+          out,
+          backwardSuppression,
+          pathAccess,
+          "backward",
+          targetFq,
+          sourceFq,
+          "t",
+          backwardBody
+        );
         // Sparse-overlay patch: read non-null fields of `partial` (a partially-populated target)
         // and apply them onto `base`. Mirrors the runtime TwoWayMapper#patch(base, partial)
         // semantics.
         // Reference target components null-gate to base; primitive components autobox to non-null
         // and are always overlaid; nested components are written whole through the sub-bridge's
         // backward when the partial slot is non-null.
-        if (!cfg.edits() && !chainOwned) {
+        if (!chainOwned) {
           out.print(backwardSuppression);
           out.println(
             "  public static " + sourceFq + " patch(final " + sourceFq + " base, final " + targetFq + " partial) {"
@@ -5594,23 +5289,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           // null partial reads as one whose every slot is null, so the body rebuilds base.
           out.println("    if (base == null) return null;");
           emitMethodBody(out, patchBody);
-          out.println("  }");
-          out.println();
-        }
-        if (editPatchIntoStatements != null) emitEditPatchInto(
-          out,
-          target.getTypeParameters().isEmpty() ? suppressRaw : RAW_SUPPRESSION + "\n",
-          sourceFq,
-          targetFq,
-          editPatchIntoStatements
-        );
-        if (editPatchBody != null) {
-          out.print(forwardSuppression);
-          out.println(
-            "  public static " + targetFq + " editPatch(final " + targetFq + " base, final " + sourceFq + " partial) {"
-          );
-          out.println("    if (base == null) return null;");
-          emitMethodBody(out, editPatchBody);
           out.println("  }");
           out.println();
         }
@@ -5651,8 +5329,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           unwalkedTarget,
           guarded,
           linked.collections(),
-          cfg.edits() || chainOwned,
-          writesEdits,
           chainOwned
         );
         for (final var writer : pathWriters) out.print(writer);
@@ -6490,7 +6166,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // A carrier-form umbrella lives beside its carrier like any carrier-form bridge, so it is
     // registered for the same ServiceLoader lookup.
     if (configsByPair.getOrDefault(lanePair(sourceFq, targetFq), BridgeConfig.EMPTY).carrierFq() != null) {
-      emitBridgeProvider(source, target, bridgeName, bridge.pkg(), BridgeConfig.EMPTY, List.of(), false, false);
+      emitBridgeProvider(source, target, bridgeName, bridge.pkg(), BridgeConfig.EMPTY, List.of(), false);
     }
 
     writeClass(
@@ -6564,8 +6240,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             Set.of(),
             false,
             false,
-            true,
-            0,
             true
           );
           return;
@@ -6638,26 +6312,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         // payment type. The partial is ignored instead, and base is rebuilt through its own
         // case's patch with a null partial, so the result is still a new object. A caller who
         // wants the case switch calls backward() explicitly. The switch over base is exhaustive
-        // over the sealed permits, which javac checks. An edit mapper's sealed pair has no such
-        // overlay of its source: its own operations run on the runtime path, case by case.
-        final var edits = ownConfig != null && ownConfig.edits();
-        if (edits) {
-          emitBridgeHandles(
-            out,
-            namesRaw,
-            bridgeName,
-            sourceFq,
-            targetFq,
-            declares(ownPair),
-            Set.of(),
-            Set.of(),
-            false,
-            false,
-            true,
-            0
-          );
-          return;
-        }
+        // over the sealed permits, which javac checks.
         out.print(namesRaw);
         out.println(
           "  public static " + sourceFq + " patch(final " + sourceFq + " base, final " + targetFq + " partial) {"
@@ -6708,7 +6363,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var bridge = bridgeNameOf(source, target);
     final var bridgeName = bridge.simple();
     if (!claimBridgeName(bridge, source, target)) return;
-    emitBridgeProvider(source, target, bridgeName, bridge.pkg(), cfg, List.of(), false, false);
+    emitBridgeProvider(source, target, bridgeName, bridge.pkg(), cfg, List.of(), false);
     final var table = new ChainRules<>(
       new MirrorProps(processingEnv.getTypeUtils(), processingEnv.getElementUtils())
     ).constantTable(source.asType(), constants);
@@ -6747,21 +6402,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           null,
           null
         );
-        emitBridgeHandles(
-          out,
-          "",
-          bridgeName,
-          sourceFq,
-          targetFq,
-          true,
-          Set.of(),
-          Set.of(),
-          false,
-          false,
-          true,
-          0,
-          true
-        );
+        emitBridgeHandles(out, "", bridgeName, sourceFq, targetFq, true, Set.of(), Set.of(), false, false, true);
       }
     );
   }
@@ -6840,9 +6481,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       unwalkedSource,
       unwalkedTarget,
       false,
-      false,
-      false,
-      0
+      false
     );
   }
 
@@ -6862,9 +6501,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<String> unwalkedSource,
     final Set<String> unwalkedTarget,
     final boolean takesPath,
-    final boolean collections,
-    final boolean edits,
-    final int writesEdits
+    final boolean collections
   ) {
     emitBridgeHandles(
       out,
@@ -6877,8 +6514,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       unwalkedTarget,
       takesPath,
       collections,
-      edits,
-      writesEdits,
       false
     );
   }
@@ -6898,8 +6533,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Set<String> unwalkedTarget,
     final boolean takesPath,
     final boolean collections,
-    final boolean edits,
-    final int writesEdits,
     final boolean forwardOnly
   ) {
     out.println("  /** One concrete BridgeFn type per @Bridge — monomorphic dispatch site. */");
@@ -6928,44 +6561,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       out.println("    }");
       out.println();
     }
-    if (!edits && !forwardOnly) {
+    if (!forwardOnly) {
       out.println("    @Override");
       out.println("    public " + sourceFq + " patch(final " + sourceFq + " base, final " + targetFq + " partial) {");
       out.println("      return " + bridgeName + ".patch(base, partial);");
-      out.println("    }");
-      out.println();
-    }
-    if (writesEdits != 0) {
-      out.println("    @Override");
-      out.println("    public int writesEdits() {");
-      out.println("      return " + writesEdits + ";");
-      out.println("    }");
-      out.println();
-    }
-    if ((writesEdits & 1) != 0) {
-      out.println("    @Override");
-      out.println(
-        "    public " + targetFq + " editInto(final " + targetFq + " target, final " + sourceFq + " source) {"
-      );
-      out.println("      return " + bridgeName + ".into(target, source);");
-      out.println("    }");
-      out.println();
-    }
-    if ((writesEdits & 2) != 0) {
-      out.println("    @Override");
-      out.println(
-        "    public " + targetFq + " editPatchInto(final " + targetFq + " target, final " + sourceFq + " partial) {"
-      );
-      out.println("      return " + bridgeName + ".editPatchInto(target, partial);");
-      out.println("    }");
-      out.println();
-    }
-    if ((writesEdits & 4) != 0) {
-      out.println("    @Override");
-      out.println(
-        "    public " + targetFq + " editPatch(final " + targetFq + " base, final " + sourceFq + " partial) {"
-      );
-      out.println("      return " + bridgeName + ".editPatch(base, partial);");
       out.println("    }");
       out.println();
     }
@@ -7690,10 +7289,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         continue;
       }
       final var tf = fieldByName(targetFields, renames.getOrDefault(sf.name(), sf.name()));
-      // (0) In an edit mapper and in a chain, a property the persistence mapping makes a
-      //     reference to another entity is written as the entity its source names by identifier,
-      //     made through the service the reference names, unless the source is a value of the
-      //     entity's own class.
+      // (0) In a chain, a property the persistence mapping makes a reference to another entity is
+      //     written as the entity its source names by identifier, made through the service the
+      //     reference names, unless the source is a value of the entity's own class.
       if (planningReferences && lift == null && tf != null) {
         final var reference = planReference(source, target, sf, tf);
         if (REFUSED_REFERENCE.equals(reference)) return null;
@@ -7989,10 +7587,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         // Leniency propagates: a lenient parent's nested sub-pair is itself lenient, so its
         // bijection check is skipped and unmatched nested-target fields take JLS defaults.
         if (lenient) lenientPairs.add(subPair);
-        if (planningEdits) {
-          editPairs.add(subPair);
-          if (!noteElementsThrough(source, target, sf.name(), subPair)) return null;
-        }
         final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg, subLane, null);
         threadPathTo(source, target, subSourceEl, subTargetEl, subBridgeName);
         plans.put(sf.name(), FieldPlan.recurse(subBridgeName));
@@ -8225,10 +7819,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       // Leniency propagates into the element pair too, matching the scalar sub-pair path.
       if (lenient) lenientPairs.add(subPair.plain());
-      if (planningEdits) {
-        editPairs.add(subPair.plain());
-        if (!noteElementsThrough(parentSource, parentTarget, fieldName, subPair.plain())) return null;
-      }
       final var subBridgeName = subBridgeReference(subSourceEl, subTargetEl, parentPkg, subLane, back);
       threadPathTo(parentSource, parentTarget, subSourceEl, subTargetEl, subBridgeName);
       if (kind == FieldPlan.Kind.LIST || kind == FieldPlan.Kind.SET) elementBridges.add(subBridgeName);
@@ -8626,12 +8216,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   // written.
   private List<String> declaredNames = List.of();
 
-  // The bridge whose fields are being planned, and whether an edit mapper writes its pair, where
-  // a property the persistence mapping makes a reference is written as one.
+  // The bridge whose fields are being planned.
   private String planningBridge;
-  private boolean planningEdit;
-  // Whether a property the persistence mapping makes a reference is written as one: in an edit
-  // mapper's pairs and in a chain's.
+  // Whether a property the persistence mapping makes a reference is written as one: in a chain's
+  // pairs.
   private boolean planningReferences;
   // Whether a value a nested conversion of the pair being planned refuses is named by its property
   // and position, and for each chain's lane whether its own pair decided so.
@@ -10219,10 +9807,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The forward conversion {@code convert} writes of {@code read}, the local holding source
-   * property {@code property}: at a pair an edit mapper or a chain writes, where the conversion is
-   * nested, a refusal of a value it throws is named by the property and the position of the element
-   * refused, through the same core method the runtime edit mapper names it with; the conversion
-   * itself elsewhere.
+   * property {@code property}: at a pair a chain writes, where the conversion is nested, a refusal
+   * of a value it throws is named by the property and the position of the element refused, through
+   * the same core method the runtime path names it with; the conversion itself elsewhere.
    */
   private String located(
     final String property,
@@ -11506,8 +11093,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Whether the element loops of a container helper in {@code direction} name the position of an
-   * element whose conversion refuses a value: the forward direction of a pair an edit mapper or a
-   * chain writes, as the runtime path names it.
+   * element whose conversion refuses a value: the forward direction of a pair a chain writes, as
+   * the runtime path names it.
    */
   private boolean refusalPositions(final String direction) {
     return planningLocates && "forward".equals(direction);
@@ -11555,7 +11142,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * Writes, before an element loop naming the position of a refused element, the references of the
-   * edit converting, which the loop enters each element's position in.
+   * conversion running, which the loop enters each element's position in.
    */
   private void emitReferencesOpen(final PrintWriter out, final String indent) {
     if (!planningReferencesOpen) return;
@@ -11890,48 +11477,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * Records that the source property {@code sourceProperty} of the pair of {@code source} and
-   * {@code target} being planned converts through the edit mapper a {@code @Bridge} field declares
-   * for {@code subPair}, where one does, and refuses one declared where the runtime would not look:
-   * outside the class of the owner's edit mapper and the pair's own two classes. Answers whether
-   * planning goes on.
-   */
-  private boolean noteElementsThrough(
-    final TypeElement source,
-    final TypeElement target,
-    final String sourceProperty,
-    final TypePair subPair
-  ) {
-    if (planningOwner != null) editOwners.putIfAbsent(subPair, planningOwner);
-    final var sub = configOf(subPair);
-    if (sub == null || !sub.edits() || sub.declaringField() == null || sub.carrierFq() == null) return true;
-    final var carrier = processingEnv.getElementUtils().getTypeElement(sub.carrierFq());
-    if (carrier == null) return true;
-    final var element = carrier.getSimpleName() + "." + sub.declaringField();
-    final var reached =
-      planningOwner == null ||
-      sub.carrierFq().equals(planningOwner[0]) ||
-      sub.carrierFq().equals(subPair.sourceFq()) ||
-      sub.carrierFq().equals(subPair.targetFq());
-    if (!reached) {
-      final var ownerCarrier = processingEnv.getElementUtils().getTypeElement(planningOwner[0]);
-      error(
-        source,
-        PairingMessages.editElementMapperUnreached(
-          source.getSimpleName().toString(),
-          target.getSimpleName().toString(),
-          sourceProperty,
-          (ownerCarrier == null ? planningOwner[0] : ownerCarrier.getSimpleName()) + "." + planningOwner[1],
-          element
-        )
-      );
-      return false;
-    }
-    elementsThrough.putIfAbsent(sourceProperty, element);
-    return true;
-  }
-
-  /**
    * The reading of each property of {@code source} that has the name of an identifier property of
    * {@code target}, or of one the persistence mapping generates, from a source element held as
    * {@code __s}: what a merge by identifier matches the element by where no conversion writes the
@@ -11997,8 +11542,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * two packages may, which is named in full. {@code intoNames} are the target properties the
    * bridge writes, which a field-declared mapper's {@code into} updates; a derived getter the
    * bridge leaves out is not among them. {@code writesInto} says the bridge has an {@code into} of
-   * its own, which that mapper's {@code into} then calls, and {@code writesEdits} that an edit
-   * mapper's bridge writes each of its operations itself.
+   * its own, which that mapper's {@code into} then calls.
    */
   private void emitBridgeProvider(
     final TypeElement source,
@@ -12007,8 +11551,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final String pkg,
     final BridgeConfig cfg,
     final List<String> intoNames,
-    final boolean writesInto,
-    final boolean writesEdits
+    final boolean writesInto
   ) {
     final var providerName = bridgeName + "Provider";
     final var carrier =
@@ -12074,7 +11617,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             out.println();
           }
           out.println(FIELD_MAPPER_START);
-          emitFieldMapper(out, source, target, bridgeName, cfg, writesInto, writesEdits);
+          emitFieldMapper(out, source, target, bridgeName, cfg, writesInto);
           out.println(FIELD_MAPPER_END);
           out.println(SERVICES_MARK);
         }
@@ -12088,11 +11631,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var fieldType =
         chainType != null
           ? chainType
-          : cfg.edits()
-            ? FieldRows.EDIT_MAPPER_FQN
-            : cfg.lenient()
-              ? "io.github.eschizoid.telescope.conversion.Mapper"
-              : "io.github.eschizoid.telescope.conversion.TwoWayMapper";
+          : cfg.lenient()
+            ? "io.github.eschizoid.telescope.conversion.Mapper"
+            : "io.github.eschizoid.telescope.conversion.TwoWayMapper";
       pendingWrites.add(
         new PendingWrite(
           qualifiedProvider,
@@ -12512,8 +12053,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * constant, so a call through the field resolves to the bridge as a call to {@code BRIDGE_FN}
    * does. Names are written in full, since the source or target may share a simple name with the
    * telescope types. Where {@code writesInto}, {@code into} is one call to the bridge's own {@code
-   * into} too. An edit mapper's field takes the class {@link #emitEditFieldMapper} writes, whose
-   * operations are each one call into the bridge where {@code writesEdits}.
+   * into} too.
    */
   private static void emitFieldMapper(
     final PrintWriter out,
@@ -12521,16 +12061,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final TypeElement target,
     final String bridgeName,
     final BridgeConfig cfg,
-    final boolean writesInto,
-    final boolean writesEdits
+    final boolean writesInto
   ) {
     final var s = source.getQualifiedName().toString();
     final var t = target.getQualifiedName().toString();
     final var fn = bridgeName + ".BRIDGE_FN";
-    if (cfg.edits()) {
-      emitEditFieldMapper(out, s, t, bridgeName, writesEdits);
-      return;
-    }
     final var base = cfg.lenient()
       ? "io.github.eschizoid.telescope.conversion.Mapper"
       : "io.github.eschizoid.telescope.conversion.TwoWayMapper";
@@ -12588,70 +12123,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         out.println("      return " + bridgeName + ".into(target, source);");
         out.println("    }");
       }
-    }
-    out.println("  }");
-    out.println();
-  }
-
-  /**
-   * The class generated for a field initialised by {@code Telescope.edits}: an {@code EditMapper}
-   * whose {@code forward} is one call into the bridge, and whose {@code into}, {@code patchInto}
-   * and {@code patch} are one call each where {@code writesEdits}; elsewhere they are the runtime
-   * path's, which the mapper it extends runs.
-   */
-  private static void emitEditFieldMapper(
-    final PrintWriter out,
-    final String s,
-    final String t,
-    final String bridgeName,
-    final boolean writesEdits
-  ) {
-    final var base = FieldRows.EDIT_MAPPER_FQN;
-    out.println("  @Override");
-    out.println("  @SuppressWarnings({ \"unchecked\", \"rawtypes\" })");
-    out.println("  public " + base + "<?, ?> editMapper(final " + base + "<?, ?> built, final " + GRANT + " grant) {");
-    out.println("    return new FieldMapper((" + base + "<" + s + ", " + t + ">) built, grant);");
-    out.println("  }");
-    out.println();
-    out.println(
-      "  /** The edit mapper the @Bridge field holds: each operation is one call into " + bridgeName + ". */"
-    );
-    out.println("  static final class FieldMapper extends " + base + "<" + s + ", " + t + "> {");
-    out.println();
-    out.println("    FieldMapper(final " + base + "<" + s + ", " + t + "> built, final " + GRANT + " grant) {");
-    out.println("      super(built, grant);");
-    out.println("    }");
-    out.println();
-    out.println("    @Override");
-    out.println("    public " + t + " forward(final " + s + " source) {");
-    // The bridge carries a generated identifier the source sends, which into and patchInto match
-    // elements by; forward hands back a new value, so the edit mapper leaves it unset.
-    out.println("      return " + bridgeName + ".forward(source);");
-    out.println("    }");
-    if (writesEdits) {
-      out.println();
-      out.println("    @Override");
-      out.println("    public " + t + " into(final " + t + " target, final " + s + " source) {");
-      // The bridge binds each setter on the target class itself, so a subclass, whose own setters
-      // can take a value instead, is written by the runtime path.
-      out.println(
-        "      if (target != null && target.getClass() != " + t + ".class) return super.into(target, source);"
-      );
-      out.println("      return " + bridgeName + ".into(target, source);");
-      out.println("    }");
-      out.println();
-      out.println("    @Override");
-      out.println("    public " + t + " patchInto(final " + t + " target, final " + s + " partial) {");
-      out.println(
-        "      if (target != null && target.getClass() != " + t + ".class) return super.patchInto(target, partial);"
-      );
-      out.println("      return " + bridgeName + ".editPatchInto(target, partial);");
-      out.println("    }");
-      out.println();
-      out.println("    @Override");
-      out.println("    public " + t + " patch(final " + t + " base, final " + s + " partial) {");
-      out.println("      return " + bridgeName + ".editPatch(base, partial);");
-      out.println("    }");
     }
     out.println("  }");
     out.println();
@@ -13194,7 +12665,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   private static final String FRESH_PATH = "new java.util.IdentityHashMap<>()";
 
   /**
-   * The {@code forward} of a pair an edit mapper writes: the conversion, {@code __forward}, run
+   * The {@code forward} of a pair that makes references: the conversion, {@code __forward}, run
    * with the references to other entities it makes, its own and those of every bridge it calls,
    * checked together before it answers, as {@code ContainerCopy.References} describes. A forward
    * called while an outer one converts joins the outer one's references. A bridge on a cycle, whose
@@ -13479,33 +12950,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       out.println("    }");
     }
     out.println("  };");
-    out.println();
-  }
-
-  /**
-   * The static {@code editPatchInto(target, partial)} of an edit mapper's bridge, whose body is
-   * {@code statements}: a null partial sends nothing.
-   */
-  private static void emitEditPatchInto(
-    final PrintWriter out,
-    final String suppression,
-    final String sourceFq,
-    final String targetFq,
-    final List<String> statements
-  ) {
-    out.println("  /**");
-    out.println("   * Writes into {@code target} what {@code partial} sends, as into writes it, and returns");
-    out.println("   * {@code target}: a property whose row reads a value of the partial that is null is not");
-    out.println("   * written, and neither is a null value.");
-    out.println("   */");
-    out.print(suppression);
-    out.println(
-      "  public static " + targetFq + " editPatchInto(final " + targetFq + " target, final " + sourceFq + " partial) {"
-    );
-    out.println("    if (target == null) throw new NullPointerException(\"target\");");
-    out.println("    if (partial == null) return target;");
-    for (final var statement : statements) out.println("    " + statement);
-    out.println("  }");
     out.println();
   }
 
@@ -14299,17 +13743,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     for (final var side : List.of(Map.entry(target, targetLinks), Map.entry(source, sourceLinks))) {
       for (final var link : side.getValue().values()) nodes.add(collectionNode(side.getKey(), link));
     }
-    final var targetFq = processingEnv.getTypeUtils().erasure(target.asType()).toString();
-    for (final var through : elementsThrough.entrySet())
-      nodes.add(
-        "new io.github.eschizoid.telescope.introspection.OpticNode.ElementsThrough(" +
-          targetFq +
-          ".class, " +
-          literal(renames.getOrDefault(through.getKey(), through.getKey())) +
-          ", " +
-          literal(through.getValue()) +
-          ")"
-      );
     if (!nodes.isEmpty()) declarations.add(
       "  static final java.util.List<io.github.eschizoid.telescope.introspection.OpticNode> COLLECTIONS =" +
         " java.util.List.of(" +
@@ -14573,9 +14006,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * container that property was converted from, read once into a local; a property neither names is
    * handed null. Where {@code checkOnly} is true the statements read and check as the write would,
    * before it writes, and write nothing.
-   *
-   * <p>{@code versionReads} gives, by version property of the target, the expression reading the
-   * version the source sends for it; each is compared with the target's first among the checks.
    */
   private List<String> intoStatements(
     final TypeElement source,
@@ -14587,14 +14017,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final Map<String, String> linkConstants,
     final boolean produceAdds,
     final String produce,
-    final Map<String, String> sentFlags,
     final Map<String, String> elementWrites,
     final Map<String, String> sentReads,
-    final boolean checkOnly,
-    final Map<String, String> versionReads
+    final boolean checkOnly
   ) {
     final var reads = new ArrayList<String>();
-    final var checks = new ArrayList<>(versionStatements(target, targetFields, "target", versionReads));
+    final var checks = new ArrayList<String>();
     final var unset = new ArrayList<String>();
     final var set = new ArrayList<String>();
     final var others = new ArrayList<String>();
@@ -14629,37 +14057,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           ? "final " + field.type() + " " + local + " = __deferred.elements(" + literal(name) + ");"
           : "final var " + local + " = " + readExpr(target, "__produced", field) + ";"
       );
-      // patchInto writes a property only where the partial sent it, and refuses by name, before
-      // anything is written, a sent one generated code cannot write, as the runtime refuses it.
-      final var sent = sentFlags == null ? null : sentFlags.get(name);
-      // The operation a container refusal names: patchInto where a property is written only where
-      // the partial sent it, into otherwise.
-      final var operation = literal(sentFlags == null ? "into" : "patchInto");
+      // The operation a container refusal names.
+      final var operation = literal("into");
       final var choice = setterChoice(target, name);
       final var unwritable =
         (choice.member() == null && !container) ||
         (choice.member() != null && setterRefusal(target, name, false) != null);
-      if (unwritable) {
-        if (sent == null) return null;
-        checks.add(
-          "if (" +
-            sent +
-            ") { throw new IllegalArgumentException(" +
-            literal(
-              PairingMessages.patchIntoPropertyUnwritable(
-                source.getSimpleName().toString(),
-                pairTarget.getSimpleName().toString(),
-                target.getSimpleName().toString(),
-                name
-              )
-            ) +
-            "); }"
-        );
-        continue;
-      }
+      if (unwritable) return null;
       final var setterWrite = choice.member() == null ? null : setterWrite(choice, field, local);
       if (!container) {
-        others.add(guardedBy(sent, setterWrite));
+        others.add(setterWrite);
         continue;
       }
       final var hasSetter = setterWrite != null ? "true" : "false";
@@ -14674,33 +14081,30 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (sentRead != null) reads.add("final Object " + sentLocal + " = " + sentRead + ";");
       reads.add("Object " + prepared + " = null;");
       checks.add(
-        guardedBy(
-          sent,
-          prepared +
-            " = " +
-            CONTAINER_COPY +
-            ".refuseUnwritable(" +
-            operation +
-            ", " +
-            held +
-            ", " +
-            local +
-            ", " +
-            hasSetter +
-            ", " +
-            tied +
-            ", " +
-            named +
-            ", " +
-            literal(target.getSimpleName().toString()) +
-            ", " +
-            literal(name) +
-            ", target, " +
-            elements +
-            ", " +
-            sentLocal +
-            ");"
-        )
+        prepared +
+          " = " +
+          CONTAINER_COPY +
+          ".refuseUnwritable(" +
+          operation +
+          ", " +
+          held +
+          ", " +
+          local +
+          ", " +
+          hasSetter +
+          ", " +
+          tied +
+          ", " +
+          named +
+          ", " +
+          literal(target.getSimpleName().toString()) +
+          ", " +
+          literal(name) +
+          ", target, " +
+          elements +
+          ", " +
+          sentLocal +
+          ");"
       );
       final var call =
         CONTAINER_COPY +
@@ -14725,8 +14129,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         ", " +
         prepared +
         ")";
-      if (setterWrite == null) unset.add(guardedBy(sent, call + ";"));
-      else set.add(guardedBy(sent, "if (!" + call + ") { " + setterWrite + " }"));
+      if (setterWrite == null) unset.add(call + ";");
+      else set.add("if (!" + call + ") { " + setterWrite + " }");
     }
     final var statements = new ArrayList<>(reads);
     statements.addAll(checks);
@@ -14736,153 +14140,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     statements.addAll(others);
     statements.add("return target;");
     return statements;
-  }
-
-  /**
-   * By version property of the target, the expression reading the version the source sends for it
-   * from {@code from}, a source held as that expression, for each of {@code versionChecks}; where
-   * {@code nullable} names a variable, the read is null where that variable is.
-   */
-  private Map<String, String> versionReads(
-    final TypeElement source,
-    final Map<String, Field> versionChecks,
-    final String from,
-    final String nullable
-  ) {
-    final var reads = new LinkedHashMap<String, String>();
-    for (final var check : versionChecks.entrySet()) {
-      final var read = readExpr(source, from, check.getValue());
-      reads.put(check.getKey(), nullable == null ? read : nullable + " == null ? null : " + read);
-    }
-    return reads;
-  }
-
-  /** As {@link #versionReads(TypeElement, Map, String, String)}, from a source that is not null. */
-  private Map<String, String> versionReads(
-    final TypeElement source,
-    final Map<String, Field> versionChecks,
-    final String from
-  ) {
-    return versionReads(source, versionChecks, from, null);
-  }
-
-  /**
-   * The statements comparing each version {@code versionReads} reads with the one {@code held}, a
-   * target held as that variable, holds, through {@code ContainerCopy.checkVersion}, before
-   * anything is written; a version the source does not send is not compared.
-   */
-  private List<String> versionStatements(
-    final TypeElement target,
-    final List<Field> targetFields,
-    final String held,
-    final Map<String, String> versionReads
-  ) {
-    final var statements = new ArrayList<String>();
-    for (final var read : versionReads.entrySet()) {
-      final var name = read.getKey();
-      statements.add(
-        "{ final Object __sentVersion = " +
-          read.getValue() +
-          "; if (__sentVersion != null) " +
-          CONTAINER_COPY +
-          ".checkVersion(" +
-          held +
-          ", " +
-          literal(name) +
-          ", " +
-          readExpr(target, held, fieldByName(targetFields, name)) +
-          ", __sentVersion); }"
-      );
-    }
-    return statements;
-  }
-
-  /** {@code statement}, run only where {@code sent} holds, or always where it is null. */
-  private static String guardedBy(final String sent, final String statement) {
-    return sent == null ? statement : "if (" + sent + ") { " + statement + " }";
-  }
-
-  /** The two conditions joined, either of which may be null for one that always holds. */
-  private static String joinedFlag(final String first, final String second) {
-    if (first == null) return second == null ? "true" : second;
-    return second == null ? first : first + " && " + second;
-  }
-
-  /**
-   * For an edit mapper, by target property, the condition over {@code partial} under which the
-   * partial sends the property: the value its row reads is not null. A property whose row reads a
-   * primitive, or reads nothing of the partial, as a {@code compute} or {@code constant} row does,
-   * has none. A source path is read into {@code prelude}'s locals once, each null where the object
-   * above it is.
-   */
-  private Map<String, String> editSentByPartial(
-    final TypeElement source,
-    final TypeElement target,
-    final List<Field> sourceFields,
-    final List<Field> targetFields,
-    final Map<String, String> renames,
-    final BridgeConfig cfg,
-    final List<SourcePathPlan> sourcePaths,
-    final Set<String> drops,
-    final List<String> prelude
-  ) {
-    final var sent = new LinkedHashMap<String, String>();
-    for (final var sf : sourceFields) {
-      if (drops.contains(sf.name())) continue;
-      final var targets = new ArrayList<String>();
-      targets.add(renames.getOrDefault(sf.name(), sf.name()));
-      targets.addAll(cfg.renameFanouts().getOrDefault(sf.name(), List.of()));
-      final var local = "__ps_" + sf.name();
-      var read = false;
-      for (final var name : targets) {
-        if (!hasField(targetFields, name)) continue;
-        if (sf.type().getKind().isPrimitive()) {
-          sent.put(name, null);
-          continue;
-        }
-        sent.put(name, local + " != null");
-        read = true;
-      }
-      // Each property of the partial is read once, into a local the flags and the writes share.
-      if (read) prelude.add(
-        "final var " + local + " = partial == null ? null : " + readExpr(source, "partial", sf) + ";"
-      );
-    }
-    for (final var path : sourcePaths) {
-      final var methods = path.row().methods();
-      var previous = "partial";
-      for (var step = 0; step < methods.size(); step++) {
-        final var local = "__ep" + path.index() + "_" + step;
-        prelude.add(
-          "final var " + local + " = " + previous + " == null ? null : " + previous + "." + methods.get(step) + "();"
-        );
-        previous = local;
-      }
-      sent.put(path.row().target(), previous + " != null");
-    }
-    return sent;
-  }
-
-  /**
-   * The readers of the partial's container each container property of {@code intoSent} was
-   * converted from, for an edit mapper's {@code patchInto}: the local {@link #editSentByPartial}
-   * read the partial's property into.
-   */
-  private static Map<String, String> editSentReads(
-    final Map<String, String> intoSent,
-    final List<Field> sourceFields,
-    final TypeElement source,
-    final Map<String, String> renames
-  ) {
-    final var reads = new LinkedHashMap<String, String>();
-    for (final var entry : intoSent.entrySet()) {
-      String local = null;
-      for (final var sf : sourceFields) {
-        if (renames.getOrDefault(sf.name(), sf.name()).equals(entry.getKey())) local = "__ps_" + sf.name();
-      }
-      reads.put(entry.getKey(), local);
-    }
-    return reads;
   }
 
   /**

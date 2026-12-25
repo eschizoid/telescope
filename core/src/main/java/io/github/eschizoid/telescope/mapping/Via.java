@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.mapping;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
@@ -19,31 +18,18 @@ import java.util.Map;
  * <p>Internal — users construct via {@link Mapping#via(Accessor, Accessor, TwoWayMapper)} and never
  * see this type at the call site.
  *
- * <p>{@code editMapper} is the {@link EditMapper} whose mapper {@code nested} is, where the row
- * names one, which only {@code Telescope.edits} accepts: it converts forward alone. {@code oneWay}
- * is the {@link Mapper} {@code nested} runs, where the row names one, which a mapper converting
- * both ways refuses. Each is null otherwise.
+ * <p>{@code oneWay} is the {@link Mapper} {@code nested} runs, where the row names one, which a
+ * mapper converting both ways refuses; null otherwise.
  */
 public record Via<A, B>(
   Accessor<A, ?> src,
   Accessor<B, ?> tgt,
   TwoWayMapper<?, ?> nested,
-  EditMapper<?, ?> editMapper,
   Mapper<?, ?> oneWay
 ) implements Mapping<A, B> {
   /** A row converting through a two-way mapper. */
   public Via(final Accessor<A, ?> src, final Accessor<B, ?> tgt, final TwoWayMapper<?, ?> nested) {
-    this(src, tgt, nested, null, null);
-  }
-
-  /** A row converting through the mapper an edit mapper runs. */
-  public Via(
-    final Accessor<A, ?> src,
-    final Accessor<B, ?> tgt,
-    final TwoWayMapper<?, ?> nested,
-    final EditMapper<?, ?> editMapper
-  ) {
-    this(src, tgt, nested, editMapper, null);
+    this(src, tgt, nested, null);
   }
 
   /**
@@ -62,17 +48,12 @@ public record Via<A, B>(
       (Class) mapper.targetClass(),
       Map.of()
     );
-    return new Via<>(src, tgt, engine, null, mapper);
+    return new Via<>(src, tgt, engine, mapper);
   }
 
-  /** Whether the row names an edit mapper. */
-  public boolean edits() {
-    return editMapper != null;
-  }
-
-  /** The mapper the row names: an edit mapper, a one-way mapper or a two-way one. */
+  /** The mapper the row names: a one-way mapper or a two-way one. */
   public Object named() {
-    return editMapper != null ? editMapper : oneWay != null ? oneWay : nested;
+    return oneWay != null ? oneWay : nested;
   }
 
   @Override

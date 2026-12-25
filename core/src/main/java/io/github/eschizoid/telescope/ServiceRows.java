@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
@@ -167,11 +166,6 @@ final class ServiceRows {
         c.predicate() instanceof Served s ? (Predicate) bound(s, services) : c.predicate(),
         bindRow(c.inner(), services)
       );
-      case Via via when via.edits() -> Mapping.via(
-        via.src(),
-        via.tgt(),
-        (EditMapper<?, ?>) ServiceNeeds.bindFrom(via.editMapper(), ServiceNeeds.of(via.editMapper()), services)
-      );
       case Via via when via.oneWay() != null -> Mapping.via(
         via.src(),
         via.tgt(),
@@ -207,7 +201,7 @@ final class ServiceRows {
     for (final var field : owner.getDeclaredFields()) {
       if (!Modifier.isStatic(field.getModifiers())) continue;
       final var kind = field.getType();
-      if (kind != TwoWayMapper.class && kind != Mapper.class && kind != MapChain.class && kind != EditMapper.class) {
+      if (kind != TwoWayMapper.class && kind != Mapper.class && kind != MapChain.class) {
         continue;
       }
       try {

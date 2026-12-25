@@ -4,11 +4,11 @@ import io.github.eschizoid.telescope.internal.pairing.PropertySystem.WellKnown;
 
 /**
  * How a container property is written when the write does not hand the bean a container of its own:
- * by {@code into} and {@code patchInto}, which refill the container an existing target holds, and
- * by a collection filled through its owner's adder. One decision for both worlds: the runtime binds
- * what it answers to accessors, the processor to the text of calls, and the verifier reports what
- * it refuses. Which method is the adder, and how each element is tied to its owner, is {@link
- * CollectionLinks}'s to decide.
+ * by {@code into}, which refills the container an existing target holds, and by a collection filled
+ * through its owner's adder. One decision for both worlds: the runtime binds what it answers to
+ * accessors, the processor to the text of calls, and the verifier reports what it refuses. Which
+ * method is the adder, and how each element is tied to its owner, is {@link CollectionLinks}'s to
+ * decide.
  *
  * @param <T> the world's type handle
  */

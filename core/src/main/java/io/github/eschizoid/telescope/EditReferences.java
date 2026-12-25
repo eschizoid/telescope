@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * The target properties of an edit mapper that refer to another entity, as the registered container
+ * The target properties a chain writes that refer to another entity, as the registered container
  * policy answers: each is written as the entity its source names by identifier, made through the
  * service the policy names without reading it, rather than as a new entity the conversion builds.
  * The service is one the mapper needs, as a row's service is, so an unbound mapper refuses before

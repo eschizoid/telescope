@@ -148,43 +148,6 @@ final class PathWrites {
   }
 
   /**
-   * Writes {@code value} at the leaf of {@code plan} into {@code root}, a bean, in place: into each
-   * bean the path steps through that {@code root} holds, through its setter, building an object
-   * only where the one before it holds null. A record on the path cannot be written into, so it is
-   * rebuilt from the level it sits at, as {@link #write} rebuilds it, and set on the bean holding
-   * it. A null written into a primitive setter is not written, and a null object on the path stays
-   * null when the value is null.
-   */
-  static void writeInPlace(
-    final Plan plan,
-    final Object root,
-    final Object value,
-    final Reflective beanRefl,
-    final String source,
-    final String target
-  ) {
-    var current = root;
-    for (var level = 0; level < plan.names.length; level++) {
-      final var cls = Beans.persistentClassOf(current);
-      final var name = plan.names[level];
-      final var last = level == plan.names.length - 1;
-      final var child = last ? null : plan.reads.get(level).get(current);
-      final var below = last ? null : plan.levels[level + 1];
-      if (!last && child != null && !below.isRecord()) {
-        current = child;
-        continue;
-      }
-      final Object next = last
-        ? value
-        : writeAt(plan, level + 1, child, value, below.isRecord() ? Reflective.RECORDS : beanRefl, beanRefl);
-      if (next == null && child == null && !last) return;
-      // The mapper refuses, when it is built, a path through a property no member writes.
-      Beans.capturedWriter(cls, name).accept(current, next);
-      return;
-    }
-  }
-
-  /**
    * The value a member of {@code cls} takes where nothing is written into it: the default of a
    * primitive record component, and null otherwise, which a bean's write strategy turns into the
    * default for a constructor or a builder and into no call for a setter.

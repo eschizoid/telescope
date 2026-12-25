@@ -4,7 +4,6 @@ import io.github.eschizoid.telescope.conversion.BridgeFn;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
 import io.github.eschizoid.telescope.conversion.ContainerCopy;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Match;
 import io.github.eschizoid.telescope.conversion.ServiceNeeds;
@@ -37,7 +36,6 @@ import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
 import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
-import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.BackReference;
 import io.github.eschizoid.telescope.mapping.Cases;
@@ -49,7 +47,6 @@ import io.github.eschizoid.telescope.mapping.Drop;
 import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.ForwardOnlyTransformTo;
 import io.github.eschizoid.telescope.mapping.FromTelescopeTo;
-import io.github.eschizoid.telescope.mapping.Keep;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.MergeStep;
@@ -152,7 +149,7 @@ public final class DeepMap {
   // ---------- Package-private entries (called from Telescope.mapper and its siblings) ----------
 
   static <A, B> Iso<A, B> resolve(final Class<A> source, final Class<B> target, final MapStep[] steps) {
-    return resolution(source, target, steps, false, false).iso;
+    return resolution(source, target, steps, false).iso;
   }
 
   /**
@@ -575,180 +572,9 @@ public final class DeepMap {
     return (Mapper<A, B>) BridgeRegistry.specialise(declaration.provider(), built);
   }
 
-  /** As {@link #declaredMapper}, for an edit mapper. */
-  @SuppressWarnings("unchecked")
-  static <A, B> EditMapper<A, B> declaredEditMapper(
-    final Declaration declaration,
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep[] steps,
-    final Class<?> caller
-  ) {
-    final var fn = (BridgeFn<A, B>) Telescope.bridgeFnOf(declaration.provider().bridge());
-    final var built = declaredEditMapper(declaration, fn, source, target, steps, caller, null);
-    if (fn.serviceNeeds().isEmpty()) return built;
-    final var type = ServiceRows.typeOf("EditMapper", source, target);
-    return EditMapper.withServiceNeeds(
-      built,
-      generatedNeeds(declaration, fn, type, binding ->
-        EditMapper.withServiceNeeds(
-          declaredEditMapper(
-            declaration,
-            fn.bind(binding.needs().values()),
-            source,
-            target,
-            steps,
-            caller,
-            binding.services()
-          ),
-          binding.needs()
-        )
-      )
-    );
-  }
-
   /**
-   * The edit mapper over {@code fn}, whose operations the bridge lacks run on the mapper the
-   * runtime path builds from {@code steps}, with its rows and the edit mappers it converts through
-   * bound to {@code services} where that is not null. The rows are bound only when that mapper is
-   * built, since binding one reads the class of its service from its method reference, which the
-   * bridge has already bound by the classes it records.
-   */
-  @SuppressWarnings("unchecked")
-  private static <A, B> EditMapper<A, B> declaredEditMapper(
-    final Declaration declaration,
-    final BridgeFn<A, B> fn,
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep[] steps,
-    final Class<?> caller,
-    final Map<Class<?>, Object> services
-  ) {
-    final var trail = new ArrayList<OpticNode>();
-    trail.add(declaration.node());
-    trail.addAll(fn.collectionWrites());
-    serviceNodes(trail, fn, declaration);
-    final var built = EditMapper.ofGenerated(
-      fn,
-      source,
-      target,
-      () ->
-        resolveEditMapper(
-          source,
-          target,
-          services == null ? steps : ServiceRows.bind(steps, services),
-          null,
-          caller,
-          services
-        ),
-      trail
-    );
-    return (EditMapper<A, B>) BridgeRegistry.specialise(declaration.provider(), built);
-  }
-
-  /**
-   * The edit mapper of {@code steps} on the runtime path, with {@code note}, when there is one,
-   * last in the trail {@code explain()} reports. Strict on both sides, as a mapper that converts
-   * both ways is, with the properties no edit writes counted as accounted for; it converts forward
-   * alone.
-   */
-  static <A, B> EditMapper<A, B> resolveEditMapper(
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep[] steps,
-    final OpticNode note,
-    final Class<?> caller
-  ) {
-    return resolveEditMapper(source, target, steps, note, caller, null);
-  }
-
-  /**
-   * As {@link #resolveEditMapper(Class, Class, MapStep[], OpticNode, Class)}, with each edit mapper
-   * a pair converts through bound to {@code services} where it is not null.
-   */
-  private static <A, B> EditMapper<A, B> resolveEditMapper(
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep[] steps,
-    final OpticNode note,
-    final Class<?> caller,
-    final Map<Class<?>, Object> services
-  ) {
-    final var r = resolution(source, target, steps, false, true, caller, services);
-    final var editMapper = editMapperOf(r, source, target, note, steps);
-    if (
-      services != null || (!ServiceRows.any(steps) && !r.cache.convertsThroughFields() && r.cache.references.isEmpty())
-    ) return editMapper;
-    final var type = ServiceRows.typeOf("EditMapper", source, target);
-    return EditMapper.withServiceNeeds(
-      editMapper,
-      ServiceNeeds.unbound(
-        () -> ServiceNeeds.joined(withReferences(ServiceRows.needs(steps), r.cache), r.cache.throughMappers()),
-        mapper -> ServiceRows.nameOf(caller, mapper, type),
-        type,
-        binding ->
-          EditMapper.withServiceNeeds(
-            resolveEditMapper(
-              source,
-              target,
-              ServiceRows.bind(steps, binding.services()),
-              note,
-              caller,
-              binding.services()
-            ),
-            binding.needs()
-          )
-      )
-    );
-  }
-
-  /**
-   * {@code needs}, the services an edit mapper's rows call, followed by the service each reference
-   * to another entity its walk met is made through.
-   */
-  private static List<ServiceNeeds.Need> withReferences(final List<ServiceNeeds.Need> needs, final PairCache cache) {
-    if (cache.references.isEmpty()) return needs;
-    final var all = new ArrayList<>(needs);
-    all.addAll(cache.references);
-    return all;
-  }
-
-  private static <A, B> EditMapper<A, B> editMapperOf(
-    final Resolution<A, B> r,
-    final Class<A> source,
-    final Class<B> target,
-    final OpticNode note,
-    final MapStep[] steps
-  ) {
-    final var trail = new ArrayList<>(ServiceRows.withNodes(noted(r.trail, note), steps));
-    for (final var reference : r.cache.references) trail.add(reference.node(r.cache.services != null));
-    final var engine = TwoWayMapper.checkingVersions(
-      TwoWayMapper.ofEdits(
-        makesReferences(r.cache) ? referencing(r.iso) : r.iso,
-        source,
-        target,
-        r.patchTable,
-        trail,
-        r.beanRefl,
-        r.cases,
-        r.editWrites == null || r.cases != null ? new TwoWayMapper.EditWrites(Map.of(), List.of()) : r.editWrites
-      ),
-      r.cache.versions.getOrDefault(new TypePair(source, target), List.of())
-    );
-    return EditMapper.ofRuntime(engine, trail);
-  }
-
-  /**
-   * Whether the walk of {@code cache} may make a reference to another entity: at one of its own
-   * pairs, or through an edit mapper it converts through, whose field may not hold its value yet.
-   */
-  private static boolean makesReferences(final PairCache cache) {
-    return !cache.references.isEmpty() || cache.convertsThroughFields();
-  }
-
-  /**
-   * {@code iso}, whose forward converts an edit's source with the references it makes checked
-   * together before anything is written, as {@link ContainerCopy#referencing} checks them.
+   * {@code iso}, whose forward converts its source with the references it makes checked together
+   * before anything is written, as {@link ContainerCopy#referencing} checks them.
    */
   private static <A, B> Iso<A, B> referencing(final Iso<A, B> iso) {
     return Iso.of(source -> ContainerCopy.referencing(() -> iso.to(source)), iso::from);
@@ -786,7 +612,7 @@ public final class DeepMap {
   ) {
     // Bidirectional: strict bijection — unmatched fields on EITHER side throw at construction.
     // Round-trip safety depends on every field having a same-name counterpart or an explicit row.
-    final var r = resolution(source, target, steps, false, false);
+    final var r = resolution(source, target, steps, false);
     final var trail = ServiceRows.withNodes(noted(r.trail, note), steps);
     // Pass the leaf Iso straight through (TwoWayMapper.ofIso) rather than re-wrapping it in a
     // second
@@ -828,7 +654,7 @@ public final class DeepMap {
    * small-DTO ↔ large-entity migration shape.
    */
   static <A, B> Iso<A, B> resolveForward(final Class<A> source, final Class<B> target, final MapStep[] steps) {
-    return resolution(source, target, steps, true, false).iso;
+    return resolution(source, target, steps, true).iso;
   }
 
   /**
@@ -864,7 +690,7 @@ public final class DeepMap {
     final OpticNode note,
     final Class<?> caller
   ) {
-    final var r = resolution(source, target, steps, true, false);
+    final var r = resolution(source, target, steps, true);
     final var mapper = Mapper.create(r.iso::to, source, target, ServiceRows.withNodes(noted(r.trail, note), steps));
     if (!ServiceRows.any(steps)) return mapper;
     final var type = ServiceRows.typeOf("Mapper", source, target);
@@ -914,7 +740,7 @@ public final class DeepMap {
     final String name,
     final Map<Class<?>, Object> services
   ) {
-    final var r = resolution(source, target, steps, true, false, null, services, true);
+    final var r = resolution(source, target, steps, true, services, true);
     final var trail = new ArrayList<>(ServiceRows.withNodes(noted(r.trail, note), steps));
     for (final var reference : r.cache.references) trail.add(reference.node(services != null));
     // The references a chain makes, at every depth and through every mapper its words name, are
@@ -953,16 +779,15 @@ public final class DeepMap {
     final Class<A> source,
     final Class<B> target,
     final MapStep[] steps,
-    final boolean lenient,
-    final boolean edit
+    final boolean lenient
   ) {
-    return resolution(source, target, steps, lenient, edit, null);
+    return resolution(source, target, steps, lenient, null, false);
   }
 
   /**
-   * As {@link #resolution(Class, Class, MapStep[], boolean, boolean)}, for an edit mapper a static
-   * initialiser of {@code caller} builds: a pair it writes by name converts through the edit mapper
-   * {@code caller} declares for that pair, where it declares one.
+   * As {@link #resolution(Class, Class, MapStep[], boolean)}, binding the rows to the services
+   * {@code services} holds, where it is not null; where {@code byName}, as for a chain, every pair
+   * below the mapper's own converts by its names, never through a bridge of its own.
    */
   @SuppressWarnings("unchecked")
   private static <A, B> Resolution<A, B> resolution(
@@ -970,49 +795,11 @@ public final class DeepMap {
     final Class<B> target,
     final MapStep[] steps,
     final boolean lenient,
-    final boolean edit,
-    final Class<?> caller
-  ) {
-    return resolution(source, target, steps, lenient, edit, caller, null);
-  }
-
-  /**
-   * As {@link #resolution(Class, Class, MapStep[], boolean, boolean, Class)}, binding each edit
-   * mapper a pair converts through to the services {@code services} holds, where it is not null.
-   */
-  @SuppressWarnings("unchecked")
-  private static <A, B> Resolution<A, B> resolution(
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep[] steps,
-    final boolean lenient,
-    final boolean edit,
-    final Class<?> caller,
-    final Map<Class<?>, Object> services
-  ) {
-    return resolution(source, target, steps, lenient, edit, caller, services, false);
-  }
-
-  /**
-   * As {@link #resolution(Class, Class, MapStep[], boolean, boolean, Class, Map)}; where {@code
-   * byName}, as for a chain, every pair below the mapper's own converts by its names, never through
-   * a bridge of its own.
-   */
-  @SuppressWarnings("unchecked")
-  private static <A, B> Resolution<A, B> resolution(
-    final Class<A> source,
-    final Class<B> target,
-    final MapStep[] steps,
-    final boolean lenient,
-    final boolean edit,
-    final Class<?> caller,
     final Map<Class<?>, Object> services,
     final boolean byName
   ) {
-    // An edit mapper converts forward alone and is strict on both sides; every other factory
-    // refuses the rows only an edit mapper takes.
-    if (!edit) refuseEditRows(source, target, steps, lenient);
-    final var forwardOnly = lenient || edit;
+    refuseOneWayRows(source, target, steps, lenient);
+    final var forwardOnly = lenient;
     final var overrides = new ArrayList<Mapping<?, ?>>();
     final var hints = new ArrayList<WriteHint<?>>();
     final var nullHints = new ArrayList<NullHint>();
@@ -1044,16 +831,15 @@ public final class DeepMap {
             defaultWriterFactory
           );
     final var overrideTable = groupOverridesByPair(overrides.toArray(Mapping<?, ?>[]::new), source, target, byName);
-    final var cache = new PairCache(beanRefl, BackReferenceRows.of(backReferences, source, target), edit);
+    final var cache = new PairCache(beanRefl, BackReferenceRows.of(backReferences, source, target));
     cache.services = services;
     cache.chain = byName;
-    // An edit mapper and a chain name a refused value by the property it was read from and its
-    // position in a list. Only where the references a call makes are checked together is each
-    // place also recorded on the way in, for a reference refused once the conversion ends.
-    cache.locates = edit || byName;
+    // A chain names a refused value by the property it was read from and its position in a list.
+    // Only where the references a call makes are checked together is each place also recorded on
+    // the way in, for a reference refused once the conversion ends.
+    cache.locates = byName;
     cache.top = new TypePair(source, target);
-    cache.referencesOpen = edit || (byName && EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target));
-    if (edit) cache.elementMappers(caller, source, target);
+    cache.referencesOpen = byName && EntityFacts.refersBelow(CHAIN_PROPS, Applying.FACTS, target);
     final var topSteps = new LinkedHashMap<String, FieldStep>();
     final var cyclicPairs = new HashSet<TypePair>();
     final var inProgress = new ArrayDeque<TypePair>();
@@ -1147,48 +933,21 @@ public final class DeepMap {
     final var writers = new HashMap<Class<?>, Beans.BeanWriter<?>>();
     if (topTies.forwardWriter() != null) writers.put(target, topTies.forwardWriter());
     if (topTies.backwardWriter() != null) writers.put(source, topTies.backwardWriter());
-    trail.addAll(cache.through);
-    return new Resolution<>(
-      guarded,
-      patchTable,
-      rootCases,
-      List.copyOf(trail),
-      beanRefl.withWriters(writers),
-      cache.editWrites,
-      cache
-    );
+    return new Resolution<>(guarded, patchTable, rootCases, List.copyOf(trail), beanRefl.withWriters(writers), cache);
   }
 
   /**
-   * Refuses by name the rows only {@code Telescope.edits} takes, a {@code keep} and a {@code via}
-   * naming an edit mapper, on a mapper of another factory: {@code mapperForward} where {@code
-   * lenient}, and otherwise {@code mapper}.
+   * Refuses by name a {@code via} naming a one-way mapper on a mapper that converts both ways,
+   * which {@code lenient} says it does not.
    */
-  private static void refuseEditRows(
+  private static void refuseOneWayRows(
     final Class<?> source,
     final Class<?> target,
     final MapStep[] steps,
     final boolean lenient
   ) {
-    final var factory = lenient ? "Telescope.mapperForward" : "Telescope.mapper";
     for (final var step : steps) {
       final MapStep row = step instanceof Conditional<?, ?> c ? c.inner() : step;
-      if (row instanceof Keep<?, ?, ?> keep) throw new IllegalArgumentException(
-        PairingMessages.keepOutsideEdits(
-          factory,
-          source.getSimpleName(),
-          target.getSimpleName(),
-          PropertyNames.property(keep.targetField())
-        )
-      );
-      if (row instanceof Via<?, ?> via && via.edits()) throw new IllegalArgumentException(
-        PairingMessages.viaEditsOutsideEdits(
-          factory,
-          source.getSimpleName(),
-          target.getSimpleName(),
-          PropertyNames.property(via.sourceField())
-        )
-      );
       if (!lenient && row instanceof Via<?, ?> via && via.oneWay() != null) throw new IllegalArgumentException(
         PairingMessages.viaOneWayInTwoWay(
           source.getSimpleName(),
@@ -1230,11 +989,8 @@ public final class DeepMap {
       })
     );
     final var patchTable = new LinkedHashMap<String, TwoWayMapper.PatchEntry>();
-    final var unedited =
-      cache instanceof PairCache walked ? walked.unedited.getOrDefault(pair, Set.of()) : Set.<String>of();
     for (final var entry : entries) {
       final var step = entry.getValue();
-      if (unedited.contains(entry.getKey())) continue;
       final var paired = step.elements == null || !(cache instanceof PairCache walked) ? null : walked;
       patchTable.put(
         entry.getKey(),
@@ -1619,7 +1375,6 @@ public final class DeepMap {
       case ViaClass<?, ?> __ -> PairWalk.RowKind.CONVERTING;
       case ViaMethods<?, ?> __ -> PairWalk.RowKind.CONVERTING;
       case Drop<?, ?, ?> __ -> PairWalk.RowKind.DROP;
-      case Keep<?, ?, ?> __ -> PairWalk.RowKind.KEEP;
       case TelescopeTo<?, ?, ?> __ -> PairWalk.RowKind.PATH;
       case FromTelescopeTo<?, ?, ?> __ -> PairWalk.RowKind.PATH;
       case TelescopeToTelescope<?, ?, ?> __ -> PairWalk.RowKind.PATH;
@@ -2315,8 +2070,6 @@ public final class DeepMap {
       final var sourceWrites = new SourceWrites(source.getSimpleName(), target.getSimpleName(), !forwardOnly);
       // Target paths that name no property are told apart by the order they come in.
       var unnamedPaths = 0;
-      // The target properties keep rows name, which no edit writes.
-      final var keptTgt = new LinkedHashSet<String>();
 
       for (final var rawRow : rowsAt(overrides, key.plain())) {
         // Conditional<A, B>(predicate, inner) wraps a telescope-based row. For soft-claim routing,
@@ -2331,15 +2084,6 @@ public final class DeepMap {
         // first hop name from the telescope below and don't consume srcField, so null here is safe.
         final var rawSrcField = row.sourceField();
         final var srcField = rawSrcField == null ? null : srcRefl.normalize(rawSrcField);
-        // An edit's version is written by the provider alone, so a row writing it is refused before
-        // the conversion it names is resolved.
-        if (cache instanceof PairCache versionWalk && versionWalk.edit && !(row instanceof Keep<?, ?, ?>)) {
-          final var rawTgtField = row.targetField();
-          final var written = rawTgtField == null ? null : tgtRefl.normalize(rawTgtField);
-          if (written != null && ContainerCopy.version(target, written)) throw new IllegalArgumentException(
-            VersionChecks.writtenByRow(target.getSimpleName(), written)
-          );
-        }
         // Exhaustive routing over the sealed row family: the compiler forces every permit to
         // declare its claim here, so a future row kind cannot silently fall through to the
         // structural tail (or be dropped). Telescope-shaped rows register soft claims and land in
@@ -2522,16 +2266,6 @@ public final class DeepMap {
             if (trailOut != null) trailOut.add(new OpticNode.Skipped(srcField, OpticNode.Reason.DROPPED));
             yield false;
           }
-          // A kept target property is written by no row and pairs with no source property; an
-          // edit
-          // mapper counts it as accounted for, and every other factory refused the row above.
-          case Keep<?, ?, ?> __ -> {
-            final var kept = tgtRefl.normalize(row.targetField());
-            if (!keptTgt.add(kept) || claimedTgt.contains(kept)) throw new IllegalArgumentException(
-              PairingMessages.keepBesideWrite(source.getSimpleName(), target.getSimpleName(), kept)
-            );
-            yield false;
-          }
           // Peeled above; Conditional cannot nest (rejected at construction) — unreachable.
           case Conditional<?, ?> __ -> throw new IllegalStateException(
             "Conditional row survived peeling — routing regression in populateIso"
@@ -2574,58 +2308,39 @@ public final class DeepMap {
           forwardOnly
         );
         final var resolved = resolution.row();
-        // In an edit mapper, a same-typed row into a property the persistence mapping makes a
-        // reference to another entity writes the entity its source names by identifier.
-        final var rowReference =
-          row instanceof SameTypedTo<?, ?, ?> && cache instanceof PairCache rowWalk && rowWalk.edit
-            ? EditReferences.conversion(
-                target,
-                tgtField,
-                source,
-                srcField,
-                srcType,
-                tgtRefl,
-                rowWalk.backReferences,
-                rowWalk.services,
-                rowWalk.references,
-                false
-              )
-            : null;
         final var rowIso =
-          rowReference != null
-            ? rowReference
-            : row instanceof SameTypedTo<?, ?, ?>
-              ? checkedAgainstFixed(
-                  autoIso(
-                    srcType,
-                    tgtType,
-                    PairingMessages.renamedComponent(srcField, tgtField),
-                    overrides,
-                    beanRefl,
-                    cache,
-                    nullStrategy,
-                    cyclicPairs,
-                    inProgress,
-                    ownBridges,
-                    sealedCases,
-                    forwardOnly
-                  ),
-                  paired,
-                  new RowSides(source, target, srcField, tgtField),
+          row instanceof SameTypedTo<?, ?, ?>
+            ? checkedAgainstFixed(
+                autoIso(
+                  srcType,
+                  tgtType,
                   PairingMessages.renamedComponent(srcField, tgtField),
+                  overrides,
+                  beanRefl,
+                  cache,
+                  nullStrategy,
+                  cyclicPairs,
+                  inProgress,
+                  ownBridges,
+                  sealedCases,
                   forwardOnly
-                )
-              : resultChecked(
-                  resolved instanceof Each<?, ?> each && cache instanceof PairCache chained && chained.locates
-                    ? liftEach(each, srcType, tgtType, new RowSides(source, target, srcField, tgtField), true)
-                    : fieldIsoOf(resolved, srcType, tgtType, new RowSides(source, target, srcField, tgtField)),
-                  resolution,
-                  paired,
-                  new RowSides(source, target, srcField, tgtField),
-                  srcRefl,
-                  tgtRefl,
-                  forwardOnly
-                );
+                ),
+                paired,
+                new RowSides(source, target, srcField, tgtField),
+                PairingMessages.renamedComponent(srcField, tgtField),
+                forwardOnly
+              )
+            : resultChecked(
+                resolved instanceof Each<?, ?> each && cache instanceof PairCache chained && chained.locates
+                  ? liftEach(each, srcType, tgtType, new RowSides(source, target, srcField, tgtField), true)
+                  : fieldIsoOf(resolved, srcType, tgtType, new RowSides(source, target, srcField, tgtField)),
+                resolution,
+                paired,
+                new RowSides(source, target, srcField, tgtField),
+                srcRefl,
+                tgtRefl,
+                forwardOnly
+              );
         final var step = new FieldStep(
           srcField,
           tgtField,
@@ -2641,9 +2356,8 @@ public final class DeepMap {
         byTargetName.put(tgtField, step);
         bySourceName.put(srcField, step);
         // A same-typed row is a (possibly renamed) pass-through; a row carrying user
-        // forward/backward functions is a transform regardless of the declared field types. A
-        // reference is reported as the service call it makes.
-        if (trailOut != null && rowReference == null) trailOut.add(
+        // forward/backward functions is a transform regardless of the declared field types.
+        if (trailOut != null) trailOut.add(
           row instanceof SameTypedTo<?, ?, ?>
             ? fieldNode(tgtField, srcField, srcType, tgtType)
             : new OpticNode.Transformed(srcField, tgtField, simpleTypeName(srcType), simpleTypeName(tgtType))
@@ -2653,76 +2367,8 @@ public final class DeepMap {
       // before any property the rows leave unpaired.
       final var fannedOut = sourceWrites.fanOutRefusal();
       if (fannedOut != null) throw new IllegalArgumentException(fannedOut);
-      // The properties no edit writes, which count as accounted for. At an edit mapper's own pair a
-      // kept one is written by no row and pairs with no source property, and the back-reference a
-      // collection write sets pairs by name where the source has a property of its name. At every
-      // pair an edit mapper writes, its own or one below it, a property the persistence mapping
-      // generates is written by no conversion, whatever the source sends under its name; that
-      // namesake is read by nothing here, being the key a merge by identifier matches by.
       final var walking = cache instanceof PairCache walkedPairs ? walkedPairs : null;
-      final var editPair = walking != null && walking.edit;
-      final var editTop = topStepsOut != null && editPair;
-      final var unedited = new LinkedHashMap<String, OpticNode.Reason>();
-      if (editTop) {
-        for (final var kept : keptTgt) {
-          if (claimedTgt.contains(kept) || telescopeWritesTgt.contains(kept)) throw new IllegalArgumentException(
-            PairingMessages.keepBesideWrite(source.getSimpleName(), target.getSimpleName(), kept)
-          );
-          unedited.put(kept, OpticNode.Reason.KEPT);
-        }
-      }
-      if (editPair) {
-        final var sourceNames = List.of(srcRefl.names(source));
-        final var versions = new ArrayList<TwoWayMapper.VersionCheck>();
-        final var versionRow = EditTargets.versionRowRefusal(target, tgtRefl, claimedTgt, telescopeWritesTgt);
-        if (versionRow != null) throw new IllegalArgumentException(versionRow);
-        final var targetNames = List.of(tgtRefl.names(target));
-        for (final var name : sourceNames) {
-          if (claimedSrc.contains(name) || telescopeReadsSrc.contains(name) || targetNames.contains(name)) continue;
-          if (ContainerCopy.version(target, name)) throw new IllegalArgumentException(
-            VersionChecks.noGetter(new VersionChecks.Names(target.getSimpleName(), name, source.getSimpleName(), name))
-          );
-        }
-        for (final var name : EditTargets.unwritten(target, tgtRefl, claimedTgt, telescopeWritesTgt)) {
-          // A version the source sends under its name, read by no row, is checked against the
-          // version a held target holds.
-          final var sent =
-            sourceNames.contains(name) && !claimedSrc.contains(name) && !telescopeReadsSrc.contains(name);
-          final var checked = sent && ContainerCopy.version(target, name);
-          if (checked) {
-            final var refusal = EditTargets.versionRefusal(source, srcRefl, target, tgtRefl, name);
-            if (refusal != null) throw new IllegalArgumentException(refusal);
-            versions.add(new TwoWayMapper.VersionCheck(name, value -> srcRefl.read(value, name)));
-          }
-          unedited.putIfAbsent(name, checked ? OpticNode.Reason.VERSION_CHECKED : OpticNode.Reason.GENERATED);
-          if (sourceNames.contains(name)) claimedSrc.add(name);
-        }
-        walking.versions.put(key, List.copyOf(versions));
-        if (editTop) {
-          for (final var name : EditTargets.backReferences(target, tgtRefl, walking.backReferences))
-            unedited.putIfAbsent(name, OpticNode.Reason.BACK_REFERENCE);
-        }
-        for (final var entry : unedited.entrySet()) {
-          final var name = entry.getKey();
-          final var paired =
-            entry.getValue() == OpticNode.Reason.BACK_REFERENCE &&
-            sourceNames.contains(name) &&
-            !claimedSrc.contains(name) &&
-            !telescopeReadsSrc.contains(name);
-          if (paired || claimedTgt.contains(name) || telescopeWritesTgt.contains(name)) continue;
-          claimedTgt.add(name);
-          byTargetName.put(
-            name,
-            new FieldStep(
-              null,
-              name,
-              Placeholders.placeholderIsoFor(rawClassOf(tgtRefl.genericType(target, name)), false)
-            )
-          );
-          if (trailOut != null) trailOut.add(new OpticNode.Skipped(name, entry.getValue()));
-        }
-        walking.unedited.put(key, Set.copyOf(unedited.keySet()));
-      } else if (walking != null && walking.chain) {
+      if (walking != null && walking.chain) {
         // A chain builds what it writes, at every pair, and leaves a property the persistence
         // mapping generates to the provider. Its source namesake is left unread.
         final var sourceNames = List.of(srcRefl.names(source));
@@ -2804,12 +2450,12 @@ public final class DeepMap {
       final var tgtNames = tgtRefl.names(target);
       final var readSrc = new HashSet<>(claimedSrc);
       readSrc.addAll(pathReadsSrc);
-      // In an edit mapper and at a chain's own pair, a target property a constant or compute row
-      // writes takes no source property of its name, so that value is the row's on every operation
-      // and the source's property of the name is read by nothing unless a row reads it.
+      // At a chain's own pair, a target property a constant or compute row writes takes no source
+      // property of its name, so that value is the row's on every operation and the source's
+      // property of the name is read by nothing unless a row reads it.
       final var pairedTargets = new HashSet<>(claimedTgt);
       final var chainTop = topStepsOut != null && walking != null && walking.chain;
-      if (editTop || chainTop) for (final var raw : telescopeFixups) {
+      if (chainTop) for (final var raw : telescopeFixups) {
         final Mapping<?, ?> fixup = raw instanceof Conditional<?, ?> c ? c.inner() : raw;
         final Telescope<?, ?> written = switch (fixup) {
           case Constant<?, ?, ?> c -> c.targetTelescope();
@@ -2847,28 +2493,6 @@ public final class DeepMap {
         );
         if (!unpaired.isEmpty()) throw new IllegalStateException(unpaired.getFirst());
       }
-      // An edit mapper is strict at its own pair on both sides, as a mapper that converts both ways
-      // is, with the properties no edit writes counted as filled.
-      if (editTop) {
-        Set<String> filled = null;
-        if (!unknownTgtWrite) {
-          filled = new HashSet<>(telescopeWritesTgt);
-          filled.addAll(unedited.keySet());
-          for (final var name : match.unmatchedTargets()) {
-            if (writtenThroughPath(overrides, target, name)) filled.add(name);
-          }
-        }
-        final var unpaired = Unpaired.editRefusals(
-          new Unpaired.Sides(source.getSimpleName(), target.getSimpleName(), slot(srcRefl), slot(tgtRefl)),
-          List.of(srcNames),
-          match,
-          filled,
-          unknownSrcRead ? null : telescopeReadsSrc,
-          name -> Beans.noWriteMember(target, name),
-          name -> Beans.noWriteMember(source, name)
-        );
-        if (!unpaired.isEmpty()) throw new IllegalStateException(unpaired.getFirst());
-      }
       for (final var name : tgtNames) {
         if (claimedTgt.contains(name)) continue;
         // A target field nothing pairs with by name gets a placeholder, which a row writing through
@@ -2878,11 +2502,10 @@ public final class DeepMap {
         // whose same-named source a row reads, which only a row naming that field lets through.
         if (!byName.contains(name)) {
           // A getter no member of the target writes is derived from the target's other state. At a
-          // pair an edit mapper writes, or one a two-way mapper decides, it takes no step where no
-          // row writes it, so into, which writes the steps' properties, leaves it alone too.
+          // pair a two-way mapper decides, it takes no step where no row writes it, so into, which
+          // writes the steps' properties, leaves it alone too.
           if (
             Unpaired.derivedLeftOut(
-              editPair,
               !lenient && !forwardOnly,
               telescopeWritesTgt.contains(name) || unknownTgtWrite || writtenThroughPath(overrides, target, name),
               () -> Beans.noWriteMember(target, name)
@@ -2970,8 +2593,8 @@ public final class DeepMap {
           final var elements = back == null ? null : elementPairOf(autoSrcType, autoTgtType);
           marking.reaching(elements == null ? null : elements.pair(), back);
         }
-        // In an edit mapper and in a chain, a property the persistence mapping makes a reference
-        // to another entity is written as the entity its source names by identifier. At a chain's
+        // In a chain, a property the persistence mapping makes a reference to another entity is
+        // written as the entity its source names by identifier. At a chain's
         // own pair, and wherever the pair is not reached through the owner's collection, a
         // back-reference is such a reference too.
         final var reference =
@@ -3044,7 +2667,7 @@ public final class DeepMap {
       // A property one unconditional word writes, into a bean built through its setters, is left to
       // that word even where a source property of its name pairs with it, so its setter runs once.
       // A mapper with a patch keeps the pairing, which its patch writes from.
-      if (lenient && !editPair && !onceTgt.isEmpty() && PathWrites.inPlace(target, tgtRefl)) {
+      if (lenient && !onceTgt.isEmpty() && PathWrites.inPlace(target, tgtRefl)) {
         for (final var name : onceTgt) {
           if (!defaultTreeTgt.contains(name) && byTargetName.containsKey(name)) {
             byTargetName.put(name, new FieldStep(null, name, MhIso.UNWRITTEN));
@@ -3196,127 +2819,11 @@ public final class DeepMap {
             )
           );
         }
-        if (editTop) editWritesOf(
-          (PairCache) cache,
-          byTargetName,
-          telescopeFixups,
-          source,
-          target,
-          srcRefl,
-          tgtRefl,
-          beanRefl
-        );
         topStepsOut.putAll(byTargetName);
       }
     } finally {
       inProgress.pop();
     }
-  }
-
-  /**
-   * Decides, for the pair an edit mapper is built for, what its sparse writes read of a partial:
-   * for each target property its table writes, the reader of the partial whose null value means the
-   * partial did not send it, or none where it is always sent; and for each row writing the target
-   * through a path, how the value {@code forward} wrote at the path's end is written into the
-   * objects a target holds, or into a copy. A property only paths write is left out of the table,
-   * so it is written along the path rather than replaced whole.
-   */
-  @SuppressWarnings("unchecked")
-  private static void editWritesOf(
-    final PairCache cache,
-    final Map<String, FieldStep> byTargetName,
-    final List<Mapping<?, ?>> fixups,
-    final Class<?> source,
-    final Class<?> target,
-    final Reflective srcRefl,
-    final Reflective tgtRefl,
-    final Reflective beanRefl
-  ) {
-    final var sentBy = new LinkedHashMap<String, Function<Object, Object>>();
-    for (final var entry : byTargetName.entrySet()) {
-      final var step = entry.getValue();
-      if (step.sourceName == null || step.read != null) continue;
-      final var name = step.sourceName;
-      sentBy.put(entry.getKey(), partial -> srcRefl.read(partial, name));
-    }
-    final var paths = new ArrayList<TwoWayMapper.PathEdit>();
-    final var pathOnly = new HashSet<String>();
-    for (final var raw : fixups) {
-      final Predicate<Object> gate = raw instanceof Conditional<?, ?> c ? (Predicate<Object>) c.predicate() : null;
-      final Mapping<?, ?> row = raw instanceof Conditional<?, ?> c ? c.inner() : raw;
-      final Telescope<?, ?> written;
-      final Function<Object, Object> read;
-      switch (row) {
-        case TelescopeTo<?, ?, ?> t -> {
-          written = t.targetTelescope();
-          final var name = srcRefl.normalize(t.sourceField());
-          read = partial -> srcRefl.read(partial, name);
-        }
-        case TelescopeToTelescope<?, ?, ?> t -> {
-          written = t.targetTelescope();
-          read = pathReader(t.sourceTelescope(), source);
-        }
-        case Constant<?, ?, ?> c -> {
-          written = c.targetTelescope();
-          read = null;
-        }
-        case Compute<?, ?, ?> c -> {
-          written = c.targetTelescope();
-          read = null;
-        }
-        case ComputeFromSource<?, ?, ?> c -> {
-          written = c.targetTelescope();
-          read = null;
-        }
-        case FromTelescopeTo<?, ?, ?> f -> {
-          sentBy.put(tgtRefl.normalize(f.targetField()), pathReader(f.sourceTelescope(), source));
-          continue;
-        }
-        default -> {
-          continue;
-        }
-      }
-      final var plan = PathWrites.plan(written, target);
-      if (plan != null && plan.names().length == 1) {
-        // A row written through one property writes that property, as a row naming its accessor.
-        sentBy.put(plan.names()[0], read);
-        continue;
-      }
-      final var first = written.firstHopName() == null ? null : tgtRefl.normalize(written.firstHopName());
-      final var step = first == null ? null : byTargetName.get(first);
-      if (step != null && step.sourceName == null) pathOnly.add(first);
-      final var path = (Telescope<Object, Object>) written;
-      final String sourceName = source.getSimpleName();
-      final String targetName = target.getSimpleName();
-      paths.add(
-        new TwoWayMapper.PathEdit(
-          read,
-          gate,
-          plan != null ? produced -> PathWrites.read(plan, produced) : produced -> path.find(produced).orElse(null),
-          plan != null
-            ? (held, value) -> PathWrites.writeInPlace(plan, held, value, beanRefl, sourceName, targetName)
-            : (held, value) -> {
-                throw new UnsupportedOperationException(PairingMessages.editPathNotProperties(sourceName, targetName));
-              },
-          plan != null ? (base, value) -> PathWrites.write(plan, base, value, tgtRefl, beanRefl) : path::set
-        )
-      );
-    }
-    sentBy.keySet().removeAll(pathOnly);
-    final var key = new TypePair(source, target);
-    final var unedited = new HashSet<>(cache.unedited.getOrDefault(key, Set.of()));
-    unedited.addAll(pathOnly);
-    cache.unedited.put(key, Set.copyOf(unedited));
-    cache.editWrites = new TwoWayMapper.EditWrites(sentBy, paths);
-  }
-
-  /** A null-safe reader of {@code path} started at {@code root}: null where any step is null. */
-  @SuppressWarnings("unchecked")
-  private static Function<Object, Object> pathReader(final Telescope<?, ?> path, final Class<?> root) {
-    final var plan = PathWrites.plan(path, root);
-    if (plan != null) return value -> PathWrites.read(plan, value);
-    final var telescope = (Telescope<Object, Object>) path;
-    return value -> telescope.find(value).orElse(null);
   }
 
   /**
@@ -3522,16 +3029,13 @@ public final class DeepMap {
         null
       );
       iso = eraseIso(lazyCacheIso(cache, pair, !cyclicPairs.contains(pair), ownBridges));
-      mapper = TwoWayMapper.checkingVersions(
-        TwoWayMapper.ofIso(
-          (Iso) cache.get(pair),
-          source,
-          target,
-          patchTableOf(steps, pair, cache),
-          List.of(),
-          beanRefl
-        ),
-        cache instanceof PairCache walked ? walked.versions.getOrDefault(pair, List.of()) : List.of()
+      mapper = TwoWayMapper.ofIso(
+        (Iso) cache.get(pair),
+        source,
+        target,
+        patchTableOf(steps, pair, cache),
+        List.of(),
+        beanRefl
       );
     } else {
       // A case that is no record, bean or sealed interface, such as an enum, converts as the shared
@@ -3574,7 +3078,7 @@ public final class DeepMap {
     final var cyclicPairs = new HashSet<TypePair>();
     // A chain's: a null, or an empty Optional, converts into null for a primitive too, which the
     // word refuses.
-    final var chained = new PairCache(Reflective.BEANS, BackReferenceRows.NONE, false);
+    final var chained = new PairCache(Reflective.BEANS, BackReferenceRows.NONE);
     chained.chain = true;
     final var iso = autoIso(
       gives,
@@ -3926,12 +3430,6 @@ public final class DeepMap {
       final var tgtCls = rawClassOf(tgtType);
       final var owned = cache instanceof PairCache reaching ? reaching.owned(srcCls, tgtCls) : null;
       final var subKey = new TypePair(srcCls, tgtCls, owned);
-      // An edit mapper converts a pair it writes by name through the edit mapper its class
-      // declares for the pair, where it declares one, found when a value of the pair converts.
-      if (cache instanceof PairCache walked && walked.edit) {
-        final var through = walked.throughEditMapper(subKey, componentName, inProgress.peek());
-        if (through != null) return through;
-      }
       // A bridge is decided where the pair is met, from the pairs being converted around it, and is
       // never stored in the cache: a walked pair on a cycle reads the cache when it runs, so a
       // bridge stored there would stand in for the walk on the cycle too.
@@ -4072,9 +3570,8 @@ public final class DeepMap {
       // lifts
       // see the right shape directly — no extra reach-through — and treat every non-leaf shape the
       // same (plain Java loop).
-      // At a pair an edit mapper or a chain writes, an element refusing a value is named by its
-      // position.
-      final var located = cache instanceof PairCache edited && edited.locates;
+      // At a pair a chain writes, an element refusing a value is named by its position.
+      final var located = cache instanceof PairCache chained && chained.locates;
       if (d.src().kind() != d.tgt().kind()) {
         return ContainerLifts.liftReshapedIntoTargetRaw(
           eraseIso(elementIso),
@@ -4204,7 +3701,6 @@ public final class DeepMap {
       // targets — these can only fire when a routing change in populateIso introduces a
       // regression, at which point the test failure is in populateIso, not here.
       case Drop<?, ?, ?> __ -> throw new IllegalStateException("Drop row should not reach fieldIsoOf");
-      case Keep<?, ?, ?> __ -> throw new IllegalStateException("Keep row should not reach fieldIsoOf");
       case TelescopeTo<?, ?, ?> __ -> throw new IllegalStateException("TelescopeTo row should not reach fieldIsoOf");
       case FromTelescopeTo<?, ?, ?> __ -> throw new IllegalStateException(
         "FromTelescopeTo row should not reach fieldIsoOf"
@@ -4786,7 +4282,7 @@ public final class DeepMap {
     final Map<String, FieldStep> byTargetName,
     final Map<String, FieldStep> bySourceName,
     final PairTies ties,
-    final boolean edit,
+    final boolean locates,
     final boolean chain,
     final boolean referencesOpen
   ) {
@@ -4798,7 +4294,7 @@ public final class DeepMap {
     // branches inside).
     final var srcNames = srcRefl.names(source);
     final var tgtNames = tgtRefl.names(target);
-    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit, referencesOpen);
+    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, locates, referencesOpen);
     final Iso<Object, Object> identity = Iso.identity();
 
     // Composed-handle leaf for record/bean pairs: a direction is one (S)→T or (T)→S MethodHandle —
@@ -4968,7 +4464,7 @@ public final class DeepMap {
     final Map<String, FieldStep> bySourceName,
     final String[] srcNames,
     final String[] tgtNames,
-    final boolean edit,
+    final boolean locates,
     final boolean referencesOpen
   ) {
     final var srcIndex = indexMap(srcNames);
@@ -4988,7 +4484,7 @@ public final class DeepMap {
         fwdSrcPos[i] = srcPos == null ? -1 : srcPos;
         final var converts = (Iso<Object, Object>) step.iso;
         fwdIso[i] =
-          edit && step.sourceName != null && converts != identity
+          locates && step.sourceName != null && converts != identity
             ? locating(converts, step.sourceName, referencesOpen)
             : converts;
       }
@@ -5010,12 +4506,12 @@ public final class DeepMap {
   }
 
   /**
-   * {@code iso}, the conversion of source property {@code property} at a pair an edit mapper or a
-   * chain writes, with a value it refuses thrown on named by the property, as {@link
-   * ContainerCopy#located} names it for both paths; the position of an element refused is named by
-   * the container lift converting it. Where the references a call makes may be checked together,
-   * the property is recorded on the way in too; elsewhere the name is added only as a refusal
-   * travels out, and a composed conversion keeps its slot on the composed handle.
+   * {@code iso}, the conversion of source property {@code property} at a pair a chain writes, with
+   * a value it refuses thrown on named by the property, as {@link ContainerCopy#located} names it
+   * for both paths; the position of an element refused is named by the container lift converting
+   * it. Where the references a call makes may be checked together, the property is recorded on the
+   * way in too; elsewhere the name is added only as a refusal travels out, and a composed
+   * conversion keeps its slot on the composed handle.
    */
   private static Iso<Object, Object> locating(
     final Iso<Object, Object> iso,
@@ -6018,9 +5514,6 @@ public final class DeepMap {
     private final transient Map<TypePair, TwoWayMapper<Object, Object>> mappers = new ConcurrentHashMap<>();
     private final transient Map<TypePair, PairTies> ties = new ConcurrentHashMap<>();
     final transient BackReferenceRows backReferences;
-    // Whether the resolution builds an edit mapper, which is strict at its own pair and converts
-    // forward alone.
-    final boolean edit;
     // Whether the resolution builds a chain's mapper, whose words decide its own pair.
     transient boolean chain;
     // Whether a value a nested conversion refuses is named by its property and position.
@@ -6028,24 +5521,7 @@ public final class DeepMap {
     // Whether the references a call makes may be checked together, so each place a conversion
     // passes is recorded on the way in.
     transient boolean referencesOpen;
-    // The target properties of an edit mapper's own pair that no operation writes into a target it
-    // is handed, and what its sparse writes need, both decided when that pair is walked.
-    final transient Map<TypePair, Set<String>> unedited = new ConcurrentHashMap<>();
-    transient TwoWayMapper.EditWrites editWrites;
-    // The versions an edit writing into a held target of each walked pair compares first.
-    final transient Map<TypePair, List<TwoWayMapper.VersionCheck>> versions = new ConcurrentHashMap<>();
-
-    // The class whose static initialiser builds the edit mapper, the pair it converts, the field
-    // each pair converts through, the mapper each field holds once a value of its pair converts,
-    // and the explain() line of each property that converts through one.
-    private transient Class<?> caller;
-    private transient TypePair own;
-    private final transient Map<TypePair, EditRegistry.Declared> throughFields = new ConcurrentHashMap<>();
-    private final transient Map<TypePair, EditMapper<?, ?>> throughMappers = new ConcurrentHashMap<>();
-    final transient List<OpticNode> through = new ArrayList<>();
-    // The pairs converting through a field's edit mapper, in the order the walk met them, and the
-    // services that mapper is bound to once read, or null where this resolution binds none.
-    private final transient List<TypePair> throughOrder = new ArrayList<>();
+    // The services the rows are bound to, or null where this resolution binds none.
     transient Map<Class<?>, Object> services;
     // The service each reference to another entity the walk met is made through, in the order the
     // walk met them.
@@ -6057,10 +5533,9 @@ public final class DeepMap {
     // The pair the mapper converts, whose words apply wherever it is reached.
     transient TypePair top;
 
-    PairCache(final Reflective beanRefl, final BackReferenceRows backReferences, final boolean edit) {
+    PairCache(final Reflective beanRefl, final BackReferenceRows backReferences) {
       this.beanRefl = beanRefl;
       this.backReferences = backReferences;
-      this.edit = edit;
     }
 
     /**
@@ -6094,83 +5569,10 @@ public final class DeepMap {
 
     /**
      * Whether the mapper writes a property the persistence mapping makes a reference to another
-     * entity as one: an edit mapper and a chain do.
+     * entity as one: a chain does.
      */
     boolean entities() {
-      return edit || chain;
-    }
-
-    /**
-     * Records {@code caller}, whose static initialiser builds the edit mapper of the pair of {@code
-     * source} and {@code target}, for the pairs below it to find their own edit mappers by.
-     */
-    void elementMappers(final Class<?> caller, final Class<?> source, final Class<?> target) {
-      EditRegistry.refuseUnlistedFields(caller);
-      this.caller = caller;
-      this.own = new TypePair(source, target);
-    }
-
-    /**
-     * The conversion of the pair {@code key}, met at {@code component} of the pair {@code around},
-     * through the edit mapper of its own that a static field declares in the class building this
-     * mapper or in the pair's source or target class, or null where none does. The mapper is read
-     * the first time a value converts, so the field may be declared after the one being built.
-     *
-     * @throws IllegalArgumentException naming the fields when more than one declares one
-     */
-    @SuppressWarnings("unchecked")
-    Iso<?, ?> throughEditMapper(final TypePair key, final String component, final TypePair around) {
-      if (key.equals(own)) return null;
-      final var fields = EditRegistry.forPair(caller, key.source(), key.target());
-      if (fields.isEmpty()) return null;
-      final var owner = around == null ? key.target() : around.target();
-      final var property = component.replaceFirst("^.*→", "").replaceFirst("\\[.*$", "");
-      if (fields.size() > 1) throw new IllegalArgumentException(
-        PairingMessages.editElementMappersAmbiguous(
-          around == null ? key.source().getSimpleName() : around.source().getSimpleName(),
-          owner.getSimpleName(),
-          property,
-          fields.stream().map(EditRegistry.Declared::name).toList()
-        )
-      );
-      final var field = fields.getFirst();
-      if (throughFields.putIfAbsent(key, field) == null) {
-        through.add(new OpticNode.ElementsThrough(owner, property, field.name()));
-        throughOrder.add(key);
-      }
-      return Iso.of(
-        value -> value == null ? null : ((EditMapper<Object, Object>) resolved(key)).forward(value),
-        value -> {
-          throw new UnsupportedOperationException(PairingMessages.editHasNoBackward(field.name()));
-        }
-      );
-    }
-
-    /**
-     * The edit mapper the pair {@code key} converts through, read once, and bound to the services
-     * this resolution binds where its rows call any.
-     */
-    EditMapper<?, ?> resolved(final TypePair key) {
-      return throughMappers.computeIfAbsent(key, pair -> {
-        final var read = EditRegistry.of(throughFields.get(pair));
-        return services == null
-          ? read
-          : (EditMapper<?, ?>) ServiceNeeds.bindFrom(read, ServiceNeeds.of(read), services);
-      });
-    }
-
-    /**
-     * The edit mappers the pairs met converting through a field's own convert through, in order.
-     */
-    List<Object> throughMappers() {
-      final var mappers = new ArrayList<Object>(throughOrder.size());
-      for (final var pair : throughOrder) mappers.add(EditRegistry.of(throughFields.get(pair)));
-      return mappers;
-    }
-
-    /** Whether any pair converts through a field's own edit mapper. */
-    boolean convertsThroughFields() {
-      return !throughOrder.isEmpty();
+      return chain;
     }
 
     /** Records how the collections of a walked pair are tied to their owners. */
@@ -6197,9 +5599,6 @@ public final class DeepMap {
 
     Supplier<ContainerCopy.Elements> intoWrite(final ElementPair elements) {
       return new Memo<>(() -> {
-        if (elements.via() == null && throughFields.containsKey(elements.pair())) {
-          return resolved(elements.pair()).intoElements();
-        }
         final var bridged = bridgeOf(elements);
         if (bridged != null) return bridged.targetWrite();
         final var mapper = mapperOf(elements);
@@ -6223,16 +5622,13 @@ public final class DeepMap {
       final var steps = walked.get(elements.pair());
       if (steps == null) return null;
       return mappers.computeIfAbsent(elements.pair(), pair ->
-        TwoWayMapper.checkingVersions(
-          TwoWayMapper.ofIso(
-            (Iso) get(pair),
-            (Class) pair.source(),
-            (Class) pair.target(),
-            patchTableOf(steps, pair, this),
-            List.of(),
-            beanRefl
-          ),
-          versions.getOrDefault(pair, List.of())
+        TwoWayMapper.ofIso(
+          (Iso) get(pair),
+          (Class) pair.source(),
+          (Class) pair.target(),
+          patchTableOf(steps, pair, this),
+          List.of(),
+          beanRefl
         )
       );
     }
@@ -6346,7 +5742,6 @@ public final class DeepMap {
     List<TwoWayMapper.CaseEntry> cases,
     List<OpticNode> trail,
     Reflective beanRefl,
-    TwoWayMapper.EditWrites editWrites,
     PairCache cache
   ) {}
 

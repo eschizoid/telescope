@@ -41,7 +41,7 @@
  *
  * <ul>
  *   <li>{@link io.github.eschizoid.telescope.conversion} — {@code TwoWayMapper}, {@code Mapper},
- *       {@code EditMapper} (graph mapping) and the bridge SPI.
+ *       {@code Updater} (graph mapping) and the bridge SPI.
  *   <li>{@link io.github.eschizoid.telescope.mapping} — the row-builder DSL ({@code Mapping},
  *       {@code MapStep}, {@code MapExtractStep}, {@code MergeStep}, {@code WriteHint}, {@code
  *       NullHint}, {@code Via}, {@code Drop}, and friends) consumed by {@link

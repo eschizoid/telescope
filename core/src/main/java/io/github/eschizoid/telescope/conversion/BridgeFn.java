@@ -114,69 +114,6 @@ public interface BridgeFn<A, B> {
     );
   }
 
-  /** {@link #writesEdits()} has {@link #editInto}. */
-  int EDIT_INTO = 1;
-
-  /** {@link #writesEdits()} has {@link #editPatchInto}. */
-  int EDIT_PATCH_INTO = 2;
-
-  /** {@link #writesEdits()} has {@link #editPatch}. */
-  int EDIT_PATCH = 4;
-
-  /**
-   * Codegen-support seam: which of the {@link #editInto}, {@link #editPatchInto} and {@link
-   * #editPatch} of an edit mapper this bridge has, as the sum of {@link #EDIT_INTO}, {@link
-   * #EDIT_PATCH_INTO} and {@link #EDIT_PATCH}. A bridge generated for a field initialised by {@code
-   * Telescope.edits} has each one generated code can write: {@code editInto} where the target is a
-   * bean with a setter for every property it writes, the other two where no row writes a path into
-   * it. The field's mapper runs the runtime path's operation for one it lacks. None by default.
-   */
-  default int writesEdits() {
-    return 0;
-  }
-
-  /**
-   * Codegen-support seam: write into {@code target} every property an edit mapper accounts for,
-   * from {@code source}, as {@link EditMapper#into} does, and answer {@code target} itself, never a
-   * copy. A bridge {@code @Bridge} generates for a field initialised by {@code Telescope.edits}
-   * answers with its own {@code into}.
-   *
-   * @throws UnsupportedOperationException by default, for a bridge no edit mapper declares
-   */
-  default B editInto(final B target, final A source) {
-    throw new UnsupportedOperationException(noEdit(getClass(), "into"));
-  }
-
-  /**
-   * Codegen-support seam: write into {@code target} what {@code partial} sends, as {@link
-   * EditMapper#patchInto} does, and answer {@code target} itself, never a copy.
-   *
-   * @throws UnsupportedOperationException by default, for a bridge no edit mapper declares
-   */
-  default B editPatchInto(final B target, final A partial) {
-    throw new UnsupportedOperationException(noEdit(getClass(), "patchInto"));
-  }
-
-  /**
-   * Codegen-support seam: a copy of {@code base} with what {@code partial} sends laid over it, as
-   * {@link EditMapper#patch} answers it.
-   *
-   * @throws UnsupportedOperationException by default, for a bridge no edit mapper declares
-   */
-  default B editPatch(final B base, final A partial) {
-    throw new UnsupportedOperationException(noEdit(getClass(), "patch"));
-  }
-
-  private static String noEdit(final Class<?> bridge, final String operation) {
-    return (
-      bridge.getName() +
-      " has no " +
-      operation +
-      " of an edit mapper: only a bridge generated for a field initialised by Telescope.edits has one. If it" +
-      " is one, re-run the @Bridge processor."
-    );
-  }
-
   /**
    * Whether a {@code @Bridge} names this bridge's pair. A bridge {@code @Bridge} generates for the
    * pair it names does. One the processor derives for a nested pair with no {@code @Bridge} of its
@@ -265,11 +202,10 @@ public interface BridgeFn<A, B> {
   }
 
   /**
-   * Codegen-support seam: how the bridge writes each collection of its pair, and for an edit
-   * mapper's bridge each property that converts through the edit mapper of its own pair, as the
-   * nodes {@code explain()} reports for a mapper over the same rows. Empty by default.
+   * Codegen-support seam: how the bridge writes each collection of its pair, as the nodes {@code
+   * explain()} reports for a mapper over the same rows. Empty by default.
    *
-   * @return the nodes, one per collection and one per property converting through an edit mapper
+   * @return the nodes, one per collection
    */
   default List<OpticNode> collectionWrites() {
     return List.of();

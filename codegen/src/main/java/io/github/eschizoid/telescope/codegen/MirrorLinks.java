@@ -6,7 +6,6 @@ import io.github.eschizoid.telescope.internal.pairing.EntityFacts;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
-import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -441,48 +440,6 @@ final class MirrorLinks {
     return elements.getTypeElement(JPA_POLICY) != null && annotationsOf(owner, name).contains(VERSION);
   }
 
-  /**
-   * The properties of {@code owner} its persistence mapping declares a {@code @Version}, as {@code
-   * telescope-jpa} answers at run time, read from the field of the property's name or its getter by
-   * the annotation's name. Empty where {@code telescope-jpa} is not on the class path.
-   */
-  List<String> versions(final TypeElement owner) {
-    if (elements.getTypeElement(JPA_POLICY) == null) return List.of();
-    final var names = new ArrayList<String>();
-    for (final var property : props.properties(owner.asType())) {
-      if (annotationsOf(owner, property.name()).contains(VERSION)) names.add(property.name());
-    }
-    return names;
-  }
-
-  /**
-   * The refusal of {@code source}'s property {@code sourceProperty}, of type {@code sourceType}, as
-   * the value an edit checks against {@code owner}'s version {@code property}, as {@link
-   * VersionChecks} decides it; null where it is checked.
-   */
-  String versionRefusal(
-    final TypeElement owner,
-    final String property,
-    final TypeElement source,
-    final String sourceProperty,
-    final TypeMirror sourceType
-  ) {
-    final var version = propertyType(owner, property);
-    if (version == null) return null;
-    final var unresolved = version.getKind() == TypeKind.TYPEVAR;
-    return VersionChecks.refusal(
-      new VersionChecks.Names(
-        owner.getSimpleName().toString(),
-        property,
-        source.getSimpleName().toString(),
-        sourceProperty
-      ),
-      boxedName(sourceType),
-      sourceType.getKind().isPrimitive(),
-      unresolved ? null : boxedName(version)
-    );
-  }
-
   private static final String ENTITY = "jakarta.persistence.Entity";
   private static final String MANY_TO_ONE = "jakarta.persistence.ManyToOne";
   private static final String ONE_TO_ONE = "jakarta.persistence.OneToOne";
@@ -574,14 +531,14 @@ final class MirrorLinks {
   }
 
   /**
-   * A reference an edit writes, decided: the reference, the names its refusals and {@code
+   * A reference a chain writes, decided: the reference, the names its refusals and {@code
    * explain()} give the two properties, the shape of its source, and the class carrying the
    * identifier where the source carries it.
    */
   record Decided(Reference reference, ReferenceShapes.Names names, ReferenceShapes.Shape shape, TypeElement carrier) {}
 
   /**
-   * How an edit writes property {@code property} of {@code owner} from property {@code
+   * How a chain writes property {@code property} of {@code owner} from property {@code
    * sourceProperty} of {@code source}, of type {@code sourceType}, as the shared rule decides it:
    * null where the property is no reference, or where the source is a value of the entity's own
    * class.
@@ -726,26 +683,10 @@ final class MirrorLinks {
   }
 
   /**
-   * The properties of {@code element} that point back at an owner holding a collection of it, as
-   * {@code @OneToMany(mappedBy)} on that owner's collection names them: what the write of the
-   * collection sets, so an edit mapper of {@code element} counts them as accounted for. Empty where
-   * {@code telescope-jpa} is not on the class path, since at run time {@code mappedBy} is answered
-   * by its policy, as {@link #generated} is.
-   */
-  List<String> backReferences(final TypeElement element) {
-    final var names = new ArrayList<String>();
-    for (final var property : props.properties(element.asType())) {
-      if (backReferenceOf(element, property.name(), null) != null) names.add(property.name());
-    }
-    return names;
-  }
-
-  /**
    * The back-reference property {@code name} of {@code element} is: the owner's collection whose
-   * {@code @OneToMany(mappedBy)} names it, as {@link #backReferences} finds them, or one with no
-   * collection where it is {@code pinned}, the property a {@code backReference} row names; null
-   * where it is neither, or where {@code telescope-jpa} is not on the class path and no row names
-   * it.
+   * {@code @OneToMany(mappedBy)} names it, or one with no collection where it is {@code pinned},
+   * the property a {@code backReference} row names; null where it is neither, or where {@code
+   * telescope-jpa} is not on the class path and no row names it.
    */
   ReferenceShapes.BackReference backReferenceOf(final TypeElement element, final String name, final String pinned) {
     if (name.equals(pinned)) return new ReferenceShapes.BackReference(null);

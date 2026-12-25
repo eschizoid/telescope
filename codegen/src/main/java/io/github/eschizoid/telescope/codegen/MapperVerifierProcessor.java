@@ -33,11 +33,9 @@ import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
 import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
-import io.github.eschizoid.telescope.internal.pairing.ReferenceShapes;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
-import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -134,8 +132,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
   private static final Set<String> MAPPER_TYPES = Set.of(
     "io.github.eschizoid.telescope.conversion.TwoWayMapper",
     "io.github.eschizoid.telescope.conversion.Mapper",
-    "io.github.eschizoid.telescope.MapChain",
-    "io.github.eschizoid.telescope.conversion.EditMapper"
+    "io.github.eschizoid.telescope.MapChain"
   );
 
   private static final String MERGE_STEP_FQN = "io.github.eschizoid.telescope.mapping.MergeStep";
@@ -722,9 +719,8 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
 
   /**
    * The services the rows of {@code field}, a {@code @Bridge} field, call, in the order its mapper
-   * lists them: its own rows', then those of each field a {@code via} row names, then those of each
-   * edit mapper field of its class an element pair converts through; null where a row cannot be
-   * read, which leaves the binding to the check {@code with} makes when it runs.
+   * lists them: its own rows', then those of each field a {@code via} row names; null where a row
+   * cannot be read, which leaves the binding to the check {@code with} makes when it runs.
    */
   private List<ServiceUse> fieldServices(
     final FieldRows rows,
@@ -751,42 +747,11 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           uses.add(new ServiceUse(use.service(), use.row(), use.in() == null ? nestedLabel(nested) : use.in()));
       }
     }
-    if (parsed.edits()) for (final var member : field.getEnclosingElement().getEnclosedElements()) {
-      if (
-        !(member instanceof VariableElement other) || other.equals(field) || !FieldRows.annotatedBridge(other)
-      ) continue;
-      if (!(other.asType() instanceof DeclaredType declared) || declared.getTypeArguments().size() != 2) continue;
-      if (!elementPairOf(parsed, declared)) continue;
-      final var theirs = fieldServices(rows, other, seen);
-      if (theirs == null) return null;
-      for (final var use : theirs)
-        uses.add(new ServiceUse(use.service(), use.row(), use.in() == null ? nestedLabel(other) : use.in()));
-    }
     return label.isEmpty() ? null : uses;
   }
 
   private static String nestedLabel(final VariableElement field) {
     return field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
-  }
-
-  /**
-   * Whether the edit mapper {@code declared} names converts the elements of a collection the source
-   * of {@code parsed} holds into those of a collection its target holds.
-   */
-  private boolean elementPairOf(final FieldRows.Parsed parsed, final DeclaredType declared) {
-    final var source = types.erasure(declared.getTypeArguments().get(0));
-    final var target = types.erasure(declared.getTypeArguments().get(1));
-    return holdsElementsOf(parsed.source(), source) && holdsElementsOf(parsed.target(), target);
-  }
-
-  private boolean holdsElementsOf(final TypeElement owner, final TypeMirror element) {
-    for (final var member : elements.getAllMembers(owner)) {
-      if (!(member instanceof ExecutableElement accessor) || !accessor.getParameters().isEmpty()) continue;
-      if (!(accessor.getReturnType() instanceof DeclaredType returned)) continue;
-      if (returned.getTypeArguments().size() != 1) continue;
-      if (types.isSameType(types.erasure(returned.getTypeArguments().getFirst()), element)) return true;
-    }
-    return false;
   }
 
   private final class CallSiteScanner extends TreePathScanner<Void, Void> {
@@ -828,17 +793,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
     private boolean callCaseRowsComplete = true;
     // The drop rows of the call being verified given no target class.
     private List<KeyedRow> callTopLevelDrops = List.of();
-    // Whether the call being verified is Telescope.edits, which is strict on both sides with the
-    // properties no edit writes counted as filled, and alone takes keep and a via naming an edit
-    // mapper.
-    private boolean callEdits;
-    // The back-reference each backReference row of the call being verified names, by the qualified
-    // name of the element class, its property first.
-    private Map<String, String[]> callBackReferences = Map.of();
-    // The target properties the keep rows of the call being verified name, and those a constant or
-    // compute row writes through their accessor, which take no source property of their name.
-    private final Set<String> callKept = new LinkedHashSet<>();
-    private final Set<String> callComputed = new LinkedHashSet<>();
 
     @Override
     public Void visitMethodInvocation(final MethodInvocationTree node, final Void unused) {
@@ -894,10 +848,9 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       if (!owner.getQualifiedName().contentEquals(TELESCOPE_FQN)) return;
       final var name = method.getSimpleName().toString();
       final boolean strict;
-      callEdits = name.equals("edits");
       switch (name) {
         case "mapper" -> strict = true;
-        case "mapperForward", "edits" -> strict = false;
+        case "mapperForward" -> strict = false;
         case "merge" -> {
           if (!suppressed()) verifyMergeCall(node);
           return;
@@ -1009,8 +962,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       callCaseRows = List.of();
       callCaseRowsComplete = true;
       callTopLevelDrops = List.of();
-      callKept.clear();
-      callComputed.clear();
       if (srcEl != null && tgtEl != null) nestedClaims = claimsOf(args, srcEl, tgtEl, strict);
       if (
         srcEl != null &&
@@ -1039,7 +990,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       final var writes = new PairWrites(srcSimple, tgtSimple, strict);
       final var hintTargets = new HashSet<String>();
       final var backReferences = new LinkedHashMap<String, String[]>();
-      callBackReferences = backReferences;
       var analyzable = true;
       var permissive = false;
 
@@ -1156,54 +1106,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
             name -> noWriteMember(srcEl, name)
           );
           for (final var refusal : refusals) report(node, refusal);
-        } else if (callEdits) {
-          final var srcSlot = srcEl.getKind() == ElementKind.RECORD ? "field" : "property";
-          final var tgtSlot = tgtEl.getKind() == ElementKind.RECORD ? "field" : "property";
-          final var editClaimed = new LinkedHashSet<>(claimedTgt);
-          editClaimed.addAll(callComputed);
-          final var editMatch = PairingRules.matchFields(
-            List.copyOf(srcProps.keySet()),
-            List.copyOf(tgtProps.keySet()),
-            consumed,
-            editClaimed
-          );
-          final var links = new MirrorLinks(elements, types, props);
-          final var noEdit = new LinkedHashSet<>(callKept);
-          noEdit.addAll(links.generated(tgtEl));
-          noEdit.addAll(links.backReferences(tgtEl));
-          final var pinned = backReferences.get(tgtEl.getQualifiedName().toString());
-          if (pinned != null) noEdit.add(pinned[0]);
-          final var pathFilled = callRowsComplete ? filledAt(srcEl, tgtEl) : null;
-          // A version an edit cannot read, on a field with no getter, cannot be checked.
-          for (final var name : srcProps.keySet()) {
-            if (consumed.contains(name) || tgtProps.containsKey(name) || !links.versionNamed(tgtEl, name)) continue;
-            report(node, VersionChecks.noGetter(new VersionChecks.Names(tgtSimple, name, srcSimple, name)));
-          }
-          // Only the persistence provider writes a version; an edit sends it under its own name.
-          for (final var version : links.versions(tgtEl)) {
-            final var written =
-              claimedTgt.contains(version) ||
-              callComputed.contains(version) ||
-              (pathFilled != null && pathFilled.contains(version));
-            if (written) report(node, VersionChecks.writtenByRow(tgtSimple, version));
-          }
-          Set<String> filled = null;
-          if (pathFilled != null) {
-            filled = new LinkedHashSet<>(pathFilled);
-            filled.addAll(noEdit);
-          }
-          final var read = callRowsComplete && callPathReadsKnown ? pathReadsAt(srcEl, tgtEl) : null;
-          final var refusals = Unpaired.editRefusals(
-            new Unpaired.Sides(srcSimple, tgtSimple, srcSlot, tgtSlot),
-            List.copyOf(srcProps.keySet()),
-            editMatch,
-            filled,
-            read,
-            name -> noWriteMember(tgtEl, name),
-            name -> noWriteMember(srcEl, name)
-          );
-          for (final var refusal : refusals) report(node, refusal);
-          reportAmbiguousElementMappers(node, srcEl, tgtEl, srcProps, tgtProps, editMatch.matched());
         }
         final var seen = new HashSet<String>();
         seen.add(pairKey(srcEl, tgtEl));
@@ -1214,164 +1116,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
         reportCollections(node, srcEl, tgtEl, srcProps, tgtProps, match.matched(), !strict, backReferences);
       }
       verifyRowsVisited(node, args, srcType, tgtType, srcEl, tgtEl, strict);
-    }
-
-    /**
-     * Reports each property of an edit call matched by name whose pair, or whose elements' pair,
-     * has more than one edit mapper of its own among the static fields an edit mapper looks in: the
-     * class holding the call and the pair's two classes, which the mapper refuses when it is built.
-     */
-    private void reportAmbiguousElementMappers(
-      final MethodInvocationTree node,
-      final TypeElement srcEl,
-      final TypeElement tgtEl,
-      final Map<String, TypeMirror> srcProps,
-      final Map<String, TypeMirror> tgtProps,
-      final List<String> matched
-    ) {
-      final var holder = enclosingClass();
-      for (final var name : matched) {
-        final var pairSource = valueClass(srcProps.get(name));
-        final var pairTarget = valueClass(tgtProps.get(name));
-        if (pairSource == null || pairTarget == null) continue;
-        final var classes = new LinkedHashSet<TypeElement>();
-        if (holder != null) classes.add(holder);
-        classes.add(pairSource);
-        classes.add(pairTarget);
-        final var fields = new ArrayList<String>();
-        for (final var type : classes) {
-          for (final var field : ElementFilter.fieldsIn(type.getEnclosedElements())) {
-            if (!field.getModifiers().contains(Modifier.STATIC)) continue;
-            if (!(field.asType() instanceof DeclaredType declared) || declared.getTypeArguments().size() != 2) continue;
-            if (!(declared.asElement() instanceof TypeElement mapper)) continue;
-            if (!mapper.getQualifiedName().contentEquals(FieldRows.EDIT_MAPPER_FQN)) continue;
-            final var arguments = declared.getTypeArguments();
-            if (
-              types.isSameType(types.erasure(arguments.get(0)), types.erasure(pairSource.asType())) &&
-              types.isSameType(types.erasure(arguments.get(1)), types.erasure(pairTarget.asType()))
-            ) fields.add(type.getSimpleName() + "." + field.getSimpleName());
-          }
-        }
-        if (fields.size() > 1) report(
-          node,
-          PairingMessages.editElementMappersAmbiguous(
-            srcEl.getSimpleName().toString(),
-            tgtEl.getSimpleName().toString(),
-            name,
-            fields
-          )
-        );
-        if (!fields.isEmpty()) continue;
-        // An edit mapper of the pair declared where no edit mapper looks is one the mapper converts
-        // by name past, which the processor refuses for a @Bridge field.
-        final var elsewhere = inBridgeField() ? null : editMapperFieldOf(pairSource, pairTarget, classes);
-        if (elsewhere != null) report(
-          node,
-          PairingMessages.editElementMapperUnreached(
-            srcEl.getSimpleName().toString(),
-            tgtEl.getSimpleName().toString(),
-            name,
-            ownerLabel(holder),
-            elsewhere
-          )
-        );
-      }
-    }
-
-    /**
-     * A static field of the compilation, outside {@code looked}, whose type is {@code
-     * EditMapper<source, target>}, as {@code Class.FIELD}, or null.
-     */
-    private String editMapperFieldOf(
-      final TypeElement source,
-      final TypeElement target,
-      final Set<TypeElement> looked
-    ) {
-      for (final var unit : units.values()) {
-        for (final var declaration : unit.getTypeDecls()) {
-          final var path = TreePath.getPath(unit, declaration);
-          if (path == null || !(trees.getElement(path) instanceof TypeElement type)) continue;
-          final var found = editMapperFieldIn(type, source, target, looked);
-          if (found != null) return found;
-        }
-      }
-      return null;
-    }
-
-    private String editMapperFieldIn(
-      final TypeElement type,
-      final TypeElement source,
-      final TypeElement target,
-      final Set<TypeElement> looked
-    ) {
-      if (!looked.contains(type)) {
-        for (final var field : ElementFilter.fieldsIn(type.getEnclosedElements())) {
-          if (!field.getModifiers().contains(Modifier.STATIC)) continue;
-          if (!(field.asType() instanceof DeclaredType declared) || declared.getTypeArguments().size() != 2) continue;
-          if (!(declared.asElement() instanceof TypeElement mapper)) continue;
-          if (!mapper.getQualifiedName().contentEquals(FieldRows.EDIT_MAPPER_FQN)) continue;
-          final var arguments = declared.getTypeArguments();
-          if (
-            types.isSameType(types.erasure(arguments.get(0)), types.erasure(source.asType())) &&
-            types.isSameType(types.erasure(arguments.get(1)), types.erasure(target.asType()))
-          ) return type.getSimpleName() + "." + field.getSimpleName();
-        }
-      }
-      for (final var nested : ElementFilter.typesIn(type.getEnclosedElements())) {
-        final var found = editMapperFieldIn(nested, source, target, looked);
-        if (found != null) return found;
-      }
-      return null;
-    }
-
-    /**
-     * Whether the call being scanned initialises a {@code @Bridge} field, which the processor
-     * checks.
-     */
-    private boolean inBridgeField() {
-      for (var path = getCurrentPath(); path != null; path = path.getParentPath()) {
-        if (!(path.getLeaf() instanceof VariableTree)) continue;
-        final var field = trees.getElement(path);
-        if (field == null) return false;
-        for (final var annotation : field.getAnnotationMirrors()) {
-          if (
-            ((TypeElement) annotation.getAnnotationType().asElement()).getQualifiedName().contentEquals(BRIDGE_FQN)
-          ) return true;
-        }
-        return false;
-      }
-      return false;
-    }
-
-    /** The call being scanned as its class and the field it initialises, or its class alone. */
-    private String ownerLabel(final TypeElement holder) {
-      final var name = holder == null ? "" : holder.getSimpleName().toString();
-      for (var path = getCurrentPath(); path != null; path = path.getParentPath()) {
-        if (path.getLeaf() instanceof VariableTree variable) return name + "." + variable.getName();
-      }
-      return name;
-    }
-
-    /** The class whose body holds the call being scanned. */
-    private TypeElement enclosingClass() {
-      for (var path = getCurrentPath(); path != null; path = path.getParentPath()) {
-        if (path.getLeaf() instanceof ClassTree && trees.getElement(path) instanceof TypeElement type) return type;
-      }
-      return null;
-    }
-
-    /**
-     * The class a property of type {@code type} holds a value of, its element's for a collection
-     * and its value's for a map: a record or a class outside the JDK, or null.
-     */
-    private TypeElement valueClass(final TypeMirror type) {
-      if (!(type instanceof DeclaredType declared)) return null;
-      var held = declared;
-      final var arguments = declared.getTypeArguments();
-      if (!arguments.isEmpty() && arguments.getLast() instanceof DeclaredType last) held = last;
-      if (!(held.asElement() instanceof TypeElement element)) return null;
-      if (element.getQualifiedName().toString().startsWith("java.")) return null;
-      return element.getKind() == ElementKind.CLASS || element.getKind() == ElementKind.RECORD ? element : null;
     }
 
     /**
@@ -2578,8 +2322,8 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
 
     /**
      * The rows construction reads {@code row} as, each keyed as {@link #keyedRow} keys it: one per
-     * property a {@code keep} or {@code drop} naming several names, at that property's accessor,
-     * and otherwise the row itself; null when one of them cannot be read from the call.
+     * property a {@code drop} naming several names, at that property's accessor, and otherwise the
+     * row itself; null when one of them cannot be read from the call.
      */
     private List<KeyedRow> keyedRows(
       final MethodInvocationTree row,
@@ -2589,7 +2333,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       final boolean strict
     ) {
       final var name = rowExec.getSimpleName().toString();
-      if (!rowExec.isVarArgs() || !(name.equals("keep") || name.equals("drop"))) {
+      if (!rowExec.isVarArgs() || !name.equals("drop")) {
         final var one = keyedRow(row, rowExec, srcEl, tgtEl, strict);
         return one == null ? null : List.of(one);
       }
@@ -2597,11 +2341,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       for (final var arg : row.getArguments()) {
         final var prop = accessorProp(arg);
         if (prop == null) return null;
-        rows.add(
-          name.equals("keep")
-            ? new KeyedRow(arg, srcEl, prop.owner(), PairWalk.RowKind.KEEP, null, prop.method())
-            : new KeyedRow(arg, prop.owner(), tgtEl, PairWalk.RowKind.DROP, prop.method(), null)
-        );
+        rows.add(new KeyedRow(arg, prop.owner(), tgtEl, PairWalk.RowKind.DROP, prop.method(), null));
       }
       return rows;
     }
@@ -2670,11 +2410,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
         }
         case "toOrElse", "toOrElseGet", "toFormatted", "toFormattedNumber", "via" -> {
           return accessorRow(row, PairWalk.RowKind.CONVERTING);
-        }
-        case "keep" -> {
-          final var tgt = accessorProp(rowArgs.isEmpty() ? null : rowArgs.get(0));
-          if (tgt == null) return null;
-          return new KeyedRow(row, srcEl, tgt.owner(), PairWalk.RowKind.KEEP, null, tgt.method());
         }
         case "drop" -> {
           final var src = accessorProp(rowArgs.isEmpty() ? null : rowArgs.get(0));
@@ -2981,18 +2716,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       );
     }
 
-    /** Whether {@code arg} is an expression of an edit mapper's type. */
-    private boolean namesEditMapper(final ExpressionTree arg) {
-      final var path = TreePath.getPath(getCurrentPath().getCompilationUnit(), arg);
-      final var type = path == null ? null : trees.getTypeMirror(path);
-      return (
-        type != null &&
-        types.erasure(type) instanceof DeclaredType declared &&
-        declared.asElement() instanceof TypeElement element &&
-        element.getQualifiedName().contentEquals(FieldRows.EDIT_MAPPER_FQN)
-      );
-    }
-
     /**
      * Whether {@code arg} is typed as a {@code Mapper}, a chain included, which converts one way.
      */
@@ -3040,21 +2763,7 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
             verifyTargetPath(row, rowName, rowArgs.get(1), tgtType, srcSimple, tgtSimple);
           }
           if (src == null || tgt == null) return false;
-          if ("via".equals(rowName) && rowArgs.size() == 3 && !callEdits && namesEditMapper(rowArgs.get(2))) {
-            report(
-              row,
-              PairingMessages.viaEditsOutsideEdits(
-                forwardOnly ? "Telescope.mapperForward" : "Telescope.mapper",
-                srcSimple,
-                tgtSimple,
-                src.name()
-              )
-            );
-            return true;
-          }
-          if (
-            "via".equals(rowName) && rowArgs.size() == 3 && !callEdits && !forwardOnly && namesOneWay(rowArgs.get(2))
-          ) {
+          if ("via".equals(rowName) && rowArgs.size() == 3 && !forwardOnly && namesOneWay(rowArgs.get(2))) {
             report(row, PairingMessages.viaOneWayInTwoWay(srcSimple, tgtSimple, src.name()));
             return true;
           }
@@ -3093,36 +2802,9 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
             final var sides = classSides(src.owner(), tgt.owner());
             final var srcName = propertyName(src.method(), src.owner());
             final var tgtName = propertyName(tgt.method(), tgt.owner());
-            // An accessor that reads no property is refused by construction for that alone. A row
-            // writing an edit's version is refused for that, whatever the two types.
-            final var writesVersion =
-              callEdits && new MirrorLinks(elements, types, props).versions(tgt.owner()).contains(tgtName);
-            if (sides.source().containsKey(srcName) && sides.target().containsKey(tgtName) && !writesVersion) {
+            // An accessor that reads no property is refused by construction for that alone.
+            if (sides.source().containsKey(srcName) && sides.target().containsKey(tgtName)) {
               verifyProperty(src.owner(), tgt.owner(), sides, srcName, tgtName, componentName, row, seen, forwardOnly);
-            }
-          }
-          return true;
-        }
-        case "keep" -> {
-          if (rowArgs.isEmpty()) return false;
-          for (final var arg : rowArgs) {
-            final var tgt = accessorProp(arg);
-            if (tgt == null) return false;
-            final Tree at = rowArgs.size() == 1 ? row : arg;
-            if (!callEdits) {
-              report(
-                at,
-                PairingMessages.keepOutsideEdits(
-                  forwardOnly ? "Telescope.mapperForward" : "Telescope.mapper",
-                  srcSimple,
-                  tgtSimple,
-                  tgt.name()
-                )
-              );
-              return true;
-            }
-            if (!callKept.add(tgt.name()) || callComputed.contains(tgt.name()) || !claimedTgt.add(tgt.name())) {
-              report(at, PairingMessages.keepBesideWrite(srcSimple, tgtSimple, tgt.name()));
             }
           }
           return true;
@@ -3174,12 +2856,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
           final var tgt = accessorProp(arg);
           if (tgt != null) verifyWrittenOnTarget(row, rowName, tgt, tgtType, srcSimple, tgtSimple);
           else verifyTargetPath(row, rowName, arg, tgtType, srcSimple, tgtSimple);
-          if (tgt != null && callEdits) {
-            if (callKept.contains(tgt.name())) {
-              report(row, PairingMessages.keepBesideWrite(srcSimple, tgtSimple, tgt.name()));
-            }
-            callComputed.add(tgt.name());
-          }
           if ("compute".equals(rowName)) verifyComputeReference(rowExec, rowArgs.get(1), tgt, srcType, tgtType);
           return true;
         }
@@ -3237,12 +2913,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       if (!hintTargets.add(binaryName)) report(row, PairingMessages.duplicateWriteBeanHint(binaryName));
     }
 
-    /** The property a backReference row of the call names on {@code element}, or null. */
-    private String pinnedBackReference(final TypeElement element) {
-      final var pinned = callBackReferences.get(element.getQualifiedName().toString());
-      return pinned == null ? null : pinned[0];
-    }
-
     /**
      * Replay construction's pairing of property {@code srcName} of {@code srcEl} with property
      * {@code tgtName} of {@code tgtEl}, whose properties are {@code sides} ({@link #classSides}).
@@ -3263,34 +2933,6 @@ public final class MapperVerifierProcessor extends AbstractProcessor {
       final Set<String> seen,
       final boolean forwardOnly
     ) {
-      // An edit writes a property the persistence mapping makes a reference to another entity as
-      // the entity its source names by identifier, or refuses a source that names none.
-      // An edit never writes a version, and checks the one its source sends under the version's
-      // name against the version a held target holds, which it refuses a source of another type
-      // for.
-      if (callEdits && srcName.equals(tgtName)) {
-        final var links = new MirrorLinks(elements, types, props);
-        if (links.versions(tgtEl).contains(tgtName)) {
-          final var refusal = links.versionRefusal(tgtEl, tgtName, srcEl, srcName, sides.source().get(srcName));
-          if (refusal != null) report(at, refusal);
-          return;
-        }
-      }
-      if (callEdits) {
-        final var decided = new MirrorLinks(elements, types, props).referenceFrom(
-          tgtEl,
-          tgtName,
-          srcEl,
-          srcName,
-          sides.source().get(srcName),
-          pinnedBackReference(tgtEl),
-          false
-        );
-        if (decided != null) {
-          if (decided.shape() instanceof ReferenceShapes.Refused refused) report(at, refused.message());
-          return;
-        }
-      }
       final var paired = rules.pairedTypes(
         sides.source().get(srcName),
         sides.target().get(tgtName),

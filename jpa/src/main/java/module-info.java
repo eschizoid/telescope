@@ -4,9 +4,9 @@
  * increment of a {@code mappedBy} collection alone is made through Hibernate, in one class linked
  * only where Hibernate is present.
  *
- * <p>The module exports one package, {@code edits}, holding the exception it refuses an edit made
- * against a stale version with, for a handler to catch. It registers two providers with {@code
- * telescope-core}:
+ * <p>The module exports one package, {@code edits}, holding the exception a service refuses a
+ * change made against a stale version with, which both starters answer with 409. It registers two
+ * providers with {@code telescope-core}:
  *
  * <ul>
  *   <li>a {@code ContainerCopy.Policy} that shares a same-typed container the provider reports as

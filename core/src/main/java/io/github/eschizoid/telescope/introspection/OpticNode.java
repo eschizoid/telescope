@@ -40,23 +40,13 @@ public sealed interface OpticNode {
      */
     MISSING_SOURCE,
     /**
-     * A target property of an edit mapper that a {@code Mapping.keep(tgt)} row says no edit writes.
-     */
-    KEPT,
-    /**
-     * A target property of an edit mapper whose persistence mapping generates its value, an
-     * identifier with a generator or a version, which no edit writes into a held target.
+     * A target property of a chain whose persistence mapping generates its value, an identifier
+     * with a generator or a version, which the provider writes.
      */
     GENERATED,
     /**
-     * A target property of an edit mapper that is the version its persistence provider increments,
-     * and that the source sends under its name: compared with the version a held target holds
-     * before anything is written, and never written itself.
-     */
-    VERSION_CHECKED,
-    /**
-     * A target property of an edit mapper that points back at the owner of the collection the
-     * target is an element of, which the collection's write sets.
+     * A target property of a chain that points back at the owner of the collection the target is an
+     * element of, which the collection's write sets.
      */
     BACK_REFERENCE,
   }
@@ -185,19 +175,6 @@ public sealed interface OpticNode {
     public String toString() {
       final var name = service.getSimpleName();
       return line + ", " + (bound ? name + " bound" : "no " + name + " bound");
-    }
-  }
-
-  /**
-   * An edit mapper's {@code property} of {@code owner}, written by name, whose values convert
-   * through {@code mapper}, the edit mapper its class declares for their pair, as {@code
-   * OrderMappers.LINE}. {@link #toString()} is the line {@code explain()} prints for it, as in
-   * {@code Order.lines: elements through OrderMappers.LINE}.
-   */
-  record ElementsThrough(Class<?> owner, String property, String mapper) implements Row {
-    @Override
-    public String toString() {
-      return owner.getSimpleName() + "." + property + ": elements through " + mapper;
     }
   }
 

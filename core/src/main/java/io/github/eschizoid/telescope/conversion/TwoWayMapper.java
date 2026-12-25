@@ -18,14 +18,12 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -93,93 +91,6 @@ public class TwoWayMapper<A, B> {
    */
   public record CaseEntry(Class<?> sourceCase, Class<?> targetCase, TwoWayMapper<?, ?> mapper) {}
 
-  /**
-   * <b>Module-internal seam — NOT public API.</b> What the mapper an {@link EditMapper} runs needs
-   * beyond its table, both decided when it is built. {@code sentBy} gives, for each target property
-   * the table writes, the reader of the partial whose null value means the partial did not send it,
-   * or null where the property is always sent, as a {@code compute} or {@code constant} row's is.
-   * {@code paths} are the rows writing the target through a path, which {@code into} and {@code
-   * patchInto} write into the objects the target holds, and {@code patch} into a copy of the base.
-   * Declared {@code public} for the same reason as {@link PatchEntry}.
-   */
-  public record EditWrites(Map<String, Function<Object, Object>> sentBy, List<PathEdit> paths) {
-    /** The writes of a mapper with no path rows. */
-    public EditWrites {
-      sentBy = Collections.unmodifiableMap(new LinkedHashMap<>(sentBy));
-      paths = List.copyOf(paths);
-    }
-  }
-
-  /**
-   * <b>Module-internal seam — NOT public API.</b> One row of an edit mapper writing its target
-   * through a path: {@code sentBy} reads the partial, null where the row reads nothing of it;
-   * {@code gate} is the predicate of a {@code when} row around it, or null; {@code leaf} reads the
-   * value {@code forward} wrote at the path's end; {@code inPlace} writes a value into a target's
-   * objects along the path; {@code copied} answers a copy of an object with the value written along
-   * the path.
-   */
-  public record PathEdit(
-    Function<Object, Object> sentBy,
-    Predicate<Object> gate,
-    Function<Object, Object> leaf,
-    BiConsumer<Object, Object> inPlace,
-    BiFunction<Object, Object, Object> copied
-  ) {}
-
-  /**
-   * <b>Module-internal seam — NOT public API.</b> A version an edit checks: {@code property} names
-   * the target's version, and {@code sent} reads the value the source sends for it, null where it
-   * sends none. Declared {@code public} for the same reason as {@link PatchEntry}.
-   */
-  public record VersionCheck(String property, Function<Object, Object> sent) {}
-
-  /**
-   * <b>Module-internal seam — NOT public API.</b> {@code mapper}, comparing each version {@code
-   * versions} names with the one a target it writes into in place holds before it writes anything:
-   * {@code into}, an edit mapper's {@code patchInto} and {@code patch}, and the write of one
-   * element a container policy makes in place.
-   */
-  public static <A, B> TwoWayMapper<A, B> checkingVersions(
-    final TwoWayMapper<A, B> mapper,
-    final List<VersionCheck> versions
-  ) {
-    return versions.isEmpty() ? mapper : new TwoWayMapper<>(mapper, List.copyOf(versions));
-  }
-
-  /**
-   * <b>Module-internal seam — NOT public API.</b> The mapper an {@link EditMapper} runs: {@code
-   * forward} and {@code into} as {@link #ofIso} builds them, with the target paths of {@code edits}
-   * written in place by {@code into}, and the sparse writes {@link EditMapper#patchInto} and {@link
-   * EditMapper#patch} make. Fenced like {@link #ofIso}.
-   */
-  @SuppressWarnings("exports")
-  public static <A, B> TwoWayMapper<A, B> ofEdits(
-    final Iso<A, B> iso,
-    final Class<A> sourceClass,
-    final Class<B> targetClass,
-    final Map<String, PatchEntry> patchByTargetField,
-    final List<OpticNode> explainTrail,
-    final Reflective beanRefl,
-    final List<CaseEntry> cases,
-    final EditWrites edits
-  ) {
-    return new TwoWayMapper<>(
-      iso,
-      sourceClass,
-      targetClass,
-      cases == null ? patchByTargetField : Map.of(),
-      null,
-      null,
-      null,
-      null,
-      explainTrail,
-      cases,
-      null,
-      beanRefl,
-      Objects.requireNonNull(edits, "edits")
-    );
-  }
-
   private final Iso<A, B> iso;
   private final Class<A> sourceClass;
   private final Class<B> targetClass;
@@ -192,8 +103,6 @@ public class TwoWayMapper<A, B> {
   // The conversion intoElements() answers, decided the first time it is asked for, UNSET until
   // then.
   private volatile Object intoElements = UNSET;
-  // The accessors an edit mapper's patchInto writes each property of one target class through.
-  private volatile PatchIntoPlan editPlan;
   // Whether into fills a collection of each class written into through its adder.
   private final Map<Class<?>, Boolean> intoAdds = new ConcurrentHashMap<>();
   private final Map<String, PatchEntry> patchByTargetField;
@@ -245,12 +154,6 @@ public class TwoWayMapper<A, B> {
   // The generated bridge this mapper converts through, when it is one with no hooks, which the
   // class generated for a @Bridge field may then specialise. Null for every other mapper.
   private final BridgeFn<A, B> generated;
-
-  // Non-null for the mapper an EditMapper runs: what its sparse writes need beyond the table.
-  private final EditWrites edits;
-
-  // The versions a write into a held target compares before it writes; empty for most mappers.
-  private final List<VersionCheck> versions;
 
   // The services the mapper's rows call, its own and those of the mappers it converts through, or
   // null where it calls none.
@@ -307,7 +210,7 @@ public class TwoWayMapper<A, B> {
     final Class<B> targetClass,
     final Map<String, PatchEntry> patchByTargetField
   ) {
-    this(iso, sourceClass, targetClass, patchByTargetField, null, null, null, null, List.of(), null, null, null, null);
+    this(iso, sourceClass, targetClass, patchByTargetField, null, null, null, null, List.of(), null, null, null);
   }
 
   private TwoWayMapper(
@@ -322,12 +225,9 @@ public class TwoWayMapper<A, B> {
     final List<OpticNode> explainTrail,
     final List<CaseEntry> cases,
     final BiFunction<A, B, A> patcher,
-    final Reflective beanRefl,
-    final EditWrites edits
+    final Reflective beanRefl
   ) {
     this.iso = iso;
-    this.edits = edits;
-    this.versions = List.of();
     this.services = null;
     this.cases = cases == null ? null : List.copyOf(cases);
     this.patcher = patcher;
@@ -403,8 +303,6 @@ public class TwoWayMapper<A, B> {
     this.traced = built.traced;
     this.generated = built.generated;
     this.logger = built.logger;
-    this.edits = built.edits;
-    this.versions = built.versions;
     this.services = built.services;
   }
 
@@ -427,49 +325,7 @@ public class TwoWayMapper<A, B> {
     this.traced = from.traced;
     this.generated = from.generated;
     this.logger = from.logger;
-    this.edits = from.edits;
-    this.versions = from.versions;
     this.services = services;
-  }
-
-  /** {@code from}, checking {@code versions}. */
-  private TwoWayMapper(final TwoWayMapper<A, B> from, final List<VersionCheck> versions) {
-    this.iso = from.iso;
-    this.sourceClass = from.sourceClass;
-    this.targetClass = from.targetClass;
-    this.beanRefl = from.beanRefl;
-    this.sourceRefl = from.sourceRefl;
-    this.targetRefl = from.targetRefl;
-    this.patchByTargetField = from.patchByTargetField;
-    this.cases = from.cases;
-    this.patcher = from.patcher;
-    this.preForward = from.preForward;
-    this.postForward = from.postForward;
-    this.preBackward = from.preBackward;
-    this.postBackward = from.postBackward;
-    this.explainTrail = from.explainTrail;
-    this.traced = from.traced;
-    this.generated = from.generated;
-    this.logger = from.logger;
-    this.edits = from.edits;
-    this.versions = versions;
-    this.services = from.services;
-  }
-
-  /**
-   * Refuses, through {@link ContainerCopy#checkVersion}, a write of what {@code source} sends into
-   * {@code target} where a version {@code source} sends is not the one {@code target} holds. A
-   * version {@code source} does not send is not read from {@code target}.
-   */
-  private void checkVersions(final Object target, final Object source) {
-    if (versions.isEmpty() || source == null) return;
-    final var writeClass = Beans.persistentClassOf(target);
-    for (final var check : versions) {
-      final var sent = check.sent().apply(source);
-      if (sent == null) continue;
-      final var held = Beans.capturedReader(writeClass, check.property()).apply(target);
-      ContainerCopy.checkVersion(target, check.property(), held, sent);
-    }
   }
 
   /**
@@ -596,7 +452,6 @@ public class TwoWayMapper<A, B> {
       explainTrail,
       null,
       null,
-      null,
       null
     );
   }
@@ -640,8 +495,7 @@ public class TwoWayMapper<A, B> {
       explainTrail,
       null,
       null,
-      beanRefl,
-      null
+      beanRefl
     );
   }
 
@@ -670,7 +524,6 @@ public class TwoWayMapper<A, B> {
       explainTrail,
       cases,
       null,
-      null,
       null
     );
   }
@@ -690,35 +543,6 @@ public class TwoWayMapper<A, B> {
     final List<String> intoNames
   ) {
     return ofPatcher(iso, sourceClass, targetClass, patcher, intoNames, List.of());
-  }
-
-  /**
-   * <b>Module-internal seam — NOT public API.</b> A mapper over a generated bridge that converts
-   * forward only, as one {@code Telescope.merge} builds: {@code forward} and {@code backward} call
-   * {@code bridge} directly, {@link #patch} and {@link #into} refuse as they do on every mapper a
-   * merge builds, and {@link #explain()} reports {@code explainTrail}.
-   */
-  public static <A, B> TwoWayMapper<A, B> ofGeneratedForwardOnly(
-    final BridgeFn<A, B> bridge,
-    final Class<A> sourceClass,
-    final Class<B> targetClass,
-    final List<OpticNode> explainTrail
-  ) {
-    return new TwoWayMapper<>(
-      new GeneratedIso<>(bridge),
-      sourceClass,
-      targetClass,
-      null,
-      null,
-      null,
-      null,
-      null,
-      explainTrail,
-      null,
-      null,
-      null,
-      null
-    );
   }
 
   /**
@@ -765,7 +589,6 @@ public class TwoWayMapper<A, B> {
       explainTrail,
       null,
       patcher,
-      null,
       null
     );
   }
@@ -883,7 +706,7 @@ public class TwoWayMapper<A, B> {
    * {@code base}.
    *
    * <p>A partial written into an object in place, which is the update a managed entity needs, is an
-   * {@link EditMapper}'s {@code patchInto}, declared from the partial's class to the object's.
+   * {@link Updater}'s {@code update}, declared from the partial's class to the object's.
    *
    * <p>Between two sealed interfaces, {@code base} is patched by the mapper of its own case. A
    * {@code partial} of the case {@code base}'s case converts to overlays it there; a partial of any
@@ -1122,164 +945,10 @@ public class TwoWayMapper<A, B> {
     if (writer != null && writer.addsThroughAdders(Beans.persistentClassOf(target))) {
       final var deferred = AdderCalls.deferring(writer.targetClass, () -> forward(source));
       writeInto(target, deferred.value(), deferred.elements(), source);
-      return pathsWritten(target, deferred.value(), source, false);
+      return target;
     }
-    final var produced = forward(source);
-    writeInto(target, produced, null, source);
-    return pathsWritten(target, produced, source, false);
-  }
-
-  /**
-   * {@code target} once each target path of an edit mapper is written into the objects it holds,
-   * with the value {@code produced} holds at the path's end: every path whose {@code when} accepts
-   * {@code source}, or where {@code sparse} is true only those {@code source} sends a value for.
-   */
-  private B pathsWritten(final B target, final B produced, final A source, final boolean sparse) {
-    if (edits == null || produced == null) return target;
-    for (final var path : edits.paths()) {
-      if (path.gate() != null && !path.gate().test(source)) continue;
-      if (sparse && path.sentBy() != null && path.sentBy().apply(source) == null) continue;
-      final var value = path.leaf().apply(produced);
-      if (sparse && value == null) continue;
-      path.inPlace().accept(target, value);
-    }
+    writeInto(target, forward(source), null, source);
     return target;
-  }
-
-  /**
-   * Run by {@link EditMapper#patchInto}: writes into {@code target} only what {@code partial}
-   * sends, as {@link #into} writes, each property the value {@code forward(partial)} gives it. A
-   * property is sent where the partial's value of what its row reads is not null, and the value is
-   * not null either; one a {@code compute} or {@code constant} row fills is sent wherever its value
-   * is not null. A target path is written into the objects the target holds on the same terms.
-   */
-  @SuppressWarnings("unchecked")
-  B editPatchInto(final B target, final A partial) {
-    requireBound();
-    if (target == null) throw new NullPointerException("target");
-    if (cases != null) {
-      // Between two sealed interfaces the target is written by the mapper of its own case, and a
-      // partial of another case is ignored, since it would change which case the target is.
-      final var entry = caseOfTarget(target);
-      if (!entry.sourceCase().isInstance(partial)) return target;
-      return (B) ((TwoWayMapper<Object, Object>) entry.mapper()).editPatchInto(target, partial);
-    }
-    refuseRecordTarget(Beans.persistentClassOf(target));
-    if (partial == null) return target;
-    final var writeClass = Beans.persistentClassOf(target);
-    final B produced;
-    final Map<String, Object> deferred;
-    if (addsThroughAdders(writeClass)) {
-      final var built = AdderCalls.deferring(targetClass, () -> forward(partial));
-      produced = built.value();
-      deferred = built.elements();
-    } else {
-      produced = forward(partial);
-      deferred = null;
-    }
-    if (produced == null) return target;
-    checkVersions(target, partial);
-    final var readClass = Beans.persistentClassOf(produced);
-    final var plan = editPlan(writeClass);
-    final var slots = new ArrayList<IntoSlot>();
-    final var staged = new ArrayList<Object>();
-    for (final var name : intoNames()) {
-      if (!sent(name, partial)) continue;
-      final var slot =
-        readClass == writeClass
-          ? plan.slots().computeIfAbsent(name, n -> intoSlot(Beans.capturedReader(readClass, n), writeClass, n, true))
-          : intoSlot(Beans.capturedReader(readClass, name), writeClass, name, true);
-      final var value =
-        slot.adds() && deferred != null && deferred.containsKey(name)
-          ? deferred.get(name)
-          : slot.read().apply(produced);
-      if (value == null) continue;
-      slots.add(slot);
-      staged.add(value);
-    }
-    if (!slots.isEmpty()) writeSlots(
-      "patchInto",
-      target,
-      writeClass,
-      slots.toArray(IntoSlot[]::new),
-      staged.toArray(),
-      partial
-    );
-    return pathsWritten(target, produced, partial, true);
-  }
-
-  /**
-   * Whether {@code partial} sends target property {@code name}: the value its row reads of the
-   * partial is not null, or its row reads nothing of it. The reader is the one an edit mapper's
-   * writes decided, and for the mapper of a sealed case, built by the same walk, the source
-   * property the table converts from.
-   */
-  private boolean sent(final String name, final A partial) {
-    final Function<Object, Object> reader;
-    if (edits != null) reader = edits.sentBy().get(name);
-    else {
-      final var entry = patchByTargetField.get(name);
-      final var from = entry == null ? null : entry.sourceField();
-      reader = from == null ? null : value -> sourceRefl.read(value, from);
-    }
-    return reader == null || reader.apply(partial) != null;
-  }
-
-  /** The bound writers of {@link #editPatchInto} for a target of {@code writeClass}. */
-  private PatchIntoPlan editPlan(final Class<?> writeClass) {
-    final var known = editPlan;
-    if (known != null && known.writeClass() == writeClass) return known;
-    final var plan = new PatchIntoPlan(writeClass, new ConcurrentHashMap<>());
-    editPlan = plan;
-    return plan;
-  }
-
-  /**
-   * Run by {@link EditMapper#patch}: a copy of {@code base} with what {@code partial} sends laid
-   * over it, each sent property the value {@code forward(partial)} gives it, decided as {@link
-   * #editPatchInto} decides it, and each sent target path written into the copy. Every other
-   * property is the one {@code base} holds. Null for a null {@code base}.
-   */
-  @SuppressWarnings("unchecked")
-  B editPatch(final B base, final A partial) {
-    requireBound();
-    if (base == null) return null;
-    if (cases != null) {
-      final var entry = caseOfTarget(base);
-      final var sameCase = entry.sourceCase().isInstance(partial) ? partial : null;
-      return (B) ((TwoWayMapper<Object, Object>) entry.mapper()).editPatch(base, sameCase);
-    }
-    if (targetClass.isEnum() || (!targetClass.isRecord() && targetRefl.writerFor(targetClass) == null)) {
-      throw new UnsupportedOperationException(
-        "patch() rebuilds base property by property, and " +
-          targetClass.getName() +
-          " is an enum or a class no write strategy can build."
-      );
-    }
-    final var produced = partial == null ? null : forward(partial);
-    if (produced != null) checkVersions(base, partial);
-    HashMap<String, Object> overlay = null;
-    if (produced != null) for (final var name : intoNames()) {
-      if (!sent(name, partial)) continue;
-      final var value = targetRefl.read(produced, name);
-      if (value == null) continue;
-      if (overlay == null) overlay = new HashMap<>();
-      overlay.put(name, value);
-    }
-    final var laid = overlay;
-    Object rebuilt =
-      laid == null
-        ? targetRefl.construct(targetClass, name -> targetRefl.read(base, name))
-        : targetRefl.construct(targetClass, name ->
-            laid.containsKey(name) ? laid.get(name) : targetRefl.read(base, name)
-          );
-    if (produced != null && edits != null) for (final var path : edits.paths()) {
-      if (path.gate() != null && !path.gate().test(partial)) continue;
-      if (path.sentBy() != null && path.sentBy().apply(partial) == null) continue;
-      final var value = path.leaf().apply(produced);
-      if (value != null) rebuilt = path.copied().apply(rebuilt, value);
-    }
-    return (B) rebuilt;
   }
 
   /**
@@ -1344,7 +1013,6 @@ public class TwoWayMapper<A, B> {
     // Same null-table sentinel as patch(): the producing factory does not support target-mutating
     // operations at all — throw the UOE, don't NPE on the sentinel.
     if (patchByTargetField == null) throw new UnsupportedOperationException(UNSUPPORTED.formatted("into()"));
-    checkVersions(target, from);
     // Writers bind to the target's persistent class, not the declared one: a mapper declared
     // against a base or @MappedSuperclass type is routinely handed a concrete subclass, and the
     // setter that matters may exist only there. persistentClassOf collapses a proxy back to its
@@ -1357,8 +1025,8 @@ public class TwoWayMapper<A, B> {
       final var names = intoNames();
       final var slots = new IntoSlot[names.size()];
       var i = 0;
-      for (final var name : names) slots[i++] = intoSlot(null, writeClass, name, false);
-      return writeSlots("into", target, writeClass, slots, new Object[slots.length], from);
+      for (final var name : names) slots[i++] = intoSlot(null, writeClass, name);
+      return writeSlots(target, writeClass, slots, new Object[slots.length], from);
     }
     final var slots = intoSlots(Beans.persistentClassOf(produced), writeClass);
     final var staged = new Object[slots.length];
@@ -1369,7 +1037,7 @@ public class TwoWayMapper<A, B> {
           ? deferred.get(slot.name())
           : slot.read().apply(produced);
     }
-    return writeSlots("into", target, writeClass, slots, staged, from);
+    return writeSlots(target, writeClass, slots, staged, from);
   }
 
   /**
@@ -1382,11 +1050,10 @@ public class TwoWayMapper<A, B> {
    * properties are written before every other property, those with no setter first, so a container
    * found unchangeable only when it is written leaves every other property as it was. {@code from}
    * is the value whose containers {@code staged}'s were converted from, or null where it is not
-   * known. {@code operation} is the operation writing, which a refusal names.
+   * known.
    */
   @SuppressWarnings("unchecked")
   private <T> T writeSlots(
-    final String operation,
     final T target,
     final Class<?> writeClass,
     final IntoSlot[] slots,
@@ -1408,7 +1075,7 @@ public class TwoWayMapper<A, B> {
       }
       held[i] = slot.held().apply(target);
       prepared[i] = ContainerCopy.refuseUnwritable(
-        operation,
+        "into",
         held[i],
         staged[i],
         slot.write() != null,
@@ -1432,7 +1099,7 @@ public class TwoWayMapper<A, B> {
           continue;
         }
         final var written = ContainerCopy.refill(
-          operation,
+          "into",
           source,
           targetName,
           target,
@@ -1534,7 +1201,6 @@ public class TwoWayMapper<A, B> {
     final var readClass = Beans.persistentClassOf(produced);
     final var slots = intoSlots(readClass, writeClass);
     if (!write) {
-      checkVersions(target, from);
       for (final var slot : slots) {
         if (slot.held() == null) continue;
         ContainerCopy.refuseUnwritable(
@@ -1565,7 +1231,7 @@ public class TwoWayMapper<A, B> {
     }
     final var staged = new Object[slots.length];
     for (var i = 0; i < slots.length; i++) staged[i] = slots[i].read().apply(produced);
-    writeSlots("into", target, writeClass, slots, staged, from);
+    writeSlots(target, writeClass, slots, staged, from);
   }
 
   /**
@@ -1576,7 +1242,6 @@ public class TwoWayMapper<A, B> {
    */
   private boolean writesConverted() {
     if (patchByTargetField == null || cases != null || targetClass.isRecord()) return false;
-    if (edits != null && !edits.paths().isEmpty()) return false;
     if (addsThroughAdders(targetClass)) return false;
     try {
       intoSlots(targetClass, targetClass);
@@ -1637,16 +1302,9 @@ public class TwoWayMapper<A, B> {
   /**
    * The accessors {@link #into} writes property {@code name} of a {@code writeClass} target with:
    * for a container it refills in place, its getter, how its elements are tied to the target, and
-   * its setter where the class has one; for any other property its setter, which it has to have. A
-   * property with no setter is refused in an edit mapper's {@code patchInto}'s words where {@code
-   * patchWording} is true.
+   * its setter where the class has one; for any other property its setter, which it has to have.
    */
-  private IntoSlot intoSlot(
-    final Function<Object, Object> read,
-    final Class<?> writeClass,
-    final String name,
-    final boolean patchWording
-  ) {
+  private IntoSlot intoSlot(final Function<Object, Object> read, final Class<?> writeClass, final String name) {
     final var links = linksOf(writeClass, name);
     if ((links != null && links.throughAdder()) || Beans.refilledInPlace(writeClass, name)) return new IntoSlot(
       name,
@@ -1658,7 +1316,7 @@ public class TwoWayMapper<A, B> {
       sentReaderOf(name),
       null
     );
-    return new IntoSlot(name, read, intoWriter(writeClass, name, patchWording), null, null, null, null, null);
+    return new IntoSlot(name, read, intoWriter(writeClass, name), null, null, null, null, null);
   }
 
   /** The case entry {@code value}, a value of the sealed source, belongs to. */
@@ -1721,9 +1379,6 @@ public class TwoWayMapper<A, B> {
     }
   }
 
-  /** The target class an edit mapper's {@code patchInto}'s bound slots are valid for. */
-  private record PatchIntoPlan(Class<?> writeClass, ConcurrentHashMap<String, IntoSlot> slots) {}
-
   /** The class pair a bound slot array is valid for, alongside the array. */
   private record IntoPlan(Class<?> readClass, Class<?> writeClass, IntoSlot[] slots) {}
 
@@ -1766,10 +1421,7 @@ public class TwoWayMapper<A, B> {
     final var built = new IntoSlot[names.size()];
     var i = 0;
     for (final var name : names)
-      built[i++] = intoSlot(Beans.capturedReader(readClass, name), writeClass, name, false).copying(
-        readClass,
-        writeClass
-      );
+      built[i++] = intoSlot(Beans.capturedReader(readClass, name), writeClass, name).copying(readClass, writeClass);
     intoPlan = new IntoPlan(readClass, writeClass, built);
     return built;
   }
@@ -1780,26 +1432,15 @@ public class TwoWayMapper<A, B> {
    * place. Every writer is bound before the first write, so a refused call leaves the target as it
    * was.
    */
-  private BiConsumer<Object, Object> intoWriter(
-    final Class<?> writeClass,
-    final String name,
-    final boolean patchWording
-  ) {
+  private BiConsumer<Object, Object> intoWriter(final Class<?> writeClass, final String name) {
     final var writer = Beans.capturedWriter(writeClass, name);
     if (writer == null) throw new IllegalArgumentException(
-      patchWording
-        ? PairingMessages.patchIntoPropertyUnwritable(
-            sourceClass.getSimpleName(),
-            targetClass.getSimpleName(),
-            PairingMessages.className(writeClass),
-            name
-          )
-        : PairingMessages.intoPropertyUnwritable(
-            sourceClass.getSimpleName(),
-            targetClass.getSimpleName(),
-            PairingMessages.className(writeClass),
-            name
-          )
+      PairingMessages.intoPropertyUnwritable(
+        sourceClass.getSimpleName(),
+        targetClass.getSimpleName(),
+        PairingMessages.className(writeClass),
+        name
+      )
     );
     return writer;
   }
@@ -1851,8 +1492,7 @@ public class TwoWayMapper<A, B> {
         explainTrail,
         cases,
         patcher,
-        beanRefl,
-        null
+        beanRefl
       ),
       m -> m.beforeForward(hook)
     );
@@ -1913,8 +1553,7 @@ public class TwoWayMapper<A, B> {
         explainTrail,
         cases,
         patcher,
-        beanRefl,
-        null
+        beanRefl
       ),
       m -> m.afterForward(hook)
     );
@@ -1950,8 +1589,7 @@ public class TwoWayMapper<A, B> {
         explainTrail,
         cases,
         patcher,
-        beanRefl,
-        null
+        beanRefl
       ),
       m -> m.beforeBackward(hook)
     );
@@ -2001,8 +1639,7 @@ public class TwoWayMapper<A, B> {
         explainTrail,
         cases,
         patcher,
-        beanRefl,
-        null
+        beanRefl
       ),
       m -> m.afterBackward(hook)
     );

@@ -3,18 +3,18 @@ package io.github.eschizoid.telescope.internal.pairing;
 import java.util.function.Function;
 
 /**
- * How an edit mapper writes a target property that refers to another entity, as the persistence
- * mapping declares it, from the source property paired with it: as a reference to the entity the
- * source names by identifier, made without reading it, either because the source is that identifier
- * or because it is a value carrying the identifier under its name. A source of the entity's own
- * class is handed across as any value is. Every other source is refused, since an edit would
- * otherwise build a new entity a reference was meant to name.
+ * How a chain writes a target property that refers to another entity, as the persistence mapping
+ * declares it, from the source property paired with it: as a reference to the entity the source
+ * names by identifier, made without reading it, either because the source is that identifier or
+ * because it is a value carrying the identifier under its name. A source of the entity's own class
+ * is handed across as any value is. Every other source is refused, since an edit would otherwise
+ * build a new entity a reference was meant to name.
  *
  * <p>A back-reference, the property a collection of the entity's owner sets on each element, is
  * never written by an edit into an element it is handed, so an identifier sent for one would be
  * lost: that is refused too, and any other source of it converts as it did before. A primitive
  * identifier is refused, since it is always sent and cannot say that no entity is named. The
- * runtime mapper, the processor and the verifier take this one decision.
+ * runtime mapper and the processor take this one decision.
  */
 public final class ReferenceShapes {
 
