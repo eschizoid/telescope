@@ -165,7 +165,7 @@ class ChainRawContainerTest {
       final var held = out.getClass().getMethod("items").invoke(out);
       return held + " in " + held.getClass().getName();
     } catch (final InvocationTargetException | RuntimeException | ExceptionInInitializerError e) {
-      var cause = (Throwable) e;
+      Throwable cause = e;
       while (
         (cause instanceof InvocationTargetException || cause instanceof ExceptionInInitializerError) &&
         cause.getCause() != null
