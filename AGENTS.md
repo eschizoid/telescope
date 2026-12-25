@@ -717,17 +717,19 @@ literal, so Spring AOT writes code for it whatever the access of the field's cla
 and the registrar, a `BeanRegistrationAotProcessor`, is left out of the AOT-processed context; it logs one line per bean
 at `INFO`, with the pair and the services. Quarkus registers, in the deployment's `fieldBeans` step, a bean per field of
 a class in the application's index, and per field of any other class, as one of a module that carries no index, that an
-injection point of the application asks for by its type, with no qualifier but its `@Named`; such a field nothing asks
-for has no bean and looks up no service. The declared type of a field outside the index is read by indexing its class
-alone. The names follow the same rule over every field the providers list, and each bean is built by
-`TelescopeFieldCreator`, the ArC `BeanCreator` each is configured with and handed the field's class, its name and the
-bean's, which finds the provider through `BridgeRegistry.field` and the loader of the field's class, whichever thread
-builds it; the ones with services are built at startup, and the service beans are kept from removal. No bean of a
-service, and two with none primary, fail startup in `EndpointMappers`' words. A field's bean is an ordinary bean of its
-type: a bean of the same type the application declares stands beside it, so an unqualified injection point is the
-container's own ambiguity error and the field's name picks it. Two `map(...).to(...)` fields of one pair, in one class
-or two, are two such beans, each converting through the class generated for its own field; `FieldBeansTest` on Spring
-and `TwoMappersOfOnePairTest` on Quarkus inject each by its name.
+injection point of the application names by its type, with no wildcard or type variable, directly, through `Instance` or
+as an `@All List`, and with no qualifier but its `@Named`; such a field nothing asks for has no bean and looks up no
+service. The declared type of a field outside the index is read by indexing its class alone. The indexed fields are
+named among themselves by the same rule, and a field outside takes its short name only where it is free, so a module the
+application does not use renames none of its beans; each bean is built by `TelescopeFieldCreator`, the ArC `BeanCreator`
+each is configured with and handed the field's class, its name and the bean's, which finds the provider through
+`BridgeRegistry.field` and the loader of the field's class, whichever thread builds it; the ones with services are built
+at startup, and the service beans are kept from removal. No bean of a service, and two with none primary, fail startup
+in `EndpointMappers`' words. A field's bean is an ordinary bean of its type: a bean of the same type the application
+declares stands beside it, so an unqualified injection point is the container's own ambiguity error and the field's name
+picks it. Two `map(...).to(...)` fields of one pair, in one class or two, are two such beans, each converting through
+the class generated for its own field; `FieldBeansTest` on Spring and `TwoMappersOfOnePairTest` on Quarkus inject each
+by its name.
 
 **No mapped bodies, both starters (ADR-0030).** A controller or resource method injects the bean of a mapper field and
 calls it, and declares the type it answers; neither starter routes, reads or writes a body, documents an API or takes a

@@ -14,6 +14,8 @@ import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeRefusalMapper;
 import io.github.eschizoid.telescope.quarkus.rest.runtime.TelescopeStaleEditMapper;
 import io.github.eschizoid.telescope.quarkus.runtime.TelescopeFieldCreator;
+import io.quarkus.arc.All;
+import io.quarkus.arc.InstanceHandle;
 import io.quarkus.arc.deployment.BeanDiscoveryFinishedBuildItem;
 import io.quarkus.arc.deployment.BeanRegistrationPhaseBuildItem;
 import io.quarkus.arc.deployment.BeanRegistrationPhaseBuildItem.BeanConfiguratorBuildItem;
@@ -44,6 +46,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,6 +58,7 @@ import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.ClassType;
 import org.jboss.jandex.DotName;
 import org.jboss.jandex.Index;
+import org.jboss.jandex.IndexView;
 import org.jboss.jandex.ParameterizedType;
 import org.jboss.jandex.Type;
 
@@ -70,6 +76,9 @@ class TelescopeProcessor {
   private static final DotName DEFAULT = DotName.createSimple(Default.class);
   private static final DotName ANY = DotName.createSimple(Any.class);
   private static final DotName NAMED = DotName.createSimple(Named.class);
+  private static final DotName ALL = DotName.createSimple(All.class);
+  private static final DotName LIST = DotName.createSimple(List.class);
+  private static final DotName INSTANCE_HANDLE = DotName.createSimple(InstanceHandle.class);
   private static final String REQUIRE_GENERATED_SERVICE = "io.github.eschizoid.telescope.quarkus.require-generated";
   // The types a mapper field holds, which the starter registers a field of as a bean.
   private static final Set<DotName> MAPPER_TYPES = Set.of(
@@ -128,22 +137,22 @@ class TelescopeProcessor {
    * Registers one singleton bean of a mapper or updater field's declared type for every field
    * telescope-codegen compiled into a class of the application's index, and for a field of any
    * other class, as one of a module that carries no index, where an injection point of the
-   * application asks for its type, directly or through {@code Instance}, with no qualifier but
-   * {@code @Named} and the bean's name. The provider a module lists in {@code META-INF/services} is
-   * its word that its fields are to be found, so their classes need no index; such a field nothing
-   * asks for has no bean, costs nothing at startup and looks up no service. The declared type of a
-   * field outside the index is read from its class alone, which is not added to the index.
+   * application asks for its type by name, with no wildcard or type variable, directly, through
+   * {@code Instance} or {@code Provider}, or as the element of an {@code @All List}, with no
+   * qualifier but {@code @Named} and the bean's name. The provider a module lists in {@code
+   * META-INF/services} is its word that its fields are to be found, so their classes need no index;
+   * such a field nothing asks for has no bean, costs nothing at startup and looks up no service,
+   * and a point asking for every mapper, as {@code @Any Instance<Mapper<?, ?>>}, finds the
+   * application's own alone. The declared type of a field outside the index is read from its class
+   * alone, which is not added to the index.
    *
-   * <p>Each bean is {@code @Named} after the field as its class writes it, {@code
-   * OrderMappers.EDITS}, where no other field gives that name, and by its class's binary name,
-   * {@code shop.OrderMappers.EDITS}, where one does, the names taken over every field the providers
-   * list, as on Spring. The container builds each through {@link TelescopeFieldCreator}, handed the
-   * field's class, the field's name and the bean's. Where the field's rows call a service, the bean
-   * is the field's mapper bound to the container's bean of each service, which are kept from
-   * removal, and it is built when the application starts, so a missing service fails startup. Any
-   * other field's bean is the field's own value, built when something first uses it, so a field
-   * nothing injects costs no more than its bean's metadata. Reading what the providers record
-   * initialises no declaring class.
+   * <p>Each bean is {@code @Named} as {@link #beanNames} names it. The container builds each
+   * through {@link TelescopeFieldCreator}, handed the field's class, the field's name and the
+   * bean's. Where the field's rows call a service, the bean is the field's mapper bound to the
+   * container's bean of each service, which are kept from removal, and it is built when the
+   * application starts, so a missing service fails startup. Any other field's bean is the field's
+   * own value, built when something first uses it, so a field nothing injects costs no more than
+   * its bean's metadata. Reading what the providers record initialises no declaring class.
    */
   @BuildStep
   void fieldBeans(
@@ -155,12 +164,12 @@ class TelescopeProcessor {
     final var points = mapperPoints(registration.getInjectionPoints());
     final var resolver = registration.getBeanProcessor().getBeanDeployment().getBeanResolver();
     final var fields = BridgeRegistry.fields(Thread.currentThread().getContextClassLoader());
-    for (final var named : BridgeRegistry.beanNames(fields).entrySet()) {
+    for (final var named : beanNames(fields, index.getIndex()).entrySet()) {
       final var provider = named.getKey();
       final var name = named.getValue();
       final var raw = DotName.createSimple(provider.fieldType());
       final var indexed = index.getIndex().getClassByName(DotName.createSimple(provider.declaringType()));
-      if (indexed == null && points.stream().noneMatch(point -> point.getRequiredType().name().equals(raw))) continue;
+      if (indexed == null && points.stream().noneMatch(point -> point.type().name().equals(raw))) continue;
       final var type = declaredType(provider, indexed != null ? indexed : ownClass(provider.declaringType()));
       if (indexed == null && !asked(points, resolver, type, name)) continue;
       for (final var service : provider.services()) {
@@ -181,38 +190,98 @@ class TelescopeProcessor {
     }
   }
 
-  // The injection points asking for a mapper or updater type with its two type arguments, directly
-  // or through Instance or Provider. A delegate point asks for no bean.
-  private static List<InjectionPointInfo> mapperPoints(final Collection<InjectionPointInfo> points) {
-    final var found = new ArrayList<InjectionPointInfo>();
+  /**
+   * The name of each of {@code fields}' beans: the fields of classes in {@code index} are named
+   * among themselves by {@link BridgeRegistry#beanNames}, after the field as its class writes it,
+   * {@code OrderMappers.EDITS}, where no other of them gives that name, and by its class's binary
+   * name, {@code shop.OrderMappers.EDITS}, where one does. Any other field takes the name as its
+   * class writes it where neither a field of the index nor another field outside it takes that
+   * name, and its binary name where one does, so a module the application does not use renames none
+   * of the application's beans. Iterates in the order of {@code fields}.
+   */
+  static Map<BridgeProvider, String> beanNames(final List<BridgeProvider> fields, final IndexView index) {
+    final var indexed = new ArrayList<BridgeProvider>();
+    final var outside = new HashMap<String, Integer>();
+    for (final var field : fields) {
+      if (index.getClassByName(DotName.createSimple(field.declaringType())) != null) indexed.add(field);
+      else outside.merge(BridgeRegistry.beanName(field), 1, Integer::sum);
+    }
+    final var own = BridgeRegistry.beanNames(indexed);
+    final var taken = new HashSet<>(own.values());
+    final var names = new LinkedHashMap<BridgeProvider, String>();
+    for (final var field : fields) {
+      final var simple = BridgeRegistry.beanName(field);
+      names.put(
+        field,
+        own.containsKey(field)
+          ? own.get(field)
+          : outside.get(simple) == 1 && !taken.contains(simple)
+            ? simple
+            : BridgeRegistry.fullBeanName(field)
+      );
+    }
+    return names;
+  }
+
+  /** What an injection point asks for: a type and the qualifiers a bean of it must carry. */
+  record Ask(Type type, Set<AnnotationInstance> qualifiers) {}
+
+  // What each injection point asks for that names a mapper or updater type with its two type
+  // arguments, wildcards and type variables in neither: directly, through Instance or Provider, or
+  // as the element of an @All List, whose @All is no qualifier of the bean. A delegate point asks
+  // for no bean.
+  private static List<Ask> mapperPoints(final Collection<InjectionPointInfo> points) {
+    final var found = new ArrayList<Ask>();
     for (final var point : points) {
       if (point.isDelegate()) continue;
-      final var type = point.getRequiredType();
-      if (type.kind() == Type.Kind.PARAMETERIZED_TYPE && MAPPER_TYPES.contains(type.name())) found.add(point);
+      var type = point.getRequiredType();
+      var qualifiers = point.getRequiredQualifiers();
+      if (type.name().equals(LIST) && type.kind() == Type.Kind.PARAMETERIZED_TYPE && qualified(qualifiers, ALL)) {
+        type = type.asParameterizedType().arguments().get(0);
+        if (type.name().equals(INSTANCE_HANDLE) && type.kind() == Type.Kind.PARAMETERIZED_TYPE) {
+          type = type.asParameterizedType().arguments().get(0);
+        }
+        final var rest = new HashSet<AnnotationInstance>();
+        for (final var qualifier : qualifiers) if (!qualifier.name().equals(ALL)) rest.add(qualifier);
+        qualifiers = rest;
+      }
+      if (type.kind() == Type.Kind.PARAMETERIZED_TYPE && MAPPER_TYPES.contains(type.name()) && named(type)) {
+        found.add(new Ask(type, qualifiers));
+      }
     }
     return found;
   }
 
+  // Whether qualifiers holds one of the annotation named name.
+  private static boolean qualified(final Set<AnnotationInstance> qualifiers, final DotName name) {
+    for (final var qualifier : qualifiers) if (qualifier.name().equals(name)) return true;
+    return false;
+  }
+
+  // Whether type names its classes throughout, with no wildcard and no type variable.
+  private static boolean named(final Type type) {
+    return switch (type.kind()) {
+      case CLASS, PRIMITIVE -> true;
+      case ARRAY -> named(type.asArrayType().constituent());
+      case PARAMETERIZED_TYPE -> type.asParameterizedType().arguments().stream().allMatch(TelescopeProcessor::named);
+      default -> false;
+    };
+  }
+
   /**
    * Whether one of {@code points} asks for a bean of {@code type} named {@code name}: the
-   * container's rules make {@code type} assignable to its required type, wildcards included, and it
-   * requires no qualifier but {@code @Default}, {@code @Any} and {@code @Named} with that name.
+   * container's rules make {@code type} assignable to the type it asks for, and it requires no
+   * qualifier but {@code @Default}, {@code @Any} and {@code @Named} with that name.
    */
-  static boolean asked(
-    final List<InjectionPointInfo> points,
-    final BeanResolver resolver,
-    final Type type,
-    final String name
-  ) {
+  static boolean asked(final List<Ask> points, final BeanResolver resolver, final Type type, final String name) {
     for (final var point : points) {
-      if (!resolver.matches(point.getRequiredType(), type)) continue;
-      if (qualifiedFor(point.getRequiredQualifiers(), name)) return true;
+      if (!resolver.matches(point.type(), type)) continue;
+      if (qualifiedFor(point.qualifiers(), name)) return true;
     }
     return false;
   }
 
-  // Whether a bean named name, which carries @Named(name), @Default and @Any, has every qualifier
-  // of
+  // Whether a bean named name, which carries @Named(name), @Default and @Any, has every one of
   // qualifiers.
   private static boolean qualifiedFor(final Set<AnnotationInstance> qualifiers, final String name) {
     for (final var qualifier : qualifiers) {
@@ -221,6 +290,18 @@ class TelescopeProcessor {
       if (!qualifier.name().equals(NAMED) || value == null || !value.asString().equals(name)) return false;
     }
     return true;
+  }
+
+  // The name a point's @Named asks for where that is its one qualifier but @Default and @Any, else
+  // null.
+  private static String namedOnly(final Set<AnnotationInstance> qualifiers) {
+    String name = null;
+    for (final var qualifier : qualifiers) {
+      if (qualifier.name().equals(DEFAULT) || qualifier.name().equals(ANY)) continue;
+      if (!qualifier.name().equals(NAMED) || qualifier.value() == null) return null;
+      name = qualifier.value().asString();
+    }
+    return name;
   }
 
   // The field's declared type as declaring records it, or the provider's raw type over its pair
@@ -313,11 +394,14 @@ class TelescopeProcessor {
    * types, by binary name. It runs once every bean, the synthetic field beans included, is
    * registered, and before the container resolves injection points, since it is among the producers
    * of a build item the container's validation consumes; that resolution fails on the first
-   * unsatisfied point with no word of {@code @Bridge}. A point a bean of an assignable type exists
-   * for is left to the container, whatever its qualifiers.
+   * unsatisfied point with no word of {@code @Bridge}. A point naming a bean with {@code @Named}
+   * and no other qualifier, where the beans of its type, or the mapper fields of its pair and type
+   * outside the index, have other names, is refused naming them. Any other point a bean of an
+   * assignable type exists for is left to the container, whatever its qualifiers.
    */
   @BuildStep
   void missingMapperBeans(
+    final CombinedIndexBuildItem index,
     final BeanDiscoveryFinishedBuildItem discovered,
     final ObserverRegistrationPhaseBuildItem registered,
     final BuildProducer<UnremovableBeanBuildItem> beforeValidation
@@ -332,24 +416,61 @@ class TelescopeProcessor {
       if (type.kind() != Type.Kind.PARAMETERIZED_TYPE || !MAPPER_TYPES.contains(type.name())) continue;
       final var arguments = type.asParameterizedType().arguments();
       if (arguments.size() != 2) continue;
-      if (
-        discovered
-          .getBeans()
-          .stream()
-          .anyMatch(bean ->
-            bean
-              .getTypes()
-              .stream()
-              .anyMatch(beanType -> resolver.matches(type, beanType))
-          )
-      ) continue;
+      final var typed = discovered
+        .getBeans()
+        .stream()
+        .filter(bean ->
+          bean
+            .getTypes()
+            .stream()
+            .anyMatch(beanType -> resolver.matches(type, beanType))
+        )
+        .toList();
+      final var wanted = namedOnly(point.getRequiredQualifiers());
+      if (!typed.isEmpty() && (wanted == null || typed.stream().anyMatch(bean -> wanted.equals(bean.getName())))) {
+        continue;
+      }
       final var source = simpleName(arguments.get(0).name());
       final var target = simpleName(arguments.get(1).name());
       final var asked = simpleName(type.name()) + "<" + source + ", " + target + ">";
       if (providers == null) {
         providers = BridgeRegistry.fields(Thread.currentThread().getContextClassLoader());
         // The names fieldBeans gives the beans, over the same fields.
-        beanNames = BridgeRegistry.beanNames(providers);
+        beanNames = beanNames(providers, index.getIndex());
+      }
+      if (wanted != null) {
+        final var others = new TreeSet<String>();
+        for (final var bean : typed) if (bean.getName() != null) others.add(bean.getName());
+        for (final var provider : providers) {
+          if (
+            provider.fieldType().getName().equals(type.name().toString()) &&
+            provider.sourceType().getName().equals(arguments.get(0).name().toString()) &&
+            provider.targetType().getName().equals(arguments.get(1).name().toString()) &&
+            index.getIndex().getClassByName(DotName.createSimple(provider.declaringType())) == null
+          ) others.add(beanNames.get(provider));
+        }
+        others.remove(wanted);
+        if (!others.isEmpty()) {
+          missing.add(
+            "No bean of type " +
+              asked +
+              " named " +
+              wanted +
+              " for " +
+              point.getTargetInfo() +
+              (others.size() == 1
+                ? ": the bean of that type is named " +
+                  others.first() +
+                  ". Inject it with @Named(\"" +
+                  others.first() +
+                  "\")."
+                : ": the beans of that type are named " +
+                  listed(new ArrayList<>(others)) +
+                  ". Inject one of them with @Named and its name.")
+          );
+          continue;
+        }
+        if (!typed.isEmpty()) continue;
       }
       final var names = new ArrayList<String>();
       final var named = new ArrayList<String>();

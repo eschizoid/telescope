@@ -173,10 +173,13 @@ class Checkouts {
 ```
 
 Mappers kept in a module of their own need no setting: the provider `telescope-codegen` lists in that module's
-`META-INF/services` is enough, with no Jandex index, `beans.xml` or `quarkus.index-dependency`. A mapper of a class the
-application does not index has a bean only where an injection point of the application asks for its type, with no
-qualifier but its name, so the mappers of a library that the application never injects register no bean, are never built
-and look up none of their services.
+`META-INF/services` is enough, with no Jandex index, `beans.xml` or `quarkus.index-dependency`. Ask for such a mapper by
+its type: it has a bean only where an injection point of the application names its type, with no wildcard, directly,
+through `Instance` or as an `@All List`, and with no qualifier but its name. So the mappers of a library that the
+application never injects register no bean, are never built and look up none of their services, and
+`@Any Instance<Mapper<?, ?>>` or `Arc.container().select(...)` finds the application's own mappers alone. Its bean takes
+the name of the field as its class writes it only where no mapper of the application already has that name, else its
+binary name, so a library never renames the application's beans.
 
 [Mappers](../docs/mapping.md#beans-and-testing-without-a-container) shows one that asks a bean of yours. The rest of
 this section is the older form, a `@Bridge` field.
