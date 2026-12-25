@@ -206,7 +206,9 @@ class ChainCollectionWritesTest {
       final var source = owned.getConstructor().newInstance();
       owned.getMethod("setName", String.class).invoke(source, "source");
       line.getClass().getMethod("setOrder", owned).invoke(line, source);
-      ((List<Object>) owned.getMethod("getLines").invoke(source)).add(line);
+      @SuppressWarnings("unchecked")
+      final var lines = (List<Object>) owned.getMethod("getLines").invoke(source);
+      lines.add(line);
       @SuppressWarnings("unchecked")
       final var copy = ((Mapper<Object, Object>) classes.get(q + ".M").getField("COPY").get(null)).map(source);
       final var copied = ((List<?>) owned.getMethod("getLines").invoke(copy)).getFirst();
