@@ -86,9 +86,10 @@ Where the price should follow every change, write `set` in place of `setOnce`:
 .set(OrderLine::getUnitPrice).using(Catalog::price)       // every line sent, held or new, on update and replace
 ```
 
-`setOnce` writes only an object a change makes: a new element of an `each`, or an element of a new order a `map` makes
-through `each(Order::getLines, ORDER_LINE)`. An updater with no `matching` makes no element of its own, so a `setOnce`
-there is refused: write `set` to write the property each time, or `matching` if elements are found by a key.
+`setOnce` writes only an object a change makes: a new element of an `each`, a nested object made through an updater
+another one names, or an element of a new order a `map` makes through `each(Order::getLines, ORDER_LINE)`. An updater
+with no `matching` that nothing names makes no object, so the processor prints a note on its `setOnce`; it prints none
+where a chain of the same compilation names the updater.
 
 An updater with a `matching` makes new elements, so it says where a new one gets each property: sent, given by a word,
 or named in `protect`. What `telescope-jpa` fills and the back-reference the owner fills need nothing. A property it
@@ -140,6 +141,51 @@ A list left out of the request is null and changes nothing. A request class that
 sends an empty one whenever the client leaves it out, and `update` empties the held list. Leave such a field null until
 the client sends it.
 
+## A nested object with an updater of its own
+
+An object just made is complete, and an object held keeps what was not sent. A player whose settings remember since
+when they were set sends only the theme, so settings made by name, where the player holds none, would get no `since`.
+The build stops there:
+
+```text
+PlayerMappers.PLAYER: a new Settings gets no since
+    Declare an Updater<SettingsChanges, Settings> that says where since comes from, with setOnce, and name it: set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)
+```
+
+Declare the updater, and name it for the settings:
+
+<!-- prettier-ignore -->
+```java
+Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
+    .setOnce(Settings::getSince).using(Clock::instant);
+
+Updater<PlayerChanges, Player> PLAYER = apply(PlayerChanges.class).to(Player.class)
+    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS);
+```
+
+```text
+held      settings dark, since May            no settings
+sent      {"settings": {"theme": "light"}}    {"settings": {"theme": "light"}}
+update    settings light, since May           settings light, since now
+```
+
+Settings held are changed by `SETTINGS`, on `update` and on `replace`, and keep their `since`. Where none are held,
+`SETTINGS` makes them, complete: a null sent for a primitive is refused, as for a new element. Sent null, `update`
+writes nothing and `replace` clears them, as by name; an `orElse` gives the settings `replace` writes then. An updater
+named this way gives a new object every property, with a `matching` or without, and has no `matching`, since a nested
+object is found by its place:
+
+```text
+PlayerMappers.PLAYER: set(Player::getSettings).from(..., PlayerMappers.SETTINGS) names PlayerMappers.SETTINGS, which has a matching, and a nested object has no key
+    Take the matching out of PlayerMappers.SETTINGS
+```
+
+The objects of a map are written the same way, the key finding the one held: `each(Player::getPets, PET)` changes the
+pet held under a key sent through `PET`, and makes the pet of a new key, complete. `update` keeps the keys not sent,
+and `replace` keeps the keys sent alone. The whole change is worked out before the first write, and a refusal names its
+place, as `settings.sound` or `pets[rex].legs`. The beans the named updater asks for are the owner's: both starters
+inject them, and `PLAYER.with(clock)` binds them elsewhere.
+
 ## What a change sends
 
 A null is not sent. Anything else is written as it is, empty or not, except what has keys: matched elements and maps are
@@ -179,8 +225,10 @@ place.
 | a property nothing names        | never                                                                     | never                                                  |
 | `protect(H::x, ...)`            | never; the build stops if the class sent names it                         | the same                                               |
 | a nested object                 | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it                             |
+| `set(H::x).from(S::y, UPDATER)` | the object held, by the updater; made complete by it where none is        | the same; a null clears it                             |
 | `each(H::xs, UPDATER)`          | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
 | a map                           | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
+| `each(H::map, UPDATER)`         | by key: an object held under a key sent updated, a new key's made         | the keys sent alone                                    |
 | a list or set of values         | its contents replaced by the one sent, an empty one included              | the list sent is the list                              |
 
 One property read alone is a rename and merges, refused where the same property sent by name would be; a further step,
@@ -224,8 +272,9 @@ The build stops as well, each time with the line to write, for:
 - a property `protect` names that the class sent names too, at that place or in a named updater's element;
 - a property a change writes with no setter, or a record to change;
 - two keys that are never equal, as a `Long` held and a `String` sent;
-- a `setOnce` in an updater with no `matching`, and a `set(...).to(null)`, which would clear the property on every
-  change.
+- a nested object, or the object of a new key of a map, that a change makes and that would get no value for a
+  property, and an updater named for one with a `matching`;
+- a `set(...).to(null)`, which would clear the property on every change.
 
 Two held lines with one key, and an `update` through an `each` whose updater has no `matching`, are refused when they
 run, as errors in the program.

@@ -138,7 +138,10 @@ final class LawsModel {
   /**
    * A model of {@code apply(X.class).to(H.class)}: {@code renames} maps a held property to the sent
    * one of another name it is written from; {@code lines}, where not null, is the held property of
-   * elements an updater with a {@code matching} on {@code id} changes.
+   * elements an updater with a {@code matching} on {@code id} changes; {@code updaters} maps a held
+   * nested object or map of objects to the updater of {@code M} it is written through: {@code
+   * INNER}, {@code apply(NX.class).to(N.class)}, or {@code SAME}, {@code apply(NB.class)
+   * .to(NB.class)}, a pair of one class whose word upper-cases {@code a}.
    */
   record ApplyModel(
     String pkg,
@@ -150,7 +153,8 @@ final class LawsModel {
     String lines,
     boolean linesView,
     Set<String> defaulted,
-    boolean refusedTwin
+    boolean refusedTwin,
+    Map<String, String> updaters
   ) {
     Cls cls(final String name) {
       return classes.get(name);
@@ -417,6 +421,10 @@ final class LawsModel {
     if (m.lines() != null) {
       body.append("  Updater<LnX, Ln> LINE = apply(LnX.class).to(Ln.class).matching(Ln::getId);\n");
     }
+    if (m.updaters().containsValue("INNER")) body.append("  Updater<NX, N> INNER = apply(NX.class).to(N.class);\n");
+    if (m.updaters().containsValue("SAME")) body.append(
+      "  Updater<NB, NB> SAME = apply(NB.class).to(NB.class).set(NB::getA).from(NB::getA, Fns::upper);\n"
+    );
     body.append("  Updater<").append(x.name()).append(", ").append(h.name()).append("> U = apply(");
     body.append(x.name()).append(".class).to(").append(h.name()).append(".class)");
     for (final var rename : m.renames().entrySet()) {
@@ -430,6 +438,22 @@ final class LawsModel {
       if (m.defaulted().contains(rename.getKey())) body.append(".orElse(NB::new)");
     }
     if (m.lines() != null) body.append("\n    .each(").append(ref(h, m.lines())).append(", LINE)");
+    for (final var updated : m.updaters().entrySet()) {
+      if (h.prop(updated.getKey()).ty() instanceof MapOf) body
+        .append("\n    .each(")
+        .append(ref(h, updated.getKey()))
+        .append(", ")
+        .append(updated.getValue())
+        .append(")");
+      else body
+        .append("\n    .set(")
+        .append(ref(h, updated.getKey()))
+        .append(").from(")
+        .append(ref(x, updated.getKey()))
+        .append(", ")
+        .append(updated.getValue())
+        .append(")");
+    }
     if (!m.protect().isEmpty()) {
       body
         .append("\n    .protect(")

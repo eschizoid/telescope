@@ -1,0 +1,25 @@
+package io.github.eschizoid.telescope.jpa.fixtures.apply;
+
+import static io.github.eschizoid.telescope.Telescope.apply;
+
+import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.AccountChanges.ProfileChanges;
+
+/**
+ * An account's updaters, which the processor generates code for. The profile's identifier and
+ * version need no word: the persistence mapping fills them in a profile the updater makes.
+ */
+public final class AccountMappers {
+
+  private AccountMappers() {}
+
+  public static final Updater<ProfileChanges, Profile> PROFILE = apply(ProfileChanges.class)
+    .to(Profile.class)
+    .setOnce(Profile::getSince)
+    .to("day one");
+
+  public static final Updater<AccountChanges, Account> ACCOUNT = apply(AccountChanges.class)
+    .to(Account.class)
+    .set(Account::getProfile)
+    .from(AccountChanges::profile, PROFILE);
+}

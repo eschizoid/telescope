@@ -6,7 +6,8 @@ then where it is not true by design and why. [← back to README](../README.md)
 
 `LawsTest` in `:codegen` holds them. It invents models (records and beans, nested, self-containing, enums, lists, sets,
 maps and `Optional`s, renamed and missing properties, element types that differ), mappers over them (words, steps,
-lambdas, a bean, named mappers, `matching` and `each`), values (nulls, empties, duplicates, shared instances and cycles)
+lambdas, a bean, named mappers, `matching` and `each`, and updaters named for a nested object or the objects of a map,
+one of them of a single class whose word changes a value), values (nulls, empties, duplicates, shared instances and cycles)
 and faults (a getter, a setter, a step or a bean that throws at its n-th call). It compiles each model once with no
 processor and once with the telescope processor, and holds every run to both a small interpreter of the rules on this
 page and the other path. A broken law is printed with its seed, the model's source and the Java that builds the value.
@@ -289,6 +290,20 @@ aside; `setOnce(H::x).to(null)` leaves it empty on purpose. An updater giving a 
 ```java
 assertFalse(U.update(h, x).getLines().stream().anyMatch(made -> nothingGave(made)));
 ```
+
+**An object just made is complete; an object held keeps what was not sent.** Wherever a change can make a nested object,
+or the object of a new key of a map, each of its properties is given: by name, or by the updater named for it, which
+says where every property comes from, with a `matching` or without. A change that would make one missing a property is
+refused, by name and through a named updater alike, and a named updater with a `matching` is refused, since a nested
+object has no key. Made through a named updater, a null for a primitive is refused, as for a new element; a held one
+takes the updater's `update` or `replace`, and keeps what its `setOnce` wrote.
+
+```java
+assertSame(settings, U.update(h, x).getSettings()); assertNotNull(U.update(new H(), x).getSettings().getSince());
+```
+
+Not true by design for a class that contains itself, missing a property below the updater's own pair: an updater cannot
+name itself, since its field holds null while it is initialised, so such a change is refused and stays refused.
 
 ## Running the machine
 

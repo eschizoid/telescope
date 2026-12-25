@@ -40,7 +40,8 @@ class LibraryMapperTest {
     " | [x:X:price of X, null:N:price of N]" +
     " | ItemView[sku=h, label=H]" +
     " | ItemView[sku=p, label=priced p]" +
-    " | CartView[number=c1, items=[ItemView[sku=a, label=A]], first=ItemView[sku=f, label=F]]";
+    " | CartView[number=c1, items=[ItemView[sku=a, label=A]], first=ItemView[sku=f, label=F]]" +
+    " | x:L:price of L x:M:price of L";
 
   @Test
   @DisplayName("words naming a library's mappers compile and call the classes generated for them")
@@ -297,6 +298,9 @@ class LibraryMapperTest {
           .to(MutableItem.class)
           .matching(MutableItem::getSku)
           .set(MutableItem::getPrice).using(Prices::priceOf);
+        Updater<ItemChange, MutableItem> ITEM_ONCE = apply(ItemChange.class)
+          .to(MutableItem.class)
+          .setOnce(MutableItem::getPrice).using(Prices::priceOf);
       }
       """
     )
@@ -333,6 +337,25 @@ class LibraryMapperTest {
 
         public List<MutableItem> getItems() { return items; }
         public void setItems(final List<MutableItem> items) { this.items = items; }
+      }
+      """
+    ),
+    source(
+      "lm.a.HolderChange",
+      "package lm.a;\n\nimport lm.l.ItemChange;\n\npublic record HolderChange(ItemChange item) {}\n"
+    ),
+    source(
+      "lm.a.Holder",
+      """
+      package lm.a;
+
+      import lm.l.MutableItem;
+
+      public class Holder {
+        private MutableItem item;
+
+        public MutableItem getItem() { return item; }
+        public void setItem(final MutableItem item) { this.item = item; }
       }
       """
     ),
@@ -399,6 +422,9 @@ class LibraryMapperTest {
         Updater<ShelfChange, Shelf> SHELF_PRICED = apply(ShelfChange.class)
           .to(Shelf.class)
           .set(Shelf::getHead).from(ShelfChange::first, Lib.PRICED);
+        Updater<HolderChange, Holder> HOLDER = apply(HolderChange.class)
+          .to(Holder.class)
+          .set(Holder::getItem).from(HolderChange::item, Lib.ITEM_ONCE);
 
         static Basket basket() {
           final var held = new MutableItem();
@@ -421,6 +447,10 @@ class LibraryMapperTest {
           SHELF.update(shelf, new ShelfChange(new Item("h", "H")));
           final var pricedShelf = new Shelf();
           SHELF_PRICED.with(prices).update(pricedShelf, new ShelfChange(new Item("p", "P")));
+          final var holder = new Holder();
+          HOLDER.with(prices).update(holder, new HolderChange(new ItemChange("x", "L")));
+          final var made = String.valueOf(holder.getItem());
+          HOLDER.with(prices).update(holder, new HolderChange(new ItemChange(null, "M")));
           return String.join(
             " | ",
             String.valueOf(EACH.map(cart)),
@@ -430,7 +460,8 @@ class LibraryMapperTest {
             String.valueOf(priced.getItems()),
             String.valueOf(shelf.getHead()),
             String.valueOf(pricedShelf.getHead()),
-            String.valueOf(NESTED.map(cart))
+            String.valueOf(NESTED.map(cart)),
+            made + " " + holder.getItem()
           );
         }
       }

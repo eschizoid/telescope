@@ -3,6 +3,9 @@ package io.github.eschizoid.telescope.codegen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -754,6 +757,11 @@ class ApplyNestedTest {
    * none}, and the processor's errors and notes, as javac words them.
    */
   private static Outcome outcome(final String mappers, final String... models) {
+    return outcomeOf("Mappers", "M", mappers, models);
+  }
+
+  /** The outcome of an interface {@code iface} holding {@code mappers}, and of its field {@code field}. */
+  private static Outcome outcomeOf(final String iface, final String field, final String mappers, final String... models) {
     final var sources = new ArrayList<JavaFileObject>();
     for (final var model : models) {
       final var name = model.substring(model.indexOf("class ") + 6, model.indexOf(' ', model.indexOf("class ") + 6));
@@ -761,7 +769,7 @@ class ApplyNestedTest {
     }
     sources.add(
       ProcessorHarness.source(
-        "bad.Mappers",
+        "bad." + iface,
         """
           package bad;
 
@@ -769,9 +777,11 @@ class ApplyNestedTest {
 
           import bad.Changes.*;
           import io.github.eschizoid.telescope.conversion.Updater;
+          import java.time.Clock;
 
-          public interface Mappers {
-          """ +
+          public interface\s""" +
+          iface +
+          " {\n" +
           mappers +
           "\n}\n"
       )
@@ -785,14 +795,20 @@ class ApplyNestedTest {
         public final class Use {
           public static String run() {
             try {
-              Mappers.M.explain();
-              return "none";
-            } catch (RuntimeException e) {
-              return e.getMessage();
+        """ +
+          "      " +
+          iface +
+          "." +
+          field +
+          ".explain();\n" +
+          """
+                return "none";
+              } catch (RuntimeException e) {
+                return e.getMessage();
+              }
             }
           }
-        }
-        """
+          """
       )
     );
     final var array = sources.toArray(JavaFileObject[]::new);
@@ -805,16 +821,75 @@ class ApplyNestedTest {
       // javac indents each line of a message after the first by two spaces.
       final var text = each.getMessage(Locale.ROOT).replace("\n  ", "\n");
       if (each.getKind() == Diagnostic.Kind.ERROR) errors.add(text);
-      if (each.getKind() == Diagnostic.Kind.NOTE && text.startsWith("Mappers.")) notes.add(text);
+      if (each.getKind() == Diagnostic.Kind.NOTE && text.startsWith(iface + ".")) notes.add(text);
     }
     return new Outcome(ApplyColumns.run(ApplyColumns.loader(plain), "bad.Use", "run"), errors, notes);
   }
 
   /** The refusal of {@code mappers}, the same on both paths. */
   private static String refused(final String mappers, final String... models) {
-    final var outcome = outcome(mappers, models);
+    return refusedOf("Mappers", "M", mappers, models);
+  }
+
+  /** The refusal of field {@code field} of {@code iface}, holding {@code mappers}, on both paths. */
+  private static String refusedOf(final String iface, final String field, final String mappers, final String... models) {
+    final var outcome = outcomeOf(iface, field, mappers, models);
     assertEquals(List.of(outcome.runtime()), outcome.errors(), "the processor refuses in the runtime path's words");
     return outcome.runtime();
+  }
+
+  private static final String GUIDE_SETTINGS = """
+    import java.time.Instant;
+    public class Settings {
+      private String theme;
+      private Instant since;
+      public String getTheme() { return theme; }
+      public void setTheme(String v) { theme = v; }
+      public Instant getSince() { return since; }
+      public void setSince(Instant v) { since = v; }
+    }
+    """;
+
+  private static final String GUIDE_MAPPERS = """
+    Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
+        .setOnce(Settings::getSince).using(Clock::instant);
+    Updater<PlayerChanges, Player> PLAYER = apply(PlayerChanges.class).to(Player.class)
+        .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS);
+    """;
+
+  @Test
+  @DisplayName("the guide's section on a nested object shows the updater that compiles and the refusals both paths give")
+  void guide() throws IOException {
+    var root = Path.of(System.getProperty("user.dir"));
+    if (!Files.isDirectory(root.resolve("docs"))) root = root.getParent();
+    // The page wraps its messages as javac prints them, each line after the first indented by four.
+    final var guide = Files.readString(root.resolve("docs/changing-an-object.md"));
+    for (final var line : GUIDE_MAPPERS.lines().toList()) {
+      assertTrue(guide.contains(line.strip()), () -> "the guide no longer shows: " + line.strip());
+    }
+    assertEquals(
+      new Outcome("none", List.of(), List.of()),
+      outcomeOf("PlayerMappers", "PLAYER", GUIDE_MAPPERS, PLAYER, GUIDE_SETTINGS, CHANGES)
+    );
+    final var byName = refusedOf(
+      "PlayerMappers",
+      "PLAYER",
+      "Updater<PlayerChanges, Player> PLAYER = apply(PlayerChanges.class).to(Player.class);",
+      PLAYER,
+      GUIDE_SETTINGS,
+      CHANGES
+    );
+    final var keyed = refusedOf(
+      "PlayerMappers",
+      "PLAYER",
+      GUIDE_MAPPERS.replace(".to(Settings.class)", ".to(Settings.class).matching(Settings::getTheme)"),
+      PLAYER,
+      GUIDE_SETTINGS,
+      CHANGES
+    );
+    for (final var message : List.of(byName, keyed)) {
+      assertTrue(guide.contains(message.replace("\n  ", "\n    ")), () -> "the guide no longer shows:\n" + message);
+    }
   }
 
   @Test

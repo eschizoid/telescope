@@ -11,6 +11,10 @@ import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.introspection.OpticNode;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Account;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.AccountChanges;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.AccountChanges.ProfileChanges;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.AccountMappers;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Catalog;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Crate;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.CrateChanges;
@@ -19,6 +23,7 @@ import io.github.eschizoid.telescope.jpa.fixtures.apply.Order;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderChanges;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderLine;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderMappers;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Profile;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Slot;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.SlotEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Store;
@@ -65,6 +70,16 @@ class ApplyEntitiesTest {
     static final Updater<CrateChanges, Crate> CRATE = apply(CrateChanges.class)
       .to(Crate.class)
       .each(Crate::getSlots, SLOT);
+
+    static final Updater<ProfileChanges, Profile> PROFILE = apply(ProfileChanges.class)
+      .to(Profile.class)
+      .setOnce(Profile::getSince)
+      .to("day one");
+
+    static final Updater<AccountChanges, Account> ACCOUNT = apply(AccountChanges.class)
+      .to(Account.class)
+      .set(Account::getProfile)
+      .from(AccountChanges::profile, PROFILE);
   }
 
   /**
@@ -286,6 +301,45 @@ class ApplyEntitiesTest {
       assertEquals("2 Side St", stored.getAddress(), path.getKey());
       assertEquals(edits, statements, path.getKey() + ": no statement more than edits");
       assertEquals(4L, statements, path.getKey() + ": four statements, as edits issues");
+    }
+  }
+
+  @Test
+  @DisplayName(
+    "a nested entity an updater makes needs no word for its @Id and @Version, is saved with its owner, and changes" +
+      " in place after"
+  )
+  void nestedEntity() {
+    assertEquals(OpticNode.Runs.GENERATED, AccountMappers.ACCOUNT.explain().declared().orElseThrow().runs());
+    for (final var path : Map.of("generated", AccountMappers.ACCOUNT, "runtime", Runtime.ACCOUNT).entrySet()) {
+      final long id = store.inSession(session -> {
+        final var account = new Account();
+        account.setName("ada");
+        session.persist(account);
+        session.flush();
+        return account.getId();
+      });
+      store.inSession(session -> {
+        path.getValue().update(session.find(Account.class, id), new AccountChanges(null, new ProfileChanges("hello")));
+        return null;
+      });
+      final var made = store.inSession(session -> {
+        final var profile = session.find(Account.class, id).getProfile();
+        return profile.getBio() + " " + profile.getSince() + " " + (profile.getId() != null) + " " + profile.getVersion();
+      });
+      assertEquals("hello day one true 0", made, path.getKey());
+      store.inSession(session -> {
+        final var account = session.find(Account.class, id);
+        final var profile = account.getProfile();
+        path.getValue().update(account, new AccountChanges(null, new ProfileChanges("bye")));
+        assertSame(profile, account.getProfile(), path.getKey() + ": the held profile is changed in place");
+        return null;
+      });
+      final var changed = store.inSession(session -> {
+        final var profile = session.find(Account.class, id).getProfile();
+        return profile.getBio() + " " + profile.getSince() + " " + profile.getVersion();
+      });
+      assertEquals("bye day one 1", changed, path.getKey());
     }
   }
 

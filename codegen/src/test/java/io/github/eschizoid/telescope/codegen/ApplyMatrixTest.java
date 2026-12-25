@@ -656,7 +656,27 @@ class ApplyMatrixTest {
   );
 
   /** The words a column writes the property with. */
-  private static final List<String> COLUMNS = List.of("byName", "from", "fromStep", "using", "to", "orElse", "setOnce");
+  private static final List<String> COLUMNS = List.of(
+    "byName",
+    "from",
+    "fromStep",
+    "using",
+    "to",
+    "orElse",
+    "setOnce",
+    "updater"
+  );
+
+  /**
+   * The rows the column of an updater of the objects held runs on: a nested object, written by
+   * {@code from(step, UPDATER)}, and a map of objects, written by {@code each(map, UPDATER)}.
+   */
+  private static final List<String> UPDATER_ROWS = List.of("nested", "nestedMap");
+
+  /** Whether the matrix has a cell of {@code row} and {@code column}. */
+  private static boolean takes(final Row row, final String column) {
+    return !column.equals("updater") || UPDATER_ROWS.contains(row.name());
+  }
 
   /**
    * What run {@code update} or replace of the cell of {@code row} and {@code column} prints, the
@@ -725,6 +745,8 @@ class ApplyMatrixTest {
       case "to" -> ok(row.toShown());
       // A setOnce writes only an object a change makes, never the held one.
       case "setOnce" -> ok(held);
+      // An updater of the objects held, giving each every property, changes them as by name.
+      case "updater" -> expected(row, "byName", update, holding, sending);
       case "orElse" -> sending ? ok(row.word()) : update ? ok(held) : ok(row.orElseShown());
       default -> throw new IllegalArgumentException(column);
     };
@@ -840,7 +862,8 @@ class ApplyMatrixTest {
       ProcessorHarness.source(
         "matrix.Elems",
         IMPORTS +
-          "public interface Elems {\n  Updater<LE, L> ELEM = apply(LE.class).to(L.class).matching(L::getId);\n}\n"
+          "public interface Elems {\n  Updater<LE, L> ELEM = apply(LE.class).to(L.class).matching(L::getId);\n" +
+          "  Updater<NE, N> NESTED = apply(NE.class).to(N.class);\n}\n"
       ),
       ProcessorHarness.source(
         "matrix.Make",
@@ -940,7 +963,7 @@ class ApplyMatrixTest {
   /** The held class, the sent record, the bean, the step and the runner of one cell. */
   private static JavaFileObject declaration(final Row row, final String column) {
     final var name = "D" + cell(row, column);
-    final var byName = column.equals("byName");
+    final var byName = column.equals("byName") || column.equals("updater");
     final var sentType = byName ? row.byName() : row.boxed();
     final var sentValue = byName ? row.sentByName() : row.sentWord();
     final var property = byName ? "v" : "w";
@@ -1044,6 +1067,9 @@ class ApplyMatrixTest {
       case "setOnce" -> "\n      .setOnce(" + name + ".H::getV).using(" + name + ".B::v)";
       case "to" -> "\n      .set(" + name + ".H::getV).to(" + row.to() + ")";
       case "orElse" -> "\n      .set(" + name + ".H::getV).from(" + name + ".S::w).orElse(" + row.orElse() + ")";
+      case "updater" -> row.kind() == Kind.NESTED
+        ? "\n      .set(" + name + ".H::getV).from(" + name + ".S::v, Elems.NESTED)"
+        : "\n      .each(" + name + ".H::getV, Elems.NESTED)";
       default -> throw new IllegalArgumentException(column);
     };
     final var text =
@@ -1071,7 +1097,7 @@ class ApplyMatrixTest {
     final var sources = new ArrayList<>(shared());
     for (final var row : ROWS) {
       for (final var column : COLUMNS) {
-        if (!cells.contains(cell(row, column))) continue;
+        if (!takes(row, column) || !cells.contains(cell(row, column))) continue;
         sources.add(declaration(row, column));
         sources.add(mapper(row, column));
       }
@@ -1093,6 +1119,7 @@ class ApplyMatrixTest {
     final var columns = new LinkedHashMap<String, String>();
     for (final var row : ROWS) {
       for (final var column : COLUMNS) {
+        if (!takes(row, column)) continue;
         all.add(cell(row, column));
         rows.put(cell(row, column), row);
         columns.put(cell(row, column), column);
@@ -1150,10 +1177,11 @@ class ApplyMatrixTest {
     }
     assertTrue(wrong.isEmpty(), () -> String.join("\n", wrong));
 
-    // The size of the matrix: 27 rows by 7 words, each accepted cell run 12 times on each path.
-    assertEquals(189, all.size());
+    // The size of the matrix: 27 rows by 7 words, and the two rows of objects by an updater of
+    // them, each accepted cell run 12 times on each path.
+    assertEquals(191, all.size());
     assertEquals(List.of("MismatchByName", "RecordByName"), List.copyOf(refusedAtRun.keySet()));
-    assertEquals(187, accepted.size());
+    assertEquals(189, accepted.size());
   }
 
   private static final String STRUCTURES = """

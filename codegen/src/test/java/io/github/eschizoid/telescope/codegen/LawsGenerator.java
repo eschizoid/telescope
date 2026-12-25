@@ -404,6 +404,7 @@ final class LawsGenerator {
     final var held = new ArrayList<Prop>();
     final var sent = new ArrayList<Prop>();
     final var renames = new LinkedHashMap<String, String>();
+    final var updaters = new LinkedHashMap<String, String>();
     refusedTwin = false;
     held.add(new Prop("id", Scalar.STRING));
     final var pool = new ArrayList<>(
@@ -435,6 +436,14 @@ final class LawsGenerator {
           final var same = refused ? props[0].ty() : boxedNested(props[0].ty());
           props = new Prop[] { new Prop(name, same), new Prop(name, same) };
         }
+      } else if ((name.equals("inner") || name.equals("rooms")) && chance(35)) {
+        // A nested object, or the objects of a map, written through an updater of their own: one of
+        // two classes, or, for a nested object, one of a single class whose word changes a value.
+        if (name.equals("inner") && chance(50)) {
+          final var same = boxedNested(props[0].ty());
+          props = new Prop[] { new Prop(name, same), new Prop(name, same) };
+          updaters.put(name, "SAME");
+        } else updaters.put(name, "INNER");
       }
       held.add(props[0]);
       sent.add(new Prop(sentName, props[1].ty()));
@@ -454,7 +463,8 @@ final class LawsGenerator {
       lines,
       lines != null && chance(50),
       renames.containsKey("inner") && !refusedTwin && chance(50) ? Set.of("inner") : Set.of(),
-      refusedTwin
+      refusedTwin,
+      updaters
     );
   }
 
