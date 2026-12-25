@@ -158,7 +158,8 @@ final class LawsModel {
     Set<String> defaulted,
     boolean refusedTwin,
     Map<String, String> updaters,
-    String self
+    String self,
+    String bean
   ) {
     Cls cls(final String name) {
       return classes.get(name);
@@ -421,6 +422,16 @@ final class LawsModel {
     }
     final var x = m.cls(m.sent());
     final var h = m.cls(m.held());
+    // A bean that answers null, which an update leaves as not sent and a replace writes.
+    if (m.bean() != null) files.add(
+      file(
+        m.pkg(),
+        "Notes",
+        "public class Notes {\n  public Notes() {}\n  public String note(final " +
+          x.name() +
+          " x) { LawsFaults.tick(\"bean\", \"note\"); return null; }\n}\n"
+      )
+    );
     final var body = new StringBuilder("public interface " + mappers(m.pkg()) + " {\n");
     if (m.lines() != null) {
       body.append("  Updater<LnX, Ln> LINE = apply(LnX.class).to(Ln.class).matching(Ln::getId);\n");
@@ -442,6 +453,7 @@ final class LawsModel {
       if (m.defaulted().contains(rename.getKey())) body.append(".orElse(NB::new)");
     }
     if (m.lines() != null) body.append("\n    .each(").append(ref(h, m.lines())).append(", LINE)");
+    if (m.bean() != null) body.append("\n    .set(").append(ref(h, m.bean())).append(").using(Notes::note)");
     if (m.self() != null && !m.self().equals("protect")) body
       .append("\n    .setOnce(")
       .append(ref(h, "id"))

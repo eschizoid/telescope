@@ -379,7 +379,8 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", LocalDate.of(2026, 1, 2))"
       ),
-      "PLACEHOLDER"
+      "M.U: H.count is an int and S.count a LocalDate\n  Write a static method that takes a LocalDate and gives an Integer," +
+        " and add it as a step: set(H::getCount).from(S::count, Conversions::toInteger), or take count out of S"
     );
     works(
       program(

@@ -49,28 +49,28 @@ chain of plain words. Changing an object the caller already holds had no such wo
    anything: it reads what was sent, asks every bean, runs every step, builds every new element and makes every refusal,
    gathering the writes in `Writes`, and only then makes them. The new contents of a held collection or map are put
    together first, in a container of the kind held: its own class, a sorted one keeping its comparator, or, where none
-   is held, of the kind sent as `map` copies it, and else the class the property's declared type is rebuilt as. So a
-   kind refusing what was sent, as a null in a `TreeSet`, is refused before anything is written, and a change may send
-   the very collection the object holds. They are written into the held container only where it is a JDK container
-   telescope knows to take them, or one the container policy knows, as a persistence provider's managed collection, and
-   the getter gives the same container twice; a getter giving a copy or a view would take the write and drop it.
-   Otherwise they go in through the setter, and where there is none the change is refused by name. A nested object whose
-   getter gives a copy has the change written back through its setter. A new element a sorted collection would drop as
-   equal to one it holds is refused. A set that tells its elements apart by the elements themselves (sorted, or of
-   elements with an `equals` of their own) has the writes into its matched elements made first, before every other write
-   of the whole change, each remembering the value it replaced; the set's own rule is then asked of a fresh set of its
-   kind holding the elements as they now are and the new ones. Where all of them are in it, the change stands, and the
-   held set takes its elements again only where a hash or an order moved; where two have become one, the old values are
-   written back and the change refused by name, as is any refusal made after them. A setter doing more than setting its
-   property is not undone that way. A change into an element a getter copies is refused. A type that contains itself is
-   changed at every depth, and a sent object that contains itself is refused. Once the writes start, only a setter of
-   the application's own can fail. Properties are written, and beans asked, in the alphabetical order of the held
-   property names, an order the runtime path knows with no source. A refused value names the field of the value sent at
-   every depth (`shipping.floor`, never the first path that reached the pair), and its reason names the class holding
-   the property (`Ad.floor is an int`). A sent key the owner holds no element of, a key sent twice, a null element, a
-   null for a primitive in a `replace` and a reference naming no entity are `RefusedValueException`s, which both
-   starters answer with 422, named by the field sent (`lines[0].id`) and saying nothing of whether such an element
-   exists elsewhere. Two held elements of one key, and an `update` through an element updater with no `matching`, are
+   is held, the class the property's declared type is rebuilt as, a sorted one sent keeping its comparator. So a kind
+   refusing what was sent, as a null in a `TreeSet`, is refused before anything is written, and a change may send the
+   very collection the object holds. They are written into the held container only where it is a JDK container telescope
+   knows to take them, or one the container policy knows, as a persistence provider's managed collection, and the getter
+   gives the same container twice; a getter giving a copy or a view would take the write and drop it. Otherwise they go
+   in through the setter, and where there is none the change is refused by name. A nested object whose getter gives a
+   copy has the change written back through its setter. A new element a sorted collection would drop as equal to one it
+   holds is refused. A set that tells its elements apart by the elements themselves (sorted, or of elements with an
+   `equals` of their own) has the writes into its matched elements made first, before every other write of the whole
+   change, each remembering the value it replaced; the set's own rule is then asked of a fresh set of its kind holding
+   the elements as they now are and the new ones. Where all of them are in it, the change stands, and the held set takes
+   its elements again only where a hash or an order moved; where two have become one, the old values are written back
+   and the change refused by name, as is any refusal made after them. A setter doing more than setting its property is
+   not undone that way. A change into an element a getter copies is refused. A type that contains itself is changed at
+   every depth, and a sent object that contains itself is refused. Once the writes start, only a setter of the
+   application's own can fail. Properties are written, and beans asked, in the alphabetical order of the held property
+   names, an order the runtime path knows with no source. A refused value names the field of the value sent at every
+   depth (`shipping.floor`, never the first path that reached the pair), and its reason names the class holding the
+   property (`Ad.floor is an int`). A sent key the owner holds no element of, a key sent twice, a null element, a null
+   for a primitive in a `replace` and a reference naming no entity are `RefusedValueException`s, which both starters
+   answer with 422, named by the field sent (`lines[0].id`) and saying nothing of whether such an element exists
+   elsewhere. Two held elements of one key, and an `update` through an element updater with no `matching`, are
    `IllegalStateException`s naming the field and the line to add.
 7. **One decision, two readers.** `ApplyRules` in the shared pairing spec decides the plan and every refusal for the
    runtime path and the processor; `ApplyWording` words them, and each proposes only what works. `Matching` in
@@ -145,9 +145,9 @@ element's alike, and telescope compares none. A value carrying an identifier, se
 refused naming the identifier (`product.id`). An `each` naming an updater declared after its own field is refused by the
 processor as the runtime path refuses the null it is handed. `explain()` says which path runs and each service a word
 calls, its own and those of the updaters it names, once. A property no change converts by name is refused offering the
-line `map` proposes for the pair, as `Add a step parsing it: set(H::getD).from(X::d, LocalDate::parse)`. A list whose order the persistence
-mapping stores, as an `@OrderColumn` does, is changed by a `replace` that only reorders it, and the owner's version
-moves as for a change of its members.
+line `map` proposes for the pair, as `Add a step parsing it: set(H::getD).from(X::d, LocalDate::parse)`. A list whose
+order the persistence mapping stores, as an `@OrderColumn` does, is changed by a `replace` that only reorders it, and
+the owner's version moves as for a change of its members.
 
 A sent property of another type converts as `map` converts one of its name, by the one decision `map` asks of the
 pairing spec, in place of decision 4's rule that a number is copied into its own type or a wider one and into nothing

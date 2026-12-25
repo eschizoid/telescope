@@ -262,6 +262,11 @@ final class LawsInterpreter {
     final var named = m.cls(m.sent()).props().stream().map(Prop::name).toList();
     for (final var hp : h.props()) {
       final var name = hp.name();
+      // The bean answers null: an update never writes a null, and a replace writes it.
+      if (root && name.equals(m.bean())) {
+        if (replace) held.put(name, null);
+        continue;
+      }
       // A held property the sent class does not name is not written, protected or not.
       if (root && !named.contains(m.sentOf(name))) continue;
       if (!root && !m.cls(sent.cls).has(name)) continue;

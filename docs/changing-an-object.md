@@ -207,8 +207,10 @@ each step held below on every change too. `.to(null)` leaves the property empty:
 
 ## What a change sends
 
-A null is not sent. Anything else is written as it is, empty or not, except what has keys: matched elements and maps are
-merged, so an empty one changes nothing. On `update`:
+A null is not sent. `update` never writes a null: a null is not sent, whoever gives it, so a null a bean, a step, a
+lambda or a mapper answers leaves the held value, and with `orElse` the default is written. Anything else is written as
+it is, empty or not, `Optional.empty()` included, except what has keys: matched elements and maps are merged, so an
+empty one changes nothing. On `update`:
 
 | Sent                                                       | What it does                                                                              |
 | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -242,7 +244,7 @@ place.
 | (none)                          | where the sent property of its name is not null                           | always; a null writes null                             |
 | `set(H::x).from(S::y)`          | as a property `x` sent by name, merging; `orElse` only where nothing is   | as a property `x` sent by name                         |
 | `set(H::x).from(S::y, ...)`     | a value, replacing whole, where `S::y` gives one                          | always                                                 |
-| `set(H::x).using(Bean::method)` | always                                                                    | always                                                 |
+| `set(H::x).using(Bean::method)` | where the bean answers a value, or with its `orElse`                      | always                                                 |
 | `set(H::x).to(value)`           | always                                                                    | always                                                 |
 | `setOnce(H::x)` and its word    | of an object the change makes only                                        | the same                                               |
 | a property nothing names        | never                                                                     | never                                                  |
@@ -290,11 +292,11 @@ A change that refuses several values names every one in the same exception, so t
 property is worked out after a refused one too, so every bean is asked, and the references sent are looked up together,
 in one query for each kind of entity, a change a bean makes looking up its own before it writes. Nothing below a place
 refused is worked out: an element whose key is refused is not changed, and a change sent for another order answers
-alone. `problems()` lists each `Problem`, its `field` and its `reason`, in the order the properties are worked out, the
-keys of a collection before its elements and the references naming no entity last; a value refused again in a place
-already named is one problem, and an identifier naming no entity is refused in every place it was sent. No reason
-repeats what was sent. `getMessage()` says how many, and where, up to ten places; both starters answer `422` with each
-problem in `errors`:
+alone; the properties beside a refused key are worked out and named too. `problems()` lists each `Problem`, its `field`
+and its `reason`, in the order a record sent declares its components, at every depth, the keys of a collection before
+its elements and the references naming no entity last; a value refused again in a place already named is one problem,
+and an identifier naming no entity is refused in every place it was sent. No reason repeats what was sent.
+`getMessage()` says how many, and where, up to ten places; both starters answer `422` with each problem in `errors`:
 
 ```text
 getMessage()   3 values were refused: lines[1].id, lines[0].quantity, customer

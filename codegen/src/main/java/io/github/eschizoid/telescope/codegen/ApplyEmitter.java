@@ -835,7 +835,7 @@ final class ApplyEmitter {
         final var refused = fresh();
         out.line("    final var " + refused + " = Changes.refusals();");
         for (final var step : plan.steps()) collected(out, refused, placeOf(step), () -> build(out, step));
-        out.line("    Changes.refuse(" + refused + ");");
+        refuse(out, refused);
         out.line("    return made;");
       } else {
         // Only an updater with no matching holds such a class, and no change asks it to make one.
@@ -1211,8 +1211,31 @@ final class ApplyEmitter {
         out.line("    }");
       }
       for (final var step : plan.steps()) collected(out, refused, placeOf(step), () -> prepare(out, step, update));
-      out.line("    Changes.refuse(" + refused + ");");
+      refuse(out, refused);
       out.line("  }").blank();
+    }
+
+    /**
+     * The line throwing the values {@code refused} holds, ordered as a record sent declares its
+     * components; a bean's keep the order they are worked out in.
+     */
+    private void refuse(final Source out, final String refused) {
+      if (sent.getKind() != ElementKind.RECORD) {
+        out.line("    Changes.refuse(" + refused + ");");
+        return;
+      }
+      final var names = new ArrayList<String>();
+      for (final var component : sent.getRecordComponents())
+        names.add("\"" + escape(component.getSimpleName().toString()) + "\"");
+      out.line(
+        "    if (!" +
+          refused +
+          ".isEmpty()) Changes.refuse(" +
+          refused +
+          ", List.of(" +
+          String.join(", ", names) +
+          "));"
+      );
     }
 
     /**
@@ -1704,9 +1727,10 @@ final class ApplyEmitter {
         if (update) out.line("    }");
         return;
       }
-      if (update && word.kind() == ApplyRules.Kind.FROM) {
+      // An update never writes a null: a null is not sent, whoever gives it.
+      if (update) {
         out.line(indent + "if (" + value + " != null) " + setTo(property, value));
-        out.line("    }");
+        if (word.kind() == ApplyRules.Kind.FROM) out.line("    }");
         return;
       }
       if (primitive) refuseNull(out, indent, word, property, type, value);

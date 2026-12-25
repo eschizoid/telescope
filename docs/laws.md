@@ -217,8 +217,11 @@ Not true by design in three places, where the two rules disagree:
 - A nested object sent with a null for a primitive is refused by `replace`, while the same object sent null clears the
   whole of it. A client can remove an object but cannot send it empty.
 
-**Empty and null.** On `update`, null or left out is "not sent". A list or set of plain values sent empty empties the
-held one; an empty list of matched elements removes nothing; an empty map merges nothing.
+**Empty and null.** On `update`, null or left out is "not sent". `update` never writes a null: a null is not sent,
+whoever gives it, a bean, a step, a lambda or a mapper, so the held value stays; with `orElse` the default is written,
+and `Optional.empty()` is a value. On `replace` and for a new element a null is written, or refused for a primitive. A
+list or set of plain values sent empty empties the held one; an empty list of matched elements removes nothing; an empty
+map merges nothing.
 
 ```java
 U.update(h, new X(List.of())); assertEquals(List.of(), h.getTags());
@@ -256,8 +259,10 @@ does not convert is a refused value at its place, collected with the others.
 assertEquals(MAP.map(new T(v)).x(), U.replace(new H(), new S(v)).getX());
 ```
 
-Not true by design for a null into a primitive, which `replace` refuses. A container made where none is held is of the
-kind sent, as `map` copies it, so a sorted set sent keeps its order; where one is held, the held kind decides.
+A null into a primitive is refused by both, by `map` with an `IllegalArgumentException` and by `replace` with a refused
+value. Not true by design for the class of a container made where none is held: it is the class the held property's
+declared type is rebuilt as, where `map` keeps the kind sent. The elements keep the order sent, and a sorted one sent
+keeps its comparator.
 
 **A renamed property changes as one of the same name.** `set(H::x).from(S::y)` alone changes `x` as a sent property `x`
 would: a nested object in the one held, a list or set of values by the rules of values, a map by key.

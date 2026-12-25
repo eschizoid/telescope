@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Test;
  * to, on both paths. Each pair is written twice: mapped by name into a record, and replaced into a
  * held bean. The two agree on every value, or both refuse: the build, or the value, which {@code
  * apply} refuses naming the property sent, never repeating the value. A null into a primitive is
- * refused by both in one sentence, {@code map} with an {@code IllegalArgumentException}, since
- * what it maps is trusted, and {@code replace} with a refused value, since a client sent it. A sent
+ * refused by both in one sentence, {@code map} with an {@code IllegalArgumentException}, since what
+ * it maps is trusted, and {@code replace} with a refused value, since a client sent it. A sent
  * class holds no primitive, so the primitive sources are left out.
  */
 class ApplyAgainstMapTest {
@@ -217,6 +217,15 @@ class ApplyAgainstMapTest {
     );
   }
 
+  /** The elements a shown collection holds, in order of their text, whatever its kind. */
+  private static List<String> elements(final String shown) {
+    final var open = shown.indexOf('[');
+    if (open < 0 || !shown.endsWith("]")) return List.of(shown);
+    final var each = new ArrayList<>(List.of(shown.substring(open + 1, shown.length() - 1).split(", ")));
+    each.sort(null);
+    return each;
+  }
+
   /** How many pairs one compilation holds. */
   private static final int BATCH = 130;
 
@@ -309,6 +318,8 @@ class ApplyAgainstMapTest {
           byMap.startsWith("ValueRefused!") ||
           byMap.startsWith("REFUSED!") ||
           byMap.startsWith("NullPointerException!");
+        // Where nothing is held, a container is made as the class its declared type is rebuilt as.
+        if (p.target().equals("Collection<String>") && elements(byApply).equals(elements(byMap))) continue;
         if (mapFailed) {
           if (!byApply.startsWith("REFUSED!v: ")) failures.add(
             pair + " " + value + ": map refuses\n  " + byMap + "\nwhile apply gives\n  " + byApply
