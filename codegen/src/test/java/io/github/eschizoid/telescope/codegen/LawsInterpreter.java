@@ -58,22 +58,6 @@ final class LawsInterpreter {
    */
   static final boolean EMPTY_VALUES_CLEAR = System.getenv("TELESCOPE_LAWS_EMPTY_VALUES_CLEAR") != null;
 
-  /**
-   * Whether {@code replace} keeps the matched elements in the order they were held, the new ones
-   * after them, rather than the order sent. Not the rule, which makes the collection sent the
-   * collection: it is the find "replace keeps the held order", and the machine expects it only so
-   * that every other part of the law stays held in the build.
-   */
-  static final boolean REPLACE_KEEPS_HELD_ORDER = true;
-
-  /**
-   * Whether {@code replace} sending an empty collection of matched elements leaves a held null as
-   * null, where every other empty container sent becomes an empty one. Not the rule: it is the find
-   * "an empty matched collection replaces no null", expected only so the rest of the law stays
-   * held.
-   */
-  static final boolean REPLACE_EMPTY_MATCHED_KEEPS_NULL = true;
-
   // ---- map --------------------------------------------------------------------------------
 
   /** What {@code MAP.map(source)} gives. */
@@ -268,6 +252,14 @@ final class LawsInterpreter {
       final var cur = held.get(name);
       if (root && name.equals(m.lines())) {
         held.put(name, lines(m, (List<?>) cur, (List<?>) sv, replace));
+        // A list an adder and a remover write keeps the order it holds: what stays, then what is
+        // new.
+        if (replace && m.linesView() && held.get(name) instanceof List<?> now && cur instanceof List<?> was) {
+          final var kept = new ArrayList<Object>();
+          for (final var e : was) if (now.contains(e)) kept.add(e);
+          for (final var e : now) if (!was.contains(e)) kept.add(e);
+          held.put(name, kept);
+        }
         continue;
       }
       switch (hp.ty()) {
@@ -281,8 +273,10 @@ final class LawsInterpreter {
         case Obj o -> {
           if (sv == null) {
             if (replace) held.put(name, null);
-          } else if (cur == null) held.put(name, whole(m, (ObjV) sv, m.cls(o.cls())));
-          else into(m, (ObjV) cur, m.cls(o.cls()), (ObjV) sv, replace, false);
+          } else if (cur == null) {
+            // An update sending an object of nulls only builds none.
+            if (replace || !nothing((ObjV) sv)) held.put(name, whole(m, (ObjV) sv, m.cls(o.cls())));
+          } else into(m, (ObjV) cur, m.cls(o.cls()), (ObjV) sv, replace, false);
         }
         case ListOf l -> held.put(name, values(cur, (List<?>) sv, replace, false));
         case SetOf s -> held.put(name, values(cur, (List<?>) sv, replace, true));
@@ -293,6 +287,12 @@ final class LawsInterpreter {
         }
       }
     }
+  }
+
+  /** Whether {@code sent} sends nothing: every property null, or an object sending nothing. */
+  private static boolean nothing(final ObjV sent) {
+    for (final var v : sent.props.values()) if (v != null && !(v instanceof ObjV o && nothing(o))) return false;
+    return true;
   }
 
   private static Scalar sentScalar(final Object v) {
@@ -309,7 +309,9 @@ final class LawsInterpreter {
    * A list or set of plain values: what was sent with something in it replaces the held contents.
    */
   private static Object values(final Object cur, final List<?> sent, final boolean replace, final boolean set) {
-    if (sent == null) return replace ? (cur == null ? null : empty(set)) : cur;
+    // On update a null is not sent; a replace sending null empties the held container, and leaves a
+    // held null as it is.
+    if (sent == null) return replace && cur != null ? empty(set) : cur;
     if (sent.isEmpty() && !replace && !EMPTY_VALUES_CLEAR) return cur;
     final var out = new ArrayList<Object>();
     final var shown = new HashSet<String>();
@@ -333,7 +335,7 @@ final class LawsInterpreter {
   ) throws Refused {
     @SuppressWarnings("unchecked")
     final var held = (Map<String, Object>) cur;
-    if (sent == null) return replace ? (held == null ? null : new LinkedHashMap<>()) : held;
+    if (sent == null) return replace && held != null ? new LinkedHashMap<>() : held;
     final var out = new LinkedHashMap<String, Object>();
     if (!replace && held != null) out.putAll(held);
     if (
@@ -352,22 +354,33 @@ final class LawsInterpreter {
       }
       if (mp.value() instanceof Obj o) {
         final var was = held == null ? null : (ObjV) held.get(key);
-        if (was == null) out.put(key, whole(m, (ObjV) v, m.cls(o.cls())));
-        else {
+        if (was == null) {
+          // An update sending an object of nulls only under a new key builds none.
+          if (replace || !nothing((ObjV) v)) out.put(key, whole(m, (ObjV) v, m.cls(o.cls())));
+        } else {
           into(m, was, m.cls(o.cls()), (ObjV) v, replace, false);
           out.put(key, was);
         }
       } else out.put(key, v);
     }
-    return out;
+    // An update that writes no entry leaves the map as it was, a null included.
+    return !replace && held == null && out.isEmpty() ? null : out;
   }
 
   /** The elements an updater matching on {@code id} writes. */
   private static Object lines(final ApplyModel m, final List<?> cur, final List<?> sent, final boolean replace)
     throws Refused {
-    if (sent == null) return replace ? (cur == null ? null : new ArrayList<>()) : cur;
-    // An empty collection changes nothing on update.
-    if (sent.isEmpty() && (!replace || (REPLACE_EMPTY_MATCHED_KEEPS_NULL && cur == null))) return cur;
+    // On update a null or empty collection is not sent, and an element of nulls only with no key is
+    // nothing sent. A replace sending null empties the held collection; sending an empty one where
+    // none is held leaves an empty one.
+    if (sent == null) return replace && cur != null ? new ArrayList<>() : cur;
+    if (sent.isEmpty() && !replace) return cur;
+    if (!replace) {
+      final var read = new ArrayList<Object>();
+      for (final var e : sent) if (!(e instanceof ObjV o && o.get("id") == null && nothing(o))) read.add(e);
+      if (read.isEmpty()) return cur;
+      if (read.size() < sent.size()) return lines(m, cur, read, false);
+    }
     final var seen = new HashSet<Object>();
     for (final var e : sent) {
       if (e == null) throw new Refused("a null element");
@@ -388,12 +401,7 @@ final class LawsInterpreter {
         if (replace) out.add(was);
       }
     }
-    if (replace && REPLACE_KEEPS_HELD_ORDER && cur != null) {
-      final var kept = new ArrayList<Object>();
-      for (final var e : cur) if (out.contains(e)) kept.add(e);
-      for (final var e : out) if (!cur.contains(e)) kept.add(e);
-      return kept;
-    }
+    // A replace leaves the elements in the order sent.
     return out;
   }
 

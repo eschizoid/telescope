@@ -54,4 +54,10 @@ public interface ApplyCode<P, E> {
 
   /** The key {@code held} has. */
   Object heldKey(E held);
+
+  /**
+   * Whether {@code sent} sends nothing: each of its properties null, or an object that sends
+   * nothing itself, at every depth.
+   */
+  boolean nothing(P sent);
 }

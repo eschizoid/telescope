@@ -24,9 +24,12 @@ import java.lang.reflect.Type;
 import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -440,6 +443,11 @@ final class Applying implements ApplyCode<Object, Object> {
   }
 
   @Override
+  public boolean nothing(final Object sent) {
+    return root.nothing(sent, Collections.newSetFromMap(new IdentityHashMap<>()));
+  }
+
+  @Override
   public Object heldKey(final Object held) {
     return heldKey == null ? null : heldKey.apply(held);
   }
@@ -462,6 +470,23 @@ final class Applying implements ApplyCode<Object, Object> {
     private List<Op> ops = List.of();
     private Supplier<Object> make;
     private String held;
+    private List<Function<Object, Object>> sentReads = List.of();
+    private List<Node> sentNodes = List.of();
+
+    /**
+     * Whether {@code sent} sends nothing: each of its properties null, or an object of a pair this
+     * node reaches that sends nothing itself, at every depth. An object met again is something.
+     */
+    boolean nothing(final Object sent, final Set<Object> seen) {
+      if (!seen.add(sent)) return false;
+      for (var i = 0; i < sentReads.size(); i++) {
+        final var value = sentReads.get(i).apply(sent);
+        if (value == null) continue;
+        final var node = sentNodes.get(i);
+        if (node == null || !node.nothing(value, seen)) return false;
+      }
+      return true;
+    }
 
     void prepare(final Object held, final Object sent, final boolean update, final Writes writes) {
       for (final var op : ops) op.prepare(held, sent, update, writes);
@@ -508,8 +533,13 @@ final class Applying implements ApplyCode<Object, Object> {
       node.make = Beans.noArgConstructor(held);
       node.held = held.getSimpleName();
       final var ops = new ArrayList<Op>();
+      final var nestedBySent = new HashMap<String, Node>();
       for (final var step : rules.steps()) {
         final var path = heldPath + "." + step.property();
+        if (step instanceof ApplyRules.Nested<Type> nested) nestedBySent.put(
+          nested.sent(),
+          pairNode(nested.pair(), rules, path, sentPath + "." + nested.sent())
+        );
         ops.add(
           switch (step) {
             case ApplyRules.Copy<Type> copy -> copy(sent, held, copy, path, sentPath + "." + copy.sent());
@@ -561,6 +591,14 @@ final class Applying implements ApplyCode<Object, Object> {
         );
       }
       node.ops = List.copyOf(ops);
+      final var reads = new ArrayList<Function<Object, Object>>();
+      final var nodes = new ArrayList<Node>();
+      for (final var property : PROPS.properties(sent)) {
+        reads.add(reader(sent, property.name()));
+        nodes.add(nestedBySent.get(property.name()));
+      }
+      node.sentReads = List.copyOf(reads);
+      node.sentNodes = Collections.unmodifiableList(nodes);
       return node;
     }
 
@@ -665,7 +703,8 @@ final class Applying implements ApplyCode<Object, Object> {
             node.prepare(at, value, update, writes);
             // A getter giving a new object each time took the change into a copy: write it back.
             if (holds.apply(h) != at) writes.set(() -> holds.apply(h), v -> write.accept(h, v), at);
-          } else {
+          } else if (!update || !node.nothing(value, Collections.newSetFromMap(new IdentityHashMap<>()))) {
+            // An update sending an object of nulls only where none is held builds none.
             final var built = node.build(value, writes);
             writes.set(() -> holds.apply(h), v -> write.accept(h, v), built);
           }
@@ -750,7 +789,10 @@ final class Applying implements ApplyCode<Object, Object> {
           update,
           declared,
           (at, value, into) -> node.prepare(at, value, update, into),
-          value -> node.build(value, writes),
+          value ->
+            update && node.nothing(value, Collections.newSetFromMap(new IdentityHashMap<>()))
+              ? null
+              : node.build(value, writes),
           name,
           path,
           setter,
@@ -1010,9 +1052,14 @@ final class Applying implements ApplyCode<Object, Object> {
     return new Op() {
       @Override
       public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
-        final var heldElements = holds.apply(h);
         final var sending = (Collection<Object>) read.apply(s);
-        final var matched = update ? key.update(heldElements, sending) : key.replace(heldElements, sending);
+        // On update, a null or empty collection is not sent: it is left as it is and its getter not
+        // called.
+        if (update && (sending == null || sending.isEmpty())) return;
+        final var heldElements = holds.apply(h);
+        final var matched = update
+          ? key.update(heldElements, Changes.sent(sending, chain.code()))
+          : key.replace(heldElements, sending);
         matched.prepare(
           (heldElement, sentElement, into) ->
             chain.code().prepare(heldElement, sentElement, update, chain.values(), into),

@@ -144,9 +144,9 @@ which is replaced through the setter.
 var before = copy(h); U.update(h, NOTHING); assertEquals(before, h);
 ```
 
-Not true by design at a depth where an object is sent and none is held: a nested object sent with only nulls in it is
-built, empty, where the held one is null, and so is an object a map of objects is sent under a new key. So `{}` and
-`null` for a nested object are two different changes: the first builds an object, the second sends nothing.
+An object in which nothing was sent is nothing sent, at every depth: an object of nulls only builds none where none is
+held, nested, under a new key of a map of objects, or as an element of a matched list sent with no key. A primitive key
+of 0 reads as no key, so an element of nulls only with one is new: give the key an `Integer` or `Long`.
 
 Not true by design once a word fills a property with no source: under the rule that `set(...).using(...)` and
 `set(...).to(...)` run on every change, `update(h, NOTHING)` writes those properties, and the law becomes "changes
@@ -190,10 +190,9 @@ var before = copy(h); assertThrows(RuntimeException.class, () -> U.update(h, x))
 Not true by design for a setter of the application that throws: once the writes start, a setter is the one thing that
 can fail, and what it did is not undone.
 
-Not yet true on either path: the getter of the collection an `each` writes is called while the writes are made, also
-where the change sends nothing for that collection, so a getter that throws there leaves the writes before it made. A
-lazy collection that cannot load is such a getter. The machine leaves that one getter out of the law while
-`LawsRun.GETTER_AFTER_WRITES` says so.
+Every getter is called before the first write, so a getter that throws, as a lazy collection that cannot load, leaves
+nothing written. On `update`, the getter of a collection an `each` writes is not called at all where nothing was sent
+for it.
 
 **`replace` gives what `map` gives for what is sent**, on every property not protected.
 
@@ -201,19 +200,20 @@ lazy collection that cannot load is such a getter. The machine leaves that one g
 assertEquals(map(X.class).to(H.class).map(x).getName(), U.replace(h, x).getName());
 ```
 
-Not yet true for the order of matched elements: `replace` keeps the elements it matches in the order they were held and
-puts the new ones after them, so sending `[2, 1]` leaves `[1, 2]`, and a client cannot reorder a list. The rule says the
-collection sent is the collection, as `map` would make it. The machine expects the held order while
-`LawsInterpreter.REPLACE_KEEPS_HELD_ORDER` says so.
+A list of matched elements takes the order sent, in the list held: only the places holding another element are set, so a
+list already in that order is not written. A list the class writes through an adder and a remover keeps its order, even
+beside a setter, since reordering it would take elements out and add them again; so does an entity's list the class
+hands out as a view, which is never replaced only to reorder it, and a `@OneToMany` in a join table with an
+`@OrderColumn`. An object one change reaches twice with two orders sent ends in either: which one is not decided.
 
 Not true by design in three places, where the two rules disagree:
 
 - A primitive sent null: `map` writes its default, `replace` refuses the change. Inside `apply` itself the two meet: a
   new element built from a change with a null for a primitive holds `0`, while `replace` of a held element refuses.
-- A collection or map sent null: `map` gives null; `replace` empties the held container and keeps the instance, but
-  leaves a held null as null. So the answer of `replace` depends on what was held, which no other part of `replace`
-  does. Sent empty where none is held, a list, set or map of values becomes an empty one, while a collection of matched
-  elements stays null (`LawsInterpreter.REPLACE_EMPTY_MATCHED_KEEPS_NULL`).
+- A collection or map sent null: `map` gives null; `replace` empties the held container and keeps the instance, and
+  leaves a held null as null, since a replace leaves no element that was not sent and never takes a held container away.
+  "A null is not sent" is the rule of `update` alone. Sent empty, any collection or map becomes an empty one, also where
+  none is held.
 - A nested object sent with a null for a primitive is refused by `replace`, while the same object sent null clears the
   whole of it. A client can remove an object but cannot send it empty.
 
@@ -228,17 +228,17 @@ On `main` an empty list or set of values changes nothing, so nobody can clear on
 that implements it (`TELESCOPE_LAWS_EMPTY_VALUES_CLEAR` in the environment switches the machine to it). Its siblings,
 each one way of saying "nothing" or "clear" in a change:
 
-| Sent on `update`              | What it does                                             | Can it clear?                     |
-| ----------------------------- | -------------------------------------------------------- | --------------------------------- |
-| `null` for any property       | nothing                                                  | no                                |
-| `""` for a text               | writes `""`                                              | to blank, never to null           |
-| `Optional.empty()`            | writes `Optional.empty()`                                | yes                               |
-| `{}` for a nested object      | nothing where one is held; builds an empty one where not | no                                |
-| `[]` for a list of values     | nothing on `main`; empties it under the decided rule     | under the decided rule            |
-| `[null]` for a list of values | writes `[null]`; a sorted set refuses it                 | no                                |
-| `[]` for matched elements     | nothing                                                  | no: removing is the service's job |
-| `{}` or `{k: null}` for a map | nothing                                                  | no: an entry is never removed     |
-| `0` for a number              | writes `0`                                               | a primitive is never "not set"    |
+| Sent on `update`              | What it does                                         | Can it clear?                     |
+| ----------------------------- | ---------------------------------------------------- | --------------------------------- |
+| `null` for any property       | nothing                                              | no                                |
+| `""` for a text               | writes `""`                                          | to blank, never to null           |
+| `Optional.empty()`            | writes `Optional.empty()`                            | yes                               |
+| `{}` for a nested object      | nothing, and none is built where none is held        | no                                |
+| `[]` for a list of values     | nothing on `main`; empties it under the decided rule | under the decided rule            |
+| `[null]` for a list of values | writes `[null]`; a sorted set refuses it             | no                                |
+| `[]` for matched elements     | nothing                                              | no: removing is the service's job |
+| `{}` or `{k: null}` for a map | nothing                                              | no: an entry is never removed     |
+| `0` for a number              | writes `0`                                           | a primitive is never "not set"    |
 
 **`update` and `replace` agree on what is sent.** For a scalar property sent with a value, both write the same.
 

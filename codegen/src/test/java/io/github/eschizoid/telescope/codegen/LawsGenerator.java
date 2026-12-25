@@ -413,7 +413,16 @@ final class LawsGenerator {
     }
     classes.put("H", new Cls("H", false, held));
     classes.put("X", new Cls("X", chance(70), sent));
-    return new ApplyModel(pkg, new LinkedHashMap<>(classes), "X", "H", List.of("id"), renames, lines);
+    return new ApplyModel(
+      pkg,
+      new LinkedHashMap<>(classes),
+      "X",
+      "H",
+      List.of("id"),
+      renames,
+      lines,
+      lines != null && chance(50)
+    );
   }
 
   /** A held property of {@code name} and the sent property it is written from. */

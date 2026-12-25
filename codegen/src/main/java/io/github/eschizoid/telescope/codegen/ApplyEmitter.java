@@ -589,6 +589,10 @@ final class ApplyEmitter {
     body.line("      return " + analysis.simple() + ".key(sent);");
     body.line("    }").blank();
     body.line("    @Override");
+    body.line("    public boolean nothing(final " + sent + " sent) {");
+    body.line("      return " + analysis.simple() + ".nothing(sent, " + NEW_SEEN + ");");
+    body.line("    }").blank();
+    body.line("    @Override");
     body.line("    public Object heldKey(final " + held + " held) {");
     body.line("      return " + analysis.simple() + ".heldKey(held);");
     body.line("    }");
@@ -644,6 +648,9 @@ final class ApplyEmitter {
       return "MATCHING_" + ++matchings;
     }
   }
+
+  /** A new set of the objects a sent object's test for nothing has met, by identity. */
+  private static final String NEW_SEEN = "java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>())";
 
   /** One pair's methods. */
   private final class Pair {
@@ -708,8 +715,38 @@ final class ApplyEmitter {
       for (final var step : plan.steps()) build(out, step);
       out.line("    return made;");
       out.line("  }").blank();
+      nothingMethod(out);
       prepareMethod(out, top, true);
       prepareMethod(out, top, false);
+    }
+
+    /**
+     * Whether a sent object sends nothing: each of its properties null, or an object of a nested
+     * pair that sends nothing itself, at every depth; an object met again is something.
+     */
+    private void nothingMethod(final Source out) {
+      final var nested = new HashMap<String, String>();
+      for (final var step : plan.steps()) {
+        if (step instanceof ApplyRules.Nested<TypeMirror> n) nested.put(n.sent(), nestedSuffix(n));
+      }
+      out.line("  /** Whether {@code sent} sends nothing, at every depth. */");
+      out.line(
+        "  private static boolean nothing" +
+          suffix +
+          "(final " +
+          name(sent) +
+          " sent, final java.util.Set<Object> seen) {"
+      );
+      out.line("    if (!seen.add(sent)) return false;");
+      for (final var each : new MirrorProps(env.getTypeUtils(), env.getElementUtils()).properties(sent.asType())) {
+        final var value = fresh();
+        out.line("    final var " + value + " = " + sentRead(each.name()) + ";");
+        final var child = nested.get(each.name());
+        if (child == null) out.line("    if (" + value + " != null) return false;");
+        else out.line("    if (" + value + " != null && !nothing" + child + "(" + value + ", seen)) return false;");
+      }
+      out.line("    return true;");
+      out.line("  }").blank();
     }
 
     /** The method name of the nested pair {@code step} reaches, numbered the first time. */
@@ -1000,7 +1037,11 @@ final class ApplyEmitter {
           );
           out.line("          // A getter giving a new object each time took the change into a copy: write it back.");
           out.line("          if (held." + getter(held, property) + "() != " + at + ") " + setTo(property, at));
-          out.line("        } else {");
+          out.line(
+            update
+              ? "        } else if (!nothing" + number + "(" + value + ", " + NEW_SEEN + ")) {"
+              : "        } else {"
+          );
           out.line("          final var " + built + " = build" + number + "(" + value + args + ", writes);");
           out.line("          " + setTo(property, built));
           out.line("        }");
@@ -1059,7 +1100,9 @@ final class ApplyEmitter {
               into +
               "), " +
               made +
-              " -> build" +
+              " -> " +
+              (update ? "nothing" + number + "(" + made + ", " + NEW_SEEN + ") ? null : " : "") +
+              "build" +
               number +
               "(" +
               made +
@@ -1123,7 +1166,12 @@ final class ApplyEmitter {
           final var into = fresh();
           final var made = fresh();
           final var added = fresh();
+          final var sending = fresh();
           final var elementArgs = elementArgs(element);
+          // On update, a null or empty collection is not sent: it is left as it is and its getter
+          // not called.
+          out.line("    final var " + sending + " = " + sentRead(each.sent()) + ";");
+          out.line("    if (" + (update ? sending + " != null && !" + sending + ".isEmpty()" : "true") + ") {");
           out.line(
             "    final var " +
               matched +
@@ -1134,7 +1182,7 @@ final class ApplyEmitter {
               "(held." +
               getter(held, property) +
               "(), " +
-              sentRead(each.sent()) +
+              (update ? "Changes.sent(" + sending + ", " + element.simple() + ".CODE)" : sending) +
               ");"
           );
           out.line(
@@ -1196,6 +1244,7 @@ final class ApplyEmitter {
               messages(property) +
               ", writes);"
           );
+          out.line("    }");
         }
       }
     }
