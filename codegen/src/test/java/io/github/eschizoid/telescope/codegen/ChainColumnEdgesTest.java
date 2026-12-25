@@ -396,4 +396,94 @@ class ChainColumnEdgesTest {
     final var owed = "Tgt[h=HolderDto[tag=k, back=Tgt[h=null]]]";
     assertEquals(List.of(owed, owed), answers);
   }
+
+  /** A bean with an initialised field and a setter per property, shown as its properties. */
+  private static final String NOTED =
+    "public class T { private String note = \"draft\"; private String tag = \"t\";" +
+    " public String getNote() { return note; } public void setNote(String v) { note = v; }" +
+    " public String getTag() { return tag; } public void setTag(String v) { tag = v; }" +
+    " public String toString() { return \"T[note=\" + note + \", tag=\" + tag + \"]\"; } }";
+
+  @Test
+  @DisplayName("a null a word gives is written over the value a bean's field starts with, through its setter")
+  void aNullAWordGivesOverAnInitialisedProperty() throws ReflectiveOperationException {
+    final var files = join(
+      new String[] { "$.S", "public record S(String text, String tag) {}", "$.T", NOTED },
+      holder("M", "  Mapper<S, T> COPY = map(S.class).to(T.class).set(T::getNote).from(S::text);\n")
+    );
+    final var answers = bothColumns(PACKAGE + ".cenw", files, (classes, q) ->
+      answer(classes, q + ".M", "COPY", record(classes, q + ".S", null, "x"))
+    );
+    final var owed = "T[note=null, tag=x]";
+    assertEquals(List.of(owed, owed), answers);
+  }
+
+  /** A bean built through its builder, with three properties, shown as its properties. */
+  private static final String BUILT =
+    "public class T { private final String a; private final String b; private final String c;" +
+    " private T(String a, String b, String c) { this.a = a; this.b = b; this.c = c; }" +
+    " public String getA() { return a; } public String getB() { return b; } public String getC() { return c; }" +
+    " public static Builder builder() { return new Builder(); }" +
+    " public static final class Builder { private String a; private String b; private String c;" +
+    " public Builder a(String v) { a = v; return this; } public Builder b(String v) { b = v; return this; }" +
+    " public Builder c(String v) { c = v; return this; } public T build() { return new T(a, b, c); } }" +
+    " public String toString() { return \"T[a=\" + a + \", b=\" + b + \", c=\" + c + \"]\"; } }";
+
+  @Test
+  @DisplayName("a bean built through its builder takes every property, by name and by a word, as its last")
+  void aBeanBuiltThroughItsBuilderTakesEveryProperty() throws ReflectiveOperationException {
+    final var files = join(
+      new String[] {
+        "$.S",
+        "public record S(String a, String b, String z) {}",
+        "$.T",
+        BUILT,
+        "$.U",
+        "public record U(S s, java.util.List<S> all) {}",
+        "$.V",
+        "public record V(T s, java.util.List<T> all) {}",
+      },
+      holder(
+        "M",
+        "  Mapper<S, T> BUILT = map(S.class).to(T.class).set(T::getC).from(S::z);\n",
+        "  Mapper<U, V> HELD = map(U.class).to(V.class).set(V::s).from(U::s, BUILT).each(V::all, BUILT);\n"
+      )
+    );
+    final var answers = bothColumns(PACKAGE + ".cebb", files, (classes, q) -> {
+      final var s = record(classes, q + ".S", "a", "b", "z");
+      return (
+        answer(classes, q + ".M", "BUILT", s) +
+        " " +
+        answer(
+          classes,
+          q + ".M",
+          "HELD",
+          record(classes, q + ".U", s, List.of(s, record(classes, q + ".S", "1", "2", "3")))
+        )
+      );
+    });
+    final var owed = "T[a=a, b=b, c=z] V[s=T[a=a, b=b, c=z], all=[T[a=a, b=b, c=z], T[a=1, b=2, c=3]]]";
+    assertEquals(List.of(owed, owed), answers);
+  }
+
+  @Test
+  @DisplayName("one object held twice on a type that can reach itself, not on one path, is converted each time")
+  void oneObjectHeldTwiceOnACycleIsConvertedEachTime() throws ReflectiveOperationException {
+    final var files = join(
+      new String[] {
+        "$.N",
+        "public record N(String name, N left, N right, java.util.List<N> kids) {}",
+        "$.ND",
+        "public record ND(String name, ND left, ND right, java.util.List<ND> kids) {}",
+      },
+      holder("M", "  Mapper<N, ND> TREE = map(N.class).to(ND.class);\n")
+    );
+    final var answers = bothColumns(PACKAGE + ".cecy", files, (classes, q) -> {
+      final var leaf = record(classes, q + ".N", "leaf", null, null, List.of());
+      return answer(classes, q + ".M", "TREE", record(classes, q + ".N", "root", leaf, leaf, List.of(leaf, leaf)));
+    });
+    final var leaf = "ND[name=leaf, left=null, right=null, kids=[]]";
+    final var owed = "ND[name=root, left=" + leaf + ", right=" + leaf + ", kids=[" + leaf + ", " + leaf + "]]";
+    assertEquals(List.of(owed, owed), answers);
+  }
 }

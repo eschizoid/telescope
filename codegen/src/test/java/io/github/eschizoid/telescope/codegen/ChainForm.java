@@ -388,11 +388,7 @@ final class ChainForm {
           // A function a constant holds is a method of that constant, which a step may name; a
           // supplier takes no source, and a chain says a value made once with to(...).
           if (suppliesOnly(codes, simple(constant.group(1)), constant.group(2))) {
-            return cannot(
-              Kind.GAP,
-              "compute from a supplier: a chain has to(value), made once, and using for a bean's method, and no word" +
-                " calls a supplier for each value"
-            );
+            return said("\n    .set(" + target.word() + ").from(s -> " + f + ".get())");
           }
           return said("\n    .set(" + target.word() + ").from(" + f + "::apply)");
         }
@@ -419,11 +415,30 @@ final class ChainForm {
         final var keyed = type != null && MAP_TYPE.matcher(type).find();
         final var classLiteral = CLASS_LITERAL.matcher(mapper);
         if (classLiteral.matches()) {
-          if ((many || keyed) && !takesWhole(codes, simple(classLiteral.group(1)))) {
-            return cannot(
-              Kind.GAP,
-              "a via class converting each element of a container: each takes a mapper, and no word makes one of a" +
-                " method"
+          final var given = steps.word().contains(",") ? null : propertyType(codes, steps.word());
+          final var fromMany =
+            given != null &&
+            (COLLECTION_TYPE.matcher(given).find() ||
+              MAP_TYPE.matcher(given).find() ||
+              given.startsWith("java.util.Optional"));
+          final var optional = type != null && type.replaceAll("<.*", "").replaceAll(".*\\.", "").equals("Optional");
+          if ((many || keyed || optional) && fromMany && !takesWhole(codes, simple(classLiteral.group(1)))) {
+            var step = forwardOf(classLiteral.group(1), codes, helpers);
+            final var method = step;
+            // A source class used raw gives its container's elements as Object: each is cast to the
+            // class the via class's method takes, as its author would cast it.
+            final var parameter = forwardParameter(codes, simple(classLiteral.group(1)));
+            if (rawGeneric(codes, steps.word()) && parameter != null) {
+              step = "e -> e == null ? null : " + called(method, "(" + parameter + ") e");
+            } else if (!optional) {
+              step = "e -> e == null ? null : " + called(method, "e");
+            }
+            return said(
+              "\n    .set(" +
+                target.word() +
+                ").from(s -> " +
+                elementwise("s." + accessorOf(steps.word()) + "()", step, type) +
+                ")"
             );
           }
           return said(
@@ -475,15 +490,192 @@ final class ChainForm {
         return cannot(Kind.OLDER_ONLY, factory + ": a chain has no hint word; it builds each class the one way it can");
       }
       default -> {
-        if (factory.startsWith("toFormatted")) {
-          return cannot(
-            Kind.GAP,
-            factory + ": a format is a step of a DateTimeFormatter constant, which a row names as text"
-          );
-        }
+        if (factory.startsWith("toFormatted")) return formatted(factory, args, row, codes, helpers);
         return cannot(Kind.OLDER_ONLY, factory + " has no word");
       }
     }
+  }
+
+  /** The type the {@code forward} of class {@code type} takes, the first declared, or null. */
+  private static String forwardParameter(final Collection<String> codes, final String type) {
+    for (final var code : codes) {
+      final var declared = Pattern.compile("\\bclass\\s+" + Pattern.quote(type) + "\\b").matcher(code);
+      if (!declared.find()) continue;
+      final var forward = Pattern.compile("\\bforward\\s*\\(\\s*(?:final\\s+)?([\\w.$]+)\\s+\\w+\\s*\\)").matcher(
+        code.substring(declared.end())
+      );
+      return forward.find() ? forward.group(1) : null;
+    }
+    return null;
+  }
+
+  /**
+   * Whether the class the step {@code ref}, {@code Owner::accessor}, reads declares type
+   * parameters.
+   */
+  private static boolean rawGeneric(final Collection<String> codes, final String ref) {
+    final var owner = simple(ref.substring(0, ref.indexOf("::")).strip());
+    for (final var code : codes) {
+      if (Pattern.compile("\\b(?:class|record)\\s+" + Pattern.quote(owner) + "\\s*<").matcher(code).find()) return true;
+    }
+    return false;
+  }
+
+  /** The accessor a source side of one step names, as {@code name} or {@code getName}. */
+  private static String accessorOf(final String step) {
+    return step.substring(step.lastIndexOf("::") + 2).strip();
+  }
+
+  /** {@code step}, a method reference, called on {@code argument}. */
+  private static String called(final String step, final String argument) {
+    final var at = step.lastIndexOf("::");
+    return step.substring(0, at) + "." + step.substring(at + 2) + "(" + argument + ")";
+  }
+
+  /**
+   * The expression converting each element of the container {@code read} gives through {@code
+   * step}, into the container the target property of type {@code type} holds, null where {@code
+   * read} is null: a list, a set keeping its order or its sorting, an optional, or a map's values
+   * under the same keys.
+   */
+  private static String elementwise(final String read, final String step, final String type) {
+    final var raw = type.replaceAll("<.*", "").replaceAll(".*\\.", "");
+    // The value of a map's entry, through the step, whether a method reference or a lambda over e.
+    final var value = step.contains("->")
+      ? step.substring(step.indexOf("->") + 2).strip().replaceAll("\\be\\b", "e.getValue()")
+      : called(step, "e.getValue()");
+    final String converted;
+    switch (raw) {
+      case "Optional" -> converted = read + ".map(" + step + ")";
+      case "Map", "LinkedHashMap", "HashMap" -> converted =
+        read +
+        ".entrySet().stream().collect(java.util.stream.Collectors.toMap(java.util.Map.Entry::getKey, e -> " +
+        value +
+        ", (a, b) -> b, java.util.LinkedHashMap::new))";
+      case "SortedMap", "NavigableMap", "TreeMap" -> converted =
+        read +
+        ".entrySet().stream().collect(java.util.stream.Collectors.toMap(java.util.Map.Entry::getKey, e -> " +
+        value +
+        ", (a, b) -> b, java.util.TreeMap::new))";
+      case "Set", "LinkedHashSet" -> converted =
+        read +
+        ".stream().map(" +
+        step +
+        ").collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new))";
+      case "SortedSet", "NavigableSet", "TreeSet" -> converted =
+        read + ".stream().map(" + step + ").collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new))";
+      case "HashSet", "ArrayList", "LinkedList", "ArrayDeque", "Vector" -> converted =
+        read +
+        ".stream().map(" +
+        step +
+        ").collect(java.util.stream.Collectors.toCollection(java.util." +
+        raw +
+        "::new))";
+      case "Deque", "Queue" -> converted =
+        read +
+        ".stream().map(" +
+        step +
+        ").collect(java.util.stream.Collectors.toCollection(java.util.ArrayDeque::new))";
+      default -> converted = read + ".stream().map(" + step + ").toList()";
+    }
+    return read + " == null ? null : " + converted;
+  }
+
+  /**
+   * The words a formatted row stands for: a date or time formatted through a {@code
+   * DateTimeFormatter} constant declared beside the chain, as a step, and parsed by a lambda
+   * through it; a number formatted by a lambda through a {@code DecimalFormat} it makes for each
+   * value, since one shared instance is not safe across threads. Parsing a number throws a checked
+   * exception, which a lambda of one expression cannot catch.
+   */
+  private static Word formatted(
+    final String factory,
+    final List<String> args,
+    final String row,
+    final Collection<String> codes,
+    final List<String> helpers
+  ) {
+    if (args.size() < 3) return cannot(Kind.GAP, factory + " of " + args.size() + " arguments");
+    final var target = target(args.get(1));
+    if (target.unsayable() != null) return target;
+    final var steps = steps(args.get(0));
+    if (steps.unsayable() != null) return steps;
+    if (steps.word().contains(",")) return cannot(Kind.GAP, factory + " over a path: " + row);
+    final var given = propertyType(codes, steps.word());
+    final var held = propertyType(codes, target.word());
+    if (given == null || held == null) return cannot(
+      Kind.GAP,
+      factory + " over properties the translation cannot type"
+    );
+    final var read = "s." + accessorOf(steps.word()) + "()";
+    final var extra = args.size() > 3 ? args.get(3) : null;
+    final var declaredType = extra == null ? "" : constantType(codes, extra);
+    final var extraType = declaredType.isEmpty() && extra != null ? extra : declaredType;
+    if (factory.startsWith("toFormattedNumber")) {
+      if (simple(given.replaceAll("<.*", "")).equals("String")) {
+        return cannot(
+          Kind.GAP,
+          factory +
+            ": parsing a number by a pattern throws a checked ParseException, which a lambda of one" +
+            " expression cannot catch"
+        );
+      }
+      final var format =
+        "new java.text.DecimalFormat(" +
+        args.get(2) +
+        (extraType.contains("Locale") ? ", java.text.DecimalFormatSymbols.getInstance(" + extra + ")" : "") +
+        ").format(" +
+        read +
+        ")";
+      final var primitive = Character.isLowerCase(given.charAt(0)) && !given.contains(".");
+      return said(
+        "\n    .set(" +
+          target.word() +
+          ").from(s -> " +
+          (primitive ? format : read + " == null ? null : " + format) +
+          ")"
+      );
+    }
+    final var name = "FORMAT" + helpers.size();
+    var formatter = "java.time.format.DateTimeFormatter.ofPattern(" + args.get(2) + ")";
+    if (extraType.contains("Zone")) formatter += ".withZone(" + extra + ")";
+    else if (extraType.contains("Locale")) formatter += ".withLocale(" + extra + ")";
+    else if (extra != null) return cannot(
+      Kind.GAP,
+      factory + " with an argument the translation cannot type: " + extra
+    );
+    helpers.add("public static final java.time.format.DateTimeFormatter " + name + " = " + formatter + ";");
+    if (simple(held.replaceAll("<.*", "")).equals("String")) {
+      return said("\n    .set(" + target.word() + ").from(" + steps.word() + ", " + name + "::format)");
+    }
+    final var temporal = held.replaceAll("<.*", "");
+    return said(
+      "\n    .set(" +
+        target.word() +
+        ").from(s -> " +
+        read +
+        " == null ? null : " +
+        name +
+        ".parse(" +
+        read +
+        ", " +
+        temporal +
+        "::from))"
+    );
+  }
+
+  /** The declared type of the constant {@code reference}, {@code Owner.FIELD}, or empty. */
+  private static String constantType(final Collection<String> codes, final String reference) {
+    final var dot = reference.lastIndexOf('.');
+    if (dot < 0) return "";
+    final var field = reference.substring(dot + 1);
+    for (final var code : codes) {
+      final var declared = Pattern.compile(
+        "static\\s+final\\s+([\\w.$<>]+)\\s+" + Pattern.quote(field) + "\\s*="
+      ).matcher(code);
+      if (declared.find()) return declared.group(1);
+    }
+    return "";
   }
 
   /**

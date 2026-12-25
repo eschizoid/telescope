@@ -26,10 +26,6 @@ final class ChainColumnRegisters {
    */
   static final Map<String, String> UNSAYABLE = Map.ofEntries(
     Map.entry(
-      "CYCLES: a nested pair on the cycle whose own bridge computes a value",
-      "GAP: compute from a supplier: a chain has to(value), made once, and using for a bean's method, and no word calls a supplier for each value"
-    ),
-    Map.entry(
       "DEFAULT_UNBUILT: a writeBeans BUILDER default on a target with no builder",
       "OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can"
     ),
@@ -50,208 +46,8 @@ final class ChainColumnRegisters {
       "OLDER_ONLY: writeBeans: a chain has no hint word; it builds each class the one way it can"
     ),
     Map.entry(
-      "FORMAT_CELLS: a date formats forward and parses back",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a date pattern the JDK does not compile is refused by name",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a date that does not parse fails naming the target property, the text and the format",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a forward-only formatted row is refused by a mapper that converts both ways",
-      "GAP: toFormattedNumberOneWay: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a fraction does not read back into an int",
-      "GAP: toFormattedNumber: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a locale given as a call",
-      "GAP: toFormattedNumberOneWay: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a null date converts to null both ways, and patch keeps the source's",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a number formats forward only in the default locale",
-      "GAP: toFormattedNumberOneWay: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a number pattern the JDK does not compile is refused by name",
-      "GAP: toFormattedNumber: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a number pattern writing fewer digits than a value has is refused on a mapper that converts both ways",
-      "GAP: toFormattedNumber: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a number with text after it fails rather than reading the number before it",
-      "GAP: toFormattedNumber: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a pattern computed when the mapper is built",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a pattern held in a constant, and one that does not read back, format forward only",
-      "GAP: toFormattedOneWay: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a pattern naming a field the class lacks is refused",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a pattern whose text does not read back is refused on a mapper that converts both ways",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a two-digit year reads another century back, and is refused on a mapper that converts both ways",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: a zone given as a call",
-      "GAP: toFormattedOneWay: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: an Instant given no zone is refused, naming the overload that takes one",
-      "GAP: toFormattedOneWay: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: an Instant is written and read in the zone a static final field holds",
-      "GAP: toFormatted: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: null text reads back into a primitive as its default, and a pattern outside ASCII is held as written",
-      "GAP: toFormattedNumber: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "FORMAT_CELLS: numbers of each class format forward and parse back exactly",
-      "GAP: toFormattedNumber: a format is a step of a DateTimeFormatter constant, which a row names as text"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T extends Comparable<T>> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from java.sql.Timestamp into java.util.List<java.sql.Timestamp>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, ? extends Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T, U extends T> java.util.Map<T, U> forward(final T a) { return java.util.Map.of(); } from String into java.util.Map<String, Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> %1$sChMap.RawSub<T> forward(final T a) { return new %1$sChMap.RawSub<T>(a); }   @SuppressWarnings({\"rawtypes\", \"unchecked\"}) public static final class RawSub<E> extends java.util.ArrayList { public RawSub(final Object e) { add(e); } } from String into java.util.List<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> T forward(final T a) { return a; } from java.util.List into java.util.List<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.ArrayList<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.Collection<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? extends CharSequence>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.ArrayList<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<CharSequence>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<? super Integer>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<String>",
       "GAP: javac cannot type a step through a generic class used raw, and from takes no type witness the older row was given"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends CharSequence[]>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer[]>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? super Integer[]>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer[]>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<String[]>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from Integer into java.util.List<java.util.List<? extends CharSequence>>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.List<java.util.List<T>> forward(final T a) { return java.util.List.of(java.util.List.of(a)); } from String into java.util.List<java.util.Set<String>>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends CharSequence>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends Number>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, CharSequence>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
     ),
     Map.entry(
       "NAVIGATOR_PATHS: a bean navigator through getters into flat target properties",
@@ -300,66 +96,6 @@ final class ChainColumnRegisters {
     Map.entry(
       "NESTED_TARGET_PATHS: a target path through a property a superclass declares with a variable the subclass fixes",
       "GAP: a nested target path through a property the translation cannot type"
-    ),
-    Map.entry(
-      "RENAMED_CONVERSIONS: a renamed list through a via row converting each element, both ways",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RENAMED_CONVERSIONS: a renamed property through a transform beside a value computed into the property of its own name",
-      "GAP: compute from a supplier: a chain has to(value), made once, and using for a bean's method, and no word calls a supplier for each value"
-    ),
-    Map.entry(
-      "RENAMED_CONVERSIONS: a renamed property through a via row beside a value computed into the property of its own name",
-      "GAP: compute from a supplier: a chain has to(value), made once, and using for a bean's method, and no word calls a supplier for each value"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by CharSequence, into a List<String> property",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by an interface, into a List<String> property",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns ArrayList<String>, into a List<String> property",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<CharSequence>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<String> property",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of a wildcard, into a List<String> property",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a Collection<CharSequence>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a List<CharSequence>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into an ArrayList<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose forward returns its own variable, handed an ArrayList<String>, into a List<String> property",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row whose overloaded forward infers a list of a variable bounded by CharSequence, into a List<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "RESULT_ROWS: a via row with two forwards inferring from the argument, the one with the narrower bound into a List<String>",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
     ),
     Map.entry(
       "ROW_FILLED_NAMESAKES: a compute row filling a target property the source also has",
@@ -495,112 +231,32 @@ final class ChainColumnRegisters {
       "RIGHT_REFUSAL: javac refuses a step whose parameter does not take the value, which the older row cast at run time"
     ),
     Map.entry(
-      "VIA_CONTAINERS: a List property both sides type by a variable",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property holding a null element",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property whose mapper class also converts the whole list into an inferred result",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property whose mapper class also converts the whole list into an inferred result, a source generic over its element",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property whose mapper class also converts the whole list, a source fixed to the child",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property whose mapper class also converts the whole list, a source generic over its element",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property whose mapper class converts the whole list one way declared and back inferred",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property whose source element is ? extends Ch, through the mapper class",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property whose target element is ? extends ChDto, through the mapper class",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property, a source fixed to the child",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a List property, a source generic over its element",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a Map property's values, a source fixed to the child",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
       "VIA_CONTAINERS: a Map property's values, a source generic over its element",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a Set property, a source fixed to the child",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: a Set property, a source generic over its element",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: an Optional property, a source fixed to the child",
-      "RIGHT_REFUSAL: javac refuses a step whose parameter does not take the value, which the older row cast at run time"
-    ),
-    Map.entry(
-      "VIA_CONTAINERS: an Optional property, a source generic over its element",
       "GAP: javac cannot type a step through a generic class used raw, and from takes no type witness the older row was given"
     ),
     Map.entry(
-      "VIA_NEVER_FITS: a List of Lists of a variable",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
+      "VIA_CONTAINERS: a Set property, a source generic over its element",
+      "GAP: the chain does not compile: incompatible types: bad return type in lambda expression"
     ),
     Map.entry(
       "VIA_NEVER_FITS: a List of Lists of the child",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_NEVER_FITS: a List of a variable bounded by a class the mapper does not take",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_NEVER_FITS: a List of text into a Set of numbers, through a class converting one element",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
-    ),
-    Map.entry(
-      "VIA_NEVER_FITS: a List source whose element is ? extends Ch, into a mapper class whose backward takes any object",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
+      "GAP: the chain does not compile: incompatible types: java.util.List<io.github.eschizoid.telescope.codegen.$Ch> cannot be converted to io.github.eschizoid.telescope.codegen.$Ch"
     ),
     Map.entry(
       "VIA_NEVER_FITS: a List source whose element is ? super Ch, through the mapper class",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
+      "GAP: the chain does not compile: incompatible types: java.lang.Object cannot be converted to io.github.eschizoid.telescope.codegen.$Ch"
     ),
     Map.entry(
       "VIA_NEVER_FITS: a Map whose keys are a variable",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
+      "GAP: javac cannot type a step through a generic class used raw, and from takes no type witness the older row was given"
     ),
     Map.entry(
       "VIA_NEVER_FITS: a Map whose keys are the child",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
+      "GAP: the chain does not compile: incompatible types: java.lang.String cannot be converted to io.github.eschizoid.telescope.codegen.$Ch"
     ),
     Map.entry(
       "VIA_NEVER_FITS: a String property, to a class whose forward takes a Comparable of another type",
       "RIGHT_REFUSAL: javac refuses a step whose parameter does not take the value, which the older row cast at run time"
-    ),
-    Map.entry(
-      "VIA_NEVER_FITS: a child source into a List target",
-      "GAP: a via class converting each element of a container: each takes a mapper, and no word makes one of a method"
     ),
     Map.entry(
       "VIA_NEVER_FITS: a mapper whose forward returns a class the target's fixed property does not take, on a variable the source passes through",
@@ -800,6 +456,14 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
+      "CYCLES: a nested pair on the cycle whose own bridge computes a value",
+      new Difference(
+        "refused: StackOverflowError",
+        "refused: StackOverflowError",
+        "GAP: a pair on a cycle with words of its own is named through a lambda calling its mapper, which maps a graph leading back to an object being mapped outside the cycle guard, so the graph is walked until the stack overflows"
+      )
+    ),
+    Map.entry(
       "CYCLES: a nested pair on the cycle whose own bridge fills a constant",
       new Difference(
         "refused: StackOverflowError",
@@ -856,10 +520,98 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
+      "FORMAT_CELLS: a forward-only formatted row is refused by a mapper that converts both ways",
+      new Difference(
+        "#0(total=null)",
+        "#0(total=null)",
+        "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
+      )
+    ),
+    Map.entry(
+      "FORMAT_CELLS: a number pattern writing fewer digits than a value has is refused on a mapper that converts both ways",
+      new Difference(
+        "#0(n=\"1E0\")",
+        "#0(n=\"1E0\")",
+        "GAP: a chain formats through a DateTimeFormatter or DecimalFormat a step or a lambda holds, whose pattern no rule holds against the property's type when the chain is built, where the older row refused the pattern"
+      )
+    ),
+    Map.entry(
+      "FORMAT_CELLS: a pattern naming a field the class lacks is refused",
+      new Difference(
+        "#0(opens=null)",
+        "#0(opens=null)",
+        "GAP: a chain formats through a DateTimeFormatter or DecimalFormat a step or a lambda holds, whose pattern no rule holds against the property's type when the chain is built, where the older row refused the pattern"
+      )
+    ),
+    Map.entry(
+      "FORMAT_CELLS: a pattern whose text does not read back is refused on a mapper that converts both ways",
+      new Difference(
+        "#0(day=\"12/2026\")",
+        "#0(day=\"12/2026\")",
+        "RIGHT: the older form refused the pattern for its backward direction, and a chain formats forward only"
+      )
+    ),
+    Map.entry(
+      "FORMAT_CELLS: a two-digit year reads another century back, and is refused on a mapper that converts both ways",
+      new Difference(
+        "#0(day=\"26-12-31\")",
+        "#0(day=\"26-12-31\")",
+        "RIGHT: the older form refused the pattern for its backward direction, and a chain formats forward only"
+      )
+    ),
+    Map.entry(
+      "FORMAT_CELLS: an Instant given no zone is refused, naming the overload that takes one",
+      new Difference(
+        "#0(at=null)",
+        "#0(at=null)",
+        "GAP: a chain formats through a DateTimeFormatter or DecimalFormat a step or a lambda holds, whose pattern no rule holds against the property's type when the chain is built, where the older row refused the pattern"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super String>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Object>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super java.lang.String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
       "GENERIC_RESULTS: <T extends Number> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Comparable<Integer>",
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<Integer>, takes it",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<Integer>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends java.lang.Integer>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> %1$sChMap.RawSub<T> forward(final T a) { return new %1$sChMap.RawSub<T>(a); }   @SuppressWarnings({\"rawtypes\", \"unchecked\"}) public static final class RawSub<E> extends java.util.ArrayList { public RawSub(final Object e) { add(e); } } from String into java.util.List<String>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> T forward(final T a) { return a; } from java.util.List into java.util.List<String>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -876,6 +628,30 @@ final class ChainColumnRegisters {
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Long, takes it",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Long, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? extends CharSequence>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends java.lang.CharSequence>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<CharSequence>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<? super Integer>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Object>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super java.lang.Integer>, takes it",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -972,6 +748,46 @@ final class ChainColumnRegisters {
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends CharSequence[]>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<java.lang.CharSequence[]>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends java.lang.CharSequence[]>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? super Integer[]>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Object>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super java.lang.Integer[]>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<String[]>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String[]>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String[]>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<CharSequence>>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends java.lang.CharSequence>>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends CharSequence>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, CharSequence>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends java.lang.CharSequence>, takes it",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -1112,11 +928,75 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
+      "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by CharSequence, into a List<String> property",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by an interface, into a List<String> property",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
       "RESULT_ROWS: a via row whose forward returns Object holding the child's class, into setters for it and for Object",
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) gives an Object, which the child property, a $ChDto, takes by no conversion a property of its name would",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) gives an Object, which the child property, a $ChDto, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<CharSequence>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<String> property",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of a wildcard, into a List<String> property",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a Collection<CharSequence>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Collection<CharSequence>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Collection<CharSequence>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a List<CharSequence>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into an ArrayList<String>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an ArrayList<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an ArrayList<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
@@ -1132,6 +1012,22 @@ final class ChainColumnRegisters {
       new Difference(
         "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a CharSequence, takes it",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a CharSequence, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row whose overloaded forward infers a list of a variable bounded by CharSequence, into a List<String>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
+      )
+    ),
+    Map.entry(
+      "RESULT_ROWS: a via row with two forwards inferring from the argument, the one with the narrower bound into a List<String>",
+      new Difference(
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -1197,6 +1093,22 @@ final class ChainColumnRegisters {
         "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
         "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
+      )
+    ),
+    Map.entry(
+      "SHARED_CONTAINED: Fsw public class FswSrc<T extends Integer> extends FswBase<FswBox<T>> {} into public class FswTgt extends FswBase<FswBox<? extends Number>> {}",
+      new Difference(
+        "refused: $SrcChain.CHAIN: Deep map: component 'v' is handed across unchanged from a side that holds it as io.github.eschizoid.telescope.codegen.$Box<? extends java.lang.Number> to a side that holds it as io.github.eschizoid.telescope.codegen.$Box<T>, whose class fixes the type arguments the value must fit. Nothing shows the value handed across to have arguments of those classes, and a value's type arguments, a container's elements included, are not checked as it is written, so the pair is refused. A value that is not copied across, a copied container's elements included, is held by both sides, so its arguments have to be the receiving side's own or contained by a wildcard there.",
+        "v=$Box[items=[1]], the input's own",
+        "DEFECT: the processor refuses the chain for a value handed back from the target to the source, a direction a chain does not convert, where the runtime path converts it forward as the older lenient form does"
+      )
+    ),
+    Map.entry(
+      "SHARED_CONTAINED: Fsx public class FsxSrc<T extends FsxBox<Integer>> extends FsxBase<T> {} into public class FsxTgt extends FsxBase<FsxBox<? extends Number>> {}",
+      new Difference(
+        "refused: $SrcChain.CHAIN: Deep map: component 'v' is handed across unchanged from a side that holds it as io.github.eschizoid.telescope.codegen.$Box<? extends java.lang.Number> to a side that holds it as T, whose class fixes the type arguments the value must fit. Nothing shows the value handed across to have arguments of those classes, and a value's type arguments, a container's elements included, are not checked as it is written, so the pair is refused. A value that is not copied across, a copied container's elements included, is held by both sides, so its arguments have to be the receiving side's own or contained by a wildcard there.",
+        "v=$Box[items=[1]], the input's own",
+        "DEFECT: the processor refuses the chain for a value handed back from the target to the source, a direction a chain does not convert, where the runtime path converts it forward as the older lenient form does"
       )
     ),
     Map.entry(
@@ -1421,6 +1333,46 @@ final class ChainColumnRegisters {
         "#0(label=null, n=null, c=\"k\")",
         "#0(label=null, n=null, c=\"k\")",
         "RIGHT: a chain lets a source property go unread and fills a target property from the source property of its name, where the strict older form refused an unpaired property"
+      )
+    ),
+    Map.entry(
+      "VIA_CONTAINERS: a List property whose source element is ? extends Ch, through the mapper class",
+      new Difference(
+        "refused: cannot find symbol",
+        "children=[ChDto:A]",
+        "DEFECT: with the processor on the path, a lambda reading a property typed by a wildcard, List<? extends Ch>, fails javac in the chain's own class (\"cannot find symbol: class <captured wildcard>\"), where the same class compiles and maps without the processor"
+      )
+    ),
+    Map.entry(
+      "VIA_NEVER_FITS: a List of Lists of a variable",
+      new Difference(
+        "#0(children=null)",
+        "#0(children=null)",
+        "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
+      )
+    ),
+    Map.entry(
+      "VIA_NEVER_FITS: a List of a variable bounded by a class the mapper does not take",
+      new Difference(
+        "#0(children=null)",
+        "#0(children=null)",
+        "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
+      )
+    ),
+    Map.entry(
+      "VIA_NEVER_FITS: a List of text into a Set of numbers, through a class converting one element",
+      new Difference(
+        "#0(children=null)",
+        "#0(children=null)",
+        "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
+      )
+    ),
+    Map.entry(
+      "VIA_NEVER_FITS: a List source whose element is ? extends Ch, into a mapper class whose backward takes any object",
+      new Difference(
+        "refused: cannot find symbol",
+        "#0(children=null)",
+        "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
       )
     ),
     Map.entry(
