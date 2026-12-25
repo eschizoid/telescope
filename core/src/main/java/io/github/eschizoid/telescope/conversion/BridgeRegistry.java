@@ -188,7 +188,11 @@ public final class BridgeRegistry {
       else if (value instanceof Updater<?, ?> updater) updater.explain();
       return null;
     } catch (final IllegalStateException refused) {
-      return PairingMessages.isRequireGeneratedRefusal(refused.getMessage()) ? refused.getMessage() : null;
+      // A chain's refusal leads with the field's name, the require-generated refusal its cause.
+      for (Throwable cause = refused; cause != null; cause = cause.getCause()) {
+        if (PairingMessages.isRequireGeneratedRefusal(cause.getMessage())) return refused.getMessage();
+      }
+      return null;
     } catch (final RuntimeException other) {
       return null;
     }

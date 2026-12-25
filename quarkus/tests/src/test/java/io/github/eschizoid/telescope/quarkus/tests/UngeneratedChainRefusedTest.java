@@ -1,6 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests;
 
-import static io.github.eschizoid.telescope.quarkus.tests.Refusals.refusedWith;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
 import io.github.eschizoid.telescope.conversion.BridgeRegistry;
@@ -27,17 +27,20 @@ class UngeneratedChainRefusedTest {
     .withApplicationRoot(jar -> jar.addPackage(CoinMappers.class.getPackage()))
     .setBeforeAllCustomizer(() -> System.setProperty(BridgeRegistry.REQUIRE_GENERATED, "true"))
     .setAfterAllCustomizer(() -> System.clearProperty(BridgeRegistry.REQUIRE_GENERATED))
-    .assertException(
-      refusedWith(
-        "telescope.require-generated is set, and the mapper " +
+    .assertException(failure -> {
+      final var messages = new StringBuilder();
+      for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+        messages.append('\n').append(cause.getMessage());
+      }
+      // Why it has none depends on what the application's class path holds of the
+      // processor's
+      // records, so the field, its pair and the refusal are what is pinned.
+      assertThat(messages.toString()).contains(
+        "\nCoinMappers.COIN: telescope.require-generated is set, and the mapper " +
           AT +
-          "CoinMappers.COIN (Coin → CoinDto) has no generated code: telescope-codegen did not compile " +
-          AT +
-          "CoinMappers. Put telescope-codegen on the annotation processor path of the module that compiles it." +
-          " Where it is there already, a processor ahead of it claimed every annotation and started no further" +
-          " round, so javac never called it: put telescope-codegen before the other processors on the path."
-      )
-    );
+          "CoinMappers.COIN (Coin → CoinDto) has no generated code: "
+      );
+    });
 
   @Test
   @DisplayName("an application's chain with no generated code fails startup when generated code is required")

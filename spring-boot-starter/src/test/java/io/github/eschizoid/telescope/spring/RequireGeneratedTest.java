@@ -456,11 +456,11 @@ class RequireGeneratedTest {
     final var coin = firstMapRefusal("COIN");
     final var tag = firstMapRefusal("TAG");
     assertTrue(
-      coin.startsWith("telescope.require-generated is set, and the mapper nk.Coins.COIN (Coin → CoinDto) has no"),
+      coin.contains("telescope.require-generated is set, and the mapper nk.Coins.COIN (Coin → CoinDto) has no"),
       coin
     );
     assertTrue(
-      tag.startsWith("telescope.require-generated is set, and the mapper nk.Coins.TAG (Coin → Tag) has no"),
+      tag.contains("telescope.require-generated is set, and the mapper nk.Coins.TAG (Coin → Tag) has no"),
       tag
     );
     try (final var loader = loader(ungenerated)) {
