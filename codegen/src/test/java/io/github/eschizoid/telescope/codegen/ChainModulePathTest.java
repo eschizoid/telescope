@@ -15,6 +15,8 @@ import java.util.Set;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.Logger;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -28,7 +30,9 @@ import org.junit.jupiter.api.Test;
  * <p>A named module finds a service only through its {@code provides} directives, not {@code
  * META-INF/services}: a module compiled with the processor that provides the generated provider, in
  * the same compilation that generates it, runs the chain's generated mapper, and one that does not
- * converts the same on the runtime path and says which {@code provides} to add.
+ * converts the same on the runtime path and says what to write: one {@code provides} line naming
+ * every provider the module holds where it declares none, and the provider to add to the line it
+ * has otherwise, so following what is said for one chain fixes every other.
  */
 class ChainModulePathTest {
 
@@ -180,6 +184,15 @@ class ChainModulePathTest {
    * there, as a class of the other loader.
    */
   private static ModuleLayer layer(final ProcessorHarness.Compilation compilation) throws IOException {
+    return layer(compilation, true);
+  }
+
+  /**
+   * The layer {@link #layer(ProcessorHarness.Compilation)} defines, its application module holding
+   * the processor's {@code META-INF/services} file only where {@code servicesFile}.
+   */
+  private static ModuleLayer layer(final ProcessorHarness.Compilation compilation, final boolean servicesFile)
+    throws IOException {
     final var dir = Files.createTempDirectory("chain-module-layer");
     for (final var entry : compilation.classes().entrySet()) {
       final var file = dir.resolve(entry.getKey().replace('.', '/') + ".class");
@@ -188,6 +201,7 @@ class ChainModulePathTest {
     }
     // The resources the processor writes, as a jar holds them beside the classes.
     for (final var entry : compilation.resources().entrySet()) {
+      if (!servicesFile && entry.getKey().startsWith("META-INF/services/")) continue;
       final var file = dir.resolve(entry.getKey());
       Files.createDirectories(file.getParent());
       Files.writeString(file, entry.getValue());
@@ -228,9 +242,9 @@ class ChainModulePathTest {
   private static final String SERVICE = "io.github.eschizoid.telescope.conversion.BridgeProvider";
 
   /**
-   * An application module compiled with the processor: a chain declared as a field, and a probe
-   * saying where the chain runs and what it gives, with {@code directives} in its {@code
-   * module-info}.
+   * An application module compiled with the processor: two chains, each declared as a field of a
+   * class of its own, and a probe saying where each runs and what it gives, with {@code directives}
+   * in its {@code module-info}.
    */
   private static ProcessorHarness.Compilation compileGenerated(final String directives) {
     return ProcessorHarness.compileFully(
@@ -246,6 +260,7 @@ class ChainModulePathTest {
         "demo.OuterView",
         "package demo;\npublic record OuterView(Inner inner, String name) {}\n"
       ),
+      ProcessorHarness.source("demo.InnerView", "package demo;\npublic record InnerView(String city) {}\n"),
       ProcessorHarness.source(
         "demo.Mappers",
         "package demo;\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
@@ -253,11 +268,20 @@ class ChainModulePathTest {
           "public interface Mappers {\n  Mapper<Outer, OuterView> RECORDS = map(Outer.class).to(OuterView.class);\n}\n"
       ),
       ProcessorHarness.source(
+        "demo.Cities",
+        "package demo;\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
+          "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
+          "public interface Cities {\n  Mapper<Inner, InnerView> CITIES = map(Inner.class).to(InnerView.class);\n}\n"
+      ),
+      ProcessorHarness.source(
         "demo.Probe",
         "package demo;\npublic final class Probe {\n  private Probe() {}\n  public static String run() {\n" +
           "    final var out = Mappers.RECORDS.map(new Outer(new Inner(\"Austin\"), \"ada\"));\n" +
+          "    final var city = Cities.CITIES.map(new Inner(\"Oslo\"));\n" +
           "    return (Mappers.RECORDS.explain().generated() ? \"GENERATED\" : \"RUNTIME\")" +
-          " + \" \" + out;\n  }\n}\n"
+          " + \" \" + out + \" \" +\n" +
+          "      (Cities.CITIES.explain().generated() ? \"GENERATED\" : \"RUNTIME\")" +
+          " + \" \" + city;\n  }\n}\n"
       )
     );
   }
@@ -266,6 +290,16 @@ class ChainModulePathTest {
    * What the probe of {@code compilation}'s module says, and what telescope logged while it ran.
    */
   private static List<String> probe(final ProcessorHarness.Compilation compilation) throws Exception {
+    return probe(compilation, true);
+  }
+
+  /**
+   * What the probe of {@code compilation}'s module says, and what telescope logged while it ran,
+   * its module holding the processor's {@code META-INF/services} file only where {@code
+   * servicesFile}.
+   */
+  private static List<String> probe(final ProcessorHarness.Compilation compilation, final boolean servicesFile)
+    throws Exception {
     assertTrue(compilation.success(), compilation::errorMessages);
     final var logged = new ArrayList<String>();
     final var handler = new Handler() {
@@ -283,7 +317,11 @@ class ChainModulePathTest {
     final var root = Logger.getLogger("");
     root.addHandler(handler);
     try {
-      final var said = layer(compilation).findLoader("app").loadClass("demo.Probe").getMethod("run").invoke(null);
+      final var said = layer(compilation, servicesFile)
+        .findLoader("app")
+        .loadClass("demo.Probe")
+        .getMethod("run")
+        .invoke(null);
       return List.of(String.valueOf(said), String.join("\n", logged));
     } catch (final InvocationTargetException e) {
       throw new AssertionError("the probe threw", e.getCause());
@@ -309,26 +347,77 @@ class ChainModulePathTest {
     final var providers = providers(compileGenerated(""));
     final var provides = "  provides " + SERVICE + " with " + String.join(", ", providers) + ";\n";
     final var said = probe(compileGenerated(provides));
-    assertEquals("GENERATED OuterView[inner=Inner[city=Austin], name=ada]", said.getFirst(), said::toString);
+    assertEquals(BOTH_GENERATED, said.getFirst(), said::toString);
+  }
+
+  /** What the probe says where both chains run their generated mappers. */
+  private static final String BOTH_GENERATED =
+    "GENERATED OuterView[inner=Inner[city=Austin], name=ada] GENERATED InnerView[city=Oslo]";
+
+  /** The {@code provides} lines {@code logged} tells a module to add, each once, in order. */
+  private static List<String> toldLines(final String logged) {
+    return Pattern.compile("provides " + Pattern.quote(SERVICE) + " with [^;]*;")
+      .matcher(logged)
+      .results()
+      .map(MatchResult::group)
+      .distinct()
+      .toList();
   }
 
   @Test
-  @DisplayName("a module not providing it converts the same on the runtime path, and says which provides to add")
-  void aModuleNotProvidingItSaysSo() throws Exception {
-    final var compilation = compileGenerated("");
-    final var providers = providers(compilation);
-    final var said = probe(compilation);
-    assertEquals("RUNTIME OuterView[inner=Inner[city=Austin], name=ada]", said.getFirst(), said::toString);
-    final var own = providers
+  @DisplayName(
+    "a module providing neither converts the same on the runtime path, and is told one line naming both, with or" +
+      " without its services file"
+  )
+  void aModuleNotProvidingItIsToldOneLine() throws Exception {
+    for (final var servicesFile : List.of(true, false)) {
+      final var compilation = compileGenerated("");
+      final var providers = providers(compilation);
+      final var said = probe(compilation, servicesFile);
+      assertEquals(
+        "RUNTIME OuterView[inner=Inner[city=Austin], name=ada] RUNTIME InnerView[city=Oslo]",
+        said.getFirst(),
+        said::toString
+      );
+      assertTrue(said.getLast().contains("Module app declares no provider for it"), said::toString);
+      // Each message names the providers known when it is written; following the last one alone
+      // gives the module one line that provides both.
+      final var told = toldLines(said.getLast());
+      assertTrue(!told.isEmpty(), said::toString);
+      for (final var own : providers) {
+        if (own.contains("RECORDS") || own.contains("CITIES")) assertTrue(told.getLast().contains(own), told::toString);
+      }
+      final var followed = probe(compileGenerated("  " + told.getLast() + "\n"));
+      assertEquals(BOTH_GENERATED, followed.getFirst(), followed::toString);
+    }
+  }
+
+  @Test
+  @DisplayName("a module providing one of two is told to add the other to its provides line")
+  void aModuleProvidingOneIsToldToAddTheOther() throws Exception {
+    final var providers = providers(compileGenerated(""));
+    final var records = providers
       .stream()
       .filter(name -> name.contains("RECORDS"))
       .findFirst()
       .orElseThrow();
-    final var line = "provides " + SERVICE + " with " + own + ";";
-    assertTrue(
-      said.getLast().contains("Module app declares no provider for it") && said.getLast().contains(line),
+    final var cities = providers
+      .stream()
+      .filter(name -> name.contains("CITIES"))
+      .findFirst()
+      .orElseThrow();
+    final var said = probe(compileGenerated("  provides " + SERVICE + " with " + records + ";\n"));
+    assertEquals(
+      "GENERATED OuterView[inner=Inner[city=Austin], name=ada] RUNTIME InnerView[city=Oslo]",
+      said.getFirst(),
       said::toString
     );
+    assertTrue(
+      said.getLast().contains("add " + cities + " to the provides " + SERVICE + " line of its module-info.java"),
+      said::toString
+    );
+    final var followed = probe(compileGenerated("  provides " + SERVICE + " with " + records + ", " + cities + ";\n"));
+    assertEquals(BOTH_GENERATED, followed.getFirst(), followed::toString);
   }
 
   @Test
