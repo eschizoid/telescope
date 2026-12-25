@@ -748,6 +748,109 @@ class MapChainProcessorTest {
 
   @Test
   @DisplayName(
+    "setOnce(...).from(...) on a held element: nothing sent keeps it whatever orElse gives a new one, a BigDecimal is" +
+      " the same by compareTo, and another value is refused, on update and replace, on both paths"
+  )
+  void setOnceFromComparesWhatWasSent() {
+    final var columns = new ApplyColumns(
+      ProcessorHarness.source(
+        "same.LineEdit",
+        "package same; public record LineEdit(Long id, String sku, java.math.BigDecimal price) {}"
+      ),
+      ProcessorHarness.source("same.Changes", "package same; public record Changes(java.util.List<LineEdit> lines) {}"),
+      ProcessorHarness.source(
+        "same.Line",
+        """
+        package same;
+        public class Line {
+          private Long id; private String sku; private java.math.BigDecimal price;
+          public Long getId() { return id; } public void setId(Long v) { id = v; }
+          public String getSku() { return sku; } public void setSku(String v) { sku = v; }
+          public java.math.BigDecimal getPrice() { return price; } public void setPrice(java.math.BigDecimal v) { price = v; }
+          public String toString() { return id + ":" + sku + "@" + price; }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "same.Order",
+        """
+        package same;
+        public class Order {
+          private java.util.List<Line> lines = new java.util.ArrayList<>();
+          public java.util.List<Line> getLines() { return lines; } public void setLines(java.util.List<Line> v) { lines = v; }
+          public String toString() { return lines.toString(); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "same.Mappers",
+        """
+        package same;
+        import static io.github.eschizoid.telescope.Telescope.apply;
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import io.github.eschizoid.telescope.conversion.Updater;
+        import java.math.BigDecimal;
+        import java.util.List;
+        public interface Mappers {
+          Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
+              .matching(Line::getId)
+              .setOnce(Line::getSku).from(LineEdit::sku).orElse("none")
+              .setOnce(Line::getPrice).from(LineEdit::price);
+          Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
+          static Order order() {
+            final var held = new Line();
+            held.setId(1L);
+            held.setSku("PEN");
+            held.setPrice(new BigDecimal("1.50"));
+            final var order = new Order();
+            order.getLines().add(held);
+            return order;
+          }
+          static String change(final boolean replace, final LineEdit... lines) {
+            final var order = order();
+            try {
+              if (replace) ORDER.replace(order, new Changes(List.of(lines)));
+              else ORDER.update(order, new Changes(List.of(lines)));
+              return order.toString();
+            } catch (RefusedValueException e) {
+              return e.getField() + ": " + e.getReason() + " " + order;
+            }
+          }
+          static String keptOnReplace() {
+            return change(true, new LineEdit(1L, null, new BigDecimal("1.5")), new LineEdit(null, null, BigDecimal.ONE));
+          }
+          static String keptOnUpdate() {
+            return change(false, new LineEdit(1L, null, new BigDecimal("1.500")));
+          }
+          static String anotherPriceOnReplace() {
+            return change(true, new LineEdit(1L, "PEN", new BigDecimal("2")));
+          }
+          static String anotherPriceOnUpdate() {
+            return change(false, new LineEdit(1L, null, new BigDecimal("1.51")));
+          }
+        }
+        """
+      )
+    );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      final var path = column == columns.runtime ? "runtime" : "generated";
+      assertEquals("[1:PEN@1.50, null:none@1]", ApplyColumns.run(column, "same.Mappers", "keptOnReplace"), path);
+      assertEquals("[1:PEN@1.50]", ApplyColumns.run(column, "same.Mappers", "keptOnUpdate"), path);
+      assertEquals(
+        "lines[0].price: only a new element takes a price [1:PEN@1.50]",
+        ApplyColumns.run(column, "same.Mappers", "anotherPriceOnReplace"),
+        path
+      );
+      assertEquals(
+        "lines[0].price: only a new element takes a price [1:PEN@1.50]",
+        ApplyColumns.run(column, "same.Mappers", "anotherPriceOnUpdate"),
+        path
+      );
+    }
+  }
+
+  @Test
+  @DisplayName(
     "a new element sent a null for a primitive is refused before anything is written, on update and replace and" +
       " through a map's each, a held one keeps its own on update, and an orElse gives the value, on both paths"
   )

@@ -200,6 +200,42 @@ class ApplyRefusalTest {
 
   @Test
   @DisplayName(
+    "setOnce(...).from(...) of a property whose class has no equals of its own is refused, naming the class, and one" +
+      " of a record is not"
+  )
+  void setOnceFromNeedsAnEquals() {
+    final var order = """
+      public class Order {
+        private Long id;
+        private Point spot;
+        public Long getId() { return id; }
+        public void setId(Long v) { id = v; }
+        public Point getSpot() { return spot; }
+        public void setSpot(Point v) { spot = v; }
+      }
+      """;
+    final var mapper =
+      "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
+      ".setOnce(Order::getSpot).from(OrderChanges::spot);";
+    assertEquals(
+      """
+      Mappers.M: setOnce(Order::getSpot).from(...) refuses a held element another spot, and Point has no equals of its own to tell whether one sent is the same
+        Give Point an equals, or write setOnce(Order::getSpot).using(...)""",
+      refused(
+        mapper,
+        order,
+        "public class Point { public int x; }",
+        "public record OrderChanges(Long id, Point spot) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(mapper, order, "public record Point(int x) {}", "public record OrderChanges(Long id, Point spot) {}")
+    );
+  }
+
+  @Test
+  @DisplayName(
     "an updater with a matching says where a new element gets each property, or is refused naming the one it gives" +
       " none"
   )

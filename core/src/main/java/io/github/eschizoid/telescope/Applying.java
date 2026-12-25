@@ -32,7 +32,6 @@ import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
@@ -55,6 +54,17 @@ final class Applying implements ApplyCode<Object, Object> {
     public boolean setter(final Type owner, final String property) {
       final var type = (Class<?>) PROPS.erasure(owner);
       return !type.isRecord() && Beans.capturedWriter(type, property) != null;
+    }
+
+    @Override
+    public boolean ownEquals(final Type type) {
+      final var raw = (Class<?>) PROPS.erasure(type);
+      if (raw.isPrimitive()) return true;
+      try {
+        return raw.getMethod("equals", Object.class).getDeclaringClass() != Object.class;
+      } catch (final NoSuchMethodException none) {
+        return false;
+      }
     }
 
     @Override
@@ -1189,7 +1199,7 @@ final class Applying implements ApplyCode<Object, Object> {
           if (onlyNew == null) return;
           final var first = read.apply(s);
           if (first == null) return;
-          if (!Objects.equals(then.apply(first), holds.apply(h))) throw onlyNew.get();
+          if (!Changes.same(then.apply(first), holds.apply(h))) throw onlyNew.get();
           return;
         }
         final var first = read.apply(s);

@@ -310,6 +310,28 @@ public final class ApplyWording {
   }
 
   /**
+   * The refusal of {@code setOnce(written).from(...)} where the property's class, {@code type}, has
+   * no {@code equals} of its own, so a value sent again for a held element cannot be told the same
+   * as the one held.
+   */
+  public static String noOwnEquals(final String field, final String written, final String property, final String type) {
+    return (
+      field +
+      ": setOnce(" +
+      written +
+      ").from(...) refuses a held element another " +
+      property +
+      ", and " +
+      type +
+      " has no equals of its own to tell whether one sent is the same\n  Give " +
+      type +
+      " an equals, or write setOnce(" +
+      written +
+      ").using(...)"
+    );
+  }
+
+  /**
    * A property {@code property} of {@code held}, whose accessor is {@code accessor}, that an
    * updater able to make an element, one with a {@code matching}, gives a new one nowhere: nothing
    * sent names it, no word writes it, and no {@code protect} names it.

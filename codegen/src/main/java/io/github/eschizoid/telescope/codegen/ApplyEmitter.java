@@ -1313,12 +1313,14 @@ final class ApplyEmitter {
       if (!building && (worded.key() || (worded.once() && word.kind() != ApplyRules.Kind.FROM))) return;
       final var write = building ? "made." + setter(property) : "held." + setter(property);
       final String value;
+      String first = null;
       var indent = "    ";
       switch (word.kind()) {
         case FROM -> {
           final var steps = word.steps();
           var at = fresh();
           out.line(indent + "final var " + at + " = Changes.box(" + call(steps.getFirst(), "sent") + ");");
+          first = at;
           if (!building && update) {
             out.line(indent + "if (" + at + " != null) {");
             indent = "      ";
@@ -1396,8 +1398,8 @@ final class ApplyEmitter {
         out.line(
           indent +
             "if (" +
-            value +
-            " != null && !java.util.Objects.equals(" +
+            first +
+            " != null && !Changes.same(" +
             value +
             ", held." +
             getter(held, property) +
@@ -1876,6 +1878,22 @@ final class ApplyEmitter {
         ) {
           return true;
         }
+      }
+      return false;
+    }
+
+    @Override
+    public boolean ownEquals(final TypeMirror type) {
+      if (type.getKind().isPrimitive()) return true;
+      if (type.getKind() != TypeKind.DECLARED) return false;
+      final var element = (TypeElement) ((DeclaredType) type).asElement();
+      for (final var member : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(element))) {
+        if (
+          member.getSimpleName().contentEquals("equals") &&
+          member.getParameters().size() == 1 &&
+          member.getParameters().getFirst().asType().toString().equals("java.lang.Object") &&
+          !((TypeElement) member.getEnclosingElement()).getQualifiedName().contentEquals("java.lang.Object")
+        ) return true;
       }
       return false;
     }

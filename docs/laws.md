@@ -268,7 +268,9 @@ written. A protected property is a guard: what is sent never names it, and an up
 refused.
 
 **A setOnce property is the one an element was made with.** Sent again for a held element, the same value changes
-nothing and another is refused before anything is written.
+nothing and another is refused before anything is written. Nothing sent changes nothing, whatever `orElse` would give a
+new element. Two `BigDecimal`s are the same by `compareTo`, so `1.5` is `1.50`, and any other value by `equals`; a
+`setOnce(...).from(...)` of a class with no `equals` of its own is refused when the updater is declared.
 
 ```java
 assertThrows(RefusedValueException.class, () -> U.update(h, lineWithAnotherSku)); assertEquals(before, h);

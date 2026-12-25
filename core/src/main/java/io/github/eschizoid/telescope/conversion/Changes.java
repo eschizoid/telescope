@@ -1,6 +1,7 @@
 package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -11,6 +12,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 
@@ -35,6 +37,16 @@ public final class Changes {
    */
   public static <T> T box(final T value) {
     return value;
+  }
+
+  /**
+   * Whether {@code sent}, the value a {@code setOnce} is sent for an element it holds, is the value
+   * {@code held}: two {@link BigDecimal}s by {@code compareTo}, so {@code 1.5} is {@code 1.50}, and
+   * anything else by {@code equals}.
+   */
+  public static boolean same(final Object sent, final Object held) {
+    if (sent instanceof BigDecimal a && held instanceof BigDecimal b) return a.compareTo(b) == 0;
+    return Objects.equals(sent, held);
   }
 
   /**

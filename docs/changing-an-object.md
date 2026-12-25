@@ -74,6 +74,10 @@ sent      {"lines": [{"id": 2, "sku": "HAT"}]}
 refused   lines[0].sku: only a new element takes a sku
 ```
 
+A line sent with no SKU keeps its own, whatever an `orElse` on the word gives a new line. A price sent as `1.5` for a
+held `1.50` is the same, since two `BigDecimal`s are compared by `compareTo`; any other value is compared by `equals`,
+so a `setOnce(...).from(...)` of a class with no `equals` of its own is refused when the updater is declared.
+
 Where the price should follow every change, write `set` in place of `setOnce`:
 
 <!-- prettier-ignore -->

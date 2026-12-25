@@ -40,6 +40,12 @@ public final class ApplyRules<T> {
     /** Whether {@code owner} has a constructor taking nothing that a change can call. */
     boolean buildable(T owner);
 
+    /**
+     * Whether values of {@code type} say whether they are the same: a primitive, or a class with an
+     * {@code equals} of its own or of a class or interface it extends, not {@code Object}'s.
+     */
+    boolean ownEquals(T type);
+
     /** The accessor a message names {@code property} of {@code owner} by, as {@code getNote}. */
     String accessor(T owner, String property);
   }
@@ -399,7 +405,15 @@ public final class ApplyRules<T> {
             continue;
           }
         }
+        // A setOnce sent again for a held element compares the value sent with the one held, which
+        // a class with no equals of its own cannot answer.
         if (word.reads() != null) read.add(word.reads());
+        if (word.once() && word.kind() == Kind.FROM && !facts.ownEquals(property.member())) {
+          refusals.add(
+            ApplyWording.noOwnEquals(field, word.written(), name, props.simpleName(props.erasure(property.member())))
+          );
+          continue;
+        }
         steps.add(new Worded<>(name, at, property.member(), name.equals(declared.keyHeld()), word.once()));
         continue;
       }
