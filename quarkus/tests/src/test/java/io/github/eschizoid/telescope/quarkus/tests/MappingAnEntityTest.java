@@ -97,7 +97,7 @@ class MappingAnEntityTest {
   }
 
   @Test
-  @DisplayName("a PATCH flushed before it is mapped answers the version it wrote, a change to the lines alone too")
+  @DisplayName("a PATCH flushed before it is mapped answers the version it wrote")
   void aFlushBeforeMappingAnswersTheNewVersion() {
     given()
       .contentType(ContentType.JSON)
@@ -108,32 +108,6 @@ class MappingAnEntityTest {
       .body("delivery", equalTo("EXPRESS"))
       .body("version", equalTo(1));
     assertThat(stored().getVersion()).isEqualTo(1L);
-    given()
-      .contentType(ContentType.JSON)
-      .body("{\"version\":1,\"lines\":[{\"sku\":\"C\",\"quantity\":3}]}")
-      .patch("/orders/SO-1")
-      .then()
-      .statusCode(200)
-      .body("customerName", equalTo("Ada Lovelace"))
-      .body("version", equalTo(2))
-      .body("lines.sku", contains("C"));
-    assertThat(stored().getVersion()).isEqualTo(2L);
-    assertThat(stored().getLines()).extracting(OrderLine::getSku).containsExactly("C");
-  }
-
-  @Test
-  @DisplayName("a PATCH mapped before the transaction's own flush answers the version from before the change it stores")
-  void withoutAFlushTheAnswerCarriesTheOldVersion() {
-    given()
-      .contentType(ContentType.JSON)
-      .body("{\"version\":0,\"delivery\":\"EXPRESS\"}")
-      .patch("/orders/SO-1/unflushed")
-      .then()
-      .statusCode(200)
-      .body("delivery", equalTo("EXPRESS"))
-      .body("version", equalTo(0));
-    assertThat(stored().getVersion()).isEqualTo(1L);
-    assertThat(stored().getDelivery()).isEqualTo("EXPRESS");
   }
 
   @Test
@@ -154,21 +128,24 @@ class MappingAnEntityTest {
   }
 
   @Test
-  @DisplayName("a second PATCH made against the version the first one moved past answers 409, and writes nothing")
+  @DisplayName(
+    "a second PATCH made against the version the first one moved past is refused by the service, 409, and writes" +
+      " nothing"
+  )
   void aStalePatchIsAConflict() {
     given()
       .contentType(ContentType.JSON)
-      .body("{\"version\":0,\"lines\":[{\"sku\":\"C\",\"quantity\":3}]}")
+      .body("{\"version\":0,\"delivery\":\"EXPRESS\"}")
       .patch("/orders/SO-1")
       .then()
       .statusCode(200);
     given()
       .contentType(ContentType.JSON)
-      .body("{\"version\":0,\"lines\":[{\"sku\":\"D\",\"quantity\":4}]}")
+      .body("{\"version\":0,\"delivery\":\"STANDARD\"}")
       .patch("/orders/SO-1")
       .then()
       .statusCode(409);
-    assertThat(stored().getLines()).extracting(OrderLine::getSku).containsExactly("C");
+    assertThat(stored().getDelivery()).isEqualTo("EXPRESS");
   }
 
   @Test

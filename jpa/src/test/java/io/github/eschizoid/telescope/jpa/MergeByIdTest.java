@@ -11,11 +11,9 @@ import io.github.eschizoid.telescope.jpa.fixtures.Basket;
 import io.github.eschizoid.telescope.jpa.fixtures.BasketEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.BasketForm;
 import io.github.eschizoid.telescope.jpa.fixtures.BasketMappers;
-import io.github.eschizoid.telescope.jpa.fixtures.BasketPatch;
 import io.github.eschizoid.telescope.jpa.fixtures.Line;
 import io.github.eschizoid.telescope.jpa.fixtures.LineEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.LineForm;
-import io.github.eschizoid.telescope.jpa.fixtures.LinePatch;
 import io.github.eschizoid.telescope.jpa.fixtures.Shop;
 import io.github.eschizoid.telescope.jpa.fixtures.TagEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.TagForm;
@@ -33,7 +31,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * With this module on the class path, {@code into} and {@code patchInto} merge a managed basket's
+ * With this module on the class path, a two-way mapper's {@code into} merges a managed basket's
  * lines and tags by identifier, on the generated path and the runtime path alike. Hibernate's
  * statistics count what the flush issues: an element sent as it is held issues nothing, a changed
  * one exactly one UPDATE, and only an element removed or added a DELETE or an INSERT.
@@ -65,39 +63,20 @@ class MergeByIdTest {
       void into(final Basket basket, final String name, final List<Sent> lines, final Set<Label> tags) {
         BasketMappers.FORM.into(basket, new BasketForm(basket.getId(), name, forms(lines), tagForms(tags)));
       }
-
-      @Override
-      void patchInto(final Basket basket, final List<Sent> lines) {
-        BasketMappers.PATCH.patchInto(basket, new BasketPatch(null, null, patches(lines), null));
-      }
     },
     RUNTIME {
       @Override
       void into(final Basket basket, final String name, final List<Sent> lines, final Set<Label> tags) {
         BasketMappers.EDIT.into(basket, new BasketEdit(basket.getId(), name, edits(lines), tagEdits(tags)));
       }
-
-      @Override
-      void patchInto(final Basket basket, final List<Sent> lines) {
-        BasketMappers.EDIT_PATCH.patchInto(basket, new BasketEdit(null, null, edits(lines), null));
-      }
     };
 
     abstract void into(Basket basket, String name, List<Sent> lines, Set<Label> tags);
-
-    abstract void patchInto(Basket basket, List<Sent> lines);
 
     private static List<LineForm> forms(final List<Sent> lines) {
       return lines
         .stream()
         .map(line -> new LineForm(line.id(), line.sku(), line.quantity()))
-        .toList();
-    }
-
-    private static List<LinePatch> patches(final List<Sent> lines) {
-      return lines
-        .stream()
-        .map(line -> new LinePatch(line.id(), line.sku(), line.quantity()))
         .toList();
     }
 
@@ -454,26 +433,6 @@ class MergeByIdTest {
           .getSingleResult()
       );
       assertEquals(2L, rows, path::name);
-    }
-  }
-
-  @Test
-  @DisplayName("patchInto merges the lines a partial sends as into does")
-  void patchIntoMergesTheSentLines() {
-    for (final var path : Path.values()) {
-      final var id = shop.seed();
-      shop.withBasket(id, basket -> {
-        final var apple = basket.getLines().getFirst();
-        final var lines = sent(basket);
-        lines.set(0, new Sent(apple.getId(), "apple", 7));
-        path.patchInto(basket, lines);
-        assertSame(apple, basket.getLines().getFirst(), path::name);
-        assertEquals(7, apple.getQuantity(), path::name);
-        assertEquals("from the orchard", apple.note(), path::name);
-        assertEquals("weekly", basket.getName(), () -> path + ": the partial did not send a name");
-        return null;
-      });
-      assertEquals("1 statements: 0 INSERT, 1 UPDATE, 0 DELETE", issued(), path::name);
     }
   }
 

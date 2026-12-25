@@ -1,7 +1,7 @@
 package io.github.eschizoid.telescope.quarkus.tests.layered;
 
+import io.github.eschizoid.telescope.quarkus.tests.transactions.DeliveryChange;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Order;
-import io.github.eschizoid.telescope.quarkus.tests.transactions.OrderChanges;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.OrderMappers;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -20,8 +20,8 @@ public class OrderService {
     return find(number);
   }
 
-  public Order change(final String number, final OrderChanges changes) {
-    return OrderMappers.EDITS.patchInto(find(number), changes);
+  public Order change(final String number, final DeliveryChange sent) {
+    return OrderMappers.CHANGES.update(find(number), sent);
   }
 
   private Order find(final String number) {

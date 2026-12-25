@@ -4,7 +4,6 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.quarkus.tests.services.Catalog;
 import io.github.eschizoid.telescope.quarkus.tests.services.Line;
@@ -67,10 +66,10 @@ class FieldBeansTest {
   @Path("/lines")
   public static class Lines {
 
-    private final EditMapper<LineChanges, Line> lines;
+    private final Mapper<LineChanges, Line> lines;
     private final Mapper<Line, LineView> view;
 
-    Lines(final EditMapper<LineChanges, Line> lines, final Mapper<Line, LineView> view) {
+    Lines(final Mapper<LineChanges, Line> lines, final Mapper<Line, LineView> view) {
       this.lines = lines;
       this.view = view;
     }
@@ -78,13 +77,13 @@ class FieldBeansTest {
     @GET
     @Path("/{sku}")
     public LineView line(@PathParam("sku") final String sku) {
-      return view.map(lines.forward(new LineChanges(sku)));
+      return view.map(lines.map(new LineChanges(sku)));
     }
   }
 
   @Inject
   @Named("ShopMappers.LINE")
-  EditMapper<LineChanges, Line> named;
+  Mapper<LineChanges, Line> named;
 
   @Inject
   Mapper<Tag, TagView> tags;
@@ -104,7 +103,7 @@ class FieldBeansTest {
   void boundBeansServe() {
     final var body = given().get("/lines/abc").then().statusCode(200).extract().asString();
     assertThat(body).isEqualTo("{\"sku\":\"abc\",\"price\":30,\"label\":\"L-abc\"}");
-    assertThat(named.forward(new LineChanges("ab")).getPrice()).isEqualTo(20);
+    assertThat(named.map(new LineChanges("ab")).getPrice()).isEqualTo(20);
   }
 
   @Test

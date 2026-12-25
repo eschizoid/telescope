@@ -1,8 +1,8 @@
 package io.github.eschizoid.telescope.quarkus.tests.layered;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.quarkus.tests.transactions.DeliveryChange;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.Order;
-import io.github.eschizoid.telescope.quarkus.tests.transactions.OrderChanges;
 import io.github.eschizoid.telescope.quarkus.tests.transactions.OrderDto;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -36,7 +36,7 @@ public class LayeredOrders {
 
   @PATCH
   @Path("{number}")
-  public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
-    return dto.map(service.change(number, changes));
+  public OrderDto change(@PathParam("number") final String number, final DeliveryChange sent) {
+    return dto.map(service.change(number, sent));
   }
 }

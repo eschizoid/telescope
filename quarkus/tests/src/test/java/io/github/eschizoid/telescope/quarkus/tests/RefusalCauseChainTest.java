@@ -1,9 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
-import static io.github.eschizoid.telescope.Telescope.edits;
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.when;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
@@ -13,7 +10,6 @@ import static org.hamcrest.Matchers.not;
 import io.github.eschizoid.telescope.consumer.Catalog;
 import io.github.eschizoid.telescope.consumer.Order;
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -37,33 +33,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * A refusal is answered wherever it is raised: a value a {@code when(...)} predicate refuses, and a
- * number already taken that the database refuses at the commit of a transaction; a refusal of a
- * class the application maps itself, thrown inside an element, is answered by the application's
- * mapper; and an exception holding no refusal is answered as before, 500.
+ * A refusal is answered wherever it is raised: several values refused together, and a number
+ * already taken that the database refuses at the commit of a transaction; a refusal of a class the
+ * application maps itself, thrown inside an element, is answered by the application's mapper; and
+ * an exception holding no refusal is answered as before, 500.
  */
 class RefusalCauseChainTest {
-
-  /** A line as a request sends it. */
-  public record Sent(String sku) {}
-
-  /** A line, priced. */
-  public record Priced(String sku, int price) {}
-
-  /** The catalog's rules: a SKU it does not hold is refused, in the predicate gating the price. */
-  public static final class Checks {
-
-    private Checks() {}
-
-    public static boolean held(final Sent sent) {
-      if (!sent.sku().startsWith("BAG")) throw new RefusedValueException("sku", "no product with SKU " + sent.sku());
-      return true;
-    }
-
-    public static int price(final Sent sent) {
-      return 10;
-    }
-  }
 
   /** A refusal of the application's own, which it maps itself. */
   public static class OutOfStock extends RefusedValueException {
@@ -88,27 +63,13 @@ class RefusalCauseChainTest {
   /** A line a basket wants. */
   public record Want(String sku) {}
 
-  /** A line a basket holds, priced. */
-  public record Kept(String sku, int price) {}
-
   /** A basket as a request sends it. */
   public record Basket(List<Want> lines) {}
-
-  /** A basket, filled. */
-  public record Filled(List<Kept> lines) {}
 
   public static int stocked(final Want want) {
     if (want.sku().startsWith("GONE")) throw new OutOfStock(want.sku());
     return 10;
   }
-
-  static final EditMapper<Want, Kept> KEPT = edits(
-    Want.class,
-    Kept.class,
-    compute(Kept::price, RefusalCauseChainTest::stocked)
-  );
-
-  static final EditMapper<Basket, Filled> BASKET = edits(Basket.class, Filled.class);
 
   /** A line a basket holds, as an updater writes it. */
   public static class Held {
@@ -159,12 +120,6 @@ class RefusalCauseChainTest {
 
   static final Updater<Basket, Holding> HOLDING = apply(Basket.class).to(Holding.class).each(Holding::getLines, HELD);
 
-  static final EditMapper<Sent, Priced> LINE = edits(
-    Sent.class,
-    Priced.class,
-    when(Checks::held, compute(Priced::price, Checks::price))
-  );
-
   /** The {@code Catalog} bean the entity guide resource's line rows call. */
   @Singleton
   public static class Catalogs {
@@ -181,18 +136,6 @@ class RefusalCauseChainTest {
 
     @Inject
     EntityManager entityManager;
-
-    @POST
-    @Path("/predicate")
-    public String predicate() {
-      return LINE.forward(new Sent("MUG-9")).sku();
-    }
-
-    @POST
-    @Path("/subclass")
-    public String subclass() {
-      return BASKET.forward(new Basket(List.of(new Want("BAG-1"), new Want("GONE-2")))).toString();
-    }
 
     @POST
     @Path("/applied")
@@ -234,8 +177,8 @@ class RefusalCauseChainTest {
     .withApplicationRoot(jar ->
       jar
         .addPackage(Order.class.getPackage())
-        .addClasses(Sent.class, Priced.class, Checks.class, Chain.class, Catalogs.class, OutOfStock.class)
-        .addClasses(OutOfStockMapper.class, Want.class, Kept.class, Basket.class, Filled.class)
+        .addClasses(Chain.class, Catalogs.class, OutOfStock.class)
+        .addClasses(OutOfStockMapper.class, Want.class, Basket.class)
         .addClasses(Held.class, Holding.class, Stock.class)
         .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
     )
@@ -259,20 +202,6 @@ class RefusalCauseChainTest {
   }
 
   @Test
-  @DisplayName("a value a when(...) predicate refuses answers 422 naming the field")
-  void aPredicatesRefusalIsUnprocessable() {
-    given()
-      .post("/chain/predicate")
-      .then()
-      .statusCode(422)
-      .contentType("application/problem+json")
-      .body("detail", equalTo("sku: no product with SKU MUG-9"))
-      .body("field", equalTo("sku"))
-      .body("errors.field", contains("sku"))
-      .body("errors.reason", contains("no product with SKU MUG-9"));
-  }
-
-  @Test
   @DisplayName("a refusal of several values answers one 422 listing each as errors, with no field")
   void severalRefusedValuesAreUnprocessable() {
     given()
@@ -284,14 +213,6 @@ class RefusalCauseChainTest {
       .body("$", not(hasKey("field")))
       .body("errors.field", contains("lines[1].sku", "lines[2].sku"))
       .body("errors.reason", contains("no product with SKU MUG-9", "too long"));
-  }
-
-  @Test
-  @DisplayName(
-    "a refusal of a class the application maps, thrown in the second line, is answered by the application's mapper"
-  )
-  void aRefusalTheApplicationMapsIsItsOwn() {
-    given().post("/chain/subclass").then().statusCode(410).body(equalTo("application's own: out of stock: GONE-2"));
   }
 
   @Test

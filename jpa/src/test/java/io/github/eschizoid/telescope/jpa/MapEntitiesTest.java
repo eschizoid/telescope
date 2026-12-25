@@ -1,15 +1,11 @@
 package io.github.eschizoid.telescope.jpa;
 
-import static io.github.eschizoid.telescope.Telescope.edits;
 import static io.github.eschizoid.telescope.Telescope.map;
-import static io.github.eschizoid.telescope.mapping.Mapping.compute;
-import static io.github.eschizoid.telescope.mapping.Mapping.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.introspection.OpticNode;
@@ -34,8 +30,8 @@ import org.junit.jupiter.api.Test;
 /**
  * A mapper of {@code map(...).to(...)} building new entities, on both paths: a generated identifier
  * and a version need no word and are left to the provider, each new line points back at its order,
- * a customer sent by identifier becomes a reference made with no query, and building and persisting
- * an order issues no statement more than the mapper of {@code edits(...)} building the same order.
+ * and a customer sent by identifier becomes a reference made with no query, each build at the
+ * statements it costs.
  */
 class MapEntitiesTest {
 
@@ -55,20 +51,6 @@ class MapEntitiesTest {
       .to(OrderLine.class)
       .set(OrderLine::getUnitPrice)
       .using(Catalog::price);
-  }
-
-  /**
-   * The mappers of {@code edits(...)} for the same pairs, whose statements the build is held to.
-   */
-  static final class Edits {
-
-    static final EditMapper<NewLine, OrderLine> LINE = edits(
-      NewLine.class,
-      OrderLine.class,
-      compute(OrderLine::getUnitPrice, service(Catalog::quote))
-    );
-
-    static final EditMapper<NewOrder, Order> ORDER = edits(NewOrder.class, Order.class);
   }
 
   private static final Catalog CATALOG = new Catalog();
@@ -130,17 +112,18 @@ class MapEntitiesTest {
   @Test
   @DisplayName(
     "a new order is built with no identifier or version, its lines pointing back at it and its customer a reference," +
-      " for no statement more than edits"
+      " for four statements"
   )
   void placeOrder() {
     final var ids = store.seed();
     final var lines = List.of(new NewLine("mug", 2), new NewLine("tea", 1));
     // Each sequence the provider draws identifiers from is read once for a block of them, so the
-    // first build is left uncounted and edits is counted right before each path.
-    place(session -> Edits.ORDER.with(CATALOG, session).forward(new NewOrder("B-0", "2 Side St", ids[5], lines)));
+    // first build is left uncounted, and each path builds once uncounted before it is counted.
+    final var first = paths().values().iterator().next();
+    place(session -> first.with(CATALOG, session).map(new NewOrder("B-0", "2 Side St", ids[5], lines)));
     for (final var path : paths().entrySet()) {
-      final var edits = place(session ->
-        Edits.ORDER.with(CATALOG, session).forward(new NewOrder("E-" + path.getKey(), "2 Side St", ids[5], lines))
+      place(session ->
+        path.getValue().with(CATALOG, session).map(new NewOrder("E-" + path.getKey(), "2 Side St", ids[5], lines))
       );
       final var placed = place(session -> {
         final var order = path
@@ -158,7 +141,6 @@ class MapEntitiesTest {
       assertEquals(0L, stored.getVersion(), path.getKey());
       assertEquals(0L, placed[2], path.getKey() + ": the customer is a reference, not loaded");
       assertEquals(3L, placed[3], path.getKey() + ": the order and its two lines inserted");
-      assertEquals(edits[1], placed[1], path.getKey() + ": no statement more than edits");
       assertEquals(4L, placed[1], path.getKey() + ": three inserts, and the query checking the customer exists");
     }
   }

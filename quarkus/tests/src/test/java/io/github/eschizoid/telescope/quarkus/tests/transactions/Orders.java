@@ -1,8 +1,8 @@
 package io.github.eschizoid.telescope.quarkus.tests.transactions;
 
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
+import io.github.eschizoid.telescope.jpa.edits.StaleEditException;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Uni;
@@ -32,9 +32,6 @@ public class Orders {
   EntityManager entityManager;
 
   @Inject
-  EditMapper<OrderChanges, Order> edits;
-
-  @Inject
   Updater<DeliveryChange, Order> changes;
 
   @Inject
@@ -56,23 +53,20 @@ public class Orders {
   }
 
   /**
-   * Writes the change, flushes it, then maps, so the answer carries the version the flush wrote.
+   * Writes the change made against the version the order holds, flushes it, then maps, so the
+   * answer carries the version the flush wrote.
    */
   @PATCH
   @Path("{number}")
   @Transactional
-  public OrderDto change(@PathParam("number") final String number, final OrderChanges changes) {
-    final var order = edits.patchInto(find(number), changes);
+  public OrderDto change(@PathParam("number") final String number, final DeliveryChange sent) {
+    final var order = find(number);
+    if (sent.version() != null && !sent.version().equals(order.getVersion())) {
+      throw new StaleEditException(order, order.getVersion(), sent.version());
+    }
+    changes.update(order, sent);
     entityManager.flush();
     return dto.map(order);
-  }
-
-  /** Writes the change and maps it before the transaction's own flush. */
-  @PATCH
-  @Path("{number}/unflushed")
-  @Transactional
-  public OrderDto changeUnflushed(@PathParam("number") final String number, final OrderChanges changes) {
-    return dto.map(edits.patchInto(find(number), changes));
   }
 
   /** Writes the change through the updater and maps it before the transaction's own flush. */

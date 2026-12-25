@@ -4,7 +4,6 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.conversion.BridgeProvider;
-import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.quarkus.tests.runtimeinit.PricedLines;
@@ -58,12 +57,12 @@ class RuntimeInitServiceTest {
   @Path("/lines")
   public static class Lines {
 
-    private final EditMapper<LineChanges, Line> lines;
+    private final Mapper<LineChanges, Line> lines;
     private final Updater<LineChanges, Line> priced;
     private final Mapper<Line, LineView> view;
 
     Lines(
-      final EditMapper<LineChanges, Line> lines,
+      final Mapper<LineChanges, Line> lines,
       final Updater<LineChanges, Line> priced,
       final Mapper<Line, LineView> view
     ) {
@@ -81,7 +80,7 @@ class RuntimeInitServiceTest {
     @GET
     @Path("/{sku}")
     public LineView line(@PathParam("sku") final String sku) {
-      return view.map(lines.forward(new LineChanges(sku)));
+      return view.map(lines.map(new LineChanges(sku)));
     }
   }
 
