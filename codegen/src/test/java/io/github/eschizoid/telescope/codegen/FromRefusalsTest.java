@@ -117,7 +117,7 @@ class FromRefusalsTest {
     final var refused = refusal("  Mapper<Row, Ts> A = map(Row.class).to(Ts.class).set(Ts::v).from(Row::l);");
     assertEquals(
       """
-      M.A: set(Ts::v).from(Row::l) gives a Long, which the v property, a Short, takes by no conversion a property of \
+      M.A: set(Ts::v).from(Row::l) gives a Long, which the v property, a short, takes by no conversion a property of \
       its name would
         A Short holds only some of the values of a Long, and the JDK has no step that narrows it exactly, so a \
       value can be lost: write the method that narrows it as you need, and add it as a step: \

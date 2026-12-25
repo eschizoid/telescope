@@ -100,7 +100,12 @@ public final class PairingRules<T> {
       return argumentsInUseAgree(srcType, tgtType)
         ? new PairDecision.RecursePair<>()
         : new PairDecision.Incompatible<>(
-            PairingMessages.genericArgumentsDiffer(componentName, props.typeName(srcType), props.typeName(tgtType))
+            PairingMessages.genericArgumentsDiffer(
+              componentName,
+              props.typeName(srcType),
+              props.typeName(tgtType),
+              argumentsUnpaired(srcType, tgtType)
+            )
           );
     }
 
@@ -432,6 +437,22 @@ public final class PairingRules<T> {
   }
 
   /**
+   * Why the type arguments of {@code srcType} and {@code tgtType} do not pair, where it is other
+   * than their being different types: one side is given none, or one of them is a wildcard, which
+   * names no one type; null where they are given and are types that differ.
+   */
+  private String argumentsUnpaired(final T srcType, final T tgtType) {
+    if (props.typeArguments(srcType).isEmpty()) return "and " + props.typeName(srcType) + " is given no type arguments";
+    if (props.typeArguments(tgtType).isEmpty()) return "and " + props.typeName(tgtType) + " is given no type arguments";
+    for (final var side : List.of(srcType, tgtType)) {
+      for (final var argument : props.typeArguments(side)) {
+        if (props.isWildcard(argument)) return "and a wildcard among their type arguments names no one type";
+      }
+    }
+    return null;
+  }
+
+  /**
    * The decision for two sealed interfaces at least one of which is given type arguments.
    *
    * <p>A case converts as its class pairs with the other side's case, the same conversion whatever
@@ -450,7 +471,12 @@ public final class PairingRules<T> {
   private PairDecision<T> sealedWithArguments(final T srcType, final T tgtType, final String componentName) {
     if (!sameArguments(srcType, tgtType)) {
       return new PairDecision.Incompatible<>(
-        PairingMessages.sealedArgumentsDiffer(componentName, props.typeName(srcType), props.typeName(tgtType))
+        PairingMessages.sealedArgumentsDiffer(
+          componentName,
+          props.typeName(srcType),
+          props.typeName(tgtType),
+          argumentsUnpaired(srcType, tgtType)
+        )
       );
     }
     for (final var side : List.of(srcType, tgtType)) {

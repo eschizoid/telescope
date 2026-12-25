@@ -3082,11 +3082,17 @@ public final class PairingMessages {
   }
 
   /**
-   * Two sealed interfaces given type arguments that are not the same, one by one, on both sides. A
-   * case converts as its class pairs with the other side's, which passes each type variable across
-   * unchanged, so only a pair whose arguments agree holds them on the far side.
+   * Two sealed interfaces whose type arguments do not pair one by one, as {@code why} says: not the
+   * same, given to one side alone, or a wildcard. A case converts as its class pairs with the other
+   * side's, which passes each type variable across unchanged, so only a pair whose arguments agree
+   * holds them on the far side.
    */
-  public static String sealedArgumentsDiffer(final String componentName, final String srcType, final String tgtType) {
+  public static String sealedArgumentsDiffer(
+    final String componentName,
+    final String srcType,
+    final String tgtType,
+    final String why
+  ) {
     return (
       "Deep map: component '" +
       componentName +
@@ -3094,7 +3100,9 @@ public final class PairingMessages {
       srcType +
       " with " +
       tgtType +
-      ", sealed interfaces whose type arguments are not the same, one by one. A case converts as its" +
+      ", " +
+      (why != null ? why : "sealed interfaces whose type arguments are not the same, one by one") +
+      ". A case converts as its" +
       " class pairs with the other side's, passing each type variable across unchanged, so it converts" +
       " only between arguments that are the same type. Give both sides the same type arguments, or convert" +
       " it with " +
@@ -3243,11 +3251,17 @@ public final class PairingMessages {
   }
 
   /**
-   * Two records or beans given type arguments that are not the same, one by one, on both sides. The
-   * two classes convert as they pair with each other, passing each type variable across unchanged,
-   * so only a pair whose arguments agree holds them on the far side.
+   * Two records or beans whose type arguments do not pair one by one, as {@code why} says: not the
+   * same, given to one side alone, or a wildcard. The two classes convert as they pair with each
+   * other, passing each type variable across unchanged, so only a pair whose arguments agree holds
+   * them on the far side.
    */
-  public static String genericArgumentsDiffer(final String componentName, final String srcType, final String tgtType) {
+  public static String genericArgumentsDiffer(
+    final String componentName,
+    final String srcType,
+    final String tgtType,
+    final String why
+  ) {
     return (
       "Deep map: component '" +
       componentName +
@@ -3255,7 +3269,9 @@ public final class PairingMessages {
       srcType +
       " with " +
       tgtType +
-      ", generic classes whose type arguments are not the same, one by one. A generic class converts as" +
+      ", " +
+      (why != null ? why : "generic classes whose type arguments are not the same, one by one") +
+      ". A generic class converts as" +
       " it pairs with the other side's, passing each type variable across unchanged, so it converts only" +
       " between arguments that are the same type. Give both sides the same type arguments, or convert it" +
       " with " +

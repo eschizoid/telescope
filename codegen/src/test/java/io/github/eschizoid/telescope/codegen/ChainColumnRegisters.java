@@ -1010,16 +1010,16 @@ final class ChainColumnRegisters {
     Map.entry(
       "RESULT_ROWS: a record's int component, a transform returning Number that holds an Integer",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a record's int component, a transform returning Number that is null",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
@@ -1130,24 +1130,24 @@ final class ChainColumnRegisters {
     Map.entry(
       "RESULT_ROWS: an int property, a transform returning Number that holds an Integer",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: an int property, a transform returning Number that is null",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an Integer, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: an int property, a transform returning Object that holds an Integer",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an Integer, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an Integer, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an int, takes by no conversion a property of its name would",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),

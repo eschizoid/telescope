@@ -1537,13 +1537,14 @@ public final class ChainRules<T> {
         )
       );
     }
+    // The property is shown as declared: an int property is an int, though it is checked boxed.
     return new Refused(
       ChainWording.fromUnconverted(
         field,
         word,
         shown(given),
         property,
-        shown(held),
+        shown(bounds.isEmpty() ? holds : held),
         proposal(word, source, steps, given, held, property)
       )
     );
