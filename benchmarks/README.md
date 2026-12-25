@@ -160,11 +160,12 @@ call after it:
 | Set    | 1.10, 1.00 | 1.08, 1.004          | 1.36, 1.004        |
 | Map    | 1.04, 1.00 | 1.04, 1.00           | 1.08, 1.004        |
 
-The generated chain takes 0.97 to 1.06 times MapStruct's time; the runtime path takes 1.04 to 3.47 times. The
-hand-written flat and nested rows are slower than MapStruct's, and the nested one's error band is as wide as its value.
-The error bands, the other classes and the comparison with earlier runs are in
-[`docs/perf-mapstruct-comparison.md`](../docs/perf-mapstruct-comparison.md), and the `ContainerAllocationBenchmark`,
-`SameTypedContainerBenchmark` and `RawContainerBenchmark` figures in
+The generated chain takes 0.97 to 1.06 times MapStruct's time; the runtime path takes 1.04 to 3.47 times. These figures
+stand until one last run of the comparison and update classes alone, with 3 forks and 5 iterations, since one fork
+leaves the hand-written nested row an error as wide as its value. The hand-written flat and nested rows are slower than
+MapStruct's, and the nested one's error band is as wide as its value. The error bands, the other classes and the
+comparison with earlier runs are in [`docs/perf-mapstruct-comparison.md`](../docs/perf-mapstruct-comparison.md), and the
+`ContainerAllocationBenchmark`, `SameTypedContainerBenchmark` and `RawContainerBenchmark` figures in
 [`docs/perf-runtime-collections.md`](../docs/perf-runtime-collections.md).
 
 ## Measuring a change

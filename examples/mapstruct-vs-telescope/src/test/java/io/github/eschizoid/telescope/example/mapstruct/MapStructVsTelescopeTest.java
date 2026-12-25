@@ -143,8 +143,12 @@ class MapStructVsTelescopeTest {
     log("Act 3 — CUSTOMER_MAPPER.explain() (which code runs the field, and the word for each property):", declared);
 
     // The same words with no generated code, as a chain no static field holds, say the same of
-    // each property, as data rather than as a string inside generated OrderMapStructMapperImpl.java.
-    final var customer = map(Customer.class).to(CustomerDto.class).set(CustomerDto::getContactEmail).from(Customer::email);
+    // each property, as data rather than as a string inside generated
+    // OrderMapStructMapperImpl.java.
+    final var customer = map(Customer.class)
+      .to(CustomerDto.class)
+      .set(CustomerDto::getContactEmail)
+      .from(Customer::email);
     final var report = customer.explain();
     assertFalse(report.generated(), () -> "a chain no field holds runs no generated code:\n" + report);
     assertTrue(

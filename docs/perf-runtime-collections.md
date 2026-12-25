@@ -8,7 +8,8 @@ built once in the setup, so the rows measure using it.
 
 The figures come from [Actions run 51850317408](https://github.com/eschizoid/telescope/actions/runs/51850317408), which
 measured every benchmark class with 1 fork of 2 warmup and 3 measured iterations of 2 s each and `-Pjmh.profilers=gc`.
-[Telescope vs MapStruct](perf-mapstruct-comparison.md#the-run) describes the run. Ratios are read within it.
+[Telescope vs MapStruct](perf-mapstruct-comparison.md#the-run) describes the run. Ratios are read within it. These
+figures stand until one last run after the work on the runtime path and the copy-on-write list.
 
 ## Results
 

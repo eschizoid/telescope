@@ -149,8 +149,7 @@ of one conversion with its source and target values.
 
 Every mapper also logs its `explain()` through `java.lang.System.Logger`, at `DEBUG` once, when it is built, so you can
 turn it on with a log level instead of a code change. No level logs a trace, which holds the values a mapper is given.
-[docs/introspection.md](../../docs/introspection.md) covers the logger names and the Spring Boot and
-Logback settings.
+[docs/introspection.md](../../docs/introspection.md) covers the logger names and the Spring Boot and Logback settings.
 
 ## When MapStruct is the right pick
 

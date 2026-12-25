@@ -12,7 +12,9 @@ compile, is not: it takes 1.04 to 3.47 times MapStruct's time, the most on the s
 older runtime mapper measured before, which took 1.07 to 1.79 times MapStruct's time; see
 [against earlier runs](#against-earlier-runs).
 
-Every figure below comes from one run, and every ratio is read within it.
+Every figure below comes from one run, and every ratio is read within it. These figures stand until one last run of the
+comparison and update classes alone, with 3 forks and 5 iterations, since one fork leaves the hand-written nested row an
+error as wide as its value.
 
 ## The run
 
