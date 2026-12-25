@@ -18,10 +18,10 @@ import org.junit.jupiter.api.Test;
 /**
  * Pairs a chain reaches whose classes are generic or share a simple name: generic records and the
  * generic cases of sealed interfaces, converted property by property with each case's type variable
- * read as the other's, a case outside the type arguments given needing no case of the target, and
- * nested pairs of two classes of one simple name in two packages, alone and inside a list, a raw
- * list subtype, a map and an {@code Optional}. Each case is a chain compiled with the processor and
- * without it, and both paths owe the same answer.
+ * read as the other's, a case outside the type arguments a property gives refused, and nested pairs
+ * of two classes of one simple name in two packages, alone and inside a list, a raw list subtype, a
+ * map and an {@code Optional}. Each case is a chain compiled with the processor and without it, and
+ * both paths owe the same answer.
  */
 class ChainGenericPairsTest {
 
@@ -163,12 +163,13 @@ class ChainGenericPairsTest {
       REFUSED + "the type arguments <A, B>"
     ),
     new Case(
-      "a case outside the type arguments a property gives, which needs no case of the target",
+      "a case outside the type arguments a property gives, refused since it cannot hold the component's type",
       GENERIC,
       chains("", "  Mapper<Texts, TextsDto> R = map(Texts.class).to(TextsDto.class);\n"),
       "R",
       (classes, q) -> record(classes, q + ".Texts", record(classes, q + ".Ok", "s")),
-      "TextsDto[r=OnlyOkDto[v=s]]"
+      REFUSED +
+        "its case $.Count gives the interface the type arguments <java.lang.Integer>, which are not the component's"
     ),
     new Case(
       "nested pairs of one simple name in two packages, alone and in containers",
