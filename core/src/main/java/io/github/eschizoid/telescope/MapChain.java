@@ -304,7 +304,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
     /**
      * Fills the property with {@code value} on every conversion. The value is the one given here,
-     * made once, when the mapper is declared; null is refused.
+     * made once, when the mapper is declared. Null writes the empty value, whatever the class
+     * initializes the property to: null, 0 or false for a primitive, an empty {@code Optional}.
      *
      * @param value what the property always holds
      * @return the chain
@@ -1040,12 +1041,17 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return source.isRecord() ? method : PropertyNames.property(method);
   }
 
-  /**
-   * What a {@code to(null)} writes into target property {@code name}: null, or a primitive's
-   * default.
-   */
+  /** What a {@code to(null)} writes into target property {@code name}. */
   private Object empty(final String name) {
-    final var type = propertyType(target, name);
+    return emptyOf(propertyType(target, name));
+  }
+
+  /**
+   * What a {@code to(null)} writes into a property of {@code type}, in {@code map} and {@code
+   * apply} alike, whatever the class initializes it to: an empty optional, a primitive's default,
+   * else null.
+   */
+  static Object emptyOf(final Type type) {
     final var raw = type instanceof ParameterizedType parameterized ? parameterized.getRawType() : type;
     if (raw == Optional.class) return Optional.empty();
     if (raw == OptionalInt.class) return OptionalInt.empty();

@@ -472,8 +472,8 @@ class MapChainProcessorTest {
 
   @Test
   @DisplayName(
-    "set(...).to(null) leaves a property empty on purpose, null, a primitive's default or an empty optional, on both" +
-      " paths"
+    "set(...).to(null) leaves a property empty on purpose, null, a primitive's default or an empty optional, whatever" +
+      " the class initializes it to, on both paths"
   )
   void toNullLeavesItEmpty() {
     final var columns = new ApplyColumns(
@@ -495,11 +495,39 @@ class MapChainProcessorTest {
               .set(Slip::boxes).to(null)
               .set(Slip::bags).to((Integer) null)
               .set(Slip::tracking).to(null);
+          Mapper<Placed, Label> LABEL = map(Placed.class).to(Label.class)
+              .set(Label::getNote).to(null)
+              .set(Label::getBoxes).to(null)
+              .set(Label::getTracking).to(null);
           static String slip() { return SLIP.map(new Placed("A-1")).toString(); }
+          static String label() { return LABEL.map(new Placed("A-1")).toString(); }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "empty.Label",
+        """
+        package empty;
+        public class Label {
+          private String number; private String note = "held"; private int boxes = 3;
+          private java.util.Optional<String> tracking = java.util.Optional.of("held");
+          public String getNumber() { return number; } public void setNumber(String v) { number = v; }
+          public String getNote() { return note; } public void setNote(String v) { note = v; }
+          public int getBoxes() { return boxes; } public void setBoxes(int v) { boxes = v; }
+          public java.util.Optional<String> getTracking() { return tracking; }
+          public void setTracking(java.util.Optional<String> v) { tracking = v; }
+          public String toString() { return number + ":" + note + ":" + boxes + ":" + tracking; }
         }
         """
       )
     );
+    for (final var column : List.of(columns.runtime, columns.generated)) {
+      assertEquals(
+        "A-1:null:0:Optional.empty",
+        ApplyColumns.run(column, "empty.Mappers", "label"),
+        column == columns.runtime ? "runtime" : "generated"
+      );
+    }
     final var expected = "Slip[number=A-1, giftNote=null, boxes=0, bags=null, tracking=Optional.empty]";
     assertEquals(expected, ApplyColumns.run(columns.runtime, "empty.Mappers", "slip"));
     assertEquals(expected, ApplyColumns.run(columns.generated, "empty.Mappers", "slip"));
@@ -511,8 +539,8 @@ class MapChainProcessorTest {
 
   @Test
   @DisplayName(
-    "setOnce(...).to(null) leaves a new element's property empty, null or a primitive's default, and a held one as" +
-      " it is, on both paths"
+    "setOnce(...).to(null) writes a new element's property empty, null, a primitive's default or an empty optional" +
+      " whatever the class initializes it to, and leaves a held one as it is, on both paths"
   )
   void setOnceToNullLeavesANewElementEmpty() {
     final var columns = new ApplyColumns(
@@ -528,7 +556,10 @@ class MapChainProcessorTest {
           public String getSku() { return sku; } public void setSku(String v) { sku = v; }
           public String getNote() { return note; } public void setNote(String v) { note = v; }
           public int getBoxes() { return boxes; } public void setBoxes(int v) { boxes = v; }
-          public String toString() { return id + ":" + sku + ":" + note + ":" + boxes; }
+          private java.util.Optional<String> tag = java.util.Optional.of("held");
+          public java.util.Optional<String> getTag() { return tag; }
+          public void setTag(java.util.Optional<String> v) { tag = v; }
+          public String toString() { return id + ":" + sku + ":" + note + ":" + boxes + ":" + tag; }
         }
         """
       ),
@@ -553,7 +584,8 @@ class MapChainProcessorTest {
           Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
               .matching(Line::getId)
               .setOnce(Line::getNote).to(null)
-              .setOnce(Line::getBoxes).to(null);
+              .setOnce(Line::getBoxes).to(null)
+              .setOnce(Line::getTag).to(null);
           Updater<Changes, Order> ORDER = apply(Changes.class).to(Order.class).each(Order::getLines, LINE);
           static String lines() {
             final var held = new Line();
@@ -569,7 +601,11 @@ class MapChainProcessorTest {
       )
     );
     for (final var column : List.of(columns.runtime, columns.generated)) {
-      assertEquals("[1:PEN:held:3, null:HAT:null:3]", ApplyColumns.run(column, "once.Mappers", "lines"));
+      assertEquals(
+        "[1:PEN:held:3:Optional[held], null:HAT:null:0:Optional.empty]",
+        ApplyColumns.run(column, "once.Mappers", "lines"),
+        column == columns.runtime ? "runtime" : "generated"
+      );
     }
     assertTrue(columns.processed.generated().containsKey("once.Mappers_LINE"));
   }

@@ -318,7 +318,8 @@ public final class ApplyWording {
     final String field,
     final String held,
     final String property,
-    final String accessor
+    final String accessor,
+    final boolean constructed
   ) {
     return (
       field +
@@ -328,7 +329,8 @@ public final class ApplyWording {
       property +
       "\n  Write setOnce(" +
       accessor +
-      ").using(...), or .to(null) to leave it empty"
+      ").using(...), or .to(null) to leave it empty" +
+      (constructed ? ", or protect(" + accessor + ") to keep what new " + held + "() gives it" : "")
     );
   }
 

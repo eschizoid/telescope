@@ -1353,9 +1353,9 @@ final class ApplyEmitter {
           value = at;
         }
         case TO -> {
-          // A new object's primitive left empty on purpose keeps the default its class gives it.
-          if (primitive && word.value().equals("null")) return;
-          out.line(indent + (building ? write + "(" + word.value() + ");" : setTo(property, word.value())));
+          // to(null) writes the empty value: null, a primitive's default or an empty optional.
+          final var given = word.value().equals("null") ? emptyValue(type) : word.value();
+          out.line(indent + (building ? write + "(" + given + ");" : setTo(property, given)));
           return;
         }
         case EACH -> throw new IllegalStateException("each is no set word");
@@ -1554,6 +1554,30 @@ final class ApplyEmitter {
     private String elementCast(final String property) {
       final var element = links().elementOf(held, property);
       return element == null ? "" : "(" + element + ") ";
+    }
+
+    /**
+     * The empty value of {@code type} as source: a primitive's default, an empty optional, else
+     * null.
+     */
+    private String emptyValue(final TypeMirror type) {
+      return switch (type.getKind()) {
+        case BOOLEAN -> "false";
+        case CHAR -> "'\\0'";
+        case LONG -> "0L";
+        case FLOAT -> "0f";
+        case DOUBLE -> "0d";
+        case BYTE -> "(byte) 0";
+        case SHORT -> "(short) 0";
+        case INT -> "0";
+        default -> switch (env.getTypeUtils().erasure(type).toString()) {
+          case "java.util.Optional" -> "java.util.Optional.empty()";
+          case "java.util.OptionalInt" -> "java.util.OptionalInt.empty()";
+          case "java.util.OptionalLong" -> "java.util.OptionalLong.empty()";
+          case "java.util.OptionalDouble" -> "java.util.OptionalDouble.empty()";
+          default -> "null";
+        };
+      };
     }
 
     /** The class's adder of collection {@code each} as a method reference, or null. */

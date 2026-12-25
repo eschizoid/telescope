@@ -92,11 +92,13 @@ gives nowhere stops the build:
 
 ```text
 OrderMappers.ORDER_LINE: a new OrderLine gets no unitPrice
-    Write setOnce(OrderLine::getUnitPrice).using(...), or .to(null) to leave it empty
+    Write setOnce(OrderLine::getUnitPrice).using(...), or .to(null) to leave it empty, or protect(OrderLine::getUnitPrice) to keep what new OrderLine() gives it
 ```
 
-`setOnce(OrderLine::getNote).to(null)` leaves a new line's note empty on purpose, and a primitive at its default. An
-updater with no `matching` needs none of this. Where the sent class names its key otherwise, write
+`setOnce(OrderLine::getNote).to(null)` writes a new line's note empty: null, 0 or false for a primitive, an empty
+`Optional`, whatever the class initializes it to, as `to(null)` does in `map`. Where the class is built by a constructor
+taking nothing and setters, `protect(OrderLine::getNote)` keeps what `new OrderLine()` gives it instead. An updater with
+no `matching` needs none of this. Where the sent class names its key otherwise, write
 `matching(OrderLine::getId).from(LineEdit::lineId)`. Both starters inject the updater with its catalog; elsewhere,
 `ORDER_CHANGES.with(catalog).update(order, changes)`.
 

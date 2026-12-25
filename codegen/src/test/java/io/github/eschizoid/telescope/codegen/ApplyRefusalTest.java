@@ -207,7 +207,7 @@ class ApplyRefusalTest {
     assertEquals(
       """
       Mappers.M: a new Order gets no giftNote
-        Write setOnce(Order::getGiftNote).using(...), or .to(null) to leave it empty""",
+        Write setOnce(Order::getGiftNote).using(...), or .to(null) to leave it empty, or protect(Order::getGiftNote) to keep what new Order() gives it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER,
@@ -229,6 +229,16 @@ class ApplyRefusalTest {
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId)" +
           ".protect(Order::getGiftNote);",
         ORDER,
+        "public record OrderChanges(Long id, String note) {}"
+      )
+    );
+    assertEquals(
+      """
+      Mappers.M: a new Order gets no giftNote
+        Write setOnce(Order::getGiftNote).using(...), or .to(null) to leave it empty""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
+        ORDER.replace("private Long id;", "private Long id; public Order(Long id) { this.id = id; }"),
         "public record OrderChanges(Long id, String note) {}"
       )
     );

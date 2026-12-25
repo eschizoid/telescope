@@ -437,7 +437,15 @@ public final class ApplyRules<T> {
           !facts.setter(held, name) ||
           EntityFacts.pointsBack(props, facts, held, name)
         ) continue;
-        refusals.add(ApplyWording.newGetsNone(field, heldName, name, heldName + "::" + facts.accessor(held, name)));
+        refusals.add(
+          ApplyWording.newGetsNone(
+            field,
+            heldName,
+            name,
+            heldName + "::" + facts.accessor(held, name),
+            facts.buildable(held)
+          )
+        );
       }
     }
     for (final var name : written.keySet()) {
