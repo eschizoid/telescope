@@ -361,10 +361,10 @@ status, the delivery, the gift wrap and the date. The repository joins the custo
 has no lines and no total, so no line is read. The status is named in any case, and a missing or unknown status is a 400
 that lists the statuses there are.
 
-The request decides whether a row carries the order's tags. With `expand=tags` the service loads the tags of the whole
-page in one more query and every row has a `tags` field, `"tags": []` for an order with none. Without it the service
-sets each row's tags to null and the field is left out, so a row with no `tags` field means the tags were not asked for,
-not that the order has none.
+The request decides whether a row carries the order's tags. With `expand=tags` the controller loads the tags of the
+whole page in one more query and every row has a `tags` field, `"tags": []` for an order with none. Without it the
+controller sets each row's tags to null and the field is left out, so a row with no `tags` field means the tags were not
+asked for, not that the order has none.
 
 The row mapper passes the tags through as a `List<String>`, and a mapper copies such a list, which loads a lazy one.
 `telescope-jpa` hands a list Hibernate has not loaded across as it is, so a row whose tags were not asked for costs no
