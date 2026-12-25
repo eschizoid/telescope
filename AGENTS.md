@@ -818,27 +818,28 @@ Allocation (`-Pjmh.profilers=gc`) is deterministic and does not have this proble
 
 ### What each class covers
 
-| Benchmark                                                        | Covers                                                                              |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `MapStructComparisonBenchmark`                                   | codegen and runtime against MapStruct at flat / nested / deep tiers                 |
-| `TelescopeBenchmark`                                             | record and bean field updates, mapper reads, hand-rolled baselines                  |
-| `ReadFoldBenchmark`                                              | multi-focus read terminals, and the `read` / `find` head-grab against a loop floor  |
-| `ContainerAllocationBenchmark`                                   | mapper container conversion across cardinality                                      |
-| `SameTypedContainerBenchmark`                                    | same-typed List, Set and Map copies by mapper and bridge, against two controls      |
-| `CycleGuardBenchmark`                                            | a self-referencing type by bridge and mapper, chain and ring, against a plain copy  |
-| `ContainerWriteBenchmark`                                        | `.each()` / `.eachValue()` rebuilds across cardinality                              |
-| `IntoBenchmark`                                                  | `TwoWayMapper.into` runtime and generated, against `forward` and a setter sequence  |
-| `EditCollectionBenchmark`                                        | an edit mapper's `forward` over a list, runtime and generated, against two controls |
-| `LmfBenchmark`                                                   | the dispatch substrate: LMF vs reflection vs hand-rolled                            |
-| `EffectfulTraversalBenchmark`                                    | `updateOptional` and `updateValidated` against a pure update                        |
-| `MergeBenchmark`, `FromMapBenchmark`, `MultiEditBenchmark`       | the positional-bind and fusion engines                                              |
-| `MapperConstructionBenchmark`                                    | what building a mapper costs, separate from using one                               |
-| `FieldByNameBenchmark`, `HolderDispatchBenchmark`                | the string-keyed escape hatch, and the codegen-holder probe                         |
-| `MatchDispatchBenchmark`                                         | sealed-root dispatch                                                                |
-| `ContainerLoopSpikeBenchmark`, `MethodHandleChainSpikeBenchmark` | spikes kept for the record; not gates                                               |
-| `NavigatorFluencyBenchmark`                                      | navigating a generated navigator, per call                                          |
-| `RawContainerBenchmark`                                          | the default implementation a raw-container helper allocates                         |
-| `ObservationBenchmark`                                           | `observe` on a path, against the same path unobserved                               |
+| Benchmark                                                        | Covers                                                                                                          |
+| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `MapStructComparisonBenchmark`                                   | codegen and runtime against MapStruct at flat / nested / deep tiers                                             |
+| `TelescopeBenchmark`                                             | record and bean field updates, mapper reads, hand-rolled baselines                                              |
+| `ReadFoldBenchmark`                                              | multi-focus read terminals, and the `read` / `find` head-grab against a loop floor                              |
+| `ContainerAllocationBenchmark`                                   | mapper container conversion across cardinality                                                                  |
+| `SameTypedContainerBenchmark`                                    | same-typed List, Set and Map copies by mapper and bridge, against two controls                                  |
+| `CycleGuardBenchmark`                                            | a self-referencing type by bridge and mapper, chain and ring, against a plain copy                              |
+| `ContainerWriteBenchmark`                                        | `.each()` / `.eachValue()` rebuilds across cardinality                                                          |
+| `IntoBenchmark`                                                  | `TwoWayMapper.into` runtime and generated, against `forward` and a setter sequence                              |
+| `EditCollectionBenchmark`                                        | an edit mapper's `forward` over a list, runtime and generated, against two controls                             |
+| `LmfBenchmark`                                                   | the dispatch substrate: LMF vs reflection vs hand-rolled                                                        |
+| `EffectfulTraversalBenchmark`                                    | `updateOptional` and `updateValidated` against a pure update                                                    |
+| `MergeBenchmark`, `FromMapBenchmark`, `MultiEditBenchmark`       | the positional-bind and fusion engines                                                                          |
+| `MapperConstructionBenchmark`                                    | what building a mapper costs, separate from using one                                                           |
+| `FieldByNameBenchmark`, `HolderDispatchBenchmark`                | the string-keyed escape hatch, and the codegen-holder probe                                                     |
+| `MatchDispatchBenchmark`                                         | sealed-root dispatch                                                                                            |
+| `ContainerLoopSpikeBenchmark`, `MethodHandleChainSpikeBenchmark` | spikes kept for the record; not gates                                                                           |
+| `NavigatorFluencyBenchmark`                                      | navigating a generated navigator, per call                                                                      |
+| `RawContainerBenchmark`                                          | the default implementation a raw-container helper allocates                                                     |
+| `ObservationBenchmark`                                           | `observe` on a path, against the same path unobserved                                                           |
+| `ChainDispatchBenchmark`                                         | a call through a `map(...).to(...)` chain on the flat pair alone, against the field form, MapStruct and holders |
 
 The table lists what exists on `main`. A benchmark added by an open PR is not here until it lands.
 

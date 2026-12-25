@@ -49,6 +49,9 @@ import org.openjdk.jmh.infra.Blackhole;
  *       through cached {@code LambdaMetafactory}-built {@code Function}/{@code BiConsumer}
  *       dispatchers. No codegen on the consumer's build.
  *   <li>{@code _codegen_*} — telescope's {@code @Bridge}-emitted {@code *Bridge.BRIDGE} constant.
+ *   <li>{@code _chain_*} — the mapper of {@code map(...).to(...)} ({@link McChainMappers}) on the
+ *       same classes as {@code _codegen_*}, running the class generated for the chain, forward on
+ *       every tier.
  *   <li>{@code _field_*} — the mapper a {@code @Bridge} field declares ({@link McFieldMappers}),
  *       running the bridge generated from its rows, over twins of the {@code _codegen_*} shapes.
  *       Direct method-reference + canonical-constructor calls at every hop — the same dispatch
@@ -122,9 +125,17 @@ public class MapStructComparisonBenchmark {
     );
     // A _field_ row measures the generated bridge only while the field's mapper runs it; a mapper
     // left on the runtime path would measure something else under the same name.
-    for (final var field : List.of(McFieldMappers.FLAT.explain(), McFieldMappers.NESTED.explain())) {
+    for (final var field : List.of(
+      McFieldMappers.FLAT.explain(),
+      McFieldMappers.NESTED.explain(),
+      McChainMappers.FLAT.explain(),
+      McChainMappers.NESTED.explain(),
+      McChainMappers.DEEP.explain(),
+      McChainMappers.SET.explain(),
+      McChainMappers.MAP.explain()
+    )) {
       if (field.declared().map(OpticNode.Declared::runs).orElse(null) != OpticNode.Runs.GENERATED) {
-        throw new IllegalStateException("a @Bridge field's mapper runs on the runtime path: " + field);
+        throw new IllegalStateException("a generated mapper runs on the runtime path: " + field);
       }
     }
 
@@ -190,6 +201,12 @@ public class MapStructComparisonBenchmark {
     // The mapper a @Bridge field declares, on the same shapes: the generated forward reached
     // through the mapper the field holds, the shape a call site has with the field form.
     bh.consume(McFieldMappers.FLAT.forward(fieldFlatBean));
+  }
+
+  @Benchmark
+  public void flat_telescope_chain_forward(final Blackhole bh) {
+    // The mapper of map(...).to(...) on the same classes, running the class generated for it.
+    bh.consume(McChainMappers.FLAT.map(flatBean));
   }
 
   @Benchmark
@@ -263,6 +280,11 @@ public class MapStructComparisonBenchmark {
   }
 
   @Benchmark
+  public void nested_telescope_chain_forward(final Blackhole bh) {
+    bh.consume(McChainMappers.NESTED.map(nestedBean));
+  }
+
+  @Benchmark
   public void nested_telescope_field_forward(final Blackhole bh) {
     bh.consume(McFieldMappers.NESTED.forward(fieldNestedBean));
   }
@@ -323,6 +345,11 @@ public class MapStructComparisonBenchmark {
     bh.consume(McCompanyBeanBridge.BRIDGE_FN.forward(deepBean));
   }
 
+  @Benchmark
+  public void deep_telescope_chain_forward(final Blackhole bh) {
+    bh.consume(McChainMappers.DEEP.map(deepBean));
+  }
+
   // ---------- Deep — backward ----------
 
   @Benchmark
@@ -373,6 +400,11 @@ public class MapStructComparisonBenchmark {
   }
 
   @Benchmark
+  public void container_set_telescope_chain_forward(final Blackhole bh) {
+    bh.consume(McChainMappers.SET.map(setBean));
+  }
+
+  @Benchmark
   public void container_set_telescope_runtime_forward(final Blackhole bh) {
     bh.consume(setRuntimeMapper.forward(setBean));
   }
@@ -395,6 +427,11 @@ public class MapStructComparisonBenchmark {
   @Benchmark
   public void container_map_telescope_codegen_forward(final Blackhole bh) {
     bh.consume(McMapBeanBridge.BRIDGE.read(mapBean));
+  }
+
+  @Benchmark
+  public void container_map_telescope_chain_forward(final Blackhole bh) {
+    bh.consume(McChainMappers.MAP.map(mapBean));
   }
 
   @Benchmark

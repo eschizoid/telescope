@@ -22,6 +22,11 @@ module io.github.eschizoid.telescope.benchmarks {
     with
       io.github.eschizoid.telescope.benchmarks.McFieldFlatBeanToMcFlatRecBridgeProvider,
       io.github.eschizoid.telescope.benchmarks.McFieldNestedBeanToMcNestedRecBridgeProvider,
+      io.github.eschizoid.telescope.benchmarks.McChainMappers_FLATProvider,
+      io.github.eschizoid.telescope.benchmarks.McChainMappers_NESTEDProvider,
+      io.github.eschizoid.telescope.benchmarks.McChainMappers_DEEPProvider,
+      io.github.eschizoid.telescope.benchmarks.McChainMappers_SETProvider,
+      io.github.eschizoid.telescope.benchmarks.McChainMappers_MAPProvider,
       io.github.eschizoid.telescope.benchmarks.ShField1ToShDst1BridgeProvider,
       io.github.eschizoid.telescope.benchmarks.ShField2ToShDst2BridgeProvider,
       io.github.eschizoid.telescope.benchmarks.ShField3ToShDst3BridgeProvider,
