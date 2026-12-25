@@ -346,6 +346,15 @@ public final class ReadsAll<T> {
   }
 
   /**
+   * The type of the property {@code property} of {@code owner}, as a member of it: a record's or a
+   * bean's, or an interface's reader; or null where it has none of that name.
+   */
+  public T memberType(final T owner, final String property) {
+    for (final var each : propertiesOf(props.rawType(owner))) if (each.name().equals(property)) return each.member();
+    return null;
+  }
+
+  /**
    * Whether the method {@code method} of {@code owner}, taking nothing, reads a property of it, and
    * which: a record component, or a getter {@code getX()} or {@code isX()}; else null.
    */

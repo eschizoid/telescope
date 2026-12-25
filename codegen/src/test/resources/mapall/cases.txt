@@ -841,7 +841,7 @@ public class Main {
 
 //CASE s1
 //FILE m/E.java
-public sealed interface E permits P, Q {}
+public sealed interface E permits P, Q { String id(); }
 //FILE m/P.java
 public record P(String id, String lines) implements E {}
 //FILE m/Q.java
@@ -851,12 +851,12 @@ public record PP(String lines) {}
 //FILE m/QP.java
 public record QP(String carrier) {}
 //FILE m/T.java
-public record T(Object payload) {}
+public record T(String id, Object payload) {}
 //FILE m/M.java
 public interface M {
   Mapper<P, PP> PM = mapAll(P.class).to(PP.class).except(P::id);
   Mapper<Q, QP> QM = mapAll(Q.class).to(QP.class).except(Q::id);
-  Mapper<E, T> R = mapAll(E.class).to(T.class).set(T::payload).from(e -> switch (e) { case P p -> PM.map(p); case Q q -> QM.map(q); });
+  Mapper<E, T> R = mapAll(E.class).to(T.class).set(T::id).from(E::id).set(T::payload).from(e -> switch (e) { case P p -> PM.map(p); case Q q -> QM.map(q); });
 }
 //FILE m/Main.java
 public class Main {

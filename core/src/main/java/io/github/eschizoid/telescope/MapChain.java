@@ -848,7 +848,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
             final var property = READS.propertyRead(receiver, LambdaIntrospection.methodNameOf(step));
             if (property == null) break;
             hops.add(new ReadsAll.Hop<>(PROPS.rawType(receiver), property));
-            receiver = propertyType((Class<?>) PROPS.rawType(receiver), property);
+            receiver = READS.memberType(receiver, property);
             if (receiver == null) break;
           }
           if (!hops.isEmpty()) paths.add(new ReadsAll.Path<>(List.copyOf(hops), written(word)));
@@ -858,7 +858,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           if (property == null) continue;
           final var hops = List.of(new ReadsAll.Hop<Type>(source, property));
           paths.add(new ReadsAll.Path<>(hops, written(word)));
-          final var held = propertyType(source, property);
+          final var held = READS.memberType(source, property);
           if (through.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all() && holdsApplication(held)) {
             notes.add(ChainWording.plainMapperHanded(name, place(hops), held(chain)));
           }
@@ -874,10 +874,10 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         }
         case ChainWord.EachOf each -> {
           final var property = property(each.target(), target);
-          if (propertyType(source, property) == null) continue;
+          if (READS.memberType(source, property) == null) continue;
           final var hops = List.of(new ReadsAll.Hop<Type>(source, property));
           paths.add(new ReadsAll.Path<>(hops, written(word)));
-          final var held = propertyType(source, property);
+          final var held = READS.memberType(source, property);
           if (each.mapper() instanceof MapChain<?, ?> chain && !chain.reading.all() && holdsApplication(held)) {
             notes.add(ChainWording.plainMapperHanded(name, place(hops), held(chain)));
           }

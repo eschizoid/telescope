@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
@@ -118,6 +119,7 @@ final class LambdaReads {
   private final String word;
   private final TypeMirror source;
   private final BiFunction<VariableElement, String, String> mapperNote;
+  private final Consumer<VariableElement> handedWhole;
   private final List<ReadsAll.Path<TypeMirror>> paths = new ArrayList<>();
   private final Set<String> notes = new LinkedHashSet<>();
   private final Map<String, Flow> bound = new HashMap<>();
@@ -125,6 +127,8 @@ final class LambdaReads {
   /**
    * @param mapperNote the note for a mapper field a lambda hands the place of a value to, or null
    *     where none
+   * @param handedWhole takes a mapper field a lambda hands the source, or a case of it, which reads
+   *     for this chain what it reads
    */
   LambdaReads(
     final ProcessingEnvironment env,
@@ -134,7 +138,8 @@ final class LambdaReads {
     final String field,
     final String word,
     final TypeMirror source,
-    final BiFunction<VariableElement, String, String> mapperNote
+    final BiFunction<VariableElement, String, String> mapperNote,
+    final Consumer<VariableElement> handedWhole
   ) {
     this.env = env;
     this.trees = trees;
@@ -145,6 +150,7 @@ final class LambdaReads {
     this.word = word;
     this.source = env.getTypeUtils().erasure(source);
     this.mapperNote = mapperNote;
+    this.handedWhole = handedWhole;
   }
 
   /** What {@code lambda}, of one parameter and one expression, reads. */
@@ -323,18 +329,13 @@ final class LambdaReads {
     for (final var argument : arguments) {
       final var handed = eval(argument);
       if (mapper != null && handed != null) {
-        // A mapper reads what it is handed, as a from naming it does: a property whole, and a case
-        // of the source every property of the case.
+        // A mapper reads what it is handed, as a from naming it does: a property whole, and the
+        // source, or a case of it, as the mapper reads it.
         if (handed.hops().isEmpty()) {
-          paths.add(
-            new ReadsAll.Path<>(
-              List.of(new ReadsAll.Hop<>(env.getTypeUtils().erasure(handed.type()), ReadsAll.EVERY)),
-              word
-            )
-          );
-        } else {
-          use(handed, null);
+          handedWhole.accept(mapper);
+          continue;
         }
+        use(handed, null);
         final var note = mapperNote.apply(mapper, place(handed));
         if (note != null) notes.add(note);
         continue;

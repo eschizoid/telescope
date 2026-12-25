@@ -227,7 +227,7 @@ class MapAllCasesTest {
         "s1",
         "a switch handing each case of a sealed source to its mapper",
         Said.READ,
-        "T[payload=PP[lines=l]]",
+        "T[id=i, payload=PP[lines=l]]",
         Said.WARNED,
         ""
       )

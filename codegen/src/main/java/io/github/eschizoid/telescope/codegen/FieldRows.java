@@ -1927,7 +1927,10 @@ final class FieldRows {
             fieldName,
             written(word, false),
             source.asType(),
-            this::plainMapperNote
+            this::plainMapperNote,
+            handed -> {
+              if (!wholeFrom.contains(handed)) wholeFrom.add(handed);
+            }
           ).of(lambda);
           readPaths.addAll(read.paths());
           for (final var note : read.notes()) if (!readNotes.contains(note)) readNotes.add(note);
@@ -2042,12 +2045,9 @@ final class FieldRows {
       return !(name.equals("java") || name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk."));
     }
 
-    /** The type of property {@code property} of {@code owner}, or null. */
+    /** The type of property {@code property} of {@code owner}, an interface's reader included, or null. */
     private TypeMirror memberType(final MirrorProps props, final TypeMirror owner, final String property) {
-      for (final var each : props.properties(env.getTypeUtils().erasure(owner))) {
-        if (each.name().equals(property)) return each.member();
-      }
-      return null;
+      return new ReadsAll<>(props).memberType(env.getTypeUtils().erasure(owner), property);
     }
 
     /**

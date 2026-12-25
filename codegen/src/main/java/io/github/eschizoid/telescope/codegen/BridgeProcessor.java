@@ -12211,9 +12211,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * What the mapper {@code field} reads of {@code source}, the class of the chain {@code label}
-   * handing it the whole source: a chain's reads, its pairs of one name included, where it maps
-   * {@code source} or a class {@code source} extends; every property, with a note, for a mapper
-   * that is no chain; nothing for one read already, as {@code seen} holds them.
+   * handing it the whole source or a case of it: a chain's reads, its pairs of one name included,
+   * where it maps {@code source}, a class {@code source} extends or a case of {@code source}; for a
+   * mapper that is no chain, with a note, every property of the case it maps, or of the source;
+   * nothing for one read already, as {@code seen} holds them.
    */
   private ReadsAll.Reads<TypeMirror> chainReads(
     final String label,
@@ -12226,15 +12227,24 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (!seen.add(FieldRows.chainKey(field))) return ReadsAll.Reads.none();
     final var name = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
     final var types = processingEnv.getTypeUtils();
+    final var sourceType = types.erasure(source.asType());
     if (!(rows.read(field) instanceof FieldRows.Parsed named) || named.chain() == null || named.mapAll() == null) {
+      final var mapped =
+        field.asType() instanceof DeclaredType declared && !declared.getTypeArguments().isEmpty()
+          ? types.erasure(declared.getTypeArguments().getFirst())
+          : sourceType;
+      final var hops = types.isSameType(mapped, sourceType) || !types.isAssignable(mapped, sourceType)
+        ? List.<ReadsAll.Hop<TypeMirror>>of()
+        : List.of(new ReadsAll.Hop<>(mapped, ReadsAll.EVERY));
       return new ReadsAll.Reads<>(
-        List.of(new ReadsAll.Path<>(List.of(), "from(" + field.getSimpleName() + ")")),
+        List.of(new ReadsAll.Path<>(hops, "from(" + field.getSimpleName() + ")")),
         Map.of(),
         Set.of(),
-        List.of(ChainWording.wholeToMapper(label, source.getSimpleName().toString(), name))
+        List.of(ChainWording.wholeToMapper(label, types.asElement(mapped).getSimpleName().toString(), name))
       );
     }
-    if (!types.isAssignable(types.erasure(source.asType()), types.erasure(named.source().asType()))) {
+    final var mapped = types.erasure(named.source().asType());
+    if (!types.isAssignable(sourceType, mapped) && !types.isAssignable(mapped, sourceType)) {
       return ReadsAll.Reads.none();
     }
     final var checked = new ChainRules<>(props).check(
