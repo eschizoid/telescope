@@ -13,6 +13,7 @@ import java.time.DateTimeException;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
 /**
@@ -226,19 +227,21 @@ sealed interface ChainWord {
 
     /**
      * These steps as a change runs them: a step that throws an {@link IllegalArgumentException} or
-     * a {@link DateTimeException} has refused the value, a problem at {@code field}, worded by what
-     * the step gives, else by {@code wanted}, what the property holds.
+     * a {@link DateTimeException} has refused the value, a problem at the field {@code fieldOf}
+     * gives for its position, worded by what the step gives, else by {@code wanted}, what the
+     * property holds.
      */
     @SuppressWarnings("unchecked")
-    Function<Object, Object> refusing(final String field, final Class<?> wanted) {
+    Function<Object, Object> refusing(final IntFunction<String> fieldOf, final Class<?> wanted) {
       return source -> {
         Object at = source;
-        for (final var step : steps) {
+        for (var k = 0; k < steps.size(); k++) {
           if (at == null) break;
+          final var step = steps.get(k);
           try {
             at = ((Function<Object, Object>) step).apply(at);
           } catch (final IllegalArgumentException | DateTimeException failure) {
-            throw ChainValues.stepRefused(failure, field, gives(step, wanted));
+            throw ChainValues.stepRefused(failure, fieldOf.apply(k), gives(step, wanted));
           }
         }
         return settled(at, orElse, convert);

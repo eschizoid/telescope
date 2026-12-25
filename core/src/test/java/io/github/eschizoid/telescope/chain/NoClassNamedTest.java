@@ -41,6 +41,27 @@ class NoClassNamedTest {
     return DEE.map(raw);
   }
 
+  record Settings(String c) {}
+
+  record Configured(String c) {}
+
+  // A step reading a setting of the application, which is missing: a refused value all the same.
+  static String looked(final String c) {
+    return c + Integer.parseInt(System.getProperty("telescope.test.missing.setting"));
+  }
+
+  static final Mapper<Settings, Configured> LOOKED = map(Settings.class)
+    .to(Configured.class)
+    .set(Configured::c)
+    .from(Settings::c, NoClassNamedTest::looked);
+
+  @Test
+  @DisplayName("text wanted is no class a client knows by name either")
+  void textWanted() {
+    final Refused<?> checked = assertInstanceOf(Refused.class, LOOKED.check(new Settings("x")));
+    assertEquals(List.of(new Problem("c", "not a valid value")), checked.problems());
+  }
+
   @Test
   @DisplayName("a value refused as a class of the application names no class, from a lambda or a step")
   void noClassNamed() {

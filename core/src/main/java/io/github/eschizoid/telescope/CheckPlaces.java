@@ -274,6 +274,27 @@ final class CheckPlaces {
   }
 
   /**
+   * The source property the first {@code k} of {@code steps} read from a {@code source}, joined by
+   * dots while each is a property of what the one before gave, or {@code property}, the target
+   * property, where the first is none: the place of a value step {@code k} refuses.
+   */
+  static String stepsRead(final List<Accessor<?, ?>> steps, final int k, final Class<?> source, final String property) {
+    final var names = new ArrayList<String>();
+    Class<?> receiver = source;
+    for (var j = 0; j < Math.min(k, steps.size()) && receiver != null; j++) {
+      final var step = steps.get(j);
+      if (LambdaIntrospection.isLambda(step)) break;
+      final var method = LambdaIntrospection.methodNameOf(step);
+      final var name = receiver.isRecord() ? method : PropertyNames.property(method);
+      final var type = type(receiver, name);
+      if (type == null) break;
+      names.add(name);
+      receiver = raw(type);
+    }
+    return names.isEmpty() ? property : String.join(".", names);
+  }
+
+  /**
    * The one property of {@code source} {@code lambda} reads, or {@code property}, the one it fills,
    * where it reads several or what it reads cannot be seen.
    */
@@ -513,19 +534,7 @@ final class CheckPlaces {
      * of what the one before gave, or the target property where the first is none.
      */
     private String read(final List<Accessor<?, ?>> steps, final int k) {
-      final var names = new ArrayList<String>();
-      Class<?> receiver = source;
-      for (var j = 0; j < Math.min(k, steps.size()) && receiver != null; j++) {
-        final var step = steps.get(j);
-        if (LambdaIntrospection.isLambda(step)) break;
-        final var method = LambdaIntrospection.methodNameOf(step);
-        final var name = receiver.isRecord() ? method : PropertyNames.property(method);
-        final var type = type(receiver, name);
-        if (type == null) break;
-        names.add(name);
-        receiver = raw(type);
-      }
-      return names.isEmpty() ? property : String.join(".", names);
+      return stepsRead(steps, k, source, property);
     }
 
     /** The one property of the source {@code lambda} reads, or the target property otherwise. */

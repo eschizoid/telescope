@@ -119,6 +119,25 @@ public final class ChainValues {
   }
 
   /**
+   * Codegen-support seam: what {@code step} gives for {@code value}, a step after the sent property
+   * that a generated change calls; one that throws an {@link IllegalArgumentException} or a {@link
+   * DateTimeException} has refused the value, a problem at {@code field}, as {@link #stepRefused}
+   * words it.
+   */
+  public static <A, B> B read(
+    final A value,
+    final Function<? super A, ? extends B> step,
+    final String field,
+    final Class<?> gives
+  ) {
+    try {
+      return step.apply(value);
+    } catch (final IllegalArgumentException | DateTimeException failure) {
+      throw stepRefused(failure, field, gives);
+    }
+  }
+
+  /**
    * The reason of a value refused at {@code field} because a step or a lambda giving a {@code
    * gives} threw {@code failure}: a refusal of telescope's own keeps its words, and any other is
    * worded by what was wanted, never with the failure's message, which repeats the value. Such a

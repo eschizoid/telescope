@@ -26,8 +26,8 @@ public final class CheckWording {
   /**
    * Why a value could not become a {@code wanted}: {@code not a number} for any number, {@code not
    * a date} for a {@code LocalDate}, {@code not one of DE, ES, US} for an enum, {@code not a UUID},
-   * for any other class of the JDK {@code not a} and its name, and {@code not a valid value} for a
-   * class of the application, whose name a client has no use for.
+   * for any other class of the JDK {@code not a} and its name, and {@code not a valid value} for
+   * text, for any object, and for a class of the application, whose name a client has no use for.
    */
   public static String reason(final Class<?> wanted) {
     final var type = boxed(wanted);
@@ -52,8 +52,11 @@ public final class CheckWording {
     if (type == Duration.class) return "not a duration";
     if (type == Period.class) return "not a period";
     if (type == UUID.class) return "not a UUID";
-    // A class of the application is no value a client knows by name, so the reason names none.
-    if (type == Object.class || !type.getName().startsWith("java.")) return "not a valid value";
+    // Text, any object and a class of the application are no value a client knows by name, so the
+    // reason names none.
+    if (
+      type == Object.class || type == String.class || type == CharSequence.class || !type.getName().startsWith("java.")
+    ) return "not a valid value";
     final var name = type.getSimpleName();
     return "not " + ("AEIOU".indexOf(Character.toUpperCase(name.charAt(0))) >= 0 ? "an " : "a ") + name;
   }

@@ -1327,7 +1327,10 @@ final class Applying implements ApplyCode<Object, Object> {
         final var rest = new ChainWord.Steps(
           from.steps().subList(1, from.steps().size()),
           fallback(from.orElse())
-        ).refusing(reads == null ? worded.property() : reads, (Class<?>) PROPS.erasure(worded.type()));
+        ).refusing(
+          k -> CheckPlaces.stepsRead(from.steps(), k + 1, sent, worded.property()),
+          (Class<?>) PROPS.erasure(worded.type())
+        );
         yield written(
           worded,
           write,
