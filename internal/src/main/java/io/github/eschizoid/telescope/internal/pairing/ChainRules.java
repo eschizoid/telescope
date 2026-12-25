@@ -304,6 +304,23 @@ public final class ChainRules<T> {
   }
 
   /**
+   * The refusal of a word of {@code field} writing the version of {@code target}, which its
+   * persistence provider increments, or null where none does.
+   */
+  private String versionWritten(final String field, final T target, final List<PairWalk.KeyedRow<T>> rows) {
+    if (entities == null) return null;
+    for (final var row : rows) {
+      if (row.kind() != PairWalk.RowKind.KEEP || row.targetAccessor() == null) continue;
+      if (!props.sameType(props.erasure(row.target()), props.erasure(target))) continue;
+      final var property = PropertyNames.property(row.targetAccessor());
+      if (!entities.version(target, property)) continue;
+      final var owner = props.simpleName(target);
+      return ChainWording.versionWritten(field, owner + "::" + row.targetAccessor(), owner + "." + property);
+    }
+    return null;
+  }
+
+  /**
    * Whether a chain of {@code s} into {@code t} with no word passes these checks, as a mapper of
    * the pair declared by name would.
    */
@@ -332,6 +349,8 @@ public final class ChainRules<T> {
     final BiFunction<T, T, List<Declared>> declaredBy,
     final boolean offerByName
   ) {
+    final var version = versionWritten(field, target, rows);
+    if (version != null) return new Checked<>(version, List.of());
     final var filled = new LinkedHashMap<String, Set<String>>();
     final var byName = new HashMap<String, Set<String>>();
     final var otherRefusals = new ArrayList<String>();

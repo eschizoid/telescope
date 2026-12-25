@@ -1,0 +1,478 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * What a mapper of {@code apply(...).to(...)} guarantees about the object it is handed and the
+ * mapper itself, on both paths: a held subclass is written through its own setters, a removed
+ * element keeps a pointer nothing declares a back-reference, a refusal names where its value was
+ * sent, {@code with} refuses by name, {@code explain()} says what the updater runs and calls, and
+ * an {@code each} naming an updater not set yet, a sealed held class and a word writing a version
+ * are refused alike.
+ */
+class ApplyGuaranteesTest {
+
+  private static final String HEAD = """
+    package g;
+
+    import static io.github.eschizoid.telescope.Telescope.apply;
+    import static io.github.eschizoid.telescope.Telescope.map;
+
+    import io.github.eschizoid.telescope.conversion.Mapper;
+    import io.github.eschizoid.telescope.conversion.RefusedValueException;
+    import io.github.eschizoid.telescope.conversion.Updater;
+    import java.util.*;
+    import g.Model.*;
+
+    """;
+
+  private static final String MODEL = """
+    public final class Model {
+      private Model() {}
+
+      public static class Held {
+        private String name;
+        private List<Line> lines = new ArrayList<>();
+        private Set<Line> tags = new LinkedHashSet<>();
+        private Map<String, Line> byKey = new HashMap<>();
+        public String getName() { return name; }
+        public void setName(String v) { name = v; }
+        public List<Line> getLines() { return lines; }
+        public void setLines(List<Line> v) { lines = v; }
+        public Set<Line> getTags() { return tags; }
+        public void setTags(Set<Line> v) { tags = v; }
+        public Map<String, Line> getByKey() { return byKey; }
+        public void setByKey(Map<String, Line> v) { byKey = v; }
+      }
+
+      /** A held class whose setter does more than its superclass's. */
+      public static class Special extends Held {
+        @Override public void setName(String v) { super.setName(v + "!"); }
+      }
+
+      public static class Line {
+        private Long id;
+        private int quantity;
+        private String price;
+        public Long getId() { return id; }
+        public void setId(Long v) { id = v; }
+        public int getQuantity() { return quantity; }
+        public void setQuantity(int v) { quantity = v; }
+        public String getPrice() { return price; }
+        public void setPrice(String v) { price = v; }
+      }
+
+      public record LineSent(Long id, Integer quantity) {}
+      public record NameSent(String name) {}
+      public record Sent(String name, List<LineSent> lines, Set<LineSent> tags, Map<String, LineSent> byKey) {}
+
+      /** A bean refusing a quantity of 13. */
+      public static class Catalog {
+        public String price(LineSent line) {
+          if (Integer.valueOf(13).equals(line.quantity())) throw new RefusedValueException("quantity", "unlucky");
+          return "p" + line.quantity();
+        }
+      }
+
+      public static class Clock {
+        public String now(Sent sent) { return "t"; }
+      }
+
+      /** An owner of kids that point at it, with no back-reference declared. */
+      public static class Owner {
+        private List<Kid> kids = new ArrayList<>();
+        public List<Kid> getKids() { return kids; }
+        public void setKids(List<Kid> v) { kids = v; }
+      }
+
+      public static class Kid {
+        private Long id;
+        private String name;
+        private Owner owner;
+        public Kid() {}
+        public Kid(Long id, String name, Owner owner) { this.id = id; this.name = name; this.owner = owner; }
+        public Long getId() { return id; }
+        public void setId(Long v) { id = v; }
+        public String getName() { return name; }
+        public void setName(String v) { name = v; }
+        public Owner getOwner() { return owner; }
+        public void setOwner(Owner v) { owner = v; }
+      }
+
+      public record KidSent(Long id, String name) {}
+      public record OwnerSent(List<KidSent> kids) {}
+
+      static String run(final Runnable work) {
+        try {
+          work.run();
+          return "ok";
+        } catch (final RuntimeException e) {
+          return e.getClass().getSimpleName() + ": " + e.getMessage();
+        }
+      }
+
+      public static String subclass() {
+        final var held = new Special();
+        Mappers.PLAIN.update(held, new NameSent("ada"));
+        return held.getName();
+      }
+
+      public static String unpointed() {
+        final var owner = new Owner();
+        final var kept = new Kid(1L, "a", owner);
+        final var removed = new Kid(2L, "b", owner);
+        owner.getKids().addAll(List.of(kept, removed));
+        Mappers.OWNER.replace(owner, new OwnerSent(List.of(new KidSent(1L, "a2"), new KidSent(null, "c"))));
+        final var out = new StringBuilder();
+        for (final var kid : owner.getKids()) out.append(kid.getName()).append(kid.getOwner() == owner ? "->owner " : "->none ");
+        return out + "removed " + removed.getName() + (removed.getOwner() == owner ? "->owner" : "->none");
+      }
+
+      public static String withRefusals() {
+        return String.join(
+          "\\n",
+          run(() -> Mappers.PRICED.with((Object) null)),
+          run(() -> Mappers.PRICED.with(new Catalog(), "x")),
+          run(() -> Mappers.PRICED.with(new Catalog(), new Catalog(), new Clock())),
+          run(() -> Mappers.PRICED.with()),
+          run(() -> Mappers.PRICED.with(new Catalog())),
+          run(() -> Mappers.PRICED.update(new Held(), new Sent(null, List.of(new LineSent(null, 1)), null, null))),
+          Mappers.PRICED.needs().toString()
+        );
+      }
+
+      public static String positions() {
+        final var bound = Mappers.PRICED.with(new Catalog(), new Clock());
+        final var mapped = new Held();
+        mapped.getByKey().put("k", new Line());
+        final var sentMap = new HashMap<String, LineSent>();
+        sentMap.put("k", new LineSent(null, null));
+        return String.join(
+          "\\n",
+          run(() -> bound.update(new Held(), new Sent(null, List.of(new LineSent(null, 1), new LineSent(null, 13)), null, null))),
+          run(() -> bound.update(new Held(), new Sent(null, List.of(new LineSent(null, null), new LineSent(null, 13)), null, null))),
+          run(() -> bound.update(new Held(), new Sent(null, null, new LinkedHashSet<>(List.of(new LineSent(null, 1), new LineSent(null, 13))), null))),
+          run(() -> bound.replace(mapped, new Sent("n", List.of(), Set.of(), sentMap)))
+        );
+      }
+
+      public static String explained() {
+        return Mappers.PRICED.explain() + "\\n--\\n" + Mappers.PRICED.with(new Catalog(), new Clock()).explain();
+      }
+    }
+
+    interface Mappers {
+      Updater<NameSent, Held> PLAIN = apply(NameSent.class).to(Held.class);
+
+      Updater<KidSent, Kid> KID = apply(KidSent.class).to(Kid.class).matching(Kid::getId).protect(Kid::getOwner);
+
+      Updater<OwnerSent, Owner> OWNER = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, KID);
+
+      Updater<LineSent, Line> LINE = apply(LineSent.class)
+        .to(Line.class)
+        .matching(Line::getId)
+        .setOnce(Line::getPrice)
+        .using(Catalog::price);
+
+      Updater<LineSent, Line> BY_KEY = apply(LineSent.class).to(Line.class).protect(Line::getPrice);
+
+      Updater<Sent, Held> PRICED = apply(Sent.class)
+        .to(Held.class)
+        .each(Held::getLines, LINE)
+        .each(Held::getTags, LINE)
+        .each(Held::getByKey, BY_KEY)
+        .set(Held::getName)
+        .using(Clock::now)
+        .except(Sent::name);
+    }
+    """;
+
+  private static ApplyColumns columns;
+
+  @BeforeAll
+  static void compile() {
+    columns = new ApplyColumns(ProcessorHarness.source("g.Model", HEAD + MODEL));
+  }
+
+  /** What {@code scenario} of the model gives, the same on both paths. */
+  private static String both(final String scenario) {
+    final var runtime = ApplyColumns.run(columns.runtime, "g.Model", scenario);
+    final var generated = ApplyColumns.run(columns.generated, "g.Model", scenario);
+    assertEquals(runtime, generated, scenario + ": the runtime path and the generated code agree");
+    return runtime;
+  }
+
+  /**
+   * The refusal of field {@code M}, {@code mapper}, over the classes {@code models} declares in
+   * package {@code r}, the same on both paths: the runtime path's the first time it is used, the
+   * processor's at compile time; or what it needs where both accept it.
+   */
+  static String refused(final String mapper, final String... models) {
+    final var sources = new ArrayList<JavaFileObject>();
+    for (final var model : models) {
+      final var name = model.replaceFirst("(?s)^.*?(?:class|record|interface)\\s+(\\w+).*$", "$1");
+      sources.add(ProcessorHarness.source("r." + name, "package r;\n\nimport java.util.*;\n\n" + model));
+    }
+    sources.add(
+      ProcessorHarness.source(
+        "r.Mappers",
+        """
+          package r;
+
+          import static io.github.eschizoid.telescope.Telescope.apply;
+          import static io.github.eschizoid.telescope.Telescope.map;
+
+          import io.github.eschizoid.telescope.conversion.Mapper;
+          import io.github.eschizoid.telescope.conversion.Updater;
+
+          public interface Mappers {
+          """ +
+          "  " +
+          mapper +
+          "\n}\n"
+      )
+    );
+    sources.add(
+      ProcessorHarness.source(
+        "r.Use",
+        """
+        package r;
+
+        public final class Use {
+          public static String run() {
+            try {
+              return Mappers.M.needs().toString();
+            } catch (RuntimeException e) {
+              return e.getMessage();
+            }
+          }
+        }
+        """
+      )
+    );
+    final var array = sources.toArray(JavaFileObject[]::new);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), array);
+    assertTrue(plain.success(), plain::errorMessages);
+    final var atRuntime = ApplyColumns.run(ApplyColumns.loader(plain), "r.Use", "run");
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), array);
+    final var errors = new ArrayList<String>();
+    // javac indents each line of a message after the first by two spaces.
+    for (final var error : processed.errors()) errors.add(error.getMessage(Locale.ROOT).replace("\n  ", "\n"));
+    assertEquals(
+      atRuntime.startsWith("[") ? List.of() : List.of(atRuntime),
+      errors,
+      "the processor refuses in the runtime path's words"
+    );
+    return atRuntime;
+  }
+
+  @Test
+  @DisplayName("a held object of a subclass is written through the subclass's own setters")
+  void aHeldSubclassIsWrittenThroughItsOwnSetters() {
+    assertEquals("ada!", both("subclass"));
+  }
+
+  @Test
+  @DisplayName(
+    "a replace removing a kid leaves the owner it points at, since nothing declares a back-reference, and a new kid" +
+      " points at none"
+  )
+  void noBackReferenceIsGuessed() {
+    assertEquals("a2->owner c->none removed b->owner", both("unpointed"));
+  }
+
+  @Test
+  @DisplayName("with(...) refuses a null, a value nothing calls, two values for one service and a service not given")
+  void withRefusesByName() {
+    assertEquals(
+      """
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed null in place 1
+        Hand it what it calls: a Clock and a Catalog
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed a String, which nothing in it calls
+        Hand it what it calls: a Clock and a Catalog
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a \
+      Catalog.
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).using(Clock::now) \
+      calls.
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).using(Clock::now) \
+      calls.
+      IllegalStateException: Mappers.PRICED needs a bound Clock for set(Held::getName).using(Clock::now), and none is \
+      bound. Inject the Updater<Sent, Held> bean, or bind one with Mappers.PRICED.with(clock).
+      [class g.Model$Clock, class g.Model$Catalog]""",
+      both("withRefusals")
+    );
+  }
+
+  @Test
+  @DisplayName("a refusal names the element of a list by its index, an element of a set by the set, a map's by its key")
+  void refusalsNameWhereTheValueWasSent() {
+    assertEquals(
+      """
+      RefusedValueException: lines[1].quantity: unlucky
+      RefusedValueException: lines[1].quantity: unlucky
+      RefusedValueException: tags.quantity: unlucky
+      RefusedValueException: byKey[k].quantity: null was sent, and replace needs a value here (Line.quantity is an \
+      int); nothing was written""",
+      both("positions")
+    );
+  }
+
+  @Test
+  @DisplayName("explain() says which path runs, and each service the updater calls, its own and its elements', once")
+  void explainSaysWhatRunsAndWhatIsCalled() {
+    final var services = """
+      Services:
+        \u2022 Held.name: computed by Clock::now, %1$s Clock bound
+        \u2022 Line.price: computed by Catalog::price in Mappers.LINE, %1$s Catalog bound""";
+    final var runtime = ApplyColumns.run(columns.runtime, "g.Model", "explained");
+    final var generated = ApplyColumns.run(columns.generated, "g.Model", "explained");
+    assertEquals(
+      "Runs: runtime \u2014 telescope-codegen did not compile g.Mappers\n\n" +
+        services.formatted("no") +
+        "\n--\nRuns: runtime \u2014 telescope-codegen did not compile g.Mappers\n\n" +
+        services.formatted("").replace(",  ", ", "),
+      runtime
+    );
+    assertEquals(
+      runtime.replace(
+        "Runs: runtime \u2014 telescope-codegen did not compile g.Mappers",
+        "Runs: generated \u2014 the class g.Mappers_PRICED, generated by telescope-codegen"
+      ),
+      generated
+    );
+  }
+
+  @Test
+  @DisplayName("an each naming an updater declared after its own field is refused alike, for the null it is handed")
+  void anUpdaterDeclaredLaterIsRefused() {
+    assertEquals(
+      """
+      Mappers.M: each(Owner::getKids, ...) is handed null, as Mappers.M itself, or a field declared after it, is \
+      while Mappers.M is initialised
+        Declare the updater it names above Mappers.M; where it is Mappers.M itself, an updater cannot change a \
+      collection of its own kind, so take kids out of OwnerSent and change that collection in your service""",
+      refused(
+        "Updater<OwnerSent, Owner> M = apply(OwnerSent.class).to(Owner.class).each(Owner::getKids, Mappers.LATER);\n" +
+          "  Updater<KidSent, Kid> LATER = apply(KidSent.class).to(Kid.class).matching(Kid::getId);",
+        "public class Owner { private List<Kid> kids = new ArrayList<>(); public List<Kid> getKids() { return kids; }" +
+          " public void setKids(List<Kid> v) { kids = v; } }",
+        "public class Kid { private Long id; private String name; public Long getId() { return id; }" +
+          " public void setId(Long v) { id = v; } public String getName() { return name; }" +
+          " public void setName(String v) { name = v; } }",
+        "public record OwnerSent(List<KidSent> kids) {}",
+        "public record KidSent(Long id, String name) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a held class that is sealed is refused by name, an interface and an abstract class alike")
+  void aSealedHeldClassIsRefused() {
+    assertEquals(
+      """
+      Mappers.M: Pet is sealed, and an updater changes an object of one class
+        Write an updater for each class Pet permits, and pick one in your service by the class of the object held""",
+      refused(
+        "Updater<PetSent, Pet> M = apply(PetSent.class).to(Pet.class);",
+        "public sealed interface Pet permits Cat { String getName(); void setName(String v); }",
+        "public final class Cat implements Pet { private String name; public String getName() { return name; }" +
+          " public void setName(String v) { name = v; } }",
+        "public record PetSent(String name) {}"
+      )
+    );
+    assertEquals(
+      """
+      Mappers.M: Animal is sealed, and an updater changes an object of one class
+        Write an updater for each class Animal permits, and pick one in your service by the class of the object \
+      held""",
+      refused(
+        "Updater<PetSent, Animal> M = apply(PetSent.class).to(Animal.class);",
+        "public sealed abstract class Animal permits Cow { private String name; public String getName() {" +
+          " return name; } public void setName(String v) { name = v; } }",
+        "public final class Cow extends Animal {}",
+        "public record PetSent(String name) {}"
+      )
+    );
+  }
+
+  private static final String CUP = """
+    @jakarta.persistence.Entity
+    public class Cup {
+      @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
+      @jakarta.persistence.Version private Long version;
+      private String name;
+      public Long getId() { return id; }
+      public void setId(Long v) { id = v; }
+      public Long getVersion() { return version; }
+      public void setVersion(Long v) { version = v; }
+      public String getName() { return name; }
+      public void setName(String v) { name = v; }
+    }
+    """;
+
+  @Test
+  @DisplayName("a word writing an entity's version is refused, in an updater and in a mapper alike")
+  void aWordWritingTheVersionIsRefused() {
+    final var inAnUpdater = """
+      Mappers.M: set(Cup::getVersion) writes Cup.version, the version the persistence provider writes
+        Take the word out, and compare the version the client read with Cup.version in your service""";
+    assertEquals(
+      inAnUpdater,
+      refused(
+        "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class).set(Cup::getVersion).to(1L);",
+        CUP,
+        "public record CupSent(String name) {}"
+      )
+    );
+    assertEquals(
+      inAnUpdater,
+      refused(
+        "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class).set(Cup::getVersion).from(CupSent::rev);",
+        CUP,
+        "public record CupSent(String name, Long rev) {}"
+      )
+    );
+    assertEquals(
+      """
+      Mappers.M: set(Cup::getVersion) writes Cup.version, the version the persistence provider writes
+        Take the word out: the provider gives a new object its first version""",
+      refused(
+        "Mapper<CupSent, Cup> M = map(CupSent.class).to(Cup.class).set(Cup::getVersion).to(1L);",
+        CUP,
+        "public record CupSent(String name) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a version sent and not named in except is refused, saying to leave it to the service")
+  void aSentVersionIsExcepted() {
+    assertEquals(
+      """
+      Mappers.M: CupSent.version is sent, and the persistence provider writes Cup.version
+        Name it in except(CupSent::version), and compare it with Cup.version in your service""",
+      refused(
+        "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class);",
+        CUP,
+        "public record CupSent(String name, Long version) {}"
+      )
+    );
+    assertEquals(
+      "[]",
+      refused(
+        "Updater<CupSent, Cup> M = apply(CupSent.class).to(Cup.class).except(CupSent::version);",
+        CUP,
+        "public record CupSent(String name, Long version) {}"
+      )
+    );
+  }
+}

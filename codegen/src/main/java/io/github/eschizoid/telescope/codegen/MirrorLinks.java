@@ -373,6 +373,11 @@ final class MirrorLinks {
       }
 
       @Override
+      public boolean version(final TypeMirror owner, final String property) {
+        return types.asElement(owner) instanceof TypeElement type && versionNamed(type, property);
+      }
+
+      @Override
       public EntityFacts.Reference<TypeMirror> reference(final TypeMirror owner, final String property) {
         if (!(types.asElement(owner) instanceof TypeElement type)) return null;
         final var reference = MirrorLinks.this.reference(type, property);

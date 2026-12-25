@@ -195,6 +195,12 @@ final class MirrorProps implements PropertySystem<TypeMirror> {
   }
 
   @Override
+  public boolean isSealedType(final TypeMirror t) {
+    final var element = elementOf(types.erasure(t));
+    return element != null && element.getModifiers().contains(Modifier.SEALED);
+  }
+
+  @Override
   public boolean isExtendable(final TypeMirror t) {
     final var element = elementOf(types.erasure(t));
     return element != null && element.getKind() != ElementKind.ENUM && !element.getModifiers().contains(Modifier.FINAL);

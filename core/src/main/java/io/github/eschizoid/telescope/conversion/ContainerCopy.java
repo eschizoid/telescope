@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.conversion;
 import io.github.eschizoid.telescope.internal.AdderCalls;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.pairing.Allocation;
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -998,6 +999,29 @@ public final class ContainerCopy {
     if (!POLICY.missing(resolver, entity, Map.of(identifier, reference)).isEmpty()) {
       throw missingReference(entity, identifier).under(field);
     }
+  }
+
+  /**
+   * {@code identifier}, which {@code sent}, a value carrying the identifier of an entity of class
+   * {@code entity}, carries, refused where {@code sent} is a value carrying none: a reference names
+   * an entity that exists, and a value sent with no identifier names none.
+   *
+   * <p>Codegen-support seam: a mapper of {@code apply(...).to(...)} reads the identifier of each
+   * value carrying one through it, on both paths.
+   *
+   * @param sent the value sent for the reference, or null
+   * @param identifier the identifier it carries, read once, or null
+   * @param entity the class of the entity referred to
+   * @param field where the identifier was sent, as {@code product.id}
+   * @return {@code identifier}
+   * @throws RefusedValueException where {@code sent} carries no identifier
+   */
+  public static Object carried(final Object sent, final Object identifier, final Class<?> entity, final String field) {
+    if (sent != null && identifier == null) throw new RefusedValueException(
+      field,
+      ApplyWording.carriedNoIdentifier(entity.getSimpleName(), field.substring(field.lastIndexOf('.') + 1))
+    );
+    return identifier;
   }
 
   /**

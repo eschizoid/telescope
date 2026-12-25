@@ -4,6 +4,8 @@ import io.github.eschizoid.telescope.ApplyChain;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.introspection.OpticReport;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -120,9 +122,16 @@ public abstract class Updater<P, E> {
     return (Updater<P, E>) this.services.bind(this, services);
   }
 
-  /** What this updater does, as a queryable {@link OpticReport}. */
+  /**
+   * What this updater does, as a queryable {@link OpticReport}: which path runs it, and each
+   * service a word calls, its own and those of the updaters it names, once, bound or not.
+   */
   public final OpticReport explain() {
-    return new OpticReport(ServiceNeeds.withNested(trail.get(), services));
+    final var calls = new LinkedHashSet<OpticNode>();
+    for (final var need : services.needs()) calls.add(need.node(services.isBound()));
+    final var nodes = new ArrayList<>(trail.get());
+    nodes.addAll(calls);
+    return new OpticReport(nodes);
   }
 
   /** The class a change sends. */

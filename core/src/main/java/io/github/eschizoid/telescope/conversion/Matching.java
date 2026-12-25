@@ -20,7 +20,8 @@ import java.util.function.Function;
  * removes. The runtime path and the generated code match through this one class, so both refuse in
  * the same words: a sent key the owner holds no element of, without saying whether one exists
  * elsewhere, a key sent twice, two held elements of one key, and an {@code update} through a mapper
- * with no {@code matching}.
+ * with no {@code matching}. A refusal names an element of a sent list by its index, and one of a
+ * sent set by the set alone, since a set keeps no order the client can count by.
  *
  * @param <H> a held element
  * @param <S> a sent element
@@ -92,20 +93,29 @@ public final class Matching<H, S> {
 
     /**
      * The elements of {@code sent} laid over {@code held} by an {@code update}: those a key
-     * matches, and those with no key, which are added; a held element not sent stays. Nothing for a
-     * null or empty {@code sent}.
+     * matches, and those with no key, which are added; a held element not sent stays. An element
+     * with no key that {@code code} says sends nothing is not added, and keeps its place, so a
+     * refusal names each other element where it was sent. Nothing for a null or empty {@code sent}.
      *
      * @throws RefusedValueException for a sent key {@code held} has no element of, or a key sent
      *     twice
      * @throws IllegalStateException for a mapper with no {@code matching}
      * @throws IllegalStateException for two held elements of one key
      */
-    public Matching<H, S> update(final Collection<? extends H> held, final Collection<? extends S> sent) {
-      return updated(held, sent).heldIn(held);
+    public Matching<H, S> update(
+      final Collection<? extends H> held,
+      final Collection<? extends S> sent,
+      final ApplyCode<? super S, ?> code
+    ) {
+      return updated(held, sent, code).heldIn(held).listed(sent);
     }
 
-    private Matching<H, S> updated(final Collection<? extends H> held, final Collection<? extends S> sent) {
-      if (sent == null || sent.isEmpty()) return new Matching<>(
+    private Matching<H, S> updated(
+      final Collection<? extends H> held,
+      final Collection<? extends S> sent,
+      final ApplyCode<? super S, ?> code
+    ) {
+      if (sent == null || sent.stream().allMatch(element -> nothing(element, code))) return new Matching<>(
         collection(),
         List.of(),
         List.of(),
@@ -114,7 +124,12 @@ public final class Matching<H, S> {
       );
       refuseNulls(sent);
       if (heldKey == null) throw new IllegalStateException(ApplyWording.eachUnmatched(field, word, mapper, line));
-      return matched(held, sent, false);
+      return matched(held, sent, false, listed(sent), code);
+    }
+
+    /** Whether {@code element}, sent on an {@code update}, has no key and sends nothing. */
+    private static <S> boolean nothing(final S element, final ApplyCode<? super S, ?> code) {
+      return element != null && code.key(element) == null && code.nothing(element);
     }
 
     /**
@@ -128,7 +143,7 @@ public final class Matching<H, S> {
      * @throws IllegalStateException for two held elements of one key
      */
     public Matching<H, S> replace(final Collection<? extends H> held, final Collection<? extends S> sent) {
-      final var replaced = replaced(held, sent).heldIn(held);
+      final var replaced = replaced(held, sent).heldIn(held).listed(sent);
       replaced.replacing = true;
       replaced.sentNull = sent == null;
       return replaced;
@@ -143,7 +158,7 @@ public final class Matching<H, S> {
         for (var i = 0; i < sending.size(); i++) at.add(i);
         return new Matching<>(collection(), List.of(), sending, at, holding);
       }
-      return matched(holding, sending, true);
+      return matched(holding, sending, true, listed(sent), null);
     }
 
     /**
@@ -158,7 +173,12 @@ public final class Matching<H, S> {
       final List<S> sending = List.copyOf(sent);
       final var at = new ArrayList<Integer>(sending.size());
       for (var i = 0; i < sending.size(); i++) at.add(i);
-      return new Matching<>(collection(), List.of(), sending, at, List.of());
+      return new Matching<H, S>(collection(), List.of(), sending, at, List.of()).listed(sent);
+    }
+
+    /** Whether the elements of {@code sent} are named by their index: those of a list. */
+    private static boolean listed(final Collection<?> sent) {
+      return sent == null || sent instanceof List<?>;
     }
 
     /** Refuses a null among {@code sent}, the client's elements, naming where it sent it. */
@@ -166,7 +186,7 @@ public final class Matching<H, S> {
       var index = 0;
       for (final var element : sent) {
         if (element == null) throw new RefusedValueException(
-          collection() + "[" + index + "]",
+          listed(sent) ? collection() + "[" + index + "]" : collection(),
           ApplyWording.nullElement(sentElement)
         );
         index++;
@@ -180,16 +200,19 @@ public final class Matching<H, S> {
     }
 
     /**
-     * Where the key of the sent element at {@code index} is, as a refused value's field names it.
+     * Where the key of the sent element at {@code index} is, as a refused value's field names it:
+     * by its index in a list, and by the collection alone otherwise.
      */
-    private String at(final int index) {
-      return collection() + "[" + index + "]." + sentName;
+    private String at(final int index, final boolean listed) {
+      return collection() + (listed ? "[" + index + "]." : ".") + sentName;
     }
 
     private Matching<H, S> matched(
       final Collection<? extends H> held,
       final Collection<? extends S> sent,
-      final boolean removing
+      final boolean removing,
+      final boolean listed,
+      final ApplyCode<? super S, ?> code
     ) {
       final var byKey = new HashMap<Object, H>();
       if (held != null) for (final var element : held) {
@@ -206,16 +229,20 @@ public final class Matching<H, S> {
       var index = -1;
       for (final var element : sent) {
         index++;
+        if (code != null && nothing(element, code)) continue;
         final var value = named(sentKey.apply(element));
         if (value == null) {
           added.add(element);
           addedAt.add(index);
           continue;
         }
-        if (!seen.add(value)) throw new RefusedValueException(at(index), ApplyWording.keySentTwice(sentName, value));
+        if (!seen.add(value)) throw new RefusedValueException(
+          at(index, listed),
+          ApplyWording.keySentTwice(sentName, value)
+        );
         final var match = byKey.get(value);
         if (match == null) throw new RefusedValueException(
-          at(index),
+          at(index, listed),
           ApplyWording.keyUnknown(path, this.element, key, value)
         );
         taken.put(match, Boolean.TRUE);
@@ -303,6 +330,7 @@ public final class Matching<H, S> {
   }
 
   private final String collection;
+  private boolean listed = true;
   private boolean replacing;
   private boolean sentNull;
   private boolean writesInPlace;
@@ -326,6 +354,20 @@ public final class Matching<H, S> {
     this.added = added;
     this.addedAt = addedAt;
     this.removed = removed;
+  }
+
+  /** This matching, its elements named by their index where {@code sent} is a list. */
+  private Matching<H, S> listed(final Collection<?> sent) {
+    listed = Key.listed(sent);
+    return this;
+  }
+
+  /**
+   * {@code refused}, named inside the sent collection: at the element's {@code index} in a list,
+   * and by the collection alone otherwise.
+   */
+  private RefusedValueException placed(final RefusedValueException refused, final int index) {
+    return (listed ? refused.at(index) : refused).under(collection);
   }
 
   /**
@@ -356,7 +398,7 @@ public final class Matching<H, S> {
       try {
         change.prepare(pair.held(), pair.sent(), into);
       } catch (final RefusedValueException refused) {
-        throw refused.at(pair.index()).under(collection);
+        throw placed(refused, pair.index());
       }
     }
     writesInPlace = into.size() > before || into.madeAny();
@@ -457,7 +499,7 @@ public final class Matching<H, S> {
       try {
         made.add(make.apply(added.get(i)));
       } catch (final RefusedValueException refused) {
-        throw refused.at(addedAt.get(i)).under(collection);
+        throw placed(refused, addedAt.get(i));
       }
     }
     return made;
