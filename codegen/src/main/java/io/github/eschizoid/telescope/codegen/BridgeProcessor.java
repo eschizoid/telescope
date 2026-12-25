@@ -10605,6 +10605,36 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     );
   }
 
+  /** The containers whose every {@code add} copies the whole backing array. */
+  private static final Set<String> COPIED_ON_EACH_ADD = Set.of(
+    "java.util.concurrent.CopyOnWriteArrayList",
+    "java.util.concurrent.CopyOnWriteArraySet"
+  );
+
+  /**
+   * How a helper's output is filled when adding to it one element at a time would copy it once per
+   * element: the converted elements go into a list sized for them, and the container is built from
+   * that list in one copy, as the runtime path builds the same field. The declaration of the list
+   * named {@code out}, and the statement returning the container built from it.
+   */
+  private record Staging(String declaration, String result) {}
+
+  /**
+   * The staging for an output whose class copies its backing array on every {@code add}, or null
+   * for every other output, which is filled in place.
+   */
+  private Staging staging(final TypeMirror tgtContainer, final FieldPlan.Kind kind, final String bridgePkg) {
+    if (builderAllocExpr(tgtContainer, kind, bridgePkg) != null) return null;
+    final var implFqn = concreteImplFqn(tgtContainer, kind);
+    if (!COPIED_ON_EACH_ADD.contains(implFqn)) return null;
+    final var arguments = allocTypeArguments(tgtContainer, kind);
+    if (arguments.size() != 1 || arguments.get(0) == null) return null;
+    return new Staging(
+      "    final var out = new java.util.ArrayList<" + arguments.get(0) + ">(src.size());",
+      "    return new " + implFqn + "<>(out);"
+    );
+  }
+
   /**
    * The same decision for the self-contained helper, whose elements pass through rather than being
    * converted one at a time.
@@ -10816,7 +10846,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     ) out.println(RAW_SUPPRESSION);
     out.println(helperSignature(name, srcContainer, tgtContainer, pathParameter(subBridge)));
     out.println("    if (src == null) return null;");
-    out.println(helperOutDeclaration(tgtContainer, FieldPlan.Kind.LIST, false, bridgePkg));
+    final var staging = staging(tgtContainer, FieldPlan.Kind.LIST, bridgePkg);
+    out.println(
+      staging != null
+        ? staging.declaration()
+        : helperOutDeclaration(tgtContainer, FieldPlan.Kind.LIST, false, bridgePkg)
+    );
     final var component = indexedComponent(srcContainer, locatedComponent(subBridge));
     final var refusals = refusalPositions(direction) && indexedComponent(srcContainer, "") != null;
     if (component == null && !refusals) {
@@ -10832,7 +10867,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       out.println("      __index++;");
       out.println("    }");
     }
-    out.println("    return out;");
+    out.println(staging != null ? staging.result() : "    return out;");
     out.println("  }");
   }
 
@@ -10958,7 +10993,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       concreteImplFqn(tgtContainer, FieldPlan.Kind.SET),
       srcContainer
     );
-    out.println(helperOutDeclaration(tgtContainer, FieldPlan.Kind.SET, false, bridgePkg));
+    final var staging = staging(tgtContainer, FieldPlan.Kind.SET, bridgePkg);
+    out.println(
+      staging != null ? staging.declaration() : helperOutDeclaration(tgtContainer, FieldPlan.Kind.SET, false, bridgePkg)
+    );
     emitFill(
       out,
       tgtContainer,
@@ -10968,7 +11006,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       indexedComponent(srcContainer, locatedComponent(subBridge)),
       refusalPositions(direction)
     );
-    out.println("    return out;");
+    out.println(staging != null ? staging.result() : "    return out;");
     out.println("  }");
   }
 

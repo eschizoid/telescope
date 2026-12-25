@@ -155,4 +155,53 @@ class ContainerImplSelectionTest {
       assertTrue(bridge.contains(allocation), () -> "expected " + allocation + " in\n" + bridge);
     }
   }
+
+  @Test
+  @DisplayName("a copy-on-write container is built from its elements in one copy, not copied for each element added")
+  void copyOnWriteContainerIsBuiltInOneCopy() {
+    // Adding to a copy-on-write container copies its whole array, so filling one element at a time
+    // holds the same elements at the end and costs a copy per element on the way; only the text can
+    // tell the two fills apart.
+    final var compilation = compile(
+      ProcessorHarness.source("demo.EA", "package demo; public record EA(String v) {}"),
+      ProcessorHarness.source("demo.EB", "package demo; public record EB(String v) {}"),
+      ProcessorHarness.source(
+        "demo.CSrc",
+        """
+        package demo;
+        import io.github.eschizoid.telescope.annotations.Bridge;
+        import java.util.List;
+        import java.util.Set;
+        @Bridge(demo.CDst.class)
+        public record CSrc(List<EA> list, Set<EA> set) {}
+        """
+      ),
+      ProcessorHarness.source(
+        "demo.CDst",
+        """
+        package demo;
+        public record CDst(
+          java.util.concurrent.CopyOnWriteArrayList<EB> list,
+          java.util.concurrent.CopyOnWriteArraySet<EB> set
+        ) {}
+        """
+      )
+    );
+
+    assertTrue(compilation.success(), () -> "compilation failed: " + compilation.errorMessages());
+    final var bridge = compilation.generated().get("demo.CSrcBridge");
+    for (final var expected : List.of(
+      "final var out = new java.util.ArrayList<demo.EB>(src.size());",
+      "return new java.util.concurrent.CopyOnWriteArrayList<>(out);",
+      "return new java.util.concurrent.CopyOnWriteArraySet<>(out);"
+    )) {
+      assertTrue(bridge.contains(expected), () -> "expected " + expected + " in\n" + bridge);
+    }
+    for (final var filledInPlace : List.of(
+      "new java.util.concurrent.CopyOnWriteArrayList<demo.EB>()",
+      "new java.util.concurrent.CopyOnWriteArraySet<demo.EB>()"
+    )) {
+      assertFalse(bridge.contains(filledInPlace), () -> "unexpected " + filledInPlace + " in\n" + bridge);
+    }
+  }
 }
