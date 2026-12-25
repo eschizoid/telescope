@@ -1,0 +1,199 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static io.github.eschizoid.telescope.codegen.ChainColumnEdgesTest.bothColumns;
+import static io.github.eschizoid.telescope.codegen.ChainColumnEdgesTest.holder;
+import static io.github.eschizoid.telescope.codegen.ChainColumnEdgesTest.join;
+import static io.github.eschizoid.telescope.codegen.CrossPathCorpusTest.PACKAGE;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.eschizoid.telescope.conversion.Mapper;
+import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
+import java.util.Hashtable;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Container declarations a chain builds: an abstract class of the JDK and the sequenced interfaces
+ * are built as their family's default, a list as an {@code ArrayList}, a set as a {@code
+ * LinkedHashSet} keeping the source's order and a map as a {@code LinkedHashMap}; a concrete class
+ * of the JDK no family names, {@code Hashtable}, is built as itself. A container class whose
+ * constructor throws refuses the chain with its own failure when the chain is built, and an
+ * abstract one nothing can build is refused naming it. Each case is the chain {@code
+ * map(Src.class).to(Tgt.class)} over records holding the container as {@code items}, of records
+ * that convert, compiled with the processor and without it, and both paths owe the same answer.
+ */
+class ChainContainerParityTest {
+
+  private static final String REFUSED = "refused: ";
+
+  /**
+   * One declaration: the two property types, whether it is a map, and what is owed, or a refusal.
+   */
+  private record Case(String name, String src, String tgt, boolean map, String owed) {}
+
+  private static final List<Case> CASES = List.of(
+    new Case(
+      "an AbstractList",
+      "java.util.AbstractList<A>",
+      "java.util.AbstractList<B>",
+      false,
+      "[B[v=x], B[v=y]] in java.util.ArrayList"
+    ),
+    new Case(
+      "an AbstractSet, keeping its order",
+      "java.util.AbstractSet<A>",
+      "java.util.AbstractSet<B>",
+      false,
+      "[B[v=x], B[v=y]] in java.util.LinkedHashSet"
+    ),
+    new Case(
+      "an AbstractMap",
+      "java.util.AbstractMap<String, A>",
+      "java.util.AbstractMap<String, B>",
+      true,
+      "{k=B[v=x]} in java.util.LinkedHashMap"
+    ),
+    new Case(
+      "a SequencedCollection",
+      "java.util.SequencedCollection<A>",
+      "java.util.SequencedCollection<B>",
+      false,
+      "[B[v=x], B[v=y]] in java.util.ArrayList"
+    ),
+    new Case(
+      "a SequencedSet, keeping its order",
+      "java.util.SequencedSet<A>",
+      "java.util.SequencedSet<B>",
+      false,
+      "[B[v=x], B[v=y]] in java.util.LinkedHashSet"
+    ),
+    new Case(
+      "a SequencedMap",
+      "java.util.SequencedMap<String, A>",
+      "java.util.SequencedMap<String, B>",
+      true,
+      "{k=B[v=x]} in java.util.LinkedHashMap"
+    ),
+    new Case(
+      "a Hashtable, built as itself",
+      "java.util.Hashtable<String, A>",
+      "java.util.Hashtable<String, B>",
+      true,
+      "{k=B[v=x]} in java.util.Hashtable"
+    ),
+    new Case(
+      "a container class whose constructor throws",
+      "Throwing<A>",
+      "Throwing<B>",
+      false,
+      REFUSED + "this container refuses to be built"
+    ),
+    new Case(
+      "an abstract container class nothing builds",
+      "AbsElems<A>",
+      "AbsElems<B>",
+      false,
+      REFUSED + "$.AbsElems has no instance of its own"
+    )
+  );
+
+  private static final String[] CLASSES = {
+    "$.A",
+    "public record A(String v) {}",
+    "$.B",
+    "public record B(String v) {}",
+    "$.Throwing",
+    "public class Throwing<E> extends java.util.ArrayList<E> { private static final long serialVersionUID = 1L;" +
+    " public Throwing() { throw new IllegalStateException(\"this container refuses to be built\"); } }",
+    "$.AbsElems",
+    "public abstract class AbsElems<E> extends java.util.ArrayList<E> { private static final long serialVersionUID" +
+    " = 1L; public AbsElems() {} }",
+  };
+
+  @Test
+  @DisplayName("a container declaration is built as its family's default or as itself, or the chain is refused")
+  void aContainerDeclarationIsBuiltAsTheRuleSays() throws ReflectiveOperationException {
+    final var failures = new ArrayList<String>();
+    var index = 0;
+    for (final var c : CASES) {
+      final var files = join(
+        CLASSES,
+        new String[] {
+          "$.Src",
+          "public record Src(" + c.src() + " items) {}",
+          "$.Tgt",
+          "public record Tgt(" + c.tgt() + " items) {}",
+        },
+        holder("M", "  Mapper<Src, Tgt> R = map(Src.class).to(Tgt.class);\n")
+      );
+      final var answers = bothColumns(PACKAGE + ".ccp" + index++, files, (classes, column) ->
+        converted(classes, column, c.map(), c.owed().startsWith(REFUSED))
+      );
+      if (!owes(c.owed(), answers)) failures.add(c.name() + ": owed " + c.owed() + ", got " + answers);
+    }
+    assertTrue(failures.isEmpty(), () -> failures.size() + " case(s) failed:\n  " + String.join("\n  ", failures));
+  }
+
+  /**
+   * Whether both answers are {@code owed}: the target's container and its class, or a refusal
+   * holding its words, by the processor or when the chain is built on the generated path, and in
+   * telescope's exception or the container's own on the runtime path.
+   */
+  private static boolean owes(final String owed, final List<String> answers) {
+    if (!owed.startsWith(REFUSED)) return answers.equals(List.of(owed, owed));
+    final var words = owed.substring(REFUSED.length());
+    return answers.stream().allMatch(a -> a.contains(words) && !a.startsWith("not a refusal"));
+  }
+
+  /**
+   * The target's container and its class, for a source holding x and y, or k to x, or the refusal.
+   * A source of a container class the chain is to refuse holds none, so what refuses is the chain.
+   */
+  @SuppressWarnings("unchecked")
+  private static String converted(
+    final Map<String, Class<?>> classes,
+    final String column,
+    final boolean map,
+    final boolean empty
+  ) {
+    try {
+      final var src = classes.get(column + ".Src");
+      final var a = classes.get(column + ".A").getConstructors()[0];
+      final var declared = src.getRecordComponents()[0].getType();
+      final Object items;
+      if (empty) items = null;
+      else if (map) {
+        final var m =
+          declared == Hashtable.class ? new Hashtable<Object, Object>() : new LinkedHashMap<Object, Object>();
+        m.put("k", a.newInstance("x"));
+        items = m;
+      } else {
+        final var elements = List.of(a.newInstance("x"), a.newInstance("y"));
+        items = declared.getSimpleName().contains("Set") ? new LinkedHashSet<>(elements) : new ArrayList<>(elements);
+      }
+      final var out = ((Mapper<Object, Object>) classes.get(column + ".M").getField("R").get(null)).map(
+        src.getConstructors()[0].newInstance(items)
+      );
+      final var held = out.getClass().getMethod("items").invoke(out);
+      return held == null ? "built, holding null" : held + " in " + held.getClass().getName();
+    } catch (final ReflectiveOperationException | RuntimeException | ExceptionInInitializerError e) {
+      Throwable cause = e;
+      while (
+        (cause instanceof InvocationTargetException || cause instanceof ExceptionInInitializerError) &&
+        cause.getCause() != null
+      ) {
+        cause = cause.getCause();
+      }
+      final var refusal = cause instanceof IllegalStateException || cause instanceof IllegalArgumentException;
+      return ((refusal ? "" : "not a refusal ") + cause.getClass().getSimpleName() + ": " + cause.getMessage()).replace(
+        column + ".",
+        "$."
+      );
+    }
+  }
+}
