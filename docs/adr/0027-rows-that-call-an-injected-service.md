@@ -143,7 +143,10 @@ handler stays one call.
      name, its declared type and its service classes, and hands over the field's value, so neither starter scans classes
      or reads the field reflectively. Spring's auto-configuration registers a bean definition per field, typed by that
      generic type, from the providers `ServiceLoader` finds; the Quarkus deployment reads the providers and produces a
-     synthetic bean per field of a class in the application's index, typed by the field's declared type. A field the
+     synthetic bean, typed by the field's declared type, per field of a class in the application's index, and per field
+     of any other class that an injection point of the application asks for by its type, with no qualifier but its name.
+     A module's provider in `META-INF/services` is its word that its fields are to be found, so a module of mappers
+     needs no index, and a field of such a module nothing asks for has no bean and looks up no service. A field the
      processor never saw has no provider and no bean, and is bound with `with`. A field whose rows call a service is
      declared package-private or wider, since its provider reads it.
    - **Resolved once, at startup.** Each bean is a singleton built at startup: Spring builds it with the other

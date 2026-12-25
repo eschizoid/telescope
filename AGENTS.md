@@ -94,6 +94,7 @@ lombok/                telescope-lombok — navigators for @Data/@Value/@Builder
 quarkus/               telescope-quarkus — Quarkus 4 extension runtime: field beans, refusal answers
 quarkus/deployment/    telescope-quarkus-deployment — the extension's build steps
 quarkus/tests/         QuarkusExtensionTest applications for the extension, without telescope-jackson (not published)
+quarkus/unindexed/     two modules of mappers the Quarkus test applications hold with no Jandex index (not published)
 spring-boot-starter/   telescope-spring-boot-starter — Spring Boot 4 auto-config: field beans, refusal answers
 benchmarks/            JMH benchmarks (reflective vs codegen vs hand-written)
 examples/              the order-service demo (shared domain, Spring, Quarkus, native image) and the MapStruct comparison
@@ -714,8 +715,11 @@ static factory `field(String, ConfigurableListableBeanFactory)` or, with service
 `bound(String, String, ConfigurableListableBeanFactory)`, handed the field's binary name as a string and never a class
 literal, so Spring AOT writes code for it whatever the access of the field's class, the binary name is always an alias,
 and the registrar, a `BeanRegistrationAotProcessor`, is left out of the AOT-processed context; it logs one line per bean
-at `INFO`, with the pair and the services. Quarkus registers a synthetic bean per field of a class in the application's
-index in the deployment's `fieldBeans` step, `@Named` by the same rule over the indexed fields, built by
+at `INFO`, with the pair and the services. Quarkus registers, in the deployment's `fieldBeans` step, a bean per field of
+a class in the application's index, and per field of any other class, as one of a module that carries no index, that an
+injection point of the application asks for by its type, with no qualifier but its `@Named`; such a field nothing asks
+for has no bean and looks up no service. The declared type of a field outside the index is read by indexing its class
+alone. The names follow the same rule over every field the providers list, and each bean is built by
 `TelescopeFieldCreator`, the ArC `BeanCreator` each is configured with and handed the field's class, its name and the
 bean's, which finds the provider through `BridgeRegistry.field` and the loader of the field's class, whichever thread
 builds it; the ones with services are built at startup, and the service beans are kept from removal. No bean of a
