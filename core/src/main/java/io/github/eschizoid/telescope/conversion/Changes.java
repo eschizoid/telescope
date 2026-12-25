@@ -4,7 +4,9 @@ import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,6 +52,13 @@ public final class Changes {
    * container, as it removes every element of an {@code each}. An empty collection was sent, and
    * empties the held one; an empty map merges nothing on an {@code update}.
    *
+   * <p>A collection whose class has an adder or a remover, {@code adder} and {@code remover}, or
+   * null, changes through them, as the elements of an {@code each} do: a value held and not sent is
+   * taken out, a value sent and not held is added, and a list written in place takes the order sent
+   * as far as the adder keeps what it adds. Where one is missing and a value must go through it,
+   * the held collection is written directly where it can be, else a new one goes in through the
+   * setter.
+   *
    * @param declared the property's declared class, which a new container is of where none is held
    * @param field the field holding the mapper, as a refusal names it
    * @param path the property as a refusal names it, from the mapper's held class
@@ -60,6 +69,8 @@ public final class Changes {
     final O owner,
     final Function<? super O, ? extends C> getter,
     final BiConsumer<? super O, ? super C> setter,
+    final BiConsumer<? super O, Object> adder,
+    final BiConsumer<? super O, Object> remover,
     final Object sent,
     final boolean update,
     final Class<?> declared,
@@ -85,6 +96,13 @@ public final class Changes {
         : held == null
           ? null
           : emptyOf(held, declared, field, path);
+    if (
+      (adder != null || remover != null) &&
+      held instanceof Collection<?> collection &&
+      next instanceof Collection<?> sentValues
+    ) {
+      if (throughMembers(owner, getter, adder, remover, collection, sentValues, writes)) return;
+    }
     if (inPlace(owner, getter, held)) {
       writes.add(() -> {
         final var old = emptyOf(held, declared, field, path);
@@ -104,6 +122,60 @@ public final class Changes {
     }
     if (empty(held) && empty(next)) return;
     throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+  }
+
+  /**
+   * Works out the write of {@code next}, the values a change sends, into {@code held}, the
+   * collection {@code owner} holds, through the class's {@code adder} and {@code remover}: each
+   * value held and not sent, counted as many times as it is held, taken out; each sent and not held
+   * added, in the order sent; then a list written in place put in the order sent, as far as the
+   * adder kept what it added. False where a value must go through one of the two the class does not
+   * have and the collection cannot be written in place, which then goes in through the setter.
+   */
+  @SuppressWarnings("unchecked")
+  private static <O, C> boolean throughMembers(
+    final O owner,
+    final Function<? super O, ? extends C> getter,
+    final BiConsumer<? super O, Object> adder,
+    final BiConsumer<? super O, Object> remover,
+    final Collection<?> held,
+    final Collection<?> next,
+    final Writes writes
+  ) {
+    final var removed = new ArrayList<Object>(held);
+    final var made = new ArrayList<Object>();
+    for (final var value : next) if (!removed.remove(value)) made.add(value);
+    final var inPlace = inPlace(owner, getter, held);
+    if (((!made.isEmpty() && adder == null) || (!removed.isEmpty() && remover == null)) && !inPlace) return false;
+    final var writable = (Collection<Object>) held;
+    writes.add(() -> {
+      final var before = new ArrayList<Object>(held);
+      for (final var value : removed) {
+        if (remover != null) remover.accept(owner, value);
+        else writable.remove(value);
+      }
+      for (final var value : made) {
+        if (adder != null) adder.accept(owner, value);
+        else writable.add(value);
+      }
+      if (inPlace && held instanceof List<?> list) inSentOrder((List<Object>) list, next);
+      return () -> {
+        writable.clear();
+        writable.addAll(before);
+      };
+    });
+    return true;
+  }
+
+  /** {@code list} put in the order of {@code sent}, each value at its first place there. */
+  private static void inSentOrder(final List<Object> list, final Collection<?> sent) {
+    final var first = new HashMap<Object, Integer>();
+    var at = 0;
+    for (final var value : sent) first.putIfAbsent(value, at++);
+    final var ordered = new ArrayList<Object>(list);
+    ordered.sort(Comparator.comparingInt(value -> first.getOrDefault(value, Integer.MAX_VALUE)));
+    if (ordered.equals(list)) return;
+    for (var i = 0; i < ordered.size(); i++) list.set(i, ordered.get(i));
   }
 
   /**
@@ -288,7 +360,7 @@ public final class Changes {
         throw refused.at(entry.getKey()).under(sentField);
       }
     }
-    valuesBuilt(made, getter, setter, built, declared, field, path, setterName, sentField);
+    valuesBuilt(made, getter, setter, null, built, declared, field, path, setterName, sentField);
   }
 
   /**
@@ -299,6 +371,7 @@ public final class Changes {
     final O made,
     final Function<? super O, ? extends C> getter,
     final BiConsumer<? super O, ? super C> setter,
+    final BiConsumer<? super O, Object> adder,
     final Object sent,
     final Class<?> declared,
     final String field,
@@ -308,6 +381,11 @@ public final class Changes {
   ) {
     final var held = getter.apply(made);
     final var next = sent == null ? null : filled(held, declared, sent, field, path, sentField);
+    // A new object's class fills its collection through its adder, where it has one.
+    if (adder != null && held instanceof Collection<?> && next instanceof Collection<?> values) {
+      for (final var value : values) adder.accept(made, value);
+      return;
+    }
     if (setter != null) {
       setter.accept(made, cast(next));
       return;

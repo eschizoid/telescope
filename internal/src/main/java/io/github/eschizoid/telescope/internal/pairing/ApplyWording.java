@@ -301,6 +301,15 @@ public final class ApplyWording {
   }
 
   /**
+   * The reason a change sending a held element another value of {@code property}, which a {@code
+   * setOnce} writes only when the element is made, is refused: it reaches a client, so it names no
+   * class.
+   */
+  public static String onlyNew(final String property) {
+    return "only a new element takes a " + property;
+  }
+
+  /**
    * A property {@code property} of {@code held}, whose accessor is {@code accessor}, that an
    * updater able to make an element, one with a {@code matching}, gives a new one nowhere: nothing
    * sent names it, no word writes it, and no {@code protect} names it.

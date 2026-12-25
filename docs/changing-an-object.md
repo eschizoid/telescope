@@ -52,7 +52,8 @@ record OrderChanges(List<LineEdit> lines) {}
 
 Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class).to(OrderLine.class)
     .matching(OrderLine::getId)
-    .setOnce(OrderLine::getUnitPrice).using(Catalog::price);   // asked for a new line, never for a held one
+    .setOnce(OrderLine::getSku).from(LineEdit::sku)             // a line keeps the product it was made for
+    .setOnce(OrderLine::getUnitPrice).using(Catalog::price);    // and that day's price
 
 Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.class)
     .each(Order::getLines, ORDER_LINE);
@@ -62,12 +63,18 @@ Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.
 held      1 BAG ×1     2 PEN ×2     3 CUP ×3
 sent      {"lines": [{"id": 2, "quantity": 9}, {"sku": "HAT", "quantity": 1}]}
 update    1 BAG ×1     2 PEN ×9     3 CUP ×3     HAT ×1     line 2 keeps its SKU and price; HAT is priced and added
-replace   2 ×9     HAT ×1                                   lines 1 and 3 are removed; line 2's SKU, not sent, is null
+replace   2 PEN ×9     HAT ×1                               lines 1 and 3 are removed; line 2 keeps its SKU and price
 ```
 
-The new line is built whole, its price asked of the catalog, and added. A held line keeps its price on `update` and on
-`replace`, even when the change sends it a new SKU. Where the price should follow every change, write `set` in place of
-`setOnce`:
+The new line is built whole, its price asked of the catalog, and added. `setOnce` writes a property when the element is
+made. Sent again for a held one, the same value is fine and another is refused, before anything is written:
+
+```text
+sent      {"lines": [{"id": 2, "sku": "HAT"}]}
+refused   lines[0].sku: only a new element takes a sku
+```
+
+Where the price should follow every change, write `set` in place of `setOnce`:
 
 <!-- prettier-ignore -->
 ```java
@@ -118,6 +125,10 @@ update    badges []                lines 1, 2, 3     flags {beta=on}
           a list of values sent    an empty each     an empty map
           empty is emptied         removes nothing   merges nothing
 ```
+
+A list of values whose class has an adder or a remover, as `addBadge` and `removeBadge`, changes through them, on
+`update` and `replace`: a value held and not sent is taken out, a value sent and not held is added, in the order sent as
+far as the adder keeps what it adds. A rule the class puts in its adder, as refusing a badge twice, holds.
 
 A list left out of the request is null and changes nothing. A request class that starts its list as `new ArrayList<>()`
 sends an empty one whenever the client leaves it out, and `update` empties the held list. Leave such a field null until

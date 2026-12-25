@@ -267,6 +267,17 @@ A held property nothing sent names, and no word writes, is not written, and need
 written. A protected property is a guard: what is sent never names it, and an updater whose sent class names it is
 refused.
 
+**A setOnce property is the one an element was made with.** Sent again for a held element, the same value changes
+nothing and another is refused before anything is written.
+
+```java
+assertThrows(RefusedValueException.class, () -> U.update(h, lineWithAnotherSku)); assertEquals(before, h);
+```
+
+**A list of values goes through the class's adder and remover.** Where the class has them, a value held and not sent is
+taken out through the remover and a value sent and not held added through the adder, so a rule the class puts there
+holds.
+
 **Every property of a made element is given.** An updater with a `matching` makes elements, so each property of a new
 one is sent, given by a word, or named in `protect`, what the persistence mapping fills and the owner's back-reference
 aside; `setOnce(H::x).to(null)` leaves it empty on purpose. An updater giving a new element none of these is refused.
