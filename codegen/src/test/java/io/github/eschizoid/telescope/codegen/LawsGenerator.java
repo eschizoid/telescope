@@ -488,6 +488,9 @@ final class LawsGenerator {
       held.add(new Prop("next", new Obj("H")));
       sent.add(new Prop("next", new Obj("X")));
     }
+    // Now and then a property a bean writes, whose bean answers null.
+    final var bean = !self && chance(40) ? "note" : null;
+    if (bean != null) held.add(new Prop(bean, Scalar.STRING));
     classes.put("H", new Cls("H", false, held));
     classes.put("X", new Cls("X", chance(70), sent));
     // The held id is never sent, so it needs no word; protect guards it in half the models.
@@ -505,7 +508,8 @@ final class LawsGenerator {
       renames.containsKey("inner") && !refusedTwin && chance(50) ? Set.of("inner") : Set.of(),
       refusedTwin,
       updaters,
-      given
+      given,
+      bean
     );
   }
 

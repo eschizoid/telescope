@@ -8,8 +8,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A change refusing several values, on both paths: one {@code RefusedValueException} holding every
- * problem, each with its place, in the order the properties are worked out, every bean asked, and
- * nothing written; a single problem reads as it did, and a program's error is thrown as it is.
+ * problem, each with its place, in the order the record sent declares its components, every bean
+ * asked, and nothing written; a single problem reads as it did, and a program's error is thrown as
+ * it is.
  */
 class ApplyProblemsTest {
 
@@ -362,21 +363,22 @@ class ApplyProblemsTest {
 
   @Test
   @DisplayName(
-    "a change refusing many values names each with its place, in the order worked out, asks every bean, writes nothing"
+    "a change refusing many values names each with its place, in the order the record sent declares them, asks every" +
+      " bean, writes nothing"
   )
   void many() {
     assertEquals(
       """
-      8 values were refused: address.floor, note, lines[1].id, lines[3].id, lines[0].qty, pets[rex].legs, \
-      pets[tom].legs, quantity | field null
-      address.floor = a value is needed here (Address.floor is an int); nothing was written
+      8 values were refused: note, quantity, address.floor, lines[1].id, lines[3].id, lines[0].qty, pets[rex].legs, \
+      pets[tom].legs | field null
       note = not a note
+      quantity = a value is needed here (Order.quantity is an int); nothing was written
+      address.floor = a value is needed here (Address.floor is an int); nothing was written
       lines[1].id = Order.lines holds no Line of this id; nothing was written
       lines[3].id = this id is sent for an element before it; nothing was written
       lines[0].qty = a value is needed here (Line.qty is an int); nothing was written
       pets[rex].legs = a value is needed here (Pet.legs is an int); nothing was written
       pets[tom].legs = a value is needed here (Pet.legs is an int); nothing was written
-      quantity = a value is needed here (Order.quantity is an int); nothing was written
       asked 1, unchanged true""",
       run("many")
     );

@@ -635,6 +635,9 @@ final class Applying implements ApplyCode<Object, Object> {
     private List<Op> ops = List.of();
     // The place a refusal of each op names where it names none: the property it reads, else writes.
     private List<String> places = List.of();
+    // The properties of the class sent, in the order a record declares them, which orders the
+    // values refused; none for a bean, whose properties keep the order they are worked out in.
+    private List<String> declared = List.of();
     private Supplier<Object> make;
     private String held;
     private List<Function<Object, Object>> sentReads = List.of();
@@ -674,7 +677,7 @@ final class Applying implements ApplyCode<Object, Object> {
           throw Changes.failed(refused, failure);
         }
       }
-      Changes.refuse(refused);
+      Changes.refuse(refused, declared);
     }
 
     /** A new object of this pair, every property given, or every value refused together. */
@@ -693,7 +696,7 @@ final class Applying implements ApplyCode<Object, Object> {
           throw Changes.failed(refused, failure);
         }
       }
-      Changes.refuse(refused);
+      Changes.refuse(refused, declared);
       return made;
     }
   }
@@ -756,6 +759,7 @@ final class Applying implements ApplyCode<Object, Object> {
       }
       node.ops = List.copyOf(ops);
       node.places = List.copyOf(places);
+      node.declared = declaredOrder(sent);
       final var reads = new ArrayList<Function<Object, Object>>();
       final var nodes = new ArrayList<Node>();
       final var updaters = new ArrayList<ApplyChain<?, ?>>();
@@ -1293,10 +1297,11 @@ final class Applying implements ApplyCode<Object, Object> {
    * The write of a word. Each reads a first value, {@code first} of what was sent, or the bean's
    * answer, or the value given, then makes {@code then} of it. A word reading a property of what
    * was sent ({@code sent}) writes on an update only where that property gives a value and so does
-   * the rest; a {@code using} and a {@code to} write on every change. A change and a new element
-   * refuse a null for a primitive they must write, which another new object leaves at its default,
-   * and a word writing the key a {@code matching} names, or after {@code setOnce}, writes a new
-   * object alone.
+   * the rest; a {@code using} and a {@code to} write on every change. An update never writes a
+   * null, whoever gives it: the held value stays, and an {@code orElse} gives the value written. A
+   * replace and a new element refuse a null for a primitive they must write, which another new
+   * object leaves at its default, and a word writing the key a {@code matching} names, or after
+   * {@code setOnce}, writes a new object alone.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Op worded(
@@ -1516,11 +1521,11 @@ final class Applying implements ApplyCode<Object, Object> {
           return;
         }
         final var first = read.apply(s);
-        final var notSent = update && sent;
-        if (notSent && first == null) return;
+        if (update && sent && first == null) return;
         final var value = then.apply(first);
         if (value == null) {
-          if (notSent) return;
+          // An update never writes a null: a null is not sent, whoever gives it.
+          if (update) return;
           if (primitive) throw refused.get();
         }
         writes.set(() -> holds.apply(h), v -> write.accept(h, v), value);
@@ -1662,6 +1667,16 @@ final class Applying implements ApplyCode<Object, Object> {
   private static String field(final String sentPath) {
     final var dot = sentPath.indexOf('.');
     return dot < 0 ? sentPath : sentPath.substring(dot + 1);
+  }
+
+  /**
+   * The components of {@code sent} in the order it declares them where it is a record, else none.
+   */
+  private static List<String> declaredOrder(final Class<?> sent) {
+    if (!sent.isRecord()) return List.of();
+    final var names = new ArrayList<String>();
+    for (final var component : sent.getRecordComponents()) names.add(component.getName());
+    return List.copyOf(names);
   }
 
   /** The full type of {@code property} of {@code owner}. */

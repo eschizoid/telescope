@@ -15,6 +15,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.SortedMap;
+import java.util.SortedSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -87,6 +89,36 @@ public final class Changes {
    */
   public static void refuse(final List<RefusedValueException> refused) {
     if (!refused.isEmpty()) throw combined(refused);
+  }
+
+  /**
+   * Throws the values of {@code refused}, where there are any, as {@link #refuse(List)} does, each
+   * in the place the class sent declares the property it names: {@code declared} lists its
+   * properties in that order, and a value at a place it does not list comes after them, in the
+   * order found.
+   *
+   * @throws RefusedValueException where {@code refused} holds any
+   */
+  public static void refuse(final List<RefusedValueException> refused, final List<String> declared) {
+    if (refused.isEmpty()) return;
+    refused.sort(Comparator.comparingInt(one -> rank(one, declared)));
+    throw combined(refused);
+  }
+
+  /**
+   * Where the property {@code refused} names first stands among {@code declared}: its first
+   * segment, before a {@code .} or a {@code [}, else after every property declared.
+   */
+  private static int rank(final RefusedValueException refused, final List<String> declared) {
+    final var field = refused.problems().getFirst().field();
+    if (field == null) return declared.size();
+    var end = field.length();
+    final var dot = field.indexOf('.');
+    final var bracket = field.indexOf('[');
+    if (dot >= 0) end = dot;
+    if (bracket >= 0 && bracket < end) end = bracket;
+    final var at = declared.indexOf(field.substring(0, end));
+    return at < 0 ? declared.size() : at;
   }
 
   /**
@@ -320,7 +352,8 @@ public final class Changes {
    * as it will be is put together first, in one of the kind held, so a kind refusing an entry
    * refuses it before anything is written; then the entries go into the held map where it can take
    * them, else the whole map through the setter, else the change is refused by name. Where none is
-   * held, the map is of the kind {@code sent} is, where it is given and {@code declared} takes it.
+   * held, a sorted map {@code sent} keeps its comparator, where it is given and {@code declared}
+   * takes it.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static <O, C> void merged(
@@ -848,9 +881,9 @@ public final class Changes {
 
   /**
    * {@code sent} in a new container of the kind of {@code held}, or, where none is held, of the
-   * kind sent, as {@code map} copies it, where {@code declared} takes it: its own class, a sorted
-   * one keeping its comparator, else the class {@code declared} is rebuilt as. A sent {@code
-   * EnumSet} where nothing else says which to build.
+   * class {@code declared} is rebuilt as, a sorted one sent keeping its comparator where {@code
+   * declared} takes it, as {@code map} copies it, so no order sent is lost. A sent {@code EnumSet}
+   * where nothing else says which to build.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Object filled(
@@ -873,11 +906,12 @@ public final class Changes {
   }
 
   /**
-   * The container whose kind a new one takes: {@code held}, else {@code sent} where {@code
-   * declared} takes it, so a sorted set sent where none is held keeps its order.
+   * The container whose kind a new one takes: {@code held}, else a sorted {@code sent} where {@code
+   * declared} takes it, so the order a comparator gives what was sent is kept where none is held.
    */
   private static Object kindOf(final Object held, final Object sent, final Class<?> declared) {
-    return held != null || !declared.isInstance(sent) ? held : sent;
+    if (held != null || !declared.isInstance(sent)) return held;
+    return sent instanceof SortedSet<?> || sent instanceof SortedMap<?, ?> ? sent : null;
   }
 
   /** The kind a refusal names: the held container's class, else the new one's. */
