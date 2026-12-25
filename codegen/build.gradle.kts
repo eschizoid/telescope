@@ -62,6 +62,27 @@ tasks.withType<Test>().configureEach {
     }
 }
 
+// The runtime path of a chain builds its accessors as MethodHandle closures inside a native image,
+// where NativeImage.IN_IMAGE reads the JDK's imagecode property, and as LambdaMetafactory classes
+// everywhere else. The chain column and the laws judge a chain's runtime answer against what it
+// owes, so running them with the property set holds that substrate to the same answers. Only
+// these classes run here; the rest of the suite judges the processor, which no image runs.
+val imageTest by tasks.registering(Test::class) {
+    description = "Runs the chain column and the laws on the MethodHandle accessor substrate a native image uses."
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    systemProperty("org.graalvm.nativeimage.imagecode", "runtime")
+    filter {
+        includeTestsMatching("*.LawsTest")
+        includeTestsMatching("*.ChainColumn*Test")
+    }
+}
+
+tasks.named("check") {
+    dependsOn(imageTest)
+}
+
 tasks.jacocoTestReport {
     // The cross-path tests compile generated bridges and run them through core: the edit mapper a
     // generated bridge's field holds, the runtime mapper each one is compared against, and the

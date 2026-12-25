@@ -5,13 +5,17 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
@@ -253,6 +257,7 @@ final class ChainColumn {
       generatedPrefix
     );
     final Verdict verdict;
+    String refusal = null;
     if (owed.startsWith(FAILS)) {
       // A failure while converting is the engine's, which the chain shares, so it owes the words.
       final var fragment = owed.substring(FAILS.length());
@@ -264,8 +269,10 @@ final class ChainColumn {
           ? Verdict.HELD
           : Verdict.DIFFERS;
     } else if (cell.owesRefusal()) {
-      // A refusal of the older form is worded in its rows; the chain's is worded in its words.
-      verdict = generated.startsWith(REFUSED) && runtime.startsWith(REFUSED) ? Verdict.HELD : Verdict.DIFFERS;
+      // A refusal of the older form is worded in its rows and the chain's in its words, so the
+      // older words are not owed; that the chain refuses for the cell's own reason is.
+      refusal = notItsOwn(cell, generated, runtime, owed, generatedPrefix, said, javacRefused(processed));
+      verdict = refusal == null ? Verdict.HELD : Verdict.DIFFERS;
     } else if (generated.equals(owed) && runtime.equals(owed)) {
       verdict = Verdict.HELD;
     } else if (unfilled(generated) && unfilled(runtime)) {
@@ -279,11 +286,132 @@ final class ChainColumn {
       unprefixed(generated, generatedPrefix),
       unprefixed(runtime, generatedPrefix),
       unprefixed(owed, generatedPrefix),
-      note == null ? null : unprefixed(note, generatedPrefix),
+      note == null && refusal == null
+        ? null
+        : unprefixed(String.join("; ", Stream.of(note, refusal).filter(Objects::nonNull).toList()), generatedPrefix),
       unprefixed(said.chain(), generatedPrefix),
       fingerprint(said, generatedPrefix, owed),
       SPOKEN.get().toString()
     );
+  }
+
+  /** How a mapper's field leads a refusal of its chain: {@code OrderMappers.RECEIPT: }. */
+  private static final Pattern FIELD_LED = Pattern.compile("^[A-Za-z_$][\\w$]*\\.[A-Za-z_$][\\w$]*: ");
+
+  /** The exception class a refusal on conversion or on first use is led by. */
+  private static final Pattern THROWN = Pattern.compile("^([A-Z][\\w$]*(?:Exception|Error|Refused)): ");
+
+  /** The exceptions telescope refuses with; anything else thrown is not a refusal of its own. */
+  private static final Set<String> OWN_EXCEPTIONS = Set.of(
+    "IllegalStateException",
+    "IllegalArgumentException",
+    "ValueRefused",
+    "ClassCastException"
+  );
+
+  /**
+   * Why two refusals of a cell that owes one are not its own refusal, or null where they are: each
+   * path refuses in telescope's words, led by the field of a chain or by the engine's {@code Deep
+   * map:}, or as a refused value, never in javac's words or as an exception of the JDK; the refusal
+   * names a property or a class the cell's own refusal names, or the cell's pair where that names
+   * neither; and both paths give one reason, unless {@link ChainColumnRegisters#WORDS_DIFFER} says
+   * why the two rightly differ for this cell.
+   */
+  private static String notItsOwn(
+    final Cell cell,
+    final String generated,
+    final String runtime,
+    final String owed,
+    final String prefix,
+    final ChainForm.Said said,
+    final boolean javac
+  ) {
+    if (!generated.startsWith(REFUSED) || !runtime.startsWith(REFUSED)) return "a path converts";
+    if (javac) return "javac refuses the generated mapper, in javac's words";
+    for (final var answer : List.of(generated, runtime)) {
+      if (!own(answer)) return "not telescope's words: " + answer;
+    }
+    final var subjects = subjects(cell, owed, prefix, said);
+    for (final var answer : List.of(generated, runtime)) {
+      if (!names(reason(answer), subjects)) return "names none of " + subjects + ": " + answer;
+    }
+    final var differ = ChainColumnRegisters.WORDS_DIFFER.containsKey(cell.key());
+    final var same = reason(generated).equals(reason(runtime));
+    if (!same && !differ) return "the paths give different reasons";
+    if (same && differ) return "registered as giving different reasons, yet both give one";
+    return null;
+  }
+
+  /**
+   * Whether the compilation with the processor failed on an error of javac's, not the processor's.
+   */
+  private static boolean javacRefused(final ProcessorHarness.Compilation processed) {
+    if (processed.success()) return false;
+    for (final var d : processed.diagnostics()) {
+      if (d.getKind() == Diagnostic.Kind.ERROR) return !"compiler.err.proc.messager".equals(d.getCode());
+    }
+    return false;
+  }
+
+  /** Whether {@code answer}, a refusal, is in telescope's words. */
+  private static boolean own(final String answer) {
+    final var text = answer.substring(REFUSED.length());
+    final var thrown = THROWN.matcher(text);
+    if (!thrown.find()) return FIELD_LED.matcher(text).find();
+    final var kind = thrown.group(1);
+    final var message = text.substring(thrown.end());
+    if (!OWN_EXCEPTIONS.contains(kind)) return false;
+    if (kind.equals("ValueRefused") || message.startsWith("Deep map:")) return true;
+    return !kind.equals("ClassCastException") && FIELD_LED.matcher(message).find();
+  }
+
+  /** {@code answer}, a refusal, as its reason: no exception class and no field leading it. */
+  private static String reason(final String answer) {
+    var text = answer.substring(REFUSED.length());
+    final var thrown = THROWN.matcher(text);
+    if (thrown.find()) text = text.substring(thrown.end());
+    final var field = FIELD_LED.matcher(text);
+    return field.find() ? text.substring(field.end()) : text;
+  }
+
+  /**
+   * What the cell's own refusal is about: the properties it names, in quotes or after {@code
+   * component}, {@code property} or {@code field}, and the classes of the cell it names; or the
+   * cell's pair where it names none of these.
+   */
+  private static Set<String> subjects(
+    final Cell cell,
+    final String owed,
+    final String prefix,
+    final ChainForm.Said said
+  ) {
+    final var body = owed.substring(REFUSED.length());
+    final var out = new LinkedHashSet<String>();
+    final var quoted = Pattern.compile("'([\\w$]+)'").matcher(body);
+    while (quoted.find()) out.add(quoted.group(1));
+    final var led = Pattern.compile("\\b(?:component|property|field|Property) '?([\\w$]+)").matcher(body);
+    while (led.find()) out.add(led.group(1));
+    final var holder = said.holder().substring(said.holder().lastIndexOf('.') + 1);
+    final var classes = Pattern.compile(Pattern.quote(prefix) + "[\\w$]*").matcher(body);
+    while (classes.find()) if (!classes.group().equals(holder)) out.add(classes.group());
+    if (out.isEmpty()) {
+      out.add(cell.rootSource().apply(prefix));
+      out.add(cell.rootTarget().apply(prefix));
+    }
+    return out;
+  }
+
+  /**
+   * Whether {@code reason} names one of {@code subjects} as a word. A name of one letter is a word
+   * of English too, so it counts only where no word follows it but a verb or a preposition.
+   */
+  private static boolean names(final String reason, final Set<String> subjects) {
+    for (final var subject : subjects) {
+      final var tail =
+        subject.length() == 1 ? "(?![\\w$])(?!\\s+(?!is\\b|in\\b|of\\b|from\\b|into\\b)[A-Za-z])" : "(?![\\w$])";
+      if (Pattern.compile("(?<![\\w$])" + Pattern.quote(subject) + tail).matcher(reason).find()) return true;
+    }
+    return false;
   }
 
   /**

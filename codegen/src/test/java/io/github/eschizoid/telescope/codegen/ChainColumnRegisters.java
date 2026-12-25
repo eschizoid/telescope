@@ -1489,6 +1489,13 @@ final class ChainColumnRegisters {
     )
   );
 
+  /**
+   * Cells that owe a refusal whose generated path and runtime path refuse for the cell's own reason
+   * in words of their own, each with why the two texts rightly differ. Every other such cell gives
+   * one reason on both paths.
+   */
+  static final Map<String, String> WORDS_DIFFER = Map.of();
+
   private ChainColumnRegisters() {}
 
   /** What is wrong with {@code outcome} against the registers, or null. */
@@ -1514,7 +1521,8 @@ final class ChainColumnRegisters {
             ", generated gave " +
             outcome.generated() +
             ", runtime gave " +
-            outcome.runtime();
+            outcome.runtime() +
+            (outcome.note() == null ? "" : " (" + outcome.note() + ")");
       }
     };
   }
@@ -1527,6 +1535,8 @@ final class ChainColumnRegisters {
     for (final var key : AWAITS_NULL)
       if (key.startsWith(family + ": ") && !seen.contains(key)) out.add(key + ": unreached");
     for (final var key : DIFFERENCES.keySet())
+      if (key.startsWith(family + ": ") && !seen.contains(key)) out.add(key + ": unreached");
+    for (final var key : WORDS_DIFFER.keySet())
       if (key.startsWith(family + ": ") && !seen.contains(key)) out.add(key + ": unreached");
     return out;
   }
