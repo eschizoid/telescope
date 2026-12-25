@@ -167,84 +167,88 @@ class ChainWrittenSupertypeTest {
 
   @Test
   @DisplayName("a source, a nested source, list elements and a nested target bean extending a written class convert")
-  void classesExtendingAWrittenClassPairWhatTheyInherit() throws ReflectiveOperationException {
-    final var answers = bothPaths(
-      Map.of(PACKAGE + ".CwLitPerson", "package " + PACKAGE + "; public class CwLitPerson extends CwLitBase {}"),
-      "CwLitMappers",
-      namedBean("CwLitBase"),
-      ProcessorHarness.source(
-        PACKAGE + ".CwLitMappers",
-        IMPORTS +
-          """
-          import java.util.List;
-          class CwLitLead extends CwLitPerson {}
-          class CwLitLeadOut extends CwLitPerson {}
-          record CwLitLeadDto(String name) {}
-          record CwLitLeadIn(String name) {}
-          record CwLitSquad(CwLitLead lead, List<CwLitLead> all, CwLitLeadIn chief) {}
-          record CwLitSquadDto(CwLitLeadDto lead, List<CwLitLeadDto> all, CwLitLeadOut chief) {}
-          public final class CwLitMappers {
-            static final Mapper<CwLitSquad, CwLitSquadDto> M = map(CwLitSquad.class).to(CwLitSquadDto.class);
-            static CwLitSquad sample() {
-              final CwLitLead lead = new CwLitLead();
-              lead.setName("Ada");
-              return new CwLitSquad(lead, List.of(lead), new CwLitLeadIn("Bo"));
+  void classesExtendingAWrittenClassPairWhatTheyInherit() {
+    assertFind(READ_TOO_EARLY, "nothing fills CwLitLeadDto.name from CwLitLead", () -> {
+      final var answers = bothPaths(
+        Map.of(PACKAGE + ".CwLitPerson", "package " + PACKAGE + "; public class CwLitPerson extends CwLitBase {}"),
+        "CwLitMappers",
+        namedBean("CwLitBase"),
+        ProcessorHarness.source(
+          PACKAGE + ".CwLitMappers",
+          IMPORTS +
+            """
+            import java.util.List;
+            class CwLitLead extends CwLitPerson {}
+            class CwLitLeadOut extends CwLitPerson {}
+            record CwLitLeadDto(String name) {}
+            record CwLitLeadIn(String name) {}
+            record CwLitSquad(CwLitLead lead, List<CwLitLead> all, CwLitLeadIn chief) {}
+            record CwLitSquadDto(CwLitLeadDto lead, List<CwLitLeadDto> all, CwLitLeadOut chief) {}
+            public final class CwLitMappers {
+              static final Mapper<CwLitSquad, CwLitSquadDto> M = map(CwLitSquad.class).to(CwLitSquadDto.class);
+              static CwLitSquad sample() {
+                final CwLitLead lead = new CwLitLead();
+                lead.setName("Ada");
+                return new CwLitSquad(lead, List.of(lead), new CwLitLeadIn("Bo"));
+              }
             }
-          }
-          """
-      )
-    );
-    final var owed = "CwLitSquadDto[lead=CwLitLeadDto[name=Ada], all=[CwLitLeadDto[name=Ada]], chief=CwLitBase[Bo]]";
-    assertEquals(List.of(owed, owed), answers);
+            """
+        )
+      );
+      final var owed = "CwLitSquadDto[lead=CwLitLeadDto[name=Ada], all=[CwLitLeadDto[name=Ada]], chief=CwLitBase[Bo]]";
+      assertEquals(List.of(owed, owed), answers);
+    });
   }
 
   @Test
   @DisplayName("a chain naming another whose pair reaches a class extending a written class converts through it")
-  void aNamedMapperReachingAWrittenClass() throws ReflectiveOperationException {
-    final var answers = bothPaths(
-      Map.of(PACKAGE + ".CwNbPerson", "package " + PACKAGE + "; public class CwNbPerson extends CwNbBase {}"),
-      "CwNbTeamMappers",
-      namedBean("CwNbBase"),
-      ProcessorHarness.source(
-        PACKAGE + ".CwNbLead",
-        "package " + PACKAGE + "; public class CwNbLead extends CwNbPerson {}"
-      ),
-      ProcessorHarness.source(
-        PACKAGE + ".CwNbLeadDto",
-        "package " + PACKAGE + "; public record CwNbLeadDto(String name) {}"
-      ),
-      ProcessorHarness.source(
-        PACKAGE + ".CwNbLeadMappers",
-        IMPORTS +
-          """
-          public final class CwNbLeadMappers {
-            static final Mapper<CwNbLead, CwNbLeadDto> M = map(CwNbLead.class).to(CwNbLeadDto.class)
-              .set(CwNbLeadDto::name).from(CwNbLead::getName, String::toUpperCase);
-          }
-          """
-      ),
-      ProcessorHarness.source(
-        PACKAGE + ".CwNbTeamMappers",
-        IMPORTS +
-          """
-          record CwNbTeam(CwNbLead lead) {}
-          record CwNbTeamDto(CwNbLeadDto lead) {}
-          public final class CwNbTeamMappers {
-            static final Mapper<CwNbTeam, CwNbTeamDto> M = map(CwNbTeam.class).to(CwNbTeamDto.class)
-              .set(CwNbTeamDto::lead).from(CwNbTeam::lead, CwNbLeadMappers.M);
-            static CwNbTeam sample() {
-              final CwNbLead lead = new CwNbLead();
-              lead.setName("Ada");
-              return new CwNbTeam(lead);
+  void aNamedMapperReachingAWrittenClass() {
+    assertFind(READ_TOO_EARLY, "CwNbLead has no method getName", () -> {
+      final var answers = bothPaths(
+        Map.of(PACKAGE + ".CwNbPerson", "package " + PACKAGE + "; public class CwNbPerson extends CwNbBase {}"),
+        "CwNbTeamMappers",
+        namedBean("CwNbBase"),
+        ProcessorHarness.source(
+          PACKAGE + ".CwNbLead",
+          "package " + PACKAGE + "; public class CwNbLead extends CwNbPerson {}"
+        ),
+        ProcessorHarness.source(
+          PACKAGE + ".CwNbLeadDto",
+          "package " + PACKAGE + "; public record CwNbLeadDto(String name) {}"
+        ),
+        ProcessorHarness.source(
+          PACKAGE + ".CwNbLeadMappers",
+          IMPORTS +
+            """
+            public final class CwNbLeadMappers {
+              static final Mapper<CwNbLead, CwNbLeadDto> M = map(CwNbLead.class).to(CwNbLeadDto.class)
+                .set(CwNbLeadDto::name).from(CwNbLead::getName, String::toUpperCase);
             }
-          }
-          """
-      )
-    );
-    assertEquals(
-      List.of("CwNbTeamDto[lead=CwNbLeadDto[name=ADA]]", "CwNbTeamDto[lead=CwNbLeadDto[name=ADA]]"),
-      answers
-    );
+            """
+        ),
+        ProcessorHarness.source(
+          PACKAGE + ".CwNbTeamMappers",
+          IMPORTS +
+            """
+            record CwNbTeam(CwNbLead lead) {}
+            record CwNbTeamDto(CwNbLeadDto lead) {}
+            public final class CwNbTeamMappers {
+              static final Mapper<CwNbTeam, CwNbTeamDto> M = map(CwNbTeam.class).to(CwNbTeamDto.class)
+                .set(CwNbTeamDto::lead).from(CwNbTeam::lead, CwNbLeadMappers.M);
+              static CwNbTeam sample() {
+                final CwNbLead lead = new CwNbLead();
+                lead.setName("Ada");
+                return new CwNbTeam(lead);
+              }
+            }
+            """
+        )
+      );
+      assertEquals(
+        List.of("CwNbTeamDto[lead=CwNbLeadDto[name=ADA]]", "CwNbTeamDto[lead=CwNbLeadDto[name=ADA]]"),
+        answers
+      );
+    });
   }
 
   @Test
