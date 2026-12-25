@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.RuntimeWalk;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,7 +45,7 @@ class SortedContainerParityTest {
     // converted away from — but nothing is asking it to, so neither path has anything to refuse.
     final var src = new SortedParityPlainSrc(sortedWithComparator());
 
-    final var reflective = Telescope.mapperForward(SortedParityPlainSrc.class, SortedParityPlainTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(SortedParityPlainSrc.class, SortedParityPlainTgt.class).map(src);
     final var generated = SortedParityPlainSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of(new SortedParityB("x")), List.copyOf(reflective.items()), "the reflective path converts");
@@ -61,7 +61,7 @@ class SortedContainerParityTest {
     final var src = new SortedParitySortedSrc(sortedWithComparator());
 
     final var reflective = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(SortedParitySortedSrc.class, SortedParitySortedTgt.class).map(src)
+      RuntimeWalk.walked(SortedParitySortedSrc.class, SortedParitySortedTgt.class).map(src)
     );
     final var generated = assertThrows(IllegalStateException.class, () -> SortedParitySortedSrcBridge.BRIDGE.read(src));
 
@@ -78,7 +78,7 @@ class SortedContainerParityTest {
 
     assertEquals(
       List.of(new SortedParityB("x")),
-      List.copyOf(Telescope.mapperForward(SortedParityPlainSrc.class, SortedParityPlainTgt.class).map(src).items())
+      List.copyOf(RuntimeWalk.walked(SortedParityPlainSrc.class, SortedParityPlainTgt.class).map(src).items())
     );
     assertEquals(List.of(new SortedParityB("x")), List.copyOf(SortedParityPlainSrcBridge.BRIDGE.read(src).items()));
   }
@@ -99,7 +99,7 @@ class SortedContainerParityTest {
     final var src = new SortedSubtypeSrc(mapOrderedBy(Comparator.reverseOrder()));
 
     final var reflective = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(SortedSubtypeSrc.class, SortedSubtypePlainTgt.class).map(src)
+      RuntimeWalk.walked(SortedSubtypeSrc.class, SortedSubtypePlainTgt.class).map(src)
     );
     final var generated = assertThrows(IllegalStateException.class, () -> SortedSubtypeSrcBridge.BRIDGE.read(src));
 
@@ -112,7 +112,7 @@ class SortedContainerParityTest {
   void orderedSubtypeWithTheConstructorKeepsTheOrderOnBothPaths() {
     final var src = new SortedSubtypeCmpSrc(mapOrderedBy(Comparator.reverseOrder()));
 
-    final var reflective = Telescope.mapperForward(SortedSubtypeCmpSrc.class, SortedSubtypeCmpTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(SortedSubtypeCmpSrc.class, SortedSubtypeCmpTgt.class).map(src);
     final var generated = SortedSubtypeCmpSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items().keySet()), "the reflective path keeps the order");
@@ -129,16 +129,12 @@ class SortedContainerParityTest {
 
     assertEquals(
       List.of("a", "b"),
-      List.copyOf(
-        Telescope.mapperForward(SortedSubtypeSrc.class, SortedSubtypePlainTgt.class).map(src).items().keySet()
-      )
+      List.copyOf(RuntimeWalk.walked(SortedSubtypeSrc.class, SortedSubtypePlainTgt.class).map(src).items().keySet())
     );
     assertEquals(List.of("a", "b"), List.copyOf(SortedSubtypeSrcBridge.BRIDGE.read(src).items().keySet()));
     assertEquals(
       List.of("a", "b"),
-      List.copyOf(
-        Telescope.mapperForward(SortedSubtypeCmpSrc.class, SortedSubtypeCmpTgt.class).map(cmpSrc).items().keySet()
-      )
+      List.copyOf(RuntimeWalk.walked(SortedSubtypeCmpSrc.class, SortedSubtypeCmpTgt.class).map(cmpSrc).items().keySet())
     );
     assertEquals(List.of("a", "b"), List.copyOf(SortedSubtypeCmpSrcBridge.BRIDGE.read(cmpSrc).items().keySet()));
   }
@@ -150,7 +146,7 @@ class SortedContainerParityTest {
     // there is no comparator to pass turns a conversion that worked into one that throws.
     final var src = new SortedSubtypeStrictSrc(mapOrderedBy(null));
 
-    final var reflective = Telescope.mapperForward(SortedSubtypeStrictSrc.class, SortedSubtypeStrictTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(SortedSubtypeStrictSrc.class, SortedSubtypeStrictTgt.class).map(src);
     final var generated = SortedSubtypeStrictSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("a", "b"), List.copyOf(reflective.items().keySet()), "the reflective path converts");
@@ -166,7 +162,7 @@ class SortedContainerParityTest {
     // reached too.
     final var src = new SortedSubtypeHiddenSrc(mapOrderedBy(Comparator.reverseOrder()));
 
-    final var reflective = Telescope.mapperForward(SortedSubtypeHiddenSrc.class, SortedSubtypeHiddenTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(SortedSubtypeHiddenSrc.class, SortedSubtypeHiddenTgt.class).map(src);
     final var generated = SortedSubtypeHiddenSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items().keySet()), "the reflective path keeps the order");
@@ -181,7 +177,7 @@ class SortedContainerParityTest {
     final var src = new SortedSubtypeObjArgSrc(mapOrderedBy(Comparator.reverseOrder()));
 
     final var reflective = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(SortedSubtypeObjArgSrc.class, SortedSubtypeObjArgTgt.class).map(src)
+      RuntimeWalk.walked(SortedSubtypeObjArgSrc.class, SortedSubtypeObjArgTgt.class).map(src)
     );
     final var generated = assertThrows(IllegalStateException.class, () ->
       SortedSubtypeObjArgSrcBridge.BRIDGE.read(src)
@@ -200,7 +196,7 @@ class SortedContainerParityTest {
     final var src = new PlainDeclSrc(mapOrderedBy(Comparator.reverseOrder()));
 
     final var reflective = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(PlainDeclSrc.class, PlainDeclTgt.class).map(src)
+      RuntimeWalk.walked(PlainDeclSrc.class, PlainDeclTgt.class).map(src)
     );
     final var generated = assertThrows(IllegalStateException.class, () -> PlainDeclSrcBridge.BRIDGE.read(src));
 
@@ -215,7 +211,7 @@ class SortedContainerParityTest {
     // alone is what tells the two rows apart.
     final var src = new PlainDeclSrc(new LinkedHashMap<>(mapOrderedBy(null)));
 
-    final var reflective = Telescope.mapperForward(PlainDeclSrc.class, PlainDeclTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(PlainDeclSrc.class, PlainDeclTgt.class).map(src);
     final var generated = PlainDeclSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("a", "b"), List.copyOf(reflective.items().keySet()), "the reflective path converts");
@@ -230,7 +226,7 @@ class SortedContainerParityTest {
     // an order the target could have held, and the other path accepts it.
     final var src = new PlainToCmpSrc(mapOrderedBy(Comparator.reverseOrder()));
 
-    final var reflective = Telescope.mapperForward(PlainToCmpSrc.class, PlainToCmpTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(PlainToCmpSrc.class, PlainToCmpTgt.class).map(src);
     final var generated = PlainToCmpSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items().keySet()), "the reflective path keeps the order");
@@ -246,7 +242,7 @@ class SortedContainerParityTest {
     // the adopter's build inside a file they did not write, which is worse than any divergence.
     final var src = new InvCmpSrc(mapOrderedBy(Comparator.reverseOrder()));
 
-    final var reflective = Telescope.mapperForward(InvCmpSrc.class, InvCmpTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(InvCmpSrc.class, InvCmpTgt.class).map(src);
     final var generated = InvCmpSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items().keySet()), "the reflective path keeps the order");
@@ -267,7 +263,7 @@ class SortedContainerParityTest {
     final var src = new CopyRouteSrc(new CopyRouteCmp(Comparator.<String>reverseOrder()));
     src.items().putAll(ordered);
 
-    final var reflective = Telescope.mapperForward(CopyRouteSrc.class, CopyRouteTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(CopyRouteSrc.class, CopyRouteTgt.class).map(src);
     final var generated = CopyRouteSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items().keySet()), "the reflective path keeps the order");
@@ -284,7 +280,7 @@ class SortedContainerParityTest {
     // whether the parameter can hold one refuses a program that works.
     final var src = new ObjCmpSrc(mapOrderedBy(Comparator.reverseOrder()));
 
-    final var reflective = Telescope.mapperForward(ObjCmpSrc.class, ObjCmpTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(ObjCmpSrc.class, ObjCmpTgt.class).map(src);
     final var generated = ObjCmpSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items().keySet()), "the reflective path keeps the order");
@@ -300,7 +296,7 @@ class SortedContainerParityTest {
     // program the other path performs, and says the class declares no such constructor.
     final var src = new ComparableCmpSrc(mapOrderedBy(Comparator.reverseOrder()));
 
-    final var reflective = Telescope.mapperForward(ComparableCmpSrc.class, ComparableCmpTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(ComparableCmpSrc.class, ComparableCmpTgt.class).map(src);
     final var generated = ComparableCmpSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items().keySet()), "the reflective path keeps the order");
@@ -318,7 +314,7 @@ class SortedContainerParityTest {
     final var src = new WildcardEntryCmpSrc(mapOrderedBy(Comparator.reverseOrder()));
 
     final var reflective = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(WildcardEntryCmpSrc.class, WildcardEntryCmpTgt.class).map(src)
+      RuntimeWalk.walked(WildcardEntryCmpSrc.class, WildcardEntryCmpTgt.class).map(src)
     );
     final var generated = assertThrows(IllegalStateException.class, () -> WildcardEntryCmpSrcBridge.BRIDGE.read(src));
 
@@ -334,7 +330,7 @@ class SortedContainerParityTest {
     final var src = new EntryCmpSrc(mapOrderedBy(Comparator.reverseOrder()));
 
     final var reflective = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(EntryCmpSrc.class, EntryCmpTgt.class).map(src)
+      RuntimeWalk.walked(EntryCmpSrc.class, EntryCmpTgt.class).map(src)
     );
     final var generated = assertThrows(IllegalStateException.class, () -> EntryCmpSrcBridge.BRIDGE.read(src));
 
@@ -352,7 +348,7 @@ class SortedContainerParityTest {
     src.items().add("a");
     src.items().add("b");
 
-    final var reflective = Telescope.mapperForward(CopySetSrc.class, CopySetTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(CopySetSrc.class, CopySetTgt.class).map(src);
     final var generated = CopySetSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("b", "a"), List.copyOf(reflective.items()), "the reflective path keeps the order");

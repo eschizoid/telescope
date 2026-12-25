@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.RuntimeWalk;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -377,7 +377,7 @@ class BridgeCodegenTest {
 
     // Same record pair, two strategies: the codegen @Bridge and the runtime reflective deep-map.
     final var viaCodegen = BareMapSrcBridge.BRIDGE.read(new BareMapSrc(in));
-    final var viaRuntime = Telescope.mapperForward(BareMapSrc.class, BareMapDst.class).map(new BareMapSrc(in));
+    final var viaRuntime = RuntimeWalk.walked(BareMapSrc.class, BareMapDst.class).map(new BareMapSrc(in));
 
     // Both must land on the runtime allocator's bare-Map default, or an adopter switching
     // strategies

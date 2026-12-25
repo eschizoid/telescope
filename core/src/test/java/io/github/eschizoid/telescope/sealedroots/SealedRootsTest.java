@@ -5,9 +5,12 @@ import static io.github.eschizoid.telescope.mapping.NullHint.NullStrategy.DEFAUL
 import static io.github.eschizoid.telescope.mapping.NullHint.nullSourceValues;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.RuntimeWalk;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
+import io.github.eschizoid.telescope.introspection.OpticNode.Dispatched;
 import io.github.eschizoid.telescope.mapping.Cases;
 import java.util.Arrays;
 import java.util.List;
@@ -31,7 +34,7 @@ class SealedRootsTest {
   @Test
   @DisplayName("each case converts through the case its own bridge pairs it with")
   void forwardAndBackwardDispatchOnTheCase() {
-    final var mapper = Telescope.mapperForward(SrShape.class, SrShapeDto.class);
+    final var mapper = RuntimeWalk.walked(SrShape.class, SrShapeDto.class);
     for (final SrShape shape : List.of(CIRCLE, SQUARE)) {
       assertEquals(SrShapeBridge.forward(shape), mapper.map(shape));
     }
@@ -41,7 +44,7 @@ class SealedRootsTest {
   @Test
   @DisplayName("a case converts through its own bridge's renames")
   void aCaseConvertsAndPatchesThroughItsOwnBridge() {
-    final var mapper = Telescope.mapperForward(SbNote.class, SbNoteDto.class);
+    final var mapper = RuntimeWalk.walked(SbNote.class, SbNoteDto.class);
     final var text = new SbText("hello", 5);
     assertEquals(new SbTextDto("hello", 5), mapper.map(text));
     assertEquals(SbNoteBridge.forward(text), mapper.map(text));
@@ -50,7 +53,7 @@ class SealedRootsTest {
   @Test
   @DisplayName("a mapper's Telescope and a forward-only mapper with rows dispatch on the case too")
   void mapAndMapperForwardDispatchOnTheCase() {
-    assertEquals(SrShapeBridge.forward(SQUARE), Telescope.mapperForward(SrShape.class, SrShapeDto.class).map(SQUARE));
+    assertEquals(SrShapeBridge.forward(SQUARE), RuntimeWalk.walked(SrShape.class, SrShapeDto.class).map(SQUARE));
     assertEquals(
       SrShapeBridge.forward(CIRCLE),
       Telescope.mapperForward(SrShape.class, SrShapeDto.class, nullSourceValues(DEFAULT)).map(CIRCLE)
@@ -61,7 +64,7 @@ class SealedRootsTest {
   @DisplayName("a sealed value in a field and inside a List, Optional and Map converts as the generated parent does")
   void aNestedSealedValueConvertsAsTheGeneratedParentDoes() {
     final var drawing = new SrDrawing("d", CIRCLE, List.of(SQUARE, CIRCLE), Optional.of(SQUARE), Map.of("a", CIRCLE));
-    final var mapper = Telescope.mapperForward(SrDrawing.class, SrDrawingDto.class);
+    final var mapper = RuntimeWalk.walked(SrDrawing.class, SrDrawingDto.class);
     final var dto = SrDrawingBridge.forward(drawing);
     assertEquals(dto, mapper.map(drawing));
   }
@@ -157,7 +160,7 @@ class SealedRootsTest {
   @Test
   @DisplayName("a pair whose own bridge transforms a sealed field converts through that bridge, as on main")
   void aBridgeTransformingASealedFieldStillDecides() {
-    final var mapper = Telescope.mapperForward(SvTop.class, SvTopDto.class);
+    final var mapper = RuntimeWalk.walked(SvTop.class, SvTopDto.class);
     final var top = new SvTop(new SvX("ab", new SvLeaf(1)));
     assertEquals(new SvTopDto(SvXToSvXDtoBridge.forward(top.x())), mapper.map(top));
     assertEquals(new SvTopDto(new SvXDto("AB", new SvLeafDto(100))), mapper.map(top));
@@ -166,20 +169,17 @@ class SealedRootsTest {
   @Test
   @DisplayName("a case whose @Bridge names several targets pairs through the bridge it declares to a case")
   void aCaseBridgingSeveralTargetsPairsThroughItsDeclaredBridge() {
-    final var mapper = Telescope.mapperForward(SfShape.class, SfShapeDto.class);
+    final var mapper = RuntimeWalk.walked(SfShape.class, SfShapeDto.class);
     assertEquals(new SfADto(3), mapper.map(new SfA(3)));
     final var holder = new SfHolder(new SfA(3));
-    assertEquals(
-      SfHolderBridge.forward(holder),
-      Telescope.mapperForward(SfHolder.class, SfHolderDto.class).map(holder)
-    );
+    assertEquals(SfHolderBridge.forward(holder), RuntimeWalk.walked(SfHolder.class, SfHolderDto.class).map(holder));
   }
 
   @Test
   @DisplayName("a case whose only bridge the processor derived for it is refused, naming that bridge")
   void aCaseWithOnlyADerivedBridgeIsRefused() {
     final var refused = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(ShShape.class, ShShapeDto.class)
+      RuntimeWalk.walked(ShShape.class, ShShapeDto.class)
     );
     assertEquals(
       PairingMessages.undeclaredCaseBridge("ShShape", "ShShapeDto", "ShC", "ShCDto", "ShCToShCDtoBridge"),
@@ -211,7 +211,7 @@ class SealedRootsTest {
     "a cycle through the cases of two sealed fields is cut at the same reference as the generated bridge cuts it"
   )
   void aCycleThroughTwoSealedFieldsIsCutAsOnTheGeneratedPath() {
-    final var mapper = Telescope.mapperForward(ScSrc.class, ScTgt.class);
+    final var mapper = RuntimeWalk.walked(ScSrc.class, ScTgt.class);
     final var source = cycle();
     assertEquals("Tgt(GroupDto(HolderDto(back=null)))", render(ScSrcBridge.forward(source)));
     assertEquals(render(ScSrcBridge.forward(source)), render(mapper.map(source)));
@@ -234,7 +234,7 @@ class SealedRootsTest {
   @Test
   @DisplayName("a pair whose own bridge transforms a field leading back to its parent converts through that bridge")
   void aBridgeTransformingAFieldLeadingBackStillDecides() {
-    final var mapper = Telescope.mapperForward(StTop.class, StTopDto.class);
+    final var mapper = RuntimeWalk.walked(StTop.class, StTopDto.class);
     final var top = new StTop(new StX("ab", new StBack(null)));
     assertEquals(new StTopDto(StXToStXDtoBridge.forward(top.x())), mapper.map(top));
     assertEquals(new StTopDto(new StXDto("AB", new StBackDto(null))), mapper.map(top));
@@ -268,5 +268,24 @@ class SealedRootsTest {
       case ScHolderDto holder -> "HolderDto(back=" + render(holder.getBack(), depth + 1) + ")";
       default -> value.toString();
     };
+  }
+
+  @Test
+  @DisplayName("explain names each case pairing, and trace marks the one the value took")
+  void explainAndTraceShowTheDispatch() {
+    final var mapper = RuntimeWalk.walked(SrShape.class, SrShapeDto.class);
+    assertEquals(
+      List.of(
+        new Dispatched("", SrCircle.class, SrCircleDto.class),
+        new Dispatched("", SrSquare.class, SrSquareDto.class)
+      ),
+      mapper.explain().dispatched()
+    );
+    assertTrue(mapper.explain().toString().contains("Cases:"), () -> mapper.explain().toString());
+    final var trace = mapper.trace(SQUARE).toString();
+    assertTrue(trace.contains("SrCircleDto (not taken)"), trace);
+    assertTrue(trace.contains("✓ SrSquare"), trace);
+    final var nested = RuntimeWalk.walked(SrDrawing.class, SrDrawingDto.class).explain().dispatched();
+    assertTrue(nested.contains(new Dispatched("main", SrCircle.class, SrCircleDto.class)), nested::toString);
   }
 }

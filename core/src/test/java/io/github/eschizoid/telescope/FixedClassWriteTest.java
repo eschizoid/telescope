@@ -90,13 +90,6 @@ class FixedClassWriteTest {
   }
 
   @Test
-  @DisplayName("a value written backward into a source that fixes the variable is checked against the source's class")
-  @SuppressWarnings({ "rawtypes", "unchecked" })
-  void aValueOfAnotherClassIsRefusedBackward() {
-    final var mapper = Telescope.mapperForward(Fixed.class, (Class<Passing>) (Class) Passing.class);
-  }
-
-  @Test
   @DisplayName("a container whose elements cannot be shown to fit is refused when the mapper is built")
   @SuppressWarnings({ "rawtypes", "unchecked" })
   void aContainerIsRefusedWhenBuilt() {

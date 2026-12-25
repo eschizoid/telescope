@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.containerparity;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -158,5 +159,20 @@ class GeneralContainerKindTest {
       thrown.getMessage().contains("shapes"),
       () -> "and it is the shape mismatch that says so: " + thrown.getMessage()
     );
+  }
+
+  @Test
+  @DisplayName("a collection converts into a Collection target as a list, in order, which is not equal to a set")
+  void collectionToCollectionSettlesOnAList() {
+    // With neither side naming a shape there is nothing to settle against, so a list is what a
+    // Collection guarantees on its own, and a set handed in comes out as a list, which is not equal
+    // to it: equality on a Collection-declared property is not defined.
+    final Collection<Elem> asSet = new LinkedHashSet<>(List.of(new Elem("a"), new Elem("b")));
+    final var items = Telescope.mapperForward(CollectionBoth.class, CollectionBothDto.class)
+      .map(new CollectionBoth(asSet))
+      .items();
+    assertInstanceOf(List.class, items, "neither side named a shape, so a list is what is built");
+    assertEquals(List.of(new Dto("a"), new Dto("b")), List.copyOf(items), "the elements survive, in order");
+    assertNotEquals(new LinkedHashSet<>(items), items, "but a set and a list are not equal");
   }
 }

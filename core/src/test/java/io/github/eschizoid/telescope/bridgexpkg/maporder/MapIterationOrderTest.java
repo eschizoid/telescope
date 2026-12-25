@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.bridgexpkg.maporder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
-import io.github.eschizoid.telescope.Telescope;
+import io.github.eschizoid.telescope.RuntimeWalk;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -82,7 +82,7 @@ class MapIterationOrderTest {
   @Test
   @DisplayName("the reflective mapper keeps it too, so the two paths rebuild the same shape")
   void runtimePreservesMapIterationOrder() {
-    final var mapper = Telescope.mapperForward(MapOrderSource.class, MapOrderTarget.class);
+    final var mapper = RuntimeWalk.walked(MapOrderSource.class, MapOrderTarget.class);
 
     final var converted = mapper.map(source());
 
@@ -102,7 +102,7 @@ class MapIterationOrderTest {
     final var source = new ConcreteMapSource(hashed, ordered);
 
     final var codegen = ConcreteMapSourceBridge.forward(source);
-    final var runtime = Telescope.mapperForward(ConcreteMapSource.class, ConcreteMapTarget.class).map(source);
+    final var runtime = RuntimeWalk.walked(ConcreteMapSource.class, ConcreteMapTarget.class).map(source);
 
     // A declared class is not the family default, in either direction of the change: the HashMap
     // field must not pick up the new default, and the LinkedHashMap field must not be read as

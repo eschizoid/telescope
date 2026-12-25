@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.RuntimeWalk;
 import io.github.eschizoid.telescope.Telescope;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,7 +37,7 @@ class FixedArgSubtypeParityTest {
   void aFixedArgumentSubtypeConvertsOnBothPaths() {
     final var src = new FixedArgSrc(source());
 
-    final var reflective = Telescope.mapperForward(FixedArgSrc.class, FixedArgTgt.class).map(src);
+    final var reflective = RuntimeWalk.walked(FixedArgSrc.class, FixedArgTgt.class).map(src);
     final var generated = FixedArgSrcBridge.BRIDGE.read(src);
 
     assertEquals(List.of("a", "b"), List.copyOf(reflective.items().keySet()), "the reflective path converts");
@@ -62,7 +63,7 @@ class FixedArgSubtypeParityTest {
     // fill the target with elements of a type it does not hold, and no conversion can be planned
     // from a type nobody named. The pairing is refused while the mapper is built.
     final var refusal = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(RawSrc.class, FixedTgt.class)
+      RuntimeWalk.walked(RawSrc.class, FixedTgt.class)
     );
     assertTrue(refusal.getMessage().contains("a generic container used raw"), refusal::getMessage);
     assertTrue(refusal.getMessage().contains("Mapping.to(src, tgt, fwd, bwd)"), refusal::getMessage);
@@ -77,7 +78,7 @@ class FixedArgSubtypeParityTest {
     // The rule is about the pair, not the direction: the backward half of the same mapper copies
     // the other way, so a raw target is refused for the same reason a raw source is.
     final var refusal = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapperForward(FixedSrc.class, RawSrc.class)
+      RuntimeWalk.walked(FixedSrc.class, RawSrc.class)
     );
     assertTrue(refusal.getMessage().contains("a generic container used raw"), refusal::getMessage);
   }
@@ -123,7 +124,7 @@ class FixedArgSubtypeParityTest {
     // is the subject here, so the warnings it raises are the fixture rather than a defect.
     final RawArgList items = new RawArgList();
     items.add("kept");
-    final var out = Telescope.mapperForward(RawSrc.class, RawTgt.class).map(new RawSrc(items));
+    final var out = RuntimeWalk.walked(RawSrc.class, RawTgt.class).map(new RawSrc(items));
 
     assertEquals(ArrayList.class, out.items().getClass(), "the target's own class is allocated");
     assertEquals(List.of("kept"), List.copyOf(out.items()), "the value carries across unconverted");
