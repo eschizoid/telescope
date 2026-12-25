@@ -1,7 +1,9 @@
 package io.github.eschizoid.telescope.codegen;
 
+import com.sun.source.tree.ArrayAccessTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.ExpressionTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.LambdaExpressionTree;
@@ -32,6 +34,7 @@ import io.github.eschizoid.telescope.internal.pairing.ReadsAll;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.TextFormats;
 import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -1567,6 +1570,334 @@ final class FieldRows {
     return (
       elementAt(unit, chain.start().getMethodSelect()) instanceof ExecutableElement start &&
       ((TypeElement) start.getEnclosingElement()).getQualifiedName().contentEquals(TELESCOPE_FQN)
+    );
+  }
+
+  /**
+   * A lambda's parameter that would have a type Java cannot name, the type to write for it where it
+   * is known, else null, and whether the chain is a {@code mapAll}.
+   */
+  record Nameless(String parameter, String type, boolean all) {}
+
+  /**
+   * The parameter of a lambda, with no type written, inside a lambda of the chain {@code field}
+   * holds that would have a type Java cannot name; null where there is none. What gives such a
+   * parameter its type is the receiver of the call the lambda is handed to, followed link by link
+   * from the chain's source, a parameter this walk has typed, or a static method, by the declared
+   * types alone, each captured as javac captures it: a captured type among the receiver's type
+   * arguments has no name. Asked for any type in such a chain, javac writes the nameless type into
+   * the tree, and compiling the tree again fails.
+   */
+  Nameless nameless(final VariableElement field) {
+    final var path = trees.getPath(field);
+    if (path == null || !(path.getLeaf() instanceof VariableTree variable)) return null;
+    final var chain = chainOf(variable.getInitializer());
+    final var unit = path.getCompilationUnit();
+    if (chain == null || !startsAtTelescope(unit, field, chain.start())) return null;
+    if (
+      chain.start().getArguments().size() != 1 ||
+      !(chain.start().getArguments().getFirst() instanceof MemberSelectTree literal) ||
+      !literal.getIdentifier().contentEquals("class")
+    ) return null;
+    final var enclosing = (TypeElement) field.getEnclosingElement();
+    final var source = ScopedTypes.resolve(env.getElementUtils(), unit, literal.getExpression().toString(), enclosing);
+    if (source == null) return null;
+    final var all = selectedName(chain.start()).equals("mapAll");
+    final var found = new Nameless[1];
+    new TreeScanner<Void, Void>() {
+      @Override
+      public Void visitLambdaExpression(final LambdaExpressionTree lambda, final Void unused) {
+        // A lambda of the chain itself: its one parameter is the source.
+        if (found[0] == null && lambda.getParameters().size() == 1) {
+          final var bound = new HashMap<String, TypeMirror>();
+          bound.put(lambda.getParameters().getFirst().getName().toString(), source.asType());
+          new Walk(unit, enclosing, bound, found, all).scan(lambda.getBody(), null);
+        }
+        return null;
+      }
+    }
+      .scan(variable.getInitializer(), null);
+    return found[0];
+  }
+
+  /**
+   * Follows the lambdas inside a lambda of a chain, typing each parameter from the receiver of the
+   * call its lambda is handed to, and records the first that has no type Java can name.
+   */
+  private final class Walk extends TreeScanner<Void, Void> {
+
+    private final CompilationUnitTree unit;
+    private final TypeElement enclosing;
+    private final Map<String, TypeMirror> bound;
+    private final Nameless[] found;
+    private final boolean all;
+    // The receivers of the calls whose arguments the walk is inside, innermost last: a lambda
+    // handed to a static method inside them takes its type from the nearest.
+    private final ArrayDeque<ExpressionTree> receivers = new ArrayDeque<>();
+
+    Walk(
+      final CompilationUnitTree unit,
+      final TypeElement enclosing,
+      final Map<String, TypeMirror> bound,
+      final Nameless[] found,
+      final boolean all
+    ) {
+      this.unit = unit;
+      this.enclosing = enclosing;
+      this.bound = bound;
+      this.found = found;
+      this.all = all;
+    }
+
+    @Override
+    public Void visitMethodInvocation(final MethodInvocationTree call, final Void unused) {
+      if (found[0] != null) return null;
+      scan(call.getMethodSelect(), null);
+      final var receiver =
+        call.getMethodSelect() instanceof MemberSelectTree select && typeNamed(select.getExpression()) == null
+          ? select.getExpression()
+          : receivers.peekLast();
+      for (final var argument : call.getArguments()) {
+        if (found[0] != null) return null;
+        if (argument instanceof LambdaExpressionTree lambda) {
+          lambda(lambda, receiver);
+        } else {
+          if (receiver != null) receivers.addLast(receiver);
+          scan(argument, null);
+          if (receiver != null) receivers.removeLast();
+        }
+      }
+      return null;
+    }
+
+    @Override
+    public Void visitLambdaExpression(final LambdaExpressionTree lambda, final Void unused) {
+      // A lambda handed to no call, as one returned or held: its parameters' types are not known.
+      lambda(lambda, null);
+      return null;
+    }
+
+    /** Types {@code lambda}'s parameters from {@code receiver}, and walks its body. */
+    private void lambda(final LambdaExpressionTree lambda, final ExpressionTree receiver) {
+      final var type = receiver == null ? null : typeOf(receiver);
+      final var implicit = !lambda.getParameters().isEmpty() && lambda.getParameters().getFirst().getType() == null;
+      if (implicit && type == carried) {
+        found[0] = new Nameless(lambda.getParameters().getFirst().getName().toString(), null, all);
+        return;
+      }
+      if (implicit && type instanceof DeclaredType declared && captured(declared)) {
+        final var arguments = declared.getTypeArguments();
+        final var name =
+          arguments.size() == 1 &&
+          arguments.getFirst() instanceof TypeVariable variable &&
+          capturedVariable(variable) &&
+          variable.getUpperBound() instanceof DeclaredType upper &&
+          upper.getTypeArguments().isEmpty()
+            ? upper.asElement().getSimpleName().toString()
+            : null;
+        found[0] = new Nameless(lambda.getParameters().getFirst().getName().toString(), name, all);
+        return;
+      }
+      final var before = new HashMap<>(bound);
+      final var parameters = lambda.getParameters();
+      for (var i = 0; i < parameters.size(); i++) {
+        final var parameter = parameters.get(i);
+        TypeMirror given = null;
+        if (parameter.getType() != null) {
+          final var written = ScopedTypes.resolve(
+            env.getElementUtils(),
+            unit,
+            parameter.getType().toString(),
+            enclosing
+          );
+          if (written != null) given = written.asType();
+        } else if (type instanceof DeclaredType declared && declared.getTypeArguments().size() == parameters.size()) {
+          // A holder's elements, or a map's key and value, give the parameters their types.
+          given = declared.getTypeArguments().get(i);
+        }
+        if (given != null) bound.put(parameter.getName().toString(), given);
+        else bound.remove(parameter.getName().toString());
+      }
+      final var saved = new ArrayDeque<>(receivers);
+      receivers.clear();
+      scan(lambda.getBody(), null);
+      receivers.clear();
+      receivers.addAll(saved);
+      bound.clear();
+      bound.putAll(before);
+    }
+
+    /**
+     * The type of {@code tree}, captured, from the declared types of what it reads; {@link
+     * #carried} where its type is not known but holds a captured type, as a generic method handed
+     * one; null where it is not known.
+     */
+    private TypeMirror typeOf(final ExpressionTree tree) {
+      final var types = env.getTypeUtils();
+      return switch (tree) {
+        case IdentifierTree identifier -> bound.get(identifier.getName().toString()) instanceof DeclaredType known
+          ? types.capture(known)
+          : null;
+        case ParenthesizedTree parenthesized -> typeOf(parenthesized.getExpression());
+        case ConditionalExpressionTree conditional -> {
+          final var yes = typeOf(conditional.getTrueExpression());
+          final var no = typeOf(conditional.getFalseExpression());
+          yield carries(yes) || carries(no) ? carried : null;
+        }
+        case ArrayAccessTree access -> typeOf(access.getExpression()) instanceof ArrayType array &&
+        array.getComponentType() instanceof DeclaredType component
+          ? types.capture(component)
+          : null;
+        case MethodInvocationTree call when call.getMethodSelect() instanceof MemberSelectTree select -> {
+          final var owner = typeNamed(select.getExpression());
+          final var on = owner != null ? null : typeOf(select.getExpression());
+          if (on == carried) yield carried;
+          // A captured type's members are its bound's.
+          final var declaredOn =
+            on instanceof DeclaredType declared
+              ? declared
+              : on instanceof TypeVariable variable && variable.getUpperBound() instanceof DeclaredType upper
+                ? upper
+                : null;
+          final var holder =
+            owner != null
+              ? owner
+              : declaredOn != null && declaredOn.asElement() instanceof TypeElement type
+                ? type
+                : null;
+          if (holder == null) yield null;
+          final var named = ElementFilter.methodsIn(env.getElementUtils().getAllMembers(holder))
+            .stream()
+            .filter(
+              method ->
+                method.getSimpleName().contentEquals(select.getIdentifier()) &&
+                method.getParameters().size() == call.getArguments().size() &&
+                method.getModifiers().contains(Modifier.STATIC) == (owner != null)
+            )
+            .toList();
+          // A generic method's type is inferred: it holds a captured type where what it is handed
+          // does,
+          // its receiver among them, unless it replaces the elements by what its function gives.
+          if (named.size() != 1 || !named.getFirst().getTypeParameters().isEmpty()) {
+            final var replaces = REPLACING.contains(select.getIdentifier().toString());
+            yield (!replaces && carries(on)) || handedCarries(call, declaredOn) ? carried : null;
+          }
+          final var method = named.getFirst();
+          final TypeMirror result;
+          if (owner != null) {
+            result = method.getReturnType();
+          } else {
+            try {
+              result = ((ExecutableType) types.asMemberOf(declaredOn, method)).getReturnType();
+            } catch (final IllegalArgumentException e) {
+              yield null;
+            }
+          }
+          yield switch (result) {
+            case DeclaredType declared -> types.capture(declared);
+            case TypeVariable variable -> variable;
+            case ArrayType array -> array;
+            default -> null;
+          };
+        }
+        default -> null;
+      };
+    }
+
+    /**
+     * Whether an argument of {@code call} holds a captured type: a value, a lambda's result with
+     * its parameter typed by the elements of {@code on}, or a method reference's declared result.
+     */
+    private boolean handedCarries(final MethodInvocationTree call, final DeclaredType on) {
+      for (final var argument : call.getArguments()) {
+        switch (argument) {
+          case LambdaExpressionTree lambda when (
+            lambda.getParameters().size() == 1 && lambda.getBody() instanceof ExpressionTree body
+          ) -> {
+            final var name = lambda.getParameters().getFirst().getName().toString();
+            final var before = bound.get(name);
+            if (on != null && on.getTypeArguments().size() == 1) bound.put(name, on.getTypeArguments().getFirst());
+            else bound.remove(name);
+            final var carried = carries(typeOf(body));
+            if (before == null) bound.remove(name);
+            else bound.put(name, before);
+            if (carried) return true;
+          }
+          case MemberReferenceTree reference -> {
+            final var owner = typeNamed(reference.getQualifierExpression());
+            if (owner == null) continue;
+            for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(owner))) {
+              if (
+                method.getSimpleName().contentEquals(reference.getName()) &&
+                method.getReturnType() instanceof DeclaredType declared &&
+                captured((DeclaredType) env.getTypeUtils().capture(declared))
+              ) return true;
+            }
+          }
+          default -> {
+            if (carries(typeOf(argument))) return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    /** Whether {@code type} holds a captured type, which no source can name. */
+    private boolean carries(final TypeMirror type) {
+      return switch (type) {
+        case null -> false;
+        case DeclaredType declared -> captured(declared);
+        case TypeVariable variable -> capturedVariable(variable);
+        case ArrayType array -> carries(array.getComponentType());
+        default -> type == carried;
+      };
+    }
+
+    /**
+     * The generic methods whose result's elements are what their function gives, none of the
+     * receiver's.
+     */
+    private static final Set<String> REPLACING = Set.of("map", "flatMap", "mapMulti", "mapToObj");
+
+    /** What {@link #typeOf} gives for a type not known that holds a captured type. */
+    private final TypeMirror carried = env.getTypeUtils().getNoType(TypeKind.NONE);
+
+    /**
+     * The class {@code tree} names, where it names one and no value the walk has bound; else null.
+     */
+    private TypeElement typeNamed(final ExpressionTree tree) {
+      if (tree instanceof IdentifierTree identifier && bound.containsKey(identifier.getName().toString())) return null;
+      if (!(tree instanceof IdentifierTree) && !(tree instanceof MemberSelectTree)) return null;
+      return ScopedTypes.resolve(env.getElementUtils(), unit, tree.toString(), enclosing);
+    }
+  }
+
+  /**
+   * Whether a captured type, which no source can name, stands among {@code type}'s type arguments.
+   */
+  private static boolean captured(final DeclaredType type) {
+    for (final var argument : type.getTypeArguments()) {
+      if (argument instanceof TypeVariable variable && capturedVariable(variable)) return true;
+      if (argument instanceof DeclaredType declared && captured(declared)) return true;
+      if (
+        argument instanceof ArrayType array &&
+        array.getComponentType() instanceof DeclaredType component &&
+        captured(component)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Whether {@code variable} is a type javac captured from a wildcard, which has no name. */
+  private static boolean capturedVariable(final TypeVariable variable) {
+    final var element = variable.asElement();
+    return (
+      element == null ||
+      element.getSimpleName().toString().contains("captured") ||
+      !(element.getEnclosingElement() instanceof TypeElement ||
+        element.getEnclosingElement() instanceof ExecutableElement)
     );
   }
 

@@ -1328,14 +1328,6 @@ final class ChainColumnRegisters {
       )
     ),
     Map.entry(
-      "VIA_CONTAINERS: a List property whose source element is ? extends Ch, through the mapper class",
-      new Difference(
-        "refused: cannot find symbol",
-        "children=[ChDto:A]",
-        "DEFECT: with the processor on the path, a lambda reading a property typed by a wildcard, List<? extends Ch>, fails javac in the chain's own class (\"cannot find symbol: class <captured wildcard>\"), where the same class compiles and maps without the processor"
-      )
-    ),
-    Map.entry(
       "VIA_NEVER_FITS: a List of Lists of a variable",
       new Difference(
         "#0(children=null)",
@@ -1362,7 +1354,7 @@ final class ChainColumnRegisters {
     Map.entry(
       "VIA_NEVER_FITS: a List source whose element is ? extends Ch, into a mapper class whose backward takes any object",
       new Difference(
-        "refused: cannot find symbol",
+        "#0(children=null)",
         "#0(children=null)",
         "RIGHT: the older form refused for its backward direction, and a chain converts forward only"
       )

@@ -1587,6 +1587,31 @@ public final class ChainWording {
   }
 
   /**
+   * The note that the mapper {@code label} runs on the runtime path, since the lambda parameter
+   * {@code parameter} has no type Java can name, and, for a {@code mapAll}, that what the lambda
+   * reads is not seen; written with its type, {@code type} where it is known, the mapper is
+   * generated.
+   */
+  public static String namelessParameter(
+    final String label,
+    final String parameter,
+    final String type,
+    final boolean all
+  ) {
+    return (
+      label +
+      ": " +
+      parameter +
+      " has no type Java can name here, so no code is generated for this mapper and it works out each" +
+      " conversion as it runs" +
+      (all ? ", and mapAll cannot see what the lambda reads" : "") +
+      "\n  " +
+      (type == null ? "Write the type of " + parameter + " before it" : "Write (" + type + " " + parameter + ") ->") +
+      " and telescope generates this mapper"
+    );
+  }
+
+  /**
    * The note that the {@code mapAll} mapper {@code field} maps {@code type} into itself, which
    * copies every property by name, so a property {@code type} gains is copied and never asked
    * about.
