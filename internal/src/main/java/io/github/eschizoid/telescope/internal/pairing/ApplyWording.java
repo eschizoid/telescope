@@ -106,6 +106,21 @@ public final class ApplyWording {
     return "a " + entity + " is named by its " + identifier + ", and none was sent";
   }
 
+  /** An updater with a {@code matching}, which makes new objects, of an abstract held class. */
+  public static String abstractHeld(final String field, final String held, final String key) {
+    return (
+      field +
+      ": " +
+      held +
+      " is abstract, so no new one can be made" +
+      "\n  Write an updater for each class that extends " +
+      held +
+      ", or take out matching(" +
+      key +
+      ") so the updater only changes what is held"
+    );
+  }
+
   /** A held class that is sealed, whose objects are of the classes it permits. */
   public static String sealed(final String field, final String held) {
     return (

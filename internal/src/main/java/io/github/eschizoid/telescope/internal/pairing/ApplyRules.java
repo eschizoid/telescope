@@ -349,6 +349,12 @@ public final class ApplyRules<T> {
     final var heldName = props.simpleName(held);
     if (props.isRecordType(held)) return new Checked<>(null, ApplyWording.record(field, heldName, sentName));
     if (props.isSealedType(held)) return new Checked<>(null, ApplyWording.sealed(field, heldName));
+    // An updater with a matching makes the elements sent with no key; one with none only changes
+    // what is held, which an abstract class can be.
+    if (declared.keyHeld() != null && props.isAbstractType(held)) return new Checked<>(
+      null,
+      ApplyWording.abstractHeld(field, heldName, heldName + "::" + facts.accessor(held, declared.keyHeld()))
+    );
     final var heldProps = byName(held);
     final var sentProps = byName(sent);
     final var protectedHeld = new LinkedHashMap<String, String>();
