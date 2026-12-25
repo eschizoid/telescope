@@ -65,6 +65,14 @@ class LinesGuideTest {
     final var replaced = changes.replace(anOrder(), sent());
     assertThat(GuidePage.row(STEP, "replace")).startsWith(picture(replaced) + "  ");
     assertThat(replaced.getLines().getFirst().getSku()).isNull();
+    assertThat(replaced.getLines().getFirst().getUnitPrice()).isEqualTo(new BigDecimal("1.50"));
+  }
+
+  @Test
+  @DisplayName("an empty list of lines removes nothing on update")
+  void anEmptyEachRemovesNothing() {
+    final var updated = OrderMappers.ORDER_CHANGES.with(new Catalog()).update(anOrder(), new OrderChanges(List.of()));
+    assertThat(picture(updated)).isEqualTo(picture(anOrder()));
   }
 
   @Test

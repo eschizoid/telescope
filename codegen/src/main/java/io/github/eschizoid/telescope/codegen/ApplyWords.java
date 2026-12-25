@@ -62,7 +62,8 @@ final class ApplyWords {
     "each",
     "matching",
     "protect",
-    "except"
+    "except",
+    "setOnce"
   );
 
   /** One step of a {@code from}: how the code calls it on the value before it. */
@@ -92,7 +93,8 @@ final class ApplyWords {
     VariableElement element,
     TypeElement elementSent,
     TypeElement elementHeld,
-    boolean elementKeyed
+    boolean elementKeyed,
+    boolean once
   ) {}
 
   /** A value a word holds that the code reads from the field, the first time it needs it. */
@@ -421,12 +423,15 @@ final class ApplyWords {
               named,
               elementSent,
               elementHeld,
-              keyed(named)
+              keyed(named),
+              false
             )
           );
           kinds.add("Each");
         }
-        case "set" -> {
+        case "set", "setOnce" -> {
+          // A setOnce's word writes only an object a change makes.
+          final var once = word.equals("setOnce");
           final var targetArg = call.getArguments().getFirst();
           if (targetArg instanceof LambdaExpressionTree) {
             errors.add(ChainWording.lambdaGiven(label, "set", heldName, "set(" + heldName + "::...)"));
@@ -519,10 +524,11 @@ final class ApplyWords {
                   null,
                   null,
                   null,
-                  false
+                  false,
+                  once
                 )
               );
-              kinds.add("From" + (orElse == null ? "" : "?"));
+              kinds.add((once ? "Once" : "") + "From" + (orElse == null ? "" : "?"));
             }
             case "using" -> {
               final var arg = filler.getArguments().getFirst();
@@ -571,15 +577,16 @@ final class ApplyWords {
                   null,
                   null,
                   null,
-                  false
+                  false,
+                  once
                 )
               );
-              kinds.add("Using" + (orElse == null ? "" : "?"));
+              kinds.add((once ? "Once" : "") + "Using" + (orElse == null ? "" : "?"));
             }
             case "to" -> {
               final var arg = filler.getArguments().getFirst();
               if (arg instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL) {
-                errors.add(ChainWording.nullGiven(label, "to", written));
+                errors.add(ApplyWording.toNull(label, written));
                 continue;
               }
               final var value = value(unit, arg, property, type, givens, target.getSimpleName().toString());
@@ -606,10 +613,11 @@ final class ApplyWords {
                   null,
                   null,
                   null,
-                  false
+                  false,
+                  once
                 )
               );
-              kinds.add("To");
+              kinds.add((once ? "Once" : "") + "To");
             }
             default -> {
               return refused(field, declaring, label, "set(...) takes from, using or to next");
@@ -777,7 +785,7 @@ final class ApplyWords {
   ) {
     final var arg = orElse.getArguments().getFirst();
     if (arg instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL) {
-      errors.add(ChainWording.nullGiven(label, "orElse", written));
+      errors.add(ChainWording.orElseNull(label, written));
       return null;
     }
     if (arg instanceof LambdaExpressionTree) {

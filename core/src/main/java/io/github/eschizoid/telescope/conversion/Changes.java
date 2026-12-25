@@ -45,9 +45,10 @@ public final class Changes {
 
   /**
    * Works out the write of {@code sent}, a collection or a map, into the property of {@code owner}
-   * that {@code getter} reads and {@code setter}, or null where the class has none, writes. An
-   * {@code update} writes nothing for a null or empty {@code sent}; a {@code replace} empties the
-   * held container for a null one, as it removes every element of an {@code each}.
+   * that {@code getter} reads and {@code setter}, or null where the class has none, writes. A null
+   * was not sent: an {@code update} writes nothing for it, and a {@code replace} empties the held
+   * container, as it removes every element of an {@code each}. An empty collection was sent, and
+   * empties the held one; an empty map merges nothing on an {@code update}.
    *
    * @param declared the property's declared class, which a new container is of where none is held
    * @param field the field holding the mapper, as a refusal names it
@@ -68,7 +69,7 @@ public final class Changes {
     final String sentField,
     final Writes writes
   ) {
-    if (update && empty(sent)) return;
+    if (update && (sent == null || (sent instanceof Map<?, ?> map && map.isEmpty()))) return;
     final var held = getter.apply(owner);
     if (update && sent instanceof Map<?, ?> map) {
       merged(owner, getter, setter, held, given(map), declared, field, path, setterName, sentField, writes);

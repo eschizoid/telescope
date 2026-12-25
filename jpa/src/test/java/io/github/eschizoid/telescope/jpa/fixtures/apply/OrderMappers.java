@@ -32,13 +32,13 @@ public final class OrderMappers {
   public static final Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class)
     .to(OrderLine.class)
     .matching(OrderLine::getId)
-    .set(OrderLine::getUnitPrice)
+    .setOnce(OrderLine::getUnitPrice)
     .using(Catalog::price);
 
   public static final Updater<LineEdit, OrderLine> PROTECTED_LINE = apply(LineEdit.class)
     .to(OrderLine.class)
     .matching(OrderLine::getId)
-    .set(OrderLine::getUnitPrice)
+    .setOnce(OrderLine::getUnitPrice)
     .using(Catalog::price)
     .protect(OrderLine::getOrder);
 

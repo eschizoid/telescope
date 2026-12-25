@@ -2804,18 +2804,12 @@ final class FieldRows {
      * generated mapper writes it: a literal, an enum constant, or a {@code static final} field it
      * can reach, each the same value the runtime path holds, or else the value read from the
      * mapper, which was made once, where the mapper is declared, so both paths use the one object;
-     * or the refusal of {@code null}, and of a value the generated mapper cannot read because the
-     * field holding the mapper is private.
+     * or the refusal of an {@code orElse(null)}, and of a value the generated mapper cannot read
+     * because the field holding the mapper is private.
      */
     private Object valueText(final ExpressionTree arg, final String word, final ExpressionTree tgtArg) {
       final var written = accessorName(tgtArg);
-      var bare = arg;
-      while (bare instanceof TypeCastTree || bare instanceof ParenthesizedTree) {
-        bare = bare instanceof TypeCastTree cast ? cast.getExpression() : ((ParenthesizedTree) bare).getExpression();
-      }
-      if (bare instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL) {
-        return new Refused(arg, ChainWording.nullGiven(fieldName, word, written));
-      }
+      if (isNull(arg)) return new Refused(arg, ChainWording.orElseNull(fieldName, written));
       if (arg instanceof LiteralTree literal) return literal.toString();
       if (
         arg instanceof UnaryTree unary &&
@@ -2920,6 +2914,15 @@ final class FieldRows {
      */
     private final List<String> givens = new ArrayList<>();
 
+    /** Whether {@code arg} is the literal {@code null}, cast or in parentheses or not. */
+    private static boolean isNull(final ExpressionTree arg) {
+      var bare = arg;
+      while (bare instanceof TypeCastTree || bare instanceof ParenthesizedTree) {
+        bare = bare instanceof TypeCastTree cast ? cast.getExpression() : ((ParenthesizedTree) bare).getExpression();
+      }
+      return bare instanceof LiteralTree literal && literal.getKind() == Tree.Kind.NULL_LITERAL;
+    }
+
     /**
      * A chain's {@code to(value)}, filling the target property {@code tgtArg} names with the value
      * as the generated mapper writes it.
@@ -2929,7 +2932,13 @@ final class FieldRows {
       final var tgt = accessor(tgtArg, target);
       if (tgt instanceof Refused refused) return refused;
       final var t = (Accessor) tgt;
-      final var value = valueText(word.getArguments().getFirst(), "to", tgtArg);
+      // to(null) leaves the property empty on purpose: null, or a primitive's default.
+      final var given = word.getArguments().getFirst();
+      final Object value = isNull(given)
+        ? t.primitive()
+          ? primitiveDefault(shown(t).getKind())
+          : "null"
+        : valueText(given, "to", tgtArg);
       if (value instanceof Refused refused) return refused;
       if (!writes(word, t.property()) || computes.containsKey(t.property())) {
         return new Refused(word, PairingMessages.duplicateTargetRow(simple(source), simple(target), t.property()));

@@ -442,12 +442,14 @@ final class LawsGenerator {
     }
     classes.put("H", new Cls("H", false, held));
     classes.put("X", new Cls("X", chance(70), sent));
+    // The held id is never sent, so it needs no word; protect guards it in half the models.
+    final var protect = chance(50) ? List.of("id") : List.<String>of();
     return new ApplyModel(
       pkg,
       new LinkedHashMap<>(classes),
       "X",
       "H",
-      List.of("id"),
+      protect,
       renames,
       lines,
       lines != null && chance(50),

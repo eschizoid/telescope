@@ -102,12 +102,10 @@ class ApplyRefusalTest {
   }
 
   @Test
-  @DisplayName("every property nothing accounts for is refused, on both sides, listed together")
-  void strictOnBothSides() {
+  @DisplayName("a held property nothing sent names is left as it is, and a property sent and not read is refused")
+  void strictOnWhatIsSent() {
     assertEquals(
       """
-      Mappers.M: nothing says what a change does with Order.giftNote
-        Add it to OrderChanges, or protect(Order::getGiftNote)
       Mappers.M: OrderChanges.version is sent, and nothing reads it
         Read it with set(...).from(OrderChanges::version), or name it in except(OrderChanges::version) and read \
       it in your service""",
@@ -125,7 +123,7 @@ class ApplyRefusalTest {
     assertEquals(
       """
       Mappers.M: a change writes Order.total, and Order has no setter for it
-        Add setTotal(...) to Order, or protect(Order::getTotal) and take total out of OrderChanges""",
+        Add setTotal(...) to Order, or take total out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote);",
@@ -184,15 +182,48 @@ class ApplyRefusalTest {
   }
 
   @Test
-  @DisplayName("a using or a to in an updater with no matching is refused, since update would never run it")
-  void aWordUpdateNeverRunsIsRefused() {
+  @DisplayName("a setOnce in an updater with no matching is refused, saying both ways out")
+  void onceWithoutMatchingIsRefused() {
     assertEquals(
       """
-      Mappers.M: set(Order::getGiftNote).to(...) runs only on replace, so update would never run it
-        Set it in your service after update, and protect(Order::getGiftNote)""",
+      Mappers.M: setOnce(Order::getGiftNote) writes only an object a change makes, and an updater with no \
+      matching makes one exactly where set writes it
+        Write set(Order::getGiftNote) to write it each time, or matching(...) if elements are found by a key""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).setOnce(Order::getGiftNote)" +
+          ".to(\"x\");",
+        ORDER,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("a protected property the sent class names is refused: protect guards it")
+  void protectGuards() {
+    assertEquals(
+      """
+      Mappers.M: OrderChanges.note is sent, and protect(Order::getNote) says no change writes it
+        Take note out of OrderChanges, or out of protect""",
+      refused(
+        "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getNote);",
+        ORDER,
+        "public record OrderChanges(String note) {}"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("set(...).to(null) in an updater is refused, saying why")
+  void toNullRefused() {
+    assertEquals(
+      """
+      Mappers.M: set(Order::getGiftNote).to(null) would clear the property on every change, and a property \
+      nothing names is left as it is
+        Leave it out to keep what it holds, or clear it in your service""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).set(Order::getGiftNote)" +
-          ".to(\"x\").protect(Order::getId);",
+          ".to(null);",
         ORDER,
         "public record OrderChanges(String note) {}"
       )

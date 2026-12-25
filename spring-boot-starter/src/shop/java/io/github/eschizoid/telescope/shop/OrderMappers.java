@@ -38,7 +38,7 @@ interface OrderMappers {
   Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
     .to(Order.class)
     .each(Order::getItems, ITEM_CHANGE)
-    .protect(Order::getNumber, Order::getCustomer, Order::getShipTo, Order::getPayment, Order::getMargin);
+    .protect(Order::getMargin);
 
   Mapper<Status, StatusView> STATUS = map(Status.class)
     .to(StatusView.class)

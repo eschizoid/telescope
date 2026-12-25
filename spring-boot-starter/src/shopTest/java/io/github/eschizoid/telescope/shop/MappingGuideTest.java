@@ -123,7 +123,6 @@ class MappingGuideTest {
     error(messages, "orElse(null)", "ShippingMappers", m ->
       replaceOnce(m, ".orElse(\"not tracked\")", ".orElse(null)")
     );
-    error(messages, "to(null)", "ShippingMappers", m -> replaceOnce(m, ".to(\"orders@shop.example\")", ".to(null)"));
     error(messages, "a mapper not named", "OrderMappers", m ->
       replaceOnce(m, "    .each(Order::getItems, ITEM)\n", "")
     );

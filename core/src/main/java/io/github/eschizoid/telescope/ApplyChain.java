@@ -99,20 +99,27 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
     private final ApplyChain<P, E> chain;
     private final Accessor<E, X> target;
+    private final boolean once;
 
-    Setting(final ApplyChain<P, E> chain, final Accessor<E, X> target) {
+    Setting(final ApplyChain<P, E> chain, final Accessor<E, X> target, final boolean once) {
       this.chain = chain;
       this.target = target;
+      this.once = once;
+    }
+
+    /** {@code word}, held for a new object alone where this is a {@code setOnce}. */
+    private ChainWord held(final ChainWord word) {
+      return once ? new ChainWord.Once(word) : word;
     }
 
     /**
-     * Writes the property from {@code read}: a property of what was sent, or a method of it. A an
+     * Writes the property from {@code read}: a property of what was sent, or a method of it. An
      * update writes it where {@code read} gives a value.
      *
      * @return the chain, which takes an {@code orElse} next
      */
     public Sourced<P, E, X> from(final MapChain.Read<P, ? extends X> read) {
-      return chain.sourced(new ChainWord.FromSource(target, List.of(Objects.requireNonNull(read, "read")), null));
+      return chain.sourced(held(new ChainWord.FromSource(target, List.of(Objects.requireNonNull(read, "read")), null)));
     }
 
     /**
@@ -159,43 +166,48 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
      */
     public <M> Sourced<P, E, X> from(final Accessor<P, M> step, final Mapper<? super M, ? extends X> mapper) {
       return chain.sourced(
-        new ChainWord.Through(
-          target,
-          Objects.requireNonNull(step, "step"),
-          Objects.requireNonNull(mapper, "mapper"),
-          null
+        held(
+          new ChainWord.Through(
+            target,
+            Objects.requireNonNull(step, "step"),
+            Objects.requireNonNull(mapper, "mapper"),
+            null
+          )
         )
       );
     }
 
     private Sourced<P, E, X> path(final Accessor<?, ?>... steps) {
       for (final var step : steps) Objects.requireNonNull(step, "step");
-      return chain.sourced(new ChainWord.FromSource(target, List.of(steps), null));
+      return chain.sourced(held(new ChainWord.FromSource(target, List.of(steps), null)));
     }
 
     /**
      * Writes the property with what {@code method}, an instance method of a bean taking what was
-     * sent, gives, as {@code Catalog::price}. An update leaves the property as it is.
+     * sent, gives, as {@code Catalog::price}: on every change after {@code set}, and only into an
+     * object a change makes after {@code setOnce}.
      */
     public <S> Sourced<P, E, X> using(final Mapping.WithService<S, ? super P, ? extends X> method) {
-      return chain.sourced(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), false, null));
+      return chain.sourced(held(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), false, null)));
     }
 
     /**
      * Writes the property with what {@code method}, an instance method of a bean taking nothing,
-     * gives, as {@code Clock::instant}. An update leaves the property as it is.
+     * gives, as {@code Clock::instant}: on every change after {@code set}, and only into an object
+     * a change makes after {@code setOnce}.
      */
     @SuppressWarnings("overloads")
     public <S> Sourced<P, E, X> using(final Mapping.FromService<S, ? extends X> method) {
-      return chain.sourced(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), true, null));
+      return chain.sourced(held(new ChainWord.Using(target, Objects.requireNonNull(method, "method"), true, null)));
     }
 
     /**
-     * Writes {@code value}, made once, when the mapper is declared, into the property; null is
-     * refused. An update leaves the property as it is.
+     * Writes {@code value}, made once, when the mapper is declared, into the property: on every
+     * change after {@code set}, and only into an object a change makes after {@code setOnce}. Null
+     * is refused: a property nothing names is left as it is.
      */
     public ApplyChain<P, E> to(final X value) {
-      return chain.and(new ChainWord.Fixed(target, value));
+      return chain.and(held(new ChainWord.Fixed(target, value)));
     }
   }
 
@@ -227,20 +239,21 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
 
     private ApplyChain<P, E> withDefault(final ChainWord.Default given) {
       final var words = new ArrayList<>(super.words);
-      final var last = words.removeLast();
-      words.add(
-        switch (last) {
-          case ChainWord.FromSource from -> new ChainWord.FromSource(from.target(), from.steps(), given);
-          case ChainWord.Using using -> new ChainWord.Using(using.target(), using.method(), using.supplier(), given);
-          case ChainWord.Through through -> new ChainWord.Through(
-            through.target(),
-            through.step(),
-            through.mapper(),
-            given
-          );
-          default -> throw new IllegalStateException("orElse follows a from or a using");
-        }
-      );
+      final var removed = words.removeLast();
+      final var once = removed instanceof ChainWord.Once;
+      final var last = removed instanceof ChainWord.Once wrapped ? wrapped.word() : removed;
+      final ChainWord defaulted = switch (last) {
+        case ChainWord.FromSource from -> new ChainWord.FromSource(from.target(), from.steps(), given);
+        case ChainWord.Using using -> new ChainWord.Using(using.target(), using.method(), using.supplier(), given);
+        case ChainWord.Through through -> new ChainWord.Through(
+          through.target(),
+          through.step(),
+          through.mapper(),
+          given
+        );
+        default -> throw new IllegalStateException("orElse follows a from or a using");
+      };
+      words.add(once ? new ChainWord.Once(defaulted) : defaulted);
       return new ApplyChain<>(super.sent, super.held, super.caller, List.copyOf(words), null, new Holder<>());
     }
   }
@@ -338,14 +351,44 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   }
 
   /**
-   * Names the held property {@code target}, waiting for {@code from}, {@code using} or {@code to}.
+   * Names the held property {@code target}, waiting for {@code from}, {@code using} or {@code to},
+   * which writes it on every change, {@code update} and {@code replace} alike. Its pair is {@link
+   * #setOnce}, which writes only an object a change makes:
+   *
+   * <pre>{@code
+   * .set(Order::getUpdatedAt).using(Clock::instant)         // written on every change
+   * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made
+   * }</pre>
    *
    * @param target the held property, as a method reference
    * @param <X> its type
    * @return what waits for what writes it
    */
   public <X> Setting<P, E, X> set(final Accessor<E, X> target) {
-    return new Setting<>(this, Objects.requireNonNull(target, "target"));
+    return new Setting<>(this, Objects.requireNonNull(target, "target"), false);
+  }
+
+  /**
+   * Names the held property {@code target}, written by the word after it only where a change makes
+   * an object: a new element of an {@code each}, a nested object built where none is held, an
+   * element a {@code map}'s {@code each} builds through this updater. A held object keeps what it
+   * holds, on {@code update} and {@code replace}. Its pair is {@link #set}, which writes on every
+   * change:
+   *
+   * <pre>{@code
+   * .setOnce(OrderLine::getUnitPrice).using(Catalog::price) // priced once, when the line is made
+   * .set(Order::getUpdatedAt).using(Clock::instant)         // written on every change
+   * }</pre>
+   *
+   * <p>An updater with no {@code matching} refuses it: every object it writes is either the held
+   * one or new, so {@code setOnce} would say nothing {@code set} does not.
+   *
+   * @param target the held property, as a method reference
+   * @param <X> its type
+   * @return what waits for what writes it
+   */
+  public <X> Setting<P, E, X> setOnce(final Accessor<E, X> target) {
+    return new Setting<>(this, Objects.requireNonNull(target, "target"), true);
   }
 
   /**
@@ -586,20 +629,24 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
   /** The kinds of the words, as the generated provider records them. */
   List<String> kinds() {
     final var kinds = new ArrayList<String>(words.size());
-    for (final var word : words) {
+    for (final var each : words) {
+      final var once = each instanceof ChainWord.Once;
+      final var word = each instanceof ChainWord.Once wrapped ? wrapped.word() : each;
       kinds.add(
-        switch (word) {
-          case ChainWord.FromSource from -> "From" + (from.orElse() == null ? "" : "?");
-          case ChainWord.Through through -> "From" + (through.orElse() == null ? "" : "?");
-          case ChainWord.Using using -> "Using" + (using.orElse() == null ? "" : "?");
-          case ChainWord.Fixed __ -> "To";
-          case ChainWord.EachEdit __ -> "Each";
-          case ChainWord.Matching matching -> matching.sent() == null ? "Matching" : "Matching>";
-          case ChainWord.Protect protect -> "Protect" + protect.properties().size();
-          case ChainWord.Except except -> "Except" + except.properties().size();
-          case ChainWord.EachOf __ -> "Each";
-          case ChainWord.Constants __ -> "Constant";
-        }
+        (once ? "Once" : "") +
+          switch (word) {
+            case ChainWord.FromSource from -> "From" + (from.orElse() == null ? "" : "?");
+            case ChainWord.Through through -> "From" + (through.orElse() == null ? "" : "?");
+            case ChainWord.Using using -> "Using" + (using.orElse() == null ? "" : "?");
+            case ChainWord.Fixed __ -> "To";
+            case ChainWord.EachEdit __ -> "Each";
+            case ChainWord.Matching matching -> matching.sent() == null ? "Matching" : "Matching>";
+            case ChainWord.Protect protect -> "Protect" + protect.properties().size();
+            case ChainWord.Except except -> "Except" + except.properties().size();
+            case ChainWord.Once __ -> throw new IllegalStateException("setOnce holds one word");
+            case ChainWord.EachOf __ -> "Each";
+            case ChainWord.Constants __ -> "Constant";
+          }
       );
     }
     return kinds;
@@ -623,7 +670,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     );
     for (final var word : words.words) {
       if (word.target() == null || !LambdaIntrospection.methodNameOf(word.target()).equals(target)) continue;
-      final var given = switch (word) {
+      final var given = switch (word instanceof ChainWord.Once once ? once.word() : word) {
         case ChainWord.Fixed fixed -> fixed.value();
         case ChainWord.FromSource from -> from.orElse() == null ? null : from.orElse().held();
         case ChainWord.Using using -> using.orElse() == null ? null : using.orElse().held();
