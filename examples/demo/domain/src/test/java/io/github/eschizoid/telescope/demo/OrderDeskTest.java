@@ -224,6 +224,22 @@ class OrderDeskTest {
   }
 
   @Test
+  @DisplayName("a line a partner sends with a quantity of 0 maps, and the desk refuses to place it")
+  void theDeskRefusesALineOfNoQuantity() {
+    final Map<String, Object> payload = Map.of(
+      "customerEmail",
+      SampleData.ADA,
+      "lines",
+      List.of(Map.of("sku", "CAP-03", "quantity", "0"))
+    );
+    final var command = RequestMappers.IMPORT.map(ImportedOrderFromMap.fromMap(payload));
+    assertThat(command.lines()).containsExactly(new NewLine("CAP-03", 0));
+    assertThatThrownBy(() -> desk.place(command))
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessage("line CAP-03 has a quantity of 0");
+  }
+
+  @Test
   @DisplayName("a partner's JSON text reads into the same record the map binder builds from the parsed map")
   void thePartnerFeedReadsJsonText() {
     final var json =

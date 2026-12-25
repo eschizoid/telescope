@@ -4,6 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.map;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 
+// spotless:off
 /**
  * The mappers from the shapes requests arrive in to {@link PlaceOrder}, the one shape the service
  * places an order from.
@@ -17,23 +18,17 @@ public final class RequestMappers {
    * three fields its own way, and both fields of each item, so the items convert through {@link
    * ItemsV2}; the app's set of labels becomes the service's list of tags by name.
    */
-  public static final Mapper<PlaceOrderV2, PlaceOrder> V2 = map(PlaceOrderV2.class)
-    .to(PlaceOrder.class)
-    .set(PlaceOrder::customerEmail)
-    .from(PlaceOrderV2::buyerEmail)
-    .set(PlaceOrder::discountCode)
-    .from(PlaceOrderV2::coupon)
-    .set(PlaceOrder::lines)
-    .from(PlaceOrderV2::items, ItemsV2::lines);
+  public static final Mapper<PlaceOrderV2, PlaceOrder> V2 = map(PlaceOrderV2.class).to(PlaceOrder.class)
+    .set(PlaceOrder::customerEmail).from(PlaceOrderV2::buyerEmail)
+    .set(PlaceOrder::discountCode).from(PlaceOrderV2::coupon)
+    .set(PlaceOrder::lines).from(PlaceOrderV2::items, ItemsV2::lines);
 
   /**
    * One line of a partner's order. Partners type SKUs by hand, with stray spaces and in lower case,
    * so each is cleaned the way the service writes one; the quantity converts to an {@code int}.
    */
-  public static final Mapper<ImportedLine, NewLine> IMPORT_LINE = map(ImportedLine.class)
-    .to(NewLine.class)
-    .set(NewLine::sku)
-    .from(ImportedLine::sku, Skus::clean);
+  public static final Mapper<ImportedLine, NewLine> IMPORT_LINE = map(ImportedLine.class).to(NewLine.class)
+    .set(NewLine::sku).from(ImportedLine::sku, Skus::clean);
 
   /**
    * A partner sends every value as text, and every field has the name the service uses: the
@@ -41,14 +36,10 @@ public final class RequestMappers {
    * boolean}, false where the partner leaves it out, and each line converts through {@link
    * #IMPORT_LINE}. A partner's order carries no payment and no tags.
    */
-  public static final Mapper<ImportedOrder, PlaceOrder> IMPORT = map(ImportedOrder.class)
-    .to(PlaceOrder.class)
-    .set(PlaceOrder::giftWrap)
-    .from(ImportedOrder::giftWrap)
-    .orElse(false)
-    .set(PlaceOrder::payment)
-    .to(null)
-    .set(PlaceOrder::tags)
-    .to(null)
+  public static final Mapper<ImportedOrder, PlaceOrder> IMPORT = map(ImportedOrder.class).to(PlaceOrder.class)
+    .set(PlaceOrder::giftWrap).from(ImportedOrder::giftWrap).orElse(false)
+    .set(PlaceOrder::payment).to(null)
+    .set(PlaceOrder::tags).to(null)
     .each(PlaceOrder::lines, IMPORT_LINE);
 }
+// spotless:on

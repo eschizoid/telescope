@@ -91,6 +91,11 @@ interface OrderMappers {
 }
 ```
 
+Put mappers between `// @formatter:off` and `// @formatter:on`, so each `set(...).from(...)` stays one line: prettier's
+Java plugin keeps what lies between them as written, and so do IntelliJ and Eclipse with formatter markers turned on.
+Spotless keeps it with `toggleOffOn()`, between `// spotless:off` and `// spotless:on`, or with
+`toggleOffOn("@formatter:off", "@formatter:on")`; google-java-format on its own keeps no line.
+
 `map` is a static import from `io.github.eschizoid.telescope.Telescope`, and `Mapper` lives in
 `io.github.eschizoid.telescope.conversion`. A mapper is a constant: declare it in an interface, as here, or as a
 `static final` field of any class. You run it with `map`:
