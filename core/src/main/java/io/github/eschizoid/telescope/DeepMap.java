@@ -5707,6 +5707,9 @@ public final class DeepMap {
     if (Beans.strategyOf(writer) != BeanWriteStrategy.SETTERS) return;
     for (final var name : written) {
       if (!writer.writes(name)) {
+        // A setter left out because it takes no value of the property's type is named for that.
+        final var refusal = Beans.setterRefusal(writer, cls, name);
+        if (refusal != null) throw new IllegalStateException(refusal);
         throw new IllegalArgumentException(
           PairingMessages.beanPropertyUnwritable(
             source.getSimpleName(),

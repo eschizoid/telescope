@@ -2182,12 +2182,13 @@ public final class Beans {
 
   /**
    * The widening primitive conversion from the scalar of {@code read}, a primitive or its wrapper,
-   * to {@code primitive}, over boxed values; null where they are the same scalar.
+   * to {@code primitive}, over boxed values; null where they are the same scalar. A value widened
+   * already, as a write converting by method invocation hands it on, is widened again unchanged.
    */
   private static Function<Object, Object> widening(final Class<?> read, final Class<?> primitive) {
     final var scalar = read.isPrimitive() ? read : MethodType.methodType(read).unwrap().returnType();
     if (scalar == primitive || !scalar.isPrimitive()) return null;
-    final Function<Object, Number> number = scalar == char.class ? v -> (int) (Character) v : v -> (Number) v;
+    final Function<Object, Number> number = v -> v instanceof Character c ? (int) c.charValue() : (Number) v;
     if (primitive == short.class) return v -> number.apply(v).shortValue();
     if (primitive == int.class) return v -> number.apply(v).intValue();
     if (primitive == long.class) return v -> number.apply(v).longValue();

@@ -48,7 +48,8 @@ class ChainSetterChoiceTest {
 
   private static final String[] CONVERTER = {
     "$.Conv",
-    "public final class Conv { public static Integer parse(final String s) { return" + " Integer.valueOf(s); } }",
+    "public final class Conv { public static Integer parse(final String s) { return" +
+    " Integer.valueOf(s); } public static Character first(final String s) { return s.charAt(0); } }",
   };
 
   /**
@@ -390,6 +391,38 @@ class ChainSetterChoiceTest {
       "public void setCount(final int c) { count = -1; }\n" +
         "  public void setCount(final Object c) { count = (Integer) c; }",
       "Ada/null"
+    ),
+    new Case(
+      "a step into a char getter with int and long setters",
+      "char",
+      "public void setCount(final int c) { count = (char) c; }\n" +
+        "  public void setCount(final long c) { count = 'x'; }",
+      "String",
+      "Conv::first",
+      "c",
+      "Ada/c",
+      null
+    ),
+    new Case(
+      "a step into an int getter with two setters neither of which takes it",
+      "int",
+      "public void setCount(final String c) { count = -1; }\n" +
+        "  public void setCount(final java.util.Date c) { count = -3; }",
+      "String",
+      "Conv::parse",
+      "5",
+      REFUSED + SEVERAL,
+      null
+    ),
+    new Case(
+      "a step into an int getter with a String setter",
+      "int",
+      "public void setCount(final String c) { count = -1; }",
+      "String",
+      "Conv::parse",
+      "5",
+      REFUSED + CANNOT_TAKE,
+      null
     ),
     stepped(
       "a step into an int getter with Long and variable-arity long setters",
