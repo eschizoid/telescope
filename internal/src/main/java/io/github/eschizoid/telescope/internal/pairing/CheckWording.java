@@ -1,0 +1,91 @@
+package io.github.eschizoid.telescope.internal.pairing;
+
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
+import java.time.Period;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.UUID;
+
+/**
+ * The words of {@code check}: the reason a value is refused, worded by the type the property
+ * wanted, and the words around a refusal of several values. A reason never holds the value that was
+ * sent, so it can go into a log and into an answer whatever was typed into the field.
+ */
+public final class CheckWording {
+
+  private CheckWording() {}
+
+  /**
+   * Why a value could not become a {@code wanted}: {@code not a number} for any number, {@code not
+   * a date} for a {@code LocalDate}, {@code not one of DE, ES, US} for an enum, {@code not a UUID},
+   * and for any other type {@code not a} and its name.
+   */
+  public static String reason(final Class<?> wanted) {
+    final var type = boxed(wanted);
+    if (type.isEnum()) {
+      final var names = new ArrayList<String>();
+      for (final var constant : type.getEnumConstants()) names.add(((Enum<?>) constant).name());
+      return "not one of " + String.join(", ", names);
+    }
+    if (Number.class.isAssignableFrom(type) || type == BigDecimal.class || type == BigInteger.class) {
+      return "not a number";
+    }
+    if (type == Boolean.class) return "not true or false";
+    if (type == Character.class) return "not one character";
+    if (type == LocalDate.class) return "not a date";
+    if (type == LocalTime.class || type == OffsetTime.class) return "not a time";
+    if (
+      type == LocalDateTime.class ||
+      type == OffsetDateTime.class ||
+      type == ZonedDateTime.class ||
+      type == Instant.class
+    ) return "not a date and time";
+    if (type == Duration.class) return "not a duration";
+    if (type == Period.class) return "not a period";
+    if (type == UUID.class) return "not a UUID";
+    final var name = type.getSimpleName();
+    return "not " + ("AEIOU".indexOf(Character.toUpperCase(name.charAt(0))) >= 0 ? "an " : "a ") + name;
+  }
+
+  /** Why a null was refused for a property that cannot hold one, a primitive. */
+  public static String valueNeeded() {
+    return "a value is needed here";
+  }
+
+  /**
+   * How a refusal of {@code count} values, more than one, sums itself up: {@code 3 values were
+   * refused}.
+   */
+  public static String refusedCount(final int count) {
+    return count + " values were refused";
+  }
+
+  /**
+   * The line {@code map} adds under its refusal of a value a client may have sent, which {@code
+   * check} names in an answer instead of failing.
+   */
+  public static String clientSent() {
+    return "If a client sent this value, call check in place of map: it names the field in a 422";
+  }
+
+  private static Class<?> boxed(final Class<?> type) {
+    if (!type.isPrimitive()) return type;
+    if (type == int.class) return Integer.class;
+    if (type == long.class) return Long.class;
+    if (type == double.class) return Double.class;
+    if (type == float.class) return Float.class;
+    if (type == short.class) return Short.class;
+    if (type == byte.class) return Byte.class;
+    if (type == char.class) return Character.class;
+    if (type == boolean.class) return Boolean.class;
+    return type;
+  }
+}

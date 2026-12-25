@@ -1,6 +1,9 @@
 package io.github.eschizoid.telescope.conversion;
 
+import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import java.io.Serial;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -23,21 +26,26 @@ import java.util.Objects;
  * A path names each property by its Java name, as the source class names it, which is not the name
  * Jackson writes where the two differ. A set and an {@code Optional} add no position.
  *
+ * <p>One refusal may hold several values, as {@code Checked.orElseThrow()} throws it for every
+ * value {@code Mapper.check} refused: {@link #problems()} lists each, and a refusal of one value is
+ * a list of one.
+ *
  * <p>An instance is never changed: each level throws a new refusal carrying the longer path, with
  * the one it was handed as its cause, so a refusal held and thrown again starts from the path it
  * was made with.
  *
  * <p>Both telescope starters answer it with {@code 422 Unprocessable Content} and a problem detail
- * whose {@code detail} is {@link #getMessage()} and whose property {@code field} is {@link
- * #getField()}, unless the application handles it itself.
+ * whose {@code detail} is {@link #getMessage()}, whose property {@code errors} lists each problem
+ * as its {@code field} and {@code reason}, and, for a refusal of one value, whose property {@code
+ * field} is {@link #getField()}, unless the application handles it itself.
  */
 public class RefusedValueException extends RuntimeException {
 
   @Serial
   private static final long serialVersionUID = 1L;
 
-  private final String field;
-  private final String reason;
+  // An array, which serializes, where a List field's declared type does not say it does.
+  private final Problem[] problems;
 
   /**
    * The refusal of the value a row is handed as a whole, which the levels around it name.
@@ -57,29 +65,46 @@ public class RefusedValueException extends RuntimeException {
    * @param reason why the value is refused, in terms a client can act on
    */
   public RefusedValueException(final String field, final String reason) {
-    this(field, reason, null);
-  }
-
-  private RefusedValueException(final String field, final String reason, final RefusedValueException within) {
-    super(null, within);
-    this.field = field;
-    this.reason = Objects.requireNonNull(reason, "reason");
-  }
-
-  /** A refusal of the same value, inside the property {@code property} of the source. */
-  RefusedValueException under(final String property) {
-    return new RefusedValueException(field == null ? property : joined(property, field), reason, this);
+    this(List.of(new Problem(field, Objects.requireNonNull(reason, "reason"))), null);
   }
 
   /**
-   * A refusal of the same value, inside the element at {@code position} of a list, or a map's key.
+   * The refusal of every value {@code problems} names, as {@code Checked.orElseThrow()} throws it.
+   *
+   * @param problems each value refused, in the order they were met; at least one
+   * @throws IllegalArgumentException for an empty list
+   */
+  public RefusedValueException(final List<Problem> problems) {
+    this(problems, null);
+  }
+
+  private RefusedValueException(final List<Problem> problems, final RefusedValueException within) {
+    super(null, within);
+    this.problems = List.copyOf(problems).toArray(Problem[]::new);
+    if (this.problems.length == 0) throw new IllegalArgumentException("a refusal holds at least one problem");
+  }
+
+  /** A refusal of the same values, inside the property {@code property} of the source. */
+  RefusedValueException under(final String property) {
+    final var moved = new ArrayList<Problem>(problems.length);
+    for (final var problem : problems)
+      moved.add(new Problem(problem.field() == null ? property : joined(property, problem.field()), problem.reason()));
+    return new RefusedValueException(moved, this);
+  }
+
+  /**
+   * A refusal of the same values, inside the element at {@code position} of a list, or a map's key.
    */
   RefusedValueException at(final Object position) {
     final var segment = "[" + position + "]";
-    return new RefusedValueException(field == null ? segment : segment + dotted(field), reason, this);
+    final var moved = new ArrayList<Problem>(problems.length);
+    for (final var problem : problems)
+      moved.add(new Problem(problem.field() == null ? segment : segment + dotted(problem.field()), problem.reason()));
+    return new RefusedValueException(moved, this);
   }
 
-  private static String joined(final String outer, final String inner) {
+  /** {@code inner}, a path, inside the property {@code outer}. */
+  static String joined(final String outer, final String inner) {
     return outer + dotted(inner);
   }
 
@@ -88,30 +113,45 @@ public class RefusedValueException extends RuntimeException {
   }
 
   /**
+   * Every value refused, each with where it was sent and why, in the order they were met: one for
+   * the refusal a row throws, every one {@code Mapper.check} found for the refusal {@code
+   * Checked.orElseThrow()} throws.
+   *
+   * @return the problems; never empty
+   */
+  public List<Problem> problems() {
+    return List.of(problems);
+  }
+
+  /**
    * Where the refused value was sent: the properties joined by a dot, and a position written after
-   * what holds it, as {@code lines[0].sku}. Null where neither a level nor the thrower named one.
+   * what holds it, as {@code lines[0].sku}. Null where neither a level nor the thrower named one,
+   * and where the refusal holds several values, which {@link #problems()} lists.
    *
    * @return the path, or null
    */
   public String getField() {
-    return field;
+    return problems.length == 1 ? problems[0].field() : null;
   }
 
   /**
-   * Why the value is refused, as the thrower gave it.
+   * Why the value is refused, as the thrower gave it; for a refusal of several values, how many
+   * there are, as {@code 3 values were refused}.
    *
    * @return the reason
    */
   public String getReason() {
-    return reason;
+    return problems.length == 1 ? problems[0].reason() : CheckWording.refusedCount(problems.length);
   }
 
   /**
    * {@link #getReason()}, after {@link #getField()} and a colon where there is one: {@code
-   * lines[0].sku: no product with SKU BAG-99}.
+   * lines[0].sku: no product with SKU BAG-99}; for a refusal of several values, {@code 3 values
+   * were refused}.
    */
   @Override
   public String getMessage() {
-    return field == null ? reason : field + ": " + reason;
+    final var field = getField();
+    return field == null ? getReason() : field + ": " + getReason();
   }
 }
