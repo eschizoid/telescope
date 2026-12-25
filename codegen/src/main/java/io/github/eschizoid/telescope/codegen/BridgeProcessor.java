@@ -288,6 +288,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
+   * Whether the chain being planned names a mapper of this compilation for its source property
+   * {@code property}, which converts the property whatever its two classes.
+   */
+  private boolean namedBelow(final String property) {
+    return lane != null && lane.equals(fieldOrigin) && ownLanes.getOrDefault(lane, Map.of()).containsKey(property);
+  }
+
+  /**
    * For each chain, as {@code Carrier#FIELD}, the lane of the chain field of this compilation its
    * words name for a source property, by the property.
    */
@@ -7526,7 +7534,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // (1) Same type → identity, unless the shared rules copy it: a container of one declared
       //     type is copied by the runtime's ContainerCopy, the copy the reflective path makes, so
       //     the target never shares the source's container and its elements pass through.
-      if (lift == null && isSameType(sf.type(), tf.type())) {
+      //     A property a chain's word converts through a mapper the chain names is converted
+      //     through it, whatever its two classes.
+      if (lift == null && isSameType(sf.type(), tf.type()) && !namedBelow(sf.name())) {
         plans.put(
           sf.name(),
           passesThrough(sf.type(), sf.name()) ? FieldPlan.identity() : FieldPlan.copy(rawName(sf.type()))
@@ -7862,7 +7872,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final boolean lenient,
     final String parentPkg
   ) {
-    if (isSameType(srcElement, tgtElement)) {
+    // An element a chain's word converts through a mapper the chain names is converted through
+    // it, whatever its two classes.
+    if (isSameType(srcElement, tgtElement) && !namedBelow(fieldName)) {
       // Container kind matters (lift), but no sub-bridge — the element passes through. Use a
       // sentinel "IDENTITY" sub-bridge name; the emit code recognises it and skips the sub-call.
       if (passesThrough(srcElement, fieldName)) return FieldPlan.ofKind(kind, IDENTITY_ELEMENT_SENTINEL);
