@@ -133,7 +133,7 @@ class BeanRebuildCorpusTest {
   // Neither path writes a private field, so a target whose only write path is its fields offers
   // both of them nothing to call.
   private static final Refusal NO_WRITE_SURFACE = new Refusal(
-    "the write strategy it takes writes no 'p' into it",
+    "does not write private fields",
     "does not write private fields"
   );
 
@@ -141,7 +141,7 @@ class BeanRebuildCorpusTest {
   // strategy can set. Building through it would drop the value, so both paths refuse the target
   // rather than return it without `p`.
   private static final Refusal BUILDER_CANNOT_CARRY = new Refusal(
-    "has no usable construction strategy",
+    "has no member that takes [p]",
     "has no member that takes [p]"
   );
 

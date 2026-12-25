@@ -13935,9 +13935,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           if (setter == null) {
             error(
               annotationSite,
-              pairTarget != null
-                ? settersDropMessage(annotationSite, pairTarget, to, f.name(), heldToSetters ? writeStrategy : null)
-                : "@Bridge: " + toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
+              onlyPrivateFields(to, toFields)
+                ? PairingMessages.onlyPrivateFields(
+                    processingEnv.getElementUtils().getBinaryName(to).toString(),
+                    to.getSimpleName().toString()
+                  )
+                : pairTarget != null
+                  ? settersDropMessage(annotationSite, pairTarget, to, f.name(), heldToSetters ? writeStrategy : null)
+                  : "@Bridge: " + toFq + " has a no-arg constructor but no setter for '" + f.name() + "'"
             );
             return null;
           }
@@ -14088,6 +14093,25 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         return wordsLast(sb, marks).append("return out; }").toString();
       }
       case NONE -> {
+        final var builderType = writeStrategy == null || "AUTO".equals(writeStrategy) ? usableBuilderType(to) : null;
+        if (builderType != null) {
+          // A builder passed over for want of a member, with nothing else to build the class by,
+          // is refused as the runtime writer refuses it, naming what the builder cannot take.
+          final var missing = new ArrayList<String>();
+          for (final var f : toFields) {
+            if (builderSetterParameter(to, builderType, f.name()) == null) missing.add(f.name());
+          }
+          error(
+            annotationSite,
+            PairingMessages.builderCannotCarry(
+              processingEnv.getElementUtils().getBinaryName(to).toString(),
+              processingEnv.getElementUtils().getBinaryName(builderType).toString(),
+              missing,
+              to.getSimpleName().toString()
+            )
+          );
+          return null;
+        }
         error(annotationSite, noStrategyMessage(annotationSite, toFq, writeStrategy));
         return null;
       }
@@ -15411,6 +15435,22 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       (wildcard.getSuperBound() == null || writableFrom(wildcard.getSuperBound(), bridgePkg));
       default -> type.getKind().isPrimitive();
     };
+  }
+
+  /**
+   * Whether {@code type}, with {@code fields}, can be written only through its private fields: it
+   * declares a no-argument constructor and no constructor taking arguments, and has no static
+   * {@code builder()} and no setter for any property. The runtime writer refuses such a class in
+   * the words of {@link PairingMessages#onlyPrivateFields}, before any property is looked at.
+   */
+  private boolean onlyPrivateFields(final TypeElement type, final List<Field> fields) {
+    final var constructors = ElementFilter.constructorsIn(type.getEnclosedElements());
+    return (
+      constructors.stream().anyMatch(c -> c.getParameters().isEmpty()) &&
+      constructors.stream().allMatch(c -> c.getParameters().isEmpty()) &&
+      staticBuilderMethod(type) == null &&
+      fields.stream().allMatch(f -> setterName(type, f.name()) == null)
+    );
   }
 
   /**
