@@ -41,11 +41,12 @@ import org.junit.jupiter.api.Test;
  * chain that reaches it, naming the supertype. Every case names its classes with a prefix of its
  * own.
  *
- * <p>An {@code apply} chain waits by the same rule, and so does a chain pairing a property whose
- * type is the written class itself; one typed by a class nothing writes is refused by name in the
- * final round. A class file's missing supertype stays missing, so it keeps a chain from being
- * generated only where the chain reads what the class inherits: one passed across unchanged is
- * generated as any other.
+ * <p>The cases of a sealed type a chain meets, and the builder that decides how a class is written,
+ * count as classes the chain reaches. An {@code apply} chain waits by the same rule, and so does a
+ * chain pairing a property whose type is the written class itself; one typed by a class nothing
+ * writes is refused by name in the final round. A class file's missing supertype stays missing, so
+ * it keeps a chain from being generated only where the chain reads what the class inherits: one
+ * passed across unchanged is generated as any other.
  */
 class ChainWrittenSupertypeTest {
 
@@ -579,6 +580,179 @@ class ChainWrittenSupertypeTest {
         .noneMatch(d -> d.getMessage(Locale.ROOT).contains("created in the last round")),
       compilation::errorMessages
     );
+  }
+
+  @Test
+  @DisplayName("a case of a sealed target extending a class another processor writes is filled with what it inherits")
+  void aSealedTargetCaseExtendingAWrittenClass() throws Exception {
+    final var answers = bothRuns(
+      Map.of(PACKAGE + ".CwScPerson", "package " + PACKAGE + "; public class CwScPerson extends CwScBase {}"),
+      "CwScMappers",
+      namedBean("CwScBase"),
+      ProcessorHarness.source(
+        PACKAGE + ".CwScMappers",
+        IMPORTS +
+          """
+          sealed interface CwScShape permits CwScPart {}
+          record CwScPart(String name, int age) implements CwScShape {}
+          sealed interface CwScView permits CwScLead {}
+          final class CwScLead extends CwScPerson implements CwScView {
+            private int age;
+            public int getAge() { return age; }
+            public void setAge(int v) { age = v; }
+            public String toString() { return "Lead " + getName() + " " + age; }
+          }
+          record CwScSource(CwScShape shape) {}
+          record CwScTarget(CwScView shape) {}
+          public final class CwScMappers {
+            static final Mapper<CwScSource, CwScTarget> M = map(CwScSource.class).to(CwScTarget.class);
+            static String run() { return String.valueOf(M.map(new CwScSource(new CwScPart("Ada", 3)))); }
+          }
+          """
+      )
+    );
+    assertEquals(List.of("CwScTarget[shape=Lead Ada 3]", "CwScTarget[shape=Lead Ada 3]"), answers);
+  }
+
+  @Test
+  @DisplayName("a bean below a case of a sealed target, extending a class another processor writes, converts")
+  void aBeanBelowASealedCaseExtendingAWrittenClass() throws Exception {
+    final var answers = bothRuns(
+      Map.of(PACKAGE + ".CwSbPerson", "package " + PACKAGE + "; public class CwSbPerson extends CwSbBase {}"),
+      "CwSbMappers",
+      namedBean("CwSbBase"),
+      ProcessorHarness.source(
+        PACKAGE + ".CwSbMappers",
+        IMPORTS +
+          """
+          record CwSbMember(String name) {}
+          sealed interface CwSbShape permits CwSbPart {}
+          record CwSbPart(CwSbMember member) implements CwSbShape {}
+          class CwSbLead extends CwSbPerson {
+            public String toString() { return "Lead " + getName(); }
+          }
+          sealed interface CwSbView permits CwSbPartView {}
+          record CwSbPartView(CwSbLead member) implements CwSbView {}
+          record CwSbSource(CwSbShape shape) {}
+          record CwSbTarget(CwSbView shape) {}
+          public final class CwSbMappers {
+            static final Mapper<CwSbSource, CwSbTarget> M = map(CwSbSource.class).to(CwSbTarget.class);
+            static String run() {
+              return String.valueOf(M.map(new CwSbSource(new CwSbPart(new CwSbMember("Ada")))));
+            }
+          }
+          """
+      )
+    );
+    assertEquals(
+      List.of("CwSbTarget[shape=CwSbPartView[member=Lead Ada]]", "CwSbTarget[shape=CwSbPartView[member=Lead Ada]]"),
+      answers
+    );
+  }
+
+  @Test
+  @DisplayName(
+    "a case of a sealed source extending a class another processor writes, fitting two target cases, is refused on both" +
+      " paths"
+  )
+  void aSealedSourceCaseExtendingAWrittenClassFitsTwoCases() throws Exception {
+    final var written = Map.of(
+      PACKAGE + ".CwSsPerson",
+      "package " + PACKAGE + "; public class CwSsPerson extends CwSsBase {}"
+    );
+    final var sources = new JavaFileObject[] {
+      namedBean("CwSsBase"),
+      ProcessorHarness.source(
+        PACKAGE + ".CwSsMappers",
+        IMPORTS +
+          """
+          sealed interface CwSsShape permits CwSsLead {}
+          final class CwSsLead extends CwSsPerson implements CwSsShape {
+            private int age;
+            public int getAge() { return age; }
+            public void setAge(int v) { age = v; }
+          }
+          sealed interface CwSsView permits CwSsPart, CwSsFull {}
+          record CwSsPart(int age) implements CwSsView {}
+          record CwSsFull(String name, int age) implements CwSsView {}
+          record CwSsSource(CwSsShape shape) {}
+          record CwSsTarget(CwSsView shape) {}
+          public final class CwSsMappers {
+            static String run() {
+              try {
+                return String.valueOf(map(CwSsSource.class).to(CwSsTarget.class).map(new CwSsSource(new CwSsLead())));
+              } catch (IllegalStateException e) {
+                return e.getMessage();
+              }
+            }
+          }
+          final class CwSsChains {
+            static final Mapper<CwSsSource, CwSsTarget> M = map(CwSsSource.class).to(CwSsTarget.class);
+          }
+          """
+      ),
+    };
+    final var refusal = "CwSsLead of CwSsShape could become";
+    final var generated = compile(written, true, List.of(), sources);
+    assertTrue(
+      errors(generated)
+        .stream()
+        .anyMatch(error -> error.contains(refusal)),
+      generated::errorMessages
+    );
+    final var plain = compile(written, false, List.of(), sources);
+    assertTrue(plain.success(), plain::errorMessages);
+    final var run = loadedApart(plain).get(PACKAGE + ".CwSsMappers").getDeclaredMethod("run");
+    run.setAccessible(true);
+    final var answer = String.valueOf(run.invoke(null));
+    assertTrue(answer.contains(refusal), answer);
+  }
+
+  @Test
+  @DisplayName("a class whose builder extends a class another processor writes is written through the builder")
+  void aBuilderExtendingAWrittenClass() throws Exception {
+    final var answers = bothRuns(
+      Map.of(
+        PACKAGE + ".CwBdNames",
+        "package " +
+          PACKAGE +
+          "; public class CwBdNames { protected String nm; public CwBdNames name(String v) { nm = v; return this; } }"
+      ),
+      "CwBdMappers",
+      ProcessorHarness.source(
+        PACKAGE + ".CwBdMappers",
+        IMPORTS +
+          """
+          class CwBdTicket {
+            private String name;
+            private int age;
+            public CwBdTicket() {}
+            public String getName() { return name; }
+            public void setName(String v) { name = v; }
+            public int getAge() { return age; }
+            public void setAge(int v) { age = v; }
+            public static Builder builder() { return new Builder(); }
+            public String toString() { return "Ticket " + name + " " + age; }
+            public static class Builder extends CwBdNames {
+              private int a;
+              public Builder age(int v) { a = v; return this; }
+              public CwBdTicket build() {
+                final CwBdTicket t = new CwBdTicket();
+                t.setName(nm == null ? "none" : nm.toUpperCase());
+                t.setAge(a);
+                return t;
+              }
+            }
+          }
+          record CwBdOrder(String name, int age) {}
+          public final class CwBdMappers {
+            static final Mapper<CwBdOrder, CwBdTicket> M = map(CwBdOrder.class).to(CwBdTicket.class);
+            static String run() { return String.valueOf(M.map(new CwBdOrder("x", 2))); }
+          }
+          """
+      )
+    );
+    assertEquals(List.of("Ticket X 2", "Ticket X 2"), answers);
   }
 
   /**

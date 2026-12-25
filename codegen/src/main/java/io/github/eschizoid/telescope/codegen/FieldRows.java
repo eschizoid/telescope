@@ -652,10 +652,13 @@ final class FieldRows {
    * properties the mapper pairs and whose inherited methods a converter may call; of a class a
    * referenced method returns, or a type argument of it, whose inherited accessors a path's next
    * step may read; or of a class of a pair the mapper walks below the call's own pair, through
-   * properties and containers ({@link #walkReachesUnread}), whose inherited properties that pair's
-   * mapper pairs; and as the type of a property the mapper pairs or of a method a reference names.
-   * Such a class lacks every member it inherits through the missing supertype, and javac reports an
-   * error it meets while typing a row against it even after the supertype is written.
+   * properties, containers and the cases of sealed types ({@link #walkReachesUnread}), whose
+   * inherited properties that pair's mapper pairs; of a case a sealed type permits, which decides
+   * the case a value converts to; of a class nested in a class of a pair, or returned by a static
+   * method of it taking nothing, as a builder, whose members decide how the class is written; and
+   * as the type of a property the mapper pairs or of a method a reference names. Such a class lacks
+   * every member it inherits through the missing supertype, and javac reports an error it meets
+   * while typing a row against it even after the supertype is written.
    *
    * <p>A type a class file names stays missing, so it keeps the call only where the mapper reads
    * what depends on it: a supertype of a class whose properties the mapper pairs, or of a method
@@ -743,8 +746,10 @@ final class FieldRows {
    * as class literals, or null. A class of the pair, or of a pair below it whose properties the
    * mapper pairs, with a supertype that stays missing keeps it; so does a property it pairs whose
    * type, or a type argument of it at any depth, the compilation does not have, or has with a
-   * supertype a later round may write ({@link #typeUnread}). The walk is the shared {@link
-   * PairWalk} with no rows, which follows same-named properties, containers and optionals; a
+   * supertype a later round may write ({@link #typeUnread}); so does a case of a sealed type it
+   * meets ({@link #cases}), whose every case is walked against every case of the other side, and
+   * what decides how a class of a pair is written ({@link #buildUnread}). The walk is the shared
+   * {@link PairWalk} with no rows, which follows same-named properties, containers and optionals; a
    * property a row pairs under another name is reached by the referenced method's return instead.
    * Each property's type is checked before the walk decides where the property leads, and the walk
    * stops at the first that keeps it: deciding a pair makes type checks on the class's erasure,
@@ -765,6 +770,10 @@ final class FieldRows {
     if (lacked != null) return lacked;
     final var lackedTarget = lackedSupertype(target);
     if (lackedTarget != null) return lackedTarget;
+    for (final var side : List.of(source, target)) {
+      final var building = buildUnread(side);
+      if (building != null) return building;
+    }
     final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
     try {
       new PairWalk<>(props).walk(
@@ -783,6 +792,8 @@ final class FieldRows {
               if (env.getTypeUtils().asElement(side) instanceof TypeElement type) {
                 final var lacking = lackedSupertype(type);
                 if (lacking != null) throw new UnreadReached(lacking);
+                final var building = buildUnread(type);
+                if (building != null) throw new UnreadReached(building);
               }
             }
             return false;
@@ -790,7 +801,13 @@ final class FieldRows {
 
           @Override
           public List<PairWalk.Pair<TypeMirror>> casePairs(final TypeMirror sourceRoot, final TypeMirror targetRoot) {
-            return null;
+            final var sourceCases = cases(sourceRoot);
+            final var targetCases = cases(targetRoot);
+            final var pairs = new ArrayList<PairWalk.Pair<TypeMirror>>();
+            for (final var sourceCase : sourceCases) {
+              for (final var targetCase : targetCases) pairs.add(new PairWalk.Pair<>(sourceCase, targetCase));
+            }
+            return pairs;
           }
 
           @Override
@@ -804,6 +821,42 @@ final class FieldRows {
       );
     } catch (final UnreadReached reached) {
       return reached.unread;
+    }
+    return null;
+  }
+
+  /**
+   * The cases the sealed type {@code root} permits, once each is known to have every supertype a
+   * later round may write: which case a value converts to, and what each case inherits, are decided
+   * by members a missing supertype would bring. A case with such a supertype ends the walk.
+   */
+  private List<TypeMirror> cases(final TypeMirror root) {
+    final var cases = new ArrayList<TypeMirror>();
+    if (!(env.getTypeUtils().asElement(root) instanceof TypeElement sealed)) return cases;
+    for (final var permitted : sealed.getPermittedSubclasses()) {
+      if (!(env.getTypeUtils().asElement(permitted) instanceof TypeElement type)) continue;
+      final var awaited = awaitedSupertype(type);
+      if (awaited != null) throw new UnreadReached(awaited);
+      cases.add(env.getTypeUtils().erasure(permitted));
+    }
+    return cases;
+  }
+
+  /**
+   * What keeps the way {@code type} is written from being decided, or null: a supertype a later
+   * round may write of a class nested in it, or of the class a static method of it taking nothing
+   * returns, as a builder's. The builder's members decide whether the builder, a constructor or the
+   * setters write the class.
+   */
+  private Unread buildUnread(final TypeElement type) {
+    for (final var nested : ElementFilter.typesIn(type.getEnclosedElements())) {
+      final var awaited = awaitedSupertype(nested);
+      if (awaited != null) return awaited;
+    }
+    for (final var method : ElementFilter.methodsIn(type.getEnclosedElements())) {
+      if (!method.getModifiers().contains(Modifier.STATIC) || !method.getParameters().isEmpty()) continue;
+      final var awaited = awaitedIn(method.getReturnType());
+      if (awaited != null) return awaited;
     }
     return null;
   }
