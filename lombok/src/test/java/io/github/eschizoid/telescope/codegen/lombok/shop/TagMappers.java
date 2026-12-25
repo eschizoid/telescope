@@ -1,19 +1,15 @@
 package io.github.eschizoid.telescope.codegen.lombok.shop;
 
 import static io.github.eschizoid.telescope.Telescope.map;
-import static io.github.eschizoid.telescope.Telescope.mapper;
+import static io.github.eschizoid.telescope.Telescope.mapperForward;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 
-/**
- * A chain and an old two-way @Bridge field reaching one pair of Lombok classes, written in the
- * final round.
- */
+/** A chain and a @Bridge field reaching one pair of Lombok classes, written in the final round. */
 interface TagMappers {
   Mapper<Tagged, TaggedView> TAGGED = map(Tagged.class).to(TaggedView.class);
 
   @Bridge
-  TwoWayMapper<TagHolder, TagHolderView> LEGACY = mapper(TagHolder.class, TagHolderView.class);
+  Mapper<TagHolder, TagHolderView> LEGACY = mapperForward(TagHolder.class, TagHolderView.class);
 }

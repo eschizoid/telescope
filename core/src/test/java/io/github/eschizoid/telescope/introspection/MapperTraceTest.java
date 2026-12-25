@@ -29,7 +29,7 @@ class MapperTraceTest {
     @Test
     @DisplayName("each field shows source value → target value, arrows aligned")
     void alignedValueColumn() {
-      final var trace = Telescope.mapper(Source.class, Target.class).trace(new Source("Ada", "Paris"));
+      final var trace = Telescope.mapperForward(Source.class, Target.class).trace(new Source("Ada", "Paris"));
       final var expected = String.join("\n", "✓ name  \"Ada\"   → name \"Ada\"", "✓ city  \"Paris\" → city \"Paris\"");
       assertEquals(expected, trace.toString());
     }
@@ -46,7 +46,7 @@ class MapperTraceTest {
     @Test
     @DisplayName("a dropped source field traces to an (ignored) row")
     void droppedRow() {
-      final var trace = Telescope.mapper(DropSource.class, DropTarget.class, drop(DropSource::legacyId)).trace(
+      final var trace = Telescope.mapperForward(DropSource.class, DropTarget.class, drop(DropSource::legacyId)).trace(
         new DropSource("Ada", "L-9")
       );
       assertTrue(trace.toString().contains("legacyId"), trace::toString);
@@ -66,7 +66,7 @@ class MapperTraceTest {
     @DisplayName("a nested mapper traces dotted-path rows with their values")
     void nestedDottedValues() {
       final var input = new Customer("Ada", new Address("Paris"));
-      final var trace = Telescope.mapper(Customer.class, CustomerDto.class).trace(input);
+      final var trace = Telescope.mapperForward(Customer.class, CustomerDto.class).trace(input);
       // The nested same-name row shows source→target with the value on the target side.
       assertTrue(trace.toString().contains("→ address.city \"Paris\""), trace::toString);
     }
@@ -127,7 +127,7 @@ class MapperTraceTest {
     @Test
     @DisplayName("a bean-source mapper traces the property value through the bean read path, no (n/a)")
     void beanSourceTrace() {
-      final var trace = Telescope.mapper(BeanUser.class, UserView.class).trace(new BeanUser("Ada"));
+      final var trace = Telescope.mapperForward(BeanUser.class, UserView.class).trace(new BeanUser("Ada"));
       final var text = trace.toString();
       // readDotted must resolve the bean property "name" via the Reflective bean branch.
       assertTrue(text.contains("name") && text.contains("\"Ada\""), text);
@@ -146,7 +146,7 @@ class MapperTraceTest {
     @Test
     @DisplayName("a renamed typed-transform row traces source→target reading the correct field on each side, no throw")
     void renamedTransformTrace() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Src.class,
         Tgt.class,
         to(Src::count, Tgt::amount, Integer::parseInt, String::valueOf)

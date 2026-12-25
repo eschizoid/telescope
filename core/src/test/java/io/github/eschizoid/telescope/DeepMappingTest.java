@@ -11,12 +11,11 @@ import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -99,9 +98,9 @@ class DeepMappingTest {
     @Test
     @DisplayName("flat record pair with no nesting copies identically (1-liner shape)")
     void flatPair() {
-      final var mapper = Telescope.mapper(SameAddrEntity.class, SameAddrDto.class).asTelescope();
+      final var mapper = Telescope.mapperForward(SameAddrEntity.class, SameAddrDto.class);
       final var src = new SameAddrEntity("NYC", "10001");
-      final var dto = mapper.read(src);
+      final var dto = mapper.map(src);
       assertEquals("NYC", dto.city());
       assertEquals("10001", dto.zip());
     }
@@ -109,9 +108,9 @@ class DeepMappingTest {
     @Test
     @DisplayName("nested record (User with Address) recurses one level")
     void oneLevelNested() {
-      final var mapper = Telescope.mapper(SameUserEntity.class, SameUserDto.class).asTelescope();
+      final var mapper = Telescope.mapperForward(SameUserEntity.class, SameUserDto.class);
       final var src = new SameUserEntity("u@x", new SameAddrEntity("NYC", "10001"));
-      final var dto = mapper.read(src);
+      final var dto = mapper.map(src);
       assertEquals("u@x", dto.email());
       assertEquals("NYC", dto.address().city());
     }
@@ -124,12 +123,12 @@ class DeepMappingTest {
     @Test
     @DisplayName("5-level nesting with two renames — every field threads through correctly")
     void fiveLevelEndToEnd() {
-      final Telescope<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
+      final Mapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapperForward(
         CompanyEntity.class,
         CompanyDto.class,
         to(CompanyEntity::founded, CompanyDto::since),
         to(UserEntity::name, UserDto::fullName)
-      ).asTelescope();
+      );
 
       final var entity = new CompanyEntity(
         "Acme",
@@ -153,7 +152,7 @@ class DeepMappingTest {
         Optional.of(new UserEntity("zane", "z@acme.com", new AddressEntity("AUS", "78701")))
       );
 
-      final CompanyDto dto = companyMapper.read(entity);
+      final CompanyDto dto = companyMapper.map(entity);
 
       // Top-level rename: founded → since
       assertEquals(2020, dto.since());
@@ -185,50 +184,19 @@ class DeepMappingTest {
         "fires twice (in users[] and in head Optional)"
     )
     void renameAppliesAtEveryDepth() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         DepartmentEntity.class,
         DepartmentDto.class,
         to(UserEntity::name, UserDto::fullName)
-      ).asTelescope();
+      );
       final var entity = new DepartmentEntity(
         "X",
         List.of(new TeamEntity("T", List.of(new UserEntity("alice", "a@x", new AddressEntity("c", "z"))))),
         Optional.of(new UserEntity("eve", "e@x", new AddressEntity("c", "z")))
       );
-      final var dto = mapper.read(entity);
+      final var dto = mapper.map(entity);
       assertEquals("alice", dto.teams().get(0).users().get(0).fullName());
       assertEquals("eve", dto.head().orElseThrow().fullName());
-    }
-  }
-
-  @Nested
-  @DisplayName("Round-trip — forward + backward returns the original")
-  class RoundTrip {
-
-    @Test
-    @DisplayName("backward(forward(entity)) equals entity for a 5-level mapping")
-    void deepRoundTrip() {
-      final TwoWayMapper<CompanyEntity, CompanyDto> companyMapper = Telescope.mapper(
-        CompanyEntity.class,
-        CompanyDto.class,
-        to(CompanyEntity::founded, CompanyDto::since),
-        to(UserEntity::name, UserDto::fullName)
-      );
-      final var entity = new CompanyEntity(
-        "Acme",
-        2020,
-        List.of(
-          new DepartmentEntity(
-            "Eng",
-            List.of(new TeamEntity("P", List.of(new UserEntity("a", "a@x", new AddressEntity("NYC", "10001"))))),
-            Optional.empty()
-          )
-        ),
-        Map.of("US", new AddressEntity("NYC", "10001")),
-        Optional.empty()
-      );
-      final var dto = companyMapper.forward(entity);
-      assertEquals(entity, companyMapper.backward(dto));
     }
   }
 
@@ -239,15 +207,14 @@ class DeepMappingTest {
     @Test
     @DisplayName("typed transform applied at the right pair")
     void intYearToStringYear() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         EventEntity.class,
         EventDto.class,
         to(EventEntity::year, EventDto::year, Object::toString, Integer::parseInt)
       );
       final var entity = new EventEntity("launch", 2024);
-      final var dto = mapper.forward(entity);
+      final var dto = mapper.map(entity);
       assertEquals("2024", dto.year());
-      assertEquals(entity, mapper.backward(dto));
     }
   }
 
@@ -264,15 +231,14 @@ class DeepMappingTest {
     record OuterD(List<Optional<InnerD>> items) {}
 
     @Test
-    @DisplayName("List<Optional<Record>> auto-lifts both layers; empty Optional round-trips")
+    @DisplayName("List<Optional<Record>> auto-lifts both layers; an empty Optional stays empty")
     void listOfOptional() {
-      final var mapper = Telescope.mapper(OuterE.class, OuterD.class);
+      final var mapper = Telescope.mapperForward(OuterE.class, OuterD.class);
       final var src = new OuterE(List.of(Optional.of(new InnerE("a")), Optional.empty(), Optional.of(new InnerE("b"))));
-      final var dto = mapper.forward(src);
+      final var dto = mapper.map(src);
       assertEquals("a", dto.items().get(0).orElseThrow().name());
       assertEquals(Optional.empty(), dto.items().get(1));
       assertEquals("b", dto.items().get(2).orElseThrow().name());
-      assertEquals(src, mapper.backward(dto));
     }
 
     record MapE(Map<String, List<InnerE>> byKey) {}
@@ -282,206 +248,11 @@ class DeepMappingTest {
     @Test
     @DisplayName("Map<K, List<Record>> auto-lifts values + list element")
     void mapOfList() {
-      final var mapper = Telescope.mapper(MapE.class, MapD.class);
+      final var mapper = Telescope.mapperForward(MapE.class, MapD.class);
       final var src = new MapE(Map.of("a", List.of(new InnerE("x"), new InnerE("y"))));
-      final var dto = mapper.forward(src);
+      final var dto = mapper.map(src);
       assertEquals("x", dto.byKey().get("a").get(0).name());
       assertEquals("y", dto.byKey().get("a").get(1).name());
-      assertEquals(src, mapper.backward(dto));
-    }
-  }
-
-  @Nested
-  @DisplayName("TwoWayMapper.patch — sparse overlay using the per-component backward Iso")
-  class Patch {
-
-    record FlatEntity(String id, String email, String name) {}
-
-    record FlatDto(String id, String email, String name) {}
-
-    @Test
-    @DisplayName("non-null partial fields overlay; null fields leave the source value alone")
-    void sparsePatch() {
-      final var mapper = Telescope.mapper(FlatEntity.class, FlatDto.class);
-      final var base = new FlatEntity("u1", "old@x", "alice");
-      final var partial = new FlatDto(null, "new@x", null);
-      final var out = mapper.patch(base, partial);
-      assertEquals("u1", out.id()); // not in partial → unchanged
-      assertEquals("new@x", out.email()); // overlaid
-      assertEquals("alice", out.name()); // not in partial → unchanged
-    }
-
-    @Test
-    @DisplayName("rename + typed transform are honored by patch via each field's backward Iso")
-    void patchWithRenameAndTransform() {
-      record E(String id, int year) {}
-      record D(String id, String year) {}
-      final var mapper = Telescope.mapper(E.class, D.class, to(E::year, D::year, Object::toString, Integer::parseInt));
-      final var base = new E("u1", 2020);
-      final var out = mapper.patch(base, new D(null, "2024"));
-      assertEquals("u1", out.id());
-      assertEquals(2024, out.year());
-    }
-
-    record Noted(String note) {}
-
-    record Blank() {}
-
-    @Test
-    @DisplayName("a mapper with no patchable rows still returns a new object from patch")
-    void patchWithNoPatchableRowsRebuildsBase() {
-      final var mapper = Telescope.mapper(Noted.class, Blank.class, drop(Noted::note));
-      final var base = new Noted("kept");
-      final var out = mapper.patch(base, new Blank());
-      assertNotSame(base, out);
-      assertEquals(base, out);
-    }
-
-    @Test
-    @DisplayName("a lifted mapper refuses patch and into rather than ignoring the partial")
-    void liftedMapperRefusesPatchAndInto() {
-      final var lifted = Telescope.mapper(FlatEntity.class, FlatDto.class).liftList();
-      final var base = List.of(new FlatEntity("u1", "a@x", "alice"));
-      final var partial = List.of(new FlatDto(null, "b@x", null));
-      final var patch = assertThrows(UnsupportedOperationException.class, () -> lifted.patch(base, partial));
-      assertTrue(patch.getMessage().contains("patch()"), patch::getMessage);
-      final var into = assertThrows(UnsupportedOperationException.class, () -> lifted.into(partial, base));
-      assertTrue(into.getMessage().contains("into()"), into::getMessage);
-    }
-
-    /** An abstract root whose static builder() returns an implementation. */
-    abstract static class Shape {
-
-      public abstract String getName();
-
-      public abstract String getColor();
-
-      public static ShapeBuilder builder() {
-        return new ShapeBuilder();
-      }
-    }
-
-    static final class Circle extends Shape {
-
-      private final String name;
-      private final String color;
-
-      Circle(final String name, final String color) {
-        this.name = name;
-        this.color = color;
-      }
-
-      @Override
-      public String getName() {
-        return name;
-      }
-
-      @Override
-      public String getColor() {
-        return color;
-      }
-    }
-
-    static final class ShapeBuilder {
-
-      private String name;
-      private String color;
-
-      public ShapeBuilder name(final String name) {
-        this.name = name;
-        return this;
-      }
-
-      public ShapeBuilder color(final String color) {
-        this.color = color;
-        return this;
-      }
-
-      public Shape build() {
-        return new Circle(name, color);
-      }
-    }
-
-    record ShapeDto(String name, String color) {}
-
-    /** An interface root whose static builder() returns an implementation. */
-    interface Pet {
-      String getName();
-
-      String getColor();
-
-      static PetBuilder builder() {
-        return new PetBuilder();
-      }
-    }
-
-    record Cat(String getName, String getColor) implements Pet {}
-
-    static final class PetBuilder {
-
-      private String name;
-      private String color;
-
-      public PetBuilder name(final String name) {
-        this.name = name;
-        return this;
-      }
-
-      public PetBuilder color(final String color) {
-        this.color = color;
-        return this;
-      }
-
-      public Pet build() {
-        return new Cat(name, color);
-      }
-    }
-
-    record PetDto(String name, String color) {}
-
-    @Test
-    @DisplayName("an abstract root with a static builder() patches to a new overlaid object")
-    void abstractRootWithBuilderPatches() {
-      final var mapper = Telescope.mapper(Shape.class, ShapeDto.class);
-      final Shape base = new Circle("disc", "blue");
-      final var overlaid = mapper.patch(base, new ShapeDto(null, "red"));
-      assertNotSame(base, overlaid);
-      assertEquals(List.of("disc", "red"), List.of(overlaid.getName(), overlaid.getColor()));
-      final var unchanged = mapper.patch(base, new ShapeDto(null, null));
-      assertNotSame(base, unchanged);
-      assertEquals(List.of("disc", "blue"), List.of(unchanged.getName(), unchanged.getColor()));
-    }
-
-    @Test
-    @DisplayName("an interface root with a static builder() patches to a new overlaid object")
-    void interfaceRootWithBuilderPatches() {
-      final var mapper = Telescope.mapper(Pet.class, PetDto.class);
-      final Pet base = new Cat("tom", "grey");
-      final var overlaid = mapper.patch(base, new PetDto("felix", null));
-      assertNotSame(base, overlaid);
-      assertEquals(List.of("felix", "grey"), List.of(overlaid.getName(), overlaid.getColor()));
-      final var unchanged = mapper.patch(base, null);
-      assertNotSame(base, unchanged);
-      assertEquals(List.of("tom", "grey"), List.of(unchanged.getName(), unchanged.getColor()));
-    }
-
-    enum Tier {
-      GOLD,
-      SILVER,
-    }
-
-    enum TierDto {
-      GOLD,
-      SILVER,
-    }
-
-    @Test
-    @DisplayName("an enum root refuses patch by name, since a constant cannot be rebuilt")
-    void enumRootRefusesPatch() {
-      final var mapper = Telescope.mapper(Tier.class, TierDto.class);
-      final var refusal = assertThrows(UnsupportedOperationException.class, () -> mapper.patch(Tier.GOLD, null));
-      assertTrue(refusal.getMessage().contains(Tier.class.getName()), refusal::getMessage);
-      assertNull(mapper.patch(null, TierDto.SILVER));
     }
   }
 
@@ -489,15 +260,8 @@ class DeepMappingTest {
   @DisplayName("via — drop a pre-built nested mapper instead of letting recursion build one")
   class PreBuiltViaMapper {
 
-    // -- RED: via with a List-typed accessor should lift the element-level mapper through the list
-    // --
-    //
-    // Today this throws "incompatible source/target shapes" because Via stores the mapper at
-    // src/tgt accessor type level. When srcAcc returns List<X> and tgtAcc returns List<Y>, the
-    // user expects to pass a TwoWayMapper<X, Y> and have it auto-lift via Iso.liftList. Without
-    // this,
-    // every nested-collection mapping forces the user to either hoist the element-level rows up
-    // to the parent or hand-roll list lifting.
+    // A via row whose accessors are List<X> and List<Y> takes a mapper of X to Y and applies it to
+    // each element.
 
     record TeamHeadEntity(String name, List<UserEntity> members) {}
 
@@ -514,18 +278,18 @@ class DeepMappingTest {
       // whatever the other side turns out to be. A lift that reads the two views without settling
       // them finds two shapeless views, finds their kinds equal, and reaches a lift no allocator
       // answers for.
-      final TwoWayMapper<UserEntity, UserDto> userMapper = Telescope.mapper(
+      final Mapper<UserEntity, UserDto> userMapper = Telescope.mapperForward(
         UserEntity.class,
         UserDto.class,
         to(UserEntity::name, UserDto::fullName)
       );
-      final var teamMapper = Telescope.mapper(
+      final var teamMapper = Telescope.mapperForward(
         CollectionTeamEntity.class,
         CollectionTeamDto.class,
         via(CollectionTeamEntity::members, CollectionTeamDto::members, userMapper)
       );
 
-      final var dto = teamMapper.forward(
+      final var dto = teamMapper.map(
         new CollectionTeamEntity(List.of(new UserEntity("alice", "a@x", new AddressEntity("NYC", "10001"))))
       );
 
@@ -542,13 +306,13 @@ class DeepMappingTest {
     void viaAutoLiftsThroughList() {
       // Build a UserEntity → UserDto element mapper with a rename that should fire on every list
       // element, not just at the auto-recursive default.
-      final TwoWayMapper<UserEntity, UserDto> userMapper = Telescope.mapper(
+      final Mapper<UserEntity, UserDto> userMapper = Telescope.mapperForward(
         UserEntity.class,
         UserDto.class,
         to(UserEntity::name, UserDto::fullName)
       );
       // The team mapper hands the element mapper to viaList — telescope lifts it through List.
-      final var teamMapper = Telescope.mapper(
+      final var teamMapper = Telescope.mapperForward(
         TeamHeadEntity.class,
         TeamHeadDto.class,
         via(TeamHeadEntity::members, TeamHeadDto::members, userMapper)
@@ -560,13 +324,12 @@ class DeepMappingTest {
           new UserEntity("bob", "b@x", new AddressEntity("NYC", "10001"))
         )
       );
-      final var dto = teamMapper.forward(entity);
+      final var dto = teamMapper.map(entity);
       assertEquals("platform", dto.name());
       assertEquals(2, dto.members().size());
       // The userMapper's rename row would have fired if telescope lifted it through the list.
       assertEquals("alice", dto.members().get(0).fullName());
       assertEquals("bob", dto.members().get(1).fullName());
-      assertEquals(entity, teamMapper.backward(dto));
     }
 
     // -- end via auto-lift --
@@ -576,20 +339,20 @@ class DeepMappingTest {
     void viaWinsOverAuto() {
       // An address mapper that "shouts" — replaces the city. Lets us see whether deep recursion
       // built it or our via override won.
-      final TwoWayMapper<AddressEntity, AddressDto> loudAddress = Telescope.mapper(
+      final Mapper<AddressEntity, AddressDto> loudAddress = Telescope.mapperForward(
         AddressEntity.class,
         AddressDto.class,
         to(AddressEntity::city, AddressDto::city, String::toUpperCase, String::toLowerCase),
         to(AddressEntity::zip, AddressDto::zip)
       );
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         UserEntity.class,
         UserDto.class,
         to(UserEntity::name, UserDto::fullName),
         via(UserEntity::address, UserDto::address, loudAddress)
       );
       final var entity = new UserEntity("alice", "a@x", new AddressEntity("nyc", "10001"));
-      final var dto = mapper.forward(entity);
+      final var dto = mapper.map(entity);
       assertEquals("NYC", dto.address().city()); // loudAddress shouted; auto would have left "nyc"
     }
   }
@@ -655,7 +418,7 @@ class DeepMappingTest {
       // Hibernate associations produce (entity.parent + entity.children pointing at the parent).
       // Before the per-traversal IdentityHashMap guard in DeepMap.lazyCacheIso, mapper.forward
       // would StackOverflow walking ref → ref → ref → ... indefinitely.
-      final var mapper = Telescope.mapper(CycEntity.class, CycDto.class);
+      final var mapper = Telescope.mapperForward(CycEntity.class, CycDto.class);
       final var alice = new CycEntity();
       alice.setName("alice");
       final var bob = new CycEntity();
@@ -663,7 +426,7 @@ class DeepMappingTest {
       alice.setRef(bob);
       bob.setRef(alice);
 
-      final var dto = mapper.forward(alice);
+      final var dto = mapper.map(alice);
       assertEquals("alice", dto.getName());
       assertEquals("bob", dto.getRef().getName());
       // Root participates in the active path: the first back-edge to alice is severed.
@@ -671,17 +434,16 @@ class DeepMappingTest {
     }
 
     @Test
-    @DisplayName("Node containing Optional<Node> resolves and round-trips")
+    @DisplayName("Node containing Optional<Node> resolves and converts")
     void selfReferentialNode() {
-      final var mapper = Telescope.mapper(NodeEntity.class, NodeDto.class);
+      final var mapper = Telescope.mapperForward(NodeEntity.class, NodeDto.class);
       final var leaf = new NodeEntity("leaf", Optional.empty());
       final var mid = new NodeEntity("mid", Optional.of(leaf));
       final var root = new NodeEntity("root", Optional.of(mid));
-      final var dto = mapper.forward(root);
+      final var dto = mapper.map(root);
       assertEquals("root", dto.label());
       assertEquals("mid", dto.child().orElseThrow().label());
       assertEquals("leaf", dto.child().orElseThrow().child().orElseThrow().label());
-      assertEquals(root, mapper.backward(dto));
     }
   }
 
@@ -693,18 +455,6 @@ class DeepMappingTest {
 
     record OddTgt(String name, int extraOnTarget) {}
 
-    @Test
-    @DisplayName("unmatched names on either side throw IllegalStateException at construction")
-    void unmatchedNamesThrow() {
-      final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(OddSrc.class, OddTgt.class).asTelescope()
-      );
-      assertTrue(
-        ex.getMessage().contains("extraOnTarget") || ex.getMessage().contains("extraOnSource"),
-        ex.getMessage()
-      );
-    }
-
     record MixedSrc(String name, AddressEntity address) {}
 
     record MixedTgt(String name, String address) {}
@@ -713,7 +463,7 @@ class DeepMappingTest {
     @DisplayName("incompatible component shapes throw — record vs scalar")
     void incompatibleShapesThrow() {
       final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(MixedSrc.class, MixedTgt.class).asTelescope()
+        Telescope.mapperForward(MixedSrc.class, MixedTgt.class)
       );
       assertTrue(ex.getMessage().contains("address"), ex.getMessage());
     }
@@ -722,12 +472,12 @@ class DeepMappingTest {
     @DisplayName("duplicate override rows for the same target field fail fast at construction")
     void duplicateOverrideRowsRejected() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           UserEntity.class,
           UserDto.class,
           to(UserEntity::name, UserDto::fullName),
           to(UserEntity::email, UserDto::fullName) // same target — silent overwrite was the bug
-        ).asTelescope()
+        )
       );
       assertTrue(ex.getMessage().contains("duplicate"), ex.getMessage());
     }
@@ -864,18 +614,17 @@ class DeepMappingTest {
   class WriteHints {
 
     @Test
-    @DisplayName("CONSTRUCTOR hint constructs an immutable all-args-only POJO round-trip")
+    @DisplayName("CONSTRUCTOR hint constructs an immutable all-args-only POJO")
     void constructorHintForImmutablePojo() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         OrderRecord.class,
         ImmutablePojo.class,
         writeBean(ImmutablePojo.class, CONSTRUCTOR)
       );
       final var src = new OrderRecord("SKU-1", 42);
-      final var pojo = mapper.forward(src);
+      final var pojo = mapper.map(src);
       assertEquals("SKU-1", pojo.getSku());
       assertEquals(42, pojo.getQty());
-      assertEquals(src, mapper.backward(pojo));
     }
 
     @Test
@@ -883,8 +632,8 @@ class DeepMappingTest {
     void autoWriterConstructorFallback() {
       // No writeBean hint — the new 4th rung in Beans.autoWriter picks ConstructorWriter on its own
       // because ImmutablePojo has exactly one public 2-arg ctor compiled with -parameters.
-      final var mapper = Telescope.mapper(OrderRecord.class, ImmutablePojo.class);
-      final var pojo = mapper.forward(new OrderRecord("SKU-2", 7));
+      final var mapper = Telescope.mapperForward(OrderRecord.class, ImmutablePojo.class);
+      final var pojo = mapper.map(new OrderRecord("SKU-2", 7));
       assertEquals("SKU-2", pojo.getSku());
       assertEquals(7, pojo.getQty());
     }
@@ -894,11 +643,15 @@ class DeepMappingTest {
     void constructorHintWinsOverBuilder() {
       // DualPojo has BOTH a builder() (autoWriter picks BuilderWriter) and an all-args constructor.
       // The builder mutates the name (appends "[built]"), so which strategy ran is visible.
-      final var unhinted = Telescope.mapper(DualRecord.class, DualPojo.class);
-      assertEquals("alice[built]", unhinted.forward(new DualRecord("alice", 9)).getName());
+      final var unhinted = Telescope.mapperForward(DualRecord.class, DualPojo.class);
+      assertEquals("alice[built]", unhinted.map(new DualRecord("alice", 9)).getName());
 
-      final var mapper = Telescope.mapper(DualRecord.class, DualPojo.class, writeBean(DualPojo.class, CONSTRUCTOR));
-      final var pojo = mapper.forward(new DualRecord("alice", 9));
+      final var mapper = Telescope.mapperForward(
+        DualRecord.class,
+        DualPojo.class,
+        writeBean(DualPojo.class, CONSTRUCTOR)
+      );
+      final var pojo = mapper.map(new DualRecord("alice", 9));
       assertEquals("alice", pojo.getName());
       assertEquals(9, pojo.getScore());
     }
@@ -907,11 +660,7 @@ class DeepMappingTest {
     @DisplayName("record-class hint is rejected at resolve time with a descriptive message")
     void recordClassHintRejected() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(
-          ImmutablePojo.class,
-          OrderRecord.class,
-          writeBean(OrderRecord.class, CONSTRUCTOR)
-        ).asTelescope()
+        Telescope.mapperForward(ImmutablePojo.class, OrderRecord.class, writeBean(OrderRecord.class, CONSTRUCTOR))
       );
       assertTrue(ex.getMessage().contains("record"), ex.getMessage());
     }
@@ -920,12 +669,12 @@ class DeepMappingTest {
     @DisplayName("duplicate hints for the same target class are rejected at resolve time")
     void duplicateHintsRejected() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           OrderRecord.class,
           ImmutablePojo.class,
           writeBean(ImmutablePojo.class, CONSTRUCTOR),
           writeBean(ImmutablePojo.class, SETTERS)
-        ).asTelescope()
+        )
       );
       assertTrue(ex.getMessage().contains("Duplicate"), ex.getMessage());
     }
@@ -934,7 +683,7 @@ class DeepMappingTest {
     @DisplayName("BUILDER hint on a class without a static builder() throws eagerly (not at first to())")
     void incompatibleStrategyEager() {
       assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(OrderRecord.class, ImmutablePojo.class, writeBean(ImmutablePojo.class, BUILDER)).asTelescope()
+        Telescope.mapperForward(OrderRecord.class, ImmutablePojo.class, writeBean(ImmutablePojo.class, BUILDER))
       );
     }
 
@@ -942,7 +691,7 @@ class DeepMappingTest {
     @DisplayName("a hint whose target class is never reached during recursion is reported, not silently dropped")
     void unusedHintRejected() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(OrderRecord.class, ImmutablePojo.class, writeBean(DualPojo.class, CONSTRUCTOR)).asTelescope()
+        Telescope.mapperForward(OrderRecord.class, ImmutablePojo.class, writeBean(DualPojo.class, CONSTRUCTOR))
       );
       assertTrue(ex.getMessage().contains("Unused"), ex.getMessage());
     }
@@ -953,8 +702,8 @@ class DeepMappingTest {
       // DualPojo has both a builder() and an all-args constructor — autoWriter would pick BUILDER,
       // which appends "[built]" to the name. With writeBeans(CONSTRUCTOR) as the default, the
       // engine must skip the builder and call the constructor, yielding the raw "alice".
-      final var mapper = Telescope.mapper(DualRecord.class, DualPojo.class, writeBeans(CONSTRUCTOR));
-      final var pojo = mapper.forward(new DualRecord("alice", 9));
+      final var mapper = Telescope.mapperForward(DualRecord.class, DualPojo.class, writeBeans(CONSTRUCTOR));
+      final var pojo = mapper.map(new DualRecord("alice", 9));
       assertEquals("alice", pojo.getName()); // not "alice[built]"
       assertEquals(9, pojo.getScore());
     }
@@ -964,13 +713,13 @@ class DeepMappingTest {
     void perClassHintWinsOverDefault() {
       // Default says CONSTRUCTOR, but per-class hint says BUILDER — builder wins for DualPojo, so
       // the builder's "[built]" suffix surfaces.
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         DualRecord.class,
         DualPojo.class,
         writeBeans(CONSTRUCTOR),
         writeBean(DualPojo.class, BUILDER)
       );
-      final var pojo = mapper.forward(new DualRecord("alice", 9));
+      final var pojo = mapper.map(new DualRecord("alice", 9));
       assertEquals("alice[built]", pojo.getName());
     }
 
@@ -978,7 +727,7 @@ class DeepMappingTest {
     @DisplayName("two writeBeans(…) defaults are rejected eagerly (at most one default per call)")
     void duplicateDefaultRejected() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(DualRecord.class, DualPojo.class, writeBeans(SETTERS), writeBeans(BUILDER)).asTelescope()
+        Telescope.mapperForward(DualRecord.class, DualPojo.class, writeBeans(SETTERS), writeBeans(BUILDER))
       );
       assertTrue(ex.getMessage().contains("writeBeans"), ex.getMessage());
     }
@@ -989,8 +738,8 @@ class DeepMappingTest {
       // resolve() returns successfully — the Iso is built lazily. The throw fires when
       // Reflective.BEANS.construct runs (first iso.to() call) and Beans.autoWriter can't pick a
       // strategy.
-      final var mapper = Telescope.mapper(AmbiguousRecord.class, AmbiguousCtorPojo.class);
-      final var ex = assertThrows(IllegalStateException.class, () -> mapper.forward(new AmbiguousRecord("x", "y")));
+      final var mapper = Telescope.mapperForward(AmbiguousRecord.class, AmbiguousCtorPojo.class);
+      final var ex = assertThrows(IllegalStateException.class, () -> mapper.map(new AmbiguousRecord("x", "y")));
       assertTrue(
         ex.getMessage().contains("name-based write strategy") || ex.getMessage().contains("writeBean"),
         ex.getMessage()
@@ -1022,13 +771,12 @@ class DeepMappingTest {
   class SetAndDeepNesting {
 
     @Test
-    @DisplayName("Set<Record> round-trips via Iso.liftSet")
+    @DisplayName("Set<Record> converts element by element")
     void setOfRecord() {
-      final var mapper = Telescope.mapper(TaggedE.class, TaggedD.class);
+      final var mapper = Telescope.mapperForward(TaggedE.class, TaggedD.class);
       final var src = new TaggedE(new LinkedHashSet<>(List.of(new TagE("red"), new TagE("blue"))));
-      final var dto = mapper.forward(src);
+      final var dto = mapper.map(src);
       assertEquals(Set.of(new TagD("red"), new TagD("blue")), dto.tags());
-      assertEquals(src, mapper.backward(dto));
     }
 
     @Test
@@ -1036,13 +784,12 @@ class DeepMappingTest {
     void setOfOptional() {
       // Set semantics: Optional.empty() is one element regardless of how many empties are added —
       // the liftSet javadoc documents this. We assert via Set.equals, not multiset semantics.
-      final var mapper = Telescope.mapper(SetOptE.class, SetOptD.class);
+      final var mapper = Telescope.mapperForward(SetOptE.class, SetOptD.class);
       final var src = new SetOptE(
         new LinkedHashSet<>(List.of(Optional.of(new TagE("a")), Optional.empty(), Optional.of(new TagE("b"))))
       );
-      final var dto = mapper.forward(src);
+      final var dto = mapper.map(src);
       assertEquals(Set.of(Optional.of(new TagD("a")), Optional.<TagD>empty(), Optional.of(new TagD("b"))), dto.items());
-      assertEquals(src, mapper.backward(dto));
     }
 
     // -- Optional<X> ↔ nullable X cross-paradigm bridge --
@@ -1052,41 +799,37 @@ class DeepMappingTest {
     record HasNullable(String name, String nickname) {}
 
     @Test
-    @DisplayName("Optional<X> source ↔ nullable X target: Optional.of(x) round-trips to x and back")
+    @DisplayName("Optional<X> source ↔ nullable X target: Optional.of(x) converts to x")
     void optionalToNullablePresent() {
-      final var mapper = Telescope.mapper(HasOptional.class, HasNullable.class);
+      final var mapper = Telescope.mapperForward(HasOptional.class, HasNullable.class);
       final var src = new HasOptional("alice", Optional.of("ally"));
-      final var dst = mapper.forward(src);
+      final var dst = mapper.map(src);
       assertEquals("alice", dst.name());
       assertEquals("ally", dst.nickname());
-      assertEquals(src, mapper.backward(dst));
     }
 
     @Test
-    @DisplayName("Optional<X> source ↔ nullable X target: Optional.empty() round-trips to null and back")
+    @DisplayName("Optional<X> source ↔ nullable X target: Optional.empty() converts to null")
     void optionalToNullableEmpty() {
-      final var mapper = Telescope.mapper(HasOptional.class, HasNullable.class);
+      final var mapper = Telescope.mapperForward(HasOptional.class, HasNullable.class);
       final var src = new HasOptional("alice", Optional.empty());
-      final var dst = mapper.forward(src);
+      final var dst = mapper.map(src);
       assertEquals("alice", dst.name());
       assertNull(dst.nickname());
-      assertEquals(src, mapper.backward(dst));
     }
 
     @Test
-    @DisplayName("nullable X source ↔ Optional<X> target: mirror direction round-trips identically")
+    @DisplayName("nullable X source ↔ Optional<X> target: the mirror direction converts too")
     void nullableToOptionalMirror() {
-      final var mapper = Telescope.mapper(HasNullable.class, HasOptional.class);
+      final var mapper = Telescope.mapperForward(HasNullable.class, HasOptional.class);
       final var srcPresent = new HasNullable("alice", "ally");
-      final var dstPresent = mapper.forward(srcPresent);
+      final var dstPresent = mapper.map(srcPresent);
       assertEquals("alice", dstPresent.name());
       assertEquals(Optional.of("ally"), dstPresent.nickname());
-      assertEquals(srcPresent, mapper.backward(dstPresent));
 
       final var srcAbsent = new HasNullable("bob", null);
-      final var dstAbsent = mapper.forward(srcAbsent);
+      final var dstAbsent = mapper.map(srcAbsent);
       assertEquals(Optional.empty(), dstAbsent.nickname());
-      assertEquals(srcAbsent, mapper.backward(dstAbsent));
     }
 
     // -- end Optional ↔ nullable --
@@ -1094,7 +837,7 @@ class DeepMappingTest {
     @Test
     @DisplayName("List<Map<K, Set<Record>>> resolves four nested container levels by construction")
     void fourLevelMixedContainer() {
-      final var mapper = Telescope.mapper(FourLevelE.class, FourLevelD.class);
+      final var mapper = Telescope.mapperForward(FourLevelE.class, FourLevelD.class);
       final var src = new FourLevelE(
         List.of(
           Map.of(
@@ -1105,10 +848,9 @@ class DeepMappingTest {
           )
         )
       );
-      final var dto = mapper.forward(src);
+      final var dto = mapper.map(src);
       assertEquals(Set.of(new TagD("x"), new TagD("y")), dto.data().get(0).get("alpha"));
       assertEquals(Set.of(new TagD("z")), dto.data().get(0).get("beta"));
-      assertEquals(src, mapper.backward(dto));
     }
   }
 
@@ -1121,47 +863,26 @@ class DeepMappingTest {
     record OrderPartner(String orderNumber, String customer) {}
 
     @Test
-    @DisplayName("without drop — strict mapper rejects the unmapped source field with a usable hint")
-    void strictModeRejectsUnmappedSource() {
-      final var ex = assertThrows(IllegalStateException.class, () ->
-        Telescope.mapper(OrderRich.class, OrderPartner.class)
-      );
-      assertTrue(ex.getMessage().contains("metadata"), ex.getMessage());
-      assertTrue(ex.getMessage().contains("no same-name target"), ex.getMessage());
-    }
-
-    @Test
     @DisplayName("with drop(OrderRich::metadata) — mapper builds; forward omits the field")
     void dropMakesForwardOmitTheField() {
-      final var mapper = Telescope.mapper(OrderRich.class, OrderPartner.class, drop(OrderRich::metadata));
+      final var mapper = Telescope.mapperForward(OrderRich.class, OrderPartner.class, drop(OrderRich::metadata));
       final var src = new OrderRich("ORD-1", "alice", "secret-internal");
-      final var dst = mapper.forward(src);
+      final var dst = mapper.map(src);
       assertEquals("ORD-1", dst.orderNumber());
       assertEquals("alice", dst.customer());
     }
 
     @Test
-    @DisplayName("with drop — backward reconstructs the source with a null in the dropped slot")
-    void dropMakesBackwardLeaveDroppedFieldNull() {
-      final var mapper = Telescope.mapper(OrderRich.class, OrderPartner.class, drop(OrderRich::metadata));
-      final var dst = new OrderPartner("ORD-1", "alice");
-      final var rebuilt = mapper.backward(dst);
-      assertEquals("ORD-1", rebuilt.orderNumber());
-      assertEquals("alice", rebuilt.customer());
-      assertNull(rebuilt.metadata());
-    }
-
-    @Test
     @DisplayName("drop composes with to(...) renames in the same mapper")
     void dropComposesWithRename() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         OrderRich.class,
         OrderPartner.class,
         to(OrderRich::customer, OrderPartner::customer),
         drop(OrderRich::metadata)
       );
       final var src = new OrderRich("ORD-1", "alice", "metadata-value");
-      final var dst = mapper.forward(src);
+      final var dst = mapper.map(src);
       assertEquals("alice", dst.customer());
       assertEquals("ORD-1", dst.orderNumber());
     }
@@ -1170,7 +891,12 @@ class DeepMappingTest {
     @DisplayName("duplicate drop on the same source field — same fail-fast guard as a duplicate to(...) row")
     void duplicateDropRejected() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(OrderRich.class, OrderPartner.class, drop(OrderRich::metadata), drop(OrderRich::metadata))
+        Telescope.mapperForward(
+          OrderRich.class,
+          OrderPartner.class,
+          drop(OrderRich::metadata),
+          drop(OrderRich::metadata)
+        )
       );
       assertTrue(ex.getMessage().contains("metadata"), ex.getMessage());
       assertTrue(ex.getMessage().contains("duplicate"), ex.getMessage());
@@ -1188,30 +914,15 @@ class DeepMappingTest {
     @Test
     @DisplayName("two-arg drop scopes the elision to a specific nested (source, target) pair only")
     void twoArgDropAppliesAtNestedPair() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         ShipmentRich.class,
         ShipmentPartner.class,
         drop(CustomerRich::tags, CustomerPartner.class)
       );
       final var src = new ShipmentRich("S-1", new CustomerRich("alice", Set.of("vip", "newsletter")));
-      final var dst = mapper.forward(src);
+      final var dst = mapper.map(src);
       assertEquals("S-1", dst.code());
       assertEquals("alice", dst.customer().name());
-    }
-
-    @Test
-    @DisplayName("two-arg drop backward leaves the dropped nested slot null")
-    void twoArgDropBackwardLeavesNull() {
-      final var mapper = Telescope.mapper(
-        ShipmentRich.class,
-        ShipmentPartner.class,
-        drop(CustomerRich::tags, CustomerPartner.class)
-      );
-      final var dst = new ShipmentPartner("S-1", new CustomerPartner("alice"));
-      final var rebuilt = mapper.backward(dst);
-      assertEquals("S-1", rebuilt.code());
-      assertEquals("alice", rebuilt.customer().name());
-      assertNull(rebuilt.customer().tags());
     }
 
     @Test
@@ -1226,7 +937,7 @@ class DeepMappingTest {
       // unmatched `tags` source field — it just drops it silently. The top-level mapper
       // constructs successfully.
       final var mapper = assertDoesNotThrow(() ->
-        Telescope.mapper(ShipmentRich.class, ShipmentPartner.class, drop(CustomerRich::tags))
+        Telescope.mapperForward(ShipmentRich.class, ShipmentPartner.class, drop(CustomerRich::tags))
       );
       assertNotNull(mapper);
     }

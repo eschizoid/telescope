@@ -5,12 +5,10 @@ import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.constant;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
-import static io.github.eschizoid.telescope.mapping.Mapping.zip;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -39,7 +37,7 @@ class DeepMapBranchTest {
     @Test
     @DisplayName("constant(tgt, value) lands the value at the target field on forward")
     void constantForwardLandsValue() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcRecord.class,
         TgtRecord.class,
         to(SrcRecord::id, TgtRecord::id),
@@ -48,16 +46,13 @@ class DeepMapBranchTest {
         constant(TgtRecord::traceId, "fixed-trace")
       );
 
-      assertEquals(
-        new TgtRecord("e-1", "a@b", "production", "fixed-trace"),
-        mapper.forward(new SrcRecord("e-1", "a@b"))
-      );
+      assertEquals(new TgtRecord("e-1", "a@b", "production", "fixed-trace"), mapper.map(new SrcRecord("e-1", "a@b")));
     }
 
     @Test
     @DisplayName("compute(tgt, supplier) runs the supplier on forward")
     void computeForwardRunsSupplier() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcRecord.class,
         TgtRecord.class,
         to(SrcRecord::id, TgtRecord::id),
@@ -66,47 +61,7 @@ class DeepMapBranchTest {
         compute(TgtRecord::traceId, () -> "generated-" + 42)
       );
 
-      assertEquals("generated-42", mapper.forward(new SrcRecord("e-1", "a@b")).traceId());
-    }
-  }
-
-  @Nested
-  @DisplayName("applyForward / applyBackward — TelescopeToTelescope ZIP")
-  class ZipBranches {
-
-    record CartLine(String sku, int qty) {}
-
-    record DtoLine(String code, int count) {}
-
-    record Cart(List<CartLine> lines) {}
-
-    record CartDto(List<DtoLine> rows) {}
-
-    @Test
-    @DisplayName("zip cardinality mismatch on forward throws with a self-diagnosing message")
-    void zipCardinalityMismatch() {
-      final var mapper = Telescope.mapper(
-        Cart.class,
-        CartDto.class,
-        zip(
-          Telescope.of(Cart.class).each(Cart::lines).field(CartLine::sku),
-          Telescope.of(CartDto.class).each(CartDto::rows).field(DtoLine::code)
-        ),
-        zip(
-          Telescope.of(Cart.class).each(Cart::lines).field(CartLine::qty),
-          Telescope.of(CartDto.class).each(CartDto::rows).field(DtoLine::count)
-        )
-      );
-
-      final var src = new Cart(List.of(new CartLine("a", 1), new CartLine("b", 2)));
-      final var seed = new CartDto(List.of(new DtoLine("x", 0), new DtoLine("y", 0), new DtoLine("z", 0)));
-
-      // forward writes positionally into the seed; mismatching cardinality should throw.
-      final var ex = assertThrows(IllegalStateException.class, () -> mapper.asTelescope().set(src, seed));
-      assertTrue(
-        ex.getMessage().toLowerCase().contains("cardinality"),
-        () -> "expected message to mention cardinality, was: " + ex.getMessage()
-      );
+      assertEquals("generated-42", mapper.map(new SrcRecord("e-1", "a@b")).traceId());
     }
   }
 
@@ -157,7 +112,7 @@ class DeepMapBranchTest {
     @Test
     @DisplayName("writeBeans(SETTERS) default routes through extractDefaultStrategy → applies to unhinted targets")
     void defaultWriteHintApplies() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcRecord.class,
         TgtBean.class,
         to(SrcRecord::id, TgtBean::getId),
@@ -167,7 +122,7 @@ class DeepMapBranchTest {
         writeBeans(SETTERS)
       );
 
-      final var out = mapper.forward(new SrcRecord("e-1", "a@b"));
+      final var out = mapper.map(new SrcRecord("e-1", "a@b"));
       assertEquals("e-1", out.getId());
       assertEquals("a@b", out.getEmail());
       assertEquals("production", out.getTenant());
@@ -178,7 +133,7 @@ class DeepMapBranchTest {
     @DisplayName("duplicate writeBeans(...) default throws at resolve time")
     void duplicateDefaultThrows() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(
+        Telescope.mapperForward(
           SrcRecord.class,
           TgtBean.class,
           to(SrcRecord::id, TgtBean::getId),

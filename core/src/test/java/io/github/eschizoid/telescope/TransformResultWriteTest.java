@@ -111,23 +111,6 @@ class TransformResultWriteTest {
   }
 
   @Test
-  @DisplayName("a backward result is checked against the source's setter")
-  void aBackwardResultIsChecked() {
-    final var mapper = Telescope.mapper(
-      Src.class,
-      Tgt.class,
-      Mapping.<Src, Tgt, Object, String>to(Src::getValue, Tgt::getValue, String::valueOf, v -> v.length())
-    );
-    final var target = new Tgt();
-    target.setValue("abc");
-    final var refused = assertThrows(ClassCastException.class, () -> mapper.backward(target));
-    assertEquals(
-      PairingMessages.resultClassMismatch(Src.class.getTypeName(), "value", "java.lang.Integer", "java.lang.String"),
-      refused.getMessage()
-    );
-  }
-
-  @Test
   @DisplayName("a builder writes through the overload the property's type chooses")
   void aBuilderWritesThroughTheChosenOverload() {
     final var mapper = Telescope.mapperForward(

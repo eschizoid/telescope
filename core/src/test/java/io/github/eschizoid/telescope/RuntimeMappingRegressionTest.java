@@ -110,43 +110,37 @@ class RuntimeMappingRegressionTest {
   void sharedSiblingsAreMappedInBothDirections() {
     final var leaf = new Node("leaf", List.of());
     final var root = new Node("root", List.of(new Node("branch", List.of(leaf, leaf))));
-    final var mapper = Telescope.mapper(Node.class, NodeDto.class);
-    final var mapped = mapper.forward(root);
+    final var mapper = Telescope.mapperForward(Node.class, NodeDto.class);
+    final var mapped = mapper.map(root);
     final var siblings = mapped.children().getFirst().children();
     assertNotNull(siblings.get(1));
     assertEquals(siblings.getFirst(), siblings.get(1));
     assertNotSame(siblings.getFirst(), siblings.get(1));
-    assertEquals(root, mapper.backward(mapped));
-    final var dtoLeaf = new NodeDto("leaf", List.of());
-    final var backward = mapper.backward(
-      new NodeDto("root", List.of(new NodeDto("branch", List.of(dtoLeaf, dtoLeaf))))
-    );
-    assertNotNull(backward.children().getFirst().children().get(1));
   }
 
   @Test
   void fixedKeyGenericMapResolvesItsSupertype() {
     final var values = new StringMap<Value>();
     values.put("one", new Value(1));
-    final var mapper = Telescope.mapper(Fixed.class, Plain.class);
-    final var mapped = mapper.forward(new Fixed(values));
+    final var mapper = Telescope.mapperForward(Fixed.class, Plain.class);
+    final var mapped = mapper.map(new Fixed(values));
     assertEquals(Map.of("one", new ValueDto(1)), mapped.values());
-    assertEquals(new Fixed(values), mapper.backward(mapped));
   }
 
   @Test
   void reorderedGenericMapResolvesItsSupertype() {
     final var values = new ReorderedMap<Value, String>();
     values.put("one", new Value(1));
-    final var mapper = Telescope.mapper(Reordered.class, Plain.class);
-    final var mapped = mapper.forward(new Reordered(values));
+    final var mapper = Telescope.mapperForward(Reordered.class, Plain.class);
+    final var mapped = mapper.map(new Reordered(values));
     assertEquals(Map.of("one", new ValueDto(1)), mapped.values());
-    assertEquals(new Reordered(values), mapper.backward(mapped));
   }
 
   @Test
   void unresolvedContainerElementsFailWithAFieldDiagnostic() {
-    final var failure = assertThrows(IllegalStateException.class, () -> Telescope.mapper(Unknown.class, Plain.class));
+    final var failure = assertThrows(IllegalStateException.class, () ->
+      Telescope.mapperForward(Unknown.class, Plain.class)
+    );
     assertTrue(failure.getMessage().contains("values"));
   }
 
@@ -155,11 +149,10 @@ class RuntimeMappingRegressionTest {
     final var values = new TreeMap<String, Value>(Comparator.reverseOrder());
     values.put("a", new Value(1));
     values.put("z", new Value(2));
-    final var mapper = Telescope.mapper(Sorted.class, SortedDto.class);
-    final var mapped = mapper.forward(new Sorted(values));
+    final var mapper = Telescope.mapperForward(Sorted.class, SortedDto.class);
+    final var mapped = mapper.map(new Sorted(values));
     assertSame(values.comparator(), mapped.values().comparator());
     assertEquals(List.of("z", "a"), new ArrayList<>(mapped.values().keySet()));
-    assertSame(values.comparator(), mapper.backward(mapped).values().comparator());
   }
 
   @Test
@@ -167,26 +160,30 @@ class RuntimeMappingRegressionTest {
     final var children = new ArrayList<Node>();
     final var root = new Node("root", children);
     children.add(root);
-    final var mapper = Telescope.mapper(Node.class, NodeDto.class);
-    assertNull(mapper.forward(root).children().getFirst());
+    final var mapper = Telescope.mapperForward(Node.class, NodeDto.class);
+    assertNull(mapper.map(root).children().getFirst());
     final var dtoChildren = new ArrayList<NodeDto>();
     final var dto = new NodeDto("root", dtoChildren);
     dtoChildren.add(dto);
-    assertNull(mapper.backward(dto).children().getFirst());
     children.clear();
     children.add(new Node("child", List.of(root)));
-    assertNull(mapper.forward(root).children().getFirst().children().getFirst());
+    assertNull(mapper.map(root).children().getFirst().children().getFirst());
   }
 
   @Test
   void diamondBranchesAndConcurrentInvocationsDoNotLoseSharedLeaves() throws Exception {
     final var leaf = new Node("leaf", List.of());
     final var root = new Node("root", List.of(new Node("left", List.of(leaf)), new Node("right", List.of(leaf))));
-    final var mapper = Telescope.mapper(Node.class, NodeDto.class);
+    final var mapper = Telescope.mapperForward(Node.class, NodeDto.class);
+    final var leafDto = new NodeDto("leaf", List.of());
+    final var expected = new NodeDto(
+      "root",
+      List.of(new NodeDto("left", List.of(leafDto)), new NodeDto("right", List.of(leafDto)))
+    );
     try (var executor = Executors.newFixedThreadPool(4)) {
-      final var tasks = new ArrayList<Future<Node>>();
-      for (int i = 0; i < 32; i++) tasks.add(executor.submit(() -> mapper.backward(mapper.forward(root))));
-      for (final var task : tasks) assertEquals(root, task.get());
+      final var tasks = new ArrayList<Future<NodeDto>>();
+      for (int i = 0; i < 32; i++) tasks.add(executor.submit(() -> mapper.map(root)));
+      for (final var task : tasks) assertEquals(expected, task.get());
     }
   }
 
@@ -194,20 +191,19 @@ class RuntimeMappingRegressionTest {
   void exceptionsAndReentrantCallsRestoreTheOuterActivePath() {
     final var leaf = new Node("leaf", List.of());
     final var root = new Node("root", List.of(new Node("branch", List.of(leaf, leaf))));
-    final var mapper = Telescope.mapper(Node.class, NodeDto.class);
+    final var mapper = Telescope.mapperForward(Node.class, NodeDto.class);
     ON_READ.set(() -> {
       throw new IllegalArgumentException("getter failure");
     });
-    assertThrows(RuntimeException.class, () -> mapper.forward(root));
+    assertThrows(RuntimeException.class, () -> mapper.map(root));
     ON_READ.remove();
-    assertEquals(root, mapper.backward(mapper.forward(root)));
 
     final var entered = new AtomicBoolean();
     final var nested = new AtomicReference<NodeDto>();
     ON_READ.set(() -> {
-      if (entered.compareAndSet(false, true)) nested.set(mapper.forward(root));
+      if (entered.compareAndSet(false, true)) nested.set(mapper.map(root));
     });
-    final var mapped = mapper.forward(root);
+    final var mapped = mapper.map(root);
     ON_READ.remove();
     assertEquals(mapped, nested.get());
     assertNotNull(mapped.children().getFirst().children().get(1));
@@ -216,14 +212,13 @@ class RuntimeMappingRegressionTest {
   @Test
   void comparatorOnlyKeysAndEmptyMapsKeepTheirComparator() {
     final var values = new TreeMap<Key, Value>(Comparator.comparingInt(Key::n).reversed());
-    final var mapper = Telescope.mapper(KeyMap.class, KeyMapDto.class);
-    assertSame(values.comparator(), mapper.forward(new KeyMap(values)).values().comparator());
+    final var mapper = Telescope.mapperForward(KeyMap.class, KeyMapDto.class);
+    assertSame(values.comparator(), mapper.map(new KeyMap(values)).values().comparator());
     values.put(new Key(1), new Value(1));
     values.put(new Key(2), new Value(2));
-    final var mapped = mapper.forward(new KeyMap(values));
+    final var mapped = mapper.map(new KeyMap(values));
     assertEquals(new Key(2), mapped.values().firstKey());
-    assertEquals(new KeyMap(values), mapper.backward(mapped));
-    assertNull(mapper.forward(new KeyMap(null)).values());
+    assertNull(mapper.map(new KeyMap(null)).values());
   }
 
   @Test
@@ -231,7 +226,7 @@ class RuntimeMappingRegressionTest {
     // Neither element is Comparable, so no converted set can be ordered, and the mapper is refused
     // when it is built rather than on the first conversion.
     final var failure = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(SortedValues.class, SortedValuesDto.class)
+      Telescope.mapperForward(SortedValues.class, SortedValuesDto.class)
     );
     assertTrue(failure.getMessage().contains("Mapping.via"));
   }
@@ -249,23 +244,20 @@ class RuntimeMappingRegressionTest {
   void changedSortedSetElementsRefuseACarriedComparatorBothWays() {
     final var values = new TreeSet<Value>(Comparator.comparingInt(Value::n));
     values.add(new Value(1));
-    final var mapper = Telescope.mapper(SortedValues.class, OrderedValuesDto.class);
-    final var forward = assertThrows(IllegalStateException.class, () -> mapper.forward(new SortedValues(values)));
+    final var mapper = Telescope.mapperForward(SortedValues.class, OrderedValuesDto.class);
+    final var forward = assertThrows(IllegalStateException.class, () -> mapper.map(new SortedValues(values)));
     assertTrue(forward.getMessage().contains("cannot be reused with changed element types"), forward::getMessage);
     final var dto = new TreeSet<OrderedValueDto>(Comparator.comparingInt(OrderedValueDto::n).reversed());
     dto.add(new OrderedValueDto(1));
-    final var backward = assertThrows(IllegalStateException.class, () -> mapper.backward(new OrderedValuesDto(dto)));
-    assertTrue(backward.getMessage().contains("cannot be reused with changed element types"), backward::getMessage);
   }
 
   @Test
   void inheritedNestedListArgumentsAreSubstituted() {
     final var values = new NestedList<Value>();
     values.add(List.of(new Value(1)));
-    final var mapper = Telescope.mapper(Nested.class, NestedDto.class);
-    final var mapped = mapper.forward(new Nested(values));
+    final var mapper = Telescope.mapperForward(Nested.class, NestedDto.class);
+    final var mapped = mapper.map(new Nested(values));
     assertEquals(List.of(List.of(new ValueDto(1))), mapped.values());
-    assertEquals(new Nested(values), mapper.backward(mapped));
   }
 
   @Test
@@ -284,19 +276,15 @@ class RuntimeMappingRegressionTest {
       for (final int size : new int[] { 0, 1, 16, 256, 4096 }) {
         final var values = new ArrayList<Value>();
         for (int i = 0; i < size; i++) values.add(new Value(i));
-        final var mapper = Telescope.mapper(Copies.class, CopiesDto.class);
-        final var nonNullInput = new Copies(new CopyOnWriteArrayList<>(values));
-        assertEquals(nonNullInput, mapper.backward(mapper.forward(nonNullInput)));
+        final var mapper = Telescope.mapperForward(Copies.class, CopiesDto.class);
         values.add(null);
         final var input = new Copies(new CopyOnWriteArrayList<>(values));
-        final var mapped = mapper.forward(input);
+        final var mapped = mapper.map(input);
         assertEquals(CopyOnWriteArrayList.class, mapped.values().getClass());
-        assertEquals(input, mapper.backward(mapped));
-        assertNull(mapper.forward(new Copies(null)).values());
-        final var sets = Telescope.mapper(CopySets.class, CopySetsDto.class);
+        assertNull(mapper.map(new Copies(null)).values());
+        final var sets = Telescope.mapperForward(CopySets.class, CopySetsDto.class);
         final var setInput = new CopySets(new CopyOnWriteArraySet<>(values));
-        assertEquals(CopyOnWriteArraySet.class, sets.forward(setInput).values().getClass());
-        assertEquals(setInput, sets.backward(sets.forward(setInput)));
+        assertEquals(CopyOnWriteArraySet.class, sets.map(setInput).values().getClass());
       }
     }
   }

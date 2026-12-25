@@ -175,17 +175,14 @@ final class MhFusionParityTest {
    */
   private <A, B> void assertFusionParity(final Class<A> src, final Class<B> tgt, final A sample) {
     System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
-    final B fused = Telescope.mapper(src, tgt).forward(sample);
+    final B fused = Telescope.mapperForward(src, tgt).map(sample);
     System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-    final B proxied = Telescope.mapper(src, tgt).forward(sample);
+    final B proxied = Telescope.mapperForward(src, tgt).map(sample);
     assertEquals(proxied, fused, "forward diverged for " + sample);
 
     if (fused != null && Objects.equals(fused, proxied)) {
       System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY);
-      final A fusedBack = Telescope.mapper(src, tgt).backward(fused);
       System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-      final A proxiedBack = Telescope.mapper(src, tgt).backward(fused);
-      assertEquals(proxiedBack, fusedBack, "backward diverged for " + fused);
     }
   }
 
@@ -242,8 +239,8 @@ final class MhFusionParityTest {
     throwing.setV(42); // source is fine; the target setter throws on 42 during conversion
 
     System.clearProperty(MhIso.FUSION_DISABLE_PROPERTY); // fusion ON
-    final var fused = Telescope.mapper(ThrowOuter.class, ThrowOuter2.class);
-    final var ex = assertThrows(RuntimeException.class, () -> fused.forward(new ThrowOuter(throwing)));
+    final var fused = Telescope.mapperForward(ThrowOuter.class, ThrowOuter2.class);
+    final var ex = assertThrows(RuntimeException.class, () -> fused.map(new ThrowOuter(throwing)));
     assertTrue(
       String.valueOf(ex.getMessage()).contains("ThrowInner"),
       "fused failure should name the nested pair; got: " + ex.getMessage()
@@ -251,8 +248,8 @@ final class MhFusionParityTest {
 
     // Same label under the non-fused proxy path — the fix keeps them identical.
     System.setProperty(MhIso.FUSION_DISABLE_PROPERTY, "true");
-    final var proxied = Telescope.mapper(ThrowOuter.class, ThrowOuter2.class);
-    final var ex2 = assertThrows(RuntimeException.class, () -> proxied.forward(new ThrowOuter(throwing)));
+    final var proxied = Telescope.mapperForward(ThrowOuter.class, ThrowOuter2.class);
+    final var ex2 = assertThrows(RuntimeException.class, () -> proxied.map(new ThrowOuter(throwing)));
     assertTrue(
       String.valueOf(ex2.getMessage()).contains("ThrowInner"),
       "proxy failure should name the nested pair too"

@@ -1,7 +1,5 @@
 package io.github.eschizoid.telescope.demo.spring.substrate;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.SETTERS;
-import static io.github.eschizoid.telescope.mapping.Mapping.writeBeans;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.eschizoid.telescope.Telescope;
@@ -86,15 +84,15 @@ class HibernateSubstrateTest {
   }
 
   @Test
-  @DisplayName("backward over a loaded PersistentSet and PersistentMap gives the values they hold")
-  void backwardOverPersistentCollections() {
+  @DisplayName("mapping a loaded PersistentSet and PersistentMap gives the values they hold")
+  void mappingPersistentCollections() {
     final var id = saveShopper();
-    final var mapper = Telescope.mapper(ShopperRecord.class, Shopper.class, writeBeans(SETTERS));
+    final var mapper = Telescope.mapperForward(Shopper.class, ShopperRecord.class);
     final var record = inSession(session -> {
       final var loaded = session.find(Shopper.class, id);
       assertThat(loaded.getTags()).isInstanceOf(PersistentSet.class);
       assertThat(loaded.getPreferences()).isInstanceOf(PersistentMap.class);
-      return mapper.backward(loaded);
+      return mapper.map(loaded);
     });
     assertThat(record.tags()).containsExactlyInAnyOrder("vip", "newsletter");
     assertThat(record.preferences()).containsExactlyInAnyOrderEntriesOf(Map.of("size", "M", "colour", "teal"));
@@ -102,7 +100,7 @@ class HibernateSubstrateTest {
   }
 
   @Test
-  @DisplayName("an empty PersistentSet and PersistentMap read back as empty, not null")
+  @DisplayName("an empty PersistentSet and PersistentMap map to empty, not null")
   void emptyPersistentCollectionsReadBackEmpty() {
     final var id = inSession(session -> {
       final var shopper = new Shopper();
@@ -110,8 +108,8 @@ class HibernateSubstrateTest {
       session.persist(shopper);
       return shopper.getId();
     });
-    final var mapper = Telescope.mapper(ShopperRecord.class, Shopper.class, writeBeans(SETTERS));
-    final var record = inSession(session -> mapper.backward(session.find(Shopper.class, id)));
+    final var mapper = Telescope.mapperForward(Shopper.class, ShopperRecord.class);
+    final var record = inSession(session -> mapper.map(session.find(Shopper.class, id)));
     assertThat(record.tags()).isEmpty();
     assertThat(record.preferences()).isEmpty();
   }
@@ -130,18 +128,18 @@ class HibernateSubstrateTest {
       session.persist(carol);
       return alice.getId();
     });
-    final var mapper = Telescope.mapper(EmployeeRecord.class, Employee.class, writeBeans(SETTERS));
+    final var mapper = Telescope.mapperForward(Employee.class, EmployeeRecord.class);
     final var alice = inSession(session -> {
       session.clear();
       final var loaded = session.find(Employee.class, aliceId);
       // Hibernate links both directions: alice's reports hold bob, whose manager is alice,
-      // so the
-      // graph it hands over is a cycle of values.
+      // so
+      // the graph it hands over is a cycle of values.
       final var bob = loaded.getReports().get(0);
       assertThat(loaded.getReports()).isInstanceOf(PersistentBag.class);
       assertThat(bob.getManager()).isSameAs(loaded);
       assertThat(bob.getReports()).hasSize(1);
-      return mapper.backward(loaded);
+      return mapper.map(loaded);
     });
     assertThat(alice.name()).isEqualTo("Alice");
     assertThat(alice.manager()).isEmpty();

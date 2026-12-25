@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -71,8 +71,8 @@ class ConversionOrderTest {
    */
   public static final class OrderMapper {
 
-    public static TwoWayMapper<OrderSource, OrderBean> build() {
-      return Telescope.mapper(
+    public static Mapper<OrderSource, OrderBean> build() {
+      return Telescope.mapperForward(
         OrderSource.class,
         OrderBean.class,
         to(OrderSource::firstCo, OrderBean::getFirstCo, ConversionOrderTest::logged, ConversionOrderTest::logged),
@@ -90,13 +90,11 @@ class ConversionOrderTest {
     // Each class is loaded by name, so this test names neither the bean's getters nor its setters,
     // and the first class to name them is OrderNames.
     Class.forName(ConversionOrderTest.class.getName() + "$OrderNames");
-    final var mapper = (TwoWayMapper<Object, Object>) Class.forName(
-      ConversionOrderTest.class.getName() + "$OrderMapper"
-    )
+    final var mapper = (Mapper<Object, Object>) Class.forName(ConversionOrderTest.class.getName() + "$OrderMapper")
       .getMethod("build")
       .invoke(null);
     LOG.setLength(0);
-    mapper.forward(new OrderSource("1", "2"));
+    mapper.map(new OrderSource("1", "2"));
     assertEquals("1;2;", LOG.toString());
   }
 
@@ -107,36 +105,4 @@ class ConversionOrderTest {
   public record YxFirst(String yCo, String xCo) {}
 
   public record YxFirstTarget(String yCo, String xCo) {}
-
-  @Test
-  @DisplayName(
-    "patch converts in the source's component order, for two sources holding the same fields the other way round"
-  )
-  void patchConvertsInTheSourcesComponentOrder() {
-    // Both patch tables hold the keys xCo and yCo, entered in opposite orders. Their hash codes
-    // differ in the lowest bit, so an immutable copy of either table never puts the two in one
-    // probe slot, and iterates them in one order whatever order they were entered in: a copy that
-    // drops the entry order gets one of these two wrong in every JVM.
-    // Each mapper's rows are given in the other order from its source's components, which is the
-    // order patch has to follow.
-    final var xy = Telescope.mapper(
-      XyFirst.class,
-      XyFirstTarget.class,
-      to(XyFirst::yCo, XyFirstTarget::yCo, ConversionOrderTest::logged, ConversionOrderTest::logged),
-      to(XyFirst::xCo, XyFirstTarget::xCo, ConversionOrderTest::logged, ConversionOrderTest::logged)
-    );
-    final var yx = Telescope.mapper(
-      YxFirst.class,
-      YxFirstTarget.class,
-      to(YxFirst::xCo, YxFirstTarget::xCo, ConversionOrderTest::logged, ConversionOrderTest::logged),
-      to(YxFirst::yCo, YxFirstTarget::yCo, ConversionOrderTest::logged, ConversionOrderTest::logged)
-    );
-    LOG.setLength(0);
-    xy.patch(new XyFirst("a", "b"), new XyFirstTarget("x", "y"));
-    final var xyOrder = LOG.toString();
-    LOG.setLength(0);
-    yx.patch(new YxFirst("b", "a"), new YxFirstTarget("y", "x"));
-    final var yxOrder = LOG.toString();
-    assertEquals("x;y; and y;x;", xyOrder + " and " + yxOrder);
-  }
 }

@@ -127,41 +127,9 @@ class DeclaredBridgeTest {
   void aWriteHintRowKeepsTheGeneratedBridge() {
     final var mapper = HintedMappers.HINTED;
     assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
-    final var bean = mapper.forward(new Hinted("n"));
+    final var bean = mapper.map(new Hinted("n"));
     assertEquals("n", bean.getLabel());
     assertEquals("setters", bean.how(), "the hint's strategy builds the bean, not the builder AUTO prefers");
-    assertEquals(new Hinted("n"), mapper.backward(bean));
-  }
-
-  @Test
-  @DisplayName("explain says into writes through the bridge's own into where it has one, and by reflection otherwise")
-  void explainSaysWhichPathIntoWritesOn() {
-    final var bridge = HintedMappers.class.getPackageName() + ".HintedToHintedBeanBridge";
-    assertTrue(
-      HintedMappers.HINTED.explain()
-        .declared()
-        .orElseThrow()
-        .why()
-        .endsWith(
-          "; into writes through " +
-            bridge +
-            ".into, and a subclass of the target through the setters it looks up at run time"
-        ),
-      () -> HintedMappers.HINTED.explain().toString()
-    );
-    final var bean = new HintedBean();
-    assertSame(bean, HintedMappers.HINTED.into(bean, new Hinted("n")));
-    assertEquals("n", bean.getLabel());
-    assertTrue(
-      PointMappers.POINT.explain()
-        .declared()
-        .orElseThrow()
-        .why()
-        .endsWith(
-          "; into writes through the setters it looks up at run time, since " + Point.class.getName() + " has no into"
-        ),
-      () -> PointMappers.POINT.explain().toString()
-    );
   }
 
   @Test

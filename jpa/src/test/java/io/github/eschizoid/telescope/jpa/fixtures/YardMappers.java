@@ -3,7 +3,7 @@ package io.github.eschizoid.telescope.jpa.fixtures;
 import io.github.eschizoid.telescope.Telescope;
 import io.github.eschizoid.telescope.annotations.Bridge;
 import io.github.eschizoid.telescope.conversion.EditMapper;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
  * The mappers that write a crate, a rack and a pallet in place, each compiled into a bridge by
@@ -16,15 +16,15 @@ public final class YardMappers {
 
   /** {@code CRATE.into(crate, form)}. */
   @Bridge
-  public static final TwoWayMapper<CrateForm, Crate> CRATE = Telescope.mapper(CrateForm.class, Crate.class);
+  public static final Mapper<CrateForm, Crate> CRATE = Telescope.mapperForward(CrateForm.class, Crate.class);
 
   /** {@code RACK.into(rack, form)}. */
   @Bridge
-  public static final TwoWayMapper<RackForm, Rack> RACK = Telescope.mapper(RackForm.class, Rack.class);
+  public static final Mapper<RackForm, Rack> RACK = Telescope.mapperForward(RackForm.class, Rack.class);
 
   /** {@code PALLET.into(pallet, form)}. */
   @Bridge
-  public static final TwoWayMapper<PalletForm, Pallet> PALLET = Telescope.mapper(PalletForm.class, Pallet.class);
+  public static final Mapper<PalletForm, Pallet> PALLET = Telescope.mapperForward(PalletForm.class, Pallet.class);
 
   /** {@code PALLET_PATCH.patchInto(pallet, form)}. */
   @Bridge

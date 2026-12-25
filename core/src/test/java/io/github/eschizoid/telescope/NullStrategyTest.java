@@ -37,9 +37,9 @@ class NullStrategyTest {
     @Test
     @DisplayName("no hint → null source values land as null on target (v0.x behaviour)")
     void defaultIsPropagate() {
-      final var mapper = Telescope.mapper(Src.class, Dst.class);
+      final var mapper = Telescope.mapperForward(Src.class, Dst.class);
 
-      final var allNull = mapper.forward(new Src(null, null, null, null, null));
+      final var allNull = mapper.map(new Src(null, null, null, null, null));
 
       assertNull(allNull.name());
       assertNull(allNull.count());
@@ -51,9 +51,9 @@ class NullStrategyTest {
     @Test
     @DisplayName("explicit PROPAGATE hint matches the no-hint behaviour")
     void explicitPropagate() {
-      final var mapper = Telescope.mapper(Src.class, Dst.class, nullSourceValues(PROPAGATE));
+      final var mapper = Telescope.mapperForward(Src.class, Dst.class, nullSourceValues(PROPAGATE));
 
-      assertNull(mapper.forward(new Src(null, null, null, null, null)).name());
+      assertNull(mapper.map(new Src(null, null, null, null, null)).name());
     }
   }
 
@@ -64,9 +64,9 @@ class NullStrategyTest {
     @Test
     @DisplayName("String → empty, Integer → 0, collections → empty singletons via auto-recursion")
     void scalarAndCollectionDefaults() {
-      final var mapper = Telescope.mapper(Src.class, Dst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(Src.class, Dst.class, nullSourceValues(DEFAULT));
 
-      final var defaulted = mapper.forward(new Src(null, null, null, null, null));
+      final var defaulted = mapper.map(new Src(null, null, null, null, null));
 
       assertEquals("", defaulted.name(), "String → \"\"");
       assertEquals(0, defaulted.count(), "Integer → 0");
@@ -78,18 +78,18 @@ class NullStrategyTest {
     @Test
     @DisplayName("non-null sources unaffected by DEFAULT strategy")
     void nonNullSourcesPassThrough() {
-      final var mapper = Telescope.mapper(Src.class, Dst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(Src.class, Dst.class, nullSourceValues(DEFAULT));
 
       final var loaded = new Src("Alice", 42, List.of("a", "b"), Set.of("admin"), Map.of("k", 1));
-      assertEquals(new Dst("Alice", 42, List.of("a", "b"), Set.of("admin"), Map.of("k", 1)), mapper.forward(loaded));
+      assertEquals(new Dst("Alice", 42, List.of("a", "b"), Set.of("admin"), Map.of("k", 1)), mapper.map(loaded));
     }
 
     @Test
     @DisplayName("mixed source — null and non-null fields each follow their own path")
     void mixedNullAndNonNull() {
-      final var mapper = Telescope.mapper(Src.class, Dst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(Src.class, Dst.class, nullSourceValues(DEFAULT));
 
-      final var mixed = mapper.forward(new Src("Alice", null, List.of("a"), null, null));
+      final var mixed = mapper.map(new Src("Alice", null, List.of("a"), null, null));
 
       assertEquals("Alice", mixed.name(), "non-null source passes through");
       assertEquals(0, mixed.count(), "null Integer → 0");
@@ -110,7 +110,7 @@ class NullStrategyTest {
     @Test
     @DisplayName("explicit to(srcAcc, tgtAcc) row honors DEFAULT strategy")
     void renameRowHonorsDefault() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         SrcRename.class,
         DstRename.class,
         nullSourceValues(DEFAULT),
@@ -118,7 +118,7 @@ class NullStrategyTest {
         to(SrcRename::ageInYears, DstRename::years)
       );
 
-      final var defaulted = mapper.forward(new SrcRename(null, null));
+      final var defaulted = mapper.map(new SrcRename(null, null));
 
       assertEquals("", defaulted.fullName(), "explicit rename row honors DEFAULT for String");
       assertEquals(0, defaulted.years(), "explicit rename row honors DEFAULT for Integer");
@@ -137,7 +137,7 @@ class NullStrategyTest {
     @DisplayName("to(src, tgt, fwd, bwd) sees the null source and its result lands without the table default")
     void transformRowReceivesNullUnchanged() {
       final List<String> seen = new ArrayList<>();
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         LabelSrc.class,
         LabelDst.class,
         nullSourceValues(DEFAULT),
@@ -152,7 +152,7 @@ class NullStrategyTest {
         )
       );
 
-      final var mapped = mapper.forward(new LabelSrc(null, null));
+      final var mapped = mapper.map(new LabelSrc(null, null));
 
       assertEquals("", mapped.name(), "auto-matched String field takes the table default");
       assertEquals(Collections.singletonList(null), seen, "forward function is called once, with null");
@@ -167,14 +167,14 @@ class NullStrategyTest {
     @Test
     @DisplayName("toOrElse(...) row wins over nullSourceValues(DEFAULT) — user's explicit default lands")
     void toOrElseBeatsGlobalDefault() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         Src.class,
         Dst.class,
         nullSourceValues(DEFAULT),
         toOrElse(Src::name, Dst::name, "EXPLICIT-DEFAULT")
       );
 
-      final var defaulted = mapper.forward(new Src(null, null, null, null, null));
+      final var defaulted = mapper.map(new Src(null, null, null, null, null));
 
       // name: toOrElse wins → "EXPLICIT-DEFAULT" (not "" from global DEFAULT)
       assertEquals("EXPLICIT-DEFAULT", defaulted.name(), "toOrElse user default wins over global DEFAULT");
@@ -194,13 +194,13 @@ class NullStrategyTest {
     @Test
     @DisplayName("null Optional source → Optional.empty() on target")
     void nullOptionalGetsEmpty() {
-      final var mapper = Telescope.mapper(OptSrc.class, OptDst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(OptSrc.class, OptDst.class, nullSourceValues(DEFAULT));
 
       // Optional.empty() on the SOURCE is auto-recursed naturally to Optional.empty() on target.
       // The DEFAULT strategy applies when the source value itself is null (the Optional reference
       // is null) — substituting Optional.empty() on the target side.
-      assertEquals(Optional.empty(), mapper.forward(new OptSrc(null)).nickname());
-      assertEquals(Optional.of("a"), mapper.forward(new OptSrc(Optional.of("a"))).nickname());
+      assertEquals(Optional.empty(), mapper.map(new OptSrc(null)).nickname());
+      assertEquals(Optional.of("a"), mapper.map(new OptSrc(Optional.of("a"))).nickname());
     }
   }
 
@@ -215,17 +215,17 @@ class NullStrategyTest {
     @Test
     @DisplayName("null source list → empty target list; null elements INSIDE source list are preserved")
     void nullFieldVsNullElements() {
-      final var mapper = Telescope.mapper(TaggedSrc.class, TaggedDst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(TaggedSrc.class, TaggedDst.class, nullSourceValues(DEFAULT));
 
       // Whole-field null → empty list (field-level DEFAULT)
-      assertEquals(List.of(), mapper.forward(new TaggedSrc(null)).tags());
+      assertEquals(List.of(), mapper.map(new TaggedSrc(null)).tags());
 
       // List containing a null element → null PRESERVED in target. NullStrategy.DEFAULT is a
       // field-level semantic (matches MapStruct SET_TO_DEFAULT); the gate sits at the field, not
       // inside the container. A regression that double-wrapped at element level would replace
       // the inner null with "" and break this assertion.
       final var withNullElement = new TaggedSrc(java.util.Arrays.asList("a", null, "c"));
-      assertEquals(java.util.Arrays.asList("a", null, "c"), mapper.forward(withNullElement).tags());
+      assertEquals(java.util.Arrays.asList("a", null, "c"), mapper.map(withNullElement).tags());
     }
   }
 
@@ -237,7 +237,7 @@ class NullStrategyTest {
     @DisplayName("two nullSourceValues hints throw IAE — at most one per mapper")
     void duplicateRejected() {
       final var ex = assertThrows(IllegalArgumentException.class, () ->
-        Telescope.mapper(Src.class, Dst.class, nullSourceValues(DEFAULT), nullSourceValues(PROPAGATE))
+        Telescope.mapperForward(Src.class, Dst.class, nullSourceValues(DEFAULT), nullSourceValues(PROPAGATE))
       );
       assertTrue(ex.getMessage().contains("Duplicate nullSourceValues"));
     }
@@ -254,9 +254,9 @@ class NullStrategyTest {
     @Test
     @DisplayName("Integer→0, Long→0L, Double→0.0, Float→0.0f, Short→0, Byte→0, Boolean→false")
     void allWrappersGetJlsDefaults() {
-      final var mapper = Telescope.mapper(AllNumeric.class, AllNumericDst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(AllNumeric.class, AllNumericDst.class, nullSourceValues(DEFAULT));
 
-      final var defaulted = mapper.forward(new AllNumeric(null, null, null, null, null, null, null));
+      final var defaulted = mapper.map(new AllNumeric(null, null, null, null, null, null, null));
 
       assertEquals(0, defaulted.i());
       assertEquals(0L, defaulted.l());
@@ -265,27 +265,6 @@ class NullStrategyTest {
       assertEquals((short) 0, defaulted.sh());
       assertEquals((byte) 0, defaulted.b());
       assertEquals(false, defaulted.bool());
-    }
-  }
-
-  @Nested
-  @DisplayName("Backward direction unchanged — DEFAULT is forward-only")
-  class BackwardUnchanged {
-
-    @Test
-    @DisplayName("mapper.backward(target) does NOT apply default substitution on null target fields")
-    void backwardSkipsDefault() {
-      final var mapper = Telescope.mapper(Src.class, Dst.class, nullSourceValues(DEFAULT));
-
-      // Build a target with explicit nulls; backward direction reconstructs source.
-      // The DEFAULT strategy is documented as forward-only, so null target fields rebuild as null
-      // source fields (NOT as type defaults).
-      final var withNulls = new Dst(null, null, null, null, null);
-      final var s = mapper.backward(withNulls);
-
-      assertNull(s.name(), "backward direction preserves null — DEFAULT is forward-only");
-      assertNull(s.count());
-      assertNull(s.tags());
     }
   }
 
@@ -300,9 +279,9 @@ class NullStrategyTest {
     @Test
     @DisplayName("null BigDecimal → BigDecimal.ZERO; null BigInteger → BigInteger.ZERO")
     void bigNumericsGetZero() {
-      final var mapper = Telescope.mapper(MoneySrc.class, MoneyDst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(MoneySrc.class, MoneyDst.class, nullSourceValues(DEFAULT));
 
-      final var defaulted = mapper.forward(new MoneySrc(null, null));
+      final var defaulted = mapper.map(new MoneySrc(null, null));
 
       assertEquals(java.math.BigDecimal.ZERO, defaulted.balance(), "BigDecimal → ZERO");
       assertEquals(java.math.BigInteger.ZERO, defaulted.txCount(), "BigInteger → ZERO");
@@ -342,9 +321,9 @@ class NullStrategyTest {
     @Test
     @DisplayName("DEFAULT applies to bean-target fields the same way it applies to record-target fields")
     void beanTargetGetsDefaults() {
-      final var mapper = Telescope.mapper(SimpleSrc.class, BeanDst.class, nullSourceValues(DEFAULT));
+      final var mapper = Telescope.mapperForward(SimpleSrc.class, BeanDst.class, nullSourceValues(DEFAULT));
 
-      final var dst = mapper.forward(new SimpleSrc(null, null));
+      final var dst = mapper.map(new SimpleSrc(null, null));
 
       assertEquals("", dst.getName(), "bean String setter → \"\"");
       assertEquals(0, dst.getCount(), "bean Integer setter → 0");

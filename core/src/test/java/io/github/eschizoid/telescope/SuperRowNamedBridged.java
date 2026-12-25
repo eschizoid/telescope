@@ -1,10 +1,10 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.Telescope.mapper;
+import static io.github.eschizoid.telescope.Telescope.mapperForward;
 import static io.github.eschizoid.telescope.mapping.Mapping.constant;
 
 import io.github.eschizoid.telescope.annotations.Bridge;
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 
 /**
  * {@link SuperRowSource}'s shape, bridged to {@link SuperRowNamedRecord} with a constant on the
@@ -13,7 +13,7 @@ import io.github.eschizoid.telescope.conversion.TwoWayMapper;
  */
 public record SuperRowNamedBridged(int n) {
   @Bridge
-  public static final TwoWayMapper<SuperRowNamedBridged, SuperRowNamedRecord> RECORD = mapper(
+  public static final Mapper<SuperRowNamedBridged, SuperRowNamedRecord> RECORD = mapperForward(
     SuperRowNamedBridged.class,
     SuperRowNamedRecord.class,
     constant(SuperRowNamedRecord::name, "fixed")

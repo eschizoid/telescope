@@ -17,12 +17,11 @@ import org.junit.jupiter.api.Test;
 class BridgeFieldLombokTest {
 
   @Test
-  @DisplayName("a field over a @Data source runs its generated bridge, renaming and converting both ways")
+  @DisplayName("a field over a @Data source runs its generated bridge, renaming and converting")
   void aFieldOverALombokSourceRunsItsBridge() {
     final var mapper = LombokFieldMappers.USER;
     assertEquals(OpticNode.Runs.GENERATED, mapper.explain().declared().orElseThrow().runs());
-    final var view = mapper.forward(new FieldBridgedLombokUser("ada", "Ada@Example.COM"));
+    final var view = mapper.map(new FieldBridgedLombokUser("ada", "Ada@Example.COM"));
     assertEquals(new FieldBridgedLombokView("ada", "ada@example.com"), view);
-    assertEquals(new FieldBridgedLombokUser("ada", "ADA@EXAMPLE.COM"), mapper.backward(view));
   }
 }

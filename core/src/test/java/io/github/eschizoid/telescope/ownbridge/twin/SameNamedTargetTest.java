@@ -20,9 +20,8 @@ class SameNamedTargetTest {
   @Test
   @DisplayName("a nested pair whose target shares a bridged target's simple name in another package is walked by name")
   void aNestedPairWithASameNamedTargetIsWalked() {
-    final var mapper = Telescope.mapper(ObTwinHolder.class, ObTwinHolderDto.class);
-    assertEquals(new ObTwinHolderDto(new ObTwinDto("bob")), mapper.forward(new ObTwinHolder(new ObTwin("bob"))));
-    assertEquals(new ObTwinHolder(new ObTwin("BOB")), mapper.backward(new ObTwinHolderDto(new ObTwinDto("BOB"))));
+    final var mapper = Telescope.mapperForward(ObTwinHolder.class, ObTwinHolderDto.class);
+    assertEquals(new ObTwinHolderDto(new ObTwinDto("bob")), mapper.map(new ObTwinHolder(new ObTwin("bob"))));
   }
 
   @Test

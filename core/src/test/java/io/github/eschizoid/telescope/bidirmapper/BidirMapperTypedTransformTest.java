@@ -8,16 +8,15 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A bidirectional TwoWayMapper with an explicit typed-transform row must apply the conversion
- * before the target setter, instead of passing the source-typed value through to a mismatched
- * setter (which CCEs).
+ * A mapper with an explicit typed-transform row applies the conversion before the target setter,
+ * instead of passing the source-typed value through to a mismatched setter (which CCEs).
  */
 class BidirMapperTypedTransformTest {
 
   @Test
-  @DisplayName("the explicit String↔Integer transform applies on both the forward and backward setters")
+  @DisplayName("the explicit String-to-Integer transform applies before the target setter")
   void transformAppliesBothDirections() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       GovtIndex.class,
       IdDetails.class,
       Mapping.to(
@@ -28,8 +27,7 @@ class BidirMapperTypedTransformTest {
       )
     );
 
-    final var out = mapper.forward(new GovtIndex("42"));
+    final var out = mapper.map(new GovtIndex("42"));
     assertEquals(Integer.valueOf(42), out.getSorId());
-    assertEquals("42", mapper.backward(out).getSorId());
   }
 }

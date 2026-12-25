@@ -6,9 +6,7 @@ import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.function.Function;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,52 +37,16 @@ class StrictPairingBesideRowsTest {
   record OuterDto(InnerDto in, String note) {}
 
   @Test
-  @DisplayName("a target property beside a constant row is refused by name")
-  void targetBesideAConstant() {
-    final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(Lone.class, Tgt.class, constant(Tgt::c, "k"))
-    );
-    assertEquals(PairingMessages.noSameNameSource("Lone", "Tgt", "field", "field", "b"), thrown.getMessage());
-  }
-
-  @Test
-  @DisplayName("a target property beside a row writing through a target path is refused by name")
-  void targetBesideATargetPath() {
-    final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(Src.class, Tgt.class, to(Src::x, Telescope.of(Tgt.class).field(Tgt::c)))
-    );
-    assertEquals(PairingMessages.noSameNameSource("Src", "Tgt", "field", "field", "b"), thrown.getMessage());
-  }
-
-  @Test
-  @DisplayName("a source property beside a row reading through a source path is refused by name")
-  void sourceBesideASourcePath() {
-    final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(Wide.class, Narrow.class, to(Telescope.of(Wide.class).field(Wide::x), Narrow::c))
-    );
-    assertEquals(PairingMessages.noSameNameTarget("Wide", "Narrow", "field", "field", "y"), thrown.getMessage());
-  }
-
-  @Test
-  @DisplayName("a target property beside a compute row is refused by name")
-  void targetBesideACompute() {
-    final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(Lone.class, Tgt.class, compute(Tgt::c, () -> "k"))
-    );
-    assertEquals(PairingMessages.noSameNameSource("Lone", "Tgt", "field", "field", "b"), thrown.getMessage());
-  }
-
-  @Test
   @DisplayName("properties a compute row fills and path rows read and write pair the mapper")
   void filledAndReadPropertiesPair() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Wide.class,
       Tgt.class,
       compute(Tgt::c, () -> "computed"),
       when(w -> true, to(Telescope.of(Wide.class).field(Wide::y), Tgt::c)),
       to(Telescope.of(Wide.class).field(Wide::x), Tgt::b)
     );
-    assertEquals("x", mapper.forward(new Wide("a", "x", "y")).b());
+    assertEquals("x", mapper.map(new Wide("a", "x", "y")).b());
   }
 
   @Test
@@ -99,8 +61,8 @@ class StrictPairingBesideRowsTest {
   void unknownTargetPathStart() {
     final Function<Tgt, String> getter = Tgt::c;
     final var path = Telescope.of(Tgt.class).field(getter, (Tgt t, String v) -> new Tgt(t.a(), t.b(), v));
-    final var mapper = Telescope.mapper(Src.class, Tgt.class, to(Src::x, path));
-    assertEquals(new Tgt("a", null, "x"), mapper.forward(new Src("a", "x")));
+    final var mapper = Telescope.mapperForward(Src.class, Tgt.class, to(Src::x, path));
+    assertEquals(new Tgt("a", null, "x"), mapper.map(new Src("a", "x")));
   }
 
   @Test
@@ -108,15 +70,15 @@ class StrictPairingBesideRowsTest {
   void unknownSourcePathStart() {
     final Function<Wide, String> getter = Wide::y;
     final var path = Telescope.of(Wide.class).field(getter, (Wide w, String v) -> new Wide(w.a(), w.x(), v));
-    final var mapper = Telescope.mapper(Wide.class, Narrow.class, to(path, Narrow::c));
-    assertEquals(new Narrow("a", "y"), mapper.forward(new Wide("a", "x", "y")));
+    final var mapper = Telescope.mapperForward(Wide.class, Narrow.class, to(path, Narrow::c));
+    assertEquals(new Narrow("a", "y"), mapper.map(new Wide("a", "x", "y")));
   }
 
   @Test
   @DisplayName("a nested pair no row is keyed to leaves its unpaired target at its default")
   void nestedPairStaysLenient() {
-    final var mapper = Telescope.mapper(Outer.class, OuterDto.class, constant(OuterDto::note, "k"));
-    final var out = mapper.forward(new Outer(new Inner("a")));
+    final var mapper = Telescope.mapperForward(Outer.class, OuterDto.class, constant(OuterDto::note, "k"));
+    final var out = mapper.map(new Outer(new Inner("a")));
     assertEquals("a", out.in().a());
     assertNull(out.in().extra());
   }

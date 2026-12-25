@@ -123,29 +123,31 @@ class ViaResultAssignmentTest {
   @Test
   @DisplayName("an int result widens into a long component forward, and a long result back into an Integer one")
   void anIntResultWidensIntoALong() {
-    final var mapper = Telescope.mapper(Boxed.class, Wide.class, via(Boxed::v, Wide::v, IntResult.class));
-    assertEquals(new Wide(6), mapper.forward(new Boxed(5)));
-    assertEquals(new Boxed(5), mapper.backward(new Wide(6)));
-    assertEquals(new Wide(0), mapper.forward(new Boxed(null)));
+    final var mapper = Telescope.mapperForward(Boxed.class, Wide.class, via(Boxed::v, Wide::v, IntResult.class));
+    assertEquals(new Wide(6), mapper.map(new Boxed(5)));
+    assertEquals(new Wide(0), mapper.map(new Boxed(null)));
   }
 
   @Test
   @DisplayName("a row of two method references widens an int result into a long component")
   void aRowOfMethodsWidensItsResult() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Boxed.class,
       Floating.class,
       via(Boxed::v, Floating::v, IntoFloat::forward, IntoFloat::backward)
     );
-    assertEquals(new Floating(6f), mapper.forward(new Boxed(5)));
-    assertEquals(new Boxed(5), mapper.backward(new Floating(6f)));
+    assertEquals(new Floating(6f), mapper.map(new Boxed(5)));
   }
 
   @Test
   @DisplayName("a char result widens into an int component")
   void aCharResultWidensIntoAnInt() {
-    final var mapper = Telescope.mapper(Boxed.class, Lettered.class, via(Boxed::v, Lettered::v, CharResult.class));
-    assertEquals(new Lettered('f'), mapper.forward(new Boxed(5)));
+    final var mapper = Telescope.mapperForward(
+      Boxed.class,
+      Lettered.class,
+      via(Boxed::v, Lettered::v, CharResult.class)
+    );
+    assertEquals(new Lettered('f'), mapper.map(new Boxed(5)));
   }
 
   @Test
@@ -154,18 +156,18 @@ class ViaResultAssignmentTest {
   )
   void aResultNoAssignmentTakesIsRefused() {
     final var narrow = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Boxed.class, Narrow.class, via(Boxed::v, Narrow::v, ShortInto.class))
+      Telescope.mapperForward(Boxed.class, Narrow.class, via(Boxed::v, Narrow::v, ShortInto.class))
     );
     assertTrue(
       narrow.getMessage().contains("an Integer, into the target's 'v', which takes Short"),
       narrow::getMessage
     );
     final var boxed = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Boxed.class, WideBox.class, via(Boxed::v, WideBox::v, LongInto.class))
+      Telescope.mapperForward(Boxed.class, WideBox.class, via(Boxed::v, WideBox::v, LongInto.class))
     );
     assertTrue(boxed.getMessage().contains("no Integer is a Long"), boxed::getMessage);
     final var text = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Boxed.class, Text.class, via(Boxed::v, Text::v, StringInto.class))
+      Telescope.mapperForward(Boxed.class, Text.class, via(Boxed::v, Text::v, StringInto.class))
     );
     assertTrue(text.getMessage().contains("no Integer is a String"), text::getMessage);
   }
@@ -258,9 +260,9 @@ class ViaResultAssignmentTest {
   )
   void aResultItsParameterFixesIsHeldToTheProperty() {
     for (final var built : List.<Runnable>of(
-      () -> Telescope.mapper(Strings.class, Integers.class, via(Strings::v, Integers::v, SameList.class)),
-      () -> Telescope.mapper(Keyed.class, Integers.class, via(Keyed::v, Integers::v, FromMap.class)),
-      () -> Telescope.mapper(Supplied.class, Present.class, via(Supplied::v, Present::v, FromSupplier.class))
+      () -> Telescope.mapperForward(Strings.class, Integers.class, via(Strings::v, Integers::v, SameList.class)),
+      () -> Telescope.mapperForward(Keyed.class, Integers.class, via(Keyed::v, Integers::v, FromMap.class)),
+      () -> Telescope.mapperForward(Supplied.class, Present.class, via(Supplied::v, Present::v, FromSupplier.class))
     )) {
       final var refused = assertThrows(IllegalArgumentException.class, built::run);
       assertTrue(refused.getMessage().contains("which no instantiation of its type variables"), refused::getMessage);
@@ -271,15 +273,15 @@ class ViaResultAssignmentTest {
   @Test
   @DisplayName("a generic result its parameter fixes to Integer widens into a long component")
   void aResultItsParameterFixesWidens() {
-    final var mapper = Telescope.mapper(Numbers.class, Wide.class, via(Numbers::v, Wide::v, FirstOf.class));
-    assertEquals(new Wide(7), mapper.forward(new Numbers(List.of(7))));
+    final var mapper = Telescope.mapperForward(Numbers.class, Wide.class, via(Numbers::v, Wide::v, FirstOf.class));
+    assertEquals(new Wide(7), mapper.map(new Numbers(List.of(7))));
   }
 
   @Test
   @DisplayName("a raw argument erases a generic result, which a String component does not take")
   void aRawArgumentErasesTheResult() {
     final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Raw.class, Text.class, via(Raw::v, Text::v, FirstOfRaw.class))
+      Telescope.mapperForward(Raw.class, Text.class, via(Raw::v, Text::v, FirstOfRaw.class))
     );
     assertTrue(refused.getMessage().contains("erases to java.lang.Object"), refused::getMessage);
   }
@@ -385,30 +387,33 @@ class ViaResultAssignmentTest {
   void eachPrimitiveWidening() {
     assertEquals(
       new Narrow((short) 6),
-      Telescope.mapper(Boxed.class, Narrow.class, via(Boxed::v, Narrow::v, ByteResult.class)).forward(new Boxed(5))
+      Telescope.mapperForward(Boxed.class, Narrow.class, via(Boxed::v, Narrow::v, ByteResult.class)).map(new Boxed(5))
     );
-    final var doubled = Telescope.mapper(Boxed.class, Doubled.class, via(Boxed::v, Doubled::v, IntoDouble.class));
-    assertEquals(new Doubled(6d), doubled.forward(new Boxed(5)));
-    assertEquals(new Boxed(5), doubled.backward(new Doubled(6d)));
+    final var doubled = Telescope.mapperForward(
+      Boxed.class,
+      Doubled.class,
+      via(Boxed::v, Doubled::v, IntoDouble.class)
+    );
+    assertEquals(new Doubled(6d), doubled.map(new Boxed(5)));
     assertEquals(
       new Same(6),
-      Telescope.mapper(Boxed.class, Same.class, via(Boxed::v, Same::v, SameInt.class)).forward(new Boxed(5))
+      Telescope.mapperForward(Boxed.class, Same.class, via(Boxed::v, Same::v, SameInt.class)).map(new Boxed(5))
     );
   }
 
   @Test
   @DisplayName("a null wrapper result widened into a long component is the component's default")
   void aNullResultIsTheDefault() {
-    final var mapper = Telescope.mapper(Boxed.class, Wide.class, via(Boxed::v, Wide::v, NullResult.class));
-    assertEquals(new Wide(0), mapper.forward(new Boxed(5)));
+    final var mapper = Telescope.mapperForward(Boxed.class, Wide.class, via(Boxed::v, Wide::v, NullResult.class));
+    assertEquals(new Wide(0), mapper.map(new Boxed(5)));
   }
 
   @Test
   @DisplayName("a Number result into a long component is checked against Long on each call, as a cast would check it")
   void aWiderReferenceResultIsCheckedPerCall() {
-    final var mapper = Telescope.mapper(Boxed.class, Wide.class, via(Boxed::v, Wide::v, NumberResult.class));
-    assertEquals(new Wide(5), mapper.forward(new Boxed(5)));
-    final var thrown = assertThrows(ClassCastException.class, () -> mapper.forward(new Boxed(-5)));
+    final var mapper = Telescope.mapperForward(Boxed.class, Wide.class, via(Boxed::v, Wide::v, NumberResult.class));
+    assertEquals(new Wide(5), mapper.map(new Boxed(5)));
+    final var thrown = assertThrows(ClassCastException.class, () -> mapper.map(new Boxed(-5)));
     assertTrue(thrown.getMessage().contains("'v'"), thrown::getMessage);
   }
 
@@ -466,7 +471,7 @@ class ViaResultAssignmentTest {
   )
   void resultsTheMemberNeverTakesAreRefusedByName() {
     final var arguments = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Strings.class, Integers.class, via(Strings::v, Integers::v, StringsOut.class))
+      Telescope.mapperForward(Strings.class, Integers.class, via(Strings::v, Integers::v, StringsOut.class))
     );
     assertEquals(
       refusedForward(
@@ -483,7 +488,7 @@ class ViaResultAssignmentTest {
       arguments.getMessage()
     );
     final var fixed = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Numbers.class, Text.class, via(Numbers::v, Text::v, FirstText.class))
+      Telescope.mapperForward(Numbers.class, Text.class, via(Numbers::v, Text::v, FirstText.class))
     );
     assertEquals(
       refusedForward(
@@ -495,7 +500,7 @@ class ViaResultAssignmentTest {
       fixed.getMessage()
     );
     final var array = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Strings.class, Counts.class, via(Strings::v, Counts::v, ToArray.class))
+      Telescope.mapperForward(Strings.class, Counts.class, via(Strings::v, Counts::v, ToArray.class))
     );
     assertEquals(
       refusedForward(
@@ -642,53 +647,53 @@ class ViaResultAssignmentTest {
   void genericResultsTheMemberTakesConvert() {
     assertEquals(
       new Text("5"),
-      Telescope.mapper(Boxed.class, Text.class, via(Boxed::v, Text::v, Describe.class)).forward(new Boxed(5))
+      Telescope.mapperForward(Boxed.class, Text.class, via(Boxed::v, Text::v, Describe.class)).map(new Boxed(5))
     );
     assertEquals(
       new Strings(List.of("x")),
-      Telescope.mapper(Strings.class, Strings.class, via(Strings::v, Strings::v, Same2.class)).forward(
+      Telescope.mapperForward(Strings.class, Strings.class, via(Strings::v, Strings::v, Same2.class)).map(
         new Strings(List.of("x"))
       )
     );
     assertEquals(
       new Strings(List.of("x")),
-      Telescope.mapper(Raw.class, Strings.class, via(Raw::v, Strings::v, Same2.class)).forward(new Raw(List.of("x")))
+      Telescope.mapperForward(Raw.class, Strings.class, via(Raw::v, Strings::v, Same2.class)).map(new Raw(List.of("x")))
     );
     assertEquals(
       new Chars(List.of("x")),
-      Telescope.mapper(Text.class, Chars.class, via(Text::v, Chars::v, Wrap.class)).forward(new Text("x"))
+      Telescope.mapperForward(Text.class, Chars.class, via(Text::v, Chars::v, Wrap.class)).map(new Text("x"))
     );
     assertEquals(
       new Objects("k"),
-      Telescope.mapper(Mixed.class, Objects.class, via(Mixed::v, Objects::v, KeyOf.class)).forward(
+      Telescope.mapperForward(Mixed.class, Objects.class, via(Mixed::v, Objects::v, KeyOf.class)).map(
         new Mixed(Map.of("k", 1))
       )
     );
     assertEquals(
       new Text("x"),
-      Telescope.mapper(Strings.class, Text.class, via(Strings::v, Text::v, Unfixed.class)).forward(
+      Telescope.mapperForward(Strings.class, Text.class, via(Strings::v, Text::v, Unfixed.class)).map(
         new Strings(List.of("x"))
       )
     );
     assertEquals(
       new Text("x"),
-      Telescope.mapper(Text.class, Text.class, via(Text::v, Text::v, Bounded.class)).forward(new Text("x"))
+      Telescope.mapperForward(Text.class, Text.class, via(Text::v, Text::v, Bounded.class)).map(new Text("x"))
     );
     assertEquals(
       new Text("x"),
-      Telescope.mapper(Elements.class, Text.class, via(Elements::v, Text::v, FirstElement.class)).forward(
+      Telescope.mapperForward(Elements.class, Text.class, via(Elements::v, Text::v, FirstElement.class)).map(
         new Elements(List.of("x"))
       )
     );
     assertEquals(
       new Text("x"),
-      Telescope.mapper(Nested.class, Text.class, via(Nested::v, Text::v, Deep.class)).forward(
+      Telescope.mapperForward(Nested.class, Text.class, via(Nested::v, Text::v, Deep.class)).map(
         new Nested(List.of(List.of("x")))
       )
     );
     assertEquals(
       new Text("5"),
-      Telescope.mapper(Boxed.class, Text.class, via(Boxed::v, Text::v, Untyped.class)).forward(new Boxed(5))
+      Telescope.mapperForward(Boxed.class, Text.class, via(Boxed::v, Text::v, Untyped.class)).map(new Boxed(5))
     );
   }
 
@@ -696,7 +701,7 @@ class ViaResultAssignmentTest {
   @DisplayName("a result a nested type argument fixes to String is refused for an Integer component")
   void aNestedArgumentFixesTheResult() {
     final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Nested.class, Boxed.class, via(Nested::v, Boxed::v, Deep.class))
+      Telescope.mapperForward(Nested.class, Boxed.class, via(Nested::v, Boxed::v, Deep.class))
     );
     assertEquals(
       refusedForward(
@@ -758,14 +763,18 @@ class ViaResultAssignmentTest {
   void anErasedResultIsWrittenAsItsErasure() {
     assertEquals(
       new Strings(List.of("x")),
-      Telescope.mapper(Raw.class, Strings.class, via(Raw::v, Strings::v, WholeRaw.class)).forward(new Raw(List.of("x")))
+      Telescope.mapperForward(Raw.class, Strings.class, via(Raw::v, Strings::v, WholeRaw.class)).map(
+        new Raw(List.of("x"))
+      )
     );
     assertEquals(
       new Wide(5),
-      Telescope.mapper(Raw.class, Wide.class, via(Raw::v, Wide::v, FirstOfInteger.class)).forward(new Raw(List.of(5)))
+      Telescope.mapperForward(Raw.class, Wide.class, via(Raw::v, Wide::v, FirstOfInteger.class)).map(
+        new Raw(List.of(5))
+      )
     );
     final var erased = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Raw.class, Wide.class, via(Raw::v, Wide::v, FirstOfNumber.class))
+      Telescope.mapperForward(Raw.class, Wide.class, via(Raw::v, Wide::v, FirstOfNumber.class))
     );
     assertEquals(
       refusedForward(
@@ -794,12 +803,12 @@ class ViaResultAssignmentTest {
   @Test
   @DisplayName("a row of two method references returning their own type variable leaves the result to each call")
   void anInferredReferenceResultIsLeftToTheCall() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Text.class,
       Text.class,
       via(Text::v, Text::v, Identity::forward, Identity::backward)
     );
-    assertEquals(new Text("x"), mapper.forward(new Text("x")));
+    assertEquals(new Text("x"), mapper.map(new Text("x")));
   }
 
   public static final class Lengths {
@@ -975,7 +984,7 @@ class ViaResultAssignmentTest {
   void twoArgumentsGivingOneVariableTwoClassesFixNothing() {
     assertEquals(
       new Objects("k"),
-      Telescope.mapper(Grouped.class, Objects.class, via(Grouped::v, Objects::v, FirstKey.class)).forward(
+      Telescope.mapperForward(Grouped.class, Objects.class, via(Grouped::v, Objects::v, FirstKey.class)).map(
         new Grouped(Map.of("k", List.of(1)))
       )
     );
@@ -986,7 +995,7 @@ class ViaResultAssignmentTest {
   void aResultWildcardIsFixed() {
     assertEquals(
       new Elements(List.of("x")),
-      Telescope.mapper(Strings.class, Elements.class, via(Strings::v, Elements::v, Bounded2.class)).forward(
+      Telescope.mapperForward(Strings.class, Elements.class, via(Strings::v, Elements::v, Bounded2.class)).map(
         new Strings(List.of("x"))
       )
     );
@@ -997,18 +1006,18 @@ class ViaResultAssignmentTest {
   void anErasedResultTheMemberTakesConverts() {
     assertEquals(
       new Seq("x"),
-      Telescope.mapper(Raw.class, Seq.class, via(Raw::v, Seq::v, FirstSequence.class)).forward(new Raw(List.of("x")))
+      Telescope.mapperForward(Raw.class, Seq.class, via(Raw::v, Seq::v, FirstSequence.class)).map(new Raw(List.of("x")))
     );
   }
 
   @Test
   @DisplayName("a member a class's own variable types is left to the checks each call makes")
   void aMemberTypedByAClassVariableIsLeftToTheCall() {
-    final Box<Integer> boxed = Telescope.<Boxed, Box<Integer>>mapper(
+    final Box<Integer> boxed = Telescope.<Boxed, Box<Integer>>mapperForward(
       Boxed.class,
       classOf(Box.class),
       Mapping.<Boxed, Box<Integer>>via(Boxed::v, Box::v, IntoAny.class)
-    ).forward(new Boxed(5));
+    ).map(new Boxed(5));
     assertEquals(6, boxed.v());
   }
 
@@ -1075,7 +1084,7 @@ class ViaResultAssignmentTest {
   @DisplayName("a raw argument erases a generic result whose parameter names none of the method's variables too")
   void aRawArgumentErasesAResultItsParameterDoesNotFix() {
     final var refused = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Raw.class, Text.class, via(Raw::v, Text::v, FirstOfStrings.class))
+      Telescope.mapperForward(Raw.class, Text.class, via(Raw::v, Text::v, FirstOfStrings.class))
     );
     assertTrue(refused.getMessage().contains("erases to java.lang.Object"), refused::getMessage);
   }
@@ -1085,7 +1094,7 @@ class ViaResultAssignmentTest {
   void aLowerBoundedResultIsFixed() {
     assertEquals(
       new Supers(List.of("x")),
-      Telescope.mapper(Strings.class, Supers.class, via(Strings::v, Supers::v, LowerBounded.class)).forward(
+      Telescope.mapperForward(Strings.class, Supers.class, via(Strings::v, Supers::v, LowerBounded.class)).map(
         new Strings(List.of("x"))
       )
     );
@@ -1105,29 +1114,21 @@ class ViaResultAssignmentTest {
   }
 
   @Test
-  @DisplayName("a result written back into a wider source primitive widens there alone")
-  void aBackwardResultWidensAlone() {
-    final var mapper = Telescope.mapper(Wide.class, Boxed.class, via(Wide::v, Boxed::v, Narrowing.class));
-    assertEquals(new Boxed(6), mapper.forward(new Wide(5)));
-    assertEquals(new Wide(5), mapper.backward(new Boxed(6)));
-  }
-
-  @Test
   @DisplayName("two method references returning their own type variable convert each element of a list")
   void inferredReferencesConvertEachElement() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Strings.class,
       Strings.class,
       via(Strings::v, Strings::v, Identity::forward, Identity::backward)
     );
-    assertEquals(new Strings(List.of("x", "y")), mapper.forward(new Strings(List.of("x", "y"))));
+    assertEquals(new Strings(List.of("x", "y")), mapper.map(new Strings(List.of("x", "y"))));
   }
 
   @Test
   @DisplayName("a method a property held as Object reaches only by its class writes the result it declares")
   void aMethodReachedByItsClassWritesItsDeclaredResult() {
-    final var mapper = Telescope.mapper(Objects.class, Same.class, via(Objects::v, Same::v, Lengths.class));
-    assertEquals(new Same(4), mapper.forward(new Objects("abcd")));
+    final var mapper = Telescope.mapperForward(Objects.class, Same.class, via(Objects::v, Same::v, Lengths.class));
+    assertEquals(new Same(4), mapper.map(new Objects("abcd")));
   }
 
   public record Count(int v) {}

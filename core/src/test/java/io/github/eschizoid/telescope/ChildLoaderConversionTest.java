@@ -83,7 +83,7 @@ class ChildLoaderConversionTest {
 
   @SuppressWarnings({ "unchecked", "rawtypes" })
   private static Object forward(final Class<?> source, final Class<?> target, final Object value) {
-    return Telescope.mapper((Class) source, (Class) target).forward(value);
+    return Telescope.mapperForward((Class) source, (Class) target).map(value);
   }
 
   private static Object get(final Object bean, final String getter) throws Exception {

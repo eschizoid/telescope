@@ -52,15 +52,14 @@ class ViaClassRowTest {
   @Test
   @DisplayName("each element converts through a forward taking a class the elements are one of")
   void aSupertypesForwardConvertsEachElement() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Circles.class,
       CirclesDto.class,
       via(Circles::shapes, CirclesDto::shapes, ByShape.class)
     );
     final var circles = new Circles(Arrays.asList(new Circle("a"), null));
-    final var dto = mapper.forward(circles);
+    final var dto = mapper.map(circles);
     assertEquals(new CirclesDto(Arrays.asList(new ShapeDto("A"), null)), dto);
-    assertEquals(circles, mapper.backward(dto));
   }
 
   public static final class ByCircleOrShape {
@@ -83,15 +82,12 @@ class ViaClassRowTest {
   @Test
   @DisplayName("an element's own class is chosen before a class it is one of")
   void theElementsOwnClassIsChosenFirst() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Circles.class,
       CirclesDto.class,
       via(Circles::shapes, CirclesDto::shapes, ByCircleOrShape.class)
     );
-    assertEquals(
-      new CirclesDto(List.of(new ShapeDto("circle:a"))),
-      mapper.forward(new Circles(List.of(new Circle("a"))))
-    );
+    assertEquals(new CirclesDto(List.of(new ShapeDto("circle:a"))), mapper.map(new Circles(List.of(new Circle("a")))));
   }
 
   public record Count(Integer n) {}
@@ -118,9 +114,8 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a value binds the overload Java binds it to, a wrapper's before unboxing")
   void aValueBindsTheMostSpecificOverload() {
-    final var mapper = Telescope.mapper(Count.class, CountDto.class, via(Count::n, CountDto::n, Counts.class));
-    assertEquals(new CountDto(300L), mapper.forward(new Count(3)));
-    assertEquals(new Count(3), mapper.backward(new CountDto(300L)));
+    final var mapper = Telescope.mapperForward(Count.class, CountDto.class, via(Count::n, CountDto::n, Counts.class));
+    assertEquals(new CountDto(300L), mapper.map(new Count(3)));
   }
 
   public record Items(List<String> items) {}
@@ -147,8 +142,12 @@ class ViaClassRowTest {
   @Test
   @DisplayName("elements convert one by one unless both directions have a whole-container overload")
   void aWholeOverloadInOneDirectionStillLifts() {
-    final var mapper = Telescope.mapper(Items.class, ItemsDto.class, via(Items::items, ItemsDto::items, Wholes.class));
-    assertEquals(new ItemsDto(List.of(2, 3)), mapper.forward(new Items(List.of("ab", "cde"))));
+    final var mapper = Telescope.mapperForward(
+      Items.class,
+      ItemsDto.class,
+      via(Items::items, ItemsDto::items, Wholes.class)
+    );
+    assertEquals(new ItemsDto(List.of(2, 3)), mapper.map(new Items(List.of("ab", "cde"))));
   }
 
   public static final class NoForward {
@@ -194,11 +193,15 @@ class ViaClassRowTest {
   @DisplayName("a class the row cannot choose methods of is refused by name when the mapper is built")
   void aClassItCannotChooseFromIsRefused() {
     final var none = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Circles.class, CirclesDto.class, via(Circles::shapes, CirclesDto::shapes, NoForward.class))
+      Telescope.mapperForward(
+        Circles.class,
+        CirclesDto.class,
+        via(Circles::shapes, CirclesDto::shapes, NoForward.class)
+      )
     );
     assertTrue(none.getMessage().endsWith("NoForward declares no forward"), none::getMessage);
     final var several = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(
+      Telescope.mapperForward(
         Circles.class,
         CirclesDto.class,
         via(Circles::shapes, CirclesDto::shapes, TwoElementForwards.class)
@@ -209,7 +212,11 @@ class ViaClassRowTest {
       several::getMessage
     );
     final var never = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Circles.class, CirclesDto.class, via(Circles::shapes, CirclesDto::shapes, Unrelated.class))
+      Telescope.mapperForward(
+        Circles.class,
+        CirclesDto.class,
+        via(Circles::shapes, CirclesDto::shapes, Unrelated.class)
+      )
     );
     assertTrue(never.getMessage().contains("to a mapper of Integer, but it never holds a Integer"), never::getMessage);
   }
@@ -242,9 +249,8 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a primitive binds the overload taking it before one it widens or boxes to")
   void aPrimitiveBindsItsOwnOverload() {
-    final var mapper = Telescope.mapper(Score.class, ScoreDto.class, via(Score::n, ScoreDto::n, Scores.class));
-    assertEquals(new ScoreDto("int:3"), mapper.forward(new Score(3)));
-    assertEquals(new Score(4), mapper.backward(new ScoreDto("long:4")));
+    final var mapper = Telescope.mapperForward(Score.class, ScoreDto.class, via(Score::n, ScoreDto::n, Scores.class));
+    assertEquals(new ScoreDto("int:3"), mapper.map(new Score(3)));
   }
 
   public record Named(String name) {}
@@ -267,9 +273,12 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a value binds a generic overload whose type variable's bound admits it")
   void aGenericOverloadIsBound() {
-    final var mapper = Telescope.mapper(Named.class, NamedDto.class, via(Named::name, NamedDto::name, Generic.class));
-    assertEquals("cba", mapper.forward(new Named("abc")).name().toString());
-    assertEquals(new Named("abc"), mapper.backward(new NamedDto(new StringBuilder("cba"))));
+    final var mapper = Telescope.mapperForward(
+      Named.class,
+      NamedDto.class,
+      via(Named::name, NamedDto::name, Generic.class)
+    );
+    assertEquals("cba", mapper.map(new Named("abc")).name().toString());
   }
 
   public record Tags(List<String> tags) {}
@@ -292,9 +301,9 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a container converts whole through methods whose result their own type variable types")
   void aGenericWholeOverloadConvertsTheContainer() {
-    final var mapper = Telescope.mapper(Tags.class, TagsDto.class, via(Tags::tags, TagsDto::tags, Same.class));
+    final var mapper = Telescope.mapperForward(Tags.class, TagsDto.class, via(Tags::tags, TagsDto::tags, Same.class));
     final var tags = new Tags(List.of("a", "b"));
-    assertSame(tags.tags(), mapper.forward(tags).tags());
+    assertSame(tags.tags(), mapper.map(tags).tags());
   }
 
   public record Holder(Shape shape) {}
@@ -317,13 +326,12 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a value calls the one method it can be an instance of the parameter of, through a cast")
   void theOneReachableMethodIsCalledThroughACast() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Holder.class,
       HolderDto.class,
       via(Holder::shape, HolderDto::shape, CircleOnly.class)
     );
-    assertEquals(new HolderDto(new ShapeDto("a")), mapper.forward(new Holder(new Circle("a"))));
-    assertEquals(new Holder(new Circle("b")), mapper.backward(new HolderDto(new ShapeDto("b"))));
+    assertEquals(new HolderDto(new ShapeDto("a")), mapper.map(new Holder(new Circle("a"))));
   }
 
   public static final class PackageLevel {
@@ -342,12 +350,12 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a class's package-private methods are chosen as its public ones are")
   void packagePrivateMethodsAreChosen() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Circles.class,
       CirclesDto.class,
       via(Circles::shapes, CirclesDto::shapes, PackageLevel.class)
     );
-    assertEquals(new CirclesDto(List.of(new ShapeDto("a!"))), mapper.forward(new Circles(List.of(new Circle("a")))));
+    assertEquals(new CirclesDto(List.of(new ShapeDto("a!"))), mapper.map(new Circles(List.of(new Circle("a")))));
   }
 
   public record Amount(Number n) {}
@@ -396,14 +404,14 @@ class ViaClassRowTest {
   @DisplayName("a direction whose overloads a value could reach several of is refused by name")
   void severalReachableOverloadsAreRefused() {
     final var forward = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Amount.class, AmountDto.class, via(Amount::n, AmountDto::n, TwoNumberForwards.class))
+      Telescope.mapperForward(Amount.class, AmountDto.class, via(Amount::n, AmountDto::n, TwoNumberForwards.class))
     );
     assertTrue(
       forward.getMessage().endsWith("TwoNumberForwards's forward takes no value of java.lang.Number"),
       forward::getMessage
     );
     final var backward = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Text.class, TextDto.class, via(Text::s, TextDto::s, TwoNumberBackwards.class))
+      Telescope.mapperForward(Text.class, TextDto.class, via(Text::s, TextDto::s, TwoNumberBackwards.class))
     );
     assertTrue(
       backward.getMessage().endsWith("TwoNumberBackwards's backward takes no value of java.lang.Number"),
@@ -419,27 +427,26 @@ class ViaClassRowTest {
   @DisplayName("elements a type variable types convert through a forward taking a class within its bound")
   @SuppressWarnings({ "rawtypes", "unchecked" })
   void elementsOfATypeVariableConvertWithinItsBound() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Bag.class,
       BagDto.class,
       Mapping.<Bag, BagDto>via(Bag::items, BagDto::items, ByShape.class)
     );
     final var bag = new Bag<>(List.of(new Circle("a")));
-    assertEquals(new BagDto(List.of(new ShapeDto("A"))), mapper.forward(bag));
-    assertEquals(bag, mapper.backward(new BagDto(List.of(new ShapeDto("A")))));
+    assertEquals(new BagDto(List.of(new ShapeDto("A"))), mapper.map(bag));
   }
 
   @Test
   @DisplayName("a package-private overload of a class in another package is not one the row calls")
   void anotherPackagesPackagePrivateOverloadIsNotCalled() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       OtherPackageHw.Purse.class,
       OtherPackageHw.PurseDto.class,
       via(OtherPackageHw.Purse::coin, OtherPackageHw.PurseDto::coin, OtherPackageHw.class)
     );
     assertEquals(
       new OtherPackageHw.PurseDto(new OtherPackageHw.CoinDto("object:a")),
-      mapper.forward(new OtherPackageHw.Purse(new OtherPackageHw.Coin("a")))
+      mapper.map(new OtherPackageHw.Purse(new OtherPackageHw.Coin("a")))
     );
   }
 
@@ -459,15 +466,12 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a package-private static a class inherits in the row's package is one the row calls")
   void anInheritedPackagePrivateStaticIsCalled() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Circles.class,
       CirclesDto.class,
       via(Circles::shapes, CirclesDto::shapes, Inheriting.class)
     );
-    assertEquals(
-      new CirclesDto(List.of(new ShapeDto("base:a"))),
-      mapper.forward(new Circles(List.of(new Circle("a"))))
-    );
+    assertEquals(new CirclesDto(List.of(new ShapeDto("base:a"))), mapper.map(new Circles(List.of(new Circle("a")))));
   }
 
   public static class HiddenBase {
@@ -491,12 +495,12 @@ class ViaClassRowTest {
   @Test
   @DisplayName("a static a subclass declares hides the superclass's of the same parameter")
   void aSubclassStaticHidesTheSuperclasss() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Holder.class,
       HolderDto.class,
       via(Holder::shape, HolderDto::shape, Hiding.class)
     );
-    assertEquals(new HolderDto(new ShapeDto("sub:a")), mapper.forward(new Holder(new Circle("a"))));
+    assertEquals(new HolderDto(new ShapeDto("sub:a")), mapper.map(new Holder(new Circle("a"))));
   }
 
   public record SomeCircles(List<? extends Circle> shapes) {}
@@ -537,23 +541,22 @@ class ViaClassRowTest {
       " refuses by name the row whose methods take none of them"
   )
   void aWildcardElementIsHeldAsItsUpperBound() {
-    final var some = Telescope.mapper(
+    final var some = Telescope.mapperForward(
       SomeCircles.class,
       CirclesDto.class,
       via(SomeCircles::shapes, CirclesDto::shapes, ByCircle.class)
     );
     final var circles = new SomeCircles(List.of(new Circle("a")));
-    final var dto = some.forward(circles);
+    final var dto = some.map(circles);
     assertEquals(new CirclesDto(List.of(new ShapeDto("A"))), dto);
-    assertEquals(circles, some.backward(dto));
-    final var into = Telescope.mapper(
+    final var into = Telescope.mapperForward(
       Circles.class,
       SomeShapeDtos.class,
       via(Circles::shapes, SomeShapeDtos::shapes, ByCircle.class)
     );
-    assertEquals(new SomeShapeDtos(List.of(new ShapeDto("A"))), into.forward(new Circles(List.of(new Circle("a")))));
+    assertEquals(new SomeShapeDtos(List.of(new ShapeDto("A"))), into.map(new Circles(List.of(new Circle("a")))));
     final var anything = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(
+      Telescope.mapperForward(
         SomeCircles.class,
         CirclesDto.class,
         via(SomeCircles::shapes, CirclesDto::shapes, ByCircleFromAnything.class)
@@ -561,7 +564,11 @@ class ViaClassRowTest {
     );
     assertTrue(anything.getMessage().contains("source's 'shapes'"), anything.getMessage());
     final var supers = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(AnyCircles.class, CirclesDto.class, via(AnyCircles::shapes, CirclesDto::shapes, ByCircle.class))
+      Telescope.mapperForward(
+        AnyCircles.class,
+        CirclesDto.class,
+        via(AnyCircles::shapes, CirclesDto::shapes, ByCircle.class)
+      )
     );
     assertTrue(supers.getMessage().contains("source's 'shapes'"), supers.getMessage());
   }

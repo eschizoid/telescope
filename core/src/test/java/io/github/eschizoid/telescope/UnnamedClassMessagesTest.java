@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.mapping.Cases.cases;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static io.github.eschizoid.telescope.mapping.Mapping.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -38,22 +37,6 @@ class UnnamedClassMessagesTest {
   }
 
   public record CustomDto(int seats) implements PlanDto {}
-
-  @Test
-  @DisplayName("into names the case a value converts to by its enum when that case is a constant with a body")
-  void intoNamesABodiedEnumCase() {
-    final var mapper = Telescope.mapper(
-      Plan.class,
-      PlanDto.class,
-      cases(Tier.class, TierDto.class),
-      cases(Custom.class, CustomDto.class)
-    );
-    final var refused = assertThrows(IllegalArgumentException.class, () -> mapper.into(new CustomDto(1), Tier.FREE));
-    assertTrue(
-      refused.getMessage().contains("the source converts to TierDto, and the target is a CustomDto"),
-      refused::getMessage
-    );
-  }
 
   @Test
   @DisplayName("a when predicate that throws an anonymous exception names it by its binary name")

@@ -3,9 +3,7 @@ package io.github.eschizoid.telescope;
 import static io.github.eschizoid.telescope.mapping.Mapping.constant;
 import static io.github.eschizoid.telescope.mapping.Mapping.to;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -101,56 +99,28 @@ class DerivedGetterPairingTest {
   }
 
   @Test
-  @DisplayName("a target's derived getter is left out, and the mapper converts both ways and updates in place")
-  void derivedTargetGetter() {
-    final var mapper = Telescope.mapper(Name.class, Person.class);
-    assertEquals("a b", mapper.forward(new Name("a", "b")).getFull());
-    assertEquals(new Name("c", "d"), mapper.backward(person("c", "d")));
-    final var managed = person("c", "d");
-    mapper.into(managed, new Name("a", "b"));
-    assertEquals("a b", managed.getFull());
-  }
-
-  @Test
   @DisplayName("a target's derived getter is left out beside a constant row")
   void derivedTargetGetterBesideAConstant() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Value.class,
       Person.class,
       to(Value::value, Person::getFirst),
       constant(Person::getLast, "k")
     );
-    assertEquals("v k", mapper.forward(new Value("v")).getFull());
+    assertEquals("v k", mapper.map(new Value("v")).getFull());
   }
 
   @Test
-  @DisplayName("a source's derived getter is left out, unread forward and unwritten backward")
+  @DisplayName("a source's derived getter is left out and never read")
   void derivedSourceGetter() {
-    final var mapper = Telescope.mapper(Person.class, Name.class);
-    assertEquals(new Name("c", "d"), mapper.forward(person("c", "d")));
-    assertEquals("a b", mapper.backward(new Name("a", "b")).getFull());
+    final var mapper = Telescope.mapperForward(Person.class, Name.class);
+    assertEquals(new Name("c", "d"), mapper.map(person("c", "d")));
   }
 
   @Test
   @DisplayName("a source's derived getter whose namesake a rename of another property fills is left out")
   void derivedSourceGetterWhoseNamesakeIsTaken() {
-    final var mapper = Telescope.mapper(Person.class, Shown.class, to(Person::getLast, Shown::full));
-    assertEquals(new Shown("c", "d"), mapper.forward(person("c", "d")));
-    assertEquals("a b", mapper.backward(new Shown("a", "b")).getFull());
-  }
-
-  @Test
-  @DisplayName("a getter-only property a builder member writes is refused on the target and on the source")
-  void writableGetterOnlyPropertyIsRefused() {
-    final var target = assertThrows(IllegalStateException.class, () -> Telescope.mapper(Value.class, Tagged.class));
-    assertEquals(
-      PairingMessages.noSameNameSource("Value", "Tagged", "property", "field", "extra"),
-      target.getMessage()
-    );
-    final var source = assertThrows(IllegalStateException.class, () -> Telescope.mapper(Tagged.class, Value.class));
-    assertEquals(
-      PairingMessages.noSameNameTarget("Tagged", "Value", "property", "field", "extra"),
-      source.getMessage()
-    );
+    final var mapper = Telescope.mapperForward(Person.class, Shown.class, to(Person::getLast, Shown::full));
+    assertEquals(new Shown("c", "d"), mapper.map(person("c", "d")));
   }
 }

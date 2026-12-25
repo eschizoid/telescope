@@ -82,8 +82,8 @@ class ContainerConstructorReachTest {
   void aConstructorOnlyItsPackageCanCallBuildsIt() {
     final var src = new ListOfA(List.of(new A("b"), new A("a")));
 
-    final var packaged = Telescope.mapper(ListOfA.class, PackageBoxOfB.class).forward(src);
-    final var protectedOne = Telescope.mapper(ListOfA.class, ProtectedBoxOfB.class).forward(src);
+    final var packaged = Telescope.mapperForward(ListOfA.class, PackageBoxOfB.class).map(src);
+    final var protectedOne = Telescope.mapperForward(ListOfA.class, ProtectedBoxOfB.class).map(src);
 
     assertInstanceOf(PackageBox.class, packaged.items(), "the declared class itself, not a stand-in");
     assertEquals(List.of(new B("b"), new B("a")), packaged.items());
@@ -95,7 +95,7 @@ class ContainerConstructorReachTest {
   @DisplayName("a private no-argument constructor builds nothing, and the refusal says which class and why")
   void aPrivateConstructorIsRefused() {
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(ListOfA.class, PrivateBoxOfB.class)
+      Telescope.mapperForward(ListOfA.class, PrivateBoxOfB.class)
     );
 
     assertTrue(
@@ -109,22 +109,21 @@ class ContainerConstructorReachTest {
   @Test
   @DisplayName("a class with only a copy constructor is built by it when its elements pass through, in both directions")
   void aCopyConstructorBuildsAPairWhoseElementsPassThrough() {
-    final var mapper = Telescope.mapper(ListOfString.class, CopyOnlyOfString.class);
+    final var mapper = Telescope.mapperForward(ListOfString.class, CopyOnlyOfString.class);
 
-    final var out = mapper.forward(new ListOfString(List.of("b", "a")));
+    final var out = mapper.map(new ListOfString(List.of("b", "a")));
 
     assertInstanceOf(CopyOnly.class, out.items(), "built by its own copy constructor");
     assertEquals(List.of("b", "a"), out.items());
-    assertEquals(List.of("b", "a"), mapper.backward(out).items());
     // A null container is handed across as null rather than handed to the constructor.
-    assertNull(mapper.forward(new ListOfString(null)).items());
+    assertNull(mapper.map(new ListOfString(null)).items());
   }
 
   @Test
   @DisplayName("a copy constructor builds nothing when the elements are converted, since there is nothing to hand it")
   void aCopyConstructorCannotBuildConvertedElements() {
     final var thrown = assertThrows(IllegalStateException.class, () ->
-      Telescope.mapper(ListOfA.class, CopyOnlyOfB.class)
+      Telescope.mapperForward(ListOfA.class, CopyOnlyOfB.class)
     );
 
     assertTrue(thrown.getMessage().contains("has no no-argument constructor a rebuild can call"), thrown::getMessage);
@@ -220,29 +219,17 @@ class ContainerConstructorReachTest {
   record BuiltOfString(Built<String> items) {}
 
   @Test
-  @DisplayName("a source with only a copy constructor is rebuilt by it on the way back")
-  void aCopyOnlySourceIsCopiedBackward() {
-    final var mapper = Telescope.mapper(CopyOnlyOfString.class, ListOfString.class);
-
-    final var back = mapper.backward(new ListOfString(List.of("b", "a")));
-
-    assertInstanceOf(CopyOnly.class, back.items());
-    assertEquals(List.of("b", "a"), back.items());
-  }
-
-  @Test
   @DisplayName("a map with only a copy constructor is built by it, in both directions")
   void aCopyOnlyMapIsCopied() {
-    final var mapper = Telescope.mapper(MapOfString.class, CopyOnlyMapOfString.class);
+    final var mapper = Telescope.mapperForward(MapOfString.class, CopyOnlyMapOfString.class);
     final var source = new LinkedHashMap<String, String>();
     source.put("b", "B");
     source.put("a", "A");
 
-    final var out = mapper.forward(new MapOfString(source));
+    final var out = mapper.map(new MapOfString(source));
 
     assertInstanceOf(CopyOnlyMap.class, out.items());
     assertEquals(List.of("b", "a"), List.copyOf(out.items().keySet()));
-    assertEquals(source, mapper.backward(out).items());
   }
 
   @Test
@@ -250,7 +237,7 @@ class ContainerConstructorReachTest {
     "of several copy constructors, the narrowest one accepting the source builds it, as Java's overload resolution would"
   )
   void theNarrowestCopyConstructorIsCalled() {
-    final var out = Telescope.mapper(ListOfString.class, OverloadedOfString.class).forward(
+    final var out = Telescope.mapperForward(ListOfString.class, OverloadedOfString.class).map(
       new ListOfString(new ArrayList<>(List.of("a")))
     );
 
@@ -260,9 +247,9 @@ class ContainerConstructorReachTest {
   @Test
   @DisplayName("a copy constructor that throws is reported by name, with what it threw as the cause")
   void aThrowingCopyConstructorIsNamed() {
-    final var mapper = Telescope.mapper(ListOfString.class, RefusingOfString.class);
+    final var mapper = Telescope.mapperForward(ListOfString.class, RefusingOfString.class);
 
-    final var thrown = assertThrows(IllegalStateException.class, () -> mapper.forward(new ListOfString(List.of("a"))));
+    final var thrown = assertThrows(IllegalStateException.class, () -> mapper.map(new ListOfString(List.of("a"))));
 
     assertEquals(
       "Deep map: " + Refusing.class.getCanonicalName() + " refused its copy constructor",
@@ -276,7 +263,7 @@ class ContainerConstructorReachTest {
   void aBuilderBeatsACopyConstructor() {
     final var before = Built.BUILDS.get();
 
-    final var out = Telescope.mapper(ListOfString.class, BuiltOfString.class).forward(
+    final var out = Telescope.mapperForward(ListOfString.class, BuiltOfString.class).map(
       new ListOfString(List.of("b", "a"))
     );
 

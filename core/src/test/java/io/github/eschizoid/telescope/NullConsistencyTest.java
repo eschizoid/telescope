@@ -1,9 +1,7 @@
 package io.github.eschizoid.telescope;
 
-import static io.github.eschizoid.telescope.mapping.Mapping.drop;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.util.List;
 import java.util.Map;
@@ -91,38 +89,6 @@ class NullConsistencyTest {
       final var nick = Telescope.of(Holder.class).optional(Holder::nick).present();
       assertEquals(Optional.empty(), nick.find(ALL_NULL));
       assertEquals(ALL_NULL, nick.update(ALL_NULL, String::toUpperCase));
-    }
-  }
-
-  @Nested
-  @DisplayName("dropped primitive source fields reconstruct to JLS defaults backward")
-  class DropPrimitiveBackward {
-
-    record SrcWithInt(String name, int retries) {}
-
-    record TgtNameOnly(String name) {}
-
-    @Test
-    @DisplayName("drop(Src::primitiveField) + backward() yields the JLS default, not an unboxing NPE")
-    void dropPrimitiveBackwardYieldsDefault() {
-      final var mapper = Telescope.mapper(SrcWithInt.class, TgtNameOnly.class, drop(SrcWithInt::retries));
-
-      final var tgt = mapper.forward(new SrcWithInt("ann", 7));
-      assertEquals(new TgtNameOnly("ann"), tgt);
-
-      final var back = mapper.backward(tgt);
-      assertEquals("ann", back.name());
-      assertEquals(0, back.retries()); // JLS default — the dropped slot cannot round-trip
-    }
-
-    @Test
-    @DisplayName("drop(Src::referenceField) + backward() still null-fills (unchanged contract)")
-    void dropReferenceBackwardNullFills() {
-      record SrcWithRef(String name, String note) {}
-      final var mapper = Telescope.mapper(SrcWithRef.class, TgtNameOnly.class, drop(SrcWithRef::note));
-      final var back = mapper.backward(new TgtNameOnly("bo"));
-      assertEquals("bo", back.name());
-      assertNull(back.note());
     }
   }
 }

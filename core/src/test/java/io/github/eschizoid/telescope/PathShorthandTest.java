@@ -222,48 +222,43 @@ class PathShorthandTest {
       .field(Address::city);
 
     @Test
-    @DisplayName("as the source of to(path, accessor), both ways and in patch")
+    @DisplayName("as the source of to(path, accessor)")
     void asASource() {
-      final var chain = Telescope.mapper(
+      final var chain = Telescope.mapperForward(
         Invoice.class,
         InvoiceDto.class,
         to(chainEmail, InvoiceDto::billTo),
         to(chainCity, InvoiceDto::city)
       );
-      final var shorthand = Telescope.mapper(
+      final var shorthand = Telescope.mapperForward(
         Invoice.class,
         InvoiceDto.class,
         to(path(Invoice::customer, Customer::email), InvoiceDto::billTo),
         to(path(Invoice::customer, Customer::address, Address::city), InvoiceDto::city)
       );
-      assertEquals(new InvoiceDto("ANN@X.IO", "Paris", 3), shorthand.forward(INVOICE));
-      assertEquals(chain.forward(INVOICE), shorthand.forward(INVOICE));
-      final var dto = new InvoiceDto("b@y", "Rome", 4);
-      assertEquals(chain.backward(dto), shorthand.backward(dto));
-      assertEquals(chain.patch(INVOICE, dto), shorthand.patch(INVOICE, dto));
+      assertEquals(new InvoiceDto("ANN@X.IO", "Paris", 3), shorthand.map(INVOICE));
+      assertEquals(chain.map(INVOICE), shorthand.map(INVOICE));
       assertEquals(chain.explain(), shorthand.explain());
     }
 
     @Test
-    @DisplayName("as the target of to(accessor, path), both ways and in patch")
+    @DisplayName("as the target of to(accessor, path)")
     void asATarget() {
-      final var chain = Telescope.mapper(
+      final var chain = Telescope.mapperForward(
         Flat.class,
         Invoice.class,
         to(Flat::email, chainEmail),
         to(Flat::city, chainCity)
       );
-      final var shorthand = Telescope.mapper(
+      final var shorthand = Telescope.mapperForward(
         Flat.class,
         Invoice.class,
         to(Flat::email, path(Invoice::customer, Customer::email)),
         to(Flat::city, path(Invoice::customer, Customer::address, Address::city))
       );
       final var flat = new Flat("a@b", "Oslo", 2);
-      assertEquals(new Invoice(new Customer(new Address("Oslo", 0), "a@b"), 2), shorthand.forward(flat));
-      assertEquals(chain.forward(flat), shorthand.forward(flat));
-      assertEquals(chain.backward(INVOICE), shorthand.backward(INVOICE));
-      assertEquals(chain.patch(flat, INVOICE), shorthand.patch(flat, INVOICE));
+      assertEquals(new Invoice(new Customer(new Address("Oslo", 0), "a@b"), 2), shorthand.map(flat));
+      assertEquals(chain.map(flat), shorthand.map(flat));
       assertEquals(chain.explain(), shorthand.explain());
     }
 

@@ -27,10 +27,10 @@ class CycleHandlingTest {
     @Test
     @DisplayName("Optional<Self> auto-mapper builds without StackOverflow")
     void optionalSelfRefBuilds() {
-      final var mapper = Telescope.mapper(Node.class, NodeDto.class);
+      final var mapper = Telescope.mapperForward(Node.class, NodeDto.class);
       final var root = new Node("root", Optional.empty());
       final var child = new Node("c", Optional.of(root));
-      final var dto = mapper.forward(child);
+      final var dto = mapper.map(child);
       assertEquals("c", dto.id());
       assertEquals("root", dto.parent().orElseThrow().id());
     }
@@ -47,11 +47,11 @@ class CycleHandlingTest {
     @Test
     @DisplayName("List<Self> auto-mapper builds + maps a 3-level tree without StackOverflow")
     void listSelfRefBuilds() {
-      final var mapper = Telescope.mapper(TreeNode.class, TreeNodeDto.class);
+      final var mapper = Telescope.mapperForward(TreeNode.class, TreeNodeDto.class);
       final var leaf = new TreeNode("leaf", List.of());
       final var mid = new TreeNode("mid", List.of(leaf));
       final var root = new TreeNode("root", List.of(mid));
-      final var dto = mapper.forward(root);
+      final var dto = mapper.map(root);
       assertEquals("root", dto.name());
       assertEquals("mid", dto.children().get(0).name());
       assertEquals("leaf", dto.children().get(0).children().get(0).name());
@@ -73,11 +73,11 @@ class CycleHandlingTest {
     @Test
     @DisplayName("A→B→A mutual cycle builds via Optional containers without StackOverflow")
     void mutualCycleBuilds() {
-      final var mapper = Telescope.mapper(A.class, ADto.class);
+      final var mapper = Telescope.mapperForward(A.class, ADto.class);
       final var leaf = new A("leaf", Optional.empty());
       final var mid = new B("mid", Optional.of(leaf));
       final var root = new A("root", Optional.of(mid));
-      final var dto = mapper.forward(root);
+      final var dto = mapper.map(root);
       assertNotNull(dto);
       assertEquals("root", dto.label());
       assertEquals("mid", dto.b().orElseThrow().tag());

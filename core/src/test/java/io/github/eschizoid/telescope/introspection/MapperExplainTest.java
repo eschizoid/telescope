@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
- * End-to-end contract tests for {@code TwoWayMapper.explain()} — a real mapper built through {@code
- * Telescope.mapper(...)} must surface a report whose rows match the field decisions the
+ * End-to-end contract tests for {@code Mapper.explain()}: a real mapper built through {@code
+ * Telescope.mapperForward(...)} must surface a report whose rows match the field decisions the
  * deep-mapping engine actually made. Pins that same-name fields become {@code Mapped}, renamed
  * fields become {@code Mapped} under the target name, cross-type rows become {@code Transformed},
  * and dropped source fields become {@code Skipped(DROPPED)} — and that a strict mapper skips
@@ -46,7 +46,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("every same-name field is a Mapped row and the strict mapper skips nothing")
     void allMappedNoSkips() {
-      final var mapper = Telescope.mapper(Source.class, Target.class);
+      final var mapper = Telescope.mapperForward(Source.class, Target.class);
       final var report = mapper.explain();
       assertEquals(List.of(new Mapped("name", "name"), new Mapped("city", "city")), report.mapped());
       assertTrue(report.skipped().isEmpty(), () -> "strict mapper must skip nothing, got: " + report.skipped());
@@ -61,7 +61,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("an explicit rename row surfaces as a Mapped row under source→target names")
     void renameIsMapped() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         RenameSource.class,
         RenameTarget.class,
         to(RenameSource::firstName, RenameTarget::givenName)
@@ -82,7 +82,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("a typed-transform row surfaces as a Transformed row naming both types")
     void typedTransformIsTransformed() {
-      final var mapper = Telescope.mapper(
+      final var mapper = Telescope.mapperForward(
         TypedSource.class,
         TypedTarget.class,
         to(TypedSource::count, TypedTarget::count, Integer::parseInt, String::valueOf)
@@ -106,7 +106,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("a same-name field whose types differ (int → Integer) auto-resolves to a Transformed row")
     void autoBoxingIsTransformed() {
-      final var report = Telescope.mapper(BoxSource.class, BoxTarget.class).explain();
+      final var report = Telescope.mapperForward(BoxSource.class, BoxTarget.class).explain();
       assertTrue(
         report.transformations().contains(new Transformed("count", "count", "int", "Integer")),
         () -> "expected an auto boxing transform; got " + report.transformations()
@@ -129,7 +129,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("a drop row surfaces as Skipped(DROPPED) — the dropped source field is claimed, not mapped")
     void dropIsSkipped() {
-      final var mapper = Telescope.mapper(DropSource.class, DropTarget.class, drop(DropSource::legacyId));
+      final var mapper = Telescope.mapperForward(DropSource.class, DropTarget.class, drop(DropSource::legacyId));
       final var report = mapper.explain();
       assertTrue(
         report.skipped().contains(new Skipped("legacyId", Reason.DROPPED)),
@@ -161,7 +161,7 @@ class MapperExplainTest {
     @Test
     @DisplayName("a 3-level auto mapper recurses into nested fields with dotted paths, not a single row")
     void dottedPathsToThreeLevels() {
-      final var report = Telescope.mapper(Order.class, OrderDto.class).explain();
+      final var report = Telescope.mapperForward(Order.class, OrderDto.class).explain();
       assertTrue(report.mapped().contains(new Mapped("id", "id")), report::toString);
       assertTrue(report.mapped().contains(new Mapped("customer.name", "customer.name")), report::toString);
       assertTrue(
@@ -196,7 +196,7 @@ class MapperExplainTest {
     void cyclicExplainTerminates() {
       // The dotted-path walk (collectNested) must sever Node → NodeDto at its second encounter via
       // the seen-guard; without it this recurses forever. Assert it returns and records the scalar.
-      final var report = Telescope.mapper(Node.class, NodeDto.class).explain();
+      final var report = Telescope.mapperForward(Node.class, NodeDto.class).explain();
       assertTrue(report.mapped().contains(new Mapped("value", "value")), report::toString);
     }
   }

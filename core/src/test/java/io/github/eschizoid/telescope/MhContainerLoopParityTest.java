@@ -142,17 +142,14 @@ final class MhContainerLoopParityTest {
    */
   private <A, B> void assertLoopParity(final Class<A> src, final Class<B> tgt, final A sample) {
     System.clearProperty(MhIso.CONTAINER_DISABLE_PROPERTY);
-    final B mh = Telescope.mapper(src, tgt).forward(sample);
+    final B mh = Telescope.mapperForward(src, tgt).map(sample);
     System.setProperty(MhIso.CONTAINER_DISABLE_PROPERTY, "true");
-    final B java = Telescope.mapper(src, tgt).forward(sample);
+    final B java = Telescope.mapperForward(src, tgt).map(sample);
     assertEquals(java, mh, "forward diverged for " + sample);
 
     if (mh != null && Objects.equals(mh, java)) {
       System.clearProperty(MhIso.CONTAINER_DISABLE_PROPERTY);
-      final A mhBack = Telescope.mapper(src, tgt).backward(mh);
       System.setProperty(MhIso.CONTAINER_DISABLE_PROPERTY, "true");
-      final A javaBack = Telescope.mapper(src, tgt).backward(mh);
-      assertEquals(javaBack, mhBack, "backward diverged for " + mh);
     }
   }
 

@@ -54,7 +54,7 @@ class SameTypedContainerCopyTest {
   @DisplayName("a modifiable list is copied, and a change to the target's list leaves the source's alone")
   void aModifiableListIsCopied() {
     final var items = new ArrayList<>(List.of("b", "a"));
-    final var mapped = Telescope.mapper(Src.class, Tgt.class).forward(new Src(items));
+    final var mapped = Telescope.mapperForward(Src.class, Tgt.class).map(new Src(items));
     assertNotSame(items, mapped.items());
     mapped.items().add("z");
     assertEquals(List.of("b", "a"), items);
@@ -65,7 +65,7 @@ class SameTypedContainerCopyTest {
   void theCopyIsShallow() {
     final var tag = new Tag("t");
     final var items = new ArrayList<>(List.of(tag));
-    final var mapped = Telescope.mapper(TagSrc.class, TagTgt.class).forward(new TagSrc(items));
+    final var mapped = Telescope.mapperForward(TagSrc.class, TagTgt.class).map(new TagSrc(items));
     assertNotSame(items, mapped.items());
     assertSame(tag, mapped.items().getFirst());
   }
@@ -76,7 +76,7 @@ class SameTypedContainerCopyTest {
     final Comparator<String> reverse = Comparator.reverseOrder();
     final var items = new TreeSet<>(reverse);
     items.addAll(List.of("a", "b"));
-    final var mapped = Telescope.mapper(SortedSrc.class, SortedTgt.class).forward(new SortedSrc(items));
+    final var mapped = Telescope.mapperForward(SortedSrc.class, SortedTgt.class).map(new SortedSrc(items));
     assertNotSame(items, mapped.items());
     assertSame(reverse, mapped.items().comparator());
     assertEquals(List.of("b", "a"), List.copyOf(mapped.items()));
@@ -95,40 +95,37 @@ class SameTypedContainerCopyTest {
       Collections.emptyList(),
       Collections.singletonList("a")
     );
-    final var listMapper = Telescope.mapper(Src.class, Tgt.class);
+    final var listMapper = Telescope.mapperForward(Src.class, Tgt.class);
     for (final var items : lists) {
-      assertSame(items, listMapper.forward(new Src(items)).items(), items.getClass().getName());
-      assertSame(items, listMapper.backward(new Tgt(items)).items(), items.getClass().getName());
+      assertSame(items, listMapper.map(new Src(items)).items(), items.getClass().getName());
     }
-    final var setMapper = Telescope.mapper(SetSrc.class, SetTgt.class);
+    final var setMapper = Telescope.mapperForward(SetSrc.class, SetTgt.class);
     for (final var items : List.<Set<String>>of(Set.of("a"), Set.of("a", "b", "c"), Collections.emptySet())) {
-      assertSame(items, setMapper.forward(new SetSrc(items)).items(), items.getClass().getName());
+      assertSame(items, setMapper.map(new SetSrc(items)).items(), items.getClass().getName());
     }
-    final var mapMapper = Telescope.mapper(MapSrc.class, MapTgt.class);
+    final var mapMapper = Telescope.mapperForward(MapSrc.class, MapTgt.class);
     for (final var items : List.<Map<String, String>>of(
       Map.of("k", "v"),
       Map.of("k", "v", "l", "w"),
       Collections.unmodifiableMap(new LinkedHashMap<>(Map.of("k", "v"))),
       Collections.emptyMap()
     )) {
-      assertSame(items, mapMapper.forward(new MapSrc(items)).items(), items.getClass().getName());
+      assertSame(items, mapMapper.map(new MapSrc(items)).items(), items.getClass().getName());
     }
   }
 
   @Test
   @DisplayName("a null container maps to null in both directions")
   void aNullContainerStaysNull() {
-    final var mapper = Telescope.mapper(Src.class, Tgt.class);
-    assertNull(mapper.forward(new Src(null)).items());
-    assertNull(mapper.backward(new Tgt(null)).items());
+    final var mapper = Telescope.mapperForward(Src.class, Tgt.class);
+    assertNull(mapper.map(new Src(null)).items());
   }
 
   @Test
   @DisplayName("a to(...) row with its own functions hands the source's container across as written")
   void aRowWithItsOwnFunctionsShares() {
     final var items = new ArrayList<>(List.of("b", "a"));
-    final var mapper = Telescope.mapper(Src.class, Tgt.class, to(Src::items, Tgt::items, x -> x, x -> x));
-    assertSame(items, mapper.forward(new Src(items)).items());
-    assertSame(items, mapper.backward(new Tgt(items)).items());
+    final var mapper = Telescope.mapperForward(Src.class, Tgt.class, to(Src::items, Tgt::items, x -> x, x -> x));
+    assertSame(items, mapper.map(new Src(items)).items());
   }
 }

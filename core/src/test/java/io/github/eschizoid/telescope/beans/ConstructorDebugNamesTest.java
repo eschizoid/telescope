@@ -44,11 +44,11 @@ class ConstructorDebugNamesTest {
     final var source = order.getConstructor(String.class, long.class).newInstance("A-1", 3L);
 
     if (System.getProperty("org.graalvm.nativeimage.imagecode") != null) {
-      final var refusal = assertThrows(RuntimeException.class, () -> Telescope.mapper(order, bean).forward(source));
+      final var refusal = assertThrows(RuntimeException.class, () -> Telescope.mapperForward(order, bean).map(source));
       assertTrue(String.valueOf(refusal.getMessage()).contains("javac -parameters or -g"), refusal.getMessage());
       return;
     }
-    final var built = Telescope.mapper(order, bean).forward(source);
+    final var built = Telescope.mapperForward(order, bean).map(source);
     assertEquals("A-1", bean.getMethod("getSku").invoke(built));
     assertEquals(3L, bean.getMethod("getQty").invoke(built));
   }

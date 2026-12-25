@@ -45,24 +45,23 @@ class ContainerKindMappingTest {
   @Test
   @DisplayName("a Vector field rebuilds as a Vector, at every size")
   void vectorTargetsKeepTheirClass() {
-    final var mapper = Telescope.mapper(VectorHolder.class, VectorHolderDto.class);
+    final var mapper = Telescope.mapperForward(VectorHolder.class, VectorHolderDto.class);
     for (final var size : new int[] { 0, 1, 12, 17 }) {
-      final var mapped = mapper.forward(new VectorHolder(vectorOf(size)));
+      final var mapped = mapper.map(new VectorHolder(vectorOf(size)));
       assertInstanceOf(Vector.class, mapped.tags());
       assertEquals(size, mapped.tags().size());
       // capacity, not size, is what distinguishes a source-sized rebuild from a default-capacity
       // one: the no-arg constructor starts at ten and doubles, so it reports 10 or 20 here.
       assertEquals(size, mapped.tags().capacity(), "the rebuilt Vector is sized from its source");
       if (size > 0) assertEquals(new TagDto("t0"), mapped.tags().getFirst());
-      assertEquals(new VectorHolder(vectorOf(size)), mapper.backward(mapped));
     }
-    assertNull(mapper.forward(new VectorHolder(null)).tags(), "a null container maps to null");
+    assertNull(mapper.map(new VectorHolder(null)).tags(), "a null container maps to null");
   }
 
   @Test
   @DisplayName("a WeakHashMap field rebuilds as a WeakHashMap with its entries intact")
   void weakHashMapTargetsKeepTheirClass() {
-    final var mapper = Telescope.mapper(WeakHolder.class, WeakHolderDto.class);
+    final var mapper = Telescope.mapperForward(WeakHolder.class, WeakHolderDto.class);
     for (final var size : new int[] { 0, 1, 12, 17 }) {
       // Keys are held locally for the duration of the assertions: a WeakHashMap may drop entries
       // whose keys become unreachable, so the source has to outlive the read.
@@ -74,13 +73,13 @@ class ContainerKindMappingTest {
         source.put(key, new Tag("t" + i));
       }
 
-      final var mapped = mapper.forward(new WeakHolder(source));
+      final var mapped = mapper.map(new WeakHolder(source));
       assertInstanceOf(WeakHashMap.class, mapped.tags());
       assertEquals(size, mapped.tags().size());
       for (var i = 0; i < size; i++) assertEquals(new TagDto("t" + i), mapped.tags().get(keys.get(i)));
       Reference.reachabilityFence(keys);
     }
-    assertNull(mapper.forward(new WeakHolder(null)).tags());
+    assertNull(mapper.map(new WeakHolder(null)).tags());
   }
 
   @Test

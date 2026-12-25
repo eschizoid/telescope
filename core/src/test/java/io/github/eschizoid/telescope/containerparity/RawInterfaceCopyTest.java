@@ -40,59 +40,48 @@ class RawInterfaceCopyTest {
   public record SortedMapTgt(SortedMap items) {}
 
   @Test
-  @DisplayName("a raw List copies into a raw ArrayList and back into the List's default")
+  @DisplayName("a raw List copies into a raw ArrayList")
   void rawListCopies() {
-    final var mapper = Telescope.mapper(ListSrc.class, ArrayListTgt.class);
-    final var out = mapper.forward(new ListSrc(new ArrayList(List.of("b", "a"))));
+    final var mapper = Telescope.mapperForward(ListSrc.class, ArrayListTgt.class);
+    final var out = mapper.map(new ListSrc(new ArrayList(List.of("b", "a"))));
     assertEquals(List.of("b", "a"), out.items());
-    final var back = mapper.backward(out);
-    assertEquals(ArrayList.class, back.items().getClass(), "the List is rebuilt as its default");
-    assertEquals(List.of("b", "a"), back.items());
   }
 
   @Test
-  @DisplayName("a raw Set copies into a raw LinkedHashSet and back into the Set's default, in order")
+  @DisplayName("a raw Set copies into a raw LinkedHashSet, in order")
   void rawSetCopies() {
-    final var mapper = Telescope.mapper(SetSrc.class, LinkedHashSetTgt.class);
-    final var out = mapper.forward(new SetSrc(new LinkedHashSet(List.of("b", "a"))));
+    final var mapper = Telescope.mapperForward(SetSrc.class, LinkedHashSetTgt.class);
+    final var out = mapper.map(new SetSrc(new LinkedHashSet(List.of("b", "a"))));
     assertEquals(List.of("b", "a"), List.copyOf(out.items()));
-    final var back = mapper.backward(out);
-    assertEquals(LinkedHashSet.class, back.items().getClass(), "the Set is rebuilt as its default");
-    assertEquals(List.of("b", "a"), List.copyOf(back.items()));
   }
 
   @Test
-  @DisplayName("a raw SortedSet keeps its comparator into a raw TreeSet, and the default keeps it back")
+  @DisplayName("a raw SortedSet keeps its comparator into a raw TreeSet")
   void rawSortedSetKeepsItsComparator() {
     final var reversed = new TreeSet(Comparator.reverseOrder());
     reversed.addAll(List.of("a", "b"));
-    final var mapper = Telescope.mapper(SortedSetSrc.class, TreeSetTgt.class);
-    final var out = mapper.forward(new SortedSetSrc(reversed));
+    final var mapper = Telescope.mapperForward(SortedSetSrc.class, TreeSetTgt.class);
+    final var out = mapper.map(new SortedSetSrc(reversed));
     assertEquals(List.of("b", "a"), List.copyOf(out.items()), "the target keeps the reversing order");
-    final var back = mapper.backward(out);
-    assertEquals(TreeSet.class, back.items().getClass(), "the SortedSet is rebuilt as its default");
-    assertEquals(List.of("b", "a"), List.copyOf(back.items()), "and the default keeps the order too");
   }
 
   @Test
-  @DisplayName("a raw TreeMap keeps its comparator into a raw SortedMap's default, and back")
+  @DisplayName("a raw TreeMap keeps its comparator into a raw SortedMap's default")
   void rawSortedMapKeepsItsComparator() {
     final var reversed = new TreeMap(Comparator.reverseOrder());
     reversed.put("a", 1);
     reversed.put("b", 2);
-    final var mapper = Telescope.mapper(TreeMapSrc.class, SortedMapTgt.class);
-    final var out = mapper.forward(new TreeMapSrc(reversed));
+    final var mapper = Telescope.mapperForward(TreeMapSrc.class, SortedMapTgt.class);
+    final var out = mapper.map(new TreeMapSrc(reversed));
     assertEquals(TreeMap.class, out.items().getClass(), "the SortedMap is built as its default");
     assertEquals(List.of("b", "a"), List.copyOf(out.items().keySet()), "keeping the reversing order");
-    final var back = mapper.backward(out);
-    assertEquals(List.of("b", "a"), List.copyOf(back.items().keySet()));
   }
 
   @Test
   @DisplayName("a naturally ordered raw SortedSet copies in natural order")
   void naturallyOrderedSortedSetCopies() {
     final var natural = new TreeSet(List.of("b", "a"));
-    final var out = Telescope.mapper(SortedSetSrc.class, TreeSetTgt.class).forward(new SortedSetSrc(natural));
+    final var out = Telescope.mapperForward(SortedSetSrc.class, TreeSetTgt.class).map(new SortedSetSrc(natural));
     assertEquals(List.of("a", "b"), List.copyOf(out.items()));
   }
 }

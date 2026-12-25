@@ -23,16 +23,15 @@ class SuperclassTargetAccessorRowTest {
   @Test
   @DisplayName("to(telescope, accessor) through a concrete base's getter keeps the subclass, and maps back")
   void accessorOnAConcreteBase() {
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       SuperRowLabelSource.class,
       SuperRowConcreteSub.class,
       to(LABEL, SuperRowConcreteBase::getName)
     );
-    final var result = mapper.forward(SOURCE);
+    final var result = mapper.map(SOURCE);
     assertSame(SuperRowConcreteSub.class, result.getClass());
     assertEquals("lbl", result.getName());
     assertEquals(7, result.getN());
-    assertEquals(SOURCE, mapper.backward(result));
   }
 
   @Test

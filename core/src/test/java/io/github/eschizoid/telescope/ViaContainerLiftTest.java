@@ -6,10 +6,9 @@ import static io.github.eschizoid.telescope.mapping.Mapping.via;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.conversion.TwoWayMapper;
+import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -63,11 +62,11 @@ class ViaContainerLiftTest {
   @Test
   @DisplayName("a mapper whose class the element variable's bound excludes is refused when the mapper is built")
   void boundExcludingTheMapperIsRefused() {
-    final var child = Telescope.mapper(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
+    final var child = Telescope.mapperForward(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
     @SuppressWarnings({ "rawtypes", "unchecked" })
     final var row = via((Telescope.Accessor<Numbers, Object>) Numbers::children, Names::children, child);
     final var refusal = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Numbers.class, Names.class, row)
+      Telescope.mapperForward(Numbers.class, Names.class, row)
     );
     assertEquals(
       PairingMessages.viaMapperNeverFits("Numbers", "Names", "source", "children", "Ch"),
@@ -78,22 +77,22 @@ class ViaContainerLiftTest {
   @Test
   @DisplayName("a variable bounded by another variable that admits the mapper's class is lifted")
   void boundThroughAnotherVariableIsLifted() {
-    final var child = Telescope.mapper(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
+    final var child = Telescope.mapperForward(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
     @SuppressWarnings({ "rawtypes", "unchecked" })
-    final var mapper = Telescope.mapper(
+    final var mapper = Telescope.mapperForward(
       Nested.class,
       Names.class,
       via((Telescope.Accessor<Nested, Object>) Nested::children, Names::children, child)
     );
-    assertEquals(new Names(List.of(new ChDto("a"))), mapper.forward(new Nested<>(List.of(new Ch("a")))));
+    assertEquals(new Names(List.of(new ChDto("a"))), mapper.map(new Nested<>(List.of(new Ch("a")))));
   }
 
   @Test
   @DisplayName("a list of lists with a mapper of the inner element is refused when the mapper is built")
   void parameterizedElementIsRefused() {
-    final var child = Telescope.mapper(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
+    final var child = Telescope.mapperForward(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
     final var refusal = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Lists.class, NameLists.class, via(Lists::children, NameLists::children, child))
+      Telescope.mapperForward(Lists.class, NameLists.class, via(Lists::children, NameLists::children, child))
     );
     assertEquals(
       PairingMessages.viaMapperNeverFits("Lists", "NameLists", "source", "children", "Ch"),
@@ -104,11 +103,11 @@ class ViaContainerLiftTest {
   @Test
   @DisplayName("an array of a variable with a mapper of the element is refused when the mapper is built")
   void arrayOfAVariableIsRefused() {
-    final var child = Telescope.mapper(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
+    final var child = Telescope.mapperForward(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
     @SuppressWarnings({ "rawtypes", "unchecked" })
     final var row = via((Telescope.Accessor<Arrays, Object>) Arrays::children, NameArray::children, child);
     final var refusal = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Arrays.class, NameArray.class, row)
+      Telescope.mapperForward(Arrays.class, NameArray.class, row)
     );
     assertEquals(
       PairingMessages.viaMapperNeverFits("Arrays", "NameArray", "source", "children", "Ch"),
@@ -121,11 +120,11 @@ class ViaContainerLiftTest {
     "a property typed by a variable whose bound excludes the mapper's class is refused when the mapper is built"
   )
   void variableBoundExcludingTheMapperIsRefused() {
-    final var other = Telescope.mapper(Other.class, ChDto.class, to(Other::name, ChDto::name));
+    final var other = Telescope.mapperForward(Other.class, ChDto.class, to(Other::name, ChDto::name));
     @SuppressWarnings({ "rawtypes", "unchecked" })
     final var row = via((Telescope.Accessor<Bounded, Object>) Bounded::children, Name::children, other);
     final var refusal = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Bounded.class, Name.class, row)
+      Telescope.mapperForward(Bounded.class, Name.class, row)
     );
     assertEquals(
       PairingMessages.viaMapperNeverFits("Bounded", "Name", "source", "children", "Other"),
@@ -136,11 +135,11 @@ class ViaContainerLiftTest {
   @Test
   @DisplayName("a mapper of the child into a property that never holds its result is refused on the target side")
   void targetThatNeverHoldsTheResultIsRefused() {
-    final var child = Telescope.mapper(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
+    final var child = Telescope.mapperForward(Ch.class, ChDto.class, to(Ch::name, ChDto::name));
     @SuppressWarnings({ "rawtypes", "unchecked" })
     final var row = via((Telescope.Accessor<Bounded, Object>) Bounded::children, Names::children, child);
     final var refusal = assertThrows(IllegalArgumentException.class, () ->
-      Telescope.mapper(Bounded.class, Names.class, row)
+      Telescope.mapperForward(Bounded.class, Names.class, row)
     );
     assertEquals(
       PairingMessages.viaMapperNeverFits("Bounded", "Names", "target", "children", "ChDto"),
@@ -151,7 +150,7 @@ class ViaContainerLiftTest {
   @Test
   @DisplayName("a primitive property is handed to a mapper of a class its wrapper implements")
   void primitivePropertyIsHandedOverBoxed() {
-    final var comparable = Telescope.mapper(Comparable.class, ChDto.class, constant(ChDto::name, "c"));
+    final var comparable = Telescope.mapperForward(Comparable.class, ChDto.class, constant(ChDto::name, "c"));
     @SuppressWarnings({ "rawtypes", "unchecked" })
     final var row = via((Telescope.Accessor<Quantity, Object>) Quantity::children, Name::children, comparable);
     final var mapper = Telescope.mapperForward(Quantity.class, Name.class, row);
@@ -159,13 +158,13 @@ class ViaContainerLiftTest {
   }
 
   /** A mapper whose source class is the primitive {@code int}, labelling a number. */
-  private static TwoWayMapper<Integer, Label> fromInt() {
-    return TwoWayMapper.create(Label::new, Label::n, int.class, Label.class, Map.of());
+  private static Mapper<Integer, Label> fromInt() {
+    return Mapper.create(Label::new, int.class, Label.class);
   }
 
   /** A mapper whose target class is the primitive {@code int}, reading a label's number. */
-  private static TwoWayMapper<Label, Integer> toInt() {
-    return TwoWayMapper.create(Label::n, Label::new, Label.class, int.class, Map.of());
+  private static Mapper<Label, Integer> toInt() {
+    return Mapper.create(Label::n, Label.class, int.class);
   }
 
   @Test
