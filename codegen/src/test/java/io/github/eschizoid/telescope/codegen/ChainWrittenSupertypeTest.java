@@ -407,14 +407,20 @@ class ChainWrittenSupertypeTest {
   }
 
   /**
-   * Asserts {@code sources} compiled with every processor fail with exactly the errors javac
-   * reports with no processor, with no warning about a file written in the last round.
+   * Asserts {@code sources} compiled with every processor fail with errors javac reports with no
+   * processor and none of a processor's own, with no warning about a file written in the last
+   * round. javac stops after processing where a round reported an error, so it may report fewer of
+   * its errors than it does with no processor, never others.
    */
   private static void assertOnlyJavacErrors(final JavaFileObject... sources) {
     final var withProcessors = compile(Map.of(), true, List.of(), sources);
     final var javacAlone = ProcessorHarness.compileFully(List.of(), List.of(), sources);
     assertFalse(javacAlone.success(), "the sources compile without any processor");
-    assertEquals(errors(javacAlone), errors(withProcessors));
+    final var own = errors(withProcessors);
+    assertTrue(
+      !own.isEmpty() && errors(javacAlone).containsAll(own),
+      () -> "with the processors: " + own + "; javac alone: " + errors(javacAlone)
+    );
     assertTrue(
       withProcessors
         .diagnostics()
