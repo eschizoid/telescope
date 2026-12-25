@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.List;
@@ -35,6 +36,40 @@ public final class ChainValues {
       final var empty = optional(holds) && !optional(gives) ? Optional.empty() : null;
       return value -> value == null ? empty : converts.apply(value);
     });
+  }
+
+  /**
+   * The refusal of a null that would have to be written into {@code property}, a primitive of type
+   * {@code type}, thrown: the generated code writes it where a null would otherwise take the
+   * primitive's default, so a value that converts pays only the test of a local. {@code field}
+   * names where the value was read, the source property, or none where a level around it names it.
+   *
+   * @param property the primitive property, as {@code Item.quantity}
+   * @param type the primitive, as {@code int}
+   * @param field where the value was read, or null
+   * @param <T> what the expression it stands in gives
+   * @return nothing; it always throws
+   * @throws IllegalArgumentException always, naming the property and where the null was read
+   */
+  public static <T> T needed(final String property, final String type, final String field) {
+    final var refused = ValueRefused.needed(property, type);
+    throw field == null ? refused : refused.under(field);
+  }
+
+  /**
+   * {@code value}, refused where it is null as {@link #needed} refuses it: a value a word or a
+   * conversion gives for a primitive property.
+   *
+   * @param value what is written into the property, or null
+   * @param property the primitive property, as {@code Item.quantity}
+   * @param type the primitive, as {@code int}
+   * @param field where the value was read, or null
+   * @param <T> the value's type
+   * @return {@code value}, which is not null
+   * @throws IllegalArgumentException where {@code value} is null
+   */
+  public static <T> T present(final T value, final String property, final String type, final String field) {
+    return value != null ? value : needed(property, type, field);
   }
 
   /** Whether {@code type} is an {@code Optional}. */

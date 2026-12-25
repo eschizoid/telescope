@@ -751,10 +751,10 @@ public final class ApplyWording {
 
   /**
    * The reason a {@code replace} sending null for a primitive is refused, as a refused value
-   * carries it.
+   * carries it: the words {@code map} refuses a null into a primitive with.
    */
   public static String nullIntoPrimitive(final String path, final String type) {
-    return "null was sent, and replace needs a value here (" + path + " is " + article(type) + "); nothing was written";
+    return PairingMessages.valueNeeded(path, type) + "; nothing was written";
   }
 
   /** A held collection that is null, with no setter to give the object one. */

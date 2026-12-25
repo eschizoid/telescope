@@ -36,6 +36,7 @@ import io.github.eschizoid.telescope.internal.pairing.PropertyNames;
 import io.github.eschizoid.telescope.internal.pairing.ReflectionProps;
 import io.github.eschizoid.telescope.internal.pairing.SourceWrites;
 import io.github.eschizoid.telescope.internal.pairing.Unpaired;
+import io.github.eschizoid.telescope.internal.pairing.ValueRefused;
 import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import io.github.eschizoid.telescope.mapping.BackReference;
@@ -3556,13 +3557,17 @@ public final class DeepMap {
   @SuppressWarnings({ "unchecked", "rawtypes" })
   static Function<Object, Object> valueConverter(final Type gives, final Type holds, final String property) {
     final var cyclicPairs = new HashSet<TypePair>();
+    // A chain's: a null, or an empty Optional, converts into null for a primitive too, which the
+    // word refuses.
+    final var chained = new PairCache(Reflective.BEANS, BackReferenceRows.NONE, false);
+    chained.chain = true;
     final var iso = autoIso(
       gives,
       holds,
       property,
       Map.of(),
       Reflective.BEANS,
-      new PairCache(Reflective.BEANS, BackReferenceRows.NONE, false),
+      chained,
       NullHint.NullStrategy.PROPAGATE,
       cyclicPairs,
       new ArrayDeque<>(),
@@ -3859,6 +3864,8 @@ public final class DeepMap {
     // primitive setter); backward boxes via the wrapper's static valueOf. Matches MapStruct's
     // behaviour for these pairs (it silently autoboxes and uses 0/false/etc. for null).
     if (decision instanceof PairDecision.PrimitiveWrapper) {
+      // A chain refuses a null into a primitive where its slot is written, so it unboxes alone.
+      if (cache instanceof PairCache chained && chained.chain) return Iso.of(v -> v, v -> v);
       return primitiveWrapperIso((Class<?>) srcType, (Class<?>) tgtType);
     }
 
@@ -3891,7 +3898,8 @@ public final class DeepMap {
         d.source(),
         d.target(),
         componentName,
-        enumSide == null ? null : PAIRING.nameInMessage(enumSide)
+        enumSide == null ? null : PAIRING.nameInMessage(enumSide),
+        cache instanceof PairCache chained && chained.chain
       );
     }
 
@@ -3989,8 +3997,13 @@ public final class DeepMap {
         forwardOnly
       );
       final var lifted = Iso.liftOptionalToNullable(eraseIso(elementIso));
-      // An empty Optional into a primitive gives its default, as a null of the same name does.
-      if (d.elementTgt() instanceof Class<?> primitive && primitive.isPrimitive()) {
+      // An empty Optional into a primitive gives its default, as a null of the same name does,
+      // but in a chain, which refuses both where the slot is written.
+      if (
+        d.elementTgt() instanceof Class<?> primitive &&
+        primitive.isPrimitive() &&
+        !(cache instanceof PairCache chained && chained.chain)
+      ) {
         final var primitiveDefault = Placeholders.primitiveDefault(primitive);
         return lifted.then(Iso.<Object, Object>of(v -> v == null ? primitiveDefault : v, v -> v));
       }
@@ -4770,7 +4783,8 @@ public final class DeepMap {
     // branches inside).
     final var srcNames = srcRefl.names(source);
     final var tgtNames = tgtRefl.names(target);
-    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit, referencesOpen);
+    final var needed = chain ? primitivesNeeded(byTargetName, source, target, srcRefl, tgtRefl, tgtNames) : null;
+    final var slotMaps = buildSlotMaps(byTargetName, bySourceName, srcNames, tgtNames, edit, referencesOpen, needed);
     final Iso<Object, Object> identity = Iso.identity();
 
     // Composed-handle leaf for record/bean pairs: a direction is one (S)→T or (T)→S MethodHandle —
@@ -4929,7 +4943,8 @@ public final class DeepMap {
     final String[] srcNames,
     final String[] tgtNames,
     final boolean edit,
-    final boolean referencesOpen
+    final boolean referencesOpen,
+    final Needed[] needed
   ) {
     final var srcIndex = indexMap(srcNames);
     final var tgtIndex = indexMap(tgtNames);
@@ -4946,7 +4961,10 @@ public final class DeepMap {
       } else {
         final var srcPos = step.sourceName == null ? null : srcIndex.get(step.sourceName);
         fwdSrcPos[i] = srcPos == null ? -1 : srcPos;
-        final var converts = (Iso<Object, Object>) step.iso;
+        final var converts =
+          needed == null || needed[i] == null || step.iso == identity || step.iso == MhIso.UNWRITTEN
+            ? (Iso<Object, Object>) step.iso
+            : needed((Iso<Object, Object>) step.iso, needed[i]);
         fwdIso[i] =
           edit && step.sourceName != null && converts != identity
             ? locating(converts, step.sourceName, referencesOpen)
@@ -4985,6 +5003,56 @@ public final class DeepMap {
     if (!referencesOpen) return MhIso.located(iso, failure -> ContainerCopy.under(failure, property));
     final Function<Object, Object> to = iso::to;
     return Iso.of(value -> ContainerCopy.located(value, to, property), iso::from);
+  }
+
+  /**
+   * For each target slot of a chain's pair writing a primitive, that property as a refusal of a
+   * null names it, {@code Item.quantity}, and its type; null for every other slot. A slot reading a
+   * primitive source property is never handed null, and keeps its unboxed read.
+   */
+  private static Needed[] primitivesNeeded(
+    final Map<String, FieldStep> byTargetName,
+    final Class<?> source,
+    final Class<?> target,
+    final Reflective srcRefl,
+    final Reflective tgtRefl,
+    final String[] tgtNames
+  ) {
+    final var needed = new Needed[tgtNames.length];
+    final var srcNames = List.of(srcRefl.names(source));
+    for (var i = 0; i < tgtNames.length; i++) {
+      final var step = byTargetName.get(tgtNames[i]);
+      if (step == null) continue;
+      final var type = rawClassOf(tgtRefl.genericType(target, tgtNames[i]));
+      if (type == null || !type.isPrimitive()) continue;
+      if (step.sourceName != null && srcNames.contains(step.sourceName)) {
+        final var read = rawClassOf(srcRefl.genericType(source, step.sourceName));
+        if (read != null && read.isPrimitive()) continue;
+      }
+      needed[i] = new Needed(PairingMessages.className(target) + "." + tgtNames[i], type.getName());
+    }
+    return needed;
+  }
+
+  /** A primitive property a slot writes, as a refusal of a null names it, and its type. */
+  private record Needed(String property, String type) {}
+
+  /**
+   * {@code converts}, the conversion of a slot writing the primitive {@code needed} names, refusing
+   * the null it gives where the slot's property would otherwise take the primitive's default. A
+   * value that converts pays one test.
+   */
+  private static Iso<Object, Object> needed(final Iso<Object, Object> converts, final Needed needed) {
+    final var property = needed.property();
+    final var type = needed.type();
+    return Iso.of(
+      value -> {
+        final var given = converts.to(value);
+        if (given == null) throw ValueRefused.needed(property, type);
+        return given;
+      },
+      converts::from
+    );
   }
 
   private record SlotMaps(

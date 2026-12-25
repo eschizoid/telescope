@@ -109,11 +109,11 @@ final class LawsInterpreter {
       case Step st -> {
         // A null skips the steps after it and the word gives null.
         final var v = src.get(st.source());
-        yield orElse(v == null ? null : step(st.fn(), v), st.orElse());
+        yield needed(orElse(v == null ? null : step(st.fn(), v), st.orElse()), target);
       }
       case Path p -> {
         final var v = (ObjV) src.get(p.source());
-        yield orElse(v == null ? null : v.get(p.inner()), p.orElse());
+        yield needed(orElse(v == null ? null : v.get(p.inner()), p.orElse()), target);
       }
       case Fixed f -> literal(f.literal());
       case Using u -> "L";
@@ -131,6 +131,12 @@ final class LawsInterpreter {
       case "len" -> ((String) v).length();
       default -> throw new IllegalArgumentException(fn);
     };
+  }
+
+  /** {@code value}, refused where it is a null a primitive {@code target} would have to take. */
+  private static Object needed(final Object value, final Ty target) throws Refused {
+    if (value == null && target == Scalar.INT) throw new Refused("a value is needed here");
+    return value;
   }
 
   private static Object orElse(final Object value, final String literal) {
@@ -157,9 +163,9 @@ final class LawsInterpreter {
     final IdentityHashMap<Object, Boolean> converting
   ) throws Refused {
     if (v == null) {
-      // A null written into a primitive gives its default; a nullable value lifts to an empty
-      // Optional.
-      if (to == Scalar.INT) return 0;
+      // A null never becomes 0 or false: one a primitive would have to take is refused. A
+      // nullable value lifts to an empty Optional.
+      if (to == Scalar.INT) throw new Refused("a value is needed here");
       if (to instanceof Opt && !(from instanceof Opt)) return Optional.empty();
       return null;
     }

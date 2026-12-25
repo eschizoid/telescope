@@ -70,10 +70,13 @@ property by property into an object of another class; renamed it is refused sayi
 `set(T::x).from(S::y, MAPPER)`. `FromAgainstByNameTest` holds every pair of scalar types, containers and `Optional`s of
 them.
 
-**Null into a primitive gives its default; a nullable value into an `Optional` gives an empty one.**
+**A null never becomes 0 or false; a nullable value into an `Optional` gives an empty one.** A null, or an empty
+`Optional`, that a primitive would have to take is refused with an `IllegalArgumentException` naming where it was read,
+whichever word or rule of one name reads it; an `orElse` gives the value instead, and `set(x).to(null)` writes the
+default on purpose.
 
 ```java
-assertEquals(0, MAP.map(new S(null)).count()); assertEquals(Optional.empty(), MAP.map(new S(null)).author());
+assertThrows(IllegalArgumentException.class, () -> MAP.map(new S(null))); assertEquals(Optional.empty(), MAP.map(new S(null)).author());
 ```
 
 **A loop is cut, a shared object is not.** An object that leads back to one the mapper is still converting becomes null
@@ -204,8 +207,9 @@ with two orders sent ends in either: which one is not decided.
 
 Not true by design in three places, where the two rules disagree:
 
-- A primitive sent null: `map` writes its default, while `apply` refuses the change, on `replace` and for every new
-  element, which is complete.
+- A primitive sent null: both refuse it in one sentence, `a value is needed here (OrderLine.quantity is an int)`, but
+  `map` throws an `IllegalArgumentException`, since what it maps is trusted, and `apply` a `RefusedValueException`,
+  since a client sent it, on `replace` and for every new element, which is complete.
 - A collection or map sent null: `map` gives null; `replace` empties the held container and keeps the instance, and
   leaves a held null as null, since a replace leaves no element that was not sent and never takes a held container away.
   "A null is not sent" is the rule of `update` alone. Sent empty, any collection or map becomes an empty one, also where
