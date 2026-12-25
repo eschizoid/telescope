@@ -193,7 +193,7 @@ class MapReferencesTest {
           path.getValue().with(session).map(new BasketForm(999_999L, List.of()))
         )
       );
-      assertEquals("labelId: no Label with id 999999", refused.getMessage(), path.getKey());
+      assertEquals("labelId: no Label has this id", refused.getMessage(), path.getKey());
       assertEquals("labelId", refused.getField(), path.getKey());
     }
   }

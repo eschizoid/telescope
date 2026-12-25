@@ -8,6 +8,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,20 +76,50 @@ public final class Changes {
    * @throws RefusedValueException where {@code refused} holds any
    */
   public static void refuse(final List<RefusedValueException> refused) {
-    if (!refused.isEmpty()) throw RefusedValueException.joined(refused);
+    if (!refused.isEmpty()) throw combined(refused);
+  }
+
+  /**
+   * What to throw for {@code failure}, an error met while a change is worked out: itself where
+   * nothing was refused before it, else the values of {@code refused}, which a failure after them
+   * does not hide, with {@code failure} suppressed.
+   */
+  public static RuntimeException failed(final List<RefusedValueException> refused, final RuntimeException failure) {
+    if (refused.isEmpty()) return failure;
+    final var thrown = combined(refused);
+    thrown.addSuppressed(failure);
+    return thrown;
+  }
+
+  /**
+   * The refusals of {@code refused}, at least one, as one, in their order: the first itself where
+   * the others add no problem, else a refusal holding every problem, a value refused again in a
+   * place already named counted once.
+   */
+  private static RefusedValueException combined(final List<RefusedValueException> refused) {
+    final var all = new ArrayList<Problem>();
+    final var places = new HashSet<String>();
+    for (final var each : refused) {
+      for (final var problem : each.problems())
+        if (problem.field() == null || places.add(problem.field())) all.add(problem);
+    }
+    final var first = refused.getFirst();
+    return all.equals(first.problems()) ? first : new RefusedValueException(all);
   }
 
   /**
    * Works out a change into a held object with {@code prepare}, which adds every write to the
    * writes it is handed, and makes them only where nothing was refused: a value refused anywhere,
    * and each reference that names no entity, which are looked up together once the change is worked
-   * out, are thrown together, and nothing is written. A program's error is thrown as it is.
+   * out, are thrown together, and nothing is written. A program's error met before any refusal is
+   * thrown as it is. A change made while another is worked out, by a bean of the other, looks up
+   * its own references before it writes.
    *
    * @throws RefusedValueException holding every value refused
    */
   public static void change(final Consumer<Writes> prepare) {
     final var writes = new Writes();
-    final var made = ContainerCopy.references();
+    final var made = ContainerCopy.changeReferences();
     try {
       final var refused = refusals();
       try {
@@ -362,6 +393,8 @@ public final class Changes {
           }
         } catch (final RefusedValueException one) {
           refused.add(one.at(key).under(sentField));
+        } catch (final RuntimeException failure) {
+          throw failed(refused, failure);
         } finally {
           if (references != null) references.leaveElement();
         }
@@ -430,6 +463,8 @@ public final class Changes {
         built.put(entry.getKey(), entry.getValue() == null ? null : build.apply(entry.getValue()));
       } catch (final RefusedValueException one) {
         refused.add(one.at(entry.getKey()).under(sentField));
+      } catch (final RuntimeException failure) {
+        throw failed(refused, failure);
       } finally {
         if (references != null) references.leaveElement();
       }

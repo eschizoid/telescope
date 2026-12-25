@@ -1074,21 +1074,18 @@ final class ApplyEmitter {
         final var holds = fresh();
         out.line("    final var " + key + " = key(sent);");
         out.line("    final var " + holds + " = heldKey(held);");
+        // A change sent for another object answers alone: nothing below it is worked out.
         out.line("    if (" + key + " != null && !" + key + ".equals(" + holds + ")) {");
-        out.line("      " + refused + ".add(new RefusedValueException(");
+        out.line("      throw new RefusedValueException(");
         out.line("        \"" + plan.keySent() + "\",");
         out.line(
           "        \"" +
-            escape(sent.getSimpleName() + "." + plan.keySent()) +
-            " is \" + " +
-            key +
-            " + \", and the " +
-            escape(held.getSimpleName().toString()) +
-            " changed holds \" + " +
-            holds +
-            " + \"; nothing was written\""
+            escape(
+              ApplyWording.keyDiffers(sent.getSimpleName() + "." + plan.keySent(), held.getSimpleName().toString())
+            ) +
+            "\""
         );
-        out.line("      ));");
+        out.line("      );");
         out.line("    }");
       }
       for (final var step : plan.steps()) collected(out, refused, () -> prepare(out, step, update));
@@ -1106,6 +1103,9 @@ final class ApplyEmitter {
       step.run();
       out.line("    } catch (final RefusedValueException " + one + ") {");
       out.line("      " + refused + ".add(" + one + ");");
+      // A failure after a refusal does not hide it.
+      out.line("    } catch (final RuntimeException " + one + ") {");
+      out.line("      throw Changes.failed(" + refused + ", " + one + ");");
       out.line("    }");
     }
 

@@ -271,9 +271,9 @@ words, is the provider's and the database's. It costs no query, and checking cos
    once the conversion is done, before any write, the policy is asked `Policy.missing` once for each class of entity,
    with every identifier sent for it. telescope-jpa answers through the Jakarta Persistence API alone: an entity the
    persistence context holds loaded exists, and the rest are looked up in one query selecting their identifiers, 500 to
-   a query. An identifier naming none is refused with core's `RefusedValueException`, `customer: no Customer with id 7`.
-   A generated bridge on a cycle opens the references in the overload carrying the active path, so a tree of entities is
-   checked in one query on both paths.
+   a query. An identifier naming none is refused with core's `RefusedValueException`,
+   `customer: no Customer has this id`. A generated bridge on a cycle opens the references in the overload carrying the
+   active path, so a tree of entities is checked in one query on both paths.
 2. **Named where it was sent.** While the references of an edit are open, each property and element the conversion
    enters is recorded, the property by `ContainerCopy.located` and the element by the loop converting it, on both paths,
    so each reference is recorded with where it was sent, and a missing one is refused from there once the check has

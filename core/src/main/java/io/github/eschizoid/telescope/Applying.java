@@ -565,28 +565,19 @@ final class Applying implements ApplyCode<Object, Object> {
     final Object[] services,
     final Writes writes
   ) {
-    final var refused = Changes.refusals();
+    // A change sent for another object answers alone: nothing below it is worked out.
     if (heldKey != null) {
       final var key = sentKey.apply(sent);
       final var holds = heldKey.apply(held);
-      if (key != null && !key.equals(holds)) refused.add(
-        new RefusedValueException(
-          plan.rules().keySent(),
-          ApplyWording.keyDiffers(
-            Beans.persistentClassOf(sent).getSimpleName() + "." + plan.rules().keySent(),
-            key,
-            Beans.persistentClassOf(held).getSimpleName(),
-            holds
-          )
+      if (key != null && !key.equals(holds)) throw new RefusedValueException(
+        plan.rules().keySent(),
+        ApplyWording.keyDiffers(
+          Beans.persistentClassOf(sent).getSimpleName() + "." + plan.rules().keySent(),
+          Beans.persistentClassOf(held).getSimpleName()
         )
       );
     }
-    try {
-      root.prepare(held, sent, update, writes);
-    } catch (final RefusedValueException one) {
-      refused.add(one);
-    }
-    Changes.refuse(refused);
+    root.prepare(held, sent, update, writes);
   }
 
   @Override
@@ -660,6 +651,8 @@ final class Applying implements ApplyCode<Object, Object> {
           op.prepare(held, sent, update, writes);
         } catch (final RefusedValueException one) {
           refused.add(one);
+        } catch (final RuntimeException failure) {
+          throw Changes.failed(refused, failure);
         }
       }
       Changes.refuse(refused);
@@ -677,6 +670,8 @@ final class Applying implements ApplyCode<Object, Object> {
           op.build(made, sent, writes);
         } catch (final RefusedValueException one) {
           refused.add(one);
+        } catch (final RuntimeException failure) {
+          throw Changes.failed(refused, failure);
         }
       }
       Changes.refuse(refused);

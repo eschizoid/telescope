@@ -143,14 +143,39 @@ class ApplyProblemsTest {
         """
         package prob;
 
+        import io.github.eschizoid.telescope.conversion.Problem;
         import io.github.eschizoid.telescope.conversion.RefusedValueException;
+        import java.util.List;
 
         public final class Checks {
           private Checks() {}
 
           public static String note(final String note) {
             if (note.equals("bad")) throw new RefusedValueException("note", "not a note");
+            if (note.equals("twice")) throw new RefusedValueException(
+              List.of(new Problem("note", "not a note"), new Problem("note", "not one either"))
+            );
             return note;
+          }
+        }
+        """
+      ),
+      ProcessorHarness.source(
+        "prob.Faults",
+        """
+        package prob;
+
+        import io.github.eschizoid.telescope.conversion.RefusedValueException;
+
+        public class Faults {
+          private String sku;
+
+          public String refuse() {
+            throw new RefusedValueException("sku", "no product with this SKU");
+          }
+
+          public String boom() {
+            return sku.trim();
           }
         }
         """
@@ -195,6 +220,15 @@ class ApplyProblemsTest {
             .from(OrderChanges::note, Checks::note)
             .set(Order::getStamp)
             .using(Stamps::stamp);
+
+          Updater<OrderChanges, Order> FAILING = apply(OrderChanges.class)
+            .to(Order.class)
+            .each(Order::getLines, LINE)
+            .each(Order::getPets, PET)
+            .set(Order::getLabel)
+            .using(Faults::refuse)
+            .set(Order::getStamp)
+            .using(Faults::boom);
         }
         """
       ),
@@ -262,7 +296,7 @@ class ApplyProblemsTest {
             pets.put("tom", new PetChanges("Tom", null));
             final var lines = List.of(
               new LineEdit(1L, "a", null),
-              new LineEdit(9L, "z", 1),
+              new LineEdit(9L, "z", null),
               new LineEdit(2L, "b", 2),
               new LineEdit(2L, "b", 2)
             );
@@ -277,8 +311,39 @@ class ApplyProblemsTest {
             return run(held(2), new OrderChanges("bad", 1, null, null, null), false);
           }
 
+          public static String twiceThenAnother() {
+            return run(held(2), new OrderChanges("twice", null, new AddressChanges("s", 1), null, null), true);
+          }
+
+          public static String failure() {
+            final var order = held(2);
+            final var before = order.toString();
+            try {
+              Mappers.FAILING.with(new Faults()).update(order, new OrderChanges(null, null, null, null, null));
+              return "written " + order;
+            } catch (RefusedValueException e) {
+              return (
+                e.getMessage() +
+                " | suppressed " +
+                e.getSuppressed()[0].getClass().getSimpleName() +
+                ", unchanged " +
+                before.equals(order.toString())
+              );
+            }
+          }
+
+          public static String otherKey() {
+            final var line = line(1, "a", 1);
+            try {
+              Mappers.LINE.replace(line, new LineEdit(2L, "b", null));
+              return "written " + line;
+            } catch (RefusedValueException e) {
+              return e.getMessage() + " | " + e.problems().size() + " | " + line;
+            }
+          }
+
           public static String bug() {
-            return run(held(1), new OrderChanges("n", null, new AddressChanges("x", null), List.of(new LineEdit(1L, "a", 1)), null), true);
+            return run(held(1), new OrderChanges("n", 1, new AddressChanges("x", 1), List.of(new LineEdit(1L, "a", 1)), null), true);
           }
         }
         """
@@ -302,11 +367,12 @@ class ApplyProblemsTest {
   void many() {
     assertEquals(
       """
-      8 values were refused | field null
+      8 values were refused: address.floor, note, lines[1].id, lines[3].id, lines[0].qty, pets[rex].legs, \
+      pets[tom].legs, quantity | field null
       address.floor = null was sent, and replace needs a value here (Address.floor is an int); nothing was written
       note = not a note
-      lines[1].id = Order.lines holds no Line whose id is 9; nothing was written
-      lines[3].id = id 2 is sent twice; nothing was written
+      lines[1].id = Order.lines holds no Line of this id; nothing was written
+      lines[3].id = this id is sent for an element before it; nothing was written
       lines[0].qty = null was sent, and replace needs a value here (Line.qty is an int); nothing was written
       pets[rex].legs = null was sent, and replace needs a value here (Pet.legs is an int); nothing was written
       pets[tom].legs = null was sent, and replace needs a value here (Pet.legs is an int); nothing was written
@@ -342,7 +408,35 @@ class ApplyProblemsTest {
   }
 
   @Test
-  @DisplayName("a program's error is thrown as it is, beside a refused value, and nothing is written")
+  @DisplayName("a value refused twice in one place hides no value refused after it")
+  void twiceThenAnother() {
+    assertEquals(
+      """
+      2 values were refused: note, quantity | field null
+      note = not a note
+      quantity = null was sent, and replace needs a value here (Order.quantity is an int); nothing was written
+      asked 1, unchanged true""",
+      run("twiceThenAnother")
+    );
+  }
+
+  @Test
+  @DisplayName("a failure after a refusal does not win: the refusal is thrown, the failure suppressed in it")
+  void failureAfterARefusal() {
+    assertEquals("sku: no product with this SKU | suppressed NullPointerException, unchanged true", run("failure"));
+  }
+
+  @Test
+  @DisplayName("a change sent for another object answers alone, nothing below it worked out")
+  void otherKey() {
+    assertEquals(
+      "id: LineEdit.id names another Line than the one changed; nothing was written | 1 | 1:ax1",
+      run("otherKey")
+    );
+  }
+
+  @Test
+  @DisplayName("a program's error with nothing refused before it is thrown at once, and nothing is written")
   void bug() {
     assertEquals("IllegalStateException, asked 0, unchanged true", run("bug"));
   }

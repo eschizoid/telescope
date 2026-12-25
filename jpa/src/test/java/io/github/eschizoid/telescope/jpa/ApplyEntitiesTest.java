@@ -19,17 +19,23 @@ import io.github.eschizoid.telescope.jpa.fixtures.apply.AccountMappers;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Catalog;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Crate;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.CrateChanges;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Delivery;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.DeliveryChanges;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.DeliveryChanges.ItemOrder;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.DeliveryItem;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.LineEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Order;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderChanges;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderLine;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.OrderMappers;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Profile;
+import io.github.eschizoid.telescope.jpa.fixtures.apply.Relay;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Slot;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.SlotEdit;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Store;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.Ticket;
 import io.github.eschizoid.telescope.jpa.fixtures.apply.TicketChanges;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -85,6 +91,22 @@ class ApplyEntitiesTest {
       .from(AccountChanges::profile, PROFILE);
 
     static final Updater<TicketChanges, Ticket> TICKET = apply(TicketChanges.class).to(Ticket.class);
+
+    static final Updater<AccountChanges, Account> RELAYED = apply(AccountChanges.class)
+      .to(Account.class)
+      .set(Account::getName)
+      .using(Relay::name)
+      .except(AccountChanges::name)
+      .set(Account::getProfile)
+      .from(AccountChanges::profile, PROFILE);
+
+    static final Updater<ItemOrder, DeliveryItem> ITEM = apply(ItemOrder.class)
+      .to(DeliveryItem.class)
+      .matching(DeliveryItem::getId);
+
+    static final Updater<DeliveryChanges, Delivery> DELIVERY = apply(DeliveryChanges.class)
+      .to(Delivery.class)
+      .each(Delivery::getItems, ITEM);
   }
 
   /**
@@ -371,12 +393,145 @@ class ApplyEntitiesTest {
         return thrown;
       });
       assertEquals(
-        List.of(new Problem("buyer", "no Customer with id 998"), new Problem("seller", "no Customer with id 999")),
+        List.of(new Problem("buyer", "no Customer has this id"), new Problem("seller", "no Customer has this id")),
         refused.problems(),
         path.getKey()
       );
-      assertEquals("2 values were refused", refused.getMessage(), path.getKey());
+      assertEquals("2 values were refused: buyer, seller", refused.getMessage(), path.getKey());
       assertEquals("first", store.inSession(session -> session.find(Ticket.class, id).getNote()), path.getKey());
+    }
+  }
+
+  @Test
+  @DisplayName("a change a bean makes looks its own references up before it writes, inside another change")
+  void aBeansChangeChecksItsOwnReferences() {
+    for (final var path : Map.of("generated", AccountMappers.RELAYED, "runtime", Runtime.RELAYED).entrySet()) {
+      final long[] ids = store.inSession(session -> {
+        final var ticket = new Ticket();
+        ticket.setNote("first");
+        session.persist(ticket);
+        final var account = new Account();
+        account.setName("ada");
+        session.persist(account);
+        session.flush();
+        return new long[] { ticket.getId(), account.getId() };
+      });
+      store.inSession(session -> {
+        final var account = session.find(Account.class, ids[1]);
+        final var refused = assertThrows(RefusedValueException.class, () ->
+          path.getValue().with(new Relay(session, ids[0])).update(account, new AccountChanges("bo", null))
+        );
+        assertEquals("buyer: no Customer has this id", refused.getMessage(), path.getKey());
+        assertEquals("first", session.find(Ticket.class, ids[0]).getNote(), path.getKey() + ": the ticket kept");
+        assertEquals("ada", account.getName(), path.getKey());
+        return null;
+      });
+    }
+  }
+
+  @Test
+  @DisplayName("three new items naming three products are one query, and an unknown product on two items names both")
+  void productsLookedUpTogether() {
+    for (final var path : Map.of("generated", AccountMappers.DELIVERY, "runtime", Runtime.DELIVERY).entrySet()) {
+      final var products = store.seedProducts(3);
+      final long id = store.inSession(session -> {
+        final var delivery = new Delivery();
+        delivery.setNote("first");
+        session.persist(delivery);
+        session.flush();
+        return delivery.getId();
+      });
+      final var statements = store.inSession(session -> {
+        final var delivery = session.find(Delivery.class, id);
+        delivery.getItems().size();
+        store.statistics().clear();
+        path
+          .getValue()
+          .with(session)
+          .update(
+            delivery,
+            new DeliveryChanges(
+              null,
+              List.of(
+                new ItemOrder(null, products[1], 1),
+                new ItemOrder(null, products[2], 2),
+                new ItemOrder(null, products[3], 3)
+              )
+            )
+          );
+        return store.statistics().getPrepareStatementCount();
+      });
+      assertEquals(1L, statements, path.getKey() + ": one query for the three products");
+      final var refused = store.inSession(session -> {
+        final var delivery = session.find(Delivery.class, id);
+        delivery.getItems().size();
+        store.statistics().clear();
+        final var thrown = assertThrows(RefusedValueException.class, () ->
+          path
+            .getValue()
+            .with(session)
+            .update(
+              delivery,
+              new DeliveryChanges(
+                "second",
+                List.of(
+                  new ItemOrder(null, 999_999L, 1),
+                  new ItemOrder(null, products[1], 2),
+                  new ItemOrder(null, 999_999L, 3)
+                )
+              )
+            )
+        );
+        assertEquals(1L, store.statistics().getPrepareStatementCount(), path.getKey() + ": one query");
+        assertEquals("first", delivery.getNote(), path.getKey());
+        assertEquals(3, delivery.getItems().size(), path.getKey());
+        return thrown;
+      });
+      assertEquals(
+        List.of(
+          new Problem("items[0].product", "no Product has this id"),
+          new Problem("items[2].product", "no Product has this id")
+        ),
+        refused.problems(),
+        path.getKey()
+      );
+    }
+  }
+
+  @Test
+  @DisplayName("the products 3 and 30 new or held items name are looked up in one query, before the flush")
+  void referencesCostOneQuery() {
+    for (final var path : Map.of("generated", AccountMappers.DELIVERY, "runtime", Runtime.DELIVERY).entrySet()) {
+      for (final var count : List.of(3, 30)) {
+        final var products = store.seedProducts(2 * count);
+        final long id = store.inSession(session -> {
+          final var delivery = new Delivery();
+          session.persist(delivery);
+          session.flush();
+          return delivery.getId();
+        });
+        final var added = new ArrayList<ItemOrder>();
+        for (var i = 1; i <= count; i++) added.add(new ItemOrder(null, products[i], i));
+        final long made = store.inSession(session -> {
+          final var delivery = session.find(Delivery.class, id);
+          delivery.getItems().size();
+          store.statistics().clear();
+          path.getValue().with(session).update(delivery, new DeliveryChanges(null, added));
+          return store.statistics().getPrepareStatementCount();
+        });
+        assertEquals(1L, made, path.getKey() + ", " + count + " new items: one query");
+        final long changed = store.inSession(session -> {
+          final var delivery = session.find(Delivery.class, id);
+          final var moved = new ArrayList<ItemOrder>();
+          for (final var item : delivery.getItems()) {
+            moved.add(new ItemOrder(item.getId(), products[count + moved.size() + 1], null));
+          }
+          store.statistics().clear();
+          path.getValue().with(session).update(delivery, new DeliveryChanges(null, moved));
+          return store.statistics().getPrepareStatementCount();
+        });
+        assertEquals(1L, changed, path.getKey() + ", " + count + " held items: one query");
+      }
     }
   }
 
@@ -393,7 +548,7 @@ class ApplyEntitiesTest {
               path.getValue().with(CATALOG, session).update(order, new OrderChanges(999L, "2 Side St", List.of()))
             )
       );
-      assertEquals("customer: no Customer with id 999", refused.getMessage(), path.getKey());
+      assertEquals("customer: no Customer has this id", refused.getMessage(), path.getKey());
       assertEquals("1 Main St", store.stored(ids[0]).getAddress(), path.getKey());
     }
   }

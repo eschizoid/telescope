@@ -714,10 +714,10 @@ public final class ApplyWording {
 
   /**
    * The reason a sent key the owner holds no element of is refused, as a refused value carries it,
-   * saying nothing of whether such an element exists elsewhere.
+   * saying nothing of whether such an element exists elsewhere, and never repeating the key sent.
    */
-  public static String keyUnknown(final String path, final String element, final String key, final Object value) {
-    return path + " holds no " + element + " whose " + key + " is " + value + "; nothing was written";
+  public static String keyUnknown(final String path, final String element, final String key) {
+    return path + " holds no " + element + " of this " + key + "; nothing was written";
   }
 
   /** The reason a null element of a sent collection is refused, as a refused value carries it. */
@@ -725,9 +725,12 @@ public final class ApplyWording {
     return "null was sent where an element is expected; nothing was written";
   }
 
-  /** The reason a key sent twice in one collection is refused, as a refused value carries it. */
-  public static String keySentTwice(final String key, final Object value) {
-    return key + " " + value + " is sent twice; nothing was written";
+  /**
+   * The reason a key sent twice in one collection is refused, as a refused value carries it, never
+   * repeating the key sent.
+   */
+  public static String keySentTwice(final String key) {
+    return "this " + key + " is sent for an element before it; nothing was written";
   }
 
   /** Two held elements of one key. */
@@ -741,9 +744,9 @@ public final class ApplyWording {
     return (field + ": " + path + " holds two " + element + " whose " + key + " is " + value + "; nothing was written");
   }
 
-  /** A sent key that differs from the one of the object changed. */
-  public static String keyDiffers(final String sentPath, final Object sent, final String held, final Object holds) {
-    return (sentPath + " is " + sent + ", and the " + held + " changed holds " + holds + "; nothing was written");
+  /** A sent key that differs from the one of the object changed, never repeating either. */
+  public static String keyDiffers(final String sentPath, final String held) {
+    return sentPath + " names another " + held + " than the one changed; nothing was written";
   }
 
   /**

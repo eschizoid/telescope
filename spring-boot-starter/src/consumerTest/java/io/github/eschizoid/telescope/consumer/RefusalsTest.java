@@ -90,9 +90,8 @@ class RefusalsTest {
     assertThat(answered.headers().firstValue("Content-Type")).contains("application/problem+json");
     assertThat(JSON.readTree(answered.body())).isEqualTo(
       JSON.readTree(
-        "{\"title\":\"Unprocessable Content\",\"status\":422,\"detail\":\"customer: no Customer with id " +
-          (customer + 99) +
-          "\",\"field\":\"customer\"}"
+        "{\"title\":\"Unprocessable Content\",\"status\":422,\"detail\":\"customer: no Customer has this id\"," +
+          "\"field\":\"customer\",\"errors\":[{\"field\":\"customer\",\"reason\":\"no Customer has this id\"}]}"
       )
     );
     assertThat(orders()).isEqualTo(1);

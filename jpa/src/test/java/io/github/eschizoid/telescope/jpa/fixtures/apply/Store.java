@@ -48,6 +48,8 @@ public final class Store implements AutoCloseable {
         .addAnnotatedClass(Account.class)
         .addAnnotatedClass(Profile.class)
         .addAnnotatedClass(Ticket.class)
+        .addAnnotatedClass(Delivery.class)
+        .addAnnotatedClass(DeliveryItem.class)
         .buildMetadata()
         .buildSessionFactory()
     );

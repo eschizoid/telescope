@@ -58,9 +58,32 @@ class RefusedValueAdviceTest {
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
             .andExpect(jsonPath("$.detail").value("items[1].sku: no product with SKU MUG-9"))
             .andExpect(jsonPath("$.field").value("items[1].sku"))
+            .andExpect(jsonPath("$.errors.length()").value(1))
+            .andExpect(jsonPath("$.errors[0].field").value("items[1].sku"))
+            .andExpect(jsonPath("$.errors[0].reason").value("no product with SKU MUG-9"))
             .andExpect(jsonPath("$.title").value("Unprocessable Content"))
         );
     }
+  }
+
+  @Test
+  @DisplayName("a refusal of several values answers one 422 listing each as errors, with no field")
+  void severalRefusedValuesAreUnprocessable() {
+    WebMvcTestSupport.runner()
+      .withUserConfiguration(BasketController.class)
+      .run(context ->
+        MockMvcBuilders.webAppContextSetup(context.getSourceApplicationContext())
+          .build()
+          .perform(post("/baskets/many").contentType(MediaType.APPLICATION_JSON).content(UNKNOWN_SKU))
+          .andExpect(status().is(422))
+          .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+          .andExpect(jsonPath("$.detail").value("2 values were refused: items[1].sku, items[1].quantity"))
+          .andExpect(jsonPath("$.field").doesNotExist())
+          .andExpect(jsonPath("$.errors[0].field").value("items[1].sku"))
+          .andExpect(jsonPath("$.errors[0].reason").value("no product with SKU MUG-9"))
+          .andExpect(jsonPath("$.errors[1].field").value("items[1].quantity"))
+          .andExpect(jsonPath("$.errors[1].reason").value("too many"))
+      );
   }
 
   @Test

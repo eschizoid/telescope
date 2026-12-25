@@ -267,7 +267,7 @@ writes start nothing of telescope's can fail; a setter of yours that throws can.
 **What the client sent** is refused with a `RefusedValueException`, which both starters answer with `422`:
 
 ```text
-lines[1].id: Order.lines holds no OrderLine whose id is 7; nothing was written
+lines[1].id: Order.lines holds no OrderLine of this id; nothing was written
 lines[0].quantity: null was sent, and replace needs a value here (OrderLine.quantity is an int); nothing was written
 ```
 
@@ -278,19 +278,24 @@ with none keeps its own on `update`.
 
 A change that refuses several values names every one in the same exception, so the client fixes them in one pass. Each
 property is worked out after a refused one too, so every bean is asked, and the references sent are looked up together,
-in one query for each kind of entity. `problems()` lists each `Problem`, its `field` and its `reason`, in the order the
-properties are worked out, the keys of a collection before its elements and the references naming no entity last; a
-value refused twice in one place is one problem. `getMessage()` says how many:
+in one query for each kind of entity, a change a bean makes looking up its own before it writes. Nothing below a place
+refused is worked out: an element whose key is refused is not changed, and a change sent for another order answers
+alone. `problems()` lists each `Problem`, its `field` and its `reason`, in the order the properties are worked out, the
+keys of a collection before its elements and the references naming no entity last; a value refused again in a place
+already named is one problem, and an identifier naming no entity is refused in every place it was sent. No reason
+repeats what was sent. `getMessage()` says how many, and where, up to ten places; both starters answer `422` with each
+problem in `errors`:
 
 ```text
-getMessage()   3 values were refused
-problems()     lines[1].id         Order.lines holds no OrderLine whose id is 7; nothing was written
+getMessage()   3 values were refused: lines[1].id, lines[0].quantity, customer
+problems()     lines[1].id         Order.lines holds no OrderLine of this id; nothing was written
                lines[0].quantity   null was sent, and replace needs a value here (OrderLine.quantity is an int); nothing was written
-               customer            no Customer with id 999
+               customer            no Customer has this id
 ```
 
 A single one reads as above, with its `getField()`. An error in the program, as two held lines of one key, is thrown as
-it is, and nothing is written either.
+it is where nothing was refused before it; after a refusal, the refusal is thrown, the error suppressed in it. Nothing
+is written either way.
 
 **What is sent and not read** stops the build. Every property sent is written or named in `except`. One your service
 reads on its own, as the version the client read, is named in `except(OrderChanges::version)`: sent, and not read here

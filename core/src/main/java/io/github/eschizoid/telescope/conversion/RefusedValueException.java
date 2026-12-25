@@ -22,9 +22,9 @@ import java.util.Objects;
  * the property of the edit's source holding the value, and the position of an element in a list or
  * the key of a value in a map. A line refused as above, the first of a request's {@code lines},
  * reaches the caller with {@link #getField()} {@code lines[0].sku}. Telescope refuses a reference
- * sent by identifier that names no entity with it too, as {@code customer: no Customer with id 7}.
- * A path names each property by its Java name, as the source class names it, which is not the name
- * Jackson writes where the two differ. A set and an {@code Optional} add no position.
+ * sent by identifier that names no entity with it too, as {@code customer: no Customer has this
+ * id}. A path names each property by its Java name, as the source class names it, which is not the
+ * name Jackson writes where the two differ. A set and an {@code Optional} add no position.
  *
  * <p>One refusal may hold several values, as {@code Checked.orElseThrow()} throws it for every
  * value {@code Mapper.check} refused: {@link #problems()} lists each, and a refusal of one value is
@@ -146,12 +146,24 @@ public class RefusedValueException extends RuntimeException {
 
   /**
    * {@link #getReason()}, after {@link #getField()} and a colon where there is one: {@code
-   * lines[0].sku: no product with SKU BAG-99}; for a refusal of several values, {@code 3 values
-   * were refused}.
+   * lines[0].sku: no product with SKU BAG-99}; for a refusal of several values, how many, and the
+   * places of the first {@value #NAMED}, as {@code 3 values were refused: address.floor,
+   * lines[1].id, quantity}, so a log line says where without repeating what was sent.
    */
   @Override
   public String getMessage() {
+    if (problems.length > 1) {
+      final var places = new ArrayList<String>();
+      for (final var problem : problems)
+        if (problem.field() != null && places.size() <= NAMED) places.add(problem.field());
+      if (places.isEmpty()) return getReason();
+      final var more = places.size() > NAMED;
+      return (getReason() + ": " + String.join(", ", more ? places.subList(0, NAMED) : places) + (more ? ", …" : ""));
+    }
     final var field = getField();
     return field == null ? getReason() : field + ": " + getReason();
   }
+
+  /** How many places the message of a refusal of several values names. */
+  private static final int NAMED = 10;
 }

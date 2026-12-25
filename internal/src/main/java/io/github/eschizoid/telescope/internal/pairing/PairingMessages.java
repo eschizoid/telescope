@@ -3890,10 +3890,10 @@ public final class PairingMessages {
 
   /**
    * Why a reference an edit sends by identifier is refused where the identifier names no entity:
-   * {@code no Customer with id 7}, which the refusal puts after where it was sent.
+   * {@code no Customer has this id}, which the refusal puts after where it was sent.
    */
-  public static String referenceMissing(final String entity, final Object identifier) {
-    return "no " + entity + " with id " + identifier;
+  public static String referenceMissing(final String entity) {
+    return "no " + entity + " has this id";
   }
 
   /** A reference sent as a value carrying no identifier, which names no entity that exists. */

@@ -228,12 +228,12 @@ public final class Matching<H, S> {
           continue;
         }
         if (!seen.add(value)) {
-          keys.add(new RefusedValueException(at(index), ApplyWording.keySentTwice(sentName, value)));
+          keys.add(new RefusedValueException(at(index), ApplyWording.keySentTwice(sentName)));
           continue;
         }
         final var match = byKey.get(value);
         if (match == null) {
-          keys.add(new RefusedValueException(at(index), ApplyWording.keyUnknown(path, this.element, key, value)));
+          keys.add(new RefusedValueException(at(index), ApplyWording.keyUnknown(path, this.element, key)));
           continue;
         }
         taken.put(match, Boolean.TRUE);
@@ -382,6 +382,8 @@ public final class Matching<H, S> {
         change.prepare(pair.held(), pair.sent(), into);
       } catch (final RefusedValueException one) {
         refused.add(one.at(pair.index()).under(collection));
+      } catch (final RuntimeException failure) {
+        throw Changes.failed(refused, failure);
       } finally {
         if (made != null) made.leaveElement();
       }
@@ -491,6 +493,8 @@ public final class Matching<H, S> {
         made.add(make.apply(added.get(i)));
       } catch (final RefusedValueException one) {
         refused.add(one.at(addedAt.get(i)).under(collection));
+      } catch (final RuntimeException failure) {
+        throw Changes.failed(refused, failure);
       } finally {
         if (references != null) references.leaveElement();
       }

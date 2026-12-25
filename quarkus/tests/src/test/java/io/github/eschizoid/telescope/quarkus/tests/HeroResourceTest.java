@@ -221,7 +221,7 @@ class HeroResourceTest {
       .then()
       .statusCode(422)
       .contentType("application/problem+json")
-      .body("detail", equalTo("customer: no Customer with id " + (customer + 99)))
+      .body("detail", equalTo("customer: no Customer has this id"))
       .body("field", equalTo("customer"));
     assertThat(orders()).isEqualTo(1);
   }

@@ -185,7 +185,7 @@ class MapEntitiesTest {
           path.getValue().with(CATALOG, session).map(new NewOrder("C-1", "1 Main St", 999L, List.of()))
         )
       );
-      assertEquals("customer: no Customer with id 999", refused.getMessage(), path.getKey());
+      assertEquals("customer: no Customer has this id", refused.getMessage(), path.getKey());
     }
   }
 

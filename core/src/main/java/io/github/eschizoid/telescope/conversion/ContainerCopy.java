@@ -11,6 +11,7 @@ import io.github.eschizoid.telescope.internal.pairing.VersionChecks;
 import java.lang.reflect.Type;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumMap;
@@ -971,7 +972,7 @@ public final class ContainerCopy {
     final var reference = POLICY.resolve(resolver, entity, identifier);
     if (made != null) made.add(resolver, entity, identifier, reference);
     else if (!POLICY.missing(resolver, entity, Map.of(identifier, reference)).isEmpty()) {
-      throw missingReference(entity, identifier);
+      throw missingReference(entity);
     }
     return reference;
   }
@@ -1005,7 +1006,7 @@ public final class ContainerCopy {
       return;
     }
     if (!POLICY.missing(resolver, entity, Map.of(identifier, reference)).isEmpty()) {
-      throw missingReference(entity, identifier).under(field);
+      throw missingReference(entity).under(field);
     }
   }
 
@@ -1041,9 +1042,12 @@ public final class ContainerCopy {
     POLICY.changed(owner, property, collection, members, inPlace);
   }
 
-  /** The refusal of a reference to {@code entity} by {@code identifier}, which names none. */
-  private static RefusedValueException missingReference(final Class<?> entity, final Object identifier) {
-    return new RefusedValueException(PairingMessages.referenceMissing(entity.getSimpleName(), identifier));
+  /**
+   * The refusal of a reference to {@code entity} by an identifier that names none, never repeating
+   * it.
+   */
+  private static RefusedValueException missingReference(final Class<?> entity) {
+    return new RefusedValueException(PairingMessages.referenceMissing(entity.getSimpleName()));
   }
 
   /** The references the edit converting on this thread has made, or null outside one. */
@@ -1084,19 +1088,26 @@ public final class ContainerCopy {
     private final Map<Object, Map<Class<?>, Map<Object, Object>>> made = new IdentityHashMap<>();
     // Where the conversion is: a property's name, or an element's position, outermost first.
     private final ArrayDeque<Object> path = new ArrayDeque<>();
-    // Where each identifier was first sent, in the order sent.
-    private final Map<Sent, Object[]> where = new LinkedHashMap<>();
+    // Each place an identifier was sent, in the order sent.
+    private final List<Map.Entry<Sent, Object[]>> where = new ArrayList<>();
     // Those naming no entity, once the check has found any.
     private Set<Sent> missing;
+    // The references open on this thread when these opened, which closing these opens again.
+    private final References previous;
 
-    private References() {}
+    private References(final References previous) {
+      this.previous = previous;
+    }
 
     private void add(final Object resolver, final Class<?> entity, final Object identifier, final Object reference) {
       made
         .computeIfAbsent(resolver, unused -> new LinkedHashMap<>())
         .computeIfAbsent(entity, unused -> new LinkedHashMap<>())
         .putIfAbsent(identifier, reference);
-      where.putIfAbsent(new Sent(resolver, entity, identifier), path.toArray());
+      final var sent = new Sent(resolver, entity, identifier);
+      final var at = path.toArray();
+      for (final var place : where) if (place.getKey().equals(sent) && Arrays.equals(place.getValue(), at)) return;
+      where.add(Map.entry(sent, at));
     }
 
     /** The conversion enters the property {@code property} of the source. */
@@ -1182,15 +1193,15 @@ public final class ContainerCopy {
 
     /**
      * The refusal of each reference that names no entity, in the order sent, each named by where it
-     * was sent; an identifier sent in two places is named by the first.
+     * was sent; an identifier sent in two places is refused in each.
      *
      * @return the refusals, none where every reference names an entity
      */
     public List<RefusedValueException> refusals() {
       final var all = new ArrayList<RefusedValueException>();
-      for (final var sent : where.entrySet()) {
+      for (final var sent : where) {
         if (missing == null || !missing.contains(sent.getKey())) continue;
-        var refusal = missingReference(sent.getKey().entity(), sent.getKey().identifier());
+        var refusal = missingReference(sent.getKey().entity());
         final var segments = sent.getValue();
         for (var i = segments.length - 1; i >= 0; i--) {
           refusal = segments[i] instanceof Property(final var name) ? refusal.under(name) : refusal.at(segments[i]);
@@ -1200,9 +1211,10 @@ public final class ContainerCopy {
       return all;
     }
 
-    /** Ends the edit's references on this thread. */
+    /** Ends the edit's references on this thread, opening again those open when these opened. */
     public void close() {
-      REFERENCES.remove();
+      if (previous == null) REFERENCES.remove();
+      else REFERENCES.set(previous);
     }
   }
 
@@ -1220,7 +1232,22 @@ public final class ContainerCopy {
    */
   public static References references() {
     if (POLICY == STANDARD || REFERENCES.get() != null) return null;
-    final var opened = new References();
+    final var opened = new References(null);
+    REFERENCES.set(opened);
+    return opened;
+  }
+
+  /**
+   * The references of a change into a held object, opened on this thread whether or not others are
+   * open, as they are where a bean of an outer change or conversion makes the change: the change
+   * looks its own up before it writes, and closing them opens the outer ones again. Null where the
+   * registered {@link Policy} makes no reference.
+   *
+   * @return the references opened, or null
+   */
+  static References changeReferences() {
+    if (POLICY == STANDARD) return null;
+    final var opened = new References(REFERENCES.get());
     REFERENCES.set(opened);
     return opened;
   }
