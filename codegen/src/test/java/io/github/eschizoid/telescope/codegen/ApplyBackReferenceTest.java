@@ -49,12 +49,8 @@ class ApplyBackReferenceTest {
 
   /** An owner whose adder and remover tie a part with no setter for its owner. */
   private static final String BOX = """
-    @Entity
     public class Box {
-      @Id @GeneratedValue private Long id;
       @OneToMany(mappedBy = "box") private List<Part> parts = new ArrayList<>();
-      public Long getId() { return id; }
-      public void setId(Long v) { id = v; }
       public List<Part> getParts() { return parts; }
       public void addPart(Part part) { parts.add(part); part.box = this; }
       public void removePart(Part part) { parts.remove(part); part.box = null; }
@@ -62,9 +58,8 @@ class ApplyBackReferenceTest {
     """;
 
   private static final String PART = """
-    @Entity
     public class Part {
-      @Id @GeneratedValue private Long id;
+      private Long id;
       private String name;
       @ManyToOne Box box;
       public Long getId() { return id; }
@@ -77,12 +72,8 @@ class ApplyBackReferenceTest {
 
   /** A set of items equal by their code, which a change may rename, tied by adder and remover. */
   private static final String CRATE = """
-    @Entity
     public class Crate {
-      @Id @GeneratedValue private Long id;
       @OneToMany(mappedBy = "crate") private Set<Item> items = new HashSet<>();
-      public Long getId() { return id; }
-      public void setId(Long v) { id = v; }
       public Set<Item> getItems() { return items; }
       public void addItem(Item item) { items.add(item); item.crate = this; }
       public void removeItem(Item item) { items.remove(item); item.crate = null; }
@@ -90,9 +81,8 @@ class ApplyBackReferenceTest {
     """;
 
   private static final String ITEM = """
-    @Entity
     public class Item {
-      @Id @GeneratedValue private Long id;
+      private Long id;
       private String code;
       @ManyToOne Crate crate;
       public Long getId() { return id; }
@@ -107,25 +97,17 @@ class ApplyBackReferenceTest {
 
   /** A part whose owner has no adder, and whose own setter for it has no getter beside it. */
   private static final String SHELF = """
-    @Entity
     public class Shelf {
-      @Id @GeneratedValue private Long id;
       @OneToMany(mappedBy = "shelf") private List<Book> books = new ArrayList<>();
-      public Long getId() { return id; }
-      public void setId(Long v) { id = v; }
       public List<Book> getBooks() { return books; }
       public void setBooks(List<Book> v) { books = v; }
     }
     """;
 
   private static final String BOOK = """
-    @Entity
     public class Book {
-      @Id @GeneratedValue private Long id;
       private String title;
       @ManyToOne private Shelf shelf;
-      public Long getId() { return id; }
-      public void setId(Long v) { id = v; }
       public String getTitle() { return title; }
       public void setTitle(String v) { title = v; }
       public void setShelf(Shelf v) { shelf = v; }
@@ -139,7 +121,7 @@ class ApplyBackReferenceTest {
 
       public record PartEdit(Long id, String name) {}
       public record BoxEdit(List<PartEdit> parts) {}
-      public record PartIn(String name) {}
+      public record PartIn(Long id, String name) {}
       public record BoxIn(List<PartIn> parts) {}
       public record ItemEdit(Long id, String code) {}
       public record CrateEdit(Set<ItemEdit> items) {}
@@ -171,7 +153,7 @@ class ApplyBackReferenceTest {
         final var side = box.getParts().get(1);
         final var updated = shown(box);
         BOX.replace(box, new BoxEdit(List.of(new PartEdit(1L, "top"))));
-        final var built = NEW_BOX.map(new BoxIn(List.of(new PartIn("base"))));
+        final var built = NEW_BOX.map(new BoxIn(List.of(new PartIn(null, "base"))));
         return updated + " | " + shown(box) + ", side " + (side.getBox() == null ? "untied" : "tied") + " | " + shown(built);
       }
 
@@ -263,9 +245,9 @@ class ApplyBackReferenceTest {
           "  Updater<BoxEdit, Box> M = apply(BoxEdit.class).to(Box.class).each(Box::getParts, PART);",
         "import jakarta.persistence.*;\n\n" +
           BOX.replace(
-            "      public void addPart(Part part) { parts.add(part); part.box = this; }\n" +
-              "      public void removePart(Part part) { parts.remove(part); part.box = null; }\n",
-            "      public void setParts(List<Part> v) { parts = v; }\n"
+            "  public void addPart(Part part) { parts.add(part); part.box = this; }\n" +
+              "  public void removePart(Part part) { parts.remove(part); part.box = null; }\n",
+            "  public void setParts(List<Part> v) { parts = v; }\n"
           ),
         "import jakarta.persistence.*;\n\n" + PART,
         "public record PartEdit(Long id, String name) {}",
@@ -279,7 +261,7 @@ class ApplyBackReferenceTest {
   void mapperRefused() {
     final var sources = new JavaFileObject[] {
       source("Shelf", SHELF),
-      source("Book", BOOK.replace("      public void setShelf(Shelf v) { shelf = v; }\n", "")),
+      source("Book", BOOK.replace("  public void setShelf(Shelf v) { shelf = v; }\n", "")),
       source("BookIn", "public record BookIn(String title) {}\n"),
       source("ShelfIn", "public record ShelfIn(List<BookIn> books) {}\n"),
       source(
