@@ -45,7 +45,7 @@ You need Java 21 or later. Put Lombok and `telescope-lombok` on the annotation p
 on the compile classpath, because the generated code calls it.
 
 `telescope-lombok` depends on `telescope-codegen` and `telescope-core`, so both come onto the processor path with it.
-The `telescope-codegen` processors for `@Focus`, `@BeanFocus`, `@Bridge` and the rest therefore run as well, and you
+The `telescope-codegen` processors for `@Focus`, `@BeanFocus`, the mappers and the rest therefore run as well, and you
 don't need to add `telescope-codegen` separately.
 
 With Gradle:

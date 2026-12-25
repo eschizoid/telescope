@@ -1,8 +1,5 @@
 # telescope-jpa
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](../docs/mapping.md) explains.
-
 `telescope-jpa` is the entity end of [telescope](../README.md). It makes a mapper safe to run over JPA entities: mapping
 an entity never loads a lazy collection the mapping only copies, and never throws `LazyInitializationException` for one,
 inside a session or after it has closed. It also lets core read a lazy Hibernate proxy as the entity class it stands
@@ -110,9 +107,10 @@ final List<AuthorRow> rows = authors.stream().map(AUTHOR_ROW::map).toList();
 // With telescope-jpa:    1 query. Each row holds the author's own lazy collection, unloaded.
 ```
 
-The rule lives in `ContainerCopy`, the class both `Telescope.mapper(...)` and every bridge `@Bridge` generates call to
-copy such a container, so the runtime and generated paths cannot disagree about it. The module's tests count the
-statements through Hibernate's statistics on both paths, with the module and without it.
+The rule lives in `ContainerCopy`, the class both a mapper working its conversions out as it runs and the code
+`telescope-codegen` generates call to copy such a container, so the runtime and generated paths cannot disagree about
+it. The module's tests count the statements through Hibernate's statistics on both paths, with the module and without
+it.
 
 What a row then holds is the entity's own collection, so changing the row's list changes the entity's, and the provider
 writes that change to the database at the next flush where the entity owns the association. Reading it inside the
@@ -330,15 +328,15 @@ at the owner. What the flush then issues depends on the association:
 | `orphanRemoval = true`, adder or none | one INSERT, with its key | one DELETE, and no UPDATE before it                       |
 | no orphan removal                     | one INSERT, with its key | one UPDATE setting its foreign key to null; the row stays |
 
-The generated bridge takes `mappedBy` only where the runtime takes it, by asking the registered policy when the bridge
+The generated code takes `mappedBy` only where the runtime takes it, by asking the registered policy when the generated
 class loads, so the two paths set the same property with the module and without it. `ApplyEntitiesTest` counts the
 statements a replace issues for a line it takes out.
 
 ## A lazy proxy is read as its entity
 
 A lazy `@ManyToOne` is a runtime subclass of the entity until something reads it. Reflection over that subclass sees the
-proxy: a `Telescope.merge` source would be filed under the proxy's class rather than the entity's, so a row reading the
-entity would not find it, and `into` would bind its setters to the proxy class. With this module, core resolves a
+proxy: what core finds and keeps for a class, the accessors it reads through and the holder a navigator's generated code
+registers, would be looked up for the proxy's class rather than the entity's. With this module, core resolves a
 Hibernate proxy to its entity class through `HibernateProxy.getHibernateLazyInitializer().getPersistentClass()`, which
 does not initialize it, so resolving a proxy never loads its row.
 
@@ -346,8 +344,8 @@ Hibernate is not a compile-time dependency of the module. Its two types are look
 inactive where they are absent.
 
 Without the module, core has no provider-specific code, and a proxy is read as its own proxy class. Reading a property
-through a getter still works, since the proxy overrides each getter, but a merge source of a proxy is filed under the
-proxy's class.
+through a getter still works, since the proxy overrides each getter, but nothing generated for the entity's class is
+found for it.
 
 ## Mapping an entity to a response
 

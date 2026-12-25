@@ -1,8 +1,5 @@
 # The order service on Quarkus
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](../../../docs/mapping.md) explains.
-
 The same order API on Quarkus, with the orders kept in memory. The service, its rules and its mappers are the shared
 domain's, unchanged; what changes is the container. The partner import's SKU cleanup and mapping are interfaces that
 `telescope-codegen` writes as CDI beans here and as Spring beans in the Spring app.
@@ -47,7 +44,7 @@ the `PlaceOrder` the desk takes, and answers the created order as an `OrderV2Dto
 ```java
 @POST
 public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request) {
-  final var order = desk.place(placeV2.forward(request));
+  final var order = desk.place(placeV2.map(request));
   return RestResponse.ResponseBuilder.<OrderV2Dto>created(URI.create("/v2/orders/" + order.getNumber()))
     .entity(v2.map(order))
     .build();
@@ -55,7 +52,7 @@ public RestResponse<OrderV2Dto> place(final PlaceOrderV2 request) {
 ```
 
 The partner import converts through `RequestMappers.IMPORT`, whose line mapper cleans each SKU, as on Spring. The
-extension registers every `@Bridge` field as a CDI bean of its own type, and
+extension registers every mapper field as a CDI bean of its own type, and
 [`OrderResource`](src/main/java/io/github/eschizoid/telescope/demo/quarkus/OrderResource.java) injects
 `Mapper<ImportedOrder, PlaceOrder>` with `@Inject`.
 
@@ -86,12 +83,12 @@ whose point is what it does not load from the database.
 starts the app and calls each endpoint over HTTP with REST Assured.
 [`OrderApiIT`](src/native-test/java/io/github/eschizoid/telescope/demo/quarkus/OrderApiIT.java) makes the same calls on
 the app built as a native executable, which Quarkus 4 builds with Mandrel's `native-image`. The shipping label is the
-call that needs the service providers: its mapping is a `@Bridge` field in the warehouse's own package,
+call that needs the service providers: its mapping is a mapper field in the warehouse's own package,
 [`shop.warehouse`](src/main/java/shop/warehouse/ShippingLabels.java), which the image initializes at run time, as it
-does an application's classes, so the label names its recipient only when the image finds the generated bridge's
-provider. The extension registers what telescope's own code needs there: its service providers and the method references
-of `@Bridge` field rows. The app registers the rest itself: `application.properties` indexes the shared domain module,
-so the build can walk the DTOs down to the records they hold, and `OrderResource` registers `ImportedOrder` and
+does an application's classes, so the label names its recipient only when the image finds the provider of the code
+generated for it. The extension registers what telescope's own code needs there: its service providers and the method
+references a mapper's words hold. The app registers the rest itself: `application.properties` indexes the shared domain
+module, so the build can walk the DTOs down to the records they hold, and `OrderResource` registers `ImportedOrder` and
 `ImportedLine`, which the refused import's trace reads through a runtime `fromMap` mapper:
 
 ```bash

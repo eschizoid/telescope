@@ -1,8 +1,5 @@
 # The order service on Spring Boot
 
-> This page shows the older form of a mapper, `Telescope.mapper(...)` and `@Bridge` fields. New mappers are written as
-> `map(...).to(...)`, which [mappers](../../../docs/mapping.md) explains.
-
 The shop's order API with its orders in a database. Here the mapping meets JPA: the `Order` entity's lines are a
 collection Hibernate manages and deletes orphans from, each line points back at its order, and the customer is a lazy
 association that stays a proxy until something reads it. A PATCH has to update that managed entity in place, and a
@@ -29,7 +26,7 @@ module; this app adds what is Spring's.
 ### 1. REST ↔ service
 
 [`OrderController`](src/main/java/io/github/eschizoid/telescope/demo/spring/OrderController.java) hands each request to
-the service and maps the entity it answers through the bean of a `@Bridge` field, which the starter registers by the
+the service and maps the entity it answers through the bean of a mapper field, which the starter registers by the
 field's own type and the controller takes in its constructor:
 
 ```java
@@ -45,7 +42,7 @@ OrderDto ship(@PathVariable final String number) {
 ```
 
 The partner import reads the body as text through `PartnerFeed`, telescope-jackson's streaming binder, and converts it
-through the injected `Mapper<ImportedOrder, PlaceOrder>`, the bean the starter registers for the `@Bridge` field
+through the injected `Mapper<ImportedOrder, PlaceOrder>`, the bean the starter registers for the field
 `RequestMappers.IMPORT`, whose line mapper cleans each SKU. When the service refuses an imported order, the handler
 answers with a problem response whose `trace` property says how each field of the payload was read.
 
@@ -55,12 +52,12 @@ The mobile app's cart sends version 2's request shape. The handler reads the bod
 ```java
 @PostMapping("/v2/orders")
 ResponseEntity<OrderV2Dto> placeV2(@RequestBody final PlaceOrderV2 request) {
-  final var order = orders.place(placeV2.forward(request));
+  final var order = orders.place(placeV2.map(request));
   return ResponseEntity.created(URI.create("/v2/orders/" + order.getNumber())).body(v2.map(order));
 }
 ```
 
-Each bean runs the bridge generated from its field in the domain module.
+Each bean runs the code generated for its field in the domain module.
 
 [`CustomerController`](src/main/java/io/github/eschizoid/telescope/demo/spring/CustomerController.java) takes and
 returns a `CustomerCard`. It maps a sign-up's card to a `Customer` through `CustomerCards.CUSTOMER`, and the customer it
@@ -84,17 +81,13 @@ list Hibernate already holds, so it gets its foreign key, and a line not sent st
 The order's customer is `@ManyToOne(fetch = LAZY)`, so until something reads it the order holds a Hibernate proxy, a
 generated subclass of `Customer`.
 [`CustomerCards`](src/main/java/io/github/eschizoid/telescope/demo/spring/CustomerCards.java) maps a `CustomerCard` and
-the `Customer` entity both ways, and Spring's JSON mapper calls it: `POST /customers` signs a customer up through
-`forward`, and `GET /orders/{n}/customer` writes the order's customer as a card through `backward`. The field has no
-`@Bridge`, because a sign-up or a support lookup does not need generated code, so it runs on the runtime path, which is
-where every mapper can start. That path reads the proxy through getters looked up on `Customer` itself and loads the row
-once.
+the `Customer` entity, one mapper each way: `POST /customers` signs a customer up through `CUSTOMER`, and
+`GET /orders/{n}/customer` writes the order's customer as a card through `CARD`, which reads the proxy through its
+getters and loads the row once.
 
-The starter brings [`telescope-jpa`](../../../jpa/README.md), and with JPA on the classpath it does two things here. It
-resolves the customer proxy to `Customer`, which is what lets the invoice's `merge` find it: a merge files each source
-under its class, and without the module the proxy is filed under its generated subclass, so
-`from(Customer::getName, InvoiceDto::billTo)` would find no customer. And wherever a mapping only copies a collection
-whose type is the same on both sides, it leaves one Hibernate has not loaded as it is instead of loading it to copy it.
+The starter brings [`telescope-jpa`](../../../jpa/README.md). With JPA on the classpath, wherever a mapping only copies
+a collection whose type is the same on both sides, it leaves one Hibernate has not loaded as it is instead of loading it
+to copy it.
 
 The back office's dashboard, `GET /orders/dashboard`, is where that counts.
 [`DashboardController`](src/main/java/io/github/eschizoid/telescope/demo/spring/DashboardController.java) reads a page
@@ -118,7 +111,7 @@ after the service's transaction has ended, when the lazy customer, lines and tag
 ```bash
 curl -s localhost:8080/orders                       # summaries, mapped from the entities
 curl -s localhost:8080/v2/orders/SO-1001            # version 2: buyer, coupon, dates and money as text
-curl -s localhost:8080/orders/SO-1001/invoice       # merged from the order, customer, seller and totals
+curl -s localhost:8080/orders/SO-1001/invoice       # from the order, its customer, the seller and the totals
 curl -s localhost:8080/orders/SO-1002/customer      # the lazy customer, written as a card
 curl -s 'localhost:8080/orders/dashboard?status=PLACED'              # a page of rows; tags not asked for
 curl -s 'localhost:8080/orders/dashboard?status=PLACED&expand=tags'  # the same page, with each row's tags
@@ -147,8 +140,8 @@ curl -s localhost:8080/orders/import -H 'Content-Type: application/json' \
 ```
 
 The last call is refused with a 400, and its `trace` shows why: the partner sent `qty` instead of `quantity`, so the
-line was read with `quantity=null`. A quantity sent as the number `2` is refused before the mapping, naming the field
-and where it is in the body.
+line was read with `quantity=null`, which the mapper refuses rather than make it 0. A quantity sent as the number `2` is
+refused before the mapping, naming the field and where it is in the body.
 
 ## Tests
 
@@ -165,12 +158,12 @@ and where it is in the body.
   `DashboardWithoutTelescopeJpaTest` counts the same request with telescope-jpa off the class path; the
   `testWithoutTelescopeJpa` task runs it, and `check` runs that task.
 - [`CustomerProxyTest`](src/test/java/io/github/eschizoid/telescope/demo/spring/CustomerProxyTest.java) checks that the
-  order's customer is an uninitialised proxy, and that the card mapper's `backward` over it gives the customer's values
-  and loads the row once.
+  order's customer is an uninitialised proxy, and that the card mapper over it gives the customer's values and loads the
+  row once.
 - [`MapperLoggingTest`](src/test/java/io/github/eschizoid/telescope/demo/spring/MapperLoggingTest.java) turns a mapper's
-  logger up through Logback and checks that its structure, and then each conversion's values, reach the log.
+  logger up through Logback and checks that no level logs the values a conversion is given.
 - [`substrate/HibernateSubstrateTest`](src/test/java/io/github/eschizoid/telescope/demo/spring/substrate/HibernateSubstrateTest.java)
   is coverage of telescope's runtime path over Hibernate's own classes, which the service's generated mappers never
-  reach, over small entities of its own: a proxy unwrapped to its persistent class without loading it, `backward` over a
+  reach, over small entities of its own: a proxy unwrapped to its persistent class without loading it, a mapper over a
   loaded `PersistentSet` and `PersistentMap`, a value cycle across a `PersistentBag` back-edge, and a path that hops
   from records to beans through a sealed bridge and narrows to one case.
