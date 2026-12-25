@@ -327,7 +327,7 @@ class CrossPathCorpusTest {
    * nothing. Naming what each path is expected to say makes the register carry the same weight as
    * an assertion.
    */
-  private record Refusal(String generatedSays, String reflectiveSays) {}
+  record Refusal(String generatedSays, String reflectiveSays) {}
 
   static final String PACKAGE = "io.github.eschizoid.telescope.codegen";
 
@@ -338,7 +338,7 @@ class CrossPathCorpusTest {
    * way: two values do not separate a list from an insertion-ordered set, whose renderings are
    * identical at any size.
    */
-  private static final List<String> VALUES = List.of("b", "a");
+  static final List<String> VALUES = List.of("b", "a");
 
   @Test
   @DisplayName("every generated cell is converted the same way by both paths")
@@ -621,16 +621,9 @@ class CrossPathCorpusTest {
    * file cannot pass for one. The scalar rows copy their elements unchanged, which takes the
    * self-contained helper rather than the element-bridging ones.
    */
-  private record SubtypeView(
-    String name,
-    String declaration,
-    String srcField,
-    String tgtField,
-    String put,
-    String owed
-  ) {}
+  record SubtypeView(String name, String declaration, String srcField, String tgtField, String put, String owed) {}
 
-  private static final List<SubtypeView> SUBTYPE_VIEWS = List.of(
+  static final List<SubtypeView> SUBTYPE_VIEWS = List.of(
     // Declares two arguments and holds elements of the second.
     new SubtypeView(
       "extra parameter to an interface",
@@ -980,7 +973,7 @@ class CrossPathCorpusTest {
    *
    * <p>{@code src} and {@code tgt} take the cell's name prefix wherever they name a generated type.
    */
-  private record RawPairing(String name, String kind, String src, String tgt, String allocates, String rendered) {}
+  record RawPairing(String name, String kind, String src, String tgt, String allocates, String rendered) {}
 
   /**
    * One pairing per arm of the allocation and per side of the pair: the single-argument arm through
@@ -988,7 +981,7 @@ class CrossPathCorpusTest {
    * ConcurrentMap}, and each general interface as both source and target, because a raw subtype
    * reaches a different emitter from a parameterized one.
    */
-  private static final List<RawPairing> RAW_PAIRINGS = List.of(
+  static final List<RawPairing> RAW_PAIRINGS = List.of(
     new RawPairing(
       "names -> Collection",
       "list",
@@ -1329,7 +1322,7 @@ class CrossPathCorpusTest {
    * converted target. {@code Leaf} and {@code LeafDto} are both {@code Comparable}, so a sorted
    * side can hold either; {@code Plain} is not.
    */
-  private record ContainerClassPair(
+  record ContainerClassPair(
     String name,
     String srcDeclaration,
     String tgtDeclaration,
@@ -1415,7 +1408,7 @@ class CrossPathCorpusTest {
   /** A constructor taking only a capacity, which is all a class declaring it can be built with. */
   private static final String CAPACITY_ONLY = "  public %s(final int capacity) { super(capacity); }\n";
 
-  private static final List<ContainerClassPair> CONTAINER_CLASS_PAIRS = List.of(
+  static final List<ContainerClassPair> CONTAINER_CLASS_PAIRS = List.of(
     converts(
       "a sorted set into a set that keeps no order",
       "java.util.TreeSet<%sLeaf>",
@@ -1666,7 +1659,7 @@ class CrossPathCorpusTest {
    * <p>{@code %s} is the cell's prefix throughout, and each declaration sits on a line of its own.
    * {@code Leaf} and {@code LeafDto} are declared for every cell.
    */
-  private record Allocated(
+  record Allocated(
     String name,
     String declarations,
     String srcField,
@@ -1716,7 +1709,7 @@ class CrossPathCorpusTest {
 
   private static final Refusal NO_INSTANCE = new Refusal("has no instance of its own", "has no instance of its own");
 
-  private static final List<Allocated> ALLOCATIONS = List.of(
+  static final List<Allocated> ALLOCATIONS = List.of(
     allocates(
       "a class whose no-argument constructor is package-private",
       BOX.formatted(""),
@@ -2089,7 +2082,7 @@ class CrossPathCorpusTest {
   }
 
   /** A record of one string, ordered by it. */
-  private static String comparableRecord(final String name) {
+  static String comparableRecord(final String name) {
     return (
       "public record " +
       name +
@@ -2232,7 +2225,7 @@ class CrossPathCorpusTest {
     return out.toString();
   }
 
-  private static JavaFileObject[] rawSources(final String prefix, final RawPairing pairing) {
+  static JavaFileObject[] rawSources(final String prefix, final RawPairing pairing) {
     final var head = "package " + PACKAGE + ";\n";
     return new JavaFileObject[] {
       source(prefix + "Leaf", head + "public record " + prefix + "Leaf(String v) {}\n"),
@@ -2276,7 +2269,7 @@ class CrossPathCorpusTest {
     };
   }
 
-  private static Object rawInput(final Map<String, Class<?>> classes, final String prefix, final RawPairing pairing)
+  static Object rawInput(final Map<String, Class<?>> classes, final String prefix, final RawPairing pairing)
     throws ReflectiveOperationException {
     final var leafType = classes.get(PACKAGE + "." + prefix + "Leaf");
     final var leaves = new ArrayList<>();
@@ -3065,7 +3058,7 @@ class CrossPathCorpusTest {
    * does, so a package-private or protected member is one the generated bridge can call and a
    * private one is not.
    */
-  private record Construction(String name, String strategy, String target, String owed) {}
+  record Construction(String name, String strategy, String target, String owed) {}
 
   private static final String NAME_PROPERTY = """
       private String name;
@@ -3088,7 +3081,7 @@ class CrossPathCorpusTest {
       }
     """;
 
-  private static final List<Construction> CONSTRUCTIONS = List.of(
+  static final List<Construction> CONSTRUCTIONS = List.of(
     new Construction(
       "package-private class, implicit no-arg constructor",
       "AUTO",
@@ -4536,7 +4529,7 @@ class CrossPathCorpusTest {
    * items are typed by a variable the subclasses pass through or fix. {@code %s} is the row's
    * prefix.
    */
-  private static final String PASS_THROUGH_BASE =
+  static final String PASS_THROUGH_BASE =
     "public class %sBase<K, V> {\n" +
     "  private K key;\n" +
     "  private V first;\n" +
@@ -4828,12 +4821,8 @@ class CrossPathCorpusTest {
   /**
    * A fresh {@code type} holding {@code key}, {@code first} and a mutable copy of {@code items}.
    */
-  private static Object passThroughSample(
-    final Class<?> type,
-    final Object key,
-    final Object first,
-    final List<String> items
-  ) throws ReflectiveOperationException {
+  static Object passThroughSample(final Class<?> type, final Object key, final Object first, final List<String> items)
+    throws ReflectiveOperationException {
     final var sample = type.getConstructor().newInstance();
     type.getMethod("setKey", Object.class).invoke(sample, key);
     type.getMethod("setFirst", Object.class).invoke(sample, first);
@@ -4845,7 +4834,7 @@ class CrossPathCorpusTest {
    * What {@code attempt} produced, read through the inherited getters: the values, the class of the
    * items list, and whether that list is one of the inputs' rather than a fresh one.
    */
-  private static String passedThrough(final Attempt attempt, final Object... inputs) {
+  static String passedThrough(final Attempt attempt, final Object... inputs) {
     try {
       final var out = attempt.get();
       final var key = out.getClass().getMethod("getKey").invoke(out);
@@ -4868,7 +4857,7 @@ class CrossPathCorpusTest {
    * A superclass whose key is a type variable every row fixes to {@code String} and whose first is
    * typed by a variable the subclasses pass through or fix. {@code %s} is the row's prefix.
    */
-  private static final String FIXED_SCALAR_BASE =
+  static final String FIXED_SCALAR_BASE =
     "public class %sBase<K, V> {\n" +
     "  private K key;\n" +
     "  private V first;\n" +
@@ -4885,7 +4874,7 @@ class CrossPathCorpusTest {
    * first, and what both paths owe. A refusal is owed as {@code REFUSED} and the exception's simple
    * name and message; a conversion as what {@link #firstHeld} reads back.
    */
-  private record FixedScalar(
+  record FixedScalar(
     String name,
     String srcDecl,
     String tgtDecl,
@@ -4913,7 +4902,7 @@ class CrossPathCorpusTest {
       .orElseThrow();
   }
 
-  private static final List<FixedScalar> FIXED_SCALARS = List.of(
+  static final List<FixedScalar> FIXED_SCALARS = List.of(
     new FixedScalar(
       "a String into a property the target fixes to String",
       "public class %sSrc<X> extends %sBase<String, X> {}\n",
@@ -5054,7 +5043,7 @@ class CrossPathCorpusTest {
   }
 
   /** A fresh {@code type} holding {@code "k"} as key and {@code first}, set through the setters. */
-  private static Object fixedSample(final Class<?> type, final Object first) throws ReflectiveOperationException {
+  static Object fixedSample(final Class<?> type, final Object first) throws ReflectiveOperationException {
     final var sample = type.getConstructor().newInstance();
     type.getMethod("setKey", Object.class).invoke(sample, "k");
     type.getMethod("setFirst", Object.class).invoke(sample, first);
@@ -5107,7 +5096,7 @@ class CrossPathCorpusTest {
   }
 
   /** A bean superclass holding one value of its variable as {@code v}. {@code %s} is the prefix. */
-  private static final String ONE_VALUE_BASE =
+  static final String ONE_VALUE_BASE =
     "public class %sBase<V> {\n" +
     "  private V v;\n" +
     "  public V getV() { return v; }\n" +
@@ -5126,7 +5115,7 @@ class CrossPathCorpusTest {
    * A bean superclass holding a list of values that fit its variable as {@code v}. {@code %s} is
    * the prefix.
    */
-  private static final String WILDCARD_LIST_BASE =
+  static final String WILDCARD_LIST_BASE =
     "public class %sBase<V> {\n" +
     "  private java.util.List<? extends V> v;\n" +
     "  public java.util.List<? extends V> getV() { return v; }\n" +
@@ -5134,7 +5123,7 @@ class CrossPathCorpusTest {
     "}\n";
 
   /** A bean superclass holding an array of its variable as {@code v}. {@code %s} is the prefix. */
-  private static final String ARRAY_BASE =
+  static final String ARRAY_BASE =
     "public class %sBase<V> {\n" +
     "  private V[] v;\n" +
     "  public V[] getV() { return v; }\n" +
@@ -5215,7 +5204,7 @@ class CrossPathCorpusTest {
   }
 
   /** What {@code attempt}'s result holds as {@code v}, or the refusal with its message. */
-  private static String valueHeld(final Attempt attempt) {
+  static String valueHeld(final Attempt attempt) {
     try {
       final var out = attempt.get();
       final var v = out.getClass().getMethod("getV").invoke(out);
@@ -5240,7 +5229,7 @@ class CrossPathCorpusTest {
   }
 
   /** A fresh {@code type} holding {@code v}. */
-  private static Object holding(final Class<?> type, final Object v) throws ReflectiveOperationException {
+  static Object holding(final Class<?> type, final Object v) throws ReflectiveOperationException {
     final var sample = type.getConstructor().newInstance();
     for (final var method : type.getMethods()) {
       if (method.getName().equals("setV")) method.invoke(sample, v);
@@ -5562,7 +5551,7 @@ class CrossPathCorpusTest {
     "}\n";
 
   /** A record holding a list of its variable as {@code items}. {@code %s} is the prefix. */
-  private static final String LIST_BOX = "public record %sBox<B>(java.util.List<B> items) {}\n";
+  static final String LIST_BOX = "public record %sBox<B>(java.util.List<B> items) {}\n";
 
   @Test
   @DisplayName(
@@ -5966,7 +5955,7 @@ class CrossPathCorpusTest {
   }
 
   /** What {@code out} holds as {@code v}, and whether that is {@code input} itself. */
-  private static String sharedHeld(final Object out, final Object input) throws ReflectiveOperationException {
+  static String sharedHeld(final Object out, final Object input) throws ReflectiveOperationException {
     final var v = out.getClass().getMethod("getV").invoke(out);
     return "v=" + v + (v == input ? ", the input's own" : ", another");
   }
@@ -7705,7 +7694,7 @@ class CrossPathCorpusTest {
    * What {@code attempt}'s result holds as first, with that value's class, or the refusal with its
    * message.
    */
-  private static String firstHeld(final Attempt attempt) {
+  static String firstHeld(final Attempt attempt) {
     try {
       final var out = attempt.get();
       final var first = out.getClass().getMethod("getFirst").invoke(out);
@@ -21657,7 +21646,7 @@ class CrossPathCorpusTest {
    * backward and through patch, each as the log followed by the result. A row owing no backward is
    * forward only, and one owing no patch leaves it out.
    */
-  private record OrderRow(String name, List<String> declarations, String forward, String backward, String patch) {}
+  record OrderRow(String name, List<String> declarations, String forward, String backward, String patch) {}
 
   /**
    * {@code %1$sCarrier}, whose {@code @Bridge} field of {@code %1$sSrc} to {@code %1$sTgt} converts
@@ -21846,7 +21835,7 @@ class CrossPathCorpusTest {
     "  public String getSecond%1$s() { return second%1$s; }\n" +
     "  public static %1$sTgt sample() { return new %1$sTgt(\"3\", \"4\"); }\n}\n";
 
-  private static final List<OrderRow> ORDER_ROWS = List.of(
+  static final List<OrderRow> ORDER_ROWS = List.of(
     // The transform's result is typed by Tgt's variable, which a local in the static
     // method can name only as its erasure; the child's conversion is a nested bridge's.
     new OrderRow(

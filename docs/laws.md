@@ -89,7 +89,9 @@ assertSame(thrown, assertThrows(Fault.class, () -> MAP.map(s))); assertEquals(ru
 ```
 
 **Where a value holds two things to refuse, both paths name the same one**: the properties of one name are converted
-first and the properties a word fills after them, each in the order the target declares them.
+first and the properties a word fills after them, each in the order the target declares them. A word through a mapper,
+`from(step, MAPPER)`, is converted with the properties of one name, on both paths: putting it after them would cost the
+runtime path a rebuild of the target for each such word.
 
 ```java
 assertEquals(message(RUNTIME, MAP, s), message(GENERATED, MAP, s));
