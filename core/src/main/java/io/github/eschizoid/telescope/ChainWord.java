@@ -1,14 +1,10 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.Telescope.Accessor;
-import io.github.eschizoid.telescope.conversion.Checks;
-import io.github.eschizoid.telescope.conversion.KeptFailures;
 import io.github.eschizoid.telescope.conversion.MappedAt;
 import io.github.eschizoid.telescope.conversion.Mapper;
-import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
-import io.github.eschizoid.telescope.internal.pairing.CheckWording;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import java.io.Serial;
 import java.io.Serializable;
@@ -223,20 +219,37 @@ sealed interface ChainWord {
       Object at = source;
       for (final var step : steps) {
         if (at == null) break;
-        final var handed = at;
-        try {
-          at = ((Function<Object, Object>) step).apply(handed);
-        } catch (final IllegalArgumentException | DateTimeException failure) {
-          // While check runs, as through an updater an each names, text a step cannot parse is a
-          // refused value, as a step of the chain's own; map throws it as it is.
-          if (!(handed instanceof CharSequence) || !Checks.isOpen()) throw failure;
-          KeptFailures.taken(failure, null);
-          final var gives = LambdaIntrospection.givesOf(step);
-          final var raw = gives == null ? null : CheckPlaces.raw(gives.gives());
-          throw new RefusedValueException(CheckWording.reason(raw == null ? Object.class : raw));
-        }
+        at = ((Function<Object, Object>) step).apply(at);
       }
       return settled(at, orElse, convert);
+    }
+
+    /**
+     * These steps as a change runs them: a step that throws an {@link IllegalArgumentException} or
+     * a {@link DateTimeException} has refused the value, a problem at {@code field}, worded by what
+     * the step gives, else by {@code wanted}, what the property holds.
+     */
+    @SuppressWarnings("unchecked")
+    Function<Object, Object> refusing(final String field, final Class<?> wanted) {
+      return source -> {
+        Object at = source;
+        for (final var step : steps) {
+          if (at == null) break;
+          try {
+            at = ((Function<Object, Object>) step).apply(at);
+          } catch (final IllegalArgumentException | DateTimeException failure) {
+            throw ChainValues.stepRefused(failure, field, gives(step, wanted));
+          }
+        }
+        return settled(at, orElse, convert);
+      };
+    }
+
+    /** The class {@code step} gives, or {@code wanted} where it does not say. */
+    private static Class<?> gives(final Accessor<?, ?> step, final Class<?> wanted) {
+      final var gives = LambdaIntrospection.givesOf(step);
+      final var raw = gives == null ? null : CheckPlaces.raw(gives.gives());
+      return raw == null || raw == Object.class ? wanted : raw;
     }
 
     /**

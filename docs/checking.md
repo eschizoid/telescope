@@ -80,7 +80,8 @@ List<Customer> customers = CUSTOMER.checkEach(rows).orElseThrow();
 
 - A step or a lambda that throws `IllegalArgumentException` or `DateTimeException` has refused a value; anything else it
   throws is a bug, and is thrown. A refused value is named by the property the step or the lambda reads, or the one it
-  fills where a lambda reads several, and worded by what was wanted: `not a date`, `not a UUID`.
+  fills where a lambda reads several, and worded by what was wanted: `not a date`, `not a UUID`, and `not a valid value`
+  where it wanted a class of the application, whose name means nothing to a client.
 - Also collected: text that fits no number, enum or `boolean` of the same name, a missing value for a primitive, and a
   `RefusedValueException`, thrown by a step, by a method a lambda calls, or by an object `using` asks, which is the only
   thing collected from such an object. A mapper a lambda calls refuses only its first value.

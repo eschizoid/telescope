@@ -283,6 +283,12 @@ lines[1].id: Order.lines holds no OrderLine of this id; nothing was written
 lines[0].quantity: a value is needed here (OrderLine.quantity is an int); nothing was written
 ```
 
+A step that cannot read what was sent refuses the change, in `update` and `replace` as in `check`: a step after the sent
+property, as a `LocalDate::parse` after it, that throws `IllegalArgumentException` or `DateTimeException`, on `set`,
+`setOnce` and in the elements of an `each`. It is refused at the property it reads, as `deliverOn: not a date`, worded
+by what was wanted and never with what was sent, and collected with the other problems; anything else a step throws is a
+bug, and is thrown.
+
 The first does not say whether another order holds such a line. A key sent twice and a null among the lines are refused
 too. `replace` refuses a null for a primitive, which it would have to write, and so does every change for a line it
 makes, on `update` too, since a new line is complete; an `orElse` on its word gives the value instead. A held line sent

@@ -141,6 +141,11 @@ public final class Checks {
     KeptFailures.taken(failure, field(field));
   }
 
+  /** {@code below} after the current place, as a problem names its field. */
+  public String fieldAt(final String below) {
+    return field(below);
+  }
+
   /** How many problems this check has found so far. */
   public int count() {
     return problems.size();

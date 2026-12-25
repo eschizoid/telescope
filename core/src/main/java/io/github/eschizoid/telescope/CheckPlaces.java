@@ -274,6 +274,23 @@ final class CheckPlaces {
   }
 
   /**
+   * The one property of {@code source} {@code lambda} reads, or {@code property}, the one it fills,
+   * where it reads several or what it reads cannot be seen.
+   */
+  static String lambdaRead(final Accessor<?, ?> lambda, final Class<?> source, final String property) {
+    final var called = LambdaReads.calledOnParameter(lambda);
+    if (called == null) return property;
+    String read = null;
+    for (final var method : called) {
+      final var name = source.isRecord() ? method : PropertyNames.property(method);
+      if (type(source, name) == null) continue;
+      if (read != null && !read.equals(name)) return property;
+      read = name;
+    }
+    return read == null ? property : read;
+  }
+
+  /**
    * Whether {@code failure} is a cast refusing {@link #REFUSED}, which only telescope's code makes.
    */
   private static boolean ours(final RuntimeException failure) {
@@ -472,20 +489,12 @@ final class CheckPlaces {
       // else by the property it fills; a mapper it calls words its refusal of text itself.
       if (lambda && (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)) {
         final var field = lambdaRead(step);
-        final var text =
-          failure instanceof IllegalArgumentException ? CheckWording.textRefused(failure.getMessage()) : null;
-        if (text == null) checks.taken(failure, field);
-        checks.refuse(field, text == null ? CheckWording.reason(gives(step)) : text.reason());
+        checks.refuse(field, ChainValues.stepReason(failure, checks.fieldAt(field), gives(step)));
         return REFUSED;
       }
-      if (
-        step != null &&
-        handed instanceof CharSequence &&
-        (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)
-      ) {
+      if (step != null && (failure instanceof IllegalArgumentException || failure instanceof DateTimeException)) {
         final var field = read(steps, k);
-        checks.taken(failure, field);
-        checks.refuse(field, CheckWording.reason(gives(step)));
+        checks.refuse(field, ChainValues.stepReason(failure, checks.fieldAt(field), gives(step)));
         return REFUSED;
       }
       // telescope's own check of what it built, handed the mark of a refusal, is that refusal's
@@ -521,16 +530,7 @@ final class CheckPlaces {
 
     /** The one property of the source {@code lambda} reads, or the target property otherwise. */
     private String lambdaRead(final Accessor<?, ?> lambda) {
-      final var called = LambdaReads.calledOnParameter(lambda);
-      if (called == null) return property;
-      String read = null;
-      for (final var method : called) {
-        final var name = source.isRecord() ? method : PropertyNames.property(method);
-        if (type(source, name) == null) continue;
-        if (read != null && !read.equals(name)) return property;
-        read = name;
-      }
-      return read == null ? property : read;
+      return CheckPlaces.lambdaRead(lambda, source, property);
     }
 
     /** The class {@code step} gives, or the type the property wants where it does not say. */

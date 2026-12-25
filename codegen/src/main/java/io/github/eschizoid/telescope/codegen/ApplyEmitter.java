@@ -1636,18 +1636,27 @@ final class ApplyEmitter {
             out.line(indent + "if (" + at + " != null) {");
             indent = "      ";
           }
+          // A step after the sent property that cannot read what was sent refuses the change, as
+          // the
+          // runtime path's steps do, through the same helper.
+          final var field = escape(word.reads() != null ? word.reads() : property);
           for (var i = 1; i < steps.size(); i++) {
+            final var step = steps.get(i);
             final var next = fresh();
+            out.line(indent + "final " + boxedText(step.returns()) + " " + next + ";");
+            out.line(indent + "if (" + at + " == null) " + next + " = null;");
+            out.line(indent + "else try {");
+            out.line(indent + "  " + next + " = " + call(step, at) + ";");
+            out.line(indent + "} catch (final IllegalArgumentException | java.time.DateTimeException __refused) {");
             out.line(
               indent +
-                "final var " +
-                next +
-                " = " +
-                at +
-                " == null ? null : Changes.box(" +
-                call(steps.get(i), at) +
+                "  throw ChainValues.stepRefused(__refused, \"" +
+                field +
+                "\", " +
+                classLiteral(step.returns()) +
                 ");"
             );
+            out.line(indent + "}");
             at = next;
           }
           if (word.orElse() != null) {
@@ -1852,6 +1861,12 @@ final class ApplyEmitter {
     private String serviceVariable(final TypeElement service) {
       for (final var each : analysis.services()) if (each.type().equals(service)) return each.variable();
       throw new IllegalStateException("no service " + service);
+    }
+
+    /** The class literal of {@code type}'s erasure, a primitive's own. */
+    private String classLiteral(final TypeMirror type) {
+      if (type.getKind().isPrimitive()) return type + ".class";
+      return name(asElement(env.getTypeUtils().erasure(type))) + ".class";
     }
 
     /** The call of one step of a {@code from} on {@code value}. */
