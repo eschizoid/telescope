@@ -25,6 +25,14 @@ public interface EntityFacts<T> {
   boolean generated(T owner, String property);
 
   /**
+   * Whether {@code property} of {@code owner} is the version its persistence provider increments,
+   * which no word may write. None where the persistence mapping is not known.
+   */
+  default boolean version(final T owner, final String property) {
+    return false;
+  }
+
+  /**
    * How {@code property} of {@code owner} refers to another entity by identifier, or null where it
    * does not.
    */

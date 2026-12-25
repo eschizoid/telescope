@@ -1372,7 +1372,7 @@ final class ApplyEmitter {
               "(held." +
               getter(held, property) +
               "(), " +
-              (update ? "Changes.sent(" + sending + ", " + element.simple() + ".CODE)" : sending) +
+              (update ? sending + ", " + element.simple() + ".CODE" : sending) +
               ");"
           );
           out.line(
@@ -1716,11 +1716,26 @@ final class ApplyEmitter {
       );
     }
 
-    /** The identifier a reference is made by: the sent value, or the property of it carrying it. */
+    /**
+     * The identifier a reference is made by: the sent value, or the property of it carrying it,
+     * refused where a value carrying it carries none.
+     */
     private String identifier(final ApplyRules.Refer<TypeMirror> refer, final String local) {
-      return refer.carried() == null
-        ? local
-        : local + "." + readMethod(asElement(propertyType(sent, refer.sent())), refer.carried()) + "()";
+      if (refer.carried() == null) return local;
+      final var entity = name(links().reference(held, refer.property()).entity());
+      return (
+        "ContainerCopy.carried(" +
+        local +
+        ", " +
+        local +
+        "." +
+        readMethod(asElement(propertyType(sent, refer.sent())), refer.carried()) +
+        "(), " +
+        entity +
+        ".class, \"" +
+        escape(sentField(refer.sent()) + "." + refer.carried()) +
+        "\")"
+      );
     }
 
     private Analysis element(final ApplyRules.Each<TypeMirror> each) {
@@ -2132,6 +2147,11 @@ final class ApplyEmitter {
     @Override
     public boolean generated(final TypeMirror owner, final String property) {
       return links().generated(asElement(owner)).contains(property);
+    }
+
+    @Override
+    public boolean version(final TypeMirror owner, final String property) {
+      return links().versionNamed(asElement(owner), property);
     }
 
     @Override

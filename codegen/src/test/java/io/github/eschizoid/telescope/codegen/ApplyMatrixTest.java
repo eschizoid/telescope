@@ -715,8 +715,10 @@ class ApplyMatrixTest {
         }
         final var written =
           update && MERGED.containsKey(row.name()) ? MERGED.get(row.name()).get(at) : row.written().get(at);
-        if (written.equals("!")) yield "RefusedValueException: v[0].id: H.v holds no L of this id; nothing was" +
-        " written | " +
+        // An element of a list is named by its index, one of a set by the set alone.
+        if (written.equals("!")) yield "RefusedValueException: v" +
+        (row.byName().contains("Set<") ? "" : "[0]") +
+        ".id: H.v holds no L of this id; nothing was written | " +
         held;
         if (written.startsWith("!")) yield "RefusedValueException: v: H.v is " +
         written.substring(1) +

@@ -391,7 +391,7 @@ final class ApplyWords {
             label,
             "each names its collection as a method reference"
           );
-          if (field.equals(named)) return refused(
+          if (field.equals(named) || declaredAfter(field, named)) return refused(
             field,
             declaring,
             label,
@@ -1033,5 +1033,15 @@ final class ApplyWords {
   /** Whether {@code type} is primitive. */
   static boolean primitive(final TypeMirror type) {
     return type.getKind().isPrimitive() && type.getKind() != TypeKind.VOID;
+  }
+
+  /**
+   * Whether {@code named} is a field of the class declaring {@code field}, declared after it, which
+   * holds null while {@code field} is initialised.
+   */
+  private static boolean declaredAfter(final VariableElement field, final VariableElement named) {
+    if (named == null || !named.getEnclosingElement().equals(field.getEnclosingElement())) return false;
+    final var members = field.getEnclosingElement().getEnclosedElements();
+    return members.indexOf(named) > members.indexOf(field);
   }
 }

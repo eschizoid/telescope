@@ -114,6 +114,13 @@ public interface PropertySystem<T> {
   /** Whether {@code t} is a sealed interface, whose permitted subclasses are its only cases. */
   boolean isSealedInterfaceType(T t);
 
+  /**
+   * Whether {@code t} is sealed, an interface or a class, whose permitted subclasses are its cases.
+   */
+  default boolean isSealedType(final T t) {
+    return isSealedInterfaceType(t);
+  }
+
   /** Whether {@code t} is an interface or an abstract class: a type with no instance of its own. */
   boolean isAbstractType(T t);
 

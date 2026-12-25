@@ -348,6 +348,7 @@ public final class ApplyRules<T> {
     final var sentName = props.simpleName(sent);
     final var heldName = props.simpleName(held);
     if (props.isRecordType(held)) return new Checked<>(null, ApplyWording.record(field, heldName, sentName));
+    if (props.isSealedType(held)) return new Checked<>(null, ApplyWording.sealed(field, heldName));
     final var heldProps = byName(held);
     final var sentProps = byName(sent);
     final var protectedHeld = new LinkedHashMap<String, String>();
@@ -363,6 +364,8 @@ public final class ApplyRules<T> {
       if (same) protectedSent.add(protect.property());
     }
     final var written = new LinkedHashMap<String, Integer>();
+    // What a word refused for writing the version reads, which is not refused again as unread.
+    final var versionReads = new HashSet<String>();
     final var words = declared.words();
     for (var i = 0; i < words.size(); i++) {
       final var word = words.get(i);
@@ -376,11 +379,16 @@ public final class ApplyRules<T> {
         );
         continue;
       }
+      if (facts.version(held, word.property())) {
+        refusals.add(ApplyWording.versionWritten(field, word.written(), heldName + "." + word.property()));
+        if (word.reads() != null) versionReads.add(word.reads());
+        continue;
+      }
       written.put(word.property(), i);
     }
     final var excepted = new HashSet<String>();
     for (final var named : declared.excepts()) excepted.add(exceptKey(named.owner(), named.property()));
-    final var read = new HashSet<String>();
+    final var read = new HashSet<String>(versionReads);
     String keySent = null;
     if (declared.keyHeld() != null) {
       keySent = declared.keySent() != null ? declared.keySent() : declared.keyHeld();
@@ -587,7 +595,11 @@ public final class ApplyRules<T> {
       );
       if (read.contains(name) || protectedSent.contains(name) || except) continue;
       final var accessor = sentName + "::" + name(sent, name);
-      refusals.add(ApplyWording.unread(field, sentName + "." + name, accessor, accessor, sentName));
+      // A version is the service's to compare, so the only word for one sent is except.
+      if (heldProps.containsKey(name) && facts.version(held, name)) refusals.add(
+        ApplyWording.versionSent(field, sentName + "." + name, accessor, heldName + "." + name)
+      );
+      else refusals.add(ApplyWording.unread(field, sentName + "." + name, accessor, accessor, sentName));
     }
     if (!refusals.isEmpty()) {
       final var named = new ExceptRules<>(props).refusal(field, sent, declared.excepts(), List.of());
