@@ -1,6 +1,15 @@
 # ADR-0027: Rows that call an injected service
 
-**Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04; the registry removed 2026-12-24)
+**Status:** Accepted · **Date:** 2026-11-26 (amended 2026-12-04 and 2026-12-25; the registry removed 2026-12-24)
+
+> **Amendment (2026-12-25, a library's field nothing injects is never built).** A field's bean whose rows call a service
+> is built at startup when it is the application's own or the application injects it, so a missing service fails startup
+> naming the field and the word, and a library's field the application does not inject is never built and looks up no
+> service. On Spring a field is the application's own when its class is in the auto-configuration packages or below, or
+> wherever none are recorded; a library's field is registered lazy, so it is built with the first bean that injects it,
+> at startup for a singleton the context builds then, and at first use where only a lazy injection point or an
+> `ObjectProvider` reaches it. On Quarkus a field is the application's own when its class is in the application's index,
+> and a field outside it is registered only where an injection point names its type.
 
 > **Registry removed (2026-12-24, ADR-0030).** `TelescopeMapperRegistry`, its setting `telescope.registry.fail-fast` and
 > its refusal of two `Mapper` beans for one pair are gone from both starters. Two mappers of one pair are ordinary, a

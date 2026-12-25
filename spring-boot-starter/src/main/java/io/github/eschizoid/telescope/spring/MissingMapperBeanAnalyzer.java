@@ -171,7 +171,7 @@ public final class MissingMapperBeanAnalyzer
       beanFactory instanceof ConfigurableBeanFactory configurable
         ? configurable.getBeanClassLoader()
         : MissingMapperBeanAnalyzer.class.getClassLoader();
-    final var beanNames = BridgeRegistry.beanNames(BridgeRegistry.fields(loader));
+    final var beanNames = TelescopeBridgeFields.beanNames(BridgeRegistry.fields(loader), beanFactory);
     final var found = new ArrayList<BridgeProvider>();
     for (final var provider : beanNames.keySet()) {
       if (provider.sourceType() != source || provider.targetType() != target) continue;

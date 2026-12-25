@@ -105,8 +105,10 @@ class OrderController {
   field nothing injects costs nothing beyond its definition, whatever the field's type.
 - The bean is named after the field as its class writes it, `OrderMappers.EDITS`, where no other field of the
   application gives that name, and by its class's binary name, `shop.OrderMappers.EDITS`, where one does, as two classes
-  named `OrderMappers` in two packages do. The binary name is always an alias of the bean, so
-  `@Qualifier("shop.OrderMappers.EDITS")` picks it whatever other fields the application holds.
+  named `OrderMappers` in two packages do. A field of a library, outside the packages `@SpringBootApplication` scans,
+  takes the short name only where no field of the application has it, so a library never renames the application's
+  beans. The binary name is always an alias of the bean, so `@Qualifier("shop.OrderMappers.EDITS")` picks it whatever
+  other fields the application holds.
 - The field's bean is an ordinary bean of its type. A bean of the same type the application declares as well, such as a
   `@Bean Mapper<Order, OrderDto>` returning the field, stands beside it: an injection point of that type with no
   qualifier fails with Spring's own ambiguity error, which names both beans, and the field's name picks the field's.
@@ -206,8 +208,14 @@ A row can call a bean of the application, `compute(OrderLine::getUnitPrice, serv
 field stays a `static final` declaration. The bean of a field whose rows call a service, its own or through a mapper it
 converts through, holds the field's mapper bound to the context's bean of each service.
 
-- Each such bean is built with the other singletons at startup. No bean of a service type, or two with none `@Primary`,
-  fails startup naming the field, the row and the service.
+- Each such bean of your application, a field of a class in the packages `@SpringBootApplication` scans, is built with
+  the other singletons at startup. No bean of a service type, or two with none `@Primary`, fails startup naming the
+  field, the row and the service.
+- A library's field, outside those packages, is built at startup with the first bean that injects it, a controller or a
+  service of yours, and refused there in the same words; one nothing injects is never built and asks for no service, and
+  one reached only through a `@Lazy` injection point or an `ObjectProvider` is built, and refused, at its first use. An
+  injection point taking every mapper, as `List<Mapper<?, ?>>`, takes a library's mappers too and builds them, so one
+  whose service you do not declare fails startup there: ask for a library's mapper by its type.
 - The field's bean holds the service bean the context hands it at startup, once. A `@RequestScope` or `@SessionScope`
   bean is handed as its scoped proxy, so each call reaches the instance of the current request or session. A `prototype`
   bean is created once, for the field's bean, and every call goes through that one instance; a service that has to be
