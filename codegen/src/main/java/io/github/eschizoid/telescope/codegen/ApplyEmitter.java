@@ -758,12 +758,19 @@ final class ApplyEmitter {
           services +
           ", final Writes writes) {"
       );
-      out.line("    final var made = new " + heldName + "();");
-      final var refused = fresh();
-      out.line("    final var " + refused + " = Changes.refusals();");
-      for (final var step : plan.steps()) collected(out, refused, () -> build(out, step));
-      out.line("    Changes.refuse(" + refused + ");");
-      out.line("    return made;");
+      if (new MirrorFacts(new MirrorProps(env.getTypeUtils(), env.getElementUtils())).buildable(held.asType())) {
+        out.line("    final var made = new " + heldName + "();");
+        final var refused = fresh();
+        out.line("    final var " + refused + " = Changes.refusals();");
+        for (final var step : plan.steps()) collected(out, refused, () -> build(out, step));
+        out.line("    Changes.refuse(" + refused + ");");
+        out.line("    return made;");
+      } else {
+        // Only an updater with no matching holds such a class, and no change asks it to make one.
+        out.line(
+          "    throw new IllegalStateException(\"" + escape(heldName + " has no constructor a change can call") + "\");"
+        );
+      }
       out.line("  }").blank();
       nothingMethod(out);
       prepareMethod(out, top, true);
@@ -1372,7 +1379,7 @@ final class ApplyEmitter {
               "(held." +
               getter(held, property) +
               "(), " +
-              (update ? "Changes.sent(" + sending + ", " + element.simple() + ".CODE)" : sending) +
+              (update ? sending + ", " + element.simple() + ".CODE" : sending) +
               ");"
           );
           out.line(
@@ -1716,11 +1723,26 @@ final class ApplyEmitter {
       );
     }
 
-    /** The identifier a reference is made by: the sent value, or the property of it carrying it. */
+    /**
+     * The identifier a reference is made by: the sent value, or the property of it carrying it,
+     * refused where a value carrying it carries none.
+     */
     private String identifier(final ApplyRules.Refer<TypeMirror> refer, final String local) {
-      return refer.carried() == null
-        ? local
-        : local + "." + readMethod(asElement(propertyType(sent, refer.sent())), refer.carried()) + "()";
+      if (refer.carried() == null) return local;
+      final var entity = name(links().reference(held, refer.property()).entity());
+      return (
+        "ContainerCopy.carried(" +
+        local +
+        ", " +
+        local +
+        "." +
+        readMethod(asElement(propertyType(sent, refer.sent())), refer.carried()) +
+        "(), " +
+        entity +
+        ".class, \"" +
+        escape(sentField(refer.sent()) + "." + refer.carried()) +
+        "\")"
+      );
     }
 
     private Analysis element(final ApplyRules.Each<TypeMirror> each) {
@@ -2132,6 +2154,11 @@ final class ApplyEmitter {
     @Override
     public boolean generated(final TypeMirror owner, final String property) {
       return links().generated(asElement(owner)).contains(property);
+    }
+
+    @Override
+    public boolean version(final TypeMirror owner, final String property) {
+      return links().versionNamed(asElement(owner), property);
     }
 
     @Override

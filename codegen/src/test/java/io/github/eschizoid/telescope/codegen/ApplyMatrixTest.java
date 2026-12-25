@@ -473,7 +473,8 @@ class ApplyMatrixTest {
         scalar("mismatch", Kind.PRIMITIVE, "int", "Integer", "String", "1", "9", "7", "5", "0", "1", "9", "7", "5"),
         "\"9\""
       ),
-      "MMismatchByName.U: H.v is an int and S.v a String\n" + "  Make the two of one type, or take v out of S"
+      "MMismatchByName.U: H.v is an int and S.v a String\n" +
+        "  Write set(H::getV).from(S::v, Integer::valueOf), or take v out of S"
     ),
     refused(
       scalar(
@@ -715,8 +716,10 @@ class ApplyMatrixTest {
         }
         final var written =
           update && MERGED.containsKey(row.name()) ? MERGED.get(row.name()).get(at) : row.written().get(at);
-        if (written.equals("!")) yield "RefusedValueException: v[0].id: H.v holds no L of this id; nothing was" +
-        " written | " +
+        // An element of a list is named by its index, one of a set by the set alone.
+        if (written.equals("!")) yield "RefusedValueException: v" +
+        (row.byName().contains("Set<") ? "" : "[0]") +
+        ".id: H.v holds no L of this id; nothing was written | " +
         held;
         if (written.startsWith("!")) yield "RefusedValueException: v: H.v is " +
         written.substring(1) +

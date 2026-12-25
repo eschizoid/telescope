@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope.quarkus.tests;
 
+import static io.github.eschizoid.telescope.Telescope.apply;
 import static io.github.eschizoid.telescope.Telescope.edits;
 import static io.github.eschizoid.telescope.mapping.Mapping.compute;
 import static io.github.eschizoid.telescope.mapping.Mapping.when;
@@ -15,6 +16,7 @@ import io.github.eschizoid.telescope.conversion.BridgeProvider;
 import io.github.eschizoid.telescope.conversion.EditMapper;
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.QuarkusExtensionTest;
 import jakarta.enterprise.inject.Produces;
@@ -27,6 +29,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -107,6 +110,55 @@ class RefusalCauseChainTest {
 
   static final EditMapper<Basket, Filled> BASKET = edits(Basket.class, Filled.class);
 
+  /** A line a basket holds, as an updater writes it. */
+  public static class Held {
+
+    private String sku;
+    private int price;
+
+    public String getSku() {
+      return sku;
+    }
+
+    public void setSku(final String sku) {
+      this.sku = sku;
+    }
+
+    public int getPrice() {
+      return price;
+    }
+
+    public void setPrice(final int price) {
+      this.price = price;
+    }
+  }
+
+  /** A basket an updater writes into. */
+  public static class Holding {
+
+    private List<Held> lines = new ArrayList<>();
+
+    public List<Held> getLines() {
+      return lines;
+    }
+
+    public void setLines(final List<Held> lines) {
+      this.lines = lines;
+    }
+  }
+
+  /** Prices a line, refusing one out of stock with the application's own refusal. */
+  public static class Stock {
+
+    public int price(final Want want) {
+      return stocked(want);
+    }
+  }
+
+  static final Updater<Want, Held> HELD = apply(Want.class).to(Held.class).set(Held::getPrice).using(Stock::price);
+
+  static final Updater<Basket, Holding> HOLDING = apply(Basket.class).to(Holding.class).each(Holding::getLines, HELD);
+
   static final EditMapper<Sent, Priced> LINE = edits(
     Sent.class,
     Priced.class,
@@ -143,6 +195,16 @@ class RefusalCauseChainTest {
     }
 
     @POST
+    @Path("/applied")
+    public String applied() {
+      final var holding = HOLDING.with(new Stock()).replace(
+        new Holding(),
+        new Basket(List.of(new Want("BAG-1"), new Want("GONE-2")))
+      );
+      return String.valueOf(holding.getLines().size());
+    }
+
+    @POST
     @Path("/commit")
     @Transactional
     public String commit() {
@@ -174,6 +236,7 @@ class RefusalCauseChainTest {
         .addPackage(Order.class.getPackage())
         .addClasses(Sent.class, Priced.class, Checks.class, Chain.class, Catalogs.class, OutOfStock.class)
         .addClasses(OutOfStockMapper.class, Want.class, Kept.class, Basket.class, Filled.class)
+        .addClasses(Held.class, Holding.class, Stock.class)
         .addAsServiceProvider(BridgeProvider.class.getName(), ShopProviders.ALL)
     )
     .overrideConfigKey("quarkus.datasource.db-kind", "h2")
@@ -229,6 +292,15 @@ class RefusalCauseChainTest {
   )
   void aRefusalTheApplicationMapsIsItsOwn() {
     given().post("/chain/subclass").then().statusCode(410).body(equalTo("application's own: out of stock: GONE-2"));
+  }
+
+  @Test
+  @DisplayName(
+    "a refusal of a class the application maps, thrown for the second line an updater writes, is answered by the" +
+      " application's mapper"
+  )
+  void anUpdatersRefusalTheApplicationMapsIsItsOwn() {
+    given().post("/chain/applied").then().statusCode(410).body(equalTo("application's own: out of stock: GONE-2"));
   }
 
   @Test

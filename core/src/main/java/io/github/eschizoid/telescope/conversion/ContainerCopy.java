@@ -3,6 +3,7 @@ package io.github.eschizoid.telescope.conversion;
 import io.github.eschizoid.telescope.internal.AdderCalls;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.pairing.Allocation;
+import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import io.github.eschizoid.telescope.internal.pairing.CollectionWrites;
 import io.github.eschizoid.telescope.internal.pairing.ContainerAllocation;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
@@ -320,6 +321,19 @@ public final class ContainerCopy {
      * @return whether a change may write into it where it is
      */
     default boolean writable(final Object container) {
+      return false;
+    }
+
+    /**
+     * Whether the persistence mapping stores the order of list {@code property} of {@code owner},
+     * as an {@code @OrderColumn} does, so a change putting it in another order changes the owner as
+     * adding or removing a member does. The standard answer is no.
+     *
+     * @param owner the class holding the list
+     * @param property the list's property
+     * @return whether its order is stored
+     */
+    default boolean orderStored(final Class<?> owner, final String property) {
       return false;
     }
 
@@ -1012,6 +1026,29 @@ public final class ContainerCopy {
   }
 
   /**
+   * {@code identifier}, which {@code sent}, a value carrying the identifier of an entity of class
+   * {@code entity}, carries, refused where {@code sent} is a value carrying none: a reference names
+   * an entity that exists, and a value sent with no identifier names none.
+   *
+   * <p>Codegen-support seam: a mapper of {@code apply(...).to(...)} reads the identifier of each
+   * value carrying one through it, on both paths.
+   *
+   * @param sent the value sent for the reference, or null
+   * @param identifier the identifier it carries, read once, or null
+   * @param entity the class of the entity referred to
+   * @param field where the identifier was sent, as {@code product.id}
+   * @return {@code identifier}
+   * @throws RefusedValueException where {@code sent} carries no identifier
+   */
+  public static Object carried(final Object sent, final Object identifier, final Class<?> entity, final String field) {
+    if (sent != null && identifier == null) throw new RefusedValueException(
+      field,
+      ApplyWording.carriedNoIdentifier(entity.getSimpleName(), field.substring(field.lastIndexOf('.') + 1))
+    );
+    return identifier;
+  }
+
+  /**
    * The entity of class {@code entity} whose identifier is {@code identifier}, made through {@code
    * resolver} as {@link #resolve} makes it, with no check that it exists: one {@link
    * #requireReference} made before. Null for a null identifier.
@@ -1021,6 +1058,14 @@ public final class ContainerCopy {
   public static Object referenceTo(final Object resolver, final Class<?> entity, final Object identifier) {
     if (identifier == null) return null;
     return POLICY.resolve(Objects.requireNonNull(resolver, "resolver"), entity, identifier);
+  }
+
+  /**
+   * Whether the persistence mapping stores the order of list {@code property} of {@code owner}, as
+   * the container policy answers.
+   */
+  static boolean orderStored(final Object owner, final String property) {
+    return POLICY.orderStored(Beans.persistentClassOf(owner), property);
   }
 
   /**
@@ -1150,11 +1195,12 @@ public final class ContainerCopy {
      * or the value at key {@code position} of the map sent as it.
      *
      * @param property the sent collection's or map's name
-     * @param position the element's index, or the value's key
+     * @param position the element's index, or the value's key; null for an element of a set, which
+     *     a refusal names by the set alone
      */
     public void enterElement(final String property, final Object position) {
       under(property);
-      path.addLast(position);
+      path.addLast(position == null ? NO_POSITION : position);
     }
 
     /** A change leaves the element it last entered with {@link #enterElement}. */
@@ -1205,6 +1251,7 @@ public final class ContainerCopy {
         var refusal = missingReference(sent.getKey().entity());
         final var segments = sent.getValue();
         for (var i = segments.length - 1; i >= 0; i--) {
+          if (segments[i] == NO_POSITION) continue;
           refusal = segments[i] instanceof Property(final var name) ? refusal.under(name) : refusal.at(segments[i]);
         }
         all.add(refusal);
@@ -1221,6 +1268,9 @@ public final class ContainerCopy {
 
   /** A property of the source a conversion entered, told from the position of an element. */
   private record Property(String name) {}
+
+  /** Where an element of a set was sent, which names no position. */
+  private static final Object NO_POSITION = new Object();
 
   /**
    * The references of an edit opened on this thread, or null where one is open already, as it is

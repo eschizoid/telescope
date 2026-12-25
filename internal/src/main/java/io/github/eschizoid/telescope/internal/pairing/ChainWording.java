@@ -1297,6 +1297,22 @@ public final class ChainWording {
   }
 
   /**
+   * A word of the chain {@code field} writing {@code property}, the version the persistence
+   * provider increments, as {@code written} names it.
+   */
+  public static String versionWritten(final String field, final String written, final String property) {
+    return (
+      field +
+      ": set(" +
+      written +
+      ") writes " +
+      property +
+      ", the version the persistence provider writes" +
+      "\n  Take the word out: the provider gives a new object its first version"
+    );
+  }
+
+  /**
    * A word of the chain {@code field} handed null for the mapper it names: a mapper field holds
    * null until its class has set it, so one declared after {@code field}, {@code field} itself, or
    * one of a class whose initialisation started {@code field}'s class is null when the word is

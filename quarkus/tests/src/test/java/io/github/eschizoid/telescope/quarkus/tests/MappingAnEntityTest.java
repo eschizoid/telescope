@@ -137,6 +137,23 @@ class MappingAnEntityTest {
   }
 
   @Test
+  @DisplayName(
+    "an update mapped before the transaction's own flush answers the version from before the change it stores"
+  )
+  void withoutAFlushAnUpdateAnswersTheOldVersion() {
+    given()
+      .contentType(ContentType.JSON)
+      .body("{\"version\":0,\"delivery\":\"EXPRESS\"}")
+      .patch("/orders/SO-1/updated-unflushed")
+      .then()
+      .statusCode(200)
+      .body("delivery", equalTo("EXPRESS"))
+      .body("version", equalTo(0));
+    assertThat(stored().getVersion()).isEqualTo(1L);
+    assertThat(stored().getDelivery()).isEqualTo("EXPRESS");
+  }
+
+  @Test
   @DisplayName("a second PATCH made against the version the first one moved past answers 409, and writes nothing")
   void aStalePatchIsAConflict() {
     given()

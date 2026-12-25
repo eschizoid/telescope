@@ -114,6 +114,11 @@ public final class ReflectionProps implements PropertySystem<Type> {
   }
 
   @Override
+  public boolean isSealedType(final Type t) {
+    return rawType(t) instanceof Class<?> c && c.isSealed();
+  }
+
+  @Override
   public boolean isExtendable(final Type t) {
     return (
       rawType(t) instanceof Class<?> c &&

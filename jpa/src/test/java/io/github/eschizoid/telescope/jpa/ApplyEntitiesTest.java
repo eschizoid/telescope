@@ -4,6 +4,7 @@ import static io.github.eschizoid.telescope.Telescope.apply;
 import static io.github.eschizoid.telescope.Telescope.edits;
 import static io.github.eschizoid.telescope.mapping.Mapping.keep;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -532,6 +533,30 @@ class ApplyEntitiesTest {
         });
         assertEquals(1L, changed, path.getKey() + ", " + count + " held items: one query");
       }
+    }
+  }
+
+  @Test
+  @DisplayName("a replace that takes a line out clears the line's order, and keeps the order of each line it keeps")
+  void replaceClearsTheBackReference() {
+    for (final var path : paths().entrySet()) {
+      final var ids = store.seed();
+      store.withOrder(
+        ids[0],
+        session ->
+          order -> {
+            final var removed = order.getLines().get(0);
+            final var kept = order.getLines().get(1);
+            path
+              .getValue()
+              .with(CATALOG, session)
+              .replace(order, new OrderChanges(ids[4], "1 Main St", List.of(new LineEdit(ids[2], "tea", 2))));
+            assertNull(removed.getOrder(), path.getKey() + ": the line taken out points at no order");
+            assertSame(order, kept.getOrder(), path.getKey());
+            return null;
+          }
+      );
+      assertEquals("[#:teax2@3.00]", lines(store.stored(ids[0])), path.getKey());
     }
   }
 

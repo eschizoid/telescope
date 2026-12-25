@@ -272,17 +272,6 @@ public final class Changes {
     for (var i = 0; i < ordered.size(); i++) list.set(i, ordered.get(i));
   }
 
-  /**
-   * The elements of {@code sent} an {@code update} reads: each but one with no key that sends
-   * nothing, which is not added. A null element stays, to be refused.
-   */
-  public static <S> List<S> sent(final Collection<? extends S> sent, final ApplyCode<? super S, ?> code) {
-    final var read = new ArrayList<S>(sent.size());
-    for (final var element : sent)
-      if (element == null || code.key(element) != null || !code.nothing(element)) read.add(element);
-    return read;
-  }
-
   /** The entries of {@code sent} with a value; a null was not sent. */
   private static Map<Object, Object> given(final Map<?, ?> sent) {
     final var given = new LinkedHashMap<Object, Object>();
@@ -595,7 +584,7 @@ public final class Changes {
         return;
       }
       writes.add(() -> {
-        matched.changed(owner, property, base);
+        matched.changed(owner, property, base, false);
         return () -> {};
       });
       return;
@@ -649,7 +638,7 @@ public final class Changes {
         unpoint(pointBack, pointsAt, element, owner);
       if (through || all || adder == null) if (pointBack != null) for (final var element : made)
         pointBack.accept(element, owner);
-      matched.changed(owner, property, through ? next : current);
+      matched.changed(owner, property, through ? next : current, order != null);
       return () -> {
         if (through) setter.accept(owner, current);
         else if (current != null) {

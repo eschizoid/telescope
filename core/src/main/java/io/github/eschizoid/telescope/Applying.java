@@ -78,6 +78,11 @@ final class Applying implements ApplyCode<Object, Object> {
     }
 
     @Override
+    public boolean version(final Type owner, final String property) {
+      return ContainerCopy.version((Class<?>) PROPS.erasure(owner), property);
+    }
+
+    @Override
     public EntityFacts.Reference<Type> reference(final Type owner, final String property) {
       final var reference = ContainerCopy.reference((Class<?>) PROPS.erasure(owner), property);
       return reference == null
@@ -1166,12 +1171,19 @@ final class Applying implements ApplyCode<Object, Object> {
             refer.carried()
           );
     final Supplier<Object> resolver = () -> services == null ? null : services.get(reference.resolver());
+    final var carriedField = refer.carried() == null ? null : field(sentPath) + "." + refer.carried();
     return new Op() {
+      /** The identifier {@code value} names: itself, or the one it carries, refused where none. */
+      private Object identifier(final Object value) {
+        if (value == null || carried == null) return value;
+        return ContainerCopy.carried(value, carried.apply(value), reference.entity(), carriedField);
+      }
+
       @Override
       public void prepare(final Object h, final Object s, final boolean update, final Writes writes) {
         final var value = read.apply(s);
         if (update && value == null) return;
-        final var identifier = value == null ? null : carried == null ? value : carried.apply(value);
+        final var identifier = identifier(value);
         ContainerCopy.requireReference(resolver.get(), reference.entity(), identifier, field(sentPath));
         final var made = ContainerCopy.referenceTo(resolver.get(), reference.entity(), identifier);
         writes.set(() -> holds.apply(h), v -> write.accept(h, v), made);
@@ -1179,8 +1191,7 @@ final class Applying implements ApplyCode<Object, Object> {
 
       @Override
       public void build(final Object made, final Object s, final Writes writes) {
-        final var value = read.apply(s);
-        final var identifier = value == null ? null : carried == null ? value : carried.apply(value);
+        final var identifier = identifier(read.apply(s));
         // A new object's reference is checked as a map's is: with the references of the call where
         // they are checked together, else at once, and refused naming the property it was sent as.
         write.accept(
@@ -1538,7 +1549,7 @@ final class Applying implements ApplyCode<Object, Object> {
         if (update && (sending == null || sending.isEmpty())) return;
         final var heldElements = holds.apply(h);
         final var matched = update
-          ? key.update(heldElements, Changes.sent(sending, chain.code()))
+          ? key.update(heldElements, sending, chain.code())
           : key.replace(heldElements, sending);
         matched.prepare(
           (heldElement, sentElement, into) ->

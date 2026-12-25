@@ -38,6 +38,25 @@ public final class ApplyWording {
     );
   }
 
+  /**
+   * A sent property nothing reads, {@code path}, named as {@code version}, the version the
+   * persistence provider writes, which the service compares.
+   */
+  public static String versionSent(final String field, final String path, final String except, final String version) {
+    return (
+      field +
+      ": " +
+      path +
+      " is sent, and the persistence provider writes " +
+      version +
+      "\n  Name it in except(" +
+      except +
+      "), and compare it with " +
+      version +
+      " in your service"
+    );
+  }
+
   /** A held property a change writes, whose class, {@code owner}, has no setter for it. */
   public static String noSetter(
     final String field,
@@ -58,6 +77,60 @@ public final class ApplyWording {
       "(...) to " +
       owner +
       (other == null ? "" : ", or " + other)
+    );
+  }
+
+  /**
+   * A word of {@code field} writing {@code property}, the version the persistence provider
+   * increments.
+   */
+  public static String versionWritten(final String field, final String written, final String property) {
+    return (
+      field +
+      ": set(" +
+      written +
+      ") writes " +
+      property +
+      ", the version the persistence provider writes" +
+      "\n  Take the word out, and compare the version the client read with " +
+      property +
+      " in your service"
+    );
+  }
+
+  /**
+   * Why a value carrying the identifier of an {@code entity}, sent for a reference, is refused
+   * where its {@code identifier} is null.
+   */
+  public static String carriedNoIdentifier(final String entity, final String identifier) {
+    return "a " + entity + " is named by its " + identifier + ", and none was sent";
+  }
+
+  /** An updater with a {@code matching}, which makes new objects, of an abstract held class. */
+  public static String abstractHeld(final String field, final String held, final String key) {
+    return (
+      field +
+      ": " +
+      held +
+      " is abstract, so no new one can be made" +
+      "\n  Write an updater for each class that extends " +
+      held +
+      ", or take out matching(" +
+      key +
+      ") so the updater only changes what is held"
+    );
+  }
+
+  /** A held class that is sealed, whose objects are of the classes it permits. */
+  public static String sealed(final String field, final String held) {
+    return (
+      field +
+      ": " +
+      held +
+      " is sealed, and an updater changes an object of one class" +
+      "\n  Write an updater for each class " +
+      held +
+      " permits, and pick one in your service by the class of the object held"
     );
   }
 
@@ -135,11 +208,15 @@ public final class ApplyWording {
       field +
       " itself, or a field declared after it, is while " +
       field +
-      " is initialised, so an updater cannot change a collection of its own kind\n  Take " +
+      " is initialised\n  Declare the updater it names above " +
+      field +
+      "; where it is " +
+      field +
+      " itself, an updater cannot change a collection of its own kind, so take " +
       property +
       " out of " +
       sent +
-      ", and change that collection in your service"
+      " and change that collection in your service"
     );
   }
 
