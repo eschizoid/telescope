@@ -22,15 +22,6 @@ In the lines of Java, `s` is a source, `h` a held object, `x` a change sent, `NO
 assertEquals(run(RUNTIME, MAP, s), run(GENERATED, MAP, s));
 ```
 
-Not yet true in two places, where the generated code does not compile while the runtime path runs the chain:
-
-- A chain that asks a bean (`set(T::x).using(Bean::m)`) and fills a set from a list of one name: the generated code
-  hands the bean to the conversion of the list, which takes none. The machine holds this apart, as
-  `map.processor.service`.
-- Two chains held by fields of one class and field name in two packages of one compilation, as `a.M.MAP` and `b.M.MAP`,
-  where one has a lambda: the generated code of the other calls a method only the first has. The machine names each
-  model's interface after the model while this is so (`LawsRun.ONE_NAME_IN_TWO_PACKAGES_FAILS`).
-
 Not true by design: the processor sees the module it compiles and the runtime path sees only the mapper. So the
 processor alone refuses a chain that leaves unnamed another chain of a pair it converts (the runtime path converts that
 pair by name), a value given to `to` or `orElse` that it would have to read from a `private` field, a lambda with a
@@ -97,14 +88,12 @@ suppressed `MappedAt` naming the mapper and the property; the next call gives th
 assertSame(thrown, assertThrows(Fault.class, () -> MAP.map(s))); assertEquals(rule(s), MAP.map(s));
 ```
 
-**Where a value holds two things to refuse, both paths name the same one.**
+**Where a value holds two things to refuse, both paths name the same one**: the properties of one name are converted
+first and the properties a word fills after them, each in the order the target declares them.
 
 ```java
 assertEquals(message(RUNTIME, MAP, s), message(GENERATED, MAP, s));
 ```
-
-Not yet true: the runtime path converts the properties of a pair in another order than the generated code, so the two
-can name different properties. The machine holds this law apart, as `map.paths.first`.
 
 **`mapAll` reads everything.** Every property of the source, and of every class its words read through, is read by a
 word or named in `except`. This law waits for `mapAll` (branch `feat/map-all`).

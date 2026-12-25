@@ -198,6 +198,17 @@ final class LawsValues {
       if (seen != null) return seen;
       final var type = type(cls.name());
       try {
+        if (cls.ctor()) {
+          // The constructor takes the properties in the reverse of the order the class declares.
+          final var args = new Object[cls.props().size()];
+          for (var i = 0; i < args.length; i++) {
+            final var p = cls.props().get(args.length - 1 - i);
+            args[i] = build(v.get(p.name()), p.ty(), done);
+          }
+          final var made = type.getConstructors()[0].newInstance(args);
+          done.put(v, made);
+          return made;
+        }
         if (cls.record()) {
           final var args = new Object[cls.props().size()];
           for (var i = 0; i < args.length; i++) {

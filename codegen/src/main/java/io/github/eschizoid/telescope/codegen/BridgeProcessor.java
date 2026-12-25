@@ -1990,7 +1990,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         .stream()
         .anyMatch(m -> m.contains(" __functions("))
     ) {
-      takingFunctions.add(FieldRows.chainSimpleName(field));
+      takingFunctions.add(pair.lane() + " " + FieldRows.chainSimpleName(field));
     }
     if (pair.chain()) ownLanes.put(pair.lane(), parsed.ownLanes());
     if (
@@ -2015,7 +2015,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private record ChainExtras(List<String> methods, Map<String, String> throughDefaults) {}
 
-  /** The simple names of the chains' classes that take the functions of their lambda steps. */
+  /**
+   * The chains' classes that take the functions of their lambda steps, each as its chain's lane and
+   * its simple name: two chains of one class and field name in two packages share the simple name.
+   */
   private final Set<String> takingFunctions = new HashSet<>();
 
   /** The extras of each chain whose words need any, by its pair. */
@@ -4533,20 +4536,28 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       sourceRebuild
     );
     if (linked == null) return;
-    final var builtForward = buildExpr(
-      target,
-      readForward,
-      targetFields,
-      writeStrategy,
-      source,
-      targetRebuild.withAdders(PairLinks.adders(linked.target())),
-      pkg,
-      forwardWritten,
-      forwardResults,
-      referenceTargets,
-      target,
-      writesTarget
-    );
+    // A chain converts the properties of one name first and the words after them, as the runtime
+    // path does, so of two refusals in one value both paths name the same one.
+    wordFilled = chainLane() ? unwalkedTarget : null;
+    final String builtForward;
+    try {
+      builtForward = buildExpr(
+        target,
+        readForward,
+        targetFields,
+        writeStrategy,
+        source,
+        targetRebuild.withAdders(PairLinks.adders(linked.target())),
+        pkg,
+        forwardWritten,
+        forwardResults,
+        referenceTargets,
+        target,
+        writesTarget
+      );
+    } finally {
+      wordFilled = null;
+    }
     if (builtForward == null) return;
     // A pair only chains reach is read and never rebuilt: its backward refuses, and it has no
     // patch.
@@ -6511,7 +6522,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     } else out.println("      return " + bridgeName + ".backward(t);");
     out.println("    }");
     out.println();
-    if (forwardOnly && takingFunctions.contains(bridgeName)) {
+    if (forwardOnly && takingFunctions.contains(lane + " " + bridgeName)) {
       out.println("    @Override");
       out.println("    public void withFunctions(final java.util.List<Object> functions) {");
       out.println("      " + bridgeName + ".__functions(functions);");
@@ -8109,6 +8120,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * qualified name, which its rows' services precede.
    */
   private final Map<String, List<FieldRows.ServiceUse>> referenceUses = new HashMap<>();
+
+  // The target properties a chain's words fill, while the forward rebuild of its pair is written:
+  // they are converted after the properties of one name, each group in declared order.
+  private Set<String> wordFilled;
+
+  // The target's properties in the order it declares them, while a chain's forward rebuild is
+  // written.
+  private List<String> declaredNames = List.of();
 
   // The bridge whose fields are being planned, and whether an edit mapper writes its pair, where
   // a property the persistence mapping makes a reference is written as one.
@@ -11670,9 +11689,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var callees = new HashMap<String, ServiceThreading.Callee>();
     for (final var entry : serviceBridges.entrySet()) {
-      final var callee = new ServiceThreading.Callee(entry.getValue(), null);
-      callees.put(entry.getKey(), callee);
-      callees.put(entry.getKey().substring(entry.getKey().lastIndexOf('.') + 1), callee);
+      callees.put(entry.getKey(), new ServiceThreading.Callee(entry.getValue(), null));
     }
     for (final var helper : serviceHelpers.entrySet()) {
       final var service = elements.getTypeElement(helper.getValue());
@@ -13026,6 +13043,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         return null;
       }
     }
+    final var names = new ArrayList<String>(toFields.size());
+    for (final var f : toFields) names.add(f.name());
+    declaredNames = names;
     switch (rebuild.kind()) {
       case RECORD -> {
         final var slots = new ArrayList<CtorSlot>();
@@ -13054,7 +13074,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       case BUILDER -> {
         final var builderType = rebuild.builderType();
         final var sb = new StringBuilder(toFq + ".builder()");
+        final var marks = new LinkedHashMap<String, Integer>();
         for (final var f : toFields) {
+          marks.put(f.name(), sb.length());
           final var method = builderSetter(to, builderType, f.name());
           // A property no strategy writes (a computed getter, a final field given its value where
           // it is declared) is skipped, as the runtime builder writer skips it. One that only a
@@ -13086,14 +13108,16 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                 );
           sb.append(".").append(method).append("(").append(argument).append(")");
         }
-        return sb.append(".build()").toString();
+        return wordsLast(sb, marks).append(".build()").toString();
       }
       case SETTERS -> {
         // A collection is filled through the owner's adder, where the rebuild names one, as the
         // runtime writer fills it.
         final var adders = rebuild.adders();
         final var sb = new StringBuilder("{ final var out = new " + toFq + "(); ");
+        final var marks = new LinkedHashMap<String, Integer>();
         for (final var f : toFields) {
+          marks.put(f.name(), sb.length());
           final var adder = adders.get(f.name());
           if (adder != null) {
             if (!written.contains(f.name())) continue;
@@ -13273,7 +13297,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
             sb.append("out.").append(setter).append("(").append(value).append("); ");
           }
         }
-        return sb.append("return out; }").toString();
+        return wordsLast(sb, marks).append("return out; }").toString();
       }
       case NONE -> {
         error(annotationSite, noStrategyMessage(annotationSite, toFq, writeStrategy));
@@ -14442,6 +14466,44 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       : boundArgument(to, choice).toString();
   }
 
+  /**
+   * {@code sb} with the text written for each property, from the place {@code marks} records for it
+   * to the next, put with those a chain's words fill after the others. The properties are worked
+   * out in declared order, since working out one can plan what another reads, and only their
+   * statements are put in the order they run in.
+   */
+  private StringBuilder wordsLast(final StringBuilder sb, final LinkedHashMap<String, Integer> marks) {
+    if (wordFilled == null || wordFilled.isEmpty() || marks.isEmpty()) return sb;
+    final var names = new ArrayList<>(marks.keySet());
+    final var texts = new LinkedHashMap<String, String>();
+    for (var i = 0; i < names.size(); i++) {
+      final var end = i + 1 < names.size() ? marks.get(names.get(i + 1)) : sb.length();
+      texts.put(names.get(i), sb.substring(marks.get(names.get(i)), end));
+    }
+    final var out = new StringBuilder(sb.substring(0, marks.get(names.getFirst())));
+    for (final var name : names) if (!wordFilled.contains(name)) out.append(texts.get(name));
+    for (final var name : names) if (wordFilled.contains(name)) out.append(texts.get(name));
+    return out;
+  }
+
+  /** {@code slots} with those a chain's words fill after the others, or the same list. */
+  private List<CtorSlot> wordsLastSlots(final List<CtorSlot> slots) {
+    if (wordFilled == null) return slots;
+    // In the order the target declares its properties, whatever the constructor's order.
+    final var declared = new ArrayList<>(slots);
+    declared.sort((a, b) -> Integer.compare(rank(a.name()), rank(b.name())));
+    final var reordered = new ArrayList<CtorSlot>(slots.size());
+    for (final var slot : declared) if (!wordFilled.contains(slot.name())) reordered.add(slot);
+    for (final var slot : declared) if (wordFilled.contains(slot.name())) reordered.add(slot);
+    return reordered.equals(slots) ? slots : reordered;
+  }
+
+  /** Where property {@code name} stands among the target's declared properties, or after them. */
+  private int rank(final String name) {
+    final var at = declaredNames.indexOf(name);
+    return at < 0 ? Integer.MAX_VALUE : at;
+  }
+
   /** One constructor argument: the parameter it fills, its declared type, and its expression. */
   private record CtorSlot(String name, TypeMirror type, String expr) {}
 
@@ -14471,7 +14533,21 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var types = processingEnv.getTypeUtils();
     final var erased = erasedArguments(to, slots);
     final var localTypes = new LinkedHashMap<String, TypeMirror>();
-    if (hoistInto != null) {
+    // Where a chain's words fill some slots, every slot that calls something is evaluated into a
+    // local, words last; where one cannot be declared, the slots keep their own order.
+    final var ordered = wordsLastSlots(slots);
+    if (hoistInto != null && ordered != slots) {
+      for (final var slot : ordered) {
+        if (!CALL_OR_NEW.matcher(slot.expr()).find()) continue;
+        final var local = mirrorProps().mentionsTypeVariable(slot.type()) ? types.erasure(slot.type()) : slot.type();
+        if (!writableFrom(local, hoistInto)) {
+          localTypes.clear();
+          break;
+        }
+        localTypes.put(slot.name(), local);
+      }
+    }
+    if (hoistInto != null && localTypes.isEmpty()) {
       for (final var slot : slots) {
         if (!CALL_OR_NEW.matcher(slot.expr()).find()) continue;
         final var local = mirrorProps().mentionsTypeVariable(slot.type()) ? types.erasure(slot.type()) : slot.type();
@@ -14494,10 +14570,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var call = "new " + toFq + "(" + args + ")";
     if (hoisted.isEmpty()) return call;
     final var sb = new StringBuilder("{ ");
-    for (final var slot : slots) {
-      if (!hoisted.contains(slot.name())) continue;
-      sb.append("final ").append(localTypes.get(slot.name())).append(" __cv_").append(slot.name()).append(" = ");
-      sb.append(slot.expr()).append("; ");
+    final var exprs = new HashMap<String, String>();
+    for (final var slot : slots) exprs.put(slot.name(), slot.expr());
+    for (final var local : localTypes.entrySet()) {
+      sb.append("final ").append(local.getValue()).append(" __cv_").append(local.getKey()).append(" = ");
+      sb.append(exprs.get(local.getKey())).append("; ");
     }
     return sb.append("return ").append(call).append("; }").toString();
   }

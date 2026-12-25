@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.codegen;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -55,8 +56,16 @@ final class LawsModel {
   /** A property of a class. */
   record Prop(String name, Ty ty) {}
 
-  /** A class: a record, or a bean with a constructor of no arguments, getters and setters. */
-  record Cls(String name, boolean record, List<Prop> props) {
+  /**
+   * A class: a record; a bean with a constructor of no arguments, getters and setters; or, where
+   * {@code ctor}, a bean of final fields and getters built by one constructor taking its properties
+   * in the reverse of the order it declares them.
+   */
+  record Cls(String name, boolean record, boolean ctor, List<Prop> props) {
+    Cls(final String name, final boolean record, final List<Prop> props) {
+      this(name, record, false, props);
+    }
+
     Prop prop(final String name) {
       for (final var p : props) if (p.name().equals(name)) return p;
       throw new IllegalArgumentException(this.name + " has no " + name);
@@ -220,6 +229,40 @@ final class LawsModel {
       return out.append("}\n").toString();
     }
     out.append("public class ").append(cls.name()).append(" {\n");
+    if (cls.ctor()) {
+      for (final var p : cls.props())
+        out.append("  private final ").append(java(p.ty())).append(" ").append(p.name()).append(";\n");
+      final var reversed = new ArrayList<>(cls.props());
+      Collections.reverse(reversed);
+      out
+        .append("  public ")
+        .append(cls.name())
+        .append("(")
+        .append(
+          reversed
+            .stream()
+            .map(p -> "final " + java(p.ty()) + " " + p.name())
+            .collect(Collectors.joining(", "))
+        )
+        .append(") {");
+      for (final var p : cls.props()) out.append(" this.").append(p.name()).append(" = ").append(p.name()).append(";");
+      out.append(" }\n");
+      for (final var p : cls.props()) {
+        out
+          .append("  public ")
+          .append(java(p.ty()))
+          .append(" get")
+          .append(cap(p.name()))
+          .append("() { LawsFaults.tick(\"get\", \"")
+          .append(cls.name())
+          .append(".")
+          .append(p.name())
+          .append("\"); return ")
+          .append(p.name())
+          .append("; }\n");
+      }
+      return out.append("}\n").toString();
+    }
     for (final var p : cls.props())
       out.append("  private ").append(java(p.ty())).append(" ").append(p.name()).append(";\n");
     out.append("  public ").append(cls.name()).append("() {}\n");
@@ -299,11 +342,11 @@ final class LawsModel {
   }
 
   /**
-   * The interface holding a model's mappers: {@code M} in every model, or one named after the model
-   * while {@link LawsRun#ONE_NAME_IN_TWO_PACKAGES_FAILS}.
+   * The interface holding a model's mappers: {@code M} in every model, so every compilation holds
+   * chains of one class and field name in several packages.
    */
   static String mappers(final String pkg) {
-    return LawsRun.ONE_NAME_IN_TWO_PACKAGES_FAILS ? "M" + pkg.replaceAll("^.*([ma]\\d+)$", "$1") : "M";
+    return "M";
   }
 
   private static String word(final MapModel m, final Word w) {

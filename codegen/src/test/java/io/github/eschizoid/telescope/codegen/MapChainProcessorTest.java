@@ -229,11 +229,11 @@ class MapChainProcessorTest {
         "final shop.Customer __fs_customer = s.getCustomer();",
         "final java.lang.String __fs_customer__name = __fs_customer == null ? null : __fs_customer.name();",
         "final shop.Payment __fs_payment = s.getPayment();",
+        "final shop.PaymentShown __cv_payment = OrderMappers_RECEIPT_PaymentToPaymentShown.forward(__fs_payment);",
         "final java.math.BigDecimal __cv_total = switch (0) { default -> { try { yield s.total();",
         "} catch (final RuntimeException __failure) { throw io.github.eschizoid.telescope.conversion.MappedAt.at(" +
           "__failure, \"in OrderMappers.RECEIPT, set(Receipt::total)\");",
         "} } };",
-        "final shop.PaymentShown __cv_payment = OrderMappers_RECEIPT_PaymentToPaymentShown.forward(__fs_payment);",
         "return new shop.Receipt(__fs_number, __fs_customer__name, __cv_total, __cv_payment);",
         "}"
       ),
