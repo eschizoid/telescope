@@ -381,5 +381,20 @@ class FromLambdaTest {
         " from(Source::getX, X::getY), which skip a null between steps []",
       ApplyColumns.run(ApplyColumns.loader(plain), "lam.Clinic", "mixed")
     );
+    assertEquals(
+      List.of(
+        "Clinic.AMBIGUOUS: set(CalendarEvent::title).from(...) mixes a lambda with other steps, and a from is one" +
+          " lambda, or method references\n  Write it as one lambda from the source, as from(a -> ...), or as method" +
+          " references, as from(Source::getX, X::getY), which skip a null between steps"
+      ),
+      refusals(
+        """
+          Mapper<Appointment, CalendarEvent> AMBIGUOUS = map(Appointment.class).to(CalendarEvent.class)
+            .set(CalendarEvent::start).from(a -> a.startsAt().atZone(a.clinicZone()))
+            .set(CalendarEvent::title).from(a -> a.patient().name().toUpperCase(), String::trim)
+            .set(CalendarEvent::description).to("d");
+        """
+      )
+    );
   }
 }

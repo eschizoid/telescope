@@ -8,6 +8,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.TwoWayMapper;
 import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.NativeImage;
+import io.github.eschizoid.telescope.internal.pairing.ChainWording;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.introspection.OpticNode;
 import java.io.IOException;
@@ -338,6 +339,20 @@ final class RuntimePaths {
   private static String leftReason(final Class<?> caller, final String field) {
     for (final var line : LEFT.get(caller)) if (line.startsWith(field + " ")) return line.substring(field.length() + 1);
     return null;
+  }
+
+  /**
+   * Warns, once, that the {@code mapAll} chain {@code name}, run without telescope-codegen, cannot
+   * check what its lambdas read, and checks only the rest.
+   */
+  static void lambdaReadsUnseen(
+    final Class<?> caller,
+    final Class<?> source,
+    final Class<?> target,
+    final String name
+  ) {
+    if (caller == null || !WARNED.get(caller).add("lambdas " + name)) return;
+    LOGGER.log(Level.WARNING, () -> ChainWording.lambdaReadsUnseen(name));
   }
 
   /**

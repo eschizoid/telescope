@@ -2035,7 +2035,21 @@ public sealed class Telescope<
    * @return the source, waiting for {@code to}
    */
   public static <A> MapChain.From<A> map(final Class<A> source) {
-    return new MapChain.From<>(source, initialisingCaller());
+    return new MapChain.From<>(source, initialisingCaller(), false);
+  }
+
+  /**
+   * Starts a mapper declared as a chain, as {@link #map(Class)} does, that insists every property
+   * of {@code source}, and of every class it reaches, is read by a word or by a pair of one name,
+   * or named in an {@code except} as not read on purpose: a property the source gains later stops
+   * the build until a word reads it or an {@code except} names it.
+   *
+   * @param source the class the mapper reads
+   * @param <A> what it reads
+   * @return the source, waiting for {@code to}
+   */
+  public static <A> MapChain.From<A> mapAll(final Class<A> source) {
+    return new MapChain.From<>(source, initialisingCaller(), true);
   }
 
   /**

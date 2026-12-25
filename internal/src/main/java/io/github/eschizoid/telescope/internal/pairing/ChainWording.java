@@ -1127,4 +1127,129 @@ public final class ChainWording {
       proposal
     );
   }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, no property of {@code
+   * owner}.
+   */
+  public static String exceptNoProperty(final String field, final String written, final String owner) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names no property of " +
+      owner +
+      "\n  Name a property of " +
+      owner +
+      ": a record component, or a getter"
+    );
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, a property of {@code
+   * owner}, a class the mapper's source {@code source} does not reach through its properties.
+   */
+  public static String exceptUnreached(
+    final String field,
+    final String written,
+    final String owner,
+    final String source
+  ) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names a property of " +
+      owner +
+      ", a class " +
+      source +
+      " does not reach through its properties\n  Name a property of " +
+      source +
+      ", or of a class one of its properties holds"
+    );
+  }
+
+  /** An {@code except} of the mapper {@code field} naming {@code written} twice. */
+  public static String exceptTwice(final String field, final String written) {
+    return field + ": except names " + written + " twice\n  Name it once";
+  }
+
+  /**
+   * An {@code except} of the mapper {@code field} naming {@code written}, a property the mapper
+   * reads, at {@code word}: a property is read, or named as not read on purpose, and not both.
+   */
+  public static String exceptRead(final String field, final String written, final String word) {
+    return (
+      field +
+      ": except(" +
+      written +
+      ") names a property the mapper reads, at " +
+      word +
+      "\n  Take it out of except, or out of that word"
+    );
+  }
+
+  /**
+   * The {@code mapAll} mapper {@code field}, whose source is {@code source}, reading none of the
+   * properties {@code unread}, as {@code Signup.captchaToken}, whose accessors are {@code
+   * accessors}, as {@code Signup::captchaToken}.
+   */
+  public static String unreadByAll(
+    final String field,
+    final String source,
+    final List<String> unread,
+    final List<String> accessors
+  ) {
+    return (
+      field +
+      ": mapAll reads every property of " +
+      source +
+      " and of what it reaches, and no word reads " +
+      listed(unread) +
+      "\n  Read " +
+      (unread.size() == 1 ? "it" : "each") +
+      " in a word, or say it is not read on purpose: except(" +
+      String.join(", ", accessors) +
+      ")"
+    );
+  }
+
+  /**
+   * The {@code mapAll} mapper {@code field}, run without the processor, which cannot see what its
+   * lambdas read and so checks no property for being read, only what its {@code except} names.
+   */
+  public static String lambdaReadsUnseen(final String field) {
+    return (
+      field +
+      ": without telescope-codegen, what a lambda reads is not known, so this mapAll checks no property for being" +
+      " read; compile it with telescope-codegen on the annotation processor path to check them"
+    );
+  }
+
+  /**
+   * The note that the {@code mapAll} mapper {@code field} counts {@code property}, written {@code
+   * Owner.name}, as read with everything below it, since the static method {@code method}, written
+   * {@code Class.name}, takes it whole.
+   */
+  public static String readWhole(final String field, final String property, final String method) {
+    return (
+      field +
+      ": mapAll counts " +
+      property +
+      " as read, every property below it included, since " +
+      method +
+      " takes it whole"
+    );
+  }
+
+  /**
+   * The {@code except} of the mapper {@code field}, a plain {@code map}, which reads what it likes.
+   */
+  public static String exceptOffMapAll(final String field) {
+    return (
+      field +
+      ": except is a word of mapAll(...), which insists every property of the source is read\n  Write" +
+      " mapAll(...) in place of map(...), or take the except out"
+    );
+  }
 }

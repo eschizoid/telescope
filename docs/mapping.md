@@ -31,6 +31,7 @@ These fill a customer from one flat row of an import, `record CustomerRow(String
 | fill a renamed property of another type    | `.set(Address::country).from(CustomerRow::countryCode)`                            |
 | make a nested object of a flat row         | `.set(Customer::name).from(NAME)`, `NAME` a mapper of the row                      |
 | read a value inside an object that is null | `.set(ExportRow::city).from(Customer::address, Address::city)`, steps              |
+| hear of a property the source gains        | `mapAll(CustomerRow.class).to(Customer.class)`, with `.except(CustomerRow::note)`  |
 
 **When a field needs a bit of logic, write it in place as a lambda, or as an ordinary Java method you name.** A `from`
 takes one or the other:
@@ -49,6 +50,14 @@ boolean, an `int` fills a `long`, and a `List<Integer>` fills a `Set<String>`. W
 written as text, a `long` into an `int`, or a value into an `Optional`, is refused with the step to add, such as
 `.from(CustomerRow::birthDate, LocalDate::parse)`, or the method to write. A step whose method reference does not say
 the type it gives, as `List::copyOf` does not, is refused too, since nothing can check what it hands the property.
+
+`mapAll` in place of `map` insists that every property of the source, and of every class its words read through, is read
+by a word or named in `except`: a property the source gains stops the build, naming it, until a word reads it or
+`except(CustomerRow::note)` says it is not read on purpose. A lambda reads what it calls on its parameter, a step reads
+the property it names, and a pair of one name reads its property. A property handed whole to a method or another mapper
+counts as read with everything below it, and where a step or a lambda hands it to a static method the build notes which;
+the whole source handed to a method reads nothing. Without the annotation processor the mapper is checked when it is
+first used, and where a lambda reads it cannot see what, so it checks only what `except` names, and says so.
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.
