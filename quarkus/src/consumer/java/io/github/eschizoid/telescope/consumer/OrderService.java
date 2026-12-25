@@ -38,7 +38,11 @@ public class OrderService {
     final var changed = orders
       .findByNumber(number)
       .map(order -> {
-        if (!order.getVersion().equals(sent.version())) throw new StaleEditException(order, order.getVersion(), sent.version());
+        if (!order.getVersion().equals(sent.version())) throw new StaleEditException(
+          order,
+          order.getVersion(),
+          sent.version()
+        );
         return changes.update(order, sent);
       });
     orders.flush();

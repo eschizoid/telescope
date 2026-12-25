@@ -111,18 +111,17 @@ stop getting wrong:
 - A property sent that nothing reads fails the build, and so does a protected property a change sends.
 
 Already on MapStruct? Keep it for your DTOs, since both processors run in one build. Telescope adds the lines found by
-their `id` among the order's own, each new one pointing back at the order, and the owner's version moved on a
-lines-only edit.
+their `id` among the order's own, each new one pointing back at the order, and the owner's version moved on a lines-only
+edit.
 
 ## The PATCH in detail
 
 The mapper fields live in an interface of your own, here `OrderMappers`, which imports `Telescope.*` statically.
 
 - A property of the order that `OrderChanges` does not name, as the number or the customer, is left as it is and needs
-  no word. `protect` is a guard: it names what no change may write, and the build stops if `OrderChanges` ever sends
-  it.
-- The version travels with the change, named in `except` so the updater leaves it to the service. With
-  `telescope-jpa`, which both starters bring, the generated identifier and the version are never written by a change.
+  no word. `protect` is a guard: it names what no change may write, and the build stops if `OrderChanges` ever sends it.
+- The version travels with the change, named in `except` so the updater leaves it to the service. With `telescope-jpa`,
+  which both starters bring, the generated identifier and the version are never written by a change.
 - A line sent with its `id` is changed in place, and a field it leaves out stays. A line sent without one is built whole
   and priced by `setOnce`, which runs only for a line the change makes, never for a held one. `update` never removes a
   line: remove one in the service, with `order.getLines().removeIf(...)`
@@ -137,8 +136,8 @@ The mapper fields live in an interface of your own, here `OrderMappers`, which i
   declares for the same exception answers instead
   ([a stale edit answers 409](../spring-boot-starter/README.md#a-stale-edit-answers-409),
   [a refused value answers 422](../spring-boot-starter/README.md#a-refused-value-answers-422)).
-- The processor writes one class per field, named after it, beside the interface: `OrderMappers_CHANGES` for
-  `CHANGES`. Gradle puts it under `build/generated/sources/annotationProcessor`, and Maven under
+- The processor writes one class per field, named after it, beside the interface: `OrderMappers_CHANGES` for `CHANGES`.
+  Gradle puts it under `build/generated/sources/annotationProcessor`, and Maven under
   `target/generated-sources/annotations`.
 
 ## Placing an order
@@ -199,9 +198,9 @@ Content-Type: application/problem+json
 ```
 
 Nothing is written. `NEW_LINE` asks the `Catalog` bean for each price, and the catalog refuses the SKU, naming only
-`sku`. Telescope adds which line it was ([refused values](../spring-boot-starter/README.md#a-refused-value-answers-422)).
-A PATCH adding a line with that SKU answers the same. This catalog holds two products, and prices any line that names
-its SKU:
+`sku`. Telescope adds which line it was
+([refused values](../spring-boot-starter/README.md#a-refused-value-answers-422)). A PATCH adding a line with that SKU
+answers the same. This catalog holds two products, and prices any line that names its SKU:
 
 <!-- prettier-ignore -->
 ```java
