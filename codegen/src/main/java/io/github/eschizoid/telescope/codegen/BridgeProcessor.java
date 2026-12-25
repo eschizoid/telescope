@@ -6092,6 +6092,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         ? "@Bridge sealed " + source.getSimpleName()
         : "sealed " + source.getSimpleName() + ", which @Bridge " + heldBy.getSimpleName() + " converts case by case,";
     final var ownConfig = configsByPair.get(ownPair);
+    // A chain whose own pair is sealed decides for its lane, as generate decides for any other, so
+    // its cases record each place a reference is sent from where references are checked together.
+    if (ownPair.chain() && ownConfig != null && chainOwned(ownConfig)) laneLocates.put(
+      ownPair.lane(),
+      EntityFacts.refersBelow(mirrorProps(), mirrorLinks().entities(), target.asType())
+    );
     final var unapplied = ownConfig == null ? List.<String>of() : caseSettings(ownConfig);
     if (!unapplied.isEmpty()) {
       error(
@@ -7879,8 +7885,15 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       // A chain's collection whose elements point back at the owner, paired by name: the element
       // pair it reaches leaves the back-reference to the owner, and is planned apart from the same
       // pair reached any other way.
+      // The chain's own pair, reached again through its collection, converts as the chain does,
+      // its words included, and the owner points it back once it is built.
       final var back =
-        chainLane() && Objects.equals(subLane, lane) && !dispatchesCases(sd, td, fieldName)
+        chainLane() &&
+        Objects.equals(subLane, lane) &&
+        !dispatchesCases(sd, td, fieldName) &&
+        !declares(
+          new TypePair(subSourceEl.getQualifiedName().toString(), subTargetEl.getQualifiedName().toString(), subLane)
+        )
           ? mirrorLinks().backReference(parentTarget, fieldName)
           : null;
       final var subPair = new TypePair(

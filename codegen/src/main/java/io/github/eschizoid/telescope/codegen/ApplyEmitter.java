@@ -1395,17 +1395,21 @@ final class ApplyEmitter {
       final var reference = links().reference(held, refer.property());
       final var resolver = serviceVariable(reference.resolver());
       final var identifier = identifier(refer, local);
+      // A new object's reference is checked as a map's is: with the references of the call where
+      // they are checked together, else at once, and refused naming the property it was sent as.
       return (
         local +
         " == null ? null : (" +
         name(reference.entity()) +
-        ") ContainerCopy.referenceTo(" +
+        ") ContainerCopy.located(" +
+        identifier +
+        ", __id -> ContainerCopy.resolve(" +
         resolver +
         ", " +
         name(reference.entity()) +
-        ".class, " +
-        identifier +
-        ")"
+        ".class, __id), \"" +
+        escape(sentField(refer.sent())) +
+        "\")"
       );
     }
 

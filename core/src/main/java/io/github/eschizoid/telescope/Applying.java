@@ -914,7 +914,16 @@ final class Applying implements ApplyCode<Object, Object> {
       public void build(final Object made, final Object s, final Writes writes) {
         final var value = read.apply(s);
         final var identifier = value == null ? null : carried == null ? value : carried.apply(value);
-        write.accept(made, ContainerCopy.resolve(resolver.get(), reference.entity(), identifier));
+        // A new object's reference is checked as a map's is: with the references of the call where
+        // they are checked together, else at once, and refused naming the property it was sent as.
+        write.accept(
+          made,
+          ContainerCopy.located(
+            identifier,
+            id -> ContainerCopy.resolve(resolver.get(), reference.entity(), id),
+            field(sentPath)
+          )
+        );
       }
     };
   }

@@ -58,10 +58,10 @@ public interface EntityFacts<T> {
    * properties refers to one: the classes of its properties at any depth, the type arguments of
    * each, as the elements of a collection or the keys and values of a map, an array's component,
    * and the cases of a sealed type. Anything the tree leaves unsure answers that it may: a type
-   * variable or a wildcard, a class with type parameters of its own, an interface or abstract class
-   * that is not sealed, and a class of the application that is itself a collection, a map or an
-   * optional. Known when the mapper is built, so a mapper that can make none opens no check of the
-   * references a call makes.
+   * variable or a wildcard, a class with type parameters of its own, a class others can extend or
+   * an interface that is not sealed, and a class of the application that is itself a collection, a
+   * map or an optional. Known when the mapper is built, so a mapper that can make none opens no
+   * check of the references a call makes.
    */
   static <T> boolean refersBelow(final PropertySystem<T> props, final EntityFacts<T> facts, final T target) {
     final var seen = new HashSet<String>();
@@ -88,7 +88,9 @@ public interface EntityFacts<T> {
         props.isSubtypeOf(at, PropertySystem.WellKnown.OPTIONAL)
       ) return true;
       final var cases = props.permittedSubclasses(at);
-      if (cases.isEmpty() && (props.isInterfaceType(at) || props.isAbstractType(at))) return true;
+      if (cases.isEmpty() && (props.isInterfaceType(at) || props.isAbstractType(at) || props.isExtendable(at))) {
+        return true;
+      }
       queue.addAll(cases);
       for (final var property : props.properties(at)) {
         if (facts.reference(at, property.name()) != null) return true;
