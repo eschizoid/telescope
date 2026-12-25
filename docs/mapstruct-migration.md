@@ -222,6 +222,7 @@ final class Notes {
 | `dateFormat`, `numberFormat`                   | a step: `DAY::format` on a constant, or a static method                    |
 | `@Condition`                                   | a method that gives null, then `.orElse(...)`                              |
 | `uses = OtherMapper.class`                     | `.each(T::xs, MAPPER)` for a collection, `.from(S::x, MAPPER)` for a value |
+| `@Mapping(target = "lines", source = "items")` | `.set(T::lines).from(S::items, LINE)`, `LINE` a mapper of one element      |
 | a bean injected into an abstract mapper        | `.set(T::x).using(Bean::method)`                                           |
 | `@ValueMapping`                                | `.set(T.X).from(S.Y, S.Z)`                                                 |
 | `@SubclassMapping` on sealed types             | nothing: the cases match by their fields                                   |

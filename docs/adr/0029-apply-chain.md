@@ -161,3 +161,12 @@ pairing spec, in place of decision 4's rule that a number is copied into its own
 else: text into a number, an enum or a boolean, an enum by its constants' names, a value into an `Optional` and out of
 one, containers of such values, and the key `matching` names. A value that does not convert is a refused value at its
 place, collected with the others, never repeating what was sent.
+
+## Note, 2026-12-25: an updater named after a step changes each element
+
+`set(Order::getLines).from(OrderChanges::items, ORDER_LINE)` is `each(Order::getLines, ORDER_LINE)` whose sent property
+has another name, for a collection and a map of objects, with `matching` as in `each`. `ApplyRules.updatesElements`
+decides it on both paths, and the word becomes an `each` of the plan, `ApplyRules.Each` naming the sent property, so
+nothing about it is decided twice: what `update` and `replace` write, the refusals and the place a refused value names,
+`items[1].id`, are an `each`'s. It returns no chain that takes an `orElse`, and `setOnce` before it is refused, since
+the updater's own `setOnce` says what a new element takes.

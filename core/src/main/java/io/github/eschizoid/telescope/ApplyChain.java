@@ -213,10 +213,7 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
     // Overloads differing only in the functional interface one position takes are ambiguous for an
     // implicitly typed lambda there, which the overloads lint reports; this word takes a step.
     @SuppressWarnings("overloads")
-    public <M> ApplyChain<P, E> from(
-      final Telescope.IterableAccessor<P, M> step,
-      final Updater<? super M, ?> updater
-    ) {
+    public <M> ApplyChain<P, E> from(final Telescope.IterableAccessor<P, M> step, final Updater<? super M, ?> updater) {
       return chain.and(held(new ChainWord.Updating(target, Objects.requireNonNull(step, "step"), updater, null)));
     }
 

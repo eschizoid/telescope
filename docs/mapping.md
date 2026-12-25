@@ -30,6 +30,7 @@ These fill a customer from one flat row of an import, `record CustomerRow(String
 | keep a list filtered or sorted             | `.set(Customer::tags).from(r -> r.tags().stream().sorted().toList())`              |
 | fill a renamed property of another type    | `.set(Address::country).from(CustomerRow::countryCode)`                            |
 | make a nested object of a flat row         | `.set(Customer::name).from(NAME)`, `NAME` a mapper of the row                      |
+| fill a list of objects under another name  | `.set(Customer::cards).from(CustomerRow::wallet, CARD)`, `CARD` a mapper of one    |
 | read a value inside an object that is null | `.set(ExportRow::city).from(Customer::address, Address::city)`, steps              |
 | hear of a property the source gains        | `mapAll(CustomerRow.class).to(Customer.class)`, with `.except(CustomerRow::note)`  |
 
@@ -48,10 +49,11 @@ and its stack trace says where: `Suppressed: MappedAt: in Clinic.EVENT, set(Cale
 A renamed property converts as a property of the same name would, element by element: text fills an enum, a number or a
 boolean, an `int` fills a `long`, a `List<Integer>` fills a `Set<String>`, and a nullable value fills an `Optional`. A
 source property read under another name still fills its namesake, and may fill several targets. An object read under
-another name converts through a mapper the word names, `set(T::x).from(S::y, MAPPER)`. What converts by no such rule, a
-date written as text or a `long` into an `int`, is refused with the step to add, such as
-`.from(CustomerRow::birthDate, LocalDate::parse)`, or the method to write. A step whose method reference does not say
-the type it gives, as `List::copyOf` does not, is refused too, since nothing can check what it hands the property.
+another name converts through a mapper the word names, `set(T::x).from(S::y, MAPPER)`, and so does a list, a set, a
+map's values or an `Optional` of objects. What converts by no such rule, a date written as text or a `long` into an
+`int`, is refused with the step to add, such as `.from(CustomerRow::birthDate, LocalDate::parse)`, or the method to
+write. A step whose method reference does not say the type it gives, as `List::copyOf` does not, is refused too, since
+nothing can check what it hands the property.
 
 `mapAll` in place of `map` insists that every property of the source, at every place its words read through, is read by
 a word or named in `except`. A property the source gains stops the build, naming its place, as
@@ -191,7 +193,7 @@ The carrier maps itself, and so do the parcels, an `int` written as text. Each w
 | `map(A.class).to(B.class)`      | a mapper from `A` to `B`, filling every field of `B` from the field of `A` with the same name |
 | `set(B::x).from(A::y)`          | fills `x` from a field of `A`, or from a method of `A`                                        |
 | `set(B::x).from(A::y, ...)`     | up to five steps, each a method taking what the step before gives                             |
-| `set(B::x).from(A::y, MAPPER)`  | fills `x` with what another mapper makes of `y`                                               |
+| `set(B::x).from(A::y, MAPPER)`  | fills `x` with what another mapper makes of `y`, or of each element where `y` holds several   |
 | `set(B::x).using(Bean::method)` | fills `x` from a method of one of your beans, taking the `A` or nothing                       |
 | `set(B::x).to(value)`           | fills `x` with the same value every time                                                      |
 | `set(B::x).to(null)`            | leaves `x` empty on purpose: null, or a primitive's default                                   |
@@ -310,6 +312,14 @@ Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
 `each(...)` names the mapper for a list or a set. For a single value, name it as the last step:
 `.set(ShippingEmail::receipt).from(Shipment::order, OrderMappers.RECEIPT)`. Where no mapper is named, the values map by
 their names. That is how the receipt's address and items map without a word.
+
+A mapper named after a step converts what the step gives, or each element where it gives several. A second version of
+the checkout that calls its items `lines` names `ITEM` after the step:
+`.set(Order::getItems).from(CheckoutV2::lines, ITEM)`. It is `each(Order::getItems, ITEM)` under another name, and does
+all `each` does: a null list gives null, the order gets the kind of list it declares, a sorted set keeps its order, and
+a refused value is named where it was sent, `lines[1].quantity`. It takes a list, a set, a collection, a map's values
+and an `Optional`, and an `orElse` after it. The step's element and the mapper's source must match, which Java checks;
+the class the mapper makes is checked when the mapper is built, and a mapper of another one is refused by name.
 
 When another `map(...).to(...)` mapper of the same two types is declared in the code the processor compiles with yours,
 the module being built, and yours does not name it, the build stops and shows the line to write:

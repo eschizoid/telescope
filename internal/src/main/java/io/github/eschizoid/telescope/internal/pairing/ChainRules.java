@@ -1920,8 +1920,8 @@ public final class ChainRules<T> {
 
   /**
    * The refusal of {@code word}, {@code each} or {@code from}, filling the container property
-   * {@code written} of {@code target} from the source property {@code read}, each element through
-   * a mapper of {@code mapperSource} into {@code mapperTarget}, or null: the source has no such
+   * {@code written} of {@code target} from the source property {@code read}, each element through a
+   * mapper of {@code mapperSource} into {@code mapperTarget}, or null: the source has no such
    * property, or either side is not a container whose elements the mapper converts.
    */
   public String eachRefusal(
@@ -1935,12 +1935,7 @@ public final class ChainRules<T> {
     final T mapperTarget
   ) {
     final var sent = propertyOf(source, read);
-    if (sent == null) return ChainWording.eachUnread(
-      field,
-      props.simpleName(source),
-      props.simpleName(target),
-      read
-    );
+    if (sent == null) return ChainWording.eachUnread(field, props.simpleName(source), props.simpleName(target), read);
     final var sourceView = rules.containerViewOf(sent.member());
     if (sourceView == null || !fits(sourceView.elementType(), mapperSource)) return ChainWording.eachMisfit(
       field,

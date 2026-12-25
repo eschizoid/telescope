@@ -298,8 +298,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * {@code step} reads, as {@code from(PlaceOrderV2::items, LINE)}: a mapper named after a step
      * converts what the step gives, or each element where it gives several. It is {@code each}
      * under another name, and fills a list, a set or a collection as {@code each} does. Null where
-     * {@code step} gives null. Where the property holds no element {@code mapper} makes, the
-     * mapper is refused when it is built.
+     * {@code step} gives null. Where the property holds no element {@code mapper} makes, the mapper
+     * is refused when it is built.
      *
      * @param step the source collection, as a method reference
      * @param mapper the mapper converting one element
@@ -338,10 +338,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      * @return the chain, which takes an {@code orElse} next
      */
     @SuppressWarnings("overloads")
-    public <M> Sourced<A, B, X> from(
-      final Telescope.OptionalAccessor<A, M> step,
-      final Mapper<? super M, ?> mapper
-    ) {
+    public <M> Sourced<A, B, X> from(final Telescope.OptionalAccessor<A, M> step, final Mapper<? super M, ?> mapper) {
       return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
     }
 
@@ -1482,9 +1479,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   /**
    * Refuses {@code word}, an {@code each} or a {@code from(step, MAPPER)} converting each element,
-   * filling the container {@code written} through {@code accessor} from the source container
-   * {@code read}, where the mapper converts no element of either, and where what an element is made
-   * from sends the back-reference the container points each element at.
+   * filling the container {@code written} through {@code accessor} from the source container {@code
+   * read}, where the mapper converts no element of either, and where what an element is made from
+   * sends the back-reference the container points each element at.
    */
   private void refuseEach(
     final String name,

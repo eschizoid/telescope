@@ -70,6 +70,17 @@ property by property into an object of another class; renamed it is refused sayi
 `set(T::x).from(S::y, MAPPER)`. `FromAgainstByNameTest` holds every pair of scalar types, containers and `Optional`s of
 them.
 
+**A renamed `each` is the same `each` after renaming the property.** A mapper named after a step giving several converts
+each element, so `set(T::xs).from(S::ys, M)` gives what `each(T::xs, M)` gives once `ys` is called `xs`, refusals
+included, each naming the place sent.
+
+```java
+assertEquals(SAME.map(new N(v)), RENAMED.map(new G(v)));
+```
+
+The law machine names a mapper after a renamed list of objects now and then, and `RenamedEachTest` holds the two forms
+side by side on both paths, for `map` and for `apply`.
+
 **A null never becomes 0 or false; a nullable value into an `Optional` gives an empty one, and an empty `Optional` into
 a nullable value gives null.** A null, or an empty `Optional`, that a primitive would have to take is refused with an
 `IllegalArgumentException` naming where it was read, whichever word or rule of one name reads it; an `orElse` gives the

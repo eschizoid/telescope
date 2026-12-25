@@ -342,3 +342,20 @@ A container's elements, and any value, go across unconverted only where both sid
 is the same type only as the same wildcard: `?` is `? extends Object`, while `? super String` is neither `?` nor
 `? super Integer`, and no conversion takes one wildcard to another. Such a pair is refused on both paths, naming both
 types; a step converts it. `ChainContainerShapesTest` holds it.
+
+## Note, 2026-12-25: a mapper named after a step converts each element
+
+A mapper named after a step converts what the step gives, or each element where it gives several.
+`set(PlaceOrder::lines).from(PlaceOrderV2::items, LINE)`, with `LINE` a mapper of one element, is
+`each(PlaceOrder::lines, LINE)` whose source property has another name, for a list, a set, a collection, a map's values
+and an `Optional`. Inside it is one: `ChainRules.convertsElements` decides, on both paths, that a step giving a
+container whose mapper does not take it whole converts each element, and the word then takes the checks and the
+conversion of an `each`, the source property named, and takes an `orElse` as any `from` does. `each(T::xs, M)` stays the
+short form for one name.
+
+Typing. Overloads differing only in an `Accessor`'s type arguments erase to one method, so the step of the new forms is
+typed as `IterableAccessor`, `MapAccessor` and `OptionalAccessor`, and javac picks the one a method reference fits; the
+mapper is a `Mapper<? super M, ?>` of the step's element `M`. javac refuses a mapper of another element. What the mapper
+makes is checked against the property when the chain is built, since `X` cannot be taken apart into a container and its
+element in a method's signature; a mapper of another class is refused by name on both paths. A source property converted
+element by element through two mappers is refused by the processor; the runtime path converts it twice.

@@ -310,7 +310,7 @@ final class Applying implements ApplyCode<Object, Object> {
                     nameOfMapper(mapper),
                     excepted(mapper),
                     false,
-                    updating.orElse() != null,
+                    false,
                     once,
                     matched ? List.of() : incomplete((ApplyChain<?, ?>) mapper)
                   )

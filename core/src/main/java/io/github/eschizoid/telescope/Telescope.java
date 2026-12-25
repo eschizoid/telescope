@@ -130,9 +130,9 @@ public sealed class Telescope<
    * through a mapper.
    *
    * <p>Users never write the name: a method reference whose method returns an {@code Optional},
-   * such as {@code OrderDto::coupon}, converts to it, and Java picks the {@code from} taking it over
-   * the one taking a plain {@code Accessor}. It exists because two overloads differing only in an
-   * {@code Accessor}'s type arguments erase to one method.
+   * such as {@code OrderDto::coupon}, converts to it, and Java picks the {@code from} taking it
+   * over the one taking a plain {@code Accessor}. It exists because two overloads differing only in
+   * an {@code Accessor}'s type arguments erase to one method.
    */
   @FunctionalInterface
   public interface OptionalAccessor<A, V> extends Accessor<A, Optional<V>> {}

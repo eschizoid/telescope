@@ -4220,9 +4220,29 @@ final class FieldRows {
         "set(" + simple(target) + "::" + t.method() + ").from(" + simple(source) + "::" + s.method() + ", ...)"
       );
       if (later != null) return later;
+      // A mapper named after a step giving several converts each element, as an each of the
+      // source property's name does, refused where an each would be.
+      final var props = new MirrorProps(env.getTypeUtils(), env.getElementUtils());
+      final var elements = new ChainRules<>(props).convertsElements(s.type(), mapperSource);
+      if (elements) {
+        final var refused = eachRefused(word, s, t, mapperField, mapperSource, mapperTarget, props);
+        if (refused != null) return refused;
+      }
       // A source property another word converts through another mapper is converted again here.
       final var again =
         written.containsKey(s.property()) && !Objects.equals(conversions.get(s.property()), mapperField);
+      if (again && elements) {
+        return new Refused(
+          word,
+          fieldName +
+            ": " +
+            simple(source) +
+            "." +
+            s.property() +
+            " is converted element by element through two mappers" +
+            "\n  Convert it through one of them, or read it once more in a mapper that names the other"
+        );
+      }
       final var refusal = again ? null : write(word, s.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
       if (
@@ -4247,8 +4267,17 @@ final class FieldRows {
         env.getElementUtils().getTypeElement(via) == null &&
         trees.getTree(mapperField) instanceof VariableTree declared &&
         chainOf(declared.getInitializer()) != null &&
-        types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
-        types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget));
+        (elements
+          ? new ChainRules<>(props).elementsArePair(
+              source.asType(),
+              target.asType(),
+              s.property(),
+              t.property(),
+              mapperSource,
+              mapperTarget
+            )
+          : types.isSameType(types.erasure(s.type()), types.erasure(mapperSource)) &&
+            types.isSameType(types.erasure(t.type()), types.erasure(mapperTarget)));
       if (again) {
         return throughAgain(word, s, t, via, mapperField, helper == null ? null : (String) helper, mark);
       }
@@ -4263,6 +4292,60 @@ final class FieldRows {
         new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.CONVERTING, s.method(), t.method())
       );
       return null;
+    }
+
+    /**
+     * The refusal of a {@code from(step, MAPPER)} converting each element of the source container
+     * {@code s} into the target container {@code t}, as an {@code each} of the source property's
+     * name is refused: where the mapper converts no element of either, and where what an element is
+     * made from sends the back-reference the container points each element at; or null.
+     */
+    private Refused eachRefused(
+      final MethodInvocationTree word,
+      final Accessor s,
+      final Accessor t,
+      final VariableElement mapperField,
+      final DeclaredType mapperSource,
+      final DeclaredType mapperTarget,
+      final MirrorProps props
+    ) {
+      final var misfit = new ChainRules<>(props).eachRefusal(
+        fieldName,
+        "from",
+        source.asType(),
+        target.asType(),
+        s.property(),
+        t.property(),
+        mapperSource,
+        mapperTarget
+      );
+      if (misfit != null) return new Refused(word, misfit);
+      final var mapperLabel = mapperField.getEnclosingElement().getSimpleName() + "." + mapperField.getSimpleName();
+      eachNamed.add(
+        ((TypeElement) mapperField.getEnclosingElement()).getQualifiedName() + "#" + mapperField.getSimpleName()
+      );
+      final var sentBack = new ChainRules<>(props)
+        .withEntities(new MirrorLinks(env.getElementUtils(), env.getTypeUtils(), props).entities())
+        .backReferenceSent(
+          fieldName,
+          "set(" +
+            simple(target) +
+            "::" +
+            t.method() +
+            ").from(" +
+            simple(source) +
+            "::" +
+            s.method() +
+            ", " +
+            mapperLabel +
+            ")",
+          target.asType(),
+          t.property(),
+          mapperSource,
+          mapperTarget,
+          mapperLabel
+        );
+      return sentBack == null ? null : new Refused(word, sentBack);
     }
 
     /**

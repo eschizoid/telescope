@@ -1,0 +1,377 @@
+package io.github.eschizoid.telescope.codegen;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.eschizoid.telescope.conversion.Mapper;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import javax.tools.JavaFileObject;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+/**
+ * A mapper named after a step converts what the step gives, or each element where it gives several:
+ * {@code set(T::lines).from(S::items, LINE)} is {@code each(T::lines, LINE)} whose source property
+ * has another name. Each scenario runs both forms on the runtime path and as generated code, and
+ * holds the renamed one to what the same {@code each} gives once the property is renamed back: a
+ * list with a null element, a null list, a list into a sorted set, a map's values, a bean filled
+ * through its adder, a refused value named where it was sent, {@code mapAll}'s account, a bean the
+ * element mapper asks for, and an updater's {@code update} and {@code replace} through {@code
+ * matching}.
+ */
+class RenamedEachTest {
+
+  private static ApplyColumns columns;
+
+  private static final String HEAD = """
+    package re;
+
+    import static io.github.eschizoid.telescope.Telescope.apply;
+    import static io.github.eschizoid.telescope.Telescope.map;
+    import static io.github.eschizoid.telescope.Telescope.mapAll;
+
+    import io.github.eschizoid.telescope.conversion.*;
+    import java.math.BigDecimal;
+    import java.util.*;
+
+    """;
+
+  @BeforeAll
+  static void compile() {
+    columns = new ApplyColumns(
+      List.of("-parameters"),
+      source("I", "public record I(String sku, Integer quantity, String note) {}"),
+      source(
+        "L",
+        "public record L(String sku, int quantity) implements Comparable<L> {\n" +
+          "  public int compareTo(final L other) { return sku.compareTo(other.sku); }\n" +
+          "}"
+      ),
+      source("T", "public record T(String number, List<L> lines, SortedSet<L> sorted, Map<String, L> byKey) {}"),
+      source("SameS", "public record SameS(String number, List<I> lines, List<I> sorted, Map<String, I> byKey) {}"),
+      source("NewS", "public record NewS(String number, List<I> items, List<I> ranked, Map<String, I> keyed) {}"),
+      source(
+        "Bag",
+        "public class Bag {\n" +
+          "  private final List<L> lines = new ArrayList<>();\n" +
+          "  public List<L> getLines() { return lines; }\n" +
+          "  public void addLine(final L line) { lines.add(new L(line.sku() + \"!\", line.quantity())); }\n" +
+          "}"
+      ),
+      source("BagS", "public record BagS(List<I> lines) {}"),
+      source("BagN", "public record BagN(List<I> items) {}"),
+      source("O", "public record O(Optional<L> first, List<L> lines) {}"),
+      source("ON", "public record ON(Optional<I> maybe, List<I> items) {}"),
+      source("P", "public record P(String sku, BigDecimal price) {}"),
+      source("PT", "public record PT(List<P> lines) {}"),
+      source("PS", "public record PS(List<I> lines) {}"),
+      source("PN", "public record PN(List<I> items) {}"),
+      source(
+        "Prices",
+        "public class Prices {\n  public BigDecimal price(final I item) { return BigDecimal.valueOf(item.quantity()); }\n}"
+      ),
+      source(
+        "Line",
+        "public class Line {\n" +
+          "  private Long id; private String sku; private Integer quantity;\n" +
+          "  public Long getId() { return id; } public void setId(final Long v) { id = v; }\n" +
+          "  public String getSku() { return sku; } public void setSku(final String v) { sku = v; }\n" +
+          "  public Integer getQuantity() { return quantity; } public void setQuantity(final Integer v) { quantity = v; }\n" +
+          "  public String toString() { return id + \" \" + sku + \" x\" + quantity; }\n" +
+          "}"
+      ),
+      source(
+        "Cart",
+        "public class Cart {\n" +
+          "  private List<Line> lines = new ArrayList<>();\n" +
+          "  public List<Line> getLines() { return lines; } public void setLines(final List<Line> v) { lines = v; }\n" +
+          "}"
+      ),
+      source("Edit", "public record Edit(Long id, String sku, Integer quantity) {}"),
+      source("SameC", "public record SameC(List<Edit> lines) {}"),
+      source("NewC", "public record NewC(List<Edit> items) {}"),
+      source(
+        "M",
+        "public interface M {\n" +
+          "  Mapper<I, L> LINE = mapAll(I.class).to(L.class).except(I::note);\n" +
+          "  Mapper<SameS, T> SAME = mapAll(SameS.class).to(T.class)\n" +
+          "    .each(T::lines, LINE).each(T::sorted, LINE).each(T::byKey, LINE);\n" +
+          "  Mapper<NewS, T> RENAMED = mapAll(NewS.class).to(T.class)\n" +
+          "    .set(T::number).from(NewS::number)\n" +
+          "    .set(T::lines).from(NewS::items, LINE)\n" +
+          "    .set(T::sorted).from(NewS::ranked, LINE)\n" +
+          "    .set(T::byKey).from(NewS::keyed, LINE);\n" +
+          "  Mapper<BagS, Bag> BAG_SAME = map(BagS.class).to(Bag.class).each(Bag::getLines, LINE);\n" +
+          "  Mapper<BagN, Bag> BAG_RENAMED = map(BagN.class).to(Bag.class).set(Bag::getLines).from(BagN::items, LINE);\n" +
+          "  Mapper<ON, O> OPTIONAL = map(ON.class).to(O.class)\n" +
+          "    .set(O::first).from(ON::maybe, LINE)\n" +
+          "    .set(O::lines).from(ON::items, LINE).orElse(List.of());\n" +
+          "  Mapper<I, P> PRICED = map(I.class).to(P.class).set(P::price).using(Prices::price);\n" +
+          "  Mapper<PS, PT> PRICED_SAME = map(PS.class).to(PT.class).each(PT::lines, PRICED);\n" +
+          "  Mapper<PN, PT> PRICED_RENAMED = map(PN.class).to(PT.class).set(PT::lines).from(PN::items, PRICED);\n" +
+          "  Updater<Edit, Line> EDIT = apply(Edit.class).to(Line.class).matching(Line::getId);\n" +
+          "  Updater<SameC, Cart> CART_SAME = apply(SameC.class).to(Cart.class).each(Cart::getLines, EDIT);\n" +
+          "  Updater<NewC, Cart> CART_RENAMED = apply(NewC.class).to(Cart.class).set(Cart::getLines).from(NewC::items, EDIT);\n" +
+          "}"
+      ),
+      source(
+        "Probe",
+        "public final class Probe {\n" +
+          "  static I i(final String sku, final Integer quantity) { return new I(sku, quantity, \"n\"); }\n" +
+          "  static String of(final Object made) { return String.valueOf(made); }\n" +
+          "  static String failure(final Runnable run) {\n" +
+          "    try { run.run(); return \"accepted\"; } catch (final RuntimeException e) { return e.getMessage(); }\n" +
+          "  }\n" +
+          "  public static String mapped() {\n" +
+          "    final var lines = new ArrayList<I>(); lines.add(i(\"a\", 1)); lines.add(null);\n" +
+          "    final var sorted = List.of(i(\"c\", 3), i(\"b\", 2));\n" +
+          "    final var keyed = Map.of(\"k\", i(\"d\", 4));\n" +
+          "    return of(M.SAME.map(new SameS(\"N\", lines, sorted, keyed))) + \" | \"\n" +
+          "      + of(M.RENAMED.map(new NewS(\"N\", lines, sorted, keyed)));\n" +
+          "  }\n" +
+          "  public static String nulls() {\n" +
+          "    return of(M.SAME.map(new SameS(\"N\", null, null, null))) + \" | \"\n" +
+          "      + of(M.RENAMED.map(new NewS(\"N\", null, null, null)));\n" +
+          "  }\n" +
+          "  public static String containerClasses() {\n" +
+          "    final var lines = List.of(i(\"a\", 1));\n" +
+          "    final var same = M.SAME.map(new SameS(\"N\", lines, lines, Map.of()));\n" +
+          "    final var renamed = M.RENAMED.map(new NewS(\"N\", lines, lines, Map.of()));\n" +
+          "    return same.lines().getClass().getSimpleName() + \" \" + same.sorted().getClass().getSimpleName() + \" | \"\n" +
+          "      + renamed.lines().getClass().getSimpleName() + \" \" + renamed.sorted().getClass().getSimpleName();\n" +
+          "  }\n" +
+          "  public static String refused() {\n" +
+          "    final var lines = new ArrayList<I>(); lines.add(i(\"a\", 1)); lines.add(i(\"b\", null));\n" +
+          "    return failure(() -> M.SAME.map(new SameS(\"N\", lines, List.of(), Map.of()))) + \" | \"\n" +
+          "      + failure(() -> M.RENAMED.map(new NewS(\"N\", lines, List.of(), Map.of())));\n" +
+          "  }\n" +
+          "  public static String checked() {\n" +
+          "    final var lines = new ArrayList<I>(); lines.add(i(\"a\", 1)); lines.add(i(\"b\", null));\n" +
+          "    return M.SAME.check(new SameS(\"N\", lines, List.of(), Map.of())) + \" | \"\n" +
+          "      + M.RENAMED.check(new NewS(\"N\", lines, List.of(), Map.of()));\n" +
+          "  }\n" +
+          "  public static String adder() {\n" +
+          "    final var lines = List.of(i(\"a\", 1), i(\"b\", 2));\n" +
+          "    return of(M.BAG_SAME.map(new BagS(lines)).getLines()) + \" | \"\n" +
+          "      + of(M.BAG_RENAMED.map(new BagN(lines)).getLines());\n" +
+          "  }\n" +
+          "  public static String optional() {\n" +
+          "    return of(M.OPTIONAL.map(new ON(Optional.of(i(\"a\", 1)), null))) + \" \"\n" +
+          "      + of(M.OPTIONAL.map(new ON(Optional.empty(), List.of(i(\"b\", 2)))));\n" +
+          "  }\n" +
+          "  public static String served() {\n" +
+          "    final var lines = List.of(i(\"a\", 1), i(\"b\", 2));\n" +
+          "    return of(M.PRICED_SAME.with(new Prices()).map(new PS(lines))) + \" | \"\n" +
+          "      + of(M.PRICED_RENAMED.with(new Prices()).map(new PN(lines))) + \" | \"\n" +
+          "      + failure(() -> M.PRICED_RENAMED.map(new PN(lines))).lines().findFirst().orElse(\"\");\n" +
+          "  }\n" +
+          "  public static String explained() {\n" +
+          "    return M.RENAMED.explain().toString();\n" +
+          "  }\n" +
+          "  static Cart cart() {\n" +
+          "    final var cart = new Cart();\n" +
+          "    for (long id = 1; id <= 3; id++) {\n" +
+          "      final var line = new Line(); line.setId(id); line.setSku(\"s\" + id); line.setQuantity((int) id);\n" +
+          "      cart.getLines().add(line);\n" +
+          "    }\n" +
+          "    return cart;\n" +
+          "  }\n" +
+          "  public static String updated() {\n" +
+          "    final var edits = List.of(new Edit(2L, null, 9), new Edit(null, \"h\", 1));\n" +
+          "    return of(M.CART_SAME.update(cart(), new SameC(edits)).getLines()) + \" \"\n" +
+          "      + of(M.CART_SAME.replace(cart(), new SameC(edits)).getLines()) + \" | \"\n" +
+          "      + of(M.CART_RENAMED.update(cart(), new NewC(edits)).getLines()) + \" \"\n" +
+          "      + of(M.CART_RENAMED.replace(cart(), new NewC(edits)).getLines());\n" +
+          "  }\n" +
+          "  public static String unknownKey() {\n" +
+          "    final var edits = List.of(new Edit(2L, null, 9), new Edit(7L, null, 1));\n" +
+          "    final var held = cart();\n" +
+          "    return failure(() -> M.CART_SAME.update(cart(), new SameC(edits))) + \" | \"\n" +
+          "      + failure(() -> M.CART_RENAMED.update(held, new NewC(edits))) + \" | \" + held.getLines();\n" +
+          "  }\n" +
+          "}"
+      )
+    );
+  }
+
+  private static JavaFileObject source(final String name, final String body) {
+    return ProcessorHarness.source("re." + name, HEAD + body + "\n");
+  }
+
+  /**
+   * What {@code probe} answers on both paths, each the same {@code each} and then the renamed one,
+   * held to one answer on both paths, the renamed one's names written as the same one's.
+   */
+  private static String sameOnBoth(final String probe, final String... renames) {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", probe);
+    final var generated = ApplyColumns.run(columns.generated, "re.Probe", probe);
+    assertEquals(runtime, generated, probe + " gives one answer on both paths");
+    final var halves = runtime.split(" \\| ", -1);
+    var renamed = halves[1];
+    for (var i = 0; i < renames.length; i += 2) renamed = renamed.replace(renames[i], renames[i + 1]);
+    assertEquals(halves[0], renamed, probe + ": the renamed each gives what the same each gives");
+    return runtime;
+  }
+
+  @Test
+  @DisplayName("a list with a null element, a list into a sorted set and a map's values convert as each converts them")
+  void listsSortedSetsAndMaps() {
+    final var answer = sameOnBoth("mapped");
+    assertEquals(
+      "T[number=N, lines=[L[sku=a, quantity=1], null], sorted=[L[sku=b, quantity=2], L[sku=c, quantity=3]]," +
+        " byKey={k=L[sku=d, quantity=4]}]",
+      answer.split(" \\| ")[0]
+    );
+  }
+
+  @Test
+  @DisplayName("null collections give null, as each gives")
+  void nullCollections() {
+    assertEquals("T[number=N, lines=null, sorted=null, byKey=null]", sameOnBoth("nulls").split(" \\| ")[0]);
+  }
+
+  @Test
+  @DisplayName("the container built is the class each builds, a sorted set for a SortedSet")
+  void theContainerBuilt() {
+    assertEquals("ArrayList TreeSet", sameOnBoth("containerClasses").split(" \\| ")[0]);
+  }
+
+  @Test
+  @DisplayName("a null for a primitive is refused naming the place in what was sent, items[1].quantity")
+  void aRefusalNamesThePlaceSent() {
+    final var answer = sameOnBoth("refused", "items[", "lines[");
+    assertTrue(answer.split(" \\| ")[1].startsWith("items[1].quantity: "), answer);
+  }
+
+  @Test
+  @DisplayName("check names each refused value at its place in what was sent")
+  void checkNamesThePlaceSent() {
+    final var answer = sameOnBoth("checked", "items[", "lines[");
+    assertTrue(answer.split(" \\| ")[1].contains("items[1].quantity"), answer);
+  }
+
+  @Test
+  @DisplayName("a bean whose collection has no setter is filled through its adder, as each fills it")
+  void theAdderFillsTheBean() {
+    assertEquals("[L[sku=a!, quantity=1], L[sku=b!, quantity=2]]", sameOnBoth("adder").split(" \\| ")[0]);
+  }
+
+  @Test
+  @DisplayName("an Optional's value converts through the mapper, and an orElse fills a null list")
+  void optionalAndOrElse() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "optional");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "optional"));
+    assertEquals(
+      "O[first=Optional[L[sku=a, quantity=1]], lines=[]] O[first=Optional.empty, lines=[L[sku=b, quantity=2]]]",
+      runtime
+    );
+  }
+
+  @Test
+  @DisplayName("the beans the element mapper asks for come along, bound by with and refused unbound")
+  void servicesComeAlong() {
+    final var answer = sameOnBoth("served");
+    final var parts = answer.split(" \\| ");
+    assertEquals("PT[lines=[P[sku=a, price=1], P[sku=b, price=2]]]", parts[0]);
+    assertTrue(parts[2].startsWith("M.PRICED"), answer);
+  }
+
+  @Test
+  @DisplayName("explain() shows the mapper the word names, with its own lines below")
+  void explainShowsTheElementMapper() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "explained");
+    final var generated = ApplyColumns.run(columns.generated, "re.Probe", "explained");
+    assertEquals(runtime.lines().skip(1).toList(), generated.lines().skip(1).toList());
+    assertTrue(runtime.contains("set(T::lines).from(NewS::items, M.LINE)"), runtime);
+    assertTrue(runtime.lines().anyMatch(line -> line.startsWith("    ") && line.contains("sku")), runtime);
+  }
+
+  @Test
+  @DisplayName("an updater named after a step updates and replaces matched elements as each does")
+  void anUpdaterChangesEachElement() {
+    assertEquals(
+      "[1 s1 x1, 2 s2 x9, 3 s3 x3, null h x1] [2 s2 x9, null h x1]",
+      sameOnBoth("updated").split(" \\| ")[0]
+    );
+  }
+
+  @Test
+  @DisplayName("a key no held element has is refused naming the place sent, and nothing is written")
+  void anUnknownKeyIsRefusedAtThePlaceSent() {
+    final var answer = sameOnBoth("unknownKey", "items[", "lines[");
+    final var parts = answer.split(" \\| ");
+    assertTrue(parts[1].startsWith("items[1].id: "), answer);
+    assertEquals("[1 s1 x1, 2 s2 x2, 3 s3 x3]", parts[2]);
+  }
+
+  @Test
+  @DisplayName("a mapper making another element class is refused by name, on both paths in the same words")
+  void aMapperOfAnotherElementIsRefusedByName() throws ReflectiveOperationException {
+    final var files = new String[] {
+      "$.I",
+      "public record I(String sku) {}",
+      "$.Other",
+      "public record Other(String sku) {}",
+      "$.L",
+      "public record L(String sku) {}",
+      "$.S",
+      "public record S(java.util.List<I> items) {}",
+      "$.T",
+      "public record T(java.util.List<L> lines) {}",
+      "$.W",
+      "import static io.github.eschizoid.telescope.Telescope.map;\n" +
+      "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
+      "public interface W {\n" +
+      "  Mapper<I, Other> OTHER = map(I.class).to(Other.class);\n" +
+      "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items, OTHER);\n" +
+      "}\n",
+    };
+    final var q = CrossPathCorpusTest.PACKAGE + ".rew";
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      CrossPathCorpusTest.sourcesOf(q, files)
+    );
+    assertFalse(processed.success(), "the processor refuses a mapper making another element class");
+    final var compiled = processed.errors().getFirst().getMessage(Locale.ROOT);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
+    assertTrue(plain.success(), plain::errorMessages);
+    final var classes = CrossPathCorpusTest.loadedApart(plain);
+    final var thrown = refusal(classes, q);
+    final var owed =
+      "W.WRONG: from converts T.lines, List<L>, through a mapper that makes Other\n" +
+      "  Name a mapper that makes the elements of T.lines";
+    assertEquals(
+      owed,
+      compiled
+        .lines()
+        .limit(2)
+        .reduce((a, b) -> a + "\n" + b)
+        .orElse("")
+    );
+    assertEquals(
+      owed,
+      thrown
+        .lines()
+        .limit(2)
+        .reduce((a, b) -> a + "\n" + b)
+        .orElse("")
+    );
+  }
+
+  @SuppressWarnings("unchecked")
+  private static String refusal(final Map<String, Class<?>> classes, final String q)
+    throws ReflectiveOperationException {
+    final var mapper = (Mapper<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
+    try {
+      mapper.map(classes.get(q + ".S").getConstructors()[0].newInstance(List.of()));
+      return "accepted";
+    } catch (final IllegalStateException refused) {
+      return refused.getMessage();
+    }
+  }
+}
