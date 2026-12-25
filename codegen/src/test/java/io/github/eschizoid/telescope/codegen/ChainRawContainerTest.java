@@ -72,17 +72,6 @@ class ChainRawContainerTest {
     )
   );
 
-  /**
-   * Cases a path answers otherwise than the rule, each with what it does instead. A case here fails
-   * the test once both paths answer as the rule says, so the list cannot outlive its finds.
-   */
-  private static final Map<String, String> FINDS = Map.of(
-    "java.util.ArrayList into Sized",
-    "the runtime path refuses in other words: no rule turns an ArrayList into a Sized",
-    "java.util.List<java.util.ArrayList> into java.util.List<Sized>",
-    "the runtime path refuses in other words: no rule turns an ArrayList into a Sized"
-  );
-
   @Test
   @DisplayName("a raw container is copied into the class the target declares, with no warning in generated code")
   void aRawContainerIsCopiedWithNoWarning() throws ReflectiveOperationException {
@@ -115,9 +104,7 @@ class ChainRawContainerTest {
         run(loadedApart(plain), q + "r", c.src()).replace(q + "r.", "$.")
       );
       final var name = c.src() + " into " + c.tgt();
-      if (FINDS.containsKey(name)) {
-        if (owes(c.owed(), answers)) failures.add(name + ": answers as the rule says now; take it out of FINDS");
-      } else if (!owes(c.owed(), answers)) failures.add(name + ": owed " + c.owed() + ", got " + answers);
+      if (!owes(c.owed(), answers)) failures.add(name + ": owed " + c.owed() + ", got " + answers);
     }
     assertTrue(failures.isEmpty(), () -> failures.size() + " case(s) failed:\n  " + String.join("\n  ", failures));
   }

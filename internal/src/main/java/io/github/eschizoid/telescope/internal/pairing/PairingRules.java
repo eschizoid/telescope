@@ -171,6 +171,8 @@ public final class PairingRules<T> {
         if (classless != null) return new PairDecision.Incompatible<>(classless);
         final var allocable =
           (collection || map) && props.copyAllocability(srcType, tgtType) != PropertySystem.Allocability.NOT_ALLOCABLE;
+        final var unbuilt = (collection || map) && !allocable ? onlyCopyRefusal(srcType, tgtType) : null;
+        if (unbuilt != null) return new PairDecision.Incompatible<>(unbuilt);
         if (collection && allocable) return new PairDecision.CollectionCopy<>();
         if (map && allocable) {
           final var keys = props.typeArgumentsAs(tgtType, WellKnown.MAP);
@@ -1730,6 +1732,28 @@ public final class PairingRules<T> {
       if (props.isAbstractType(props.rawType(side))) continue;
       if (
         allocation.implementationFor(side, familyOf(side)) instanceof Allocation.Refuse refuse
+      ) return refuse.reason();
+    }
+    return null;
+  }
+
+  /**
+   * Why a pair of same-kind container classes, one of which a copy cannot build, is refused, where
+   * the copy is the only way to convert it: neither side presents a container view, as a generic
+   * class used raw does not, so no lift converts it element by element. The refusal is the
+   * allocation's own for the first side no rebuild can build, the words a rebuild that accepts the
+   * copy and then allocates refuses it in. Null where a view converts the pair, and where the
+   * allocation builds both sides.
+   */
+  private String onlyCopyRefusal(final T srcType, final T tgtType) {
+    if (containerViewOf(srcType) != null || containerViewOf(tgtType) != null) return null;
+    final var allocation = new ContainerAllocation<T>(props);
+    for (final var side : List.of(srcType, tgtType)) {
+      final var other = side == srcType ? tgtType : srcType;
+      final var family = familyOf(side);
+      if (
+        allocation.allocate(side, family, null) instanceof Allocation.Refuse refuse &&
+        !allocation.copiesInPlace(side, family, other, null)
       ) return refuse.reason();
     }
     return null;
