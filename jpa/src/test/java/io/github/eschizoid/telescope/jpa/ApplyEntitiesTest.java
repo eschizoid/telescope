@@ -156,11 +156,17 @@ class ApplyEntitiesTest {
                            order      set by Order.lines, to the Order holding it
         never written  id, version""".formatted(fixtures);
     assertEquals(generated, OrderMappers.ORDER_CHANGES.explain().toString());
-    // The runtime path says the same of its own fields, but for how each runs.
+    // The runtime path says the same of its own fields, but for how each runs. Inside a native
+    // image a chain on the runtime path finds no field holding it, and names itself by its words.
     final var howItRuns = "  (generated code, |at run time: ).*";
     assertEquals(
       generated.replaceAll(howItRuns, ""),
-      Runtime.ORDER_CHANGES.explain().toString().replace("Runtime.", "OrderMappers.").replaceAll(howItRuns, "")
+      Runtime.ORDER_CHANGES.explain()
+        .toString()
+        .replace("Runtime.", "OrderMappers.")
+        .replace("apply(OrderChanges.class).to(Order.class)", "OrderMappers.ORDER_CHANGES")
+        .replace("apply(LineEdit.class).to(OrderLine.class)", "OrderMappers.ORDER_LINE")
+        .replaceAll(howItRuns, "")
     );
   }
 

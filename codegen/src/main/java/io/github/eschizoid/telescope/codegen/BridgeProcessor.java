@@ -6606,7 +6606,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     if (forwardOnly && valueTexts.contains(lane + " " + bridgeName)) {
       out.println("    @Override");
       out.println("    public String valueText(final String key) {");
-      out.println("      return " + bridgeName + ".__valueText(key);");
+      // Not a return of the call itself: a bridge whose words call a service guards each such
+      // return until it is bound, and a text the source writes needs no service.
+      out.println("      final var text = " + bridgeName + ".__valueText(key);");
+      out.println("      return text;");
       out.println("    }");
       out.println();
     }
@@ -6618,7 +6621,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       out.println();
       out.println("    @Override");
       out.println("    public String lambdaText(final int place) {");
-      out.println("      return " + bridgeName + ".__lambdaText(place);");
+      out.println("      final var text = " + bridgeName + ".__lambdaText(place);");
+      out.println("      return text;");
       out.println("    }");
       out.println();
     }

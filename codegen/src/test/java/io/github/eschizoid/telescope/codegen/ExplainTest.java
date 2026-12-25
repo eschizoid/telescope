@@ -278,7 +278,9 @@ class ExplainTest {
     assertFalse(run.text(0).contains("secret"), run.text(0));
     assertFalse(run.text(0).contains("Ada"), run.text(0));
     assertEquals(
-      "M.KEYED  Line → Line  " + NOT_COMPILED + "\n  sku       set(Line::sku).to(a String)\n  quantity  by name",
+      "M.KEYED  Line → Line  " +
+        NOT_COMPILED +
+        "\n  sku       set(Line::sku).to(a String)\n  quantity  by name\n  not read  Line.sku",
       run.text(1)
     );
     final var generated = explained(
@@ -289,7 +291,8 @@ class ExplainTest {
       "KEYED"
     );
     assertEquals(
-      "M.KEYED  Line → Line  generated code, shop.M_KEYED\n  sku       set(Line::sku).to(KEY)\n  quantity  by name",
+      "M.KEYED  Line → Line  generated code, shop.M_KEYED\n  sku       set(Line::sku).to(KEY)\n  quantity  by name" +
+        "\n  not read  Line.sku",
       generated.text(0)
     );
   }
