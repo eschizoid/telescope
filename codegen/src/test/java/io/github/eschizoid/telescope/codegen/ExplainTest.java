@@ -512,6 +512,38 @@ class ExplainTest {
     );
   }
 
+  @Test
+  @DisplayName("a mapAll with a lambda says what its except names as not read on both paths, below an unseen place too")
+  void mapAllWithALambda() throws IOException {
+    final var mappers =
+      "Mapper<Order2, Order2View> X = mapAll(Order2.class).to(Order2View.class)" +
+      ".set(Order2View::mail).from(o -> o.billing().email())" +
+      ".set(Order2View::ship).from(Order2::shipping, Person::email)" +
+      ".except(Person::name, Order2::note);";
+    final var types =
+      "record Person(String name, String email) {}\n" +
+      "record Order2(Person billing, Person shipping, String note) {}\n" +
+      "record Order2View(String mail, String ship) {}";
+    bothPaths(
+      mappers,
+      types,
+      "X",
+      """
+      M.X  Order2 → Order2View  generated code, shop.M_X
+        mail      set(Order2View::mail).from(o -> o.billing().email())
+        ship      set(Order2View::ship).from(Order2::shipping, Person::email)
+        not read  Order2.billing.name, Order2.note, Order2.shipping.name""",
+      "o -> o.billing().email()",
+      "a lambda"
+    );
+    for (final var processed : List.of(true, false)) {
+      assertEquals(
+        List.of("billing.name", "note", "shipping.name"),
+        explained(mappers, types, processed, null, "X").explanations().getFirst().unread()
+      );
+    }
+  }
+
   private static final String SERVICE_TYPES =
     "class Catalog { public BigDecimal price(Item item) { return BigDecimal.ONE; } }\n" +
     "record Item(String sku) {}\nrecord Priced(String sku, BigDecimal price) {}";

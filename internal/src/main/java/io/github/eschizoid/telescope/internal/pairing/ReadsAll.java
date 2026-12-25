@@ -393,6 +393,16 @@ public final class ReadsAll<T> {
           if (exceptedHere == listExcepted) unread.add(
             new String[] { listedAs, props.simpleName(raw) + "::" + property.reader() }
           );
+          // A place whose read is not seen, as a lambda's on the runtime path, still holds the
+          // places an except names below it, which are known without seeing any read.
+          if (listExcepted && !exceptedHere) {
+            for (final var each : held) {
+              if (path.contains(props.typeName(props.rawType(each)))) continue;
+              final var below = new HashSet<>(path);
+              below.add(ownerName);
+              visit(each, at, also, place, false, below);
+            }
+          }
           continue;
         }
         if (exceptedHere) continue;
