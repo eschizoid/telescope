@@ -41,10 +41,12 @@ class FromRefusalsTest {
     files.add(
       source(
         "Same",
-        "public final class Same { public static In in(Row row) { return row.in(); } public static In same(In in) { return in; } }\n"
+        "public final class Same { public static In in(Row row) { return row.in(); } @SuppressWarnings(\"rawtypes\") public static Box box(Row row) { return new Box<>(row.s()); } public static In same(In in) { return in; } }\n"
       )
     );
     files.add(source("Inner", "public record Inner(String s) {}\n"));
+    files.add(source("Box", "public record Box<T>(T value) {}\n"));
+    files.add(source("Tw", "public record Tw(String v) {}\n"));
     files.add(source("Ts", "public record Ts(short v) {}\n"));
     files.add(source("Tu", "public record Tu(UUID v) {}\n"));
     files.add(source("Tl", "public record Tl(List<String> v) {}\n"));
@@ -97,14 +99,16 @@ class FromRefusalsTest {
   }
 
   @Test
-  @DisplayName("a mapper's map as a step, whose type its reference does not fix, proposes the mapper itself")
-  void mapperMapProposesTheMapper() {
-    assertTrue(
-      refusal(
+  @DisplayName("a mapper's map as a step, which Java checks against the property, maps on both paths")
+  void mapperMapMaps() {
+    final var columns = new ApplyColumns(
+      model(
         "  Mapper<Row, Inner> INNER = map(Row.class).to(Inner.class);\n" +
           "  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(INNER::map);"
-      ).endsWith("\n  Name the mapper itself in place of its map: set(Ti::v).from(MAPPER)")
+      ).toArray(JavaFileObject[]::new)
     );
+    assertEquals("Ti[v=Inner[s=x]]", ApplyColumns.run(columns.runtime, "fr.M", "run"));
+    assertEquals("Ti[v=Inner[s=x]]", ApplyColumns.run(columns.generated, "fr.M", "run"));
   }
 
   @Test

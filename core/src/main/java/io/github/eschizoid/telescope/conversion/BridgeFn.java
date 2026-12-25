@@ -234,6 +234,15 @@ public interface BridgeFn<A, B> {
   }
 
   /**
+   * Codegen-support seam: hands the bridge generated from a {@code map(...).to(...)} chain every
+   * step of the chain's {@code from} words, in order, when the chain is built; the bridge keeps the
+   * lambdas among them, which it calls. Nothing by default.
+   *
+   * @param functions the steps
+   */
+  default void withFunctions(final List<Object> functions) {}
+
+  /**
    * Codegen-support seam: the services the rows this bridge was generated from call, their own and
    * those of the bridges they convert through, in the order the field's mapper lists them in {@code
    * services()}, one need per row calling one. A bridge whose rows call none answers an empty list,

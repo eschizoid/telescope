@@ -3,33 +3,24 @@
 Each line is a word of `map(Source.class).to(Target.class)`. `MappingHowToTest` compiles and runs every one of them,
 with the annotation processor and without it.
 
-| How do I…                                  | Write                                                             |
-| ------------------------------------------ | ----------------------------------------------------------------- |
-| fill a property from several of the source | `.set(Customer::greeting).from(Texts::greeting)`, a static method |
-| fall back to another property              | `.set(Contact::phone).from(Texts::mobileOrHome)`, a static method |
-| keep a list filtered or sorted             | `.set(Customer::tags).from(CustomerRow::tags, Texts::sorted)`     |
-| fill a renamed property of another type    | `.set(Address::country).from(CustomerRow::countryCode)`           |
-| make a nested object of a flat row         | `.set(Customer::name).from(NAME)`, `NAME` a mapper of the row     |
-| make a flat row of nested objects          | `.set(ExportRow::city).from(Customer::address, Address::city)`    |
+| How do I…                                  | Write                                                                              |
+| ------------------------------------------ | ---------------------------------------------------------------------------------- |
+| fill a property from several of the source | `.set(Customer::greeting).from(r -> "Dear " + r.firstName() + " " + r.lastName())` |
+| fall back to another property              | `.set(Contact::phone).from(r -> r.mobile() != null ? r.mobile() : r.home())`       |
+| keep a list filtered or sorted             | `.set(Customer::tags).from(r -> r.tags().stream().sorted().toList())`              |
+| fill a renamed property of another type    | `.set(Address::country).from(CustomerRow::countryCode)`                            |
+| make a nested object of a flat row         | `.set(Customer::name).from(NAME)`, `NAME` a mapper of the row                      |
+| read a value inside an object that is null | `.set(ExportRow::city).from(Customer::address, Address::city)`, steps              |
 
-A static method taking the whole source is the way to read several of its properties, or to choose between them:
-
-```java
-final class Texts {
-
-  static String greeting(CustomerRow row) {
-    return "Dear " + row.firstName() + " " + row.lastName();
-  }
-
-  static String mobileOrHome(CustomerRow row) {
-    return row.mobile() != null ? row.mobile() : row.home();
-  }
-
-  static List<String> sorted(List<String> tags) {
-    return tags.stream().sorted().toList();
-  }
-}
-```
+A `from` is one lambda of one expression, or method references. A lambda takes the whole source, and Java checks what it
+gives against the property, type arguments included, so a lambda giving a `List<Integer>` into a `List<String>` does not
+compile; leave its parameter's type out, since a typed parameter takes an overload Java checks nothing on, and the
+mapper refuses it. Method references are steps, each taking what the one before gave, and a null between them gives null
+without calling the rest: that is the way to read inside an object that may be null, which a lambda does not do for you.
+Anything longer than one expression goes in a static method the `from` names; a lambda with a block body, or a lambda
+among other steps, stops the build with the line to write. A step that fails keeps its exception and message, and the
+stack trace names the mapper and the property it was filling:
+`Suppressed: MappedAt: in Clinic.EVENT, set(CalendarEvent::start)`.
 
 A renamed property converts as a property of the same name would, element by element: text fills an enum, a number or a
 boolean, an `int` fills a `long`, and a `List<Integer>` fills a `Set<String>`. What converts by no such rule, a date

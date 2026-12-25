@@ -9,4 +9,11 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  */
 public interface WarehouseMappers {
   Mapper<Shelf, ShelfTag> TAG = map(Shelf.class).to(ShelfTag.class).set(ShelfTag::label).from(Shelf::getBin);
+
+  Mapper<Shelf, ShelfTag> LAMBDA_TAG = map(Shelf.class)
+    .to(ShelfTag.class)
+    .set(ShelfTag::label)
+    .from(s -> s.getBin() + "-" + s.getCount())
+    .set(ShelfTag::sku)
+    .from(s -> s.getSku().toUpperCase());
 }

@@ -175,14 +175,45 @@ Not done: an interface as a source, as a Spring Data projection is. The property
 pairing decisions treat an interface as having no properties, and lifting that reaches every factory, not only chains;
 it is left for its own change.
 
+## Amendment (2026-12-25): a `from` of one lambda
+
+A `from` may be one lambda of one expression taking the source, beside the method references it already took:
+`.set(CalendarEvent::start).from(a -> a.startsAt().atZone(a.clinicZone()))`. Logic that had to leave the mapper for a
+static method stays on its line. A `from` is one lambda, or method references, and not both.
+
+1. **Java checks the lambda.** An overload taking `MapChain.Computed<A, ? extends X>`, a subtype of `Read`, is the more
+   specific one, so javac binds every lambda whose parameter is not typed to it and checks what the lambda gives against
+   the property, type arguments included. A lambda whose parameter is typed counts in overload resolution and can bind
+   the overload taking `Read<A, ?>`; it is refused on both paths, by the overload javac chose on the processor's side
+   and because it is no `Computed` at run time. A method reference given alone binds the same overload when it fits, and
+   is then known to fit as it is.
+2. **Not a lambda among steps.** An overload of several steps ending in a `Computed` would bind every overloaded or
+   raw-generic method reference too, since javac does not count those in overload resolution either, and a step needing
+   a conversion that compiles today would stop compiling. So the steps overloads keep taking `Read`, and a lambda among
+   them is refused on both paths, the processor showing the developer's line as method references where the lambda's
+   body is a chain of calls on its parameter. Method references skip a null between steps; a lambda does not.
+3. **The generated mapper calls the function the chain holds.** The generated class holds a typed static slot per
+   lambda, written once. When the chain is first built, it hands the generated class every step of its `from` words in
+   order, and the class keeps those the processor knows by place to be lambdas; a class another generated class calls
+   directly asks its chain to be built on its first call. Nothing is decoded, which a native image cannot do. A
+   generated class belongs to the one field whose chain it was generated from: a chain held in a list, a map, a field of
+   another type or none never uses it, and runs on the runtime path with a warning saying so.
+4. **One expression.** A lambda with a block body stops the build with the line to write instead, a method the `from`
+   names. The runtime path cannot see the body and accepts it.
+5. **A failure says where.** A step of `from`, a `using` and an `orElse` that fail keep their exception and message; a
+   `MappedAt` with no stack of its own, added as a suppressed exception, names the mapper and the property, on both
+   paths, once per place and at most four places per exception. A refused value already names its property and is left
+   as it is.
+6. **A lambda that captures a local** exists only in a chain built in a method or a static block, which runs on the
+   runtime path; the warning that chain logs says so.
+
 ## Rejected
 
 - **Commas inside `set`**, `set(Receipt::total, Order::total)`. Java infers the property's type as the least upper bound
   of both sides, so a `String` target and an `Integer` source compile; with `set(target)` first the target fixes the
   type and javac checks `from` against it. It also reads less like the sentence the chain is.
-- **A lambda**, `from(o -> o.getCustomer().getName())`. Neither the processor nor a native image can see where a lambda
-  reads, so the generated mapper could not be written and the runtime path could not name the property. A lambda is
-  refused, and the message shows the method references to write.
+- **A lambda**, `from(o -> o.getCustomer().getName())`, as first decided. The amendment of 2026-12-25 takes a lambda as
+  a step of `from`; `set`, `each`, `matching`, `using` and `orElse` still name a method.
 - **`via` and `then`** for nested conversions. `each(target, MAPPER)` says the one thing a chain needs, that a
   collection's elements go through a named mapper, and keeps the chain free of words that describe optics.
 - **`service(...)` inside `set`.** `using` already says the function is a bean's, so the wrapper repeats it; the rows of

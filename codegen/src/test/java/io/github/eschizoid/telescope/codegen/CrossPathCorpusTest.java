@@ -26977,8 +26977,8 @@ class CrossPathCorpusTest {
     ),
     Map.entry(
       "LAMBDA",
-      "$Mappers.LAMBDA: from for $Labelled::label is given a lambda, which the generated mapper cannot call and a" +
-        " native image cannot read"
+      "$Mappers.LAMBDA: set($Labelled::label).from(...) ends in a lambda whose parameter is typed, so Java does not" +
+        " check what it gives against the property"
     ),
     Map.entry("TO_NULL", "$Mappers.TO_NULL: to(null) for $Labelled::label gives the property no value"),
     Map.entry(
@@ -27035,7 +27035,7 @@ class CrossPathCorpusTest {
     mistakes.put(
       "LAMBDA",
       "Mapper<$Order, $Labelled> LAMBDA = map($Order.class).to($Labelled.class)\n" +
-        "  .set($Labelled::label).from(o -> o.getCustomer().name());\n"
+        "  .set($Labelled::label).from(($Order o) -> o.getNumber().length());\n"
     );
     mistakes.put(
       "TO_NULL",

@@ -55,9 +55,6 @@ class MappingHowToTest {
         """
         public final class Texts {
           private Texts() {}
-          public static String greeting(CustomerRow row) { return "Dear " + row.firstName() + " " + row.lastName(); }
-          public static String mobileOrHome(CustomerRow row) { return row.mobile() != null ? row.mobile() : row.home(); }
-          public static List<String> sorted(List<String> tags) { return tags.stream().sorted().toList(); }
           public static String full(PersonName name) { return name.first() + " " + name.last(); }
           public static String run() {
             final var row = new CustomerRow("Ada", "Lovelace", null, "555", List.of("poetry", "math"), "DE", "Berlin", 3);
@@ -79,13 +76,13 @@ class MappingHowToTest {
             .set(Address::country).from(CustomerRow::countryCode);
 
           Mapper<CustomerRow, Contact> CONTACT = map(CustomerRow.class).to(Contact.class)
-            .set(Contact::phone).from(Texts::mobileOrHome);
+            .set(Contact::phone).from(r -> r.mobile() != null ? r.mobile() : r.home());
 
           Mapper<CustomerRow, Customer> CUSTOMER = map(CustomerRow.class).to(Customer.class)
             .set(Customer::name).from(NAME)
-            .set(Customer::greeting).from(Texts::greeting)
+            .set(Customer::greeting).from(r -> "Dear " + r.firstName() + " " + r.lastName())
             .set(Customer::contact).from(CONTACT)
-            .set(Customer::tags).from(CustomerRow::tags, Texts::sorted)
+            .set(Customer::tags).from(r -> r.tags().stream().sorted().toList())
             .set(Customer::address).from(ADDRESS);
 
           Mapper<Customer, ExportRow> EXPORT = map(Customer.class).to(ExportRow.class)

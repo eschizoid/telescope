@@ -98,6 +98,15 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   public interface Read<A, X> extends Accessor<A, X>, Mapping.FromSource<A, X> {}
 
   /**
+   * A step of {@code from} written as a lambda, whose value Java checks against the property, type
+   * arguments included: the generated mapper calls the function the chain holds.
+   *
+   * @param <A> what it takes
+   * @param <X> what it gives
+   */
+  public interface Computed<A, X> extends Read<A, X> {}
+
+  /**
    * What {@code orElse} calls for the value of a property whose word gave null, as {@code
    * Notes::blank}: a method taking nothing.
    *
@@ -175,6 +184,20 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
      */
     public <M> Sourced<A, B, X> from(final Accessor<A, M> first, final Accessor<? super M, ?> second) {
       return path(first, second);
+    }
+
+    /**
+     * Fills the property with what {@code function}, one expression, makes of the source, as {@code
+     * from(a -> a.startsAt().atZone(a.clinicZone()))}. Java checks what it gives against the
+     * property, type arguments included; the generated mapper calls the function the chain holds.
+     *
+     * @param function a lambda taking the source
+     * @return the chain, which takes an {@code orElse} next
+     */
+    public Sourced<A, B, X> from(final Computed<A, ? extends X> function) {
+      return chain.sourced(
+        new ChainWord.FromSource(target, List.of(Objects.requireNonNull(function, "function")), null)
+      );
     }
 
     /**
@@ -552,7 +575,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           final var name = field != null ? caller.getSimpleName() + "." + field : unheldName();
           refuseMapperDeclaredLater(name);
           known = generated(field);
-          if (known == null) known = build(field, name);
+          if (known == null) {
+            if (caller != null && capturesValue()) RuntimePaths.capturedValue(caller, source, target, name);
+            else if (caller != null && field == null) RuntimePaths.unheldChain(caller, source, target, name);
+            known = build(field, name);
+          }
           built = known;
         }
       }
@@ -574,6 +601,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       generatedMiss = declaration.node();
       return null;
     }
+    // Every step of every from, in order; the generated class keeps those it calls as functions,
+    // which the processor knows by place, so nothing here decodes a step.
+    final var steps = new ArrayList<Object>();
+    for (final var word : words) if (word instanceof ChainWord.FromSource from) steps.addAll(from.steps());
+    Telescope.bridgeFnOf(declaration.provider().bridge()).withFunctions(steps);
     return DeepMap.declaredForwardMapper(declaration, source, target, new MapStep[0]);
   }
 
@@ -701,11 +733,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       final var tgt = LambdaIntrospection.methodNameOf(word.target());
       switch (word) {
         case ChainWord.FromSource from -> {
-          rows.add(fromSource(name, from, written));
+          rows.add(fromSource(name, from, written, place(name, tgt)));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Using using -> {
-          rows.add(using(using));
+          rows.add(using(using, place(name, tgt)));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.KEEP, null, tgt));
         }
         case ChainWord.Fixed fixed -> {
@@ -846,6 +878,15 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return constant instanceof Enum<?> named ? named.name() : String.valueOf(constant);
   }
 
+  /** Whether a lambda among this chain's {@code from} steps captures a value. */
+  private boolean capturesValue() {
+    for (final var word : words) {
+      if (!(word instanceof ChainWord.FromSource from)) continue;
+      for (final var step : from.steps()) if (LambdaIntrospection.capturesValue(step)) return true;
+    }
+    return false;
+  }
+
   /** How a refusal names a chain no static field holds: the chain itself. */
   private String unheldName() {
     return "map(" + source.getSimpleName() + ".class).to(" + target.getSimpleName() + ".class)";
@@ -859,17 +900,28 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * what the last gives fits the target property.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private Mapping<?, ?> fromSource(final String name, final ChainWord.FromSource from, final String written) {
+  private Mapping<?, ?> fromSource(
+    final String name,
+    final ChainWord.FromSource from,
+    final String written,
+    final String place
+  ) {
     final var steps = from.steps();
     final Accessor tgt = from.target();
     final var convert = converted(name, from, written);
-    if (steps.size() == 1 && from.orElse() == null && convert == null) {
-      return Mapping.compute(tgt, (Mapping.FromSource) steps.getFirst());
-    }
-    return Mapping.compute(
-      tgt,
-      new ChainWord.Steps(steps, from.orElse() == null ? null : from.orElse().fallback(), convert)
-    );
+    final Mapping.FromSource<Object, Object> function =
+      steps.size() == 1 && from.orElse() == null && convert == null
+        ? (Mapping.FromSource<Object, Object>) steps.getFirst()
+        : new ChainWord.Steps(steps, from.orElse() == null ? null : from.orElse().fallback(), convert);
+    return Mapping.compute(tgt, new ChainWord.Placed(function, place));
+  }
+
+  /**
+   * Where a failure of the word filling target property {@code accessor} happened, as a trace shows
+   * it.
+   */
+  private String place(final String name, final String accessor) {
+    return "in " + name + ", set(" + target.getSimpleName() + "::" + accessor + ")";
   }
 
   /**
@@ -878,6 +930,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * its last step gives is not known; refused where no rule converts it.
    */
   private Function<Object, Object> converted(final String name, final ChainWord.FromSource from, final String written) {
+    // A last step bound through an overload taking a Computed is one Java checked against the
+    // property, as it is.
+    if (from.steps().getLast() instanceof Computed<?, ?>) return null;
     final var holds = propertyType(target, written);
     if (holds == null) return null;
     final var names = new ArrayList<String>(from.steps().size());
@@ -918,7 +973,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * follows, what it gives where the method gives null.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static Mapping<?, ?> using(final ChainWord.Using using) {
+  private static Mapping<?, ?> using(final ChainWord.Using using, final String place) {
     final Accessor tgt = using.target();
     final Mapping<?, ?> row = using.supplier()
       ? Mapping.compute(tgt, Mapping.service((Mapping.FromService) using.method()))
@@ -927,11 +982,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     return switch (row) {
       case ComputeFromSource c when c.function() instanceof Served.Value value -> new ComputeFromSource(
         c.targetTelescope(),
-        fallback == null ? value.using() : value.using().orElse(fallback)
+        (fallback == null ? value.using() : value.using().orElse(fallback)).at(place)
       );
       case Compute c when c.supplier() instanceof Served.Supply supply -> new Compute(
         c.targetTelescope(),
-        fallback == null ? supply.using() : supply.using().orElse(fallback)
+        (fallback == null ? supply.using() : supply.using().orElse(fallback)).at(place)
       );
       default -> throw new IllegalStateException("a using word stands for a call on a service");
     };
@@ -1001,10 +1056,28 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       case ChainWord.Through through -> through.orElse();
       default -> null;
     };
+    // A from is one lambda, which Java checked against the property where it came through the
+    // overload taking a Computed, or method references: a lambda among other steps, or one whose
+    // typed parameter bound another overload, is refused.
+    if (word instanceof ChainWord.FromSource from) {
+      final var shown = "set(" + written + ").from(...)";
+      if (from.steps().size() > 1 && from.steps().stream().anyMatch(LambdaIntrospection::isLambda)) {
+        throw new IllegalStateException(ChainWording.lambdaAmongSteps(name, shown, null));
+      }
+      final var last = from.steps().getLast();
+      if (LambdaIntrospection.isLambda(last) && !(last instanceof Computed<?, ?>)) {
+        throw new IllegalStateException(ChainWording.lambdaTyped(name, shown));
+      }
+    }
     for (final var function : functions) {
       if (!LambdaIntrospection.isLambda(function)) continue;
+      if (word instanceof ChainWord.FromSource) continue;
       final var using = word instanceof ChainWord.Using;
-      final var shown = using ? "Bean::method" : source.getSimpleName() + "::getX, X::getY";
+      final var shown = using
+        ? "Bean::method"
+        : word instanceof ChainWord.Through
+          ? source.getSimpleName() + "::getX, MAPPER"
+          : source.getSimpleName() + "::getX, X::getY";
       throw new IllegalStateException(
         ChainWording.lambdaGiven(
           name,

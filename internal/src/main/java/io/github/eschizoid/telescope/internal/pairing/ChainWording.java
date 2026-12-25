@@ -499,6 +499,69 @@ public final class ChainWording {
     );
   }
 
+  /**
+   * A {@code from} whose last step is a lambda with a typed parameter, which Java checked against
+   * no property: the overload taking a lambda it checks is chosen only for one whose parameter is
+   * not typed.
+   */
+  public static String lambdaTyped(final String field, final String word) {
+    return (
+      field +
+      ": " +
+      word +
+      " ends in a lambda whose parameter is typed, so Java does not check what it gives against the" +
+      " property\n  Leave the type out, as from(a -> ...), or name a method"
+    );
+  }
+
+  /**
+   * A {@code from} given a lambda the generated mapper cannot name the type of: it gives a private
+   * class, an anonymous one, or a type only a wildcard stands for.
+   */
+  public static String lambdaUnreachable(final String field, final String word) {
+    return (
+      field +
+      ": " +
+      word +
+      " is given a lambda taking or giving a type the generated mapper cannot name: a private class, an anonymous" +
+      " one, or one only a wildcard stands for\n  Name a method of a type it can reach, or make the type public"
+    );
+  }
+
+  /**
+   * A {@code from} whose steps mix a lambda with other steps: a {@code from} is one lambda, or
+   * method references. {@code steps} is the developer's line written as method references where the
+   * processor can derive it from the lambda's body, or null.
+   */
+  public static String lambdaAmongSteps(final String field, final String word, final String steps) {
+    return (
+      field +
+      ": " +
+      word +
+      " mixes a lambda with other steps, and a from is one lambda, or method references\n  " +
+      (steps == null
+        ? "Write it as one lambda from the source, as from(a -> ...), or as method references, as" +
+          " from(Source::getX, X::getY), which skip a null between steps"
+        : "Write it as method references, which skip a null between steps: " +
+          steps +
+          ", or as one lambda from the source, as from(a -> ...)")
+    );
+  }
+
+  /**
+   * A {@code from} given a lambda with a block body: a step is one expression, and anything longer
+   * belongs in a method the chain names.
+   */
+  public static String lambdaBlock(final String field, final String word) {
+    return (
+      field +
+      ": " +
+      word +
+      " is given a lambda with a block body, and a step of from is one expression\n  Move it to a method and" +
+      " name it: from(Owner::method)"
+    );
+  }
+
   /** A function a {@code from} or {@code using} is given as a lambda. */
   public static String lambdaGiven(final String field, final String word, final String target, final String example) {
     return (
