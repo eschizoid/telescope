@@ -11992,12 +11992,13 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * lives in the carrier's package, so the source-keyed name probe can't find it, but the provider
    * lets {@code mapperForward} look it up by {@code (source, target)} through {@link
    * java.util.ServiceLoader}. The public class has an implicit no-arg constructor for {@code
-   * ServiceLoader}; source/target are imported and referenced by simple name like the bridge
-   * itself. {@code intoNames} are the target properties the bridge writes, which a field-declared
-   * mapper's {@code into} updates; a derived getter the bridge leaves out is not among them. {@code
-   * writesInto} says the bridge has an {@code into} of its own, which that mapper's {@code into}
-   * then calls, and {@code writesEdits} that an edit mapper's bridge writes each of its operations
-   * itself.
+   * ServiceLoader}; the source, the target and the carrier are imported and named by their simple
+   * names, but for one whose simple name another of the three shares, as a source and a target in
+   * two packages may, which is named in full. {@code intoNames} are the target properties the
+   * bridge writes, which a field-declared mapper's {@code into} updates; a derived getter the
+   * bridge leaves out is not among them. {@code writesInto} says the bridge has an {@code into} of
+   * its own, which that mapper's {@code into} then calls, and {@code writesEdits} that an edit
+   * mapper's bridge writes each of its operations itself.
    */
   private void emitBridgeProvider(
     final TypeElement source,
@@ -12015,12 +12016,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var qualifiedProvider = pkg.isEmpty() ? providerName : pkg + "." + providerName;
     final var imports = new TreeSet<String>();
     imports.add("io.github.eschizoid.telescope.conversion.BridgeProvider");
-    addTypeImport(imports, source, pkg);
-    addTypeImport(imports, target, pkg);
-    if (carrier != null) {
-      addTypeImport(imports, carrier, pkg);
-      imports.add("java.util.List");
-    }
+    final var named = carrier == null ? List.of(source, target) : List.of(source, target, carrier);
+    final var sourceRef = providerRef(imports, source, named, pkg);
+    final var targetRef = providerRef(imports, target, named, pkg);
+    final var carrierRef = carrier == null ? null : providerRef(imports, carrier, named, pkg);
+    if (carrier != null) imports.add("java.util.List");
     {
       final var text = new StringWriter();
       try (final var out = new PrintWriter(text)) {
@@ -12037,18 +12037,18 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         out.println();
         out.println("  @Override");
         out.println("  public Class<?> sourceType() {");
-        out.println("    return " + source.getSimpleName() + ".class;");
+        out.println("    return " + sourceRef + ".class;");
         out.println("  }");
         out.println();
         out.println("  @Override");
         out.println("  public Class<?> targetType() {");
-        out.println("    return " + target.getSimpleName() + ".class;");
+        out.println("    return " + targetRef + ".class;");
         out.println("  }");
         out.println();
         if (carrier != null) {
           out.println("  @Override");
           out.println("  public Class<?> declaringType() {");
-          out.println("    return " + carrier.getSimpleName() + ".class;");
+          out.println("    return " + carrierRef + ".class;");
           out.println("  }");
           out.println();
           out.println("  @Override");
@@ -12692,6 +12692,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     } catch (final IOException e) {
       error(carrier, "Failed to write " + name + ": " + e.getMessage());
     }
+  }
+
+  /**
+   * How a provider in {@code pkg} names {@code type}, one of {@code named}: by its simple name,
+   * imported unless it shares {@code pkg} or lives in {@code java.lang}, or in full where another
+   * class of {@code named} has the same simple name, since one file cannot import both.
+   */
+  private String providerRef(
+    final TreeSet<String> imports,
+    final TypeElement type,
+    final List<TypeElement> named,
+    final String pkg
+  ) {
+    final var clash = named
+      .stream()
+      .anyMatch(
+        other ->
+          !other.getQualifiedName().contentEquals(type.getQualifiedName()) &&
+          other.getSimpleName().contentEquals(type.getSimpleName())
+      );
+    if (clash) return type.getQualifiedName().toString();
+    addTypeImport(imports, type, pkg);
+    return type.getSimpleName().toString();
   }
 
   /**
