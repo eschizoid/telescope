@@ -6,11 +6,13 @@ import io.github.eschizoid.telescope.conversion.ContainerCopy;
 import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.Traced;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
 import io.github.eschizoid.telescope.internal.pairing.ChainWording;
+import io.github.eschizoid.telescope.internal.pairing.Columns;
 import io.github.eschizoid.telescope.internal.pairing.PairDecision;
 import io.github.eschizoid.telescope.internal.pairing.PairWalk;
 import io.github.eschizoid.telescope.internal.pairing.PairingRules;
@@ -78,16 +80,110 @@ final class Explaining {
    * sealed interface, shows its text alone, and what is below it two columns right. {@code head} is
    * what fills the property, as a trace names it: {@code by name}, or the head of the word, as
    * {@code set(Receipt::day)}; null for a line saying something of the whole mapper, as {@code not
-   * read}, or naming a case. {@code steps} are the steps of a {@code from} filling it, as written,
-   * so a trace can say which gave null; empty for any other line.
+   * read}, or naming a case. {@code comes} is where the line's value comes from, in parts; null for
+   * a line naming a case.
    */
-  record Line(String key, String text, List<Block> below, String head, List<String> steps) {
-    Line(final String key, final String text, final List<Block> below) {
-      this(key, text, below, null, List.of());
+  record Line(String key, String text, List<Block> below, String head, Comes comes) {
+    Line(final String key, final String text, final List<Block> below, final Comes comes) {
+      this(key, text, below, null, comes);
+    }
+  }
+
+  /** What fills a field, or what a line of the whole mapper says. */
+  enum Kind {
+    /** The source property of the field's name, converted where the two types read apart. */
+    BY_NAME,
+    /** The steps of a {@code from}: the source properties it reads, then its methods. */
+    FROM,
+    /** A method of a bean, handed the source or nothing. */
+    BEAN,
+    /** The value a {@code to} gives. */
+    FIXED,
+    /** Nothing: a {@code to(null)}. */
+    LEFT_EMPTY,
+    /** A named mapper or updater, handed a source property, or the whole source. */
+    MAPPED,
+    /** A named mapper or updater, element by element of a source container. */
+    EACH,
+    /** A reference to an entity, made from the identifier sent. */
+    REFERENCE,
+    /** The key the element held is found by. */
+    MATCHING,
+    /** Nothing a change sends: the field is protected. */
+    PROTECTED,
+    /** The owner holding the element, set by the owner's collection. */
+    SET_BY,
+    /** The source constants an enum constant is made of. */
+    CONSTANT,
+    /** The source places no field reads. */
+    NOT_READ,
+    /** The source places no field is seen to read, which a method or a lambda may. */
+    NOT_SEEN,
+    /** The fields no change writes. */
+    NEVER_WRITTEN,
+  }
+
+  /**
+   * Where the value of a field comes from, in parts a page can say in words: {@code kind}; {@code
+   * reads}, the source properties read in turn from the source of the pair, as {@code customer,
+   * name} (for a line of the whole mapper, the places it names); {@code steps}, the methods after
+   * them as written, a lambda's text where the generated code holds it and {@code …} otherwise (for
+   * {@code not seen}, who may read); {@code value}, what a {@code to} gives, and {@code orElse}, what
+   * an {@code orElse} gives, each as the source writes it where the generated code holds it, else as
+   * the running program may say it; {@code bean}, the bean's method; {@code mapper}, the mapper or
+   * updater named; {@code setBy}, the owner's collection setting a back-reference; {@code from}, the
+   * type a field filled by name converts from, where the two read apart; {@code once}, whether only
+   * an object a change makes is written; {@code source}, the class {@code reads} start from. A part
+   * the field has none of is null, or empty.
+   */
+  record Comes(
+    Kind kind,
+    List<String> reads,
+    List<String> steps,
+    String value,
+    String orElse,
+    String bean,
+    String mapper,
+    String setBy,
+    String from,
+    boolean once,
+    String source
+  ) {
+    Comes {
+      reads = List.copyOf(reads);
+      steps = List.copyOf(steps);
     }
 
-    Line(final String key, final String text, final List<Block> below, final String head) {
-      this(key, text, below, head, List.of());
+    /** {@code kind}, naming {@code reads}. */
+    static Comes of(final Kind kind, final List<String> reads) {
+      return new Comes(kind, reads, List.of(), null, null, null, null, null, null, false, null);
+    }
+
+    /** The field of {@code read}'s name, filled by name, converted from {@code from} or null. */
+    static Comes byName(final String read, final String from) {
+      return new Comes(Kind.BY_NAME, List.of(read), List.of(), null, null, null, null, null, from, false, null);
+    }
+
+    /** This, writing only an object a change makes. */
+    Comes onlyMade() {
+      return new Comes(kind, reads, steps, value, orElse, bean, mapper, setBy, from, true, source);
+    }
+
+    /** This, its reads starting from {@code source}. */
+    Comes reading(final Class<?> source) {
+      return source == null
+        ? this
+        : new Comes(kind, reads, steps, value, orElse, bean, mapper, setBy, from, once, source.getSimpleName());
+    }
+
+    /**
+     * The step {@code index} of {@code reads} and then {@code steps}, as a trace names what gave
+     * null: a source path, as {@code Order.customer}, or the method.
+     */
+    String step(final int index) {
+      if (index < reads.size()) return (source == null ? "" : source + ".") + String.join(".", reads.subList(0, index + 1));
+      final var at = index - reads.size();
+      return at < steps.size() ? steps.get(at) : null;
     }
   }
 
@@ -141,7 +237,7 @@ final class Explaining {
       final boolean generated,
       final Supplier<String> text,
       final Supplier<List<String>> unread,
-      final Function<Checks.Recording, Checks.Rows> tracer
+      final Function<Checks.Recording, Traced> tracer
     ) {
       super(generated, text, unread, tracer);
     }
@@ -154,7 +250,7 @@ final class Explaining {
   private static Explanation explanation(
     final boolean generated,
     final Supplier<Said> said,
-    final Function<Checks.Recording, Checks.Rows> tracer
+    final Function<Checks.Recording, Traced> tracer
   ) {
     final var once = new Supplier<Said>() {
       private volatile Said known;
@@ -183,7 +279,17 @@ final class Explaining {
       return new Line(
         property,
         "set by " + owner.getSimpleName() + "." + collection + ", to the " + owner.getSimpleName() + " holding it",
-        List.of()
+        List.of(),
+        new Comes(
+          Kind.SET_BY,
+          List.of(),
+          List.of(),
+          null,
+          null,
+          null,
+          null,
+          owner.getSimpleName() + "." + collection,
+          null, false, null)
       );
     }
   }
@@ -194,13 +300,22 @@ final class Explaining {
 
     /** The lines saying it: {@code not read}, and {@code not seen} with who may read those. */
     void lines(final List<Line> lines) {
-      if (!certain.isEmpty()) lines.add(new Line("not read", String.join(", ", certain), List.of()));
+      if (!certain.isEmpty()) lines.add(
+        new Line("not read", String.join(", ", certain), List.of(), Comes.of(Kind.NOT_READ, certain))
+      );
       if (unseen.isEmpty()) return;
       final var who =
         readers.size() == 1
           ? readers.getFirst()
           : String.join(", ", readers.subList(0, readers.size() - 1)) + " or " + readers.getLast();
-      lines.add(new Line("not seen", String.join(", ", unseen) + ", which " + who + " may read", List.of()));
+      lines.add(
+        new Line(
+          "not seen",
+          String.join(", ", unseen) + ", which " + who + " may read",
+          List.of(),
+          new Comes(Kind.NOT_SEEN, unseen, readers, null, null, null, null, null, null, false, null)
+        )
+      );
     }
   }
 
@@ -272,7 +387,7 @@ final class Explaining {
               mapWord(word, chain, context),
               belowWord(word, target, context),
               traceHead(word, target, chain.caller()),
-              steps(word, chain)
+              comes(word, target, source, chain.caller(), chain, given(chain, word))
             )
           );
         } else if (byName.contains(property.name())) {
@@ -311,8 +426,12 @@ final class Explaining {
       final var byName = name.equals(table.get(name)) && !renamed.contains(name);
       if (word != null) {
         final var also = byName ? ", and " + chain.source().getSimpleName() + "." + name + " by name" : "";
-        lines.add(new Line(name, mapWord(word, chain, context) + also, List.of()));
-      } else if (table.containsValue(name)) lines.add(new Line(name, "by name", List.of()));
+        final var sources = new ArrayList<>(words.stream().filter(w -> w.target().equals(name)).findFirst().orElseThrow().sources());
+        if (byName) sources.add(name);
+        lines.add(new Line(name, mapWord(word, chain, context) + also, List.of(), Comes.of(Kind.CONSTANT, sources)));
+      } else if (table.containsValue(name)) lines.add(
+        new Line(name, "by name", List.of(), Comes.byName(name, null))
+      );
     }
     return lines;
   }
@@ -425,7 +544,10 @@ final class Explaining {
     if (!excepted.isEmpty()) {
       final var at =
         lines.size() > 0 && lines.getLast().key().equals("never written") ? lines.size() - 1 : lines.size();
-      lines.add(at, new Line("not read", String.join(", ", excepted), List.of()));
+      lines.add(
+        at,
+        new Line("not read", String.join(", ", excepted), List.of(), Comes.of(Kind.NOT_READ, excepted))
+      );
     }
     return lines;
   }
@@ -470,14 +592,16 @@ final class Explaining {
       if (step != null) {
         lines.add(stepLine(step, property, sentProperties, held, steps, plan, chain, matching, context, pairs));
       } else if (protects.containsKey(name)) {
-        lines.add(new Line(name, protects.get(name), List.of()));
+        lines.add(new Line(name, protects.get(name), List.of(), Comes.of(Kind.PROTECTED, List.of())));
       } else if (top && matching != null && name.equals(steps.keyHeld())) {
         // A key no change writes, as a generated identifier, still finds the element.
-        lines.add(new Line(name, matchingText(matching, held, sent), List.of()));
+        lines.add(new Line(name, matchingText(matching, held, sent), List.of(), matched(matching, held, sent)));
       } else if (top && back != null && name.equals(back.property())) lines.add(back.line());
       else never.add(name);
     }
-    if (!never.isEmpty()) lines.add(new Line("never written", String.join(", ", never), List.of()));
+    if (!never.isEmpty()) lines.add(
+      new Line("never written", String.join(", ", never), List.of(), Comes.of(Kind.NEVER_WRITTEN, never))
+    );
     return lines;
   }
 
@@ -502,31 +626,43 @@ final class Explaining {
         copy.key() && matching != null
           ? matchingText(matching, held, sent)
           : "by name" + converted(sentProperties.get(copy.sent()), property),
-        List.of()
+        List.of(),
+        copy.key() && matching != null
+          ? matched(matching, held, sent)
+          : byName(sentProperties.get(copy.sent()), copy.sent(), property).reading(sent)
       );
       case ApplyRules.Nested<Type> nested -> new Line(
         name,
         "by name" + converted(sentProperties.get(nested.sent()), property),
-        nestedPlan(nested.pair(), steps, plan, chain, context, pairs)
+        nestedPlan(nested.pair(), steps, plan, chain, context, pairs),
+        byName(sentProperties.get(nested.sent()), nested.sent(), property).reading(sent)
       );
       case ApplyRules.Values<Type> values -> new Line(
         name,
         "by name" + converted(sentProperties.get(values.sent()), property),
-        List.of()
+        List.of(),
+        byName(sentProperties.get(values.sent()), values.sent(), property).reading(sent)
       );
       case ApplyRules.Entries<Type> entries -> new Line(
         name,
         "by name" + converted(sentProperties.get(entries.sent()), property),
-        nestedPlan(entries.pair(), steps, plan, chain, context, pairs)
+        nestedPlan(entries.pair(), steps, plan, chain, context, pairs),
+        byName(sentProperties.get(entries.sent()), entries.sent(), property).reading(sent)
       );
-      case ApplyRules.Refer<Type> refer -> new Line(name, referText(held, refer, context.bound), List.of());
+      case ApplyRules.Refer<Type> refer -> new Line(
+        name,
+        referText(held, refer, context.bound),
+        List.of(),
+        Comes.of(Kind.REFERENCE, List.of(name))
+      );
       case ApplyRules.Worded<Type> worded -> {
         final var word = plan.words().get(worded.word());
         final var text = text(word, held, sent, chain.caller(), context.bound, null);
         yield new Line(
           name,
           worded.key() && matching != null ? matchingText(matching, held, sent) + ", " + text : text,
-          belowWord(word, held, context)
+          belowWord(word, held, context),
+          comes(word, held, sent, chain.caller(), null, null)
         );
       }
       case ApplyRules.Defaulted<Type> defaulted -> stepLine(
@@ -577,7 +713,12 @@ final class Explaining {
     final ApplyChain<?, ?> chain,
     final Context context
   ) {
-    return new Line(name, text(word, held, sent, chain.caller(), context.bound, null), belowWord(word, held, context));
+    return new Line(
+      name,
+      text(word, held, sent, chain.caller(), context.bound, null),
+      belowWord(word, held, context),
+      comes(word, held, sent, chain.caller(), null, null)
+    );
   }
 
   /** The block of the plan of the nested pair {@code pair}, below the property writing it. */
@@ -639,7 +780,7 @@ final class Explaining {
     final var decision = PAIRING.decidePair(paired.source(), paired.target(), read.name(), true);
     final var below = new ArrayList<Block>();
     nested(decision, paired.source(), paired.target(), pairs, below);
-    return new Line(written.name(), "by name" + converted(read, written), below, "by name");
+    return new Line(written.name(), "by name" + converted(read, written), below, "by name", byName(read, read.name(), written).reading(source));
   }
 
   /**
@@ -743,7 +884,7 @@ final class Explaining {
    */
   private static List<Line> cases(final Type source, final Type target, final Set<String> pairs) {
     final var key = key(source, target);
-    if (!pairs.add(key)) return List.of(new Line(null, pair(source, target) + GAP + "as above", List.of()));
+    if (!pairs.add(key)) return List.of(new Line(null, pair(source, target) + GAP + "as above", List.of(), null));
     try {
       if (!(CHAIN_RULES.casePairs("", source, target) instanceof List<?> cases)) return List.of();
       final var lines = new ArrayList<Line>();
@@ -753,11 +894,11 @@ final class Explaining {
         final var to = (Type) cased.target();
         final var below = new ArrayList<Block>();
         if (pairs.contains(key(from, to))) {
-          lines.add(new Line(null, pair(from, to) + GAP + "as above", List.of()));
+          lines.add(new Line(null, pair(from, to) + GAP + "as above", List.of(), null));
           continue;
         }
         pairBelow(from, to, pairs, below);
-        lines.add(new Line(null, pair(from, to), below));
+        lines.add(new Line(null, pair(from, to), below, null));
       }
       return lines;
     } finally {
@@ -1011,16 +1152,172 @@ final class Explaining {
     return "named:" + mapperName(named, null);
   }
 
-  /** The steps of {@code word}, where it is a {@code from}, as written; empty for any other. */
-  private static List<String> steps(final ChainWord word, final MapChain<?, ?> chain) {
-    if (!(word instanceof ChainWord.FromSource from)) return List.of();
-    final var steps = new ArrayList<String>(from.steps().size());
-    for (var i = 0; i < from.steps().size(); i++) {
-      final var step = from.steps().get(i);
-      final var text = LambdaIntrospection.isLambda(step) ? chain.lambdaText(from, i) : null;
-      steps.add(text != null ? text : reference(step, chain.caller()));
-    }
-    return steps;
+  /**
+   * Where {@code word}, filling a property of {@code target} from a {@code source}, takes its value
+   * from, in parts; {@code chain} holds the text of a lambda of a {@code from} where the generated
+   * code does, or is null, and {@code given} is what its {@code to} or {@code orElse} was given, as
+   * the source writes it, or null.
+   */
+  private static Comes comes(
+    final ChainWord word,
+    final Class<?> target,
+    final Class<?> source,
+    final Class<?> caller,
+    final MapChain<?, ?> chain,
+    final String given
+  ) {
+    return worded(word, target, source, caller, chain, given).reading(source);
+  }
+
+  /** {@link #comes}, its reads starting from no class yet. */
+  private static Comes worded(
+    final ChainWord word,
+    final Class<?> target,
+    final Class<?> source,
+    final Class<?> caller,
+    final MapChain<?, ?> chain,
+    final String given
+  ) {
+    return switch (word) {
+      case ChainWord.Once once -> worded(once.word(), target, source, caller, chain, given).onlyMade();
+      case ChainWord.FromSource from -> {
+        final var reads = new ArrayList<String>();
+        final var steps = new ArrayList<String>();
+        for (var i = 0; i < from.steps().size(); i++) {
+          final var step = from.steps().get(i);
+          final var read = steps.isEmpty() ? read(step) : null;
+          if (read != null) {
+            reads.add(read);
+            continue;
+          }
+          final var lambda = LambdaIntrospection.isLambda(step) && chain != null ? chain.lambdaText(from, i) : null;
+          steps.add(lambda != null ? lambda : LambdaIntrospection.isLambda(step) ? "…" : reference(step, caller));
+        }
+        yield new Comes(Kind.FROM, reads, steps, null, given(from.orElse(), caller, given), null, null, null, null, false, null);
+      }
+      case ChainWord.Using using -> new Comes(
+        Kind.BEAN,
+        List.of(),
+        List.of(),
+        null,
+        given(using.orElse(), caller, given),
+        reference(using.method(), caller),
+        null,
+        null,
+        null,
+        false, null
+      );
+      case ChainWord.Fixed fixed -> fixed.value() == null
+        ? Comes.of(Kind.LEFT_EMPTY, List.of())
+        : new Comes(
+          Kind.FIXED,
+          List.of(),
+          List.of(),
+          given != null ? given : value(fixed.value()),
+          null,
+          null,
+          null,
+          null,
+          null,
+          false, null
+        );
+      case ChainWord.Through through -> mapped(through.step(), mapperName(through.mapper(), caller), through.orElse(), caller, given);
+      case ChainWord.Updating updating -> mapped(updating.step(), mapperName(updating.updater(), caller), updating.orElse(), caller, given);
+      case ChainWord.EachOf each -> new Comes(
+        Kind.EACH,
+        List.of(property(each.target(), target)),
+        List.of(),
+        null,
+        null,
+        null,
+        mapperName(each.named(), caller),
+        null,
+        null,
+        false, null
+      );
+      case ChainWord.EachEdit each -> new Comes(
+        Kind.EACH,
+        List.of(property(each.target(), target)),
+        List.of(),
+        null,
+        null,
+        null,
+        mapperName(each.mapper(), caller),
+        null,
+        null,
+        false, null
+      );
+      case ChainWord.Constants constants -> {
+        final var sources = new ArrayList<String>(constants.sources().size());
+        for (final var each : constants.sources()) sources.add(((Enum<?>) each).name());
+        yield Comes.of(Kind.CONSTANT, sources);
+      }
+      case ChainWord.Matching matching -> matched(matching, target, source);
+      case ChainWord.Protect __ -> Comes.of(Kind.PROTECTED, List.of());
+      case ChainWord.Except __ -> Comes.of(Kind.NOT_READ, List.of());
+    };
+  }
+
+  /** A named {@code mapper} handed what {@code step} reads, or the whole source where it is null. */
+  private static Comes mapped(
+    final Accessor<?, ?> step,
+    final String mapper,
+    final ChainWord.Default orElse,
+    final Class<?> caller,
+    final String given
+  ) {
+    final var read = step == null ? null : read(step);
+    return new Comes(
+      Kind.MAPPED,
+      read == null ? List.of() : List.of(read),
+      step == null || read != null ? List.of() : List.of(reference(step, caller)),
+      null,
+      given(orElse, caller, given),
+      null,
+      mapper,
+      null,
+      null,
+      false, null
+    );
+  }
+
+  /** The key {@code matching} finds an element of {@code held} by, from the sent key it names. */
+  private static Comes matched(final ChainWord.Matching matching, final Class<?> held, final Class<?> sent) {
+    final var key = matching.sent() != null ? matching.sent() : matching.held();
+    return Comes.of(Kind.MATCHING, List.of(ApplyChain.nameOf(key)));
+  }
+
+  /**
+   * The field {@code written} filled by name from {@code read}, named {@code sent}, converted from
+   * the type of {@code read} where the two read apart.
+   */
+  private static Comes byName(final Property<Type> read, final String sent, final Property<Type> written) {
+    if (read == null) return Comes.byName(sent, null);
+    final var from = typeText(read.member());
+    final var apart = !from.equals(typeText(written.member())) && !boxed(read.member()).equals(boxed(written.member()));
+    return Comes.byName(sent, apart ? from : null);
+  }
+
+  /**
+   * The property {@code step} reads of the value before it, where it is a getter of its class, as
+   * {@code Order::customer}; null for a method, a lambda or a bound receiver.
+   */
+  private static String read(final Accessor<?, ?> step) {
+    if (LambdaIntrospection.isLambda(step) || LambdaIntrospection.boundReceiverOf(step) != null) return null;
+    if (LambdaIntrospection.givesOf(step) != null) return null;
+    final Class<?> owner = LambdaIntrospection.receiverClassOf(step);
+    final var property = property(step, owner);
+    return byName(owner).containsKey(property) ? property : null;
+  }
+
+  /**
+   * What {@code given}, an {@code orElse}, gives, as {@link #orElse} says it without the word; null
+   * where there is none.
+   */
+  private static String given(final ChainWord.Default given, final Class<?> caller, final String written) {
+    if (given == null) return null;
+    if (given.supplier() != null) return reference(given.supplier(), caller);
+    return written != null ? written : value(given.value());
   }
 
   // ---------------------------------------------------------------- trace
@@ -1032,42 +1329,68 @@ final class Explaining {
   private static final int POSITIONS = 10;
 
   /**
-   * What a trace of {@code chain} shows of {@code recording}: the lines {@code explain()} gives, in
+   * One place a trace shows: how it came out; its path in what was made, as {@code lines[0].sku};
+   * what fills it, as {@code explain()} names its head and in parts; the value it holds, as shown;
+   * the source value it was handed where it failed, or the source place or step that gave null;
+   * and why it failed, as {@code check} names the problem, or what was thrown. Each part it has
+   * none of is null.
+   */
+  record Field(Columns.Mark mark, String path, String head, Comes comes, String value, String source, String reason) {}
+
+  /**
+   * What a trace of {@code chain} saw in {@code recording}: the fields {@code explain()} lists, in
    * its order and with its names, each place of what was made beside what it gave, its problem, or
    * where its null came from; an object mapped by name property by property, and a container
    * element by element.
    */
-  static Checks.Rows trace(final MapChain<?, ?> chain, final boolean bound, final Checks.Recording recording) {
-    final var header = chain.label() + GAP + pair(chain.source(), chain.target());
-    final var rows = new ArrayList<Checks.Row>();
-    if (recording.paths().isEmpty() && recording.result() == null && recording.escaped() == null) {
-      rows.add(new Checks.Row(Checks.Mark.EMPTY, "", "", "null"));
-      return new Checks.Rows(header, rows);
-    }
+  static List<Field> fields(final MapChain<?, ?> chain, final boolean bound, final Checks.Recording recording) {
+    final var fields = new ArrayList<Field>();
     final var context = new Context(bound);
     context.named.add(chain);
-    new Walk(recording, rows).block(root(chain, context, new ArrayList<>()), "", 0);
+    new Walk(recording, fields).block(root(chain, context, new ArrayList<>()), "", 0);
     if (chain.target().isEnum() && recording.result() != CheckPlaces.REFUSED && recording.escaped() == null) {
-      rows.add(new Checks.Row(Checks.Mark.FILLED, "", "", Checks.shown(recording.result())));
+      final var made = recording.result();
+      fields.add(
+        new Field(
+          made == null ? Columns.Mark.EMPTY : Columns.Mark.FILLED,
+          "",
+          null,
+          null,
+          made == null ? null : Checks.shown(made),
+          null,
+          null
+        )
+      );
     }
-    if (recording.escaped() != null) rows.add(
-      new Checks.Row(Checks.Mark.FAILED, "", "", thrown(recording.escaped()))
+    if (recording.escaped() != null) fields.add(
+      new Field(Columns.Mark.FAILED, "", null, null, null, null, thrown(recording.escaped()))
     );
-    return new Checks.Rows(header, rows);
+    return fields;
+  }
+
+  /** What a trace of {@code chain} shows of {@code recording}. */
+  private static Traced trace(final MapChain<?, ?> chain, final boolean bound, final Checks.Recording recording) {
+    final var fields = recording.paths().isEmpty() && recording.result() == null && recording.escaped() == null
+      ? List.<Field>of()
+      : fields(chain, bound, recording);
+    return Traced.of(
+      TracePrinting.text(chain.label(), chain.source(), chain.target(), recording.problems(), fields, false),
+      TracePrinting.text(chain.label(), chain.source(), chain.target(), recording.problems(), fields, true)
+    );
   }
 
   /** The walk of a trace through the tree of a chain's lines, beside what was recorded. */
   private static final class Walk {
 
     private final Checks.Recording recording;
-    private final List<Checks.Row> rows;
+    private final List<Field> fields;
     // The blocks walked into, by the pair or mapper each is of, for a block met again below itself.
     private final Map<String, List<Line>> above = new HashMap<>();
     private final Set<String> done = new HashSet<>();
 
-    Walk(final Checks.Recording recording, final List<Checks.Row> rows) {
+    Walk(final Checks.Recording recording, final List<Field> fields) {
       this.recording = recording;
-      this.rows = rows;
+      this.fields = fields;
     }
 
     /** The lines of {@code block}, each place below {@code prefix}, {@code depth} levels down. */
@@ -1078,12 +1401,9 @@ final class Explaining {
       if (entered) above.put(block.pair(), lines);
       try {
         for (final var line : lines) {
-          if (line.key() == null) {
-            for (final var below : line.below()) block(below, prefix, depth);
-          } else if (line.head() == null) {
-            // What the whole mapper leaves unread is said once, of the mapper traced.
-            if (depth == 0) rows.add(new Checks.Row(Checks.Mark.EMPTY, line.key(), "", line.text()));
-          } else place(line, prefix + line.key(), depth);
+          // A case is walked through to its fields; a line of the whole mapper fills no field.
+          if (line.key() == null) for (final var below : line.below()) block(below, prefix, depth);
+          else if (line.head() != null) place(line, prefix + line.key(), depth);
         }
       } finally {
         if (entered) above.remove(block.pair());
@@ -1100,22 +1420,24 @@ final class Explaining {
         if (!below.lines().isEmpty() || below.pair() != null && above.containsKey(below.pair())) nested.add(below);
       }
       final var elements = elements(path);
-      var left = elements.size() - POSITIONS;
+      final var left = elements.size() - POSITIONS;
       for (var i = 0; i < Math.min(elements.size(), POSITIONS); i++) {
         final var element = elements.get(i);
         final var seen = recording.at(element);
         final var deeper = deeper(element);
         if (nested.isEmpty() || deeper == 0 || seen != null && seen.failed()) {
-          if (seen != null && done.add(element)) rows.add(row(element, line, seen));
+          if (seen != null && done.add(element)) fields.add(field(element, line, seen));
           if (nested.isEmpty() || deeper == 0) continue;
         }
         if (depth + 1 >= DEPTH) {
-          rows.add(new Checks.Row(Checks.Mark.EMPTY, element, line.head(), "… " + deeper + " more"));
+          fields.add(new Field(Columns.Mark.NONE, element, line.head(), line.comes(), "… " + deeper + " more", null, null));
           continue;
         }
         for (final var block : nested) block(block, element + ".", depth + 1);
       }
-      if (left > 0) rows.add(new Checks.Row(Checks.Mark.EMPTY, path + "[…]", line.head(), "… " + left + " more"));
+      if (left > 0) fields.add(
+        new Field(Columns.Mark.NONE, path + "[…]", line.head(), line.comes(), "… " + left + " more", null, null)
+      );
     }
 
     /**
@@ -1155,38 +1477,44 @@ final class Explaining {
     }
   }
 
-  /** The row of {@code path}, which {@code line} fills, beside what {@code seen} holds. */
-  private static Checks.Row row(final String path, final Line line, final Checks.Seen seen) {
+  /** The field at {@code path}, which {@code line} fills, beside what {@code seen} holds. */
+  private static Field field(final String path, final Line line, final Checks.Seen seen) {
     final var head = line.head();
-    if (seen.failed()) return new Checks.Row(Checks.Mark.FAILED, path, head, problem(seen));
-    final var steps = line.steps();
-    if (seen.nullStep() >= 0 && seen.nullStep() < steps.size()) {
-      final var from = steps.get(seen.nullStep()) + " gave null";
+    final var comes = line.comes();
+    if (seen.failed()) return new Field(
+      Columns.Mark.FAILED,
+      path,
+      head,
+      comes,
+      null,
+      seen.handed() ? Checks.shown(seen.input()) : null,
+      problem(seen)
+    );
+    if (seen.nullStep() >= 0 && comes != null) {
+      final var from = comes.step(seen.nullStep());
       return seen.value() == null
-        ? new Checks.Row(Checks.Mark.EMPTY, path, head, from)
-        : new Checks.Row(Checks.Mark.FILLED, path, head, from + ", so orElse: " + Checks.shown(seen.value()));
+        ? new Field(Columns.Mark.EMPTY, path, head, comes, null, from, null)
+        : new Field(Columns.Mark.FILLED, path, head, comes, Checks.shown(seen.value()), from, null);
     }
-    if (!seen.given()) return new Checks.Row(Checks.Mark.FAILED, path, head, "not made");
+    if (!seen.given()) return new Field(Columns.Mark.FAILED, path, head, comes, null, null, "not made");
     return seen.value() == null
-      ? new Checks.Row(Checks.Mark.EMPTY, path, head, "null")
-      : new Checks.Row(Checks.Mark.FILLED, path, head, Checks.shown(seen.value()));
+      ? new Field(Columns.Mark.EMPTY, path, head, comes, null, null, null)
+      : new Field(Columns.Mark.FILLED, path, head, comes, Checks.shown(seen.value()), null, null);
   }
 
-  /**
-   * What {@code seen} refused, or what failed there: the value handed, then the failure, or the
-   * reasons a value was refused.
-   */
+  /** What {@code seen} refused, as {@code check} names each problem, or what failed there. */
   private static String problem(final Checks.Seen seen) {
-    final var handed = seen.handed() ? Checks.shown(seen.input()) + ": " : "";
     final var failure = seen.failure();
-    if (failure != null && (seen.bug() || seen.reasons().isEmpty() || !(failure instanceof RefusedValueException))) {
-      return handed + thrown(failure);
+    if (failure != null && (seen.bug() || seen.problems().isEmpty() || !(failure instanceof RefusedValueException))) {
+      return thrown(failure);
     }
-    return handed + String.join("; ", seen.reasons());
+    final var named = new ArrayList<String>(seen.problems().size());
+    for (final var each : seen.problems()) named.add(each.toString());
+    return String.join("; ", named);
   }
 
   /** {@code failure} as a trace shows it: its class, and its message cut as a value's text is. */
-  private static String thrown(final RuntimeException failure) {
+  static String thrown(final RuntimeException failure) {
     final var message = failure.getMessage();
     return failure.getClass().getSimpleName() + (message == null ? "" : ": " + Checks.cut(message));
   }

@@ -105,7 +105,7 @@ public final class Checks {
     private boolean handed;
     private int nullStep = -1;
     private boolean orElse;
-    private final List<String> reasons = new ArrayList<>();
+    private final List<Problem> problems = new ArrayList<>();
     private RuntimeException failure;
     private boolean bug;
 
@@ -135,8 +135,9 @@ public final class Checks {
       return orElse;
     }
 
-    public List<String> reasons() {
-      return reasons;
+    /** Each value refused here, as {@code check} names it. */
+    public List<Problem> problems() {
+      return problems;
     }
 
     public RuntimeException failure() {
@@ -149,7 +150,7 @@ public final class Checks {
 
     /** Whether a value was refused here, or a failure stood in its place. */
     public boolean failed() {
-      return failure != null || !reasons.isEmpty();
+      return failure != null || !problems.isEmpty();
     }
   }
 
@@ -176,25 +177,6 @@ public final class Checks {
     }
     return recording;
   }
-
-  /** <b>Module-internal seam — NOT public API.</b> How a line of a trace came out. */
-  public enum Mark {
-    /** Its property was filled. */
-    FILLED,
-    /** Its property was left empty, or the line says what nobody reads. */
-    EMPTY,
-    /** Its value was refused, or a step or a bean failed. */
-    FAILED,
-  }
-
-  /**
-   * <b>Module-internal seam — NOT public API.</b> One line of a trace: how it came out, the place
-   * of what was made, as {@code lines[0].sku}, what filled it, and what it gave.
-   */
-  public record Row(Mark mark, String key, String head, String value) {}
-
-  /** <b>Module-internal seam — NOT public API.</b> A trace: its first line, then its lines. */
-  public record Rows(String header, List<Row> rows) {}
 
   /** The most characters of a text a trace shows, and the most elements of a container. */
   private static final int TEXT = 60;
@@ -490,7 +472,8 @@ public final class Checks {
    */
   public void refuse(final String field, final String reason) {
     final var at = field(field);
-    if (recording != null) recording.seen(target()).reasons.add(reason);
+    // A trace keeps each problem at its place, as check names it.
+    if (recording != null) recording.seen(target()).problems.add(new Problem(at, reason));
     if (at != null && !places.contains(UNNAMED) && !fields.add(at)) return;
     problems.add(new Problem(at, reason));
   }

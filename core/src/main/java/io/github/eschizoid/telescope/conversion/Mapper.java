@@ -362,7 +362,7 @@ public class Mapper<A, B> implements Function<A, B> {
     final var pair = sourceClass.getSimpleName() + " → " + targetClass.getSimpleName();
     if (tracer == null || words.checker == null) return Traced.ofResult(pair, () -> map(input));
     words.requireBound();
-    return new Traced(tracer.apply(Checks.record(words.checking(), input)));
+    return tracer.apply(Checks.record(words.checking(), input));
   }
 
   /**

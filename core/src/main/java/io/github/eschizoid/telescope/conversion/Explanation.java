@@ -40,7 +40,7 @@ public class Explanation {
   private final OpticReport report;
   // What a trace of the mapper shows of what its conversion recorded, or null for an updater and
   // a mapper of the older factories.
-  private final Function<Checks.Recording, Checks.Rows> tracer;
+  private final Function<Checks.Recording, Traced> tracer;
   private volatile Said known;
 
   /**
@@ -56,7 +56,7 @@ public class Explanation {
     final boolean generated,
     final Supplier<String> text,
     final Supplier<List<String>> unread,
-    final Function<Checks.Recording, Checks.Rows> tracer
+    final Function<Checks.Recording, Traced> tracer
   ) {
     if (!getClass().getName().equals(CHAINS)) throw new IllegalArgumentException(
       "Only telescope makes an Explanation, of what a mapper's words say"
@@ -98,7 +98,7 @@ public class Explanation {
   }
 
   /** What a trace of the mapper shows of what its conversion recorded, or null. */
-  final Function<Checks.Recording, Checks.Rows> tracer() {
+  final Function<Checks.Recording, Traced> tracer() {
     return tracer;
   }
 
