@@ -152,13 +152,13 @@ class ReferenceShapesTest {
       PairingMessages.referenceUnmanaged("Mappers.LINE", "Product", "EntityManager")
     );
     assertEquals(
-      "Mappers.LINE needs a bound UserService for compute(Line::getOwner, service(UserService::owner)), and none is" +
-        " bound. Inject the EditMapper<LineDto, Line> bean, or bind one with Mappers.LINE.with(userService).",
+      "Mappers.LINE needs a bound EntityManager for OrderLine.product, a reference to Product by id, and none is" +
+        " bound. Inject the Updater<LineDto, OrderLine> bean, or bind one with Mappers.LINE.with(entityManager).",
       PairingMessages.serviceUnbound(
         "Mappers.LINE",
-        "EditMapper<LineDto, Line>",
-        "UserService",
-        "compute(Line::getOwner, service(UserService::owner))",
+        "Updater<LineDto, OrderLine>",
+        "EntityManager",
+        ReferenceShapes.row(NAMES, "id"),
         null
       )
     );
