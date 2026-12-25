@@ -1636,7 +1636,11 @@ final class ApplyEmitter {
             out.line(indent + "if (" + at + " != null) {");
             indent = "      ";
           }
+          // A step after the sent property that cannot read what was sent refuses the change, as
+          // the
+          // runtime path's steps do, through the same helper.
           for (var i = 1; i < steps.size(); i++) {
+            final var step = steps.get(i);
             final var next = fresh();
             out.line(
               indent +
@@ -1644,8 +1648,14 @@ final class ApplyEmitter {
                 next +
                 " = " +
                 at +
-                " == null ? null : Changes.box(" +
-                call(steps.get(i), at) +
+                " == null ? null : ChainValues.read(" +
+                at +
+                ", __v -> " +
+                call(step, "__v") +
+                ", \"" +
+                escape(stepsRead(word, i, property)) +
+                "\", " +
+                classLiteral(step.returns()) +
                 ");"
             );
             at = next;
@@ -1852,6 +1862,45 @@ final class ApplyEmitter {
     private String serviceVariable(final TypeElement service) {
       for (final var each : analysis.services()) if (each.type().equals(service)) return each.variable();
       throw new IllegalStateException("no service " + service);
+    }
+
+    /** The class literal of {@code type}'s erasure, a primitive's or an array's own. */
+    private String classLiteral(final TypeMirror type) {
+      final var erased = env.getTypeUtils().erasure(type);
+      if (erased.getKind().isPrimitive() || erased.getKind() == TypeKind.ARRAY) return erased + ".class";
+      return name(asElement(erased)) + ".class";
+    }
+
+    /**
+     * The sent property the first {@code k} steps of {@code word} read, joined by dots while each
+     * is a property of what the one before gave, or {@code property} where the first is none: the
+     * place of a value step {@code k} refuses, as the runtime path names it.
+     */
+    private String stepsRead(final ApplyWords.Word word, final int k, final String property) {
+      if (word.reads() == null) return property;
+      final var names = new ArrayList<String>();
+      names.add(word.reads());
+      final var steps = word.steps();
+      for (var j = 1; j < k; j++) {
+        final var step = steps.get(j);
+        final var before = env.getTypeUtils().erasure(steps.get(j - 1).returns());
+        if (step.kind() != ApplyWords.Step.Kind.INSTANCE || before.getKind() != TypeKind.DECLARED) break;
+        final var owner = asElement(before);
+        final String name;
+        if (owner.getKind() == ElementKind.RECORD) {
+          name = step.method();
+          if (
+            ElementFilter.recordComponentsIn(owner.getEnclosedElements())
+              .stream()
+              .noneMatch(c -> c.getSimpleName().contentEquals(name))
+          ) break;
+        } else {
+          name = PropertyNames.property(step.method());
+          if (name.equals(step.method())) break;
+        }
+        names.add(name);
+      }
+      return String.join(".", names);
     }
 
     /** The call of one step of a {@code from} on {@code value}. */

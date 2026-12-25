@@ -1335,9 +1335,17 @@ final class Applying implements ApplyCode<Object, Object> {
     final var type = ((Class<?>) PROPS.erasure(worded.type())).getSimpleName();
     return switch (word instanceof ChainWord.Once once ? once.word() : word) {
       case ChainWord.FromSource from -> {
-        final var first = (Function<Object, Object>) from.steps().getFirst();
-        final var rest = new ChainWord.Steps(from.steps().subList(1, from.steps().size()), fallback(from.orElse()));
         final var reads = read(from.steps().getFirst(), sent);
+        final var first = (Function<Object, Object>) from.steps().getFirst();
+        // A step after the sent property that cannot read what was sent refuses the change, named
+        // by the property it reads. A lambda was refused when the updater was declared.
+        final var rest = new ChainWord.Steps(
+          from.steps().subList(1, from.steps().size()),
+          fallback(from.orElse())
+        ).refusing(
+          k -> CheckPlaces.stepsRead(from.steps(), k + 1, sent, worded.property()),
+          (Class<?>) PROPS.erasure(worded.type())
+        );
         yield written(
           worded,
           write,

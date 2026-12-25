@@ -105,6 +105,54 @@ public final class ChainValues {
     };
   }
 
+  /**
+   * Codegen-support seam: the refusal of a change whose step or lambda threw {@code failure}, an
+   * {@link IllegalArgumentException} or a {@link DateTimeException}, which stands for a value it
+   * could not read: named {@code field}, and worded as {@link #stepReason} words it.
+   */
+  public static RefusedValueException stepRefused(
+    final RuntimeException failure,
+    final String field,
+    final Class<?> gives
+  ) {
+    return new RefusedValueException(field, stepReason(failure, field, gives));
+  }
+
+  /**
+   * Codegen-support seam: what {@code step} gives for {@code value}, a step after the sent property
+   * that a generated change calls; one that throws an {@link IllegalArgumentException} or a {@link
+   * DateTimeException} has refused the value, a problem at {@code field}, as {@link #stepRefused}
+   * words it.
+   */
+  public static <A, B> B read(
+    final A value,
+    final Function<? super A, ? extends B> step,
+    final String field,
+    final Class<?> gives
+  ) {
+    try {
+      return step.apply(value);
+    } catch (final IllegalArgumentException | DateTimeException failure) {
+      throw stepRefused(failure, field, gives);
+    }
+  }
+
+  /**
+   * The reason of a value refused at {@code field} because a step or a lambda giving a {@code
+   * gives} threw {@code failure}: a refusal of telescope's own keeps its words, and any other is
+   * worded by what was wanted, never with the failure's message, which repeats the value. Such a
+   * failure may also be a bug, as a parse of a missing setting, so it is logged once at {@code
+   * DEBUG}, its class and stack without its message.
+   */
+  public static String stepReason(final RuntimeException failure, final String field, final Class<?> gives) {
+    if (failure instanceof ValueRefused refused) return refused.reason();
+    final var text =
+      failure instanceof IllegalArgumentException ? CheckWording.textRefused(failure.getMessage()) : null;
+    if (text != null) return text.reason();
+    KeptFailures.taken(failure, field);
+    return CheckWording.reason(gives);
+  }
+
   /** The class of the values {@code type} holds: itself, or what its containers hold, innermost. */
   private static Class<?> wanted(final Type type) {
     if (type instanceof ParameterizedType parameterized) {
