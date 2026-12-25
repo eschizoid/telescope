@@ -32,14 +32,6 @@ final class LawsRun {
    */
   static final Map<String, String> KNOWN = Map.of();
 
-  /**
-   * The find "a matched collection's getter is read after the writes start": on both paths, the
-   * getter of the collection an {@code each} writes is called while the writes are made, also where
-   * nothing was sent for it, so one that throws leaves the writes made before it. While true, the
-   * machine does not hold the fault law at that one getter.
-   */
-  static final boolean GETTER_AFTER_WRITES = true;
-
   /** Runs {@code seeds} and gives the machine, its finds in it. */
   static LawsMachine run(final List<Long> seeds, final int values) {
     final var machine = new LawsMachine(values, KNOWN);

@@ -322,6 +322,34 @@ public final class ContainerCopy {
     }
 
     /**
+     * Whether list {@code property} of {@code owner} can be put in another order where it is, place
+     * by place, as a {@code replace} puts a list in the order sent. A persistence module answers no
+     * for a list its provider cannot reorder that way, which then keeps the order it has. The
+     * standard answer is yes.
+     *
+     * @param owner the class holding the list
+     * @param property the list's property
+     * @return whether its order may be changed where it is
+     */
+    default boolean reorderable(final Class<?> owner, final String property) {
+      return true;
+    }
+
+    /**
+     * Whether list {@code property} of {@code owner}, which a change cannot write where it is, may
+     * be given a new list through its setter only to put it in another order. A persistence module
+     * answers no for an entity, whose provider tracks the collection it holds. The standard answer
+     * is yes.
+     *
+     * @param owner the class holding the list
+     * @param property the list's property
+     * @return whether a new list may replace it only to reorder it
+     */
+    default boolean replaceableToReorder(final Class<?> owner, final String property) {
+      return true;
+    }
+
+    /**
      * Whether this policy applies in this runtime, such as whether the persistence API it consults
      * is on the class path. A policy that answers false is passed over as if it were not
      * registered, so a module carrying one costs nothing where what it knows about is absent.
@@ -1600,6 +1628,19 @@ public final class ContainerCopy {
   /** Whether {@code held} is a container that is not known to be unchangeable. */
   private static boolean changeable(final Object held) {
     return held != null && !UNMODIFIABLE.contains(held.getClass());
+  }
+
+  /**
+   * Whether list {@code property} of {@code owner} may be replaced through its setter only to
+   * reorder it.
+   */
+  static boolean replaceableToReorder(final Object owner, final String property) {
+    return POLICY.replaceableToReorder(Beans.persistentClassOf(owner), property);
+  }
+
+  /** Whether list {@code property} of {@code owner} may be put in another order where it is. */
+  static boolean reorderable(final Object owner, final String property) {
+    return POLICY.reorderable(Beans.persistentClassOf(owner), property);
   }
 
   /**

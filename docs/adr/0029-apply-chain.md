@@ -110,3 +110,13 @@ chain of plain words. Changing an object the caller already holds had no such wo
 ## Note, 2026-12-24
 
 `Updater.services()` is now `Updater.needs()`, as on `Mapper`, the one-way mapper ADR-0028's note of that date names.
+
+## Note, 2026-12-25
+
+On `update`, an object of nulls only is nothing sent, at every depth, so none is built where none is held, nested, under
+a new key of a map of objects, or as an element of a matched list sent with no key; `replace` builds such an element as
+sent, and empties a held container sent null, as decision 5 says. On `replace`, a list of matched elements takes the
+order sent, in the list held, setting only the places that hold another element, except where the class writes it
+through an adder and a remover or the container policy says the provider cannot reorder it there or replace it only to
+reorder it, and an empty one sent where none is held leaves an empty one. Every getter is called before the first write,
+and on `update` the getter of a collection an `each` writes is called only where something was sent for it.

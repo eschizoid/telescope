@@ -2,6 +2,7 @@ package io.github.eschizoid.telescope.conversion;
 
 import io.github.eschizoid.telescope.internal.pairing.ApplyWording;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +33,7 @@ public final class Writes {
   private final List<Write> writes = new ArrayList<>();
   private final List<Runnable> made = new ArrayList<>();
   private final Map<Object, Boolean> entered = new IdentityHashMap<>();
+  private final Map<Object, Map<String, Object>> latest = new IdentityHashMap<>();
 
   /** An empty list of writes. */
   public Writes() {}
@@ -43,14 +45,30 @@ public final class Writes {
 
   /**
    * Adds the write of {@code value} through {@code write}, made after every write added before it,
-   * the value {@code read} gives when it is made being the one put back.
+   * the value {@code read} gives now being the one put back: every getter is called before the
+   * first write, so a getter that fails leaves nothing written.
    */
   public <V> void set(final Supplier<? extends V> read, final Consumer<? super V> write, final V value) {
+    final V old = read.get();
     writes.add(() -> {
-      final V old = read.get();
       write.accept(value);
       return () -> write.accept(old);
     });
+  }
+
+  /**
+   * The collection or map a write already added sets {@code property} of {@code owner} to, or
+   * {@code held} where none does: an object two properties of one change reach keeps what each
+   * writes, with no getter called once the writes start.
+   */
+  public Object latest(final Object owner, final String property, final Object held) {
+    final var set = latest.get(owner);
+    return set == null || !set.containsKey(property) ? held : set.get(property);
+  }
+
+  /** Remembers that a write added sets {@code property} of {@code owner} to {@code value}. */
+  public void setsTo(final Object owner, final String property, final Object value) {
+    latest.computeIfAbsent(owner, unused -> new HashMap<>()).put(property, value);
   }
 
   /** How many writes were added so far and not made. */

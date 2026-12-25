@@ -76,6 +76,8 @@ public final class Changes {
     }
     // The new contents are read before anything is written: what was sent may be the very container
     // held.
+    // A replace sending null empties the held container, keeping it, and leaves a held null as it
+    // is.
     final var next =
       sent != null
         ? filled(held, declared, sent, field, path, sentField)
@@ -92,8 +94,8 @@ public final class Changes {
       return;
     }
     if (setter != null) {
+      final C old = cast(held);
       writes.add(() -> {
-        final C old = getter.apply(owner);
         setter.accept(owner, cast(next));
         return () -> setter.accept(owner, old);
       });
@@ -101,6 +103,17 @@ public final class Changes {
     }
     if (empty(held) && empty(next)) return;
     throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+  }
+
+  /**
+   * The elements of {@code sent} an {@code update} reads: each but one with no key that sends
+   * nothing, which is not added. A null element stays, to be refused.
+   */
+  public static <S> List<S> sent(final Collection<? extends S> sent, final ApplyCode<? super S, ?> code) {
+    final var read = new ArrayList<S>(sent.size());
+    for (final var element : sent)
+      if (element == null || code.key(element) != null || !code.nothing(element)) read.add(element);
+    return read;
   }
 
   /** The entries of {@code sent} with a value; a null was not sent. */
@@ -157,8 +170,8 @@ public final class Changes {
       return;
     }
     if (setter == null) throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
+    final C old = cast(held);
     writes.add(() -> {
-      final C old = getter.apply(owner);
       setter.accept(owner, cast(next));
       return () -> setter.accept(owner, old);
     });
@@ -203,7 +216,11 @@ public final class Changes {
           if (at != null) {
             change.prepare(at, value, writes);
             if (!update) written.put(key, at);
-          } else written.put(key, build.apply(value));
+          } else {
+            // A build giving null was sent nothing: no object is built under the key.
+            final var made = build.apply(value);
+            if (made != null) written.put(key, made);
+          }
         } catch (final RefusedValueException refused) {
           throw refused.at(key).under(sentField);
         }
@@ -230,8 +247,8 @@ public final class Changes {
       return;
     }
     if (setter != null) {
+      final M old = (M) held;
       writes.add(() -> {
-        final M old = getter.apply(owner);
         setter.accept(owner, (M) next);
         return () -> setter.accept(owner, old);
       });
@@ -337,6 +354,8 @@ public final class Changes {
   ) {
     final var removed = matched.removed();
     final var held = getter.apply(owner);
+    // The collection the writes start from: the one held, or the one a write already added sets.
+    final var base = (C) writes.latest(owner, property, held);
     if (matched.writesInPlace()) refuseCopies(owner, getter, held, field, path);
     var retake = false;
     if (matched.early() != null) {
@@ -351,27 +370,60 @@ public final class Changes {
     } else if (!made.isEmpty() || !removed.isEmpty()) {
       rebuilt(held, removed, made, declared, field, path);
     }
-    if (made.isEmpty() && removed.isEmpty() && !retake) {
+    final var direct = retake || (!made.isEmpty() && adder == null) || (!removed.isEmpty() && remover == null);
+    final var inPlace = inPlace(owner, getter, held);
+    // A replace puts a list in the order sent: in place where the list can be written there, which
+    // sets only the places holding another element, else in a new list through the setter, where
+    // the class has neither an adder nor a remover and the container policy allows a new instance
+    // only to reorder. A list already in the order sent is not written; any other keeps its order.
+    List<E> wanted = matched.<E>inSentOrder(made);
+    if (wanted != null && (!(base == null || base instanceof List<?>) || inOrder(base, removed, made, wanted))) {
+      wanted = null;
+    }
+    // A list the container policy says its provider cannot reorder where it is keeps its order.
+    if (wanted != null && base == held && inPlace && !ContainerCopy.reorderable(owner, property)) wanted = null;
+    final var reorderInPlace = wanted != null && (base == held ? inPlace : base != null);
+    final var setterReorder =
+      wanted != null &&
+      !reorderInPlace &&
+      setter != null &&
+      adder == null &&
+      remover == null &&
+      ContainerCopy.replaceableToReorder(owner, property);
+    final var through = (direct || setterReorder) && !(inPlace && base == held);
+    if (wanted != null && !through && !reorderInPlace) wanted = null;
+    final var order = wanted;
+    if (made.isEmpty() && removed.isEmpty() && !retake && order == null) {
+      // A replace sending an empty collection where none is held writes an empty one.
+      if (matched.replacing() && !matched.sentNull() && base == null && setter != null) {
+        final var empty = (C) emptyOf(null, declared, field, path);
+        writes.setsTo(owner, property, empty);
+        writes.add(() -> {
+          setter.accept(owner, empty);
+          return () -> setter.accept(owner, null);
+        });
+        return;
+      }
       writes.add(() -> {
-        matched.changed(owner, property, getter.apply(owner));
+        matched.changed(owner, property, base);
         return () -> {};
       });
       return;
     }
-    final var direct = retake || (!made.isEmpty() && adder == null) || (!removed.isEmpty() && remover == null);
-    final var inPlace = inPlace(owner, getter, held);
     if (direct && !inPlace && setter == null) {
       writes.undo();
       throw new IllegalStateException(ApplyWording.noCollection(field, path, setterName));
     }
     final var all = retake;
+    // Through the setter, the new collection is put together now, in the order sent on a replace.
+    final var next = through ? (C) ordered(rebuilt(base, removed, made, declared, field, path), order) : null;
+    if (through) writes.setsTo(owner, property, next);
     writes.add(() -> {
-      final var current = getter.apply(owner);
+      final var current = base;
       final var before = current == null ? null : new ArrayList<E>(current);
       final var pointed = new IdentityHashMap<E, Object>();
       if (pointsAt != null) for (final var element : removed) pointed.put(element, pointsAt.apply(element));
-      final var through = direct && !(inPlace && current == held);
-      if (through) setter.accept(owner, (C) rebuilt(current, removed, made, declared, field, path));
+      if (through) setter.accept(owner, next);
       else if (all) {
         // The set takes its elements again, so it finds each by its hash or its order as it now
         // is.
@@ -387,12 +439,13 @@ public final class Changes {
           if (adder != null) adder.accept(owner, element);
           else current.add(element);
         }
+        if (order != null && current instanceof List<E> list) reorder(list, order);
       }
       if (through || all || remover == null) for (final var element : removed)
         unpoint(pointBack, pointsAt, element, owner);
       if (through || all || adder == null) if (pointBack != null) for (final var element : made)
         pointBack.accept(element, owner);
-      matched.changed(owner, property, getter.apply(owner));
+      matched.changed(owner, property, through ? next : current);
       return () -> {
         if (through) setter.accept(owner, current);
         else if (current != null) {
@@ -406,6 +459,46 @@ public final class Changes {
         }
       };
     });
+  }
+
+  /**
+   * Whether {@code held}, less {@code removed} and with {@code made} added after it, is already in
+   * {@code order}.
+   */
+  private static <E> boolean inOrder(
+    final Collection<E> held,
+    final List<E> removed,
+    final List<? extends E> made,
+    final List<E> order
+  ) {
+    final var gone = new IdentityHashMap<Object, Boolean>();
+    for (final var element : removed) gone.put(element, Boolean.TRUE);
+    final var after = new ArrayList<E>();
+    if (held != null) for (final var element : held) if (!gone.containsKey(element)) after.add(element);
+    after.addAll(made);
+    if (after.size() != order.size()) return false;
+    for (var i = 0; i < after.size(); i++) if (after.get(i) != order.get(i)) return false;
+    return true;
+  }
+
+  /**
+   * {@code collection} in {@code order} where it is a list and an order is given, else as it is.
+   */
+  @SuppressWarnings("unchecked")
+  private static <E> Collection<E> ordered(final Collection<E> collection, final List<E> order) {
+    if (order == null || !(collection instanceof List<E> list)) return collection;
+    reorder(list, order);
+    return collection;
+  }
+
+  /**
+   * Puts the elements of {@code list} in {@code order}, which holds the same elements, in place:
+   * each place holding another element than it should is set, and no other, so a list already in
+   * order is not written at all, and no element is taken out and added again.
+   */
+  private static <E> void reorder(final List<E> list, final List<E> order) {
+    if (list.size() != order.size()) return;
+    for (var i = 0; i < order.size(); i++) if (list.get(i) != order.get(i)) list.set(i, order.get(i));
   }
 
   /**

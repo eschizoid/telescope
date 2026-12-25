@@ -537,8 +537,10 @@ class ApplyShapesTest {
     "a new container is of the property's declared kind and keeps the comparator of the one held, and what a kind refuses is refused before anything is written"
   )
   void kinds() {
-    assertEquals("LinkedHashSet[Lnull] TreeSet[a, b] LinkedHashMap{k=v} ArrayList[n]", both("Kinds", "noneHeld"));
-    assertEquals("LinkedHashSet[L1, Lnull] TreeSet[b, a] LinkedHashMap{k=w} ArrayList[n]", both("Kinds", "fixedHeld"));
+    // A line edit sends only its key, so an update sending one with none sends nothing and adds
+    // none.
+    assertEquals("null TreeSet[a, b] LinkedHashMap{k=v} ArrayList[n]", both("Kinds", "noneHeld"));
+    assertEquals("Set12[L1] TreeSet[b, a] LinkedHashMap{k=w} ArrayList[n]", both("Kinds", "fixedHeld"));
     assertEquals(
       "null TreeSet[a] ConcurrentHashMap{k=v} null / RefusedValueException: attrs: Order.attrs is a ConcurrentHashMap," +
         " which cannot hold what was sent; nothing was written | null TreeSet[a] ConcurrentHashMap{k=v} null",
