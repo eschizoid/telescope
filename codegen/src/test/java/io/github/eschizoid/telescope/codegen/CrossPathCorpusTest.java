@@ -126,7 +126,7 @@ class CrossPathCorpusTest {
    * compared by contents, and every other class is compared across the two paths exactly and held
    * to a literal.
    */
-  private record Family(String name, String kind, String src, String tgt, String allocates, Order order) {}
+  record Family(String name, String kind, String src, String tgt, String allocates, Order order) {}
 
   /**
    * How much of a rebuilt container's rendering the cell owes. A sorted family's input is ordered
@@ -144,7 +144,7 @@ class CrossPathCorpusTest {
    * a key class, plus {@code iterable}, which neither table names and which is here to hold that
    * boundary.
    */
-  private static final List<Family> FAMILIES = List.of(
+  static final List<Family> FAMILIES = List.of(
     new Family("list/iface", "list", "java.util.List", "java.util.List", "java.util.ArrayList", Order.INSERTION),
     new Family(
       "list/concrete",
@@ -266,9 +266,9 @@ class CrossPathCorpusTest {
    * systems answer type identity for a wildcard by different rules, and an element that is the same
    * on both sides is where a disagreement would show.
    */
-  private record Element(String name, String srcType, String tgtType, String rendered, boolean converts) {}
+  record Element(String name, String srcType, String tgtType, String rendered, boolean converts) {}
 
-  private static final List<Element> ELEMENTS = List.of(
+  static final List<Element> ELEMENTS = List.of(
     new Element("scalar", "java.lang.String", "java.lang.String", "%2$s", false),
     new Element("record", "%sLeaf", "%sLeafDto", "%1$sLeafDto[v=%2$s]", true),
     new Element("bounded", "? extends java.lang.String", "? extends java.lang.String", "%2$s", false),
@@ -300,7 +300,7 @@ class CrossPathCorpusTest {
    * both directions — a cell that starts refusing fails, and a cell listed here that starts
    * converting fails too.
    */
-  private static final Map<String, Refusal> KNOWN_REFUSALS = Map.of(
+  static final Map<String, Refusal> KNOWN_REFUSALS = Map.of(
     // Agreement, not a difference: Iterable is not a Collection subtype, so neither path's
     // classifier gives it a shape, and both refuse it in the shared rules' words.
     "iterable/record",
@@ -329,7 +329,7 @@ class CrossPathCorpusTest {
    */
   private record Refusal(String generatedSays, String reflectiveSays) {}
 
-  private static final String PACKAGE = "io.github.eschizoid.telescope.codegen";
+  static final String PACKAGE = "io.github.eschizoid.telescope.codegen";
 
   /**
    * The two element values every cell converts, in an order the insertion-ordered containers keep
@@ -2320,7 +2320,7 @@ class CrossPathCorpusTest {
    * {@code objectList} for each string inside its own raw {@code Gen} or {@code ObjectList}. An
    * owed value of {@link #REFUSED} and a fragment of the runtime's message means both paths refuse.
    */
-  private record FixedPairing(String name, String src, String tgt, String input, String owed) {}
+  record FixedPairing(String name, String src, String tgt, String input, String owed) {}
 
   /**
    * The classes a fixed pairing may name, by simple name without the prefix. A cell declares only
@@ -2382,7 +2382,7 @@ class CrossPathCorpusTest {
   private static final String DTO_MAP = "{k1=%1$sLeafDto[v=b], k2=%1$sLeafDto[v=a]}";
   private static final String SORTED_DTOS = "[%1$sLeafDto[v=a], %1$sLeafDto[v=b]]";
   private static final String LIST_KEYED_DTOS = "{[k1]=%1$sLeafDto[v=b], [k2]=%1$sLeafDto[v=a]}";
-  private static final String REFUSED = "refused: ";
+  static final String REFUSED = "refused: ";
 
   /**
    * The prefix of an operation a cell owes a failure on, followed by words the failure contains.
@@ -2394,7 +2394,7 @@ class CrossPathCorpusTest {
    * another such class, for a list, a set, a map and the sorted families, with scalar and record
    * elements, and with fixed arguments that are themselves parameterized.
    */
-  private static final List<FixedPairing> FIXED_PAIRINGS = fixedPairings();
+  static final List<FixedPairing> FIXED_PAIRINGS = fixedPairings();
 
   /**
    * {@link #FIXED_PAIRINGS}, built here so the class initializer stays small enough to instrument.
@@ -2953,7 +2953,7 @@ class CrossPathCorpusTest {
    */
   private static final Map<String, Verdict> FIXED_KNOWN_DIVERGENCES = Map.of();
 
-  private static JavaFileObject[] fixedSources(final String prefix, final String srcField, final String tgtField) {
+  static JavaFileObject[] fixedSources(final String prefix, final String srcField, final String tgtField) {
     final var head = "package " + PACKAGE + ";\n";
     final var files = new ArrayList<JavaFileObject>();
     for (final var leaf : List.of("Leaf", "LeafDto")) {
@@ -3001,7 +3001,7 @@ class CrossPathCorpusTest {
    * The source container for a fixed pairing: the declared class itself where the cell declares it,
    * and otherwise the JDK class a field of that interface would hold, filled with {@link #VALUES}.
    */
-  private static Object fixedInput(
+  static Object fixedInput(
     final Map<String, Class<?>> classes,
     final String prefix,
     final String declared,
@@ -3274,7 +3274,7 @@ class CrossPathCorpusTest {
     }
   }
 
-  private static JavaFileObject[] sources(final String prefix, final Family family, final Element element) {
+  static JavaFileObject[] sources(final String prefix, final Family family, final Element element) {
     final var srcElement = element.srcType().formatted(prefix);
     final var tgtElement = element.tgtType().formatted(prefix);
     final var head = "package " + PACKAGE + ";\n";
@@ -3306,7 +3306,7 @@ class CrossPathCorpusTest {
     return kind.equals("map") ? raw + "<java.lang.String, " + elementType + ">" : raw + "<" + elementType + ">";
   }
 
-  private static JavaFileObject source(final String simpleName, final String code) {
+  static JavaFileObject source(final String simpleName, final String code) {
     return ProcessorHarness.source(PACKAGE + "." + simpleName, code);
   }
 
@@ -3314,7 +3314,7 @@ class CrossPathCorpusTest {
    * What the cell's two paths still owe after agreeing: the container class the pairing names, the
    * elements it should hold, and for an insertion-ordered class the exact rendering.
    */
-  private static java.util.Optional<String> owed(
+  static java.util.Optional<String> owed(
     final String prefix,
     final Family family,
     final Element element,
@@ -3351,7 +3351,7 @@ class CrossPathCorpusTest {
       : java.util.Optional.of("both paths rendered " + outcome.value() + ", expected " + expected);
   }
 
-  private static Object items(
+  static Object items(
     final Map<String, Class<?>> classes,
     final String prefix,
     final Family family,
@@ -3403,7 +3403,7 @@ class CrossPathCorpusTest {
    * is what the container holds, sorted, so a class with no iteration-order promise can still be
    * held to its contents.
    */
-  private record Outcome(String value, String allocated, java.util.SortedSet<String> elements, String refusal) {
+  record Outcome(String value, String allocated, java.util.SortedSet<String> elements, String refusal) {
     static Outcome of(final Object produced, final Object container) {
       return new Outcome(
         String.valueOf(produced),
@@ -3463,7 +3463,7 @@ class CrossPathCorpusTest {
     return (Class<T>) type;
   }
 
-  private interface Attempt {
+  interface Attempt {
     Object get() throws ReflectiveOperationException;
   }
 
@@ -3487,9 +3487,9 @@ class CrossPathCorpusTest {
    * shared container, a copy of the wrong class, a lost comparator, a collapsed entry and a shared
    * or copied inner container all read differently.
    */
-  private record SameTypedInput(String name, String srcField, String tgtField, Supplier<Object> input, String owed) {}
+  record SameTypedInput(String name, String srcField, String tgtField, Supplier<Object> input, String owed) {}
 
-  private static final List<SameTypedInput> SAME_TYPED_INPUTS = List.of(
+  static final List<SameTypedInput> SAME_TYPED_INPUTS = List.of(
     new SameTypedInput(
       "nested list",
       "java.util.List<java.util.List<String>>",
@@ -3699,12 +3699,12 @@ class CrossPathCorpusTest {
   }
 
   /** One direction of one path, which either produces the converted container or throws. */
-  private interface Conversion {
+  interface Conversion {
     Object run() throws ReflectiveOperationException;
   }
 
   /** {@link #copyOutcome} of what {@code conversion} returns, or the exception it ends in. */
-  private static String attempt(final Object in, final Conversion conversion) {
+  static String attempt(final Object in, final Conversion conversion) {
     try {
       return copyOutcome(in, conversion.run());
     } catch (final InvocationTargetException e) {
@@ -3753,7 +3753,7 @@ class CrossPathCorpusTest {
     }
   }
 
-  private static Object newRecord(final Class<?> type, final Object items) throws ReflectiveOperationException {
+  static Object newRecord(final Class<?> type, final Object items) throws ReflectiveOperationException {
     return type.getConstructors()[0].newInstance(items);
   }
 
@@ -3817,7 +3817,7 @@ class CrossPathCorpusTest {
    * wherever it appears again, so the identity relationships between targets are part of what both
    * paths owe, not only the values.
    */
-  private record Cycle(String name, List<String> declarations, String forward, String backward, String patch) {}
+  record Cycle(String name, List<String> declarations, String forward, String backward, String patch) {}
 
   /**
    * A public class with a no-arg constructor, a getter and setter per property, and {@code extra}.
@@ -3850,7 +3850,7 @@ class CrossPathCorpusTest {
   /**
    * As {@link #fieldBridge}, declared through {@code Telescope.mapperForward}, which is lenient.
    */
-  private static String forwardFieldBridge(final String source, final String target, final String... rows) {
+  static String forwardFieldBridge(final String source, final String target, final String... rows) {
     return field("mapperForward", "Mapper", source, target, rows);
   }
 
@@ -3922,7 +3922,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<Cycle> CYCLES = cycles();
+  static final List<Cycle> CYCLES = cycles();
 
   /** {@link #CYCLES}, built here so the class initializer stays small enough to instrument. */
   private static List<Cycle> cycles() {
@@ -6039,7 +6039,7 @@ class CrossPathCorpusTest {
    * overloaded for the property's type and for the result's: the declarations, each with {@code
    * %1$s} as the row's prefix and the last of them the runtime row, and what both paths owe.
    */
-  private static final List<VariableTransform> SETTER_TRANSFORMS = List.of(
+  static final List<VariableTransform> SETTER_TRANSFORMS = List.of(
     new VariableTransform(
       "a forward result wider than the target property's type",
       true,
@@ -6173,7 +6173,7 @@ class CrossPathCorpusTest {
    * what both paths owe forward from {@code Src.sample()}. A refusal is owed with its message,
    * where {@code %2$s} names the class the result is written into.
    */
-  private record ResultRow(String name, List<String> declarations, String forward) {}
+  record ResultRow(String name, List<String> declarations, String forward) {}
 
   /**
    * The refusal both paths owe for a result of class {@code found} written into {@code expected}.
@@ -6486,7 +6486,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<ResultRow> RESULT_ROWS = resultRows();
+  static final List<ResultRow> RESULT_ROWS = resultRows();
 
   /** {@link #RESULT_ROWS}, built here so the class initializer stays small enough to instrument. */
   private static List<ResultRow> resultRows() {
@@ -7583,7 +7583,7 @@ class CrossPathCorpusTest {
   }
 
   /** What {@code attempt} produced, or the refusal with its message. */
-  private static String outcomeOf(final Attempt attempt) {
+  static String outcomeOf(final Attempt attempt) {
     try {
       return shape(attempt.get(), new IdentityHashMap<>());
     } catch (final InvocationTargetException e) {
@@ -7760,7 +7760,7 @@ class CrossPathCorpusTest {
   }
 
   /** The simple name of the one top-level type {@code code} declares. */
-  private static String declaredName(final String code) {
+  static String declaredName(final String code) {
     final var matcher = Pattern.compile(
       "public (?:sealed interface|interface|class|record|enum|@interface) (\\w+)"
     ).matcher(code);
@@ -7769,7 +7769,7 @@ class CrossPathCorpusTest {
   }
 
   /** The shape of what {@code attempt} produced, or {@link #REFUSED} and the throwable's class. */
-  private static String shapeOf(final Attempt attempt) {
+  static String shapeOf(final Attempt attempt) {
     try {
       return shape(attempt.get(), new IdentityHashMap<>());
     } catch (final InvocationTargetException e) {
@@ -8103,7 +8103,7 @@ class CrossPathCorpusTest {
    * Tgt.partial())}. Every case carries a {@code @Bridge} to the case it converts to, which is how
    * both paths pair the cases.
    */
-  private record SealedCell(String name, List<String> declarations, String forward, String backward, String patch) {}
+  record SealedCell(String name, List<String> declarations, String forward, String backward, String patch) {}
 
   private static final String SEALED_HEAD = "@io.github.eschizoid.telescope.annotations.Bridge(";
 
@@ -8153,7 +8153,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static List<String> concat(final List<String> first, final List<String> second) {
+  static List<String> concat(final List<String> first, final List<String> second) {
     final var all = new ArrayList<>(first);
     all.addAll(second);
     return all;
@@ -8177,7 +8177,7 @@ class CrossPathCorpusTest {
     "public record %1$sCountDto(Integer n) implements %1$sResDto<Integer> {}\n"
   );
 
-  private static final List<SealedCell> SEALED_CELLS = List.of(
+  static final List<SealedCell> SEALED_CELLS = List.of(
     new SealedCell(
       "two sealed roots whose cases each carry a bridge to a case",
       concat(
@@ -8474,7 +8474,7 @@ class CrossPathCorpusTest {
    * target's type variables read as the source's in the same position, where both sides give the
    * same arguments.
    */
-  private static final List<SealedCell> GENERIC_RECORD_CELLS = List.of(
+  static final List<SealedCell> GENERIC_RECORD_CELLS = List.of(
     new SealedCell(
       "a generic record field passing its variable across",
       List.of(
@@ -8777,9 +8777,9 @@ class CrossPathCorpusTest {
    * and the words the generated path's refusal and then the runtime's have to contain, with {@code
    * %2$s} as the package.
    */
-  private record SealedRefusal(String name, List<String> declarations, String generated, String runtime) {}
+  record SealedRefusal(String name, List<String> declarations, String generated, String runtime) {}
 
-  private static final List<SealedRefusal> GENERIC_SEALED_REFUSALS = List.of(
+  static final List<SealedRefusal> GENERIC_SEALED_REFUSALS = List.of(
     new SealedRefusal(
       "a case whose type argument is not the field's",
       List.of(
@@ -9079,7 +9079,7 @@ class CrossPathCorpusTest {
   }
 
   /** The name of the type {@code code} declares, a sealed interface or a record. */
-  private static String sealedName(final String code) {
+  static String sealedName(final String code) {
     final var matcher = Pattern.compile("public (?:sealed interface|record|final class|class) (\\w+)").matcher(code);
     if (!matcher.find()) throw new IllegalArgumentException("no public type in " + code);
     return matcher.group(1);
@@ -9184,7 +9184,7 @@ class CrossPathCorpusTest {
    * <p>A refusal is owed as {@link #REFUSED} followed by the words both refusals have to contain,
    * which name the constants that have no counterpart.
    */
-  private record EnumCell(
+  record EnumCell(
     String name,
     Directions directions,
     List<String> declarations,
@@ -9202,7 +9202,7 @@ class CrossPathCorpusTest {
   }
 
   /** A public record with {@code components} and a {@code sample()} returning {@code sample}. */
-  private static String sampled(final String name, final String components, final String sample) {
+  static String sampled(final String name, final String components, final String sample) {
     return (
       "public record " +
       name +
@@ -9216,7 +9216,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<EnumCell> ENUM_CELLS = enumCells();
+  static final List<EnumCell> ENUM_CELLS = enumCells();
 
   /** {@link #ENUM_CELLS}, built here so the class initializer stays small enough to instrument. */
   private static List<EnumCell> enumCells() {
@@ -9643,7 +9643,7 @@ class CrossPathCorpusTest {
    * shared spec makes for narrowing, for widening on a mapper that converts back, and for text
    * against a date, and the value failures a {@code String} that names no value gives.
    */
-  private static final List<EnumCell> BUILT_IN_CELLS = builtInCells();
+  static final List<EnumCell> BUILT_IN_CELLS = builtInCells();
 
   /**
    * {@link #BUILT_IN_CELLS}, built here so the class initializer stays small enough to instrument.
@@ -10486,7 +10486,7 @@ class CrossPathCorpusTest {
    * owe for {@code Src.sample()} forward and {@code Tgt.sample()} backward and laid over {@code
    * Src.sample()}. A forward-only row owes no backward or patch.
    */
-  private record VariableTransform(
+  record VariableTransform(
     String name,
     boolean forwardOnly,
     List<String> declarations,
@@ -10495,7 +10495,7 @@ class CrossPathCorpusTest {
     String patch
   ) {}
 
-  private static final List<VariableTransform> VARIABLE_TRANSFORMS = List.of(
+  static final List<VariableTransform> VARIABLE_TRANSFORMS = List.of(
     new VariableTransform(
       "a source property typed by the source's variable, forward only",
       true,
@@ -10881,7 +10881,7 @@ class CrossPathCorpusTest {
    * Src.sample()} forward and {@code Tgt.sample()} backward and laid over {@code Src.sample()}. A
    * forward-only row owes no backward or patch.
    */
-  private static final List<VariableTransform> RENAMED_CONVERSIONS = renamedConversions();
+  static final List<VariableTransform> RENAMED_CONVERSIONS = renamedConversions();
 
   /**
    * {@link #RENAMED_CONVERSIONS}, built here so the class initializer stays small enough to
@@ -11563,7 +11563,7 @@ class CrossPathCorpusTest {
     };
   }
 
-  private static final List<VariableTransform> COMPUTED_FROM_SOURCE = List.of(
+  static final List<VariableTransform> COMPUTED_FROM_SOURCE = List.of(
     computedFromSource("a static method taking the source", "String", "\"x\"", "%1$sNames::full", "\"ada lovelace\""),
     computedFromSource(
       "an unbound method of an interface the source implements",
@@ -11615,7 +11615,7 @@ class CrossPathCorpusTest {
    * owe for {@code Src.sample()} forward, {@code Tgt.sample()} backward, and {@code Tgt.sample()}
    * laid over {@code Src.sample()}. A forward-only row owes no backward or patch.
    */
-  private record NestedPath(
+  record NestedPath(
     String name,
     boolean forwardOnly,
     List<String> declarations,
@@ -11759,7 +11759,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> NESTED_SOURCE_PATHS = nestedSourcePaths();
+  static final List<NestedPath> NESTED_SOURCE_PATHS = nestedSourcePaths();
 
   /**
    * {@link #NESTED_SOURCE_PATHS}, built here so the class initializer stays small enough to
@@ -12262,7 +12262,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> NESTED_TARGET_PATHS = nestedTargetPaths();
+  static final List<NestedPath> NESTED_TARGET_PATHS = nestedTargetPaths();
 
   /**
    * {@link #NESTED_TARGET_PATHS}, built here so the class initializer stays small enough to
@@ -12569,7 +12569,7 @@ class CrossPathCorpusTest {
   private static final String SHORT_TO_CITY = shorthandOf("%1$sTgt::customer", "%1$sOuter::address", "%1$sInner::city");
   private static final String SHORT_TO_ZIP = shorthandOf("%1$sTgt::customer", "%1$sOuter::address", "%1$sInner::zip");
 
-  private static final List<NestedPath> SHORTHAND_PATHS = List.of(
+  static final List<NestedPath> SHORTHAND_PATHS = List.of(
     new NestedPath(
       "a source path(...) of two steps, through a null object",
       false,
@@ -12729,7 +12729,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> BOTH_SIDES_PATHS = bothSidesPaths();
+  static final List<NestedPath> BOTH_SIDES_PATHS = bothSidesPaths();
 
   /**
    * {@link #BOTH_SIDES_PATHS}, built here so the class initializer stays small enough to
@@ -13020,7 +13020,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<NestedPath> WHEN_ROWS = whenRows();
+  static final List<NestedPath> WHEN_ROWS = whenRows();
 
   /** {@link #WHEN_ROWS}, built here so the class initializer stays small enough to instrument. */
   private static List<NestedPath> whenRows() {
@@ -13846,7 +13846,7 @@ class CrossPathCorpusTest {
   private static final String FOCUS = "@io.github.eschizoid.telescope.annotations.Focus\n";
   private static final String BEAN_FOCUS = "@io.github.eschizoid.telescope.annotations.BeanFocus\n";
 
-  private static final List<NestedPath> NAVIGATOR_PATHS = List.of(
+  static final List<NestedPath> NAVIGATOR_PATHS = List.of(
     new NestedPath(
       "a source navigator of three steps into flat target properties",
       false,
@@ -14081,9 +14081,9 @@ class CrossPathCorpusTest {
    * and {@code runtime} are the refusals each path owes, the field's when the bridge is built and
    * the runtime's when the mapper is.
    */
-  private record SourceClaimedTwice(String name, List<String> declarations, String generated, String runtime) {}
+  record SourceClaimedTwice(String name, List<String> declarations, String generated, String runtime) {}
 
-  private static final List<SourceClaimedTwice> SOURCES_CLAIMED_TWICE = sourcesClaimedTwice();
+  static final List<SourceClaimedTwice> SOURCES_CLAIMED_TWICE = sourcesClaimedTwice();
 
   /**
    * {@link #SOURCES_CLAIMED_TWICE}, built here so the class initializer stays small enough to
@@ -14726,7 +14726,7 @@ class CrossPathCorpusTest {
    * mapper writes there: the declarations, each taking {@code %1$s} as the row's prefix and the
    * last of them the runtime row, and the refusal both paths owe, in the runtime's words.
    */
-  private record SettersDrop(String name, List<String> declarations, String thrown, String refusal) {
+  record SettersDrop(String name, List<String> declarations, String thrown, String refusal) {
     SettersDrop(final String name, final List<String> declarations, final String refusal) {
       this(name, declarations, ILLEGAL_ARGUMENT, refusal);
     }
@@ -14746,7 +14746,7 @@ class CrossPathCorpusTest {
     );
   }
 
-  private static final List<SettersDrop> SETTERS_DROPS = List.of(
+  static final List<SettersDrop> SETTERS_DROPS = List.of(
     new SettersDrop(
       "a writeBean SETTERS hint keyed to the target, whose constructor is private",
       List.of(
@@ -14882,7 +14882,7 @@ class CrossPathCorpusTest {
    * Setters strategies a hint names on beans that have a setter for every property the mapper
    * writes, which both paths build, in the shape {@link #nestedPathFailures} reads.
    */
-  private static final List<NestedPath> SETTERS_KEPT = List.of(
+  static final List<NestedPath> SETTERS_KEPT = List.of(
     new NestedPath(
       "a writeBean SETTERS hint keyed to a target with a package-private constructor and a setter",
       false,
@@ -15048,7 +15048,7 @@ class CrossPathCorpusTest {
    * build that bean with: the declarations, each taking {@code %1$s} as the row's prefix and the
    * last of them the runtime row, and the refusal both paths owe.
    */
-  private static final List<SettersDrop> DEFAULT_UNBUILT = List.of(
+  static final List<SettersDrop> DEFAULT_UNBUILT = List.of(
     new SettersDrop(
       "a writeBeans SETTERS default on a target built only by its builder",
       List.of(
@@ -15118,7 +15118,7 @@ class CrossPathCorpusTest {
    * An unhinted bean side of a pair whose write strategy, the first the shared order finds, has no
    * member for a property the mapper writes there: the declarations and the refusal both paths owe.
    */
-  private static final List<SettersDrop> AUTO_DROPS = List.of(
+  static final List<SettersDrop> AUTO_DROPS = List.of(
     new SettersDrop(
       "an unhinted target built through its setters, with no setter for a property paired by name",
       List.of(
@@ -15193,7 +15193,7 @@ class CrossPathCorpusTest {
    * writes every property the mapper writes there, or a side the mapper never builds, which both
    * paths build, in the shape {@link #nestedPathFailures} reads.
    */
-  private static final List<NestedPath> STRATEGIES_KEPT = List.of(
+  static final List<NestedPath> STRATEGIES_KEPT = List.of(
     new NestedPath(
       "a writeBeans SETTERS default on a target with a setter for every property",
       false,
@@ -15275,7 +15275,7 @@ class CrossPathCorpusTest {
    * target property, and the source property pairs with its namesake: forward writes the row's
    * value, and backward reads the target property back into the source.
    */
-  private static final List<NestedPath> ROW_FILLED_NAMESAKES = List.of(
+  static final List<NestedPath> ROW_FILLED_NAMESAKES = List.of(
     new NestedPath(
       "a constant row filling a target property the source also has",
       false,
@@ -15359,7 +15359,7 @@ class CrossPathCorpusTest {
    * bridge, and {@code runtime} the message the runtime refuses the mapper with, or null where it
    * builds it.
    */
-  private record UnpairedBeside(String name, List<String> declarations, String generated, String runtime) {}
+  record UnpairedBeside(String name, List<String> declarations, String generated, String runtime) {}
 
   private static final String MAPPING_PREFIX = "io.github.eschizoid.telescope.mapping.Mapping.";
 
@@ -15444,7 +15444,7 @@ class CrossPathCorpusTest {
     "y"
   );
 
-  private static final List<UnpairedBeside> UNPAIRED_BESIDE = List.of(
+  static final List<UnpairedBeside> UNPAIRED_BESIDE = List.of(
     new UnpairedBeside(
       "a target property beside a constant row",
       unpairedDeclarations(false, TARGET_B_UNPAIRED, "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")"),
@@ -15824,7 +15824,7 @@ class CrossPathCorpusTest {
    * leave it out of the pairing and build the mapper, in the shape {@link #nestedPathFailures}
    * reads.
    */
-  private static final List<NestedPath> DERIVED_UNPAIRED = List.of(
+  static final List<NestedPath> DERIVED_UNPAIRED = List.of(
     new NestedPath(
       "a target bean's derived getter",
       false,
@@ -15897,7 +15897,7 @@ class CrossPathCorpusTest {
    * the path does not write: both paths build it and leave that property as the constructor leaves
    * it, in the shape {@link #nestedPathFailures} reads.
    */
-  private static final List<NestedPath> PATH_OBJECT_UNWRITTEN = List.of(
+  static final List<NestedPath> PATH_OBJECT_UNWRITTEN = List.of(
     new NestedPath(
       "a path through a bean with no setter for a property the path does not write",
       false,
@@ -15944,7 +15944,7 @@ class CrossPathCorpusTest {
    * each taking {@code %1$s} as the row's prefix and the last of them the runtime row, and the
    * refusal both paths owe.
    */
-  private static final List<SettersDrop> WRITABLE_UNPAIRED = List.of(
+  static final List<SettersDrop> WRITABLE_UNPAIRED = List.of(
     new SettersDrop(
       "a target bean's getter-only property its builder writes",
       List.of(
@@ -19446,7 +19446,7 @@ class CrossPathCorpusTest {
    * %1$sChMap}. The row is given the pair raw, as {@link #viaRow} is: a method reference to a
    * member of a generic class names the class raw, so javac cannot infer a generic side from it.
    */
-  private static String viaChild(final String accessor) {
+  static String viaChild(final String accessor) {
     return fieldBridge(
       "%1$sSrc",
       "%1$sTgt",
@@ -19462,7 +19462,7 @@ class CrossPathCorpusTest {
    * The child pair, {@code %1$sCh} and {@code %1$sChDto}, and {@code %1$sChMap}, whose static
    * methods convert one to the other with the name upper-cased forward and lower-cased backward.
    */
-  private static final List<String> CHILD_PAIR = List.of(
+  static final List<String> CHILD_PAIR = List.of(
     "public record %1$sCh(String name) {}\n",
     "public record %1$sChDto(String name) {}\n",
     "public class %1$sChMap {\n" +
@@ -19841,7 +19841,7 @@ class CrossPathCorpusTest {
   }
 
   /** {@code head} followed by {@code tail}. */
-  private static List<String> concat(final List<String> head, final String... tail) {
+  static List<String> concat(final List<String> head, final String... tail) {
     final var all = new ArrayList<>(head);
     all.addAll(List.of(tail));
     return List.copyOf(all);
@@ -19978,9 +19978,9 @@ class CrossPathCorpusTest {
    * runtime row, and what both paths owe for {@code Src.sample()} forward, {@code Tgt.sample()}
    * backward, and {@code Tgt.sample()} laid over {@code Src.sample()}.
    */
-  private record ViaVariable(String name, List<String> declarations, String forward, String backward, String patch) {}
+  record ViaVariable(String name, List<String> declarations, String forward, String backward, String patch) {}
 
-  private static final List<ViaVariable> VIA_VARIABLES = List.of(
+  static final List<ViaVariable> VIA_VARIABLES = List.of(
     new ViaVariable(
       "a source record typed by its own variable bounded by the child",
       List.of(
@@ -20284,7 +20284,7 @@ class CrossPathCorpusTest {
    * call on both paths. The declarations other than the child pair, the last of them the runtime
    * row, with a runtime mapper built from the same two functions.
    */
-  private static final List<ViaVariable> VIA_CASTS = List.of(
+  static final List<ViaVariable> VIA_CASTS = List.of(
     new ViaVariable(
       "a property of a class that is not final, to a mapper of an interface a subclass implements",
       viaCastRow(
@@ -20526,7 +20526,7 @@ class CrossPathCorpusTest {
    * getter, inherited or not: the child's class without the row's prefix and its name; or the
    * refusal.
    */
-  private static String childHeld(final String prefix, final Attempt attempt) {
+  static String childHeld(final String prefix, final Attempt attempt) {
     try {
       final var out = attempt.get();
       final var type = out.getClass();
@@ -20547,7 +20547,7 @@ class CrossPathCorpusTest {
    * what each path owes for {@code Src.sample()} forward, and for {@code Tgt.sample()} backward and
    * laid over {@code Src.sample()}: the runtime first, then the generated bridge.
    */
-  private record ViaContainer(
+  record ViaContainer(
     String name,
     String mapper,
     String source,
@@ -20648,7 +20648,7 @@ class CrossPathCorpusTest {
       : sampled("%1$sSrc", declared + " children", "new %1$sSrc(" + sample + ")");
   }
 
-  private static List<ViaContainer> viaContainers() {
+  static List<ViaContainer> viaContainers() {
     final var rows = new ArrayList<ViaContainer>();
     for (final var generic : List.of(false, true)) {
       final var kind = generic ? "a source generic over its element" : "a source fixed to the child";
@@ -20923,7 +20923,7 @@ class CrossPathCorpusTest {
    * without the row's prefix and its name: a list or set as {@code [..]}, an optional as {@code
    * Optional[..]}, and a map as {@code {key=..}}; or the refusal.
    */
-  private static String childrenHeld(final String prefix, final Attempt attempt) {
+  static String childrenHeld(final String prefix, final Attempt attempt) {
     try {
       final var out = attempt.get();
       final var children = out.getClass().getMethod("children").invoke(out);
@@ -20962,14 +20962,14 @@ class CrossPathCorpusTest {
    * with {@code %1$s} as the row's prefix and the last of them the runtime row, and the refusal
    * both paths owe when the bridge and the mapper are built.
    */
-  private record ViaNeverFits(String name, List<String> declarations, String refusal) {}
+  record ViaNeverFits(String name, List<String> declarations, String refusal) {}
 
   /** The refusal of a via row over {@code children} whose source holds no child. */
   private static String childrenNeverChild() {
     return PairingMessages.viaMapperNeverFits("%1$sSrc", "%1$sTgt", "source", "children", "%1$sCh");
   }
 
-  private static final List<ViaNeverFits> VIA_NEVER_FITS = List.of(
+  static final List<ViaNeverFits> VIA_NEVER_FITS = List.of(
     new ViaNeverFits(
       "a List of a variable bounded by a class the mapper does not take",
       List.of(
@@ -21384,9 +21384,9 @@ class CrossPathCorpusTest {
    * the row's prefix and the last of them the runtime mapper, and what both paths owe forward,
    * backward and through patch. A row owing no backward is forward only.
    */
-  private record RawWrite(String name, List<String> declarations, String forward, String backward, String patch) {}
+  record RawWrite(String name, List<String> declarations, String forward, String backward, String patch) {}
 
-  private static final List<RawWrite> RAW_WRITES = List.of(
+  static final List<RawWrite> RAW_WRITES = List.of(
     // The inherited setValue(T) takes Object on the raw class, where a String argument would
     // bind
     // setValue(CharSequence); the runtime writes through setValue(T), chosen from the String
@@ -22286,7 +22286,7 @@ class CrossPathCorpusTest {
    * type and a sample of it, the target's property type, and what both paths owe, the target's
    * rendering or {@link #REFUSED} and a fragment of the refusal both paths name the row with.
    */
-  private record GenericResult(String forward, String source, String sample, String target, String owed) {}
+  record GenericResult(String forward, String source, String sample, String target, String owed) {}
 
   /** A forward taking a list of any subtype of its variable, which it copies. */
   private static final String EXTENDING_LIST =
@@ -22313,7 +22313,7 @@ class CrossPathCorpusTest {
 
   private static final String KV_LIST_SAMPLE = "new %1$sChMap.KvList<String, String>(java.util.List.of(\"x\"))";
 
-  private static final List<GenericResult> GENERIC_RESULTS = genericResults();
+  static final List<GenericResult> GENERIC_RESULTS = genericResults();
 
   /**
    * {@link #GENERIC_RESULTS}, built here so the class initializer stays small enough to instrument.
@@ -22947,7 +22947,7 @@ class CrossPathCorpusTest {
    * processor's error, and the failure of the field's initializer without it. A failure is owed as
    * {@link #FAILS} followed by the words both thrown messages contain.
    */
-  private record FormatCell(
+  record FormatCell(
     String name,
     Directions directions,
     List<String> declarations,
@@ -22986,7 +22986,7 @@ class CrossPathCorpusTest {
 
   private static final String FORMAT_DAY = "java.time.LocalDate.of(2026, 12, 31)";
 
-  private static final List<FormatCell> FORMAT_CELLS = formatCells();
+  static final List<FormatCell> FORMAT_CELLS = formatCells();
 
   /**
    * {@link #FORMAT_CELLS}, built here so the class initializer stays small enough to instrument.
@@ -26307,7 +26307,7 @@ class CrossPathCorpusTest {
   }
 
   /** {@code files}, by binary name and source with {@code $} for {@code q}, as sources. */
-  private static JavaFileObject[] sourcesOf(final String q, final String... files) {
+  static JavaFileObject[] sourcesOf(final String q, final String... files) {
     final var sources = new ArrayList<JavaFileObject>();
     for (var i = 0; i < files.length; i += 2) {
       final var name = files[i].replace("$", q);
@@ -26323,12 +26323,8 @@ class CrossPathCorpusTest {
 
   /** The value {@code holder}'s mapper field {@code field} makes of {@code input}, as a string. */
   @SuppressWarnings("unchecked")
-  private static String mapped(
-    final Map<String, Class<?>> classes,
-    final String holder,
-    final String field,
-    final Object input
-  ) throws ReflectiveOperationException {
+  static String mapped(final Map<String, Class<?>> classes, final String holder, final String field, final Object input)
+    throws ReflectiveOperationException {
     return String.valueOf(((Mapper<Object, Object>) classes.get(holder).getField(field).get(null)).map(input));
   }
 
@@ -27200,7 +27196,7 @@ class CrossPathCorpusTest {
    * bodies: it links each class it defines, and the enum and the classes of its constants' bodies
    * each need the other to link, which a loader finding classes by name resolves.
    */
-  private static Map<String, Class<?>> loadedApart(final ProcessorHarness.Compilation compilation)
+  static Map<String, Class<?>> loadedApart(final ProcessorHarness.Compilation compilation)
     throws ClassNotFoundException {
     final var loader = new ServicesLoader(compilation);
     final var loaded = new LinkedHashMap<String, Class<?>>();
