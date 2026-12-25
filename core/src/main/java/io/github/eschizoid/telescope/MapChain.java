@@ -1420,7 +1420,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   /** What a {@code to(null)} writes into target property {@code name}. */
   private Object empty(final String name) {
-    return emptyOf(propertyType(target, name));
+    // What writes decides, a setter, constructor or builder, whatever the getter gives.
+    final var written = writtenClass(name);
+    return emptyOf(written != null ? written : propertyType(target, name));
   }
 
   /**

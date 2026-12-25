@@ -43,6 +43,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
@@ -399,6 +400,19 @@ final class FieldRows {
   FieldRows(final ProcessingEnvironment env, final Trees trees) {
     this.env = env;
     this.trees = trees;
+  }
+
+  /**
+   * What writes a property of a chain's target, by its class and the property: the parameter of the
+   * setter, constructor or builder member the class is built through, or null where none is known.
+   * A chain refuses a null for a property it writes as a primitive.
+   */
+  private BiFunction<TypeElement, String, TypeMirror> writers;
+
+  /** These rows, reading what writes a property of a chain's target through {@code writers}. */
+  FieldRows writtenBy(final BiFunction<TypeElement, String, TypeMirror> writers) {
+    this.writers = writers;
+    return this;
   }
 
   /**
@@ -3639,9 +3653,10 @@ final class FieldRows {
       final var t = (Accessor) tgt;
       // to(null) leaves the property empty on purpose: null, or a primitive's default.
       final var given = word.getArguments().getFirst();
+      final var into = writtenPrimitive(t);
       final Object value = isNull(given)
-        ? t.primitive()
-          ? primitiveDefault(shown(t).getKind())
+        ? into != null
+          ? primitiveDefault(into.getKind())
           : emptyOptional(shown(t))
         : valueText(given, "to", tgtArg);
       if (value instanceof Refused refused) return refused;
@@ -4021,42 +4036,17 @@ final class FieldRows {
 
     /**
      * The primitive the target property {@code t} is written as, or null where it is written as a
-     * reference: for rows of the older forms, the property's own type; in a chain, also the setter,
-     * constructor parameter or builder member of a bean whose getter gives the primitive's wrapper,
-     * as the runtime path decides it by what is written.
+     * reference: for rows of the older forms, the property's own type; in a chain, the parameter of
+     * the setter, constructor or builder member the target is built through, whatever its getter
+     * gives, as the runtime path decides it.
      */
     private TypeMirror writtenPrimitive(final Accessor t) {
-      if (t.primitive()) return shown(t);
-      if (chainField == null || target.getKind() == ElementKind.RECORD) return null;
-      final var name = t.property();
-      final var setter = "set" + Character.toUpperCase(name.charAt(0)) + name.substring(1);
-      for (final var method : ElementFilter.methodsIn(env.getElementUtils().getAllMembers(target))) {
-        if (!method.getSimpleName().contentEquals(setter) || method.getParameters().size() != 1) continue;
-        final var parameter = method.getParameters().getFirst().asType();
-        if (parameter.getKind().isPrimitive()) return parameter;
+      if (chainField == null || writers == null || target.getKind() == ElementKind.RECORD) {
+        return t.primitive() ? shown(t) : null;
       }
-      for (final var constructor : ElementFilter.constructorsIn(target.getEnclosedElements())) {
-        for (final var parameter : constructor.getParameters()) {
-          if (parameter.getSimpleName().contentEquals(name) && parameter.asType().getKind().isPrimitive()) {
-            return parameter.asType();
-          }
-        }
-      }
-      for (final var method : ElementFilter.methodsIn(target.getEnclosedElements())) {
-        if (
-          !method.getSimpleName().contentEquals("builder") ||
-          !method.getModifiers().contains(Modifier.STATIC) ||
-          !(method.getReturnType() instanceof DeclaredType builder)
-        ) {
-          continue;
-        }
-        for (final var member : ElementFilter.methodsIn(builder.asElement().getEnclosedElements())) {
-          if (!member.getSimpleName().contentEquals(name) || member.getParameters().size() != 1) continue;
-          final var parameter = member.getParameters().getFirst().asType();
-          if (parameter.getKind().isPrimitive()) return parameter;
-        }
-      }
-      return null;
+      final var parameter = writers.apply(target, t.property());
+      if (parameter == null) return t.primitive() ? shown(t) : null;
+      return parameter.getKind().isPrimitive() ? parameter : null;
     }
 
     /**

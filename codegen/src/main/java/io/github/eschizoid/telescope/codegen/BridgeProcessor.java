@@ -177,7 +177,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private void refuseResolvedCalls(final Trees trees, final TypeElement analysed) {
     if (fieldCarriers.isEmpty()) return;
-    final var rows = new FieldRows(processingEnv, trees);
+    final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
     for (final var name : List.copyOf(fieldCarriers)) {
       final var carrier = processingEnv.getElementUtils().getTypeElement(name);
       if (carrier == null || !outermost(carrier).equals(outermost(analysed))) continue;
@@ -294,6 +294,28 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    */
   private boolean namedBelow(final String property) {
     return lane != null && lane.equals(fieldOrigin) && ownLanes.getOrDefault(lane, Map.of()).containsKey(property);
+  }
+
+  /**
+   * What writes {@code property} of {@code to} when a chain builds it: the record component, or the
+   * parameter of the constructor, builder member or setter the class is built through, which the
+   * runtime path decides a null by; null where the class offers none.
+   */
+  private TypeMirror writtenParameter(final TypeElement to, final String property) {
+    final var rebuild = rebuildFor(to, fieldsOf(to), "AUTO", processingEnv.getElementUtils().getPackageOf(to));
+    return switch (rebuild.kind()) {
+      case SETTERS -> setterName(to, property) == null ? null : setterChoice(to, property).argument();
+      case NONE -> null;
+      default -> writeSlotType(to, rebuild, property, null, null);
+    };
+  }
+
+  /**
+   * Whether a chain writes {@code property} of {@code to} as a primitive, and so refuses a null.
+   */
+  private boolean writesPrimitive(final TypeElement to, final String property) {
+    final var parameter = writtenParameter(to, property);
+    return parameter != null && parameter.getKind().isPrimitive();
   }
 
   /**
@@ -1354,7 +1376,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           } catch (final IllegalArgumentException e) {
             return;
           }
-          rows = new FieldRows(processingEnv, trees);
+          rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
         }
         final var field = (VariableElement) member;
         final var key = type.getQualifiedName() + "#" + field.getSimpleName();
@@ -1841,7 +1863,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       recordUnreadRows(carrier, field);
       return;
     }
-    final var rows = new FieldRows(processingEnv, trees);
+    final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
     // A side Lombok fills in may not have its getters in the round the field is first seen, so its
     // accessors would not resolve. The sides are read by name, without attributing the call, and
     // such a field is read a round later, once Lombok has patched the classes of the round before.
@@ -2725,7 +2747,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final FieldRows.Merged merged
   ) {
     final var target = merged.target();
-    final var call = new FieldRows(processingEnv, trees).initializerCall(field);
+    final var call = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter).initializerCall(field);
     if (!target.getTypeParameters().isEmpty()) {
       errorAt(trees, field, call, "a @Bridge merge builds a record that declares no type parameters");
       return;
@@ -3198,7 +3220,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       super.error(field, message);
       return;
     }
-    final var rows = new FieldRows(processingEnv, trees);
+    final var rows = new FieldRows(processingEnv, trees).writtenBy(this::writtenParameter);
     final var row = refusedProperty == null ? null : rows.rowReading(field, refusedProperty);
     final var call = row != null ? row : rows.initializerCall(field);
     final var label = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
@@ -7692,7 +7714,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       if (isPrimitiveWrapperPair(sf.type(), tf.type())) {
         // A chain refuses a null into a primitive, in the runtime path's words.
         final var fwdNullDefault = tf.type().getKind().isPrimitive()
-          ? nullIntoPrimitive(target, tf.name(), tf.type(), sf.name())
+          ? !chainLane()
+            ? nullIntoPrimitive(target, tf.name(), tf.type(), sf.name())
+            : writesPrimitive(target, tf.name())
+              ? nullIntoPrimitive(target, tf.name(), tf.type(), sf.name())
+              : null
           : null;
         final var bwdNullDefault = primitiveDefaultLiteral(sf.type().getKind()).orElse(null);
         plans.put(sf.name(), FieldPlan.primWrapper(fwdNullDefault, bwdNullDefault));
@@ -7874,9 +7900,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         );
         if (subPlan == null) return null;
         // The catch around the conversion names the source property.
-        final var primitiveDefault = tf.type().getKind().isPrimitive()
-          ? nullIntoPrimitive(target, tf.name(), tf.type(), null)
-          : null;
+        final var primitiveDefault =
+          tf.type().getKind().isPrimitive() && (!chainLane() || writesPrimitive(target, tf.name()))
+            ? nullIntoPrimitive(target, tf.name(), tf.type(), null)
+            : null;
         plans.put(sf.name(), primitiveDefault == null ? subPlan : subPlan.withForwardDefault(primitiveDefault));
         continue;
       }
@@ -8444,10 +8471,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var name = "__Nested" + nestedElements.size();
     nestedElements.put(name, new NestedElement(srcType, tgtType, FieldPlan.ofKind(FieldPlan.Kind.CONVERT, name)));
     builtInComponents.put(name, component);
-    if (chainLane() && tgtType.getKind().isPrimitive() && !srcType.getKind().isPrimitive()) builtInNeeded.put(
-      name,
-      nullIntoPrimitive(target, fieldTarget, tgtType, fieldSource)
-    );
+    if (
+      chainLane() &&
+      tgtType.getKind().isPrimitive() &&
+      !srcType.getKind().isPrimitive() &&
+      writesPrimitive(target, fieldTarget)
+    ) builtInNeeded.put(name, nullIntoPrimitive(target, fieldTarget, tgtType, fieldSource));
     return name;
   }
 

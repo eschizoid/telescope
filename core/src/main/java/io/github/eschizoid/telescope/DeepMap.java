@@ -1043,7 +1043,7 @@ public final class DeepMap {
             defaultStrategy == null ? null : BeanWriteStrategy.valueOf(defaultStrategy.name()),
             defaultWriterFactory
           );
-    final var overrideTable = groupOverridesByPair(overrides.toArray(Mapping<?, ?>[]::new), source, target);
+    final var overrideTable = groupOverridesByPair(overrides.toArray(Mapping<?, ?>[]::new), source, target, byName);
     final var cache = new PairCache(beanRefl, BackReferenceRows.of(backReferences, source, target), edit);
     cache.services = services;
     cache.chain = byName;
@@ -1534,7 +1534,7 @@ public final class DeepMap {
     if (!inherited.refused().isEmpty()) throw new IllegalStateException(inherited.refused().getFirst().message());
     if (inherited.applied().isEmpty()) return own;
     final var all = new ArrayList<Mapping<?, ?>>(own);
-    for (final var row : inherited.applied()) all.add(rootedRow(rowOf.get(row), key.source, key.target));
+    for (final var row : inherited.applied()) all.add(rootedRow(rowOf.get(row), key.source, key.target, false));
     return all;
   }
 
@@ -1678,7 +1678,8 @@ public final class DeepMap {
   private static Map<TypePair, List<Mapping<?, ?>>> groupOverridesByPair(
     final Mapping<?, ?>[] overrides,
     final Class<?> topSource,
-    final Class<?> topTarget
+    final Class<?> topTarget,
+    final boolean chain
   ) {
     // In the order each pair's first row was given, which is the order a refusal names them in.
     final var grouped = new LinkedHashMap<TypePair, List<Mapping<?, ?>>>();
@@ -1699,7 +1700,7 @@ public final class DeepMap {
           ? topTarget
           : keyed.targetClass();
       final var key = new TypePair(effectiveSource, effectiveTarget);
-      grouped.computeIfAbsent(key, __ -> new ArrayList<>()).add(rootedRow(row, topSource, topTarget));
+      grouped.computeIfAbsent(key, __ -> new ArrayList<>()).add(rootedRow(row, topSource, topTarget, chain));
     }
     return grouped;
   }
@@ -1715,7 +1716,12 @@ public final class DeepMap {
    * a predicate typed by the path's root. Every other row is returned unchanged.
    */
   @SuppressWarnings("unchecked")
-  private static Mapping<?, ?> rootedRow(final Mapping<?, ?> row, final Class<?> topSource, final Class<?> topTarget) {
+  private static Mapping<?, ?> rootedRow(
+    final Mapping<?, ?> row,
+    final Class<?> topSource,
+    final Class<?> topTarget,
+    final boolean chain
+  ) {
     return switch (row) {
       case Constant<?, ?, ?> c -> new Constant<>(
         targetRooted(c.targetTelescope(), "constant", topSource, topTarget, true, c.value()),
@@ -1733,7 +1739,7 @@ public final class DeepMap {
         refuseFunctionOffSource(c, path, topSource, topTarget);
         yield new ComputeFromSource<>(
           path,
-          intoProperty((Mapping.FromSource<Object, Object>) c.function(), topTarget, path)
+          intoProperty((Mapping.FromSource<Object, Object>) c.function(), topTarget, path, chain)
         );
       }
       case TelescopeTo<?, ?, ?> t -> new TelescopeTo<>(
@@ -1754,7 +1760,7 @@ public final class DeepMap {
         );
       }
       case Conditional<?, ?> c -> {
-        final var inner = rootedRow(c.inner(), topSource, topTarget);
+        final var inner = rootedRow(c.inner(), topSource, topTarget, chain);
         final var given = switch (c.inner()) {
           case FromTelescopeTo<?, ?, ?> t -> sourceRooted(t.sourceTelescope(), "to", topSource, topTarget).given();
           case TelescopeToTelescope<?, ?, ?> t -> sourceRooted(
@@ -1852,15 +1858,24 @@ public final class DeepMap {
    * {@code function}, its result written into the property of {@code target} that {@code path}'s
    * first hop names: through the primitive-wrapper iso where that property holds a primitive, so a
    * null result writes the primitive's default, as a conversion's result does; as it is otherwise.
+   * For a chain, what writes the property decides, the setter, constructor or builder, and a word
+   * into a primitive has refused its null already.
    */
   private static Mapping.FromSource<Object, Object> intoProperty(
     final Mapping.FromSource<Object, Object> function,
     final Class<?> target,
-    final Telescope<?, ?> path
+    final Telescope<?, ?> path,
+    final boolean chain
   ) {
     final var refl = Reflective.of(target);
-    final var type = refl.genericType(target, refl.normalize(path.firstHopName()));
+    final var name = refl.normalize(path.firstHopName());
+    final var type = refl.genericType(target, name);
     if (!(type instanceof Class<?> leaf) || !leaf.isPrimitive()) return function;
+    if (chain && !target.isRecord()) {
+      final var writer = refl.writerFor(target);
+      final var written = writer == null ? null : Beans.writtenClass(writer, name);
+      if (written != null && !written.isPrimitive()) return function;
+    }
     final var primitive = primitiveWrapperIso(MethodType.methodType(leaf).wrap().returnType(), leaf);
     final var written = function.andThen(primitive::to);
     return written::apply;
