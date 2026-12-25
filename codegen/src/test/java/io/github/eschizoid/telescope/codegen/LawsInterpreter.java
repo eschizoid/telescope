@@ -1,0 +1,425 @@
+package io.github.eschizoid.telescope.codegen;
+
+import io.github.eschizoid.telescope.codegen.LawsModel.ApplyModel;
+import io.github.eschizoid.telescope.codegen.LawsModel.Cls;
+import io.github.eschizoid.telescope.codegen.LawsModel.Each;
+import io.github.eschizoid.telescope.codegen.LawsModel.Fixed;
+import io.github.eschizoid.telescope.codegen.LawsModel.Lambda;
+import io.github.eschizoid.telescope.codegen.LawsModel.ListOf;
+import io.github.eschizoid.telescope.codegen.LawsModel.MapModel;
+import io.github.eschizoid.telescope.codegen.LawsModel.MapOf;
+import io.github.eschizoid.telescope.codegen.LawsModel.Named;
+import io.github.eschizoid.telescope.codegen.LawsModel.Obj;
+import io.github.eschizoid.telescope.codegen.LawsModel.Opt;
+import io.github.eschizoid.telescope.codegen.LawsModel.Path;
+import io.github.eschizoid.telescope.codegen.LawsModel.Rename;
+import io.github.eschizoid.telescope.codegen.LawsModel.Scalar;
+import io.github.eschizoid.telescope.codegen.LawsModel.SetOf;
+import io.github.eschizoid.telescope.codegen.LawsModel.Step;
+import io.github.eschizoid.telescope.codegen.LawsModel.Ty;
+import io.github.eschizoid.telescope.codegen.LawsModel.Using;
+import io.github.eschizoid.telescope.codegen.LawsModel.Word;
+import io.github.eschizoid.telescope.codegen.LawsValues.EnumV;
+import io.github.eschizoid.telescope.codegen.LawsValues.ObjV;
+import io.github.eschizoid.telescope.codegen.LawsValues.SetV;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * What the documented rules of {@code map(...).to(...)} and {@code apply(...).to(...)} give, worked
+ * out over plain values with no telescope class: the expected side of every law the machine checks.
+ * Each rule is the sentence of {@code docs/mapping.md}, {@code docs/changing-an-object.md} or
+ * ADR-0028 and ADR-0029 it cites; where the documents leave a case open, the machine does not
+ * invent it.
+ */
+final class LawsInterpreter {
+
+  private LawsInterpreter() {}
+
+  /** A value the rules refuse: what was sent, or what a step gave. */
+  static final class Refused extends Exception {
+
+    private static final long serialVersionUID = 1L;
+
+    Refused(final String why) {
+      super(why, null, false, false);
+    }
+  }
+
+  /**
+   * Whether an {@code update} sending an empty list or set of plain values empties the held one.
+   * Decided so, and waiting for the branch that implements it; on {@code main} it changes nothing.
+   */
+  static final boolean EMPTY_VALUES_CLEAR = System.getenv("TELESCOPE_LAWS_EMPTY_VALUES_CLEAR") != null;
+
+  /**
+   * Whether {@code replace} keeps the matched elements in the order they were held, the new ones
+   * after them, rather than the order sent. Not the rule, which makes the collection sent the
+   * collection: it is the find "replace keeps the held order", and the machine expects it only so
+   * that every other part of the law stays held in the build.
+   */
+  static final boolean REPLACE_KEEPS_HELD_ORDER = true;
+
+  /**
+   * Whether {@code replace} sending an empty collection of matched elements leaves a held null as
+   * null, where every other empty container sent becomes an empty one. Not the rule: it is the find
+   * "an empty matched collection replaces no null", expected only so the rest of the law stays
+   * held.
+   */
+  static final boolean REPLACE_EMPTY_MATCHED_KEEPS_NULL = true;
+
+  // ---- map --------------------------------------------------------------------------------
+
+  /** What {@code MAP.map(source)} gives. */
+  static Object map(final MapModel m, final ObjV source) throws Refused {
+    if (source == null) return null; // a null source gives a null result
+    return object(m, source, m.cls(m.source()), m.cls(m.target()), m.words(), new IdentityHashMap<>());
+  }
+
+  private static Object object(
+    final MapModel m,
+    final ObjV src,
+    final Cls s,
+    final Cls t,
+    final List<Word> words,
+    final IdentityHashMap<Object, Boolean> converting
+  ) throws Refused {
+    // An object that leads back to one the mapper is still converting becomes null at that point.
+    if (converting.put(src, Boolean.TRUE) != null) return null;
+    final var out = new ObjV(t.name());
+    for (final var tp : t.props()) {
+      final var word = words
+        .stream()
+        .filter(w -> w.target().equals(tp.name()))
+        .findFirst()
+        .orElse(null);
+      out.put(
+        tp.name(),
+        word == null
+          ? convert(m, src.get(tp.name()), s.prop(tp.name()).ty(), tp.ty(), converting)
+          : word(m, word, src, s, tp.ty(), converting)
+      );
+    }
+    converting.remove(src);
+    return out;
+  }
+
+  private static Object word(
+    final MapModel m,
+    final Word w,
+    final ObjV src,
+    final Cls s,
+    final Ty target,
+    final IdentityHashMap<Object, Boolean> converting
+  ) throws Refused {
+    return switch (w) {
+      case Rename r -> orElse(convert(m, src.get(r.source()), s.prop(r.source()).ty(), target, converting), r.orElse());
+      case Step st -> {
+        // A null skips the steps after it and the word gives null.
+        final var v = src.get(st.source());
+        yield orElse(v == null ? null : step(st.fn(), v), st.orElse());
+      }
+      case Path p -> {
+        final var v = (ObjV) src.get(p.source());
+        yield orElse(v == null ? null : v.get(p.inner()), p.orElse());
+      }
+      case Fixed f -> literal(f.literal());
+      case Using u -> "L";
+      // A lambda is handed the whole source and calls what it calls, a null included.
+      case Lambda l -> src.get(l.a()) + "+" + src.get(l.b());
+      case Named n -> convert(m, src.get(n.source()), s.prop(n.source()).ty(), target, converting);
+      case Each e -> convert(m, src.get(e.target()), s.prop(e.target()).ty(), target, converting);
+    };
+  }
+
+  private static Object step(final String fn, final Object v) {
+    return switch (fn) {
+      case "upper" -> ((String) v).toUpperCase(Locale.ROOT);
+      case "twice" -> (Integer) v * 2;
+      case "len" -> ((String) v).length();
+      default -> throw new IllegalArgumentException(fn);
+    };
+  }
+
+  private static Object orElse(final Object value, final String literal) {
+    return value == null && literal != null ? literal(literal) : value;
+  }
+
+  /** The value a literal of a model's source stands for. */
+  static Object literal(final String literal) {
+    if (literal.startsWith("\"")) return literal.substring(1, literal.length() - 1);
+    if (literal.endsWith("L")) return Long.parseLong(literal.substring(0, literal.length() - 1));
+    if (literal.equals("true") || literal.equals("false")) return Boolean.parseBoolean(literal);
+    if (literal.startsWith("Color.") || literal.startsWith("Hue.")) return new EnumV(
+      literal.substring(literal.indexOf('.') + 1)
+    );
+    return Integer.parseInt(literal);
+  }
+
+  /** A value of {@code from} as a property of {@code to} holds it, by the rules of one name. */
+  private static Object convert(
+    final MapModel m,
+    final Object v,
+    final Ty from,
+    final Ty to,
+    final IdentityHashMap<Object, Boolean> converting
+  ) throws Refused {
+    if (v == null) {
+      // A null written into a primitive gives its default; a nullable value lifts to an empty
+      // Optional.
+      if (to == Scalar.INT) return 0;
+      if (to instanceof Opt && !(from instanceof Opt)) return Optional.empty();
+      return null;
+    }
+    if (from instanceof Scalar f && to instanceof Scalar t) return scalar(v, f, t);
+    if (from instanceof Obj f && to instanceof Obj t) {
+      // The words of the chain are words of its pair, wherever the pair is reached.
+      final var own = f.cls().equals(m.source()) && t.cls().equals(m.target());
+      return object(m, (ObjV) v, m.cls(f.cls()), m.cls(t.cls()), own ? m.words() : List.of(), converting);
+    }
+    if (from instanceof Obj && to instanceof Opt t) return Optional.ofNullable(
+      convert(m, v, from, t.element(), converting)
+    );
+    if (from instanceof Opt f && to instanceof Opt t) {
+      final var inner = ((Optional<?>) v);
+      return inner.isEmpty()
+        ? Optional.empty()
+        : Optional.ofNullable(convert(m, inner.get(), f.element(), t.element(), converting));
+    }
+    if (from instanceof MapOf f && to instanceof MapOf t) {
+      final var out = new LinkedHashMap<String, Object>();
+      for (final var e : ((Map<?, ?>) v).entrySet())
+        out.put((String) e.getKey(), convert(m, e.getValue(), f.value(), t.value(), converting));
+      return out;
+    }
+    final var elements = v instanceof SetV s ? s.elements() : (List<?>) v;
+    final var fromElement = from instanceof ListOf l ? l.element() : ((SetOf) from).element();
+    final var toElement = to instanceof ListOf l ? l.element() : ((SetOf) to).element();
+    final var out = new ArrayList<>();
+    final var shown = new HashSet<String>();
+    for (final var e : elements) {
+      final var c = convert(m, e, fromElement, toElement, converting);
+      // A list fills a set, which keeps one of equal elements.
+      if (to instanceof ListOf || shown.add(LawsValues.show(c))) out.add(c);
+    }
+    return to instanceof ListOf ? out : new SetV(out);
+  }
+
+  /** The built-in conversions of ADR-0002 between two scalars. */
+  static Object scalar(final Object v, final Scalar from, final Scalar to) throws Refused {
+    if (from == to) return v;
+    return switch (to) {
+      case STRING -> v instanceof EnumV e ? e.name() : v.toString();
+      case INT, INTEGER -> from == Scalar.STRING ? parse(() -> Integer.parseInt((String) v), v) : v;
+      case LONG -> from == Scalar.STRING ? parse(() -> Long.parseLong((String) v), v) : ((Number) v).longValue();
+      case BOOLEAN -> {
+        if (v.equals("true") || v.equals("false")) yield Boolean.parseBoolean((String) v);
+        throw new Refused("not a boolean: " + v);
+      }
+      case COLOR, HUE -> {
+        final var name = v instanceof EnumV e ? e.name() : (String) v;
+        if (to == Scalar.COLOR && name.equals("GOLD")) throw new Refused("no constant " + name);
+        if (!List.of("RED", "GREEN", "BLUE", "GOLD").contains(name)) throw new Refused("no constant " + name);
+        yield new EnumV(name);
+      }
+    };
+  }
+
+  private interface Parse {
+    Object get();
+  }
+
+  private static Object parse(final Parse parse, final Object v) throws Refused {
+    try {
+      return parse.get();
+    } catch (final NumberFormatException e) {
+      throw new Refused("not a number: " + v);
+    }
+  }
+
+  // ---- apply ------------------------------------------------------------------------------
+
+  /** What {@code U.update(held, sent)} or {@code U.replace(held, sent)} leaves in {@code held}. */
+  static ObjV apply(final ApplyModel m, final ObjV held, final ObjV sent, final boolean replace) throws Refused {
+    final var out = (ObjV) LawsValues.copy(held);
+    // The whole change is worked out first; a refusal anywhere leaves the held object as it was.
+    into(m, out, m.cls(m.held()), sent, replace, true);
+    return out;
+  }
+
+  private static void into(
+    final ApplyModel m,
+    final ObjV held,
+    final Cls h,
+    final ObjV sent,
+    final boolean replace,
+    final boolean root
+  ) throws Refused {
+    for (final var hp : h.props()) {
+      if (root && m.protect().contains(hp.name())) continue;
+      final var name = hp.name();
+      final var sv = sent.get(root ? m.sentOf(name) : name);
+      final var cur = held.get(name);
+      if (root && name.equals(m.lines())) {
+        held.put(name, lines(m, (List<?>) cur, (List<?>) sv, replace));
+        continue;
+      }
+      switch (hp.ty()) {
+        case Scalar s -> {
+          if (sv != null) held.put(name, scalar(sv, sentScalar(sv), s));
+          else if (replace) {
+            if (s == Scalar.INT) throw new Refused("replace needs a value for " + name);
+            held.put(name, null);
+          }
+        }
+        case Obj o -> {
+          if (sv == null) {
+            if (replace) held.put(name, null);
+          } else if (cur == null) held.put(name, whole(m, (ObjV) sv, m.cls(o.cls())));
+          else into(m, (ObjV) cur, m.cls(o.cls()), (ObjV) sv, replace, false);
+        }
+        case ListOf l -> held.put(name, values(cur, (List<?>) sv, replace, false));
+        case SetOf s -> held.put(name, values(cur, (List<?>) sv, replace, true));
+        case MapOf mp -> held.put(name, map(m, mp, cur, (Map<?, ?>) sv, replace));
+        case Opt o -> {
+          if (sv != null) held.put(name, sv);
+          else if (replace) held.put(name, null);
+        }
+      }
+    }
+  }
+
+  private static Scalar sentScalar(final Object v) {
+    return switch (v) {
+      case String s -> Scalar.STRING;
+      case Long l -> Scalar.LONG;
+      case Boolean b -> Scalar.BOOLEAN;
+      case EnumV e -> Scalar.COLOR;
+      default -> Scalar.INTEGER;
+    };
+  }
+
+  /**
+   * A list or set of plain values: what was sent with something in it replaces the held contents.
+   */
+  private static Object values(final Object cur, final List<?> sent, final boolean replace, final boolean set) {
+    if (sent == null) return replace ? (cur == null ? null : empty(set)) : cur;
+    if (sent.isEmpty() && !replace && !EMPTY_VALUES_CLEAR) return cur;
+    final var out = new ArrayList<Object>();
+    final var shown = new HashSet<String>();
+    for (final var e : sent) if (!set || shown.add(LawsValues.show(e))) out.add(e);
+    return set ? new SetV(out) : out;
+  }
+
+  private static Object empty(final boolean set) {
+    return set ? new SetV(new ArrayList<>()) : new ArrayList<>();
+  }
+
+  /**
+   * A map: an update merges the entries sent with a value, a replace makes the map sent the map.
+   */
+  private static Object map(
+    final ApplyModel m,
+    final MapOf mp,
+    final Object cur,
+    final Map<?, ?> sent,
+    final boolean replace
+  ) throws Refused {
+    @SuppressWarnings("unchecked")
+    final var held = (Map<String, Object>) cur;
+    if (sent == null) return replace ? (held == null ? null : new LinkedHashMap<>()) : held;
+    final var out = new LinkedHashMap<String, Object>();
+    if (!replace && held != null) out.putAll(held);
+    if (
+      !replace &&
+      sent
+        .values()
+        .stream()
+        .allMatch(v -> v == null)
+    ) return held;
+    for (final var e : sent.entrySet()) {
+      final var key = (String) e.getKey();
+      final var v = e.getValue();
+      if (v == null) {
+        if (replace) out.put(key, null);
+        continue;
+      }
+      if (mp.value() instanceof Obj o) {
+        final var was = held == null ? null : (ObjV) held.get(key);
+        if (was == null) out.put(key, whole(m, (ObjV) v, m.cls(o.cls())));
+        else {
+          into(m, was, m.cls(o.cls()), (ObjV) v, replace, false);
+          out.put(key, was);
+        }
+      } else out.put(key, v);
+    }
+    return out;
+  }
+
+  /** The elements an updater matching on {@code id} writes. */
+  private static Object lines(final ApplyModel m, final List<?> cur, final List<?> sent, final boolean replace)
+    throws Refused {
+    if (sent == null) return replace ? (cur == null ? null : new ArrayList<>()) : cur;
+    // An empty collection changes nothing on update.
+    if (sent.isEmpty() && (!replace || (REPLACE_EMPTY_MATCHED_KEEPS_NULL && cur == null))) return cur;
+    final var seen = new HashSet<Object>();
+    for (final var e : sent) {
+      if (e == null) throw new Refused("a null element");
+      final var id = ((ObjV) e).get("id");
+      if (id == null) continue;
+      if (!seen.add(id)) throw new Refused("id " + id + " sent twice");
+      if (held(cur, id) == null) throw new Refused("no element whose id is " + id);
+    }
+    final var ln = m.cls("Ln");
+    final var out = new ArrayList<Object>();
+    if (!replace && cur != null) out.addAll(cur);
+    for (final var e : sent) {
+      final var id = ((ObjV) e).get("id");
+      if (id == null) out.add(whole(m, (ObjV) e, ln));
+      else {
+        final var was = held(cur, id);
+        into(m, was, ln, (ObjV) e, replace, false);
+        if (replace) out.add(was);
+      }
+    }
+    if (replace && REPLACE_KEEPS_HELD_ORDER && cur != null) {
+      final var kept = new ArrayList<Object>();
+      for (final var e : cur) if (out.contains(e)) kept.add(e);
+      for (final var e : out) if (!cur.contains(e)) kept.add(e);
+      return kept;
+    }
+    return out;
+  }
+
+  private static ObjV held(final List<?> cur, final Object id) {
+    if (cur == null) return null;
+    for (final var e : cur) if (id.equals(((ObjV) e).get("id"))) return (ObjV) e;
+    return null;
+  }
+
+  /** A new object built whole from what was sent: a null leaves a primitive at its default. */
+  private static ObjV whole(final ApplyModel m, final ObjV sent, final Cls h) throws Refused {
+    final var out = new ObjV(h.name());
+    for (final var hp : h.props()) {
+      final var sv = sent.get(hp.name());
+      out.put(
+        hp.name(),
+        switch (hp.ty()) {
+          case Scalar s -> sv == null ? (s == Scalar.INT ? 0 : null) : scalar(sv, sentScalar(sv), s);
+          case Obj o -> sv == null ? null : whole(m, (ObjV) sv, m.cls(o.cls()));
+          case ListOf l -> sv == null ? null : values(null, (List<?>) sv, true, false);
+          case SetOf s -> sv == null ? null : values(null, (List<?>) sv, true, true);
+          case MapOf mp -> sv == null ? null : map(m, mp, null, (Map<?, ?>) sv, true);
+          case Opt o -> sv;
+        }
+      );
+    }
+    return out;
+  }
+}

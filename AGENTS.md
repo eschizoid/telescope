@@ -789,6 +789,11 @@ processors it needs, and asserts on the generated output's text and on diagnosti
 The harness has a multi-processor overload (`compile(List<Processor>, sources)`) for any future cross-processor
 integration tests where order matters.
 
+`LawsTest` holds the laws of `docs/laws.md`. `LawsGenerator` invents models of `map` and `apply`, values and faults from
+a seed, `LawsMachine` compiles six models at a time into both columns and runs them, and `LawsInterpreter` works out
+each expected answer with no telescope class. A new rule of either chain is taught to the interpreter and named in
+`docs/laws.md`; a law the build cannot hold yet is in `LawsRun.KNOWN`, or behind a switch, named after its find.
+
 ### `:lombok` tests — file-based integration via Gradle
 
 The in-memory harness **does not work for Lombok** (see the round-ordering note above). Lombok integration tests live as
