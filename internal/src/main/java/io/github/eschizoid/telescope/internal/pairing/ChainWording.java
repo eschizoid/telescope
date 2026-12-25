@@ -673,9 +673,27 @@ public final class ChainWording {
     final String verb,
     final String element
   ) {
+    return eachMisfit(field, "each", owner, property, type, verb, element);
+  }
+
+  /**
+   * As {@link #eachMisfit(String, String, String, String, String, String)}, for the word {@code
+   * word} converting each element, {@code each} or {@code from}.
+   */
+  public static String eachMisfit(
+    final String field,
+    final String word,
+    final String owner,
+    final String property,
+    final String type,
+    final String verb,
+    final String element
+  ) {
     return (
       field +
-      ": each converts " +
+      ": " +
+      word +
+      " converts " +
       owner +
       "." +
       property +

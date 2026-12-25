@@ -1915,33 +1915,65 @@ public final class ChainRules<T> {
     final T mapperSource,
     final T mapperTarget
   ) {
-    final var read = propertyOf(source, property);
-    if (read == null) return ChainWording.eachUnread(
+    return eachRefusal(field, "each", source, target, property, property, mapperSource, mapperTarget);
+  }
+
+  /**
+   * The refusal of {@code word}, {@code each} or {@code from}, filling the container property
+   * {@code written} of {@code target} from the source property {@code read}, each element through
+   * a mapper of {@code mapperSource} into {@code mapperTarget}, or null: the source has no such
+   * property, or either side is not a container whose elements the mapper converts.
+   */
+  public String eachRefusal(
+    final String field,
+    final String word,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    final var sent = propertyOf(source, read);
+    if (sent == null) return ChainWording.eachUnread(
       field,
       props.simpleName(source),
       props.simpleName(target),
-      property
+      read
     );
-    final var sourceView = rules.containerViewOf(read.member());
+    final var sourceView = rules.containerViewOf(sent.member());
     if (sourceView == null || !fits(sourceView.elementType(), mapperSource)) return ChainWording.eachMisfit(
       field,
+      word,
       props.simpleName(source),
-      property,
-      shown(read.declared()),
+      read,
+      shown(sent.declared()),
       "takes",
       props.simpleName(mapperSource)
     );
-    final var written = propertyOf(target, property);
-    final var targetView = written == null ? null : rules.containerViewOf(written.member());
+    final var filled = propertyOf(target, written);
+    final var targetView = filled == null ? null : rules.containerViewOf(filled.member());
     if (targetView == null || !fits(mapperTarget, targetView.elementType())) return ChainWording.eachMisfit(
       field,
+      word,
       props.simpleName(target),
-      property,
-      written == null ? "missing" : shown(written.declared()),
+      written,
+      filled == null ? "missing" : shown(filled.declared()),
       "makes",
       props.simpleName(mapperTarget)
     );
     return null;
+  }
+
+  /**
+   * Whether a mapper of {@code mapperSource} named after a step giving {@code read} converts each
+   * element the step gives, rather than what it gives: {@code read} is a list, a set, a map or an
+   * {@code Optional}, and the mapper does not take it whole.
+   */
+  public boolean convertsElements(final T read, final T mapperSource) {
+    if (read == null || mapperSource == null || fits(read, mapperSource)) return false;
+    final var view = rules.containerViewOf(read);
+    return view != null && view.elementType() != null;
   }
 
   /** {@code type} as a message shows it, by simple names, as {@code List<CartItem>}. */
@@ -1973,11 +2005,27 @@ public final class ChainRules<T> {
     final T mapperSource,
     final T mapperTarget
   ) {
-    final var read = propertyOf(source, property);
-    final var written = propertyOf(target, property);
-    if (read == null || written == null) return false;
-    final var sourceView = rules.containerViewOf(read.member());
-    final var targetView = rules.containerViewOf(written.member());
+    return elementsArePair(source, target, property, property, mapperSource, mapperTarget);
+  }
+
+  /**
+   * Whether the elements of the source container {@code read} and the target container {@code
+   * written} are exactly the classes {@code mapperSource} and {@code mapperTarget}, so that the
+   * pair of elements is the pair the mapper a word names declares.
+   */
+  public boolean elementsArePair(
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget
+  ) {
+    final var sent = propertyOf(source, read);
+    final var filled = propertyOf(target, written);
+    if (sent == null || filled == null) return false;
+    final var sourceView = rules.containerViewOf(sent.member());
+    final var targetView = rules.containerViewOf(filled.member());
     return (
       sourceView != null &&
       targetView != null &&

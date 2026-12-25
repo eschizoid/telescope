@@ -293,6 +293,58 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
     }
 
+    /**
+     * Fills the property with what {@code mapper} makes of each element of the source collection
+     * {@code step} reads, as {@code from(PlaceOrderV2::items, LINE)}: a mapper named after a step
+     * converts what the step gives, or each element where it gives several. It is {@code each}
+     * under another name, and fills a list, a set or a collection as {@code each} does. Null where
+     * {@code step} gives null. Where the property holds no element {@code mapper} makes, the
+     * mapper is refused when it is built.
+     *
+     * @param step the source collection, as a method reference
+     * @param mapper the mapper converting one element
+     * @param <M> the source collection's element
+     * @return the chain, which takes an {@code orElse} next
+     */
+    // Overloads differing only in the functional interface one position takes are ambiguous for an
+    // implicitly typed lambda there, which the overloads lint reports; this word takes a step.
+    @SuppressWarnings("overloads")
+    public <M> Sourced<A, B, X> from(final Telescope.IterableAccessor<A, M> step, final Mapper<? super M, ?> mapper) {
+      return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
+    }
+
+    /**
+     * Fills the property with what {@code mapper} makes of each value of the source map {@code
+     * step} reads, under the same key, as {@code each} does for a map of one name. Null where
+     * {@code step} gives null.
+     *
+     * @param step the source map, as a method reference
+     * @param mapper the mapper converting one value
+     * @param <M> the source map's value
+     * @return the chain, which takes an {@code orElse} next
+     */
+    @SuppressWarnings("overloads")
+    public <M> Sourced<A, B, X> from(final Telescope.MapAccessor<A, M> step, final Mapper<? super M, ?> mapper) {
+      return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
+    }
+
+    /**
+     * Fills the property with what {@code mapper} makes of the value inside the {@code Optional}
+     * {@code step} reads, and an empty one where it is empty. Null where {@code step} gives null.
+     *
+     * @param step the source {@code Optional}, as a method reference
+     * @param mapper the mapper converting its value
+     * @param <M> what the {@code Optional} holds
+     * @return the chain, which takes an {@code orElse} next
+     */
+    @SuppressWarnings("overloads")
+    public <M> Sourced<A, B, X> from(
+      final Telescope.OptionalAccessor<A, M> step,
+      final Mapper<? super M, ?> mapper
+    ) {
+      return chain.sourced(new ChainWord.Through(target, Objects.requireNonNull(step, "step"), mapper, null));
+    }
+
     private Sourced<A, B, X> path(final Accessor<?, ?>... steps) {
       for (final var step : steps) Objects.requireNonNull(step, "step");
       return chain.sourced(new ChainWord.FromSource(target, List.of(steps), null));
@@ -1383,6 +1435,9 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         }
         case ChainWord.Through through -> {
           final var read = property(through.step(), source);
+          // A mapper named after a step giving several converts each element, as an each of the
+          // source property's name does.
+          if (convertsElements(through)) refuseEach(name, "from", through.target(), read, written, through.mapper());
           rows.add(
             new Each<>(
               source,
@@ -1404,38 +1459,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
           );
         }
         case ChainWord.EachOf each -> {
-          final var refusal = RULES.eachRefusal(
-            name,
-            source,
-            target,
-            written,
-            each.mapper().sourceClass(),
-            each.mapper().targetClass()
-          );
-          if (refusal != null) throw new IllegalStateException(refusal);
-          final var mapperLabel =
-            each.mapper() instanceof MapChain<?, ?> chain
-              ? chain.label()
-              : "the mapper of " +
-                each.mapper().sourceClass().getSimpleName() +
-                " to " +
-                each.mapper().targetClass().getSimpleName();
-          final var sentBack = RULES.backReferenceSent(
-            name,
-            "each(" +
-              target.getSimpleName() +
-              "::" +
-              LambdaIntrospection.methodNameOf(each.target()) +
-              ", " +
-              mapperLabel +
-              ")",
-            target,
-            written,
-            each.mapper().sourceClass(),
-            each.mapper().targetClass(),
-            mapperLabel
-          );
-          if (sentBack != null) throw new IllegalStateException(sentBack);
+          refuseEach(name, "each", each.target(), written, written, each.mapper());
           rows.add(new Each<>(source, written, (Accessor<B, ?>) each.target(), each.mapper()));
           keyed.add(new PairWalk.KeyedRow<>(source, target, PairWalk.RowKind.CONVERTING, written, tgt));
         }
@@ -1454,6 +1478,62 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var all = inDeclaredOrder(rows, filled);
     for (final var pair : checked.casePairs()) all.add(Cases.cases((Class<?>) pair.source(), (Class<?>) pair.target()));
     return all.toArray(MapStep[]::new);
+  }
+
+  /**
+   * Refuses {@code word}, an {@code each} or a {@code from(step, MAPPER)} converting each element,
+   * filling the container {@code written} through {@code accessor} from the source container
+   * {@code read}, where the mapper converts no element of either, and where what an element is made
+   * from sends the back-reference the container points each element at.
+   */
+  private void refuseEach(
+    final String name,
+    final String word,
+    final Accessor<?, ?> accessor,
+    final String read,
+    final String written,
+    final Mapper<?, ?> mapper
+  ) {
+    final var refusal = RULES.eachRefusal(
+      name,
+      word,
+      source,
+      target,
+      read,
+      written,
+      mapper.sourceClass(),
+      mapper.targetClass()
+    );
+    if (refusal != null) throw new IllegalStateException(refusal);
+    final var mapperLabel =
+      mapper instanceof MapChain<?, ?> chain
+        ? chain.label()
+        : "the mapper of " + mapper.sourceClass().getSimpleName() + " to " + mapper.targetClass().getSimpleName();
+    final var accessorText = target.getSimpleName() + "::" + LambdaIntrospection.methodNameOf(accessor);
+    final var sentBack = RULES.backReferenceSent(
+      name,
+      word.equals("each")
+        ? "each(" + accessorText + ", " + mapperLabel + ")"
+        : "set(" + accessorText + ").from(" + source.getSimpleName() + "::" + read + ", " + mapperLabel + ")",
+      target,
+      written,
+      mapper.sourceClass(),
+      mapper.targetClass(),
+      mapperLabel
+    );
+    if (sentBack != null) throw new IllegalStateException(sentBack);
+  }
+
+  /**
+   * Whether {@code through}, a {@code from(step, MAPPER)}, converts each element its step gives
+   * rather than what the step gives, by the one rule both paths ask.
+   */
+  boolean convertsElements(final ChainWord.Through through) {
+    if (through.step() == null || through.mapper() == null || LambdaIntrospection.isLambda(through.step())) {
+      return false;
+    }
+    final var read = READS.memberType(source, property(through.step(), source));
+    return RULES.convertsElements(read, through.mapper().sourceClass());
   }
 
   /**

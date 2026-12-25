@@ -928,7 +928,12 @@ final class Explaining {
   private static List<Block> belowWord(final ChainWord word, final Class<?> owner, final Context context) {
     return switch (word) {
       case ChainWord.Once once -> belowWord(once.word(), owner, context);
-      case ChainWord.Through through -> namedLines(through.mapper(), context, null);
+      // A from(step, MAPPER) converting each element of a collection sets its back-reference too.
+      case ChainWord.Through through -> namedLines(
+        through.mapper(),
+        context,
+        through.step() == null ? null : back(owner, through.target())
+      );
       case ChainWord.Updating updating -> namedLines(updating.updater(), context, null);
       case ChainWord.EachOf each -> namedLines(each.named(), context, back(owner, each.target()));
       case ChainWord.EachEdit each -> namedLines(each.mapper(), context, back(owner, each.target()));

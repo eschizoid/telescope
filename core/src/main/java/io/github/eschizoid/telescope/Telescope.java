@@ -124,6 +124,19 @@ public sealed class Telescope<
   @FunctionalInterface
   public interface MapAccessor<A, V> extends Accessor<A, Map<?, V>> {}
 
+  /**
+   * An {@link Accessor} of a property holding an {@link Optional}, the form {@code from(step,
+   * MAPPER)} of a {@code map(...).to(...)} mapper takes for an {@code Optional} whose value goes
+   * through a mapper.
+   *
+   * <p>Users never write the name: a method reference whose method returns an {@code Optional},
+   * such as {@code OrderDto::coupon}, converts to it, and Java picks the {@code from} taking it over
+   * the one taking a plain {@code Accessor}. It exists because two overloads differing only in an
+   * {@code Accessor}'s type arguments erase to one method.
+   */
+  @FunctionalInterface
+  public interface OptionalAccessor<A, V> extends Accessor<A, Optional<V>> {}
+
   // Package-private — read by the conversion-builder classes in this same package (e.g.
   // BeanTo's iso-unwrap check, TwoWayMapper's asTelescope) AND by the holder-extraction helpers
   // below

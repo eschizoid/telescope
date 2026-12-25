@@ -484,6 +484,29 @@ public final class ApplyWording {
   }
 
   /**
+   * A {@code setOnce(written).from(step, mapper)} whose updater changes each element of a
+   * collection or a map: the elements are matched, added and kept as an {@code each} says, and a
+   * {@code setOnce} of the updater's own says what only a new element takes.
+   */
+  public static String eachOnce(final String field, final String written, final String mapper) {
+    return (
+      field +
+      ": setOnce(" +
+      written +
+      ").from(..., " +
+      mapper +
+      ") changes each element through " +
+      mapper +
+      ", and setOnce writes only an object a change makes" +
+      "\n  Write set(" +
+      written +
+      ").from(...), and setOnce in " +
+      mapper +
+      " for what only a new element takes"
+    );
+  }
+
+  /**
    * The name a refusal proposes for the constant holding an updater of the objects {@code property}
    * holds: the property's name in capitals, its words joined by underscores.
    */

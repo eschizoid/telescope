@@ -198,6 +198,42 @@ public sealed class ApplyChain<P, E> extends Updater<P, E> permits ApplyChain.So
       return chain.sourced(held(new ChainWord.Updating(target, Objects.requireNonNull(step, "step"), updater, null)));
     }
 
+    /**
+     * Writes each element of the held collection through {@code updater}, from the sent collection
+     * {@code step} reads, as {@code from(OrderChanges::items, LINE)}: an updater named after a step
+     * changes what the step gives, or each element where it gives several. It is {@code each} under
+     * another name: an update changes each held element a sent key matches, adds each sent element
+     * with no key and keeps the held elements not sent; a replace also removes them.
+     *
+     * @param step the sent collection, as a method reference
+     * @param updater the updater changing one element
+     * @param <M> the sent collection's element
+     * @return the chain
+     */
+    // Overloads differing only in the functional interface one position takes are ambiguous for an
+    // implicitly typed lambda there, which the overloads lint reports; this word takes a step.
+    @SuppressWarnings("overloads")
+    public <M> ApplyChain<P, E> from(
+      final Telescope.IterableAccessor<P, M> step,
+      final Updater<? super M, ?> updater
+    ) {
+      return chain.and(held(new ChainWord.Updating(target, Objects.requireNonNull(step, "step"), updater, null)));
+    }
+
+    /**
+     * Writes each object of the held map through {@code updater}, from the sent map {@code step}
+     * reads, key by key, as {@code each} does for a map of one name.
+     *
+     * @param step the sent map, as a method reference
+     * @param updater the updater changing one value
+     * @param <M> the sent map's value
+     * @return the chain
+     */
+    @SuppressWarnings("overloads")
+    public <M> ApplyChain<P, E> from(final Telescope.MapAccessor<P, M> step, final Updater<? super M, ?> updater) {
+      return chain.and(held(new ChainWord.Updating(target, Objects.requireNonNull(step, "step"), updater, null)));
+    }
+
     private Sourced<P, E, X> path(final Accessor<?, ?>... steps) {
       for (final var step : steps) Objects.requireNonNull(step, "step");
       return chain.sourced(held(new ChainWord.FromSource(target, List.of(steps), null)));

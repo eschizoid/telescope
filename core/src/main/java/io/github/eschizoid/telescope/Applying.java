@@ -295,6 +295,29 @@ final class Applying implements ApplyCode<Object, Object> {
                 continue;
               }
               final var matched = mapper instanceof ApplyChain<?, ?> chain && chain.code().keyed();
+              // An updater named after a step giving several changes each element, as an each of
+              // the sent property's name does.
+              if (updatesElements(updating, sent)) {
+                ruleWords.add(
+                  new ApplyRules.Word<>(
+                    ApplyRules.Kind.EACH,
+                    property,
+                    written,
+                    read(updating.step(), sent),
+                    mapper.sourceClass(),
+                    mapper.targetClass(),
+                    matched,
+                    nameOfMapper(mapper),
+                    excepted(mapper),
+                    false,
+                    updating.orElse() != null,
+                    once,
+                    matched ? List.of() : incomplete((ApplyChain<?, ?>) mapper)
+                  )
+                );
+                nested.add(mapper);
+                break;
+              }
               ruleWords.add(
                 new ApplyRules.Word<>(
                   ApplyRules.Kind.UPDATER,
@@ -500,9 +523,35 @@ final class Applying implements ApplyCode<Object, Object> {
     return plan.rules().incomplete();
   }
 
+  /**
+   * {@code word} as the {@code each} it is: itself, or a {@code from(step, UPDATER)} changing each
+   * element, which writes its held property as an {@code each} of the sent property's name does.
+   */
+  private static ChainWord.EachEdit eachOf(final ChainWord word) {
+    return switch (word instanceof ChainWord.Once once ? once.word() : word) {
+      case ChainWord.EachEdit each -> each;
+      case ChainWord.Updating updating -> new ChainWord.EachEdit(updating.target(), updating.updater());
+      default -> throw new IllegalStateException("an each step of a word that is no each: " + word);
+    };
+  }
+
   /** How a message names {@code mapper}: the field holding it, or its type. */
   private static String nameOfMapper(final Updater<?, ?> mapper) {
     return ((ApplyChain<?, ?>) mapper).built().name();
+  }
+
+  /**
+   * Whether {@code updating}, a {@code from(step, UPDATER)}, changes each element its step gives
+   * rather than one nested object, by the one rule both paths ask.
+   */
+  static boolean updatesElements(final ChainWord.Updating updating, final Class<?> sent) {
+    if (updating.updater() == null || LambdaIntrospection.isLambda(updating.step())) return false;
+    final var read = read(updating.step(), sent);
+    if (read == null) return false;
+    for (final var each : PROPS.properties(sent)) {
+      if (each.name().equals(read)) return RULES.updatesElements(each.member(), updating.updater().sourceClass());
+    }
+    return false;
   }
 
   /** The sent property {@code step}, a first step, reads, or null where it reads none. */
@@ -847,7 +896,7 @@ final class Applying implements ApplyCode<Object, Object> {
           sent,
           held,
           each,
-          (ChainWord.EachEdit) plan.words().get(each.word()),
+          eachOf(plan.words().get(each.word())),
           path,
           sentPath + "." + each.sent(),
           services
@@ -857,7 +906,7 @@ final class Applying implements ApplyCode<Object, Object> {
           sent,
           held,
           each,
-          (ChainWord.EachEdit) plan.words().get(each.word()),
+          eachOf(plan.words().get(each.word())),
           path,
           sentPath + "." + each.sent(),
           services

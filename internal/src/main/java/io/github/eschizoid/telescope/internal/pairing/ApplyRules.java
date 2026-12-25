@@ -826,14 +826,15 @@ public final class ApplyRules<T> {
     final Set<String> read
   ) {
     final var name = property.name();
-    final var wordText = "each(" + word.written() + ", " + word.mapper() + ")";
+    final var sentAs = word.reads() != null ? word.reads() : name;
+    final var wordText = wordText(word);
     final var heldType = property.member();
-    final var sentProperty = sentProps.get(name);
+    final var sentProperty = sentProps.get(sentAs);
     if (sentProperty == null) {
-      refusals.add(ApplyWording.eachUnsent(field, wordText, name, sentName));
+      refusals.add(ApplyWording.eachUnsent(field, wordText, sentAs, sentName));
       return;
     }
-    read.add(name);
+    read.add(sentAs);
     final var heldArgs = props.typeArgumentsAs(heldType, PropertySystem.WellKnown.MAP);
     final var sentArgs = map(sentProperty.member())
       ? props.typeArgumentsAs(sentProperty.member(), PropertySystem.WellKnown.MAP)
@@ -883,10 +884,24 @@ public final class ApplyRules<T> {
       refusals.addAll(word.elementIncomplete());
       return;
     }
-    steps.add(new EachValue<>(name, name, heldType, at));
+    steps.add(new EachValue<>(name, sentAs, heldType, at));
   }
 
-  /** An {@code each} at {@code at}, writing collection {@code property} from its sent namesake. */
+  /**
+   * Whether an updater of {@code updaterSent} named after a step giving {@code read} changes each
+   * element the step gives, rather than one nested object: {@code read} is a collection or a map,
+   * and the updater does not take it whole.
+   */
+  public boolean updatesElements(final T read, final T updaterSent) {
+    if (read == null || updaterSent == null) return false;
+    if (props.isAssignable(props.erasure(read), props.erasure(updaterSent))) return false;
+    return map(read) || props.isSubtypeOf(props.rawType(read), PropertySystem.WellKnown.COLLECTION);
+  }
+
+  /**
+   * An {@code each} at {@code at}, writing collection {@code property} from its sent namesake, or
+   * from the sent property a {@code from(step, UPDATER)} reads.
+   */
   private void each(
     final String field,
     final Word<T> word,
@@ -902,8 +917,13 @@ public final class ApplyRules<T> {
     final Set<String> read
   ) {
     final var name = property.name();
-    final var wordText = "each(" + word.written() + ", " + word.mapper() + ")";
+    final var sentAs = word.reads() != null ? word.reads() : name;
+    final var wordText = wordText(word);
     final var heldType = property.member();
+    if (word.once()) {
+      refusals.add(ApplyWording.eachOnce(field, word.written(), word.mapper()));
+      return;
+    }
     if (map(heldType)) {
       eachValue(field, word, at, property, sentProps, heldName, sentName, refusals, steps, read);
       return;
@@ -912,12 +932,12 @@ public final class ApplyRules<T> {
       refusals.add(ApplyWording.eachNoCollection(field, wordText, heldName + "." + name));
       return;
     }
-    final var sentProperty = sentProps.get(name);
+    final var sentProperty = sentProps.get(sentAs);
     if (sentProperty == null) {
-      refusals.add(ApplyWording.eachUnsent(field, wordText, name, sentName));
+      refusals.add(ApplyWording.eachUnsent(field, wordText, sentAs, sentName));
       return;
     }
-    read.add(name);
+    read.add(sentAs);
     final var heldElement = element(heldType);
     final var sentElement = element(sentProperty.member());
     if (
@@ -946,7 +966,7 @@ public final class ApplyRules<T> {
           wordText,
           props.simpleName(word.elementHeld()),
           heldName + "." + name,
-          sentName + "." + name,
+          sentName + "." + sentAs,
           valuesFit(heldType, sentProperty.member())
         )
       );
@@ -1010,7 +1030,17 @@ public final class ApplyRules<T> {
       );
       return;
     }
-    steps.add(new Each<>(name, name, at, writable ? mappedBy : null));
+    steps.add(new Each<>(name, sentAs, at, writable ? mappedBy : null));
+  }
+
+  /**
+   * {@code word}, an {@code each} or a {@code from(step, UPDATER)} changing each element, as a
+   * refusal shows it.
+   */
+  private static String wordText(final Word<?> word) {
+    return word.reads() == null
+      ? "each(" + word.written() + ", " + word.mapper() + ")"
+      : "set(" + word.written() + ").from(..., " + word.mapper() + ")";
   }
 
   /**
