@@ -272,8 +272,10 @@ A point some bean's type is assignable to, wildcards included, is left to ArC, w
 
 A mapper field `telescope-codegen` generated no code for logs one `WARNING` naming the field and why, the first time it
 is used. Starting the JVM, or the native executable, with `-Dtelescope.require-generated=true` turns that into a failure
-there, naming the field, the pair and the fix. It is a JVM switch, not an extension setting. A static mapper field in a
-test class is refused too, so set it in production JVM flags or in a test task of its own. See
+of the startup, before the startup event, for every such mapper and updater field of the application's index, naming
+them all at once, each with its pair and the fix; a field of a module the application does not index is refused where
+its bean is built. It is a JVM switch, not an extension setting. A static mapper field in a test class is refused too,
+so set it in production JVM flags or in a test task of its own. See
 [Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
 
 ### Mappers that ask a bean

@@ -185,10 +185,11 @@ Two beans of the type, or a bean whose qualifier does not match, are reported by
 ### Which path each field runs
 
 A mapper field `telescope-codegen` generated no code for logs one `WARNING` naming the field and why, the first time it
-is used. Starting the JVM with `-Dtelescope.require-generated=true` turns that into a failure there, naming the field,
-the pair and the fix. It is a JVM switch, not a starter setting. A static mapper field in a test class is refused too,
-so set it in production JVM flags or in a test task of its own. See
-[Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
+is used. Starting the JVM with `-Dtelescope.require-generated=true` turns that into a failure of the startup, before any
+bean is built, for every such mapper and updater field under the application's auto-configuration packages, naming them
+all at once, each with its pair and the fix; a library's field is refused where its bean is built. It is a JVM switch,
+not a starter setting. A static mapper field in a test class is refused too, so set it in production JVM flags or in a
+test task of its own. See [Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs).
 
 ### Mappers that ask a bean
 
