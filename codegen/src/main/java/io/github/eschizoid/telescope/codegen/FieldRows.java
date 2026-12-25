@@ -202,6 +202,12 @@ final class FieldRows {
     // A nested class a chain this chain names maps, which leaves that chain on the runtime path,
     // and this one with it; null where there is none.
     TypeElement nestedThrough,
+    // A mapper field compiled apart whose generated class is not on the class path, which leaves
+    // this chain on the runtime path; null where there is none.
+    VariableElement apartMapper,
+    // The generated classes of mapper fields compiled apart that this chain calls, each with the
+    // field as a refusal names it; empty where there is none.
+    Map<String, String> apartCalls,
     // For a chain, the static methods its generated mapper declares for its words: a from of
     // steps
     // that are not all properties, and each orElse. Empty for every other field.
@@ -396,6 +402,12 @@ final class FieldRows {
   static String bridgeSimpleName(final TypeElement source, final TypeElement target) {
     return source.getSimpleName() + "To" + target.getSimpleName() + "Bridge";
   }
+
+  /**
+   * The constant a generated mapper holds naming the field it was written for, as {@code
+   * shop.OrderMappers#ORDER}.
+   */
+  static final String MAPPER_FIELD = "MAPPER_FIELD";
 
   /**
    * The simple name of the class the chain {@code field} holds is generated as, after the class
@@ -1968,6 +1980,77 @@ final class FieldRows {
     private TypeElement nestedThrough;
 
     /**
+     * A mapper field compiled apart these words name, with no generated class in sight, or null.
+     */
+    private VariableElement apartMapper;
+
+    /** The generated classes of mapper fields compiled apart these words call, with each field. */
+    private final Map<String, String> apartCalls = new LinkedHashMap<>();
+
+    /**
+     * The generated class a word naming {@code mapperField} converts through, by its qualified
+     * name: the field's own class for a chain, the pair's bridge for any other mapper. The rows of
+     * a field compiled apart are not in sight, so it is the class the marker its compilation left
+     * names for that very field, which {@link #namesApart} has found on the class path.
+     */
+    private String generatedOf(
+      final VariableElement mapperField,
+      final DeclaredType mapperSource,
+      final DeclaredType mapperTarget
+    ) {
+      final var tree = trees.getTree(mapperField);
+      if (tree == null) {
+        final var owner = (TypeElement) mapperField.getEnclosingElement();
+        final var generated = markedClass(mapperField);
+        apartCalls.putIfAbsent(generated, owner.getSimpleName() + "." + mapperField.getSimpleName());
+        return generated;
+      }
+      final var owner = (TypeElement) mapperField.getEnclosingElement();
+      final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
+      final var prefix = ownerPkg.isEmpty() ? "" : ownerPkg + ".";
+      return tree instanceof VariableTree named && chainOf(named.getInitializer()) != null
+        ? prefix + chainSimpleName(mapperField)
+        : prefix + bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement());
+    }
+
+    /**
+     * The generated class written for {@code mapperField}, a chain compiled apart: the class its
+     * name rule gives, where it is on the class path and holds the constant {@link #MAPPER_FIELD}
+     * naming that very field, else null. A class of the same name written for another field, as one
+     * of a nested class of the same simple name, is never taken for it; an older-form field, whose
+     * bridge holds no such constant, runs on the runtime path.
+     */
+    private String markedClass(final VariableElement mapperField) {
+      final var owner = (TypeElement) mapperField.getEnclosingElement();
+      final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
+      final var generated = (ownerPkg.isEmpty() ? "" : ownerPkg + ".") + chainSimpleName(mapperField);
+      final var type = env.getElementUtils().getTypeElement(generated);
+      if (type == null) return null;
+      final var field = owner.getQualifiedName() + "#" + mapperField.getSimpleName();
+      for (final var member : ElementFilter.fieldsIn(type.getEnclosedElements())) {
+        if (member.getSimpleName().contentEquals(MAPPER_FIELD) && field.equals(member.getConstantValue())) {
+          return generated;
+        }
+      }
+      return null;
+    }
+
+    /**
+     * Whether {@code mapperField} was compiled apart with no generated class its marker names for
+     * it on the class path, which leaves this chain on the runtime path; the field is kept for the
+     * note on this chain.
+     */
+    private boolean namesApart(
+      final VariableElement mapperField,
+      final DeclaredType mapperSource,
+      final DeclaredType mapperTarget
+    ) {
+      if (trees.getTree(mapperField) != null || markedClass(mapperField) != null) return false;
+      if (apartMapper == null) apartMapper = mapperField;
+      return true;
+    }
+
+    /**
      * Whether {@code mapperField} holds a chain mapping a nested class, which runs on the runtime
      * path with no generated class to convert through; the class is kept for the note on this
      * chain.
@@ -2364,33 +2447,16 @@ final class FieldRows {
       if (later != null) return later;
       final var mark = orElse == null ? "" : "?";
       final var label = mapperField.getEnclosingElement().getSimpleName() + "." + mapperField.getSimpleName();
-      if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
+      if (
+        namesNestedChain(mapperField, mapperSource, mapperTarget) || namesApart(mapperField, mapperSource, mapperTarget)
+      ) {
         rowKinds.add("From");
         rowAccessors.add(">" + t.method() + mark);
         chain.add(new PairWalk.KeyedRow<>(source.asType(), target.asType(), PairWalk.RowKind.KEEP, null, t.method()));
         return null;
       }
-      final var owner = (TypeElement) mapperField.getEnclosingElement();
-      final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
-      final var via =
-        (ownerPkg.isEmpty() ? "" : ownerPkg + ".") +
-        (trees.getTree(mapperField) instanceof VariableTree named && chainOf(named.getInitializer()) != null
-          ? chainSimpleName(mapperField)
-          : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
-      if (env.getElementUtils().getTypeElement(via) == null) {
-        if (trees.getTree(mapperField) == null) {
-          return new Refused(
-            mapperArg,
-            fieldName +
-              ": from names " +
-              label +
-              ", whose generated mapper " +
-              via +
-              " is not on the class path\n  Run the annotation processor where that field is compiled"
-          );
-        }
-        awaits.add(via);
-      }
+      final var via = generatedOf(mapperField, mapperSource, mapperTarget);
+      if (env.getElementUtils().getTypeElement(via) == null) awaits.add(via);
       final var called = via + ".forward(" + SOURCE + ")";
       final var filled = defaultedOr(called, (String) helper);
       final var valueText = t.primitive()
@@ -2930,7 +2996,9 @@ final class FieldRows {
         written.containsKey(s.property()) && !Objects.equals(conversions.get(s.property()), mapperField);
       final var refusal = again ? null : write(word, s.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
-      if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
+      if (
+        namesNestedChain(mapperField, mapperSource, mapperTarget) || namesApart(mapperField, mapperSource, mapperTarget)
+      ) {
         rowKinds.add("From");
         rowAccessors.add(s.method() + ">" + t.method() + mark);
         chain.add(
@@ -2938,13 +3006,7 @@ final class FieldRows {
         );
         return null;
       }
-      final var owner = (TypeElement) mapperField.getEnclosingElement();
-      final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
-      final var via =
-        (ownerPkg.isEmpty() ? "" : ownerPkg + ".") +
-        (trees.getTree(mapperField) instanceof VariableTree named && chainOf(named.getInitializer()) != null
-          ? chainSimpleName(mapperField)
-          : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
+      final var via = generatedOf(mapperField, mapperSource, mapperTarget);
       final var types = env.getTypeUtils();
       // A pair of enums is converted through the class the field names, whose switch says what
       // each constant becomes; converted as a pair below the chain, it would map by name. So is an
@@ -2964,24 +3026,7 @@ final class FieldRows {
       if (ownPair) ownLanes.putIfAbsent(s.property(), chainKey(mapperField));
       if (!ownPair) {
         viaMappers.putIfAbsent(s.property(), via);
-        if (env.getElementUtils().getTypeElement(via) == null) {
-          if (trees.getTree(mapperField) == null) {
-            return new Refused(
-              mapperArg,
-              fieldName +
-                ": from names " +
-                owner.getSimpleName() +
-                "." +
-                mapperField.getSimpleName() +
-                ", whose" +
-                " generated mapper " +
-                via +
-                " is not on the class path\n  Run the annotation processor where that" +
-                " field is compiled"
-            );
-          }
-          awaits.add(via);
-        }
+        if (env.getElementUtils().getTypeElement(via) == null) awaits.add(via);
       }
       rowKinds.add("From");
       rowAccessors.add(s.method() + ">" + t.method() + mark);
@@ -3144,7 +3189,9 @@ final class FieldRows {
       if (sentBack != null) return new Refused(word, sentBack);
       final var refusal = write(word, t.property(), t.property(), mapperField);
       if (refusal != null) return refusal;
-      if (namesNestedChain(mapperField, mapperSource, mapperTarget)) {
+      if (
+        namesNestedChain(mapperField, mapperSource, mapperTarget) || namesApart(mapperField, mapperSource, mapperTarget)
+      ) {
         rowKinds.add("Each");
         rowAccessors.add(t.property() + ">" + t.method());
         chain.add(
@@ -3158,13 +3205,7 @@ final class FieldRows {
         );
         return null;
       }
-      final var owner = (TypeElement) mapperField.getEnclosingElement();
-      final var ownerPkg = env.getElementUtils().getPackageOf(owner).getQualifiedName().toString();
-      final var via =
-        (ownerPkg.isEmpty() ? "" : ownerPkg + ".") +
-        (trees.getTree(mapperField) instanceof VariableTree named && chainOf(named.getInitializer()) != null
-          ? chainSimpleName(mapperField)
-          : bridgeSimpleName((TypeElement) mapperSource.asElement(), (TypeElement) mapperTarget.asElement()));
+      final var via = generatedOf(mapperField, mapperSource, mapperTarget);
       // A chain of this compilation declaring the pair of the two collections' elements is that
       // pair's own bridge, which the elements convert through as a nested pair, by its name. That
       // needs no member of the bridge, so it holds when both bridges are written in one round, the
@@ -3185,22 +3226,7 @@ final class FieldRows {
         );
       if (ownPair) ownLanes.putIfAbsent(t.property(), chainKey(mapperField));
       if (!ownPair) viaMappers.putIfAbsent(t.property(), via);
-      if (!ownPair && env.getElementUtils().getTypeElement(via) == null) {
-        if (trees.getTree(mapperField) == null) {
-          return new Refused(
-            mapperArg,
-            fieldName +
-              ": each names " +
-              owner.getSimpleName() +
-              "." +
-              mapperField.getSimpleName() +
-              ", whose generated mapper " +
-              via +
-              " is not on the class path\n  Run the annotation processor where that field is compiled"
-          );
-        }
-        awaits.add(via);
-      }
+      if (!ownPair && env.getElementUtils().getTypeElement(via) == null) awaits.add(via);
       rowKinds.add("Each");
       rowAccessors.add(t.property() + ">" + t.method());
       chain.add(
@@ -3290,6 +3316,8 @@ final class FieldRows {
         chain == null ? null : List.copyOf(chain),
         constants,
         nestedThrough,
+        apartMapper,
+        Map.copyOf(apartCalls),
         withFunctions(givens.isEmpty() ? List.copyOf(chainMethods) : withGivens()),
         Map.copyOf(throughDefaults),
         Map.copyOf(ownLanes),

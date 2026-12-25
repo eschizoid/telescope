@@ -361,6 +361,11 @@ Inner.PICKS: no code is generated for this mapper, since com.example.shop.Nested
     Declare Inner in a file of its own
 ```
 
+A word naming a mapper of a library calls the code generated for that mapper where the library was compiled with the
+processor, its beans included, and only the class written for that very field. Where there is none, nothing is generated
+for yours either, and a note at build time says why: the library was compiled without telescope-codegen, or the field is
+one it writes no code for, as one that is not static final or is declared in a nested class.
+
 ## Errors
 
 Each error names the mapper and says what is wrong, and most have a second line that says what to write. The processor
