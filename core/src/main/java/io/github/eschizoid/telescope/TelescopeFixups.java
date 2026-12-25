@@ -1,7 +1,9 @@
 package io.github.eschizoid.telescope;
 
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.Reflective;
+import io.github.eschizoid.telescope.internal.ResultCheck;
 import io.github.eschizoid.telescope.internal.optics.Iso;
 import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import io.github.eschizoid.telescope.mapping.Compute;
@@ -21,10 +23,13 @@ import io.github.eschizoid.telescope.mapping.TypedTransformTo;
 import io.github.eschizoid.telescope.mapping.Via;
 import io.github.eschizoid.telescope.mapping.ViaClass;
 import io.github.eschizoid.telescope.mapping.ViaMethods;
+import java.lang.invoke.MethodType;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -97,9 +102,16 @@ final class TelescopeFixups {
     final Class<S> source,
     final Reflective tgtRefl,
     final Class<T> target,
-    final Reflective beanRefl
+    final Reflective beanRefl,
+    final Set<String> leftToWords
   ) {
-    final var plans = new Plans(new IdentityHashMap<>(), new IdentityHashMap<>(), tgtRefl, beanRefl);
+    final var plans = new Plans(
+      new IdentityHashMap<>(),
+      new IdentityHashMap<>(),
+      tgtRefl,
+      beanRefl,
+      new IdentityHashMap<>()
+    );
     for (final var raw : fixups) {
       final Mapping<?, ?> fx = raw instanceof Conditional<?, ?> c ? c.inner() : raw;
       final Telescope<?, ?> read = switch (fx) {
@@ -111,6 +123,9 @@ final class TelescopeFixups {
       };
       final Telescope<?, ?> written = switch (fx) {
         case TelescopeTo<?, ?, ?> r -> r.targetTelescope();
+        case Constant<?, ?, ?> r -> r.targetTelescope();
+        case Compute<?, ?, ?> r -> r.targetTelescope();
+        case ComputeFromSource<?, ?, ?> r -> r.targetTelescope();
         case TelescopeToTelescope<?, ?, ?> r -> r.kind() == TelescopeToTelescope.Kind.BROADCAST
           ? r.targetTelescope()
           : null;
@@ -120,6 +135,17 @@ final class TelescopeFixups {
       if (sourcePlan != null) plans.source().put(fx, sourcePlan);
       final var targetPlan = written == null ? null : PathWrites.plan(written, target);
       if (targetPlan != null) plans.target().put(fx, targetPlan);
+      // A word writing one property its pair's build left to it writes the value in place, through
+      // the setter, as generated code writes it after the properties of one name.
+      if (
+        raw == fx &&
+        targetPlan != null &&
+        targetPlan.names().length == 1 &&
+        leftToWords.contains(targetPlan.names()[0]) &&
+        (fx instanceof Constant<?, ?, ?> || fx instanceof Compute<?, ?, ?> || fx instanceof ComputeFromSource<?, ?, ?>)
+      ) {
+        plans.inPlace().put(fx, new InPlace(target, targetPlan.names()[0]));
+      }
     }
     return Iso.of(
       s -> applyForward(base.to(s), s, fixups, plans),
@@ -136,8 +162,36 @@ final class TelescopeFixups {
     Map<Mapping<?, ?>, PathWrites.Plan> source,
     Map<Mapping<?, ?>, PathWrites.Plan> target,
     Reflective tgtRefl,
-    Reflective beanRefl
+    Reflective beanRefl,
+    Map<Mapping<?, ?>, InPlace> inPlace
   ) {}
+
+  /** The value a constant, compute or compute-from-source row writes for source {@code s}. */
+  @SuppressWarnings("unchecked")
+  private static Object wordValue(final Mapping<?, ?> row, final Object s) {
+    return switch (row) {
+      case Constant<?, ?, ?> r -> r.value();
+      case Compute<?, ?, ?> r -> r.supplier().get();
+      case ComputeFromSource<?, ?, ?> r -> ((Function<Object, Object>) r.function()).apply(s);
+      default -> throw new IllegalStateException(row.getClass().getSimpleName() + " writes no single property");
+    };
+  }
+
+  /**
+   * The write of property {@code name} of a bean of class {@code owner}, through its setter, in
+   * place: a value the setter does not take is refused naming the property, and a null into a
+   * primitive setter is not written, as the setters writer leaves it.
+   */
+  private record InPlace(Class<?> owner, String name, BiConsumer<Object, Object> setter, Class<?> takes) {
+    InPlace(final Class<?> owner, final String name) {
+      this(owner, name, Beans.capturedWriter(owner, name), Beans.setterParameter(owner, name));
+    }
+
+    void write(final Object bean, final Object value) {
+      if (takes == null || (value == null && takes.isPrimitive())) return;
+      setter.accept(bean, ResultCheck.checked(value, MethodType.methodType(takes).wrap().returnType(), owner, name));
+    }
+  }
 
   /**
    * How patch reads a partial's value for a {@link TelescopeTo} row: through the target path, a
@@ -178,6 +232,11 @@ final class TelescopeFixups {
   ) {
     T t = initial;
     for (final var rawFx : fixups) {
+      final var inPlace = plans.inPlace().get(rawFx);
+      if (inPlace != null && t != null) {
+        inPlace.write(t, wordValue(rawFx, s));
+        continue;
+      }
       // Conditional<A, B>(predicate, inner) gates the inner row's forward effect by the source
       // predicate. When the predicate rejects the source, skip the row entirely — the target
       // field keeps whatever the base structural Iso produced. The row is keyed to the pair its

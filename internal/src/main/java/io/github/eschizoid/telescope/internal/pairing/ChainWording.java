@@ -1085,6 +1085,76 @@ public final class ChainWording {
   }
 
   /**
+   * The refusal of the property {@code property} of {@code sourceOwner}, mapping {@code from} to
+   * {@code to} by name below the chain {@code chain}'s own pair, a pair the mappers {@code others}
+   * map too, with what to write in the order it stands in: {@code moved}, a mapper of the chain's
+   * class declared after it, moved above it, or null; {@code declaration}, a mapper of the pair
+   * holding the property, declared above the chain and below {@code after}, the mapper it names
+   * where the chain's class declares it, or null; and the words {@code fromChain} naming {@code
+   * holder} in the chain where its own pair holds that pair, or, where none can, where to name it.
+   */
+  public static String otherMapperBelow(
+    final String field,
+    final String sourceOwner,
+    final String property,
+    final String from,
+    final String to,
+    final List<String> others,
+    final String chain,
+    final String moved,
+    final String after,
+    final String declaration,
+    final String holder,
+    final List<String> fromChain
+  ) {
+    final var out = new StringBuilder(field)
+      .append(": ")
+      .append(sourceOwner)
+      .append('.')
+      .append(property)
+      .append(" maps ")
+      .append(from)
+      .append(" to ")
+      .append(to)
+      .append(" by name, and ")
+      .append(listed(others))
+      .append(others.size() == 1 ? " maps" : " map")
+      .append(" them too, which this mapper does not name");
+    if (moved != null) out.append("\n  Move ").append(moved).append(" above ").append(chain);
+    out.append("\n  Declare above ").append(chain);
+    if (after != null) out.append(", below ").append(after);
+    out.append(": ").append(declaration);
+    if (fromChain.isEmpty()) {
+      out
+        .append("\n  Then name ")
+        .append(holder)
+        .append(" where ")
+        .append(chain)
+        .append(" reaches ")
+        .append(sourceOwner)
+        .append(", through a mapper of each pair between");
+    } else {
+      out.append("\n  Then write in ").append(chain).append(": ").append(String.join(".", fromChain));
+    }
+    return out.toString();
+  }
+
+  /**
+   * The line after a refusal naming mappers {@code later}, fields of the chain's class declared
+   * after the chain {@code chain}: a chain holds each mapper it names when it is declared, so each
+   * is moved before it.
+   */
+  public static String declaredAfter(final List<String> later, final String chain) {
+    return (
+      "\n  and move " +
+      String.join(" and ", later) +
+      " before " +
+      chain +
+      ", since a chain holds the mappers it names when it is declared"
+    );
+  }
+
+  /**
    * The name a refusal offers for a mapper of the enum {@code simpleName}: its words in capitals,
    * joined by underscores, as {@code ORDER_STATUS} for {@code OrderStatus}.
    */

@@ -132,8 +132,13 @@ final class ChainColumn {
     )
   );
 
+  private static final Pattern BELOW = Pattern.compile(
+    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name(\\n\\s*Move \\w+ above \\w+)?\\n\\s*Declare above \\w+" +
+      "(?:, below \\w+)?: (Mapper<[^\\n]+?);(?:\\n\\s*Then write in \\w+: ([^\\n]+))?"
+  );
+
   private static final Pattern UNNAMED = Pattern.compile(
-    "(?s)(\\w+)\\.(\\w+): .*? which this mapper does not name\\s+Write (.+?) to convert it through"
+    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name\\s+Write ([^\\n]+?) to convert it through"
   );
 
   private ChainColumn() {}
@@ -168,6 +173,23 @@ final class ChainColumn {
         said.sources().toArray(JavaFileObject[]::new)
       );
       if (processed.success()) break;
+      final var below = BELOW.matcher(processed.errorMessages());
+      if (below.find()) {
+        // A mapper below the chain's own pair is declared before the chain and named in it, as the
+        // refusal says. A cell's other mappers are fields of other classes, which nothing moves.
+        if (below.group(3) != null) break;
+        final var chain = below.group(1) + "." + below.group(2);
+        var declared = said.declare(chain, below.group(4).strip());
+        if (declared == null) break;
+        named.add(below.group(4).strip());
+        if (below.group(5) != null) {
+          declared = declared.with(chain, "\n    ." + below.group(5).strip());
+          if (declared == null) break;
+          named.add(below.group(5).strip());
+        }
+        said = declared;
+        continue;
+      }
       final var m = UNNAMED.matcher(processed.errorMessages());
       if (!m.find()) break;
       final var next = said.with(m.group(1) + "." + m.group(2), "\n    ." + m.group(3).strip());
@@ -289,7 +311,9 @@ final class ChainColumn {
     if (!processed.success()) return REFUSED + firstError(processed);
     final var generatedWarnings = processed.warningsInGenerated();
     try {
-      final var classes = processed.define(lookup);
+      // A loader of their own, holding the provider files the processor wrote, which a generated
+      // mapper of a chain with a lambda step is found through when its chain hands it the lambdas.
+      final var classes = CrossPathCorpusTest.loadedApart(processed);
       final var bridge = classes.get(said.holder() + "_" + said.field());
       if (bridge == null) {
         return REFUSED + "no generated mapper " + said.holder() + "_" + said.field() + " among " + classes.keySet();
