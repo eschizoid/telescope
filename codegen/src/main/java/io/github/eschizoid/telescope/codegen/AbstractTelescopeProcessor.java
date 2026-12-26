@@ -832,34 +832,6 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
   }
 
   /**
-   * Whether the type named by {@code qualifiedName} is itself navigable — i.e. has a generated
-   * {@code <X>Telescope<R>} via {@code @Focus} (on records), {@code @BeanFocus} (on classes), or
-   * one of the Lombok bean annotations ({@code @lombok.Data} / {@code @lombok.Value} /
-   * {@code @lombok.Builder}) when the {@code telescope-lombok} module is on the processor path.
-   * Drives a hop's return type: navigable target → {@code <Target>Telescope<R>}; otherwise terminal
-   * {@code Telescope<R, Target>}. A target whose navigator is not {@linkplain
-   * #navigatorWrittenInTime written in time} to be named is not navigable here, whichever
-   * annotation it carries. Lombok annotations are looked up by string FQN so this module incurs no
-   * compile-time Lombok dependency.
-   */
-  protected boolean isNavigablePath(final String qualifiedName) {
-    final var elements = processingEnv.getElementUtils();
-    final var element = elements.getTypeElement(qualifiedName);
-    if (element == null) return false;
-    if (!navigatorWrittenInTime(element)) return false;
-    if (element.getKind() == ElementKind.RECORD) {
-      return hasAnnotation(element, "io.github.eschizoid.telescope.annotations.Focus");
-    }
-    if (element.getKind() == ElementKind.CLASS) {
-      if (hasAnnotation(element, "io.github.eschizoid.telescope.annotations.BeanFocus")) return true;
-      for (final var fqn : LOMBOK_BEAN_ANNOTATIONS) {
-        if (hasAnnotation(element, fqn)) return true;
-      }
-    }
-    return false;
-  }
-
-  /**
    * Lombok annotations that the {@code telescope-lombok} processor treats as bean-style triggers.
    * Kept here as bare strings (looked up reflectively via {@link
    * javax.lang.model.util.Elements#getTypeElement}) so this module — and its consumers — never gain
