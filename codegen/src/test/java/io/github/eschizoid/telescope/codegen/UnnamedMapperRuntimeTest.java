@@ -40,7 +40,7 @@ class UnnamedMapperRuntimeTest {
     {
       "Line,before",
       "List<Line>,before",
-      "Map<String, Line>,before",
+      "'Map<String, Line>',before",
       "Optional<Line>,before",
       "Line,after",
       "List<Line>,after",
