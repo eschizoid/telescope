@@ -44,7 +44,6 @@ import java.lang.System.Logger.Level;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.GenericArrayType;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
@@ -665,28 +664,16 @@ public final class DeepMap {
   }
 
   /**
-   * Whether one object can be an instance of both {@code a} and {@code b}: one extends the other;
-   * one is sealed and one of its permitted cases can be such an instance, since every instance of a
-   * sealed type is an instance of one of its cases; or one is an interface and the other is a type
-   * a subclass can still extend to implement it.
+   * Whether one object can be an instance of both {@code a} and {@code b}: one extends the other,
+   * or one is sealed and one of its permitted cases can be such an instance, since every instance
+   * of a sealed type is an instance of one of its cases. A chain's own rules refuse any other pair,
+   * an interface against a class that does not implement it included, before the conversion is
+   * built.
    */
   static boolean mayBeInstance(final Class<?> a, final Class<?> b) {
     if (a.isAssignableFrom(b) || b.isAssignableFrom(a)) return true;
     if (a.isSealed()) return Arrays.stream(a.getPermittedSubclasses()).anyMatch(c -> mayBeInstance(c, b));
-    if (b.isSealed()) return Arrays.stream(b.getPermittedSubclasses()).anyMatch(c -> mayBeInstance(a, c));
-    if (a.isInterface()) return extendable(b);
-    return b.isInterface() && extendable(a);
-  }
-
-  /**
-   * Whether a type that is not sealed can gain a subclass that implements another interface. An
-   * interface or a non-final class can. A final class cannot, and a record is final, as is the
-   * anonymous class of an enum constant's body. Neither can an enum: one whose constants declare
-   * bodies is not marked final, but its only subclasses are those bodies, and a body cannot
-   * implement an interface its enum does not.
-   */
-  private static boolean extendable(final Class<?> type) {
-    return !Modifier.isFinal(type.getModifiers()) && !type.isEnum();
+    return b.isSealed() && Arrays.stream(b.getPermittedSubclasses()).anyMatch(c -> mayBeInstance(a, c));
   }
 
   /**
