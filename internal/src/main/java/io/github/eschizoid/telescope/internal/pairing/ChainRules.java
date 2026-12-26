@@ -1957,7 +1957,7 @@ public final class ChainRules<T> {
     final var sent = propertyOf(source, read);
     if (sent == null) return ChainWording.eachUnread(field, props.simpleName(source), props.simpleName(target), read);
     final var sourceView = rules.containerViewOf(sent.member());
-    if (sourceView == null || !fits(sourceView.elementType(), mapperSource)) return ChainWording.eachMisfit(
+    if (sourceView == null || !fits(bounded(sourceView.elementType()), mapperSource)) return ChainWording.eachMisfit(
       field,
       word,
       props.simpleName(source),
@@ -1992,9 +1992,12 @@ public final class ChainRules<T> {
       shown(filled.declared()),
       kinds
     );
-    // An element of no type of its own, a wildcard or a type variable, is not what a mapper of one
-    // class takes or makes.
-    if (unnamed(sourceView.elementType()) || unnamed(targetView.elementType())) return ChainWording.eachUnnamed(
+    // An element of no class of its own, a type variable or a wildcard the target gives, is not
+    // what
+    // a mapper of one class takes or makes; a source wildcard's elements are of its upper bound.
+    if (
+      unnamed(bounded(sourceView.elementType())) || unnamed(targetView.elementType())
+    ) return ChainWording.eachUnnamed(
       field,
       word,
       props.simpleName(source) + "." + read,
@@ -2006,11 +2009,19 @@ public final class ChainRules<T> {
       field,
       word,
       props.simpleName(target) + "." + written,
-      sourceView.elementType(),
+      bounded(sourceView.elementType()),
       targetView.elementType(),
       mapperSource,
-      mapperTarget
+      mapperTarget,
+      null
     );
+  }
+
+  /** {@code type}, or the upper bound of a wildcard extending a class, which its values are of. */
+  private T bounded(final T type) {
+    if (type == null || !props.isWildcard(type)) return type;
+    final var bound = props.upperBound(type);
+    return bound == null ? type : bound;
   }
 
   private static boolean listOrSet(final ContainerView.Kind kind) {
@@ -2037,7 +2048,8 @@ public final class ChainRules<T> {
     final T gives,
     final T holds,
     final T mapperSource,
-    final T mapperTarget
+    final T mapperTarget,
+    final String step
   ) {
     final var made = props.erasure(mapperTarget);
     if (props.typeParameters(made).isEmpty() || !namesArguments(holds)) return null;
@@ -2045,10 +2057,14 @@ public final class ChainRules<T> {
     if (
       !props.typeParameters(taken).isEmpty() &&
       namesArguments(gives) &&
+      rules.containerViewOf(gives) == null &&
+      rules.containerViewOf(holds) == null &&
       !(rules.decidePair(gives, holds, place, true) instanceof PairDecision.Incompatible<T>)
     ) {
       return null;
     }
+    // A mapper of a class that is not generic, making a generic one, is called in a lambda, whose
+    // result Java checks against the property; between two generic classes the arguments differ.
     return ChainWording.unvouched(
       field,
       word,
@@ -2056,7 +2072,8 @@ public final class ChainRules<T> {
       shown(gives),
       shown(holds),
       props.simpleName(taken),
-      props.simpleName(made)
+      props.simpleName(made),
+      props.typeParameters(taken).isEmpty() || rules.containerViewOf(gives) != null ? step : null
     );
   }
 
@@ -2084,6 +2101,25 @@ public final class ChainRules<T> {
     final T mapperSource,
     final T mapperTarget
   ) {
+    return wholeRefusal(field, source, target, read, written, mapperSource, mapperTarget, null);
+  }
+
+  /**
+   * As {@link #wholeRefusal(String, Object, Object, String, String, Object, Object)}, {@code
+   * mapper} the mapper as a word names it, as {@code OrderMappers.LINES}, or null where it has no
+   * name: a refusal of a mapper whose class does not say the type arguments the property holds then
+   * proposes calling its {@code map} in a lambda, whose result Java checks.
+   */
+  public String wholeRefusal(
+    final String field,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final T mapperSource,
+    final T mapperTarget,
+    final String mapper
+  ) {
     final var sent = propertyOf(source, read);
     if (sent == null || mapperSource == null || mapperTarget == null) return null;
     if (!fits(props.boxed(sent.member()), props.boxed(mapperSource))) return ChainWording.throughMisfit(
@@ -2103,7 +2139,18 @@ public final class ChainRules<T> {
       sent.member(),
       filled.member(),
       mapperSource,
-      mapperTarget
+      mapperTarget,
+      mapper == null
+        ? null
+        : "set(" +
+          props.simpleName(target) +
+          "::" +
+          ChainWording.accessor(written, props.isRecordType(target), false) +
+          ").from(s -> " +
+          mapper +
+          ".map(s." +
+          ChainWording.accessor(read, props.isRecordType(source), false) +
+          "()))"
     );
     return ChainWording.throughMisfit(
       field,
@@ -2181,7 +2228,7 @@ public final class ChainRules<T> {
       targetView != null &&
       sourceView.elementType() != null &&
       targetView.elementType() != null &&
-      props.sameType(props.erasure(sourceView.elementType()), props.erasure(mapperSource)) &&
+      props.sameType(props.erasure(bounded(sourceView.elementType())), props.erasure(mapperSource)) &&
       props.sameType(props.erasure(targetView.elementType()), props.erasure(mapperTarget))
     );
   }

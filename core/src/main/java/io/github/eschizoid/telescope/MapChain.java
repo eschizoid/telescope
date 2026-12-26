@@ -1398,7 +1398,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
               read,
               written,
               through.mapper().sourceClass(),
-              through.mapper().targetClass()
+              through.mapper().targetClass(),
+              "MAPPER"
             );
             if (misfit != null) throw new IllegalStateException(misfit);
           }

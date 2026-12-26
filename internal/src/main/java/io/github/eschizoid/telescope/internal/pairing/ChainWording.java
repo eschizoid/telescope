@@ -741,7 +741,8 @@ public final class ChainWording {
   /**
    * {@code word} converting a value of {@code gives} into {@code place}, of {@code holds}, through
    * a mapper of {@code taken} to {@code made}, whose classes do not say the type arguments {@code
-   * holds} gives.
+   * holds} gives; {@code step} is the word calling the mapper's {@code map} in a lambda, or null
+   * where the two sides' arguments differ.
    */
   public static String unvouched(
     final String field,
@@ -750,7 +751,8 @@ public final class ChainWording {
     final String gives,
     final String holds,
     final String taken,
-    final String made
+    final String made,
+    final String step
   ) {
     return (
       field +
@@ -768,7 +770,9 @@ public final class ChainWording {
       made +
       ", whose classes do not say the type arguments of " +
       holds +
-      "\n  Give both sides the same type arguments, or name a mapper of a class that is not generic"
+      (step == null
+        ? "\n  Give both sides the same type arguments, or name a mapper of a class that is not generic"
+        : "\n  Call it in a lambda, whose result Java checks against the property: " + step)
     );
   }
 

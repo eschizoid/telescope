@@ -323,6 +323,10 @@ own, `from` and `each` alike. What the mapper takes and makes is checked when th
 another class is refused by name, as
 `from converts CheckoutV2.lines, List<CartItem>, through a mapper that takes Customer`.
 
+A mapper that makes a whole container or a generic class of your own, as a `Mapper<CartItem, List<Line>>`, names only
+`List`, which says nothing of what the list holds, so it is refused; call it in a lambda,
+`from(c -> LINES.map(c.item()))`, and Java checks what it gives against the property.
+
 No form takes two steps before a mapper, as `from(Order::getCustomer, Customer::getAddress, ADDRESS)`: write a lambda,
 `from(o -> ADDRESS.map(o.getCustomer().getAddress()))`, or a method that the word names.
 

@@ -114,6 +114,17 @@ class RenamedEachTest {
       ),
       source("Sub", "public class Sub extends Base<I> {\n  public Sub(final List<I> items) { super(items); }\n}"),
       source("VL", "public record VL(List<L> lines) {}"),
+      source("ES", "public record ES(List<? extends I> lines) {}"),
+      source("OneI", "public record OneI(I item) {}"),
+      source(
+        "Makers",
+        "@SuppressWarnings({\"unchecked\", \"rawtypes\"})\n" +
+          "public final class Makers {\n" +
+          "  private Makers() {}\n" +
+          "  public static final Mapper<I, List<L>> LINES = (Mapper) Mapper.create(\n" +
+          "    i -> List.of(new L(i.sku(), i.quantity())), I.class, List.class);\n" +
+          "}"
+      ),
       source("V", "public record V(List<L> lines, List<Label> labels) {}"),
       source("FS", "public record FS(List<I> lines) {}"),
       source(
@@ -147,6 +158,8 @@ class RenamedEachTest {
           "  Updater<SameC, Cart> CART_SAME = apply(SameC.class).to(Cart.class).each(Cart::getLines, EDIT);\n" +
           "  Updater<NewC, Cart> CART_RENAMED = apply(NewC.class).to(Cart.class).set(Cart::getLines).from(NewC::items, EDIT);\n" +
           "  Mapper<I, Label> LABEL = map(I.class).to(Label.class);\n" +
+          "  Mapper<OneI, VL> STEPPED = map(OneI.class).to(VL.class).set(VL::lines).from(o -> Makers.LINES.map(o.item()));\n" +
+          "  Mapper<ES, VL> EXTENDED = map(ES.class).to(VL.class).each(VL::lines, LINE);\n" +
           "  Mapper<Over, VL> OVERLOADED = map(Over.class).to(VL.class).set(VL::lines).from(Over::getItems, LINE);\n" +
           "  Mapper<Sub, VL> INHERITED = map(Sub.class).to(VL.class).set(VL::lines).from(Sub::getItems, LINE);\n" +
           "  Updater<Edit, Line> UNKEYED = apply(Edit.class).to(Line.class);\n" +
@@ -229,6 +242,12 @@ class RenamedEachTest {
           "      + of(M.CART_SAME.replace(cart(), new SameC(edits)).getLines()) + \" | \"\n" +
           "      + of(M.CART_RENAMED.update(cart(), new NewC(edits)).getLines()) + \" \"\n" +
           "      + of(M.CART_RENAMED.replace(cart(), new NewC(edits)).getLines());\n" +
+          "  }\n" +
+          "  public static String stepped() {\n" +
+          "    return of(M.STEPPED.map(new OneI(i(\"a\", 1)))) + \" \" + of(M.STEPPED.map(new OneI(null)));\n" +
+          "  }\n" +
+          "  public static String extended() {\n" +
+          "    return of(M.EXTENDED.map(new ES(List.of(i(\"a\", 1)))));\n" +
           "  }\n" +
           "  public static String getters() {\n" +
           "    final var lines = List.of(i(\"a\", 1));\n" +
@@ -410,6 +429,40 @@ class RenamedEachTest {
     final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "getters");
     assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "getters"));
     assertEquals("VL[lines=[L[sku=a, quantity=1]]] VL[lines=[L[sku=a, quantity=1]]]", runtime);
+  }
+
+  @Test
+  @DisplayName("a mapper making a whole container is called in a lambda, which Java checks, a null included")
+  void aMapperOfAWholeContainerIsCalledInALambda() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "stepped");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "stepped"));
+    assertEquals("VL[lines=[L[sku=a, quantity=1]]] VL[lines=null]", runtime);
+  }
+
+  @Test
+  @DisplayName("a mapper making a whole container is refused by name, proposing the lambda Java checks")
+  void aMapperOfAWholeContainerIsRefused() throws ReflectiveOperationException {
+    final var owed =
+      "W.WRONG: from converts List<I> into T.lines, List<L>, through a mapper of List to List, whose classes do not" +
+      " say the type arguments of List<L>\n" +
+      "Call it in a lambda, whose result Java checks against the property: set(T::lines).from(s -> MAPPER.map(s.items()))";
+    assertEquals(
+      List.of(owed, owed),
+      refusals(
+        "rwh",
+        "  @SuppressWarnings({\"unchecked\", \"rawtypes\"}) Mapper<java.util.List<I>, java.util.List<L>> WHOLE =\n" +
+          "    (Mapper) Mapper.create(l -> l, java.util.List.class, java.util.List.class);\n" +
+          "  Mapper<S, T> WRONG = map(S.class).to(T.class).set(T::lines).from(S::items, WHOLE);\n"
+      )
+    );
+  }
+
+  @Test
+  @DisplayName("each converts a list of a wildcard extending the mapper's class, its elements of that class")
+  void eachConvertsAWildcardList() {
+    final var runtime = ApplyColumns.run(columns.runtime, "re.Probe", "extended");
+    assertEquals(runtime, ApplyColumns.run(columns.generated, "re.Probe", "extended"));
+    assertEquals("VL[lines=[L[sku=a, quantity=1]]]", runtime);
   }
 
   @Test

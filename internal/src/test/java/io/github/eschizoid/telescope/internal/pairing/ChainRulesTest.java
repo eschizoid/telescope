@@ -256,6 +256,13 @@ class ChainRulesTest {
       "M.X: from converts Raw.items, List, through a mapper that takes Line\n  Name a mapper that takes List",
       RULES.wholeRefusal("M.X", Raw.class, PickList.class, "items", "lines", Line.class, PickLine.class)
     );
-    assertNull(RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class));
+    // A mapper making List says nothing of what the list holds, whatever it takes.
+    assertEquals(
+      "M.X: from converts List<Line> into PickList.lines, List<PickLine>, through a mapper of Object to List, whose" +
+        " classes do not say the type arguments of List<PickLine>\n" +
+        "  Call it in a lambda, whose result Java checks against the property:" +
+        " set(PickList::lines).from(s -> MAPPER.map(s.lines()))",
+      RULES.wholeRefusal("M.X", Order.class, PickList.class, "lines", "lines", Object.class, List.class, "MAPPER")
+    );
   }
 }

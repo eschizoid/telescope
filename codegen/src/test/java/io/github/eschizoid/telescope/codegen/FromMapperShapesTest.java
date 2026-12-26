@@ -169,7 +169,7 @@ class FromMapperShapesTest {
     final var refusedAt = new TreeMap<String, String>();
     final var all = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
-      List.of(),
+      List.of("-Xmaxerrs", "100000"),
       sources(q, cells).toArray(JavaFileObject[]::new)
     );
     for (final var error : all.errors()) {
@@ -224,7 +224,9 @@ class FromMapperShapesTest {
         "F_set_list_LINE T_list[p=[Y[v=a]]]",
         "F_set_set_LINE T_set[p=[Y[v=a]]]",
         "F_map_map_LINE T_map[p={k=Y[v=a]}]",
-        "F_opt_opt_LINE T_opt[p=Optional[Y[v=a]]]"
+        "F_opt_opt_LINE T_opt[p=Optional[Y[v=a]]]",
+        "F_ext_list_LINE T_list[p=[Y[v=a]]]",
+        "F_ext_set_LINE T_set[p=[Y[v=a]]]"
       ),
       converts
     );
