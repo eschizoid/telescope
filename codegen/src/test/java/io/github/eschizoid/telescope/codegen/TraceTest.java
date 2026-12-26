@@ -490,7 +490,7 @@ class TraceTest {
     @SuppressWarnings("unchecked")
     final var said = (List<String>) run.getMethod("unplaced").invoke(null);
     assertEquals(said.get(0), said.get(1), "check refuses a constant with no place as map does");
-    assertTrue(said.get(0).contains("nothing says what Src.Z becomes"), said::toString);
+    assertTrue(said.get(0).contains("cannot map Src.Z: Tgt has no Z"), said::toString);
   }
 
   @ParameterizedTest(name = "processed: {0}")
