@@ -383,6 +383,12 @@ public final class ChainRules<T> {
           if (
             props.sameType(props.rawType(s), rootSource) && props.sameType(props.rawType(t), rootTarget)
           ) return false;
+          // A case of the chain's own sealed source is converted as its own pair, by
+          // name, through
+          // no property a word could name a mapper on; another field mapping the pair is
+          // not this
+          // chain's to name.
+          if (around.size() == 1 && props.isSealedType(rootSource) && props.isSealedType(rootTarget)) return false;
           final var other = declaredBy.apply(s, t);
           if (other == null || other.isEmpty()) return false;
           if (!refusedPairs.add(key(s, t))) return true;

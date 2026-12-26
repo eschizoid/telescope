@@ -139,9 +139,9 @@ class SealedRootChainTest {
           PAYMENTS,
           "public record Card(String number, String holder) implements Payment {}",
           "public record Cash(int amount) implements Payment {}",
-          "public sealed interface Voucher extends Payment permits Gift, Promo { String code(); }",
-          "public record Gift(String code) implements Voucher {}",
-          "public record Promo(String code, int off) implements Voucher {}",
+          "public sealed interface Voucher extends Payment permits Gift, Promo { String getCode(); }",
+          "public record Gift(String code) implements Voucher { public String getCode() { return code; } }",
+          "public record Promo(String code, int off) implements Voucher { public String getCode() { return code; } }",
           "public sealed interface PaymentView permits CardView, CashView, VoucherView {}",
           "public record CardView(String number, String holder) implements PaymentView {}",
           """
@@ -152,9 +152,9 @@ class SealedRootChainTest {
             @Override public String toString() { return "cash " + amount; }
           }
           """,
-          "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView { String code(); }",
-          "public record GiftView(String code) implements VoucherView {}",
-          "public record PromoView(String code, int off) implements VoucherView {}",
+          "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView { String getCode(); }",
+          "public record GiftView(String code) implements VoucherView { public String getCode() { return code; } }",
+          "public record PromoView(String code, int off) implements VoucherView { public String getCode() { return code; } }",
           """
           public final class Samples {
             private Samples() {}
@@ -238,11 +238,11 @@ class SealedRootChainTest {
   }
 
   @Test
-  @DisplayName("a word on a property every case shares fills it in each case, on both paths")
+  @DisplayName("a word on a sealed root naming a method no getter reads is refused, on both paths alike")
   void wordOnASharedProperty() {
     assertEquals(
-      "CardView:CardView[ref=c-1, number=4242] | CashView:CashView[ref=c-2, amount=3] | null | " +
-        "CardView:CardView[ref=c-1, number=4242]",
+      "REFUSED Mappers.VIEW: set(PaymentView::ref) names PaymentView::ref, which is no property of PaymentView\n" +
+        "  Name a record component of PaymentView, or a getX() or isX() method",
       both(
         model(
           "  static final Mapper<Payment, PaymentView> VIEW = map(Payment.class).to(PaymentView.class)\n" +
