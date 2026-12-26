@@ -1,6 +1,5 @@
 package io.github.eschizoid.telescope;
 
-import io.github.eschizoid.telescope.conversion.MappedAt;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -21,7 +20,7 @@ final class WordHandles {
   private static final MethodHandle APPLY;
   // (Object, Supplier, Function) -> Object  ==  ChainWord.Steps.settled(at, orElse, convert).
   private static final MethodHandle SETTLED;
-  // (RuntimeException, String) -> RuntimeException  ==  MappedAt.at(failure, where).
+  // (Exception, String) -> RuntimeException  ==  ChainWord.Placed.failedAt(failure, where).
   private static final MethodHandle AT;
   // (Object) -> boolean  ==  value == null.
   private static final MethodHandle IS_NULL;
@@ -40,9 +39,9 @@ final class WordHandles {
         MethodType.methodType(Object.class, Object.class, Supplier.class, Function.class)
       );
       AT = lookup.findStatic(
-        MappedAt.class,
-        "at",
-        MethodType.methodType(RuntimeException.class, RuntimeException.class, String.class)
+        ChainWord.Placed.class,
+        "failedAt",
+        MethodType.methodType(RuntimeException.class, Exception.class, String.class)
       );
       IS_NULL = lookup.findStatic(Objects.class, "isNull", MethodType.methodType(boolean.class, Object.class));
       OR = lookup.findStatic(WordHandles.class, "or", MethodType.methodType(Object.class, Object.class, Object.class));
@@ -80,11 +79,7 @@ final class WordHandles {
       0,
       MethodHandles.insertArguments(AT, 1, placed.place())
     );
-    return MethodHandles.catchException(
-      inner,
-      RuntimeException.class,
-      MethodHandles.dropArguments(thrown, 1, Object.class)
-    );
+    return MethodHandles.catchException(inner, Exception.class, MethodHandles.dropArguments(thrown, 1, Object.class));
   }
 
   /**

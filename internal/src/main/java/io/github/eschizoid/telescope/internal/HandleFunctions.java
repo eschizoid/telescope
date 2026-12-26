@@ -40,14 +40,21 @@ final class HandleFunctions {
     return NativeImage.IN_IMAGE ? value -> invoke(exact, value) : new Tiered(exact);
   }
 
-  /** {@code value} handed to {@code handle}, of type {@code (Object) -> Object}. */
+  /** Throws {@code e} as it is, a checked exception included, which the compiler cannot see. */
+  @SuppressWarnings("unchecked")
+  private static <T extends Throwable> RuntimeException thrownAsItIs(final Throwable e) throws T {
+    throw (T) e;
+  }
+
+  /**
+   * {@code value} handed to {@code handle}, of type {@code (Object) -> Object}, its failure as it
+   * is.
+   */
   private static Object invoke(final MethodHandle handle, final Object value) {
     try {
       return (Object) handle.invokeExact(value);
-    } catch (final RuntimeException | Error unchecked) {
-      throw unchecked;
-    } catch (final Throwable checked) {
-      throw new IllegalStateException(checked);
+    } catch (final Throwable failure) {
+      throw HandleFunctions.<RuntimeException>thrownAsItIs(failure);
     }
   }
 

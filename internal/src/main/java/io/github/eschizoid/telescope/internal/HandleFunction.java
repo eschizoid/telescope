@@ -26,14 +26,18 @@ final class HandleFunction implements Function<Object, Object> {
     }
   }
 
+  /** Throws {@code e} as it is, a checked exception included, which the compiler cannot see. */
+  @SuppressWarnings("unchecked")
+  private static <T extends Throwable> RuntimeException thrownAsItIs(final Throwable e) throws T {
+    throw (T) e;
+  }
+
   @Override
   public Object apply(final Object value) {
     try {
       return (Object) HANDLE.invokeExact(value);
-    } catch (final RuntimeException | Error unchecked) {
-      throw unchecked;
-    } catch (final Throwable checked) {
-      throw new IllegalStateException(checked);
+    } catch (final Throwable failure) {
+      throw HandleFunction.<RuntimeException>thrownAsItIs(failure);
     }
   }
 }

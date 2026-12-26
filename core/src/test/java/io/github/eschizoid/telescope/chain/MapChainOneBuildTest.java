@@ -3,12 +3,19 @@ package io.github.eschizoid.telescope.chain;
 import static io.github.eschizoid.telescope.Telescope.map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.github.eschizoid.telescope.conversion.MappedAt;
 import io.github.eschizoid.telescope.conversion.Mapper;
+import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 /**
  * A chain on the runtime path builds the record it makes once, with the value of every word, as the
@@ -97,5 +104,86 @@ class MapChainOneBuildTest {
     assertEquals(new Stamped("a", "EMEA", "API"), defaulted);
     assertEquals(new Stamped("b", "APAC", "API"), held);
     assertNull(Mappers.STAMPED.map(null));
+  }
+
+  /** A step that throws a checked exception it does not declare, as Lombok's or Kotlin's do. */
+  static final class Disk {
+
+    private Disk() {}
+
+    static String read(final String name) {
+      throw Disk.<RuntimeException>undeclared(new IOException("disk"));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> RuntimeException undeclared(final Throwable e) throws T {
+      throw (T) e;
+    }
+  }
+
+  record Item(String name) {}
+
+  record ItemShown(String name) {}
+
+  /** A bean an item is shown as. */
+  public static class ItemBean {
+
+    private String name;
+
+    public ItemBean() {}
+
+    public String getName() {
+      return name;
+    }
+
+    public void setName(final String name) {
+      this.name = name;
+    }
+  }
+
+  record Box(List<Item> items) {}
+
+  record BoxShown(List<ItemShown> items) {}
+
+  static final class DiskMappers {
+
+    private DiskMappers() {}
+
+    static final Mapper<Item, ItemShown> SHOWN = map(Item.class)
+      .to(ItemShown.class)
+      .set(ItemShown::name)
+      .from(Item::name, Disk::read);
+
+    static final Mapper<Item, ItemBean> BEAN = map(Item.class)
+      .to(ItemBean.class)
+      .set(ItemBean::getName)
+      .from(Item::name, Disk::read);
+
+    static final Mapper<Box, BoxShown> BOX = map(Box.class).to(BoxShown.class).each(BoxShown::items, SHOWN);
+  }
+
+  @Test
+  @DisplayName(
+    "a checked exception a word throws undeclared arrives as itself, noted with the word's place, on every shape"
+  )
+  void undeclaredFailureArrivesAsItself() {
+    final List<Executable> calls = List.of(
+      () -> DiskMappers.SHOWN.map(new Item("a")),
+      () -> DiskMappers.BEAN.map(new Item("a")),
+      () -> DiskMappers.BOX.map(new Box(List.of(new Item("a"))))
+    );
+    // Called often enough that each mapper calls its composed conversion as a constant too.
+    for (var i = 0; i < 300; i++) {
+      for (final var call : calls) {
+        final var thrown = assertThrows(IOException.class, call);
+        assertEquals("disk", thrown.getMessage());
+        assertTrue(
+          Arrays.stream(thrown.getSuppressed()).anyMatch(
+            note -> note instanceof MappedAt && note.getMessage().contains("::name)")
+          ),
+          () -> Arrays.toString(thrown.getSuppressed())
+        );
+      }
+    }
   }
 }

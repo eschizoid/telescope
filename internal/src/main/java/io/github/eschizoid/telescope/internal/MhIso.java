@@ -1417,12 +1417,21 @@ public final class MhIso {
     return MethodHandles.catchException(step, RuntimeException.class, MethodHandles.insertArguments(thrower, 0, at));
   }
 
+  /**
+   * {@code e}, a failure the conversion of {@code from} into {@code to} met, as it travels: itself,
+   * whatever it is. An Error, and a checked exception a step or an accessor throws without
+   * declaring it, travel unwrapped, as they travel through the array leaf, which has no try/catch,
+   * and as a word written over an object does; the caller throws what this returns, or this throws
+   * it.
+   */
   private static RuntimeException rethrow(final Class<?> from, final Class<?> to, final Throwable e) {
-    // Let Errors (StackOverflowError, OutOfMemoryError, linkage faults) propagate unwrapped — the
-    // array leaf has no try/catch and lets them through raw; masking them as a RuntimeException
-    // would defeat monitoring/recovery that classifies VM-level errors separately.
-    if (e instanceof Error err) throw err;
     if (e instanceof RuntimeException re) return re;
-    return new RuntimeException("Failed to convert " + from.getSimpleName() + " -> " + to.getSimpleName(), e);
+    throw MhIso.<RuntimeException>thrownAsItIs(e);
+  }
+
+  /** Throws {@code e} as it is, a checked exception included, which the compiler cannot see. */
+  @SuppressWarnings("unchecked")
+  private static <T extends Throwable> RuntimeException thrownAsItIs(final Throwable e) throws T {
+    throw (T) e;
   }
 }
