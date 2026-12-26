@@ -13509,7 +13509,11 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       }
       case BUILDER -> {
         final var builderType = rebuild.builderType();
-        final var sb = new StringBuilder(toFq + ".builder()");
+        // A member the builder inherits may return its own class rather than the builder's, so
+        // where one does, each member is called on the builder held in a local, as the runtime
+        // builder writer calls each on the builder it holds; otherwise the calls are chained.
+        final var held = !chainsOn(to, builderType, toFields);
+        final var sb = new StringBuilder(held ? "{ final var out = " + toFq + ".builder(); " : toFq + ".builder()");
         final var marks = new LinkedHashMap<String, Integer>();
         for (final var f : toFields) {
           marks.put(f.name(), sb.length());
@@ -13549,9 +13553,10 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
                   to,
                   f.name()
                 );
-          sb.append(".").append(method).append("(").append(argument).append(")");
+          if (held) sb.append("out.").append(method).append("(").append(argument).append("); ");
+          else sb.append(".").append(method).append("(").append(argument).append(")");
         }
-        return wordsLast(sb, marks).append(".build()").toString();
+        return wordsLast(sb, marks).append(held ? "return out.build(); }" : ".build()").toString();
       }
       case SETTERS -> {
         // A collection is filled through the owner's adder, where the rebuild names one, as the
@@ -14788,6 +14793,20 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     return to.getTypeParameters().isEmpty() || choice.member() == null
       ? choice.argumentText()
       : boundArgument(to, choice).toString();
+  }
+
+  /**
+   * Whether every member of {@code builderType} that writes one of {@code fields} of {@code to}
+   * returns the builder's class or a subclass of it, so the calls can be chained.
+   */
+  private boolean chainsOn(final TypeElement to, final TypeElement builderType, final List<Field> fields) {
+    final var types = processingEnv.getTypeUtils();
+    final var builder = types.erasure(builderType.asType());
+    for (final var f : fields) {
+      final var member = builderSetterMember(to, builderType, f.name());
+      if (member != null && !types.isAssignable(types.erasure(member.getReturnType()), builder)) return false;
+    }
+    return true;
   }
 
   /**
