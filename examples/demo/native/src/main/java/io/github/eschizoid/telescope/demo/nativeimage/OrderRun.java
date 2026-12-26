@@ -563,24 +563,51 @@ public final class OrderRun {
     return slot;
   }
 
-  // A trace of generated code says which class ran; one built here, on the runtime path over
-  // classes registered for reflection, shows the values it read and gave.
+  // explain and trace print the same tables on both paths: the generated mapper, and one built
+  // here, on the runtime path over classes registered for reflection.
   private static void explainTrace() {
-    final var said = WarehouseMappers.TAG.explain().toString();
-    expect(said.contains(WarehouseMappers.class.getName() + "_TAG"), "explain: " + said);
-    expect(said.contains("set(ShelfTag::label).from(Shelf::getBin)"), "explain: " + said);
     final var shelf = new Shelf();
     shelf.setSku("mug-01");
     shelf.setCount(12);
     shelf.setBin("A4");
-    final var generated = WarehouseMappers.TAG.trace(shelf).toString();
-    expect(generated.contains(WarehouseMappers.class.getName() + "_TAG"), "generated trace: " + generated);
-    final var runtime = map(ShelfCount.class)
-      .to(ShelfTag.class)
-      .set(ShelfTag::label)
-      .from(ShelfCount::bin)
-      .trace(new ShelfCount("mug-01", "12", "A4"));
-    expect(runtime.toString().contains("\"mug-01\" → sku \"mug-01\""), "runtime trace: " + runtime);
+    expectText(
+      WarehouseMappers.TAG.explain().toString(),
+      """
+      WarehouseMappers.TAG makes a ShelfTag from a Shelf
+
+        FIELD    COMES FROM
+        sku      Shelf.sku
+        count    Shelf.count
+        label    Shelf.bin
+
+        RUNS AS  generated code"""
+    );
+    expectText(
+      WarehouseMappers.TAG.trace(shelf).toString(),
+      """
+      WarehouseMappers.TAG made a ShelfTag
+
+        FIELD  VALUE     COMES FROM
+      ✓ sku    "mug-01"  Shelf.sku
+      ✓ count  12        Shelf.count
+      ✓ label  "A4"      Shelf.bin"""
+    );
+    final var counted = map(ShelfCount.class).to(ShelfTag.class).set(ShelfTag::label).from(ShelfCount::bin);
+    expect(counted.explain().unread().isEmpty(), "unread: " + counted.explain().unread());
+    expectText(
+      counted.trace(new ShelfCount("mug-01", "12", "A4")).toString(),
+      """
+      map(ShelfCount.class).to(ShelfTag.class) made a ShelfTag
+
+        FIELD  VALUE     COMES FROM
+      ✓ sku    "mug-01"  ShelfCount.sku
+      ✓ count  12        ShelfCount.count
+      ✓ label  "A4"      ShelfCount.bin"""
+    );
+  }
+
+  private static void expectText(final String actual, final String expected) {
+    expect(actual.strip().equals(expected), "expected:\n" + expected + "\nbut was:\n" + actual);
   }
 
   private static void shelfRestock() {
