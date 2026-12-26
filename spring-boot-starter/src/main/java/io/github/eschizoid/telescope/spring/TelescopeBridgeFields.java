@@ -86,7 +86,8 @@ public final class TelescopeBridgeFields
       final var name = named.getValue();
       lines.append("\n  ").append(name).append(" (").append(provider.sourceType().getSimpleName());
       lines.append(" → ").append(provider.targetType().getSimpleName()).append(')');
-      for (final var service : provider.services()) lines.append(", bound to ").append(service.getSimpleName());
+      for (final var service : provider.services())
+        lines.append(", handed the ").append(service.getSimpleName()).append(" bean");
       final var definition = new RootBeanDefinition(TelescopeBridgeFields.class);
       definition.setTargetType(
         ResolvableType.forClassWithGenerics(provider.fieldType(), provider.sourceType(), provider.targetType())

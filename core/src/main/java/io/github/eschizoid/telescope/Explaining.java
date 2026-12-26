@@ -7,7 +7,9 @@ import io.github.eschizoid.telescope.conversion.Explanation;
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Problem;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
+import io.github.eschizoid.telescope.conversion.ServiceNeeds;
 import io.github.eschizoid.telescope.conversion.Traced;
+import io.github.eschizoid.telescope.conversion.Updater;
 import io.github.eschizoid.telescope.internal.LambdaIntrospection;
 import io.github.eschizoid.telescope.internal.NativeImage;
 import io.github.eschizoid.telescope.internal.pairing.ApplyRules;
@@ -808,10 +810,24 @@ final class Explaining {
   ) {
     final var comes = comes(word, held, sent, chain.caller(), null, null, context.bound);
     final var element = word instanceof ChainWord.EachEdit each ? each.mapper() : null;
+    if (Applying.updateRefuses(step, element)) {
+      return new Line(name, belowWord(word, held, context), comes.noted(UNMATCHED));
+    }
+    if (context.bound || comes.note() != null || comes.mapper() == null) {
+      return new Line(name, belowWord(word, held, context), comes);
+    }
+    // The services of the updater an each names are the owner's needs that name it.
+    final var needs = ServiceNeeds.of(chain);
+    final var named = new LinkedHashSet<Class<?>>();
+    if (needs != null) for (final var need : needs.needs()) {
+      if (need.in() != null && (need.in().equals(comes.mapper()) || need.in().endsWith("." + comes.mapper()))) {
+        named.add(need.service());
+      }
+    }
     return new Line(
       name,
       belowWord(word, held, context),
-      Applying.updateRefuses(step, element) ? comes.noted(UNMATCHED) : comes
+      named.isEmpty() ? comes : comes.noted(unhanded(List.copyOf(named)))
     );
   }
 
@@ -1224,7 +1240,32 @@ final class Explaining {
     final String given,
     final boolean bound
   ) {
-    return worded(word, target, source, caller, chain, given, bound).reading(source);
+    final var comes = worded(word, target, source, caller, chain, given, bound).reading(source);
+    final var named = switch (word) {
+      case ChainWord.EachOf each -> {
+        final var both = new LinkedHashSet<Class<?>>(each.mapper().services());
+        if (each.named() instanceof Updater<?, ?> updater) both.addAll(updater.services());
+        yield List.copyOf(both);
+      }
+      case ChainWord.EachEdit each -> each.mapper().services();
+      case ChainWord.Through through -> through.mapper() == null ? List.<Class<?>>of() : through.mapper().services();
+      case ChainWord.Updating updating -> updating.updater().services();
+      default -> List.<Class<?>>of();
+    };
+    return bound || named.isEmpty() || comes.note() != null ? comes : comes.noted(unhanded(named));
+  }
+
+  /**
+   * The note of a mapper not yet handed {@code services}, the classes a mapper it names calls:
+   * {@code ; no Catalog handed over yet}, each named, the last after {@code or}.
+   */
+  static String unhanded(final List<Class<?>> services) {
+    final var names = services.stream().map(Class::getSimpleName).toList();
+    final var listed =
+      names.size() == 1
+        ? names.getFirst()
+        : String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
+    return "; no " + listed + " handed over yet";
   }
 
   /** {@link #comes}, its reads starting from no class yet. */

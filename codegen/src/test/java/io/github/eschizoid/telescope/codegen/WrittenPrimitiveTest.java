@@ -101,7 +101,7 @@ class WrittenPrimitiveTest {
         "public final class Scenarios {\n\n" +
         "  static String shown(final Supplier<?> run) {\n" +
         "    try {\n      return String.valueOf(run.get());\n" +
-        "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage();\n    }\n" +
+        "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage().lines().findFirst().orElse(\"\");\n    }\n" +
         "  }\n\n" +
         "  public static String run() {\n" +
         "    final var out = new ArrayList<String>();\n"
@@ -168,13 +168,14 @@ class WrittenPrimitiveTest {
       for (final var shape : shapes(build)) {
         final var name = build + shape;
         final var primitive = shape.charAt(1) == 'P';
-        final var refusal = "refused: %s: a value is needed here (" + name + ".q is an int)";
+        final var upper = name.toUpperCase(Locale.ROOT);
+        final var refusal = "refused: Mappers.%s could not make a " + name + ": %s (a value is needed here)";
         expected.add(
           name +
             " " +
-            (primitive ? refusal.formatted("q") : "q=null") +
+            (primitive ? refusal.formatted(upper + "_BY_NAME", "q") : "q=null") +
             " | " +
-            (primitive ? refusal.formatted("m") : "q=null") +
+            (primitive ? refusal.formatted(upper + "_WORD", "m") : "q=null") +
             " | " +
             (primitive ? "q=0" : "q=null") +
             " | q=3"

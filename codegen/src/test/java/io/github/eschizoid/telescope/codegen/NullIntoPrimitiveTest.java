@@ -165,7 +165,7 @@ class NullIntoPrimitiveTest {
           "  static String shown(final Supplier<?> run) {\n" +
           "    try {\n      return String.valueOf(run.get());\n" +
           "    } catch (final RefusedValueException e) {\n      return \"RefusedValueException: \" + e.getMessage();\n" +
-          "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage();\n    }\n" +
+          "    } catch (final IllegalArgumentException e) {\n      return \"refused: \" + e.getMessage().lines().findFirst().orElse(\"\");\n    }\n" +
           "  }\n\n" +
           "  static Boxes boxes(final int missing) {\n" +
           "    return new Boxes(missing == 0 ? null : true, missing == 1 ? null : (byte) 1, missing == 2 ? null : (short) 2,\n" +

@@ -133,7 +133,8 @@ final class Tables {
       case MAPPED -> (comes.reads().isEmpty() ? "the whole " + comes.source() : place(comes)) +
       ", by " +
       comes.mapper() +
-      orElse(comes);
+      orElse(comes) +
+      note(comes);
       case EACH -> place(comes) +
       ", each one by " +
       comes.mapper() +
@@ -143,7 +144,8 @@ final class Tables {
           ? "; update cannot tell which held element each one sent is: " +
             comes.mapper() +
             " has no matching; replace writes every element anew"
-          : "; " + field + " not sent stay on update");
+          : "; " + field + " not sent stay on update") +
+      (Explaining.UNMATCHED.equals(comes.note()) ? "" : note(comes));
       case REFERENCE -> place(comes) +
       ", as " +
       article(comes.value()) +

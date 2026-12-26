@@ -58,13 +58,13 @@ class ExceptRulesTest {
   )
   void refusesTheThreeMistakes() {
     assertEquals(
-      "M.VISIT cannot leave out Patient::ssn: it is no property of Patient\n" +
+      "M.VISIT cannot ignore Patient.ssn: it is no property of Patient\n" +
         "\n" +
         "    Write  .ignoring(Patient::…)  a record component or a getter",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Patient.class, "ssn")), List.of())
     );
     assertEquals(
-      "M.VISIT cannot leave out Elsewhere::code: Visit does not reach Elsewhere\n" +
+      "M.VISIT cannot ignore Elsewhere.code: Visit does not reach Elsewhere\n" +
         "\n" +
         "    Write  .ignoring(Visit::…)  a property of Visit or of a class it holds",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Elsewhere.class, "code")), List.of())

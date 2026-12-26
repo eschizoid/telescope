@@ -410,14 +410,13 @@ class ApplyGuaranteesTest {
         Hand it what it calls: a Clock and a Catalog
       IllegalArgumentException: Mappers.PRICED.with(...) was handed a String, which nothing in it calls
         Hand it what it calls: a Clock and a Catalog
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a \
-      Catalog.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) \
-      calls.
-      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) \
-      calls.
-      IllegalStateException: Mappers.PRICED needs a bound Clock for set(Held::getName).fromService(Clock::now), and none is \
-      bound. Inject the Updater<Sent, Held> bean, or bind one with Mappers.PRICED.with(clock).
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed two values for its Catalog, a Catalog and a Catalog.
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) calls.
+      IllegalArgumentException: Mappers.PRICED.with(...) was handed no Clock, which set(Held::getName).fromService(Clock::now) calls.
+      IllegalStateException: Mappers.PRICED cannot run: it was handed no Clock, which set(Held::getName).fromService(Clock::now) calls
+
+          Write  Mappers.PRICED.with(clock, catalog)  for code no container runs
+          or     inject the Updater<Sent, Held> bean  the container hands it over
       [class g.Model$Clock, class g.Model$Catalog]""",
       both("withRefusals")
     );
@@ -651,7 +650,7 @@ class ApplyGuaranteesTest {
   void aSentVersionIsIgnored() {
     assertEquals(
       """
-      Mappers.M cannot leave CupSent.version unread: the persistence provider writes Cup.version
+      Mappers.M cannot use CupSent.version: the persistence provider writes Cup.version
 
           Write  .ignoring(CupSent::version)  compared with Cup.version in your service""",
       refused(
