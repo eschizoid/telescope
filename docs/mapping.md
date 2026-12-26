@@ -344,7 +344,7 @@ OrderMappers.ORDER cannot choose how to fill items: OrderMappers.ITEM also maps 
 
 A mapper in another module or a jar is not looked for, and neither is an older-form `@Bridge` field: there the values
 map by their names. Without the processor the mapper is stopped when it is first used, for a mapper declared in its own
-class or in a class or interface it inherits from, and no other.
+class or in a class it extends, and no other.
 
 ## Beans, and testing without a container
 
@@ -543,7 +543,7 @@ OrderMappers.RECEIPT: no case of PaymentView can take PayPal of Payment, since e
 mappers: write a method of your own whose `switch` hands each case to its mapper, `case Card card -> CARD.map(card)`, or
 take the words off `CARD`. A mapper of the case with no words, or with an `except` alone, converts it as by name does,
 and is no mistake. The processor finds such a mapper anywhere in the compilation; without it, the running program finds
-one in the mapper's class and the classes and interfaces it inherits from, and none elsewhere, nested classes included.
+one in the mapper's class and the classes it extends, and none elsewhere, nested classes and interfaces included.
 
 **A field filled twice:**
 

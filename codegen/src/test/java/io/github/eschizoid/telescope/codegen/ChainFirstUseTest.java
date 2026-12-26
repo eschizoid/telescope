@@ -11,8 +11,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * What the runtime path reads, with no processor, when a chain is first used for the mappers its
- * pairs would be refused beside: the fields of its own class and of the classes and interfaces it
- * inherits from, never a class nested in it, which reading would initialise.
+ * pairs would be refused beside: the fields of its own class and of its superclasses, which the JVM
+ * has initialised before it, never a class nested in it or an interface it extends, which reading
+ * would initialise. With generated code it reads none.
  */
 class ChainFirstUseTest {
 
@@ -44,11 +45,28 @@ class ChainFirstUseTest {
    * What {@code cfu.Run.run()} answers for {@code sources} beside the payments, with no processor.
    */
   private static String run(final JavaFileObject... sources) {
-    final var all = new ArrayList<>(PAYMENTS);
-    all.addAll(List.of(sources));
-    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), all.toArray(JavaFileObject[]::new));
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), withPayments(sources));
     assertTrue(plain.success(), plain::errorMessages);
     return ApplyColumns.run(ApplyColumns.loader(plain), "cfu.Run", "run");
+  }
+
+  /**
+   * What {@code cfu.Run.run()} answers for {@code sources} beside the payments, with the processor.
+   */
+  private static String runGenerated(final JavaFileObject... sources) {
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      withPayments(sources)
+    );
+    assertTrue(processed.success(), processed::errorMessages);
+    return ApplyColumns.run(ApplyColumns.loader(processed), "cfu.Run", "run");
+  }
+
+  private static JavaFileObject[] withPayments(final JavaFileObject... sources) {
+    final var all = new ArrayList<>(PAYMENTS);
+    all.addAll(List.of(sources));
+    return all.toArray(JavaFileObject[]::new);
   }
 
   @Test
@@ -191,5 +209,98 @@ class ChainFirstUseTest {
         )
       )
     );
+  }
+
+  @Test
+  @DisplayName(
+    "a chain first used in its class's static block while another thread initialises an interface the class" +
+      " extends, which uses the chain too, converts on both threads, on both paths"
+  )
+  void usedWhileAParentInterfaceInitialises() {
+    final var sources = new JavaFileObject[] {
+      source(
+        "Gate",
+        """
+        public final class Gate {
+          private Gate() {}
+
+          static final CountDownLatch IN_PARENT = new CountDownLatch(1);
+          static final AtomicReference<String> FROM_PARENT = new AtomicReference<>();
+          static final AtomicReference<String> FROM_MAPPERS = new AtomicReference<>();
+
+          static String parent() {
+            IN_PARENT.countDown();
+            try {
+              Thread.sleep(300);
+            } catch (final InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+            try {
+              FROM_PARENT.set(String.valueOf(Mappers.VIEW.map(new Cash(3))));
+            } catch (final RuntimeException refused) {
+              FROM_PARENT.set(refused.getMessage());
+            }
+            return "parent";
+          }
+        }
+        """
+      ),
+      source(
+        "Parent",
+        """
+        public interface Parent {
+          String NAME = Gate.parent();
+        }
+        """
+      ),
+      source(
+        "Mappers",
+        """
+        public final class Mappers implements Parent {
+          private Mappers() {}
+
+          static final Mapper<Payment, PaymentView> VIEW = map(Payment.class).to(PaymentView.class);
+
+          static {
+            try {
+              Gate.IN_PARENT.await();
+              Gate.FROM_MAPPERS.set(String.valueOf(VIEW.map(new Card("4242", "ann"))));
+            } catch (final InterruptedException e) {
+              Thread.currentThread().interrupt();
+            } catch (final RuntimeException refused) {
+              Gate.FROM_MAPPERS.set(refused.getMessage());
+            }
+          }
+        }
+        """
+      ),
+      source(
+        "Run",
+        """
+        public final class Run {
+          private Run() {}
+
+          public static String run() {
+            final var parent = new Thread(() -> Parent.NAME.length());
+            final var mappers = new Thread(() -> Mappers.VIEW.toString());
+            parent.setDaemon(true);
+            mappers.setDaemon(true);
+            mappers.start();
+            parent.start();
+            try {
+              parent.join(10_000);
+              mappers.join(10_000);
+            } catch (final InterruptedException e) {
+              Thread.currentThread().interrupt();
+            }
+            if (parent.isAlive() || mappers.isAlive()) return "both threads still wait after ten seconds";
+            return Gate.FROM_MAPPERS.get() + " | " + Gate.FROM_PARENT.get();
+          }
+        }
+        """
+      ),
+    };
+    final var owed = "CardView[number=4242, holder=ann] | CashView[amount=3]";
+    assertEquals(List.of(owed, owed), List.of(run(sources), runGenerated(sources)));
   }
 }

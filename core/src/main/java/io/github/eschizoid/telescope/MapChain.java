@@ -37,7 +37,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -741,7 +740,6 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   Mapper<A, B> built() {
     var known = built;
     if (known == null) {
-      initialiseInterfaces();
       var first = false;
       synchronized (this) {
         known = built;
@@ -1331,11 +1329,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (
       !target.isInterface() && !target.isEnum() && Modifier.isAbstract(target.getModifiers())
     ) throw new IllegalStateException(ChainWording.cannotMake(name, target.getSimpleName(), "abstract"));
-    final var all = rows(name, false);
+    final var all = rows(name, false, false);
     try {
       final var node = RuntimePaths.onChainRuntimePath(caller, source, target, generatedMiss, field);
       ranAt(node);
-      return DeepMap.resolveChainMapper(source, target, all, rows(name, true), node, name);
+      return DeepMap.resolveChainMapper(source, target, all, rows(name, true, false), node, name);
     } catch (final IllegalStateException | IllegalArgumentException refused) {
       if (refused.getMessage() == null || ChainWording.ledBy(name, refused.getMessage())) throw refused;
       throw new IllegalStateException(ChainWording.inChainWords(name, refused.getMessage()), refused);
@@ -1346,9 +1344,11 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * The rows this chain's words stand for, in the order the target declares the properties they
    * fill, each refused here where a word cannot be used; where {@code checks}, for the conversion
    * {@code check} runs, whose conversions of a value a {@code from} gives record what they refuse.
+   * Where {@code generated}, the processor has compiled the chain and decided which other mappers
+   * refuse it, so none is looked for.
    */
   @SuppressWarnings({ "unchecked", "rawtypes" })
-  private MapStep[] rows(final String name, final boolean checks) {
+  private MapStep[] rows(final String name, final boolean checks, final boolean generated) {
     final var rows = new ArrayList<MapStep>(words.size());
     final var keyed = new ArrayList<PairWalk.KeyedRow<Type>>(words.size());
     final var filled = new ArrayList<String>(words.size());
@@ -1441,7 +1441,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       target,
       keyed,
       (owner, property) -> Beans.noWriteMember((Class<?>) owner, property),
-      classMappers(name)
+      generated ? null : classMappers(name)
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     refuseUnread(name, checked.byName());
@@ -1518,13 +1518,12 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   /**
    * The other chains the shared check refuses for a pair this chain converts by name and does not
    * name, as the processor refuses them, of those the running program reads without initialising a
-   * class for it: the chain's class and the classes and interfaces it inherits from, each field one
-   * the chain's class can name. Each is declared as a mapper of the pair it is asked for, named by
-   * its field, a field of the chain's own class declared after it by its class, as the chain's
-   * initializer has to name it, and says whether it has words. A field of the pair not set yet, as
-   * when the chain is used while its class initialises, refuses that use, naming the field: whether
-   * it has words is not known yet, and nothing is kept of the answer. Null for a chain no field
-   * holds.
+   * class for it: the chain's class and its superclasses, each field one the chain's class can
+   * name. Each is declared as a mapper of the pair it is asked for, named by its field, a field of
+   * the chain's own class declared after it by its class, as the chain's initializer has to name
+   * it, and says whether it has words. A field of the pair not set yet, as when the chain is used
+   * while its class initialises, refuses that use, naming the field: whether it has words is not
+   * known yet, and nothing is kept of the answer. Null for a chain no field holds.
    */
   private BiFunction<Type, Type, List<ChainRules.Declared>> classMappers(final String name) {
     if (caller == null || name.indexOf('.') < 0) return null;
@@ -1563,16 +1562,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * Whether code in this chain's class can name a field of {@code owner}, a class it inherits from,
-   * with {@code modifiers}, as the processor decides it: a private one of its own outermost class,
-   * a public one or an interface's, or one of its package.
+   * Whether code in this chain's class can name a field of {@code owner}, a superclass of it, with
+   * {@code modifiers}, as the processor decides it: a private one of its own outermost class, a
+   * public one, or one of its package.
    */
   private boolean nameable(final Class<?> owner, final int modifiers) {
     if (owner == caller) return true;
     if (Modifier.isPrivate(modifiers)) return outermost(owner) == outermost(caller);
-    return (
-      Modifier.isPublic(modifiers) || owner.isInterface() || owner.getPackageName().equals(caller.getPackageName())
-    );
+    return Modifier.isPublic(modifiers) || owner.getPackageName().equals(caller.getPackageName());
   }
 
   /** The top-level class enclosing {@code type}, or {@code type} itself. */
@@ -1587,32 +1584,15 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * {@code type}, its superclasses and every interface they extend, in that order: the classes a
-   * class has initialised before its own initialisation runs, and the interfaces it holds fields
-   * of. The classes nested in it or enclosing it are not among them, since reading their fields
-   * would initialise them.
+   * {@code type} and its superclasses, which the JVM initialises before {@code type}, so reading
+   * their fields initialises nothing. A class nested in it or enclosing it and an interface it
+   * extends are not among them: reading their fields would initialise them, which another thread
+   * may be doing through this chain.
    */
-  private static Set<Class<?>> inherited(final Class<?> type) {
-    final var classes = new LinkedHashSet<Class<?>>();
+  private static List<Class<?>> inherited(final Class<?> type) {
+    final var classes = new ArrayList<Class<?>>();
     for (var at = type; at != null && at != Object.class; at = at.getSuperclass()) classes.add(at);
-    final var all = new LinkedHashSet<Class<?>>(classes);
-    for (final var each : classes) interfaces(each, all);
-    return all;
-  }
-
-  /** Every interface {@code type} extends or implements, added to {@code into}. */
-  private static void interfaces(final Class<?> type, final Set<Class<?>> into) {
-    for (final var parent : type.getInterfaces()) if (into.add(parent)) interfaces(parent, into);
-  }
-
-  /**
-   * Initialises every interface this chain's class inherits from, which a class's own
-   * initialisation leaves alone, before the chain is built under its lock: an interface another
-   * thread initialises through this chain then finishes first, rather than wait on the lock.
-   */
-  private void initialiseInterfaces() {
-    if (caller == null) return;
-    for (final var type : inherited(caller)) if (type.isInterface()) RuntimePaths.declaredChains(type);
+    return classes;
   }
 
   /**
@@ -1622,7 +1602,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
    * code {@code map} runs stays as it is.
    */
   private Function<A, B> checkConversion(final String name, final Map<Class<?>, Object> services) {
-    final var all = rows(name, true);
+    final var all = rows(name, true, true);
     return DeepMap.checkConversion(source, target, services == null ? all : ServiceRows.bind(all, services), services);
   }
 
