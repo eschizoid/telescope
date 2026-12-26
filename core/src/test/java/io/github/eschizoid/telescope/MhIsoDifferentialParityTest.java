@@ -792,7 +792,7 @@ final class MhIsoDifferentialParityTest {
     final var yd = Telescope.map(YearEntity.class)
       .to(YearDto.class)
       .set(YearDto::year)
-      .from(YearEntity::year, (final Integer i) -> Integer.toString(i))
+      .from(YearEntity::year, MhIsoDifferentialParityTest::yearText)
       .map(new YearEntity("a", 2024));
     assertEquals("2024", yd.year());
 
@@ -1170,6 +1170,16 @@ final class MhIsoDifferentialParityTest {
   }
 
   // ---- null source; null everything ----
+  /** A step writing a year as text; a step of a chain is a method reference. */
+  private static String yearText(final Integer year) {
+    return Integer.toString(year);
+  }
+
+  /** A step that gives no number, for a primitive slot to refuse. */
+  private static Integer noNumber(final String text) {
+    return null;
+  }
+
   private void fuzzRenameWithConversion() {
     final List<YearEntity> samples = List.of(
       new YearEntity("a", 2024),
@@ -1185,7 +1195,7 @@ final class MhIsoDifferentialParityTest {
           Telescope.map(YearEntity.class)
             .to(YearDto.class)
             .set(YearDto::year)
-            .from(YearEntity::year, (final Integer i) -> Integer.toString(i)),
+            .from(YearEntity::year, MhIsoDifferentialParityTest::yearText),
         s
       );
     }
@@ -1200,7 +1210,7 @@ final class MhIsoDifferentialParityTest {
           Telescope.map(YearDto.class)
             .to(YearEntity.class)
             .set(YearEntity::year)
-            .from(YearDto::year, (final String year) -> (Integer) null),
+            .from(YearDto::year, MhIsoDifferentialParityTest::noNumber),
         s
       );
     }
@@ -1215,7 +1225,7 @@ final class MhIsoDifferentialParityTest {
           Telescope.map(FlatRec.class)
             .to(FluentBean.class)
             .set(FluentBean::getCount)
-            .from(FlatRec::label, (final String label) -> (Integer) null),
+            .from(FlatRec::label, MhIsoDifferentialParityTest::noNumber),
         s
       );
     }
