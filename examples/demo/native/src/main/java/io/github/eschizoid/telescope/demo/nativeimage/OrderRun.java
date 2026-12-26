@@ -570,7 +570,9 @@ public final class OrderRun {
     shelf.setSku("mug-01");
     shelf.setCount(12);
     shelf.setBin("A4");
-    expectText(
+    final var wrong = new ArrayList<String>();
+    differs(
+      wrong,
       WarehouseMappers.TAG.explain().toString(),
       """
       WarehouseMappers.TAG makes a ShelfTag from a Shelf
@@ -582,7 +584,8 @@ public final class OrderRun {
 
         RUNS AS  generated code"""
     );
-    expectText(
+    differs(
+      wrong,
       WarehouseMappers.TAG.trace(shelf).toString(),
       """
       WarehouseMappers.TAG made a ShelfTag
@@ -593,8 +596,9 @@ public final class OrderRun {
       ✓ label  "A4"      Shelf.bin"""
     );
     final var counted = map(ShelfCount.class).to(ShelfTag.class).set(ShelfTag::label).from(ShelfCount::bin);
-    expect(counted.explain().unread().isEmpty(), "unread: " + counted.explain().unread());
-    expectText(
+    if (!counted.explain().unread().isEmpty()) wrong.add("unread: " + counted.explain().unread());
+    differs(
+      wrong,
       counted.trace(new ShelfCount("mug-01", "12", "A4")).toString(),
       """
       map(ShelfCount.class).to(ShelfTag.class) made a ShelfTag
@@ -604,10 +608,11 @@ public final class OrderRun {
       ✓ count  12        ShelfCount.count
       ✓ label  "A4"      ShelfCount.bin"""
     );
+    expect(wrong.isEmpty(), String.join("\n", wrong));
   }
 
-  private static void expectText(final String actual, final String expected) {
-    expect(actual.strip().equals(expected), "expected:\n" + expected + "\nbut was:\n" + actual);
+  private static void differs(final List<String> wrong, final String actual, final String expected) {
+    if (!actual.strip().equals(expected)) wrong.add("expected:\n" + expected + "\nbut was:\n" + actual);
   }
 
   private static void shelfRestock() {
