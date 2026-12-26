@@ -1521,7 +1521,7 @@ final class ChainColumnRegisters {
     "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
     new Difference(
       "#0(a=#1(m=#2(back=null, label=\"M\")))",
-      "refused: IllegalStateException: map($Src.class).to($Tgt.class) cannot be built: map($A.class).to($ADto.class) cannot be built: map($Mid.class).to($MidDto.class) cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
+      "refused: IllegalStateException: map($Mid.class).to($MidDto.class) cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
       "GAP: the two classes holding the mappers of the cycle name each other's fields, so the word reads its" +
         " mapper as null where the other class's initialisation has not finished, which depends on the class a" +
         " run touches first and not on the substrate: run alone, the cell is refused on the JVM as well. The" +

@@ -387,9 +387,9 @@ class ApplyRefusalTest {
     );
     assertEquals(
       """
-      Mappers.M: except(Point::x) names a property of Point, a class OrderChanges does not reach through its \
-      properties
-        Name a property of OrderChanges, or of a class one of its properties holds""",
+      Mappers.M cannot leave out Point::x: OrderChanges does not reach Point
+
+          Write  .except(OrderChanges::…)  a property of OrderChanges or of a class it holds""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote).except(Point::x);",

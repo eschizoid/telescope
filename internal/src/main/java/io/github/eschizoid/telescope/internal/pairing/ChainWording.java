@@ -1887,9 +1887,12 @@ public final class ChainWording {
 
   /**
    * The start of a refusal led by the field holding a chain, as {@code OrderMappers.STATUS: } or
-   * {@code OrderMappers.STATUS cannot }.
+   * {@code OrderMappers.STATUS cannot }, or by a chain named by its words, as {@code
+   * map(Order.class).to(Receipt.class) cannot }.
    */
-  private static final Pattern LED_BY_FIELD = Pattern.compile("[\\w$]+\\.[\\w$]+(?:: | (?:cannot|fills|does not) )");
+  private static final Pattern LED_BY_FIELD = Pattern.compile(
+    "(?:[\\w$]+\\.[\\w$]+|(?:map|apply)\\([\\w$.]+\\.class\\)\\.to\\([\\w$.]+\\.class\\))(?:: | (?:cannot|fills|does not) )"
+  );
 
   /**
    * The method reference a chain names the property {@code property} of a record ({@code record})

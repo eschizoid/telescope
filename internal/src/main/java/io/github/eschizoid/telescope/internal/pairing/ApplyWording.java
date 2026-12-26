@@ -402,9 +402,7 @@ public final class ApplyWording {
    * which has a {@code matching}: such an object is found by its place, never by a key.
    */
   public static String nestedKeyed(final String field, final String word, final String mapper) {
-    return RefusalLayout.of(
-      field + " cannot change a nested object through " + mapper + ": it has a matching"
-    )
+    return RefusalLayout.of(field + " cannot change a nested object through " + mapper + ": it has a matching")
       .side("." + word)
       .write("take .matching(...) out", "in " + mapper + "; a nested object is found by its place")
       .text();

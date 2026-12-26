@@ -656,6 +656,11 @@ SOURCES_CLAIMED_TWICE: a fan-out beside a target property no row writes, which t
     
         Write  .set($Tgt::c).from(…)   the property of $Src that holds it
         or     .set($Tgt::c).to(null)  left empty on purpose
+SOURCES_CLAIMED_TWICE: a forward-only target path through a class no write strategy builds
+    $SrcCarrier.PATH0 cannot make a $Shape: it is an interface
+    
+        Write  …                                         a record or a class with a builder, a constructor of its fields or setters, in place of $Shape
+        or     sealed interface $Shape permits …  each case mapped to a case
 SUBTYPE_VIEWS: argument unrelated to the elements
     $SrcChain.CHAIN cannot fill items: nothing turns a String into a $LeafDto
     
