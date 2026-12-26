@@ -74,7 +74,7 @@ class ApplyRefusalTest {
         public final class Use {
           public static String run() {
             try {
-              return Mappers.M.needs().toString();
+              return Mappers.M.services().toString();
             } catch (RuntimeException e) {
               return e.getMessage();
             }
@@ -112,7 +112,7 @@ class ApplyRefusalTest {
           Order                 has no version
 
           Write  Long version                      in Order, with its setter
-          or     .except(OrderChanges::version)    read in your service
+          or     .ignoring(OrderChanges::version)  read in your service
           or     take version out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
@@ -233,8 +233,8 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot compare a spot sent again: Point has no equals of its own
 
-          Write  public boolean equals(Object other)  in Point
-          or     .setOnce(Order::getSpot).using(…)""",
+          Write  public boolean equals(Object other)      in Point
+          or     .setOnce(Order::getSpot).fromService(…)""",
       refused(
         mapper,
         order,
@@ -261,8 +261,8 @@ class ApplyRefusalTest {
           OrderChanges    has no giftNote
           Order.giftNote  String
 
-          Write  .setOnce(Order::getGiftNote).using(…)  a method of an object of yours, or .from(…), or .to(null)
-          or     .protect(Order::getGiftNote)           what new Order() gives it""",
+          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
+          or     .protect(Order::getGiftNote)                 what new Order() gives it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER,
@@ -294,7 +294,7 @@ class ApplyRefusalTest {
           OrderChanges    has no giftNote
           Order.giftNote  String
 
-          Write  .setOnce(Order::getGiftNote).using(…)  a method of an object of yours, or .from(…), or .to(null)""",
+          Write  .setOnce(Order::getGiftNote).fromService(…)  a method of an object of yours, or .from(…), or .to(null)""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER.replace("private Long id;", "private Long id; public Order(Long id) { this.id = id; }"),
@@ -362,7 +362,7 @@ class ApplyRefusalTest {
           Order               has no count
 
           Write  int count                       in Order, with its setter
-          or     .except(OrderChanges::count)    read in your service
+          or     .ignoring(OrderChanges::count)  read in your service
           or     take count out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
@@ -373,13 +373,15 @@ class ApplyRefusalTest {
   }
 
   @Test
-  @DisplayName("a property named in except is sent and not read, which leaves nothing to refuse, a primitive included")
-  void exceptAccounts() {
+  @DisplayName(
+    "a property named in ignoring is sent and not read, which leaves nothing to refuse, a primitive included"
+  )
+  void ignoringAccounts() {
     assertEquals(
       "[]",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
-          ".protect(Order::getId, Order::getGiftNote).except(OrderChanges::version, OrderChanges::count);",
+          ".protect(Order::getId, Order::getGiftNote).ignoring(OrderChanges::version, OrderChanges::count);",
         ORDER,
         "public record OrderChanges(String note, Long version, int count) {}"
       )
@@ -387,17 +389,17 @@ class ApplyRefusalTest {
   }
 
   @Test
-  @DisplayName("except refuses a property the mapper reads, and one of a class the sent class does not reach")
-  void exceptRefusals() {
+  @DisplayName("ignoring refuses a property the mapper reads, and one of a class the sent class does not reach")
+  void ignoringRefusals() {
     assertEquals(
       """
       Mappers.M cannot leave out OrderChanges::note: it is read by name into Order.note
 
-          Write  take OrderChanges::note out of except
+          Write  take OrderChanges::note out of ignoring
           or     take it out of what is sent""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
-          ".protect(Order::getId, Order::getGiftNote).except(OrderChanges::note);",
+          ".protect(Order::getId, Order::getGiftNote).ignoring(OrderChanges::note);",
         ORDER,
         "public record OrderChanges(String note) {}"
       )
@@ -406,10 +408,10 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot leave out Point::x: OrderChanges does not reach Point
 
-          Write  .except(OrderChanges::…)  a property of OrderChanges or of a class it holds""",
+          Write  .ignoring(OrderChanges::…)  a property of OrderChanges or of a class it holds""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
-          ".protect(Order::getId, Order::getGiftNote).except(Point::x);",
+          ".protect(Order::getId, Order::getGiftNote).ignoring(Point::x);",
         ORDER,
         "public record OrderChanges(String note) {}",
         "public record Point(int x) {}"

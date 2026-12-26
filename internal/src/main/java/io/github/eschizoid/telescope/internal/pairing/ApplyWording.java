@@ -6,7 +6,7 @@ package io.github.eschizoid.telescope.internal.pairing;
  * OrderMappers.CHANGES}, what it cannot do and why, and the lines after it the sides and what to
  * write. A value refused while a change runs is named by its place, in one line. The runtime path
  * and the processor refuse in these words. A word both chains share, {@code set}, {@code from},
- * {@code using}, {@code to} or {@code orElse}, is refused in {@link ChainWording}'s words.
+ * {@code fromService}, {@code to} or {@code orElse}, is refused in {@link ChainWording}'s words.
  */
 public final class ApplyWording {
 
@@ -14,10 +14,10 @@ public final class ApplyWording {
 
   /**
    * A sent property nothing reads. {@code path} names it from the mapper's sent class, {@code read}
-   * is the {@code from} that reads it at the mapper's own pair, or null below it, {@code except}
-   * the accessor an {@code except} names it by, and {@code sent} the class sending it. {@code type}
-   * is its declared type, {@code held} the class it is sent for, and {@code heldHas} whether that
-   * class has a property of its name.
+   * is the {@code from} that reads it at the mapper's own pair, or null below it, {@code ignoring}
+   * the accessor an {@code ignoring} names it by, and {@code sent} the class sending it. {@code
+   * type} is its declared type, {@code held} the class it is sent for, and {@code heldHas} whether
+   * that class has a property of its name.
    */
   public static String unread(
     final String field,
@@ -39,7 +39,7 @@ public final class ApplyWording {
       "the property it changes"
     );
     return layout
-      .write(".except(" + except + ")", "read in your service")
+      .write(".ignoring(" + except + ")", "read in your service")
       .write("take " + name + " out of " + sent, "")
       .text();
   }
@@ -50,7 +50,7 @@ public final class ApplyWording {
    */
   public static String versionSent(final String field, final String path, final String except, final String version) {
     return RefusalLayout.of(field + " cannot leave " + path + " unread: the persistence provider writes " + version)
-      .write(".except(" + except + ")", "compared with " + version + " in your service")
+      .write(".ignoring(" + except + ")", "compared with " + version + " in your service")
       .text();
   }
 
@@ -359,7 +359,7 @@ public final class ApplyWording {
     )
       .side(sent, "has no " + property)
       .write(
-        ".setOnce(" + accessor + ").using(" + RefusalLayout.UNKNOWN + ")",
+        ".setOnce(" + accessor + ").fromService(" + RefusalLayout.UNKNOWN + ")",
         "in " + name + ", an updater of " + sent + " into " + held + ", or .from(…), or .to(null)"
       );
     if (constructed) layout.write(".protect(" + accessor + ")", "in " + name + ", what new " + held + "() gives it");
@@ -551,7 +551,7 @@ public final class ApplyWording {
       field + " cannot compare a " + property + " sent again: " + type + " has no equals of its own"
     )
       .write("public boolean equals(Object other)", "in " + type)
-      .write(".setOnce(" + written + ").using(" + RefusalLayout.UNKNOWN + ")", "")
+      .write(".setOnce(" + written + ").fromService(" + RefusalLayout.UNKNOWN + ")", "")
       .text();
   }
 
@@ -596,7 +596,7 @@ public final class ApplyWording {
     final String where
   ) {
     layout.write(
-      ".setOnce(" + accessor + ").using(" + RefusalLayout.UNKNOWN + ")",
+      ".setOnce(" + accessor + ").fromService(" + RefusalLayout.UNKNOWN + ")",
       where + "a method of an object of yours, or .from(" + RefusalLayout.UNKNOWN + "), or .to(null)"
     );
     if (constructed) layout.write(".protect(" + accessor + ")", "what new " + held + "() gives it");

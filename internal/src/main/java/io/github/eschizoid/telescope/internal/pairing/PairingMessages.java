@@ -2593,7 +2593,7 @@ public final class PairingMessages {
     final String first,
     final String second
   ) {
-    return mapper + ".with(...) was handed two values for its " + service + ", a " + first + " and a " + second + ".";
+    return (mapper + ".with(...) was handed two values for its " + service + ", a " + first + " and a " + second + ".");
   }
 
   /** {@code with(...)} handed no {@code service}, which {@code row} needs. */

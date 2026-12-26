@@ -58,13 +58,13 @@ final class ApplyWords {
   private static final Set<String> WORDS = Set.of(
     "set",
     "from",
-    "using",
+    "fromService",
     "to",
     "orElse",
     "each",
     "matching",
     "protect",
-    "except",
+    "ignoring",
     "setOnce"
   );
 
@@ -157,7 +157,7 @@ final class ApplyWords {
   }
 
   /**
-   * The properties of {@code sent} the {@code except} of the chain initialising {@code element}
+   * The properties of {@code sent} the {@code ignoring} of the chain initialising {@code element}
    * names: what that updater leaves unread on purpose.
    */
   Set<String> excepted(final VariableElement element, final TypeElement sent) {
@@ -167,7 +167,7 @@ final class ApplyWords {
     final var calls = calls(variable.getInitializer());
     if (calls == null) return names;
     for (final var call : calls) {
-      if (!name(call).equals("except")) continue;
+      if (!name(call).equals("ignoring")) continue;
       for (final var arg : call.getArguments()) {
         if (!(method(unit, arg) instanceof ExecutableElement method)) continue;
         if (!(types().asElement(qualifierType(unit, arg)) instanceof TypeElement owner)) continue;
@@ -354,16 +354,23 @@ final class ApplyWords {
           }
           kinds.add("Protect" + call.getArguments().size());
         }
-        case "except" -> {
+        case "ignoring" -> {
           final var sentName = sent.getSimpleName().toString();
           for (final var arg : call.getArguments()) {
             if (!(arg instanceof MemberReferenceTree ref)) {
-              errors.add(ChainWording.lambdaGiven(label, "except", sentName, "except(" + sentName + "::...)"));
+              errors.add(ChainWording.lambdaGiven(label, "ignoring", sentName, "ignoring(" + sentName + "::...)"));
               continue;
             }
             final var method = method(unit, arg);
             if (!(types().asElement(qualifierType(unit, arg)) instanceof TypeElement owner) || method == null) {
-              return leave(field, declaring, label, sent, held, "except(...) names a method javac cannot resolve yet");
+              return leave(
+                field,
+                declaring,
+                label,
+                sent,
+                held,
+                "ignoring(...) names a method javac cannot resolve yet"
+              );
             }
             excepts.add(
               new ExceptRules.Named<>(
@@ -650,10 +657,12 @@ final class ApplyWords {
               );
               kinds.add((once ? "Once" : "") + "From" + (orElse == null ? "" : "?"));
             }
-            case "using" -> {
+            case "fromService" -> {
               final var arg = filler.getArguments().getFirst();
               if (arg instanceof LambdaExpressionTree) {
-                errors.add(ChainWording.lambdaGiven(label, "using", written, "set(" + written + ").using(…)"));
+                errors.add(
+                  ChainWording.lambdaGiven(label, "fromService", written, "set(" + written + ").fromService(…)")
+                );
                 continue;
               }
               final var method = method(unit, arg);
@@ -664,7 +673,7 @@ final class ApplyWords {
                   label,
                   sent,
                   held,
-                  "using for " + written + " names no method of a bean"
+                  "fromService for " + written + " names no method of a bean"
                 );
               }
               final var service = (TypeElement) ((DeclaredType) types().erasure(qualifierType(unit, arg))).asElement();
@@ -747,10 +756,10 @@ final class ApplyWords {
                 field,
                 declaring,
                 label,
-                RefusalLayout.of(label + " cannot read set(...): from, using or to comes next")
+                RefusalLayout.of(label + " cannot read set(...): from, fromService or to comes next")
                   .write(
                     ".set(" + RefusalLayout.UNKNOWN + ").from(" + RefusalLayout.UNKNOWN + ")",
-                    "or .using(…), or .to(…)"
+                    "or .fromService(…), or .to(…)"
                   )
                   .text()
               );

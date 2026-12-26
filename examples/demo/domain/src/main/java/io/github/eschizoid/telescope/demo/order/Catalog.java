@@ -9,7 +9,7 @@ import java.util.stream.Collectors;
 
 /**
  * The products the shop sells, by SKU. Each app declares one as a bean, over the products it
- * stocks, and the mappers that price a line ask it through their {@code using(...)} words.
+ * stocks, and the mappers that price a line ask it through their {@code fromService(...)} words.
  */
 public class Catalog {
 

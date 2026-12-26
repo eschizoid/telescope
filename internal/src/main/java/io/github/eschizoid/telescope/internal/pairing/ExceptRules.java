@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * What a mapper's {@code except(...)} may name: a property of a class its source reaches, at any
+ * What a mapper's {@code ignoring(...)} may name: a property of a class its source reaches, at any
  * depth, that the mapper does not read, named once. "Sent, and not read here on purpose": a mapper
  * that insists every source property is read, and an {@code apply} chain that changes an object
  * from what was sent, both take the word, and both refuse the same three mistakes in the same
@@ -27,7 +27,7 @@ public final class ExceptRules<T> {
   }
 
   /**
-   * A property an {@code except} names: the class {@code owner} its accessor is a method of, the
+   * A property an {@code ignoring} names: the class {@code owner} its accessor is a method of, the
    * property's name, and the accessor as written, as {@code Signup::captchaToken}.
    */
   public record Named<T>(T owner, String property, String written) {}
@@ -45,9 +45,9 @@ public final class ExceptRules<T> {
   }
 
   /**
-   * The refusal of the {@code except} of the mapper {@code field}, whose source is {@code source},
-   * naming {@code named}, where the mapper reads {@code read}; or null where it names what it may:
-   * a property that exists, of a class the source reaches, read by no word, and named once.
+   * The refusal of the {@code ignoring} of the mapper {@code field}, whose source is {@code
+   * source}, naming {@code named}, where the mapper reads {@code read}; or null where it names what
+   * it may: a property that exists, of a class the source reaches, read by no word, and named once.
    */
   public String refusal(final String field, final T source, final List<Named<T>> named, final List<Read<T>> read) {
     // The classes below the source are walked only for a property named on another class: a
@@ -139,7 +139,7 @@ public final class ExceptRules<T> {
     ) {
       held = view.elementType();
     }
-    // A wildcard with no bound, as in List<?>, holds nothing a mapAll asks about.
+    // A wildcard with no bound, as in List<?>, holds nothing a mapStrict asks about.
     if (props.isWildcard(held)) held = props.upperBound(held);
     if (held == null) return null;
     if (props.isArrayType(held)) return held(props.componentType(held));

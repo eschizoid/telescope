@@ -11,7 +11,7 @@ final class RackMappers {
     .to(Rack.class)
     .matching(Rack::getId)
     .set(Rack::getPrice)
-    .using(RackPricer::price);
+    .fromService(RackPricer::price);
 
   private RackMappers() {}
 }

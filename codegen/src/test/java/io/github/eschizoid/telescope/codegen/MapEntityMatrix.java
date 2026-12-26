@@ -25,10 +25,10 @@ import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 
 /**
  * A matrix of {@code map(...).to(...)} building entities, run on both paths over Hibernate and H2:
- * the owner, with no word or with a word ({@code from} steps, a lambda, {@code using}, {@code to},
- * two words), by the way its elements are reached (by name, an {@code each} naming a mapper or an
- * updater, a {@code from} naming a mapper), by the container holding them (a list, a set, a map of
- * lists, a single one, one inside a generic class, the cases of a sealed type, a subclass of the
+ * the owner, with no word or with a word ({@code from} steps, a lambda, {@code fromService}, {@code
+ * to}, two words), by the way its elements are reached (by name, an {@code each} naming a mapper or
+ * an updater, a {@code from} naming a mapper), by the container holding them (a list, a set, a map
+ * of lists, a single one, one inside a generic class, the cases of a sealed type, a subclass of the
  * declared class, an entity holding its own kind). For each cell, on each path: the generated code
  * compiles, each element pointing back at its owner points at the very object returned, each
  * reference is a proxy made by {@code getReference}, mapping 3 elements and 30 prepares the same
@@ -471,7 +471,7 @@ final class MapEntityMatrix {
       case NONE -> "";
       case FROM -> "\n      .set(" + owner + "::getNote).from(" + sent + "::note, String::trim)";
       case LAMBDA -> "\n      .set(" + owner + "::getNote).from(s -> s.note().trim())";
-      case USING -> "\n      .set(" + owner + "::getNote).using(Notes::note)";
+      case USING -> "\n      .set(" + owner + "::getNote).fromService(Notes::note)";
       case TO -> "\n      .set(" + owner + "::getNote).to(\"fixed\")";
       case TWO -> "\n      .set(" +
       owner +

@@ -280,9 +280,9 @@ in production JVM flags or in a test task of its own. See
 
 ### Mappers that ask a bean
 
-A word can ask a bean of the application, `set(OrderLine::getUnitPrice).using(Catalog::price)`, while the mapper field
-stays a `static final` declaration. The bean of a mapper that asks beans, its own words or those of a mapper it names,
-holds the field's mapper bound to the container's bean of each, and is created when the application starts.
+A word can ask a bean of the application, `set(OrderLine::getUnitPrice).fromService(Catalog::price)`, while the mapper
+field stays a `static final` declaration. The bean of a mapper that asks beans, its own words or those of a mapper it
+names, holds the field's mapper bound to the container's bean of each, and is created when the application starts.
 
 - The beans the mappers ask for are kept from removal. No bean of such a class, or two with none primary, fails startup
   naming the field, the word and the bean. A bean only a mapper built at run time needs is the application's to keep

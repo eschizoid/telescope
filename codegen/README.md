@@ -79,13 +79,13 @@ members before they read a Lombok class. The JPMS setup is in [docs/codegen.md](
 
 The jar registers five processors. You do not pick them one by one. Each one acts only on its own annotation.
 
-| Processor            | Trigger                                                           | Generates                                               |
-| -------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- |
-| `FocusProcessor`     | `@Focus` on a record                                              | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
-| `BeanFocusProcessor` | `@BeanFocus` on a POJO                                            | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
-| `BridgeProcessor`    | a `static final` field holding a `map`, `mapAll` or `apply` chain | `<Holder>_<FIELD>` mapper or updater                    |
-| `FromMapProcessor`   | `@FromMap` on a record or POJO                                    | `<X>FromMap` binder from `Map<String, Object>`          |
-| `FromJsonProcessor`  | telescope-jackson's `@FromJson` on a record or POJO               | `<X>FromJson` binder read from a `JsonParser`           |
+| Processor            | Trigger                                                              | Generates                                               |
+| -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------- |
+| `FocusProcessor`     | `@Focus` on a record                                                 | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
+| `BeanFocusProcessor` | `@BeanFocus` on a POJO                                               | `<X>Telescope<R>` navigator and `<X>FieldOptics` holder |
+| `BridgeProcessor`    | a `static final` field holding a `map`, `mapStrict` or `apply` chain | `<Holder>_<FIELD>` mapper or updater                    |
+| `FromMapProcessor`   | `@FromMap` on a record or POJO                                       | `<X>FromMap` binder from `Map<String, Object>`          |
+| `FromJsonProcessor`  | telescope-jackson's `@FromJson` on a record or POJO                  | `<X>FromJson` binder read from a `JsonParser`           |
 
 Every annotation has source retention, so it leaves nothing in the compiled classes. A mapper field that runs on the
 runtime path says why (see [Which path a mapper runs](../docs/codegen.md#which-path-a-mapper-runs)). An annotated type
@@ -153,7 +153,7 @@ The `<X>FieldOptics` class holds a `Telescope` constant per field. When it is on
 
 ## Mappers: a `static final` chain
 
-A `static final` field initialised by `map(A.class).to(B.class)`, `mapAll(A.class).to(B.class)` or
+A `static final` field initialised by `map(A.class).to(B.class)`, `mapStrict(A.class).to(B.class)` or
 `apply(Sent.class).to(Held.class)` needs no annotation. The processor compiles the chain's words into a plain Java class
 named after the field, as `OrderMappers_RECEIPT`, in the package of the class declaring it, with a class for each pair
 below it, and registers it through `ServiceLoader`; the field's chain finds it there, so a call through the field runs

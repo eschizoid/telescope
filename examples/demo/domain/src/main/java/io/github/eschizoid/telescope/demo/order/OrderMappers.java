@@ -2,7 +2,7 @@ package io.github.eschizoid.telescope.demo.order;
 
 import static io.github.eschizoid.telescope.Telescope.apply;
 import static io.github.eschizoid.telescope.Telescope.map;
-import static io.github.eschizoid.telescope.Telescope.mapAll;
+import static io.github.eschizoid.telescope.Telescope.mapStrict;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.conversion.Updater;
@@ -29,8 +29,8 @@ import java.time.format.DateTimeFormatter;
  * final} field whose words name only what differs between the two types. Fields of the same name
  * map without a word, nested objects and lists included.
  *
- * <p>A mapper whose result a client reads is a {@code mapAll}: every property of the entity is read
- * by a word or named in {@code except}, so a property the entity gains stops the build until
+ * <p>A mapper whose result a client reads is a {@code mapStrict}: every property of the entity is read
+ * by a word or named in {@code ignoring}, so a property the entity gains stops the build until
  * someone says whether the client may see it.
  *
  * <p>With {@code telescope-codegen} on the processor path, each field gets a plain Java class named
@@ -45,15 +45,15 @@ public final class OrderMappers {
   static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
   /** A line as the public API shows it, without what the shop paid for the item. */
-  public static final Mapper<OrderLine, OrderLineDto> LINE = mapAll(OrderLine.class).to(OrderLineDto.class)
-    .except(OrderLine::getCostPrice, OrderLine::getOrder);
+  public static final Mapper<OrderLine, OrderLineDto> LINE = mapStrict(OrderLine.class).to(OrderLineDto.class)
+    .ignoring(OrderLine::getCostPrice, OrderLine::getOrder);
 
   /** A card payment without the provider's token. */
-  public static final Mapper<Card, CardDto> CARD = mapAll(Card.class).to(CardDto.class)
-    .except(Card::token);
+  public static final Mapper<Card, CardDto> CARD = mapStrict(Card.class).to(CardDto.class)
+    .ignoring(Card::token);
 
   /** A bank transfer shown by the last four characters of the account. */
-  public static final Mapper<BankTransfer, BankTransferDto> BANK = mapAll(BankTransfer.class).to(BankTransferDto.class)
+  public static final Mapper<BankTransfer, BankTransferDto> BANK = mapStrict(BankTransfer.class).to(BankTransferDto.class)
     .set(BankTransferDto::accountEnding).from(BankTransfer::iban, Masks::lastFour);
 
   /**
@@ -62,21 +62,21 @@ public final class OrderMappers {
    * order has shipped. The internal notes and the identifiers stay behind. Lines map through
    * {@link #LINE}, and the payment through {@link #CARD} or {@link #BANK} by its case.
    */
-  public static final Mapper<Order, OrderDto> DTO = mapAll(Order.class).to(OrderDto.class)
+  public static final Mapper<Order, OrderDto> DTO = mapStrict(Order.class).to(OrderDto.class)
     .set(OrderDto::customerName).from(Order::getCustomer, Customer::getName)
     .set(OrderDto::total).from(Pricing::total)
     .set(OrderDto::shipping).from(order -> OrderRules.shipped(order) ? new ShippingDto(order.getTrackingNumber()) : null)
     .set(OrderDto::payment).from(Order::getPayment, OrderMappers::payment)
     .each(OrderDto::lines, LINE)
-    .except(Order::getInternalNotes, Order::getId, Customer::getId, Customer::getEmail);
+    .ignoring(Order::getInternalNotes, Order::getId, Customer::getId, Customer::getEmail);
 
   /** One row of the order list. */
-  public static final Mapper<Order, OrderSummary> SUMMARY = mapAll(Order.class).to(OrderSummary.class)
+  public static final Mapper<Order, OrderSummary> SUMMARY = mapStrict(Order.class).to(OrderSummary.class)
     .set(OrderSummary::customerName).from(Order::getCustomer, Customer::getName)
     .set(OrderSummary::total).from(Pricing::total)
-    .except(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
-    .except(Order::getDelivery, Order::isGiftWrap, Order::getPlacedOn, Order::getDiscountCode, Order::getTags)
-    .except(Order::getLines, Order::getPayment, Order::getTrackingNumber);
+    .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
+    .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getPlacedOn, Order::getDiscountCode, Order::getTags)
+    .ignoring(Order::getLines, Order::getPayment, Order::getTrackingNumber);
 
   /**
    * One row of the back office's dashboard. The tags have the same type on both sides, so the row
@@ -84,32 +84,32 @@ public final class OrderMappers {
    * Hibernate has not loaded is handed across as it is instead, so mapping a page of rows does not
    * load each order's tags.
    */
-  public static final Mapper<Order, OrderRow> ROW = mapAll(Order.class).to(OrderRow.class)
+  public static final Mapper<Order, OrderRow> ROW = mapStrict(Order.class).to(OrderRow.class)
     .set(OrderRow::customerName).from(Order::getCustomer, Customer::getName)
-    .except(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
-    .except(Order::getDiscountCode, Order::getLines, Order::getPayment, Order::getTrackingNumber);
+    .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
+    .ignoring(Order::getDiscountCode, Order::getLines, Order::getPayment, Order::getTrackingNumber);
 
   /**
    * A line as version 2 shows it. The quantity widens from {@code int} to {@code long} by name, and
    * the price is written with two decimals.
    */
-  public static final Mapper<OrderLine, OrderLineV2Dto> V2_LINE = mapAll(OrderLine.class).to(OrderLineV2Dto.class)
+  public static final Mapper<OrderLine, OrderLineV2Dto> V2_LINE = mapStrict(OrderLine.class).to(OrderLineV2Dto.class)
     .set(OrderLineV2Dto::product).from(OrderLine::getSku)
     .set(OrderLineV2Dto::price).from(OrderLine::getUnitPrice, Pricing::twoPlaces)
-    .except(OrderLine::getCostPrice, OrderLine::getOrder, OrderLine::getId);
+    .ignoring(OrderLine::getCostPrice, OrderLine::getOrder, OrderLine::getId);
 
   /**
    * The order as version 2 shows it. The status converts from the enum to its name and the tags
    * from a list to a set by name; the date and the total are written as text.
    */
-  public static final Mapper<Order, OrderV2Dto> V2 = mapAll(Order.class).to(OrderV2Dto.class)
+  public static final Mapper<Order, OrderV2Dto> V2 = mapStrict(Order.class).to(OrderV2Dto.class)
     .set(OrderV2Dto::buyer).from(Order::getCustomer, Customer::getName)
     .set(OrderV2Dto::coupon).from(Order::getDiscountCode).orElse("NONE")
     .set(OrderV2Dto::placedOn).from(Order::getPlacedOn, DAY::format)
     .set(OrderV2Dto::total).from(Pricing::totalText)
     .each(OrderV2Dto::lines, V2_LINE)
-    .except(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
-    .except(Order::getDelivery, Order::isGiftWrap, Order::getPayment, Order::getTrackingNumber);
+    .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
+    .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getPayment, Order::getTrackingNumber);
 
   /**
    * A line as a client sends it in a new order: a SKU and a quantity. The name, the price and the
@@ -117,9 +117,9 @@ public final class OrderMappers {
    * the back-reference {@code mappedBy} names, so neither needs a word.
    */
   public static final Mapper<NewLine, OrderLine> NEW_LINE = map(NewLine.class).to(OrderLine.class)
-    .set(OrderLine::getName).using(Catalog::name)
-    .set(OrderLine::getUnitPrice).using(Catalog::price)
-    .set(OrderLine::getCostPrice).using(Catalog::cost);
+    .set(OrderLine::getName).fromService(Catalog::name)
+    .set(OrderLine::getUnitPrice).fromService(Catalog::price)
+    .set(OrderLine::getCostPrice).fromService(Catalog::cost);
 
   /**
    * A new order, built from the request that places it, its lines through {@link #NEW_LINE} and
@@ -143,9 +143,9 @@ public final class OrderMappers {
   public static final Updater<LineChanges, OrderLine> LINE_CHANGES = apply(LineChanges.class).to(OrderLine.class)
     .matching(OrderLine::getId)
     .setOnce(OrderLine::getSku).from(LineChanges::sku)
-    .setOnce(OrderLine::getName).using(Catalog::name)
-    .setOnce(OrderLine::getUnitPrice).using(Catalog::price)
-    .setOnce(OrderLine::getCostPrice).using(Catalog::cost);
+    .setOnce(OrderLine::getName).fromService(Catalog::name)
+    .setOnce(OrderLine::getUnitPrice).fromService(Catalog::price)
+    .setOnce(OrderLine::getCostPrice).fromService(Catalog::cost);
 
   /**
    * The body of a PATCH, written into the order the persistence context manages: only what the
@@ -154,13 +154,13 @@ public final class OrderMappers {
    */
   public static final Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
     .each(Order::getLines, LINE_CHANGES)
-    .except(OrderChanges::version)
+    .ignoring(OrderChanges::version)
     .protect(Order::getStatus, Order::getInternalNotes);
 
   /**
    * An invoice, from what the desk gathers for it: the order, the seller and the order's totals.
    */
-  public static final Mapper<Billing, InvoiceDto> INVOICE = mapAll(Billing.class).to(InvoiceDto.class)
+  public static final Mapper<Billing, InvoiceDto> INVOICE = mapStrict(Billing.class).to(InvoiceDto.class)
     .set(InvoiceDto::number).from(Billing::order, Order::getNumber)
     .set(InvoiceDto::issuedOn).from(Billing::order, Order::getPlacedOn)
     .set(InvoiceDto::billTo).from(Billing::order, Order::getCustomer, Customer::getName)
@@ -170,9 +170,9 @@ public final class OrderMappers {
     .set(InvoiceDto::subtotal).from(Billing::totals, Totals::subtotal)
     .set(InvoiceDto::discount).from(Billing::totals, Totals::discount)
     .set(InvoiceDto::total).from(Billing::totals, Totals::total)
-    .except(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Order::getStatus)
-    .except(Order::getDelivery, Order::isGiftWrap, Order::getDiscountCode, Order::getTags, Order::getLines)
-    .except(Order::getPayment, Order::getTrackingNumber);
+    .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Order::getStatus)
+    .ignoring(Order::getDelivery, Order::isGiftWrap, Order::getDiscountCode, Order::getTags, Order::getLines)
+    .ignoring(Order::getPayment, Order::getTrackingNumber);
 
   /** A payment as the public API shows it, each case through its own mapper. */
   public static PaymentDto payment(final Payment payment) {

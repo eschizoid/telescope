@@ -59,13 +59,13 @@ class ApplyEntitiesTest {
       .to(OrderLine.class)
       .matching(OrderLine::getId)
       .setOnce(OrderLine::getUnitPrice)
-      .using(Catalog::price);
+      .fromService(Catalog::price);
 
     static final Updater<LineEdit, OrderLine> PROTECTED_LINE = apply(LineEdit.class)
       .to(OrderLine.class)
       .matching(OrderLine::getId)
       .setOnce(OrderLine::getUnitPrice)
-      .using(Catalog::price)
+      .fromService(Catalog::price)
       .protect(OrderLine::getOrder);
 
     static final Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
@@ -94,8 +94,8 @@ class ApplyEntitiesTest {
     static final Updater<AccountChanges, Account> RELAYED = apply(AccountChanges.class)
       .to(Account.class)
       .set(Account::getName)
-      .using(Relay::name)
-      .except(AccountChanges::name)
+      .fromService(Relay::name)
+      .ignoring(AccountChanges::name)
       .set(Account::getProfile)
       .from(AccountChanges::profile, PROFILE);
 
@@ -160,7 +160,7 @@ class ApplyEntitiesTest {
         id         finds the element: LineEdit.id; a LineEdit without one makes a new one
         sku        LineEdit.sku, if sent
         quantity   LineEdit.quantity, if sent
-        unitPrice  Catalog.price, asked for a new one only; no Catalog handed over yet
+        unitPrice  the Catalog service's price, asked for a new one only; no Catalog handed over yet
         order      the Order holding it, set by Order.lines
 
         RUNS AS    generated code""";

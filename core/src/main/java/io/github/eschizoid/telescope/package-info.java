@@ -16,7 +16,7 @@
  *       {@code updateIndexed}, {@code updateAsync}, {@code updateOptional}, {@code updateEither},
  *       {@code updateValidated}). Multi-edit shapes: {@code Telescope.all(over(...))} declarative;
  *       {@code .with(fn)} / {@code .apply(S)} inline. Mapping shapes: {@code Telescope.map(A)
- *       .to(B)} and {@code mapAll} chains returning {@code Mapper}; {@code
+ *       .to(B)} and {@code mapStrict} chains returning {@code Mapper}; {@code
  *       Telescope.apply(Sent).to(Held)} returning {@code Updater}; {@code Telescope.fromMap(...)}
  *       untyped-source factory. Single type, no category-theory jargon.
  *   <li>{@link io.github.eschizoid.telescope.effects.Either} — sealed sum type ({@code Left} /

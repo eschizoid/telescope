@@ -66,7 +66,7 @@ class NamelessTypesTest {
       ProcessorHarness.source(
         "nl.M",
         "package nl;\nimport static io.github.eschizoid.telescope.Telescope.map;\n" +
-          "import static io.github.eschizoid.telescope.Telescope.mapAll;\n" +
+          "import static io.github.eschizoid.telescope.Telescope.mapStrict;\n" +
           "import io.github.eschizoid.telescope.conversion.Mapper;\n" +
           "public interface M {\n  Mapper<Src, Tgt> MAPPER = " +
           start +
@@ -144,9 +144,9 @@ class NamelessTypesTest {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("nameless")
-  @DisplayName("under mapAll, the note says what the lambda reads is not seen")
-  void mapAllSaysItCannotSee(final String what, final String start, final String lambda, final String line) {
-    final var compiled = ProcessorHarness.compileFully(processors(), List.of(), sources("mapAll", lambda));
+  @DisplayName("under mapStrict, the note says what the lambda reads is not seen")
+  void mapStrictSaysItCannotSee(final String what, final String start, final String lambda, final String line) {
+    final var compiled = ProcessorHarness.compileFully(processors(), List.of(), sources("mapStrict", lambda));
     assertTrue(compiled.success(), compiled::errorMessages);
     assertTrue(compiled
       .diagnostics()
@@ -154,7 +154,7 @@ class NamelessTypesTest {
       .anyMatch(
         d ->
           d.getKind() == Diagnostic.Kind.NOTE &&
-          d.getMessage(Locale.ROOT).contains("and mapAll cannot see what the lambda reads")
+          d.getMessage(Locale.ROOT).contains("and mapStrict cannot see what the lambda reads")
       ), () -> String.valueOf(compiled.diagnostics()));
   }
 

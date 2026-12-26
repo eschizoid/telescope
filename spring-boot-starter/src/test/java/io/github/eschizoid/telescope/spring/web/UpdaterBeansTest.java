@@ -66,7 +66,7 @@ class UpdaterBeansTest {
       import io.github.eschizoid.telescope.conversion.Updater;
 
       public interface ShopMappers {
-        Updater<LineEdit, Line> LINE_CHANGES = apply(LineEdit.class).to(Line.class).matching(Line::getId).set(Line::getPrice).using(Catalog::price);
+        Updater<LineEdit, Line> LINE_CHANGES = apply(LineEdit.class).to(Line.class).matching(Line::getId).set(Line::getPrice).fromService(Catalog::price);
       }
       """
     )

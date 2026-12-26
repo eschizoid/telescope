@@ -16,7 +16,7 @@ import java.util.TreeMap;
  * Every held property a change can write is written, by a word at the mapper's own pair or by the
  * sent property of its name, or named in {@code protect}; and every sent property is read, by a
  * word or by the held property of its name, or named in {@code protect} or, sent and not read here
- * on purpose, in {@code except} ({@link ExceptRules}). A held property the persistence mapping
+ * on purpose, in {@code ignoring} ({@link ExceptRules}). A held property the persistence mapping
  * generates, an identifier with a generator or a version, is written by no change and needs no
  * {@code protect}, and neither does a back-reference nothing sends ({@link
  * EntityFacts#pointsBack}), which an owner's {@code each} fills; one sent at the mapper's own pair
@@ -68,7 +68,7 @@ public final class ApplyRules<T> {
   public enum Kind {
     /** {@code set(...).from(...)}. */
     FROM,
-    /** {@code set(...).using(...)}. */
+    /** {@code set(...).fromService(...)}. */
     USING,
     /** {@code set(...).to(value)}. */
     TO,
@@ -86,7 +86,7 @@ public final class ApplyRules<T> {
    * {@code set(Order::getNote)}. A {@code from} names the sent property its first step reads, null
    * where its first step is a method of the sent class that is no property. An {@code each} names
    * the classes its mapper changes, whether that mapper has a {@code matching}, and the mapper as a
-   * message names it; a {@code using} names in {@code mapper} the method it calls, as {@code
+   * message names it; a {@code fromService} names in {@code mapper} the method it calls, as {@code
    * Catalog::price}. A {@code from} is {@code alone} where its one step reads {@code reads} and no
    * {@code orElse} follows it, and {@code aloneOrElse} where an {@code orElse} does: the held
    * property is then written as from a sent property of its own name, the default where nothing was
@@ -211,7 +211,7 @@ public final class ApplyRules<T> {
 
   /**
    * The chain as written. {@code keyHeld} is null without {@code matching}. {@code excepts} are the
-   * properties its {@code except} names, of the sent class or a class it reaches, which are sent
+   * properties its {@code ignoring} names, of the sent class or a class it reaches, which are sent
    * and not read here on purpose.
    */
   public record Declared<T>(
@@ -228,7 +228,7 @@ public final class ApplyRules<T> {
       excepts = List.copyOf(excepts);
     }
 
-    /** A chain with no {@code except}. */
+    /** A chain with no {@code ignoring}. */
     public Declared(
       final String field,
       final T sent,
@@ -542,7 +542,7 @@ public final class ApplyRules<T> {
         continue;
       }
       // At the mapper's own pair a back-reference sent under its name is an ordinary reference,
-      // unless except names what is sent under its name: an owner's each fills it then.
+      // unless ignoring names what is sent under its name: an owner's each fills it then.
       if (facts.generated(held, name)) continue;
       if (
         (!sentProps.containsKey(name) || excepted.contains(exceptKey(sent, name))) &&
@@ -652,7 +652,7 @@ public final class ApplyRules<T> {
       );
       if (read.contains(name) || protectedSent.contains(name) || except) continue;
       final var accessor = sentName + "::" + name(sent, name);
-      // A version is the service's to compare, so the only word for one sent is except.
+      // A version is the service's to compare, so the only word for one sent is ignoring.
       if (heldProps.containsKey(name) && facts.version(held, name)) refusals.add(
         ApplyWording.versionSent(field, sentName + "." + name, accessor, heldName + "." + name)
       );
@@ -718,7 +718,7 @@ public final class ApplyRules<T> {
     return null;
   }
 
-  /** The key {@code except} names a property of a class by, as the checks compare it. */
+  /** The key {@code ignoring} names a property of a class by, as the checks compare it. */
   private String exceptKey(final T owner, final String property) {
     return props.typeName(props.erasure(owner)) + "#" + property;
   }
@@ -1122,7 +1122,7 @@ public final class ApplyRules<T> {
           props.simpleName(word.elementHeld()),
           back,
           sentClass,
-          "except(" + sentClass + "::" + name(word.elementSent(), back) + ")"
+          "ignoring(" + sentClass + "::" + name(word.elementSent(), back) + ")"
         )
       );
       return;

@@ -27,12 +27,12 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * What a {@code mapAll} says of each way a mapper reads its source, on both paths. Each case is
+ * What a {@code mapStrict} says of each way a mapper reads its source, on both paths. Each case is
  * read by the words the build can see, refused naming the place no word reads, or noted with the
  * reason it counts something read without seeing it; never none of the three. Where a lambda reads,
- * the runtime path cannot see what, and warns that it checks only what {@code except} names.
+ * the runtime path cannot see what, and warns that it checks only what {@code ignoring} names.
  */
-class MapAllCasesTest {
+class MapStrictCasesTest {
 
   /** What a path says: the mapper ran, was refused, ran with a note, or ran with a warning. */
   private enum Said {
@@ -74,7 +74,7 @@ class MapAllCasesTest {
     final var refusedAd = "S.ad.secret  not used";
     final var refusedAds = "S.ads.secret  not used";
     final var refusedOwn = "S.secret  not used";
-    final var takenWhole = "mapAll counts S.ad as read, every property below it included, since F.c takes it whole";
+    final var takenWhole = "mapStrict counts S.ad as read, every property below it included, since F.c takes it whole";
     return Stream.of(
       Arguments.of("a1", "a lambda reads through a property", Said.REFUSED, refusedAd, Said.WARNED, ""),
       Arguments.of("a2", "a null guard reads nothing", Said.REFUSED, refusedAd, Said.WARNED, ""),
@@ -104,17 +104,17 @@ class MapAllCasesTest {
         "b9",
         "each through a plain map",
         Said.NOTED,
-        "mapAll counts S.ads as read by M.AD, a map(...) mapper",
+        "mapStrict counts S.ads as read by M.AD, a map(...) mapper",
         Said.NOTED,
-        "mapAll counts S.ads as read by M.AD, a map(...) mapper"
+        "mapStrict counts S.ads as read by M.AD, a map(...) mapper"
       ),
       Arguments.of(
         "b10",
         "a step through a plain map",
         Said.NOTED,
-        "mapAll counts S.ad as read by M.AD, a map(...) mapper",
+        "mapStrict counts S.ad as read by M.AD, a map(...) mapper",
         Said.NOTED,
-        "mapAll counts S.ad as read by M.AD, a map(...) mapper"
+        "mapStrict counts S.ad as read by M.AD, a map(...) mapper"
       ),
       Arguments.of(
         "c1",
@@ -143,26 +143,26 @@ class MapAllCasesTest {
         "d8",
         "a method of no getter's name",
         Said.NOTED,
-        "mapAll does not ask about S.secret(), a method that is none of its properties",
+        "mapStrict does not ask about S.secret(), a method that is none of its properties",
         Said.NOTED,
-        "mapAll does not ask about S.secret(), a method that is none of its properties"
+        "mapStrict does not ask about S.secret(), a method that is none of its properties"
       ),
       Arguments.of("d9", "a Boolean isX getter", Said.REFUSED, refusedOwn, Said.REFUSED, refusedOwn),
       Arguments.of(
         "d10",
         "a public field",
         Said.NOTED,
-        "mapAll does not ask about S.secret, a public field",
+        "mapStrict does not ask about S.secret, a public field",
         Said.NOTED,
-        "mapAll does not ask about S.secret, a public field"
+        "mapStrict does not ask about S.secret, a public field"
       ),
       Arguments.of(
         "d11",
         "the keys of a map",
         Said.NOTED,
-        "mapAll does not ask about the keys of S.m, each of class Ad",
+        "mapStrict does not ask about the keys of S.m, each of class Ad",
         Said.NOTED,
-        "mapAll does not ask about the keys of S.m, each of class Ad"
+        "mapStrict does not ask about the keys of S.m, each of class Ad"
       ),
       Arguments.of(
         "e1",
@@ -191,15 +191,15 @@ class MapAllCasesTest {
         "h8",
         "a mapper that is no chain",
         Said.NOTED,
-        "mapAll counts every property of S as read, since it hands the whole source to M.IN",
+        "mapStrict counts every property of S as read, since it hands the whole source to M.IN",
         Said.NOTED,
-        "mapAll counts every property of S as read, since it hands the whole source to M.IN"
+        "mapStrict counts every property of S as read, since it hands the whole source to M.IN"
       ),
       Arguments.of("h13", "a switch on a property", Said.READ, "T[v=x]", Said.WARNED, ""),
-      Arguments.of("k2", "except through a superclass", Said.READ, "T[id=i]", Said.READ, "T[id=i]"),
+      Arguments.of("k2", "ignoring through a superclass", Said.READ, "T[id=i]", Said.READ, "T[id=i]"),
       Arguments.of(
         "k3",
-        "except where one place reads it",
+        "ignoring where one place reads it",
         Said.READ,
         "T[c=c, z=z, d=d]",
         Said.READ,
@@ -207,13 +207,13 @@ class MapAllCasesTest {
       ),
       Arguments.of(
         "k4",
-        "seven unread, proposed as two excepts",
+        "seven unread, proposed as two ignoring calls",
         Said.REFUSED,
-        "except(S::a, S::b, S::c, S::d, S::e, S::f).except(S::g)",
+        "ignoring(S::a, S::b, S::c, S::d, S::e, S::f).ignoring(S::g)",
         Said.REFUSED,
-        "except(S::a, S::b, S::c, S::d, S::e, S::f).except(S::g)"
+        "ignoring(S::a, S::b, S::c, S::d, S::e, S::f).ignoring(S::g)"
       ),
-      Arguments.of("k4fix", "the two excepts as proposed", Said.READ, "T[id=i]", Said.READ, "T[id=i]"),
+      Arguments.of("k4fix", "the two ignoring calls as proposed", Said.READ, "T[id=i]", Said.READ, "T[id=i]"),
       Arguments.of("k6", "getters proposed by their own names", Said.REFUSED, "S::isGood", Said.REFUSED, "S::isGood"),
       Arguments.of("k6fix", "the getters as proposed", Said.READ, "T[id=i]", Said.READ, "T[id=i]"),
       Arguments.of(
@@ -239,15 +239,15 @@ class MapAllCasesTest {
         "s20",
         "a record's method named as a getter",
         Said.NOTED,
-        "mapAll does not ask about S.getSecret()",
+        "mapStrict does not ask about S.getSecret()",
         Said.NOTED,
-        "mapAll does not ask about S.getSecret()"
+        "mapStrict does not ask about S.getSecret()"
       ),
       Arguments.of(
         "s11",
         "an abstract class, whose subclasses are not known",
         Said.NOTED,
-        "telescope cannot see every subclass of Pay at S.pay, so mapAll asks only about the properties of Pay",
+        "telescope cannot see every subclass of Pay at S.pay, so mapStrict asks only about the properties of Pay",
         Said.WARNED,
         ""
       ),
@@ -274,7 +274,7 @@ class MapAllCasesTest {
         "u1",
         "a method of the JDK the walk has never seen",
         Said.NOTED,
-        "telescope cannot see what List.subList reads of Ad, so mapAll counts S.ads as read whole",
+        "telescope cannot see what List.subList reads of Ad, so mapStrict counts S.ads as read whole",
         Said.WARNED,
         ""
       ),
@@ -282,9 +282,9 @@ class MapAllCasesTest {
         "u2",
         "a holder of the JDK the walk has never seen",
         Said.NOTED,
-        "telescope cannot see what AtomicReference.get reads of Ad, so mapAll counts S.ref as read whole",
+        "telescope cannot see what AtomicReference.get reads of Ad, so mapStrict counts S.ref as read whole",
         Said.NOTED,
-        "telescope cannot see what AtomicReference at S.ref holds of Ad, so mapAll does not ask about it"
+        "telescope cannot see what AtomicReference at S.ref holds of Ad, so mapStrict does not ask about it"
       ),
       Arguments.of(
         "u3",
@@ -331,9 +331,9 @@ class MapAllCasesTest {
         "same",
         "a class mapped into itself",
         Said.NOTED,
-        "mapAll from S to S copies every property by name, so it cannot notice one S gains",
+        "mapStrict from S to S copies every property by name, so it cannot notice one S gains",
         Said.NOTED,
-        "mapAll from S to S copies every property by name, so it cannot notice one S gains"
+        "mapStrict from S to S copies every property by name, so it cannot notice one S gains"
       ),
       Arguments.of(
         "sameplain",
@@ -348,10 +348,10 @@ class MapAllCasesTest {
         "a method handed a whole sealed source",
         Said.REFUSED,
         "Fn.payload is handed the whole E, so telescope cannot see what it reads: read those properties in words," +
-          " hand each case to its mapper in a switch, or name them in except",
+          " hand each case to its mapper in a switch, or name them in ignoring",
         Said.REFUSED,
         "Fn.payload is handed the whole E, so telescope cannot see what it reads: read those properties in words," +
-          " hand each case to its mapper in a switch, or name them in except"
+          " hand each case to its mapper in a switch, or name them in ignoring"
       )
     );
   }
@@ -380,7 +380,7 @@ class MapAllCasesTest {
     for (final var d : processed.diagnostics()) {
       final var message = d.getMessage(Locale.ROOT);
       if (d.getKind() == Diagnostic.Kind.ERROR) errors.add(message);
-      if (d.getKind() == Diagnostic.Kind.NOTE && message.contains("mapAll")) notes.add(message);
+      if (d.getKind() == Diagnostic.Kind.NOTE && message.contains("mapStrict")) notes.add(message);
     }
     final var onGenerated = errors.isEmpty()
       ? run(ApplyColumns.loader(processed), notes)
@@ -420,7 +420,7 @@ class MapAllCasesTest {
     final var printed = new ByteArrayOutputStream();
     final var out = System.out;
     root.addHandler(handler);
-    synchronized (MapAllCasesTest.class) {
+    synchronized (MapStrictCasesTest.class) {
       System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
       try {
         Class.forName("m.Main", true, loader).getMethod("main", String[].class).invoke(null, (Object) new String[0]);
@@ -437,7 +437,7 @@ class MapAllCasesTest {
     final var result = line.startsWith("r | ") ? line.substring(4) : line;
     if (result.startsWith("IllegalStateException: ")) return new Heard(Said.REFUSED, result);
     for (final var entry : logged)
-      if (entry.startsWith("INFO: ") && entry.contains("mapAll")) notes.add(entry.substring(6));
+      if (entry.startsWith("INFO: ") && entry.contains("mapStrict")) notes.add(entry.substring(6));
     if (!notes.isEmpty()) return new Heard(Said.NOTED, String.join("\n", notes));
     for (final var entry : logged) {
       if (entry.startsWith("WARNING: ") && entry.contains("what a lambda reads is not known")) return new Heard(
@@ -488,7 +488,7 @@ class MapAllCasesTest {
   }
 
   private static String read() {
-    try (final var in = MapAllCasesTest.class.getResourceAsStream("/mapall/cases.txt")) {
+    try (final var in = MapStrictCasesTest.class.getResourceAsStream("/mapstrict/cases.txt")) {
       assertTrue(in != null, "the cases file is on the test class path");
       return new String(in.readAllBytes(), StandardCharsets.UTF_8);
     } catch (final IOException e) {

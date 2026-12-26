@@ -14,7 +14,7 @@ public final class OrderMappers {
   /** What a PATCH writes of an order, its version left to the handler. */
   public static final Updater<DeliveryChange, Order> CHANGES = apply(DeliveryChange.class)
     .to(Order.class)
-    .except(DeliveryChange::version);
+    .ignoring(DeliveryChange::version);
 
   public static final Mapper<Order, OrderDto> DTO = map(Order.class)
     .to(OrderDto.class)

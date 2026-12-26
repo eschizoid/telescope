@@ -18,7 +18,7 @@ class MapperAndThenTest {
 
   public record AdE(String c) {}
 
-  /** A service the first mapper's using word calls. */
+  /** A service the first mapper's fromService word calls. */
   public static final class Cat {
 
     public String price(final Ad ad) {
@@ -26,7 +26,7 @@ class MapperAndThenTest {
     }
   }
 
-  static final Mapper<Ad, AdD> PRICED = map(Ad.class).to(AdD.class).set(AdD::c).using(Cat::price);
+  static final Mapper<Ad, AdD> PRICED = map(Ad.class).to(AdD.class).set(AdD::c).fromService(Cat::price);
 
   static final Mapper<AdD, AdE> COPY = map(AdD.class).to(AdE.class);
 
@@ -37,10 +37,10 @@ class MapperAndThenTest {
   }
 
   @Test
-  @DisplayName("a composed mapper needs what a chain it holds needs, and with binds it")
-  void needsWhatAChainItHoldsNeeds() {
+  @DisplayName("a composed mapper needs the services a chain it holds needs, and with binds it")
+  void servicesAreWhatAChainItHoldsNeeds() {
     final var both = PRICED.andThen(COPY);
-    assertEquals(List.of(Cat.class), both.needs());
+    assertEquals(List.of(Cat.class), both.services());
     assertEquals(new AdE("$x"), both.with(new Cat()).map(new Ad("x")));
     assertThrows(IllegalStateException.class, () -> both.map(new Ad("x")));
   }

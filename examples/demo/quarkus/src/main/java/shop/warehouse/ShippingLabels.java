@@ -1,6 +1,6 @@
 package shop.warehouse;
 
-import static io.github.eschizoid.telescope.Telescope.mapAll;
+import static io.github.eschizoid.telescope.Telescope.mapStrict;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
 import io.github.eschizoid.telescope.demo.order.Customer;
@@ -15,11 +15,11 @@ import io.github.eschizoid.telescope.demo.order.Order;
  */
 public final class ShippingLabels {
 
-  public static final Mapper<Order, ShippingLabel> LABEL = mapAll(Order.class).to(ShippingLabel.class)
+  public static final Mapper<Order, ShippingLabel> LABEL = mapStrict(Order.class).to(ShippingLabel.class)
     .set(ShippingLabel::recipient).from(Order::getCustomer, Customer::getName)
-    .except(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
-    .except(Order::getStatus, Order::getDelivery, Order::isGiftWrap, Order::getPlacedOn, Order::getDiscountCode)
-    .except(Order::getTags, Order::getLines, Order::getPayment);
+    .ignoring(Order::getInternalNotes, Order::getId, Order::getVersion, Customer::getId, Customer::getEmail)
+    .ignoring(Order::getStatus, Order::getDelivery, Order::isGiftWrap, Order::getPlacedOn, Order::getDiscountCode)
+    .ignoring(Order::getTags, Order::getLines, Order::getPayment);
 
   private ShippingLabels() {}
 }

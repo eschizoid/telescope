@@ -98,7 +98,7 @@ UserBeanTelescope.of().email().update(user, String::toLowerCase);   // direct ge
 
 ## A generated mapper
 
-A `static final` field initialised by `map(A.class).to(B.class)`, `mapAll(A.class).to(B.class)` or
+A `static final` field initialised by `map(A.class).to(B.class)`, `mapStrict(A.class).to(B.class)` or
 `apply(Sent.class).to(Held.class)` needs no annotation: with `telescope-codegen` on the annotation processor path, the
 processor compiles the chain's words into a plain Java class named after the field, as `OrderMappers_RECEIPT`, beside
 the class declaring it, and registers it through `ServiceLoader`. [Mappers](mapping.md#what-is-generated) shows what is

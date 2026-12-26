@@ -110,9 +110,9 @@ public class Explanation {
 
   /**
    * The properties of the source no line reads, each as its place below the source, as {@code
-   * internalNote} or {@code customer.email}: on a {@code mapAll}, those its {@code except} names. A
-   * place a method handed the whole source, or a lambda the running program cannot see into, may
-   * read is not listed.
+   * internalNote} or {@code customer.email}: on a {@code mapStrict}, those its {@code ignoring}
+   * names. A place a method handed the whole source, or a lambda the running program cannot see
+   * into, may read is not listed.
    */
   public final List<String> unread() {
     return said().unread();

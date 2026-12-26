@@ -16,7 +16,7 @@ public interface OrderMappers {
   Mapper<LineRequest, OrderLine> NEW_LINE = map(LineRequest.class)
     .to(OrderLine.class)
     .set(OrderLine::getUnitPrice)
-    .using(Catalog::price);
+    .fromService(Catalog::price);
 
   Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class)
     .to(Order.class)
@@ -30,12 +30,12 @@ public interface OrderMappers {
     .setOnce(OrderLine::getSku)
     .from(LineChanges::sku)
     .setOnce(OrderLine::getUnitPrice)
-    .using(Catalog::price);
+    .fromService(Catalog::price);
 
   Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class)
     .to(Order.class)
     .each(Order::getLines, LINE)
-    .except(OrderChanges::version)
+    .ignoring(OrderChanges::version)
     .protect(Order::getInternalNotes);
 
   Mapper<Order, OrderDto> DTO = map(Order.class)

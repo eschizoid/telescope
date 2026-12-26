@@ -45,8 +45,8 @@ Mappers.RECEIPT makes a Receipt from an Order
   sealed interface, is opened below its row, two spaces further in, at every depth, since nobody wrote those rows.
 - **`NOT USED` is what is certainly not used** by the mapper: a getter of the source that reads other fields, as
   `getFull()` reading `first` and `last`, does not count. A field a method handed the whole source may use, as a bean's,
-  goes on `NOT SEEN` with who may use it, and `unread()` leaves it out. On a `mapAll` the row reads
-  `NOT USED, ON PURPOSE` and lists what `except` names.
+  goes on `NOT SEEN` with who may use it, and `unread()` leaves it out. On a `mapStrict` the row reads `IGNORED` and
+  lists what `ignoring` names.
 - **What telescope cannot see is said, never guessed.** Without the processor a lambda's row reads
   `a lambda, which cannot be seen into at run time`. A text given to `to` or `orElse` is printed only by the generated
   code, from the source; the running program says `a fixed text`, `a default`. A number, a boolean and an enum constant
@@ -90,7 +90,7 @@ Changes.ORDER_CHANGES changes an Order with an OrderChanges
 
   FIELD        CHANGED BY
   lines        OrderChanges.lines, each one by ORDER_LINE; lines not sent stay on update
-  updatedAt    Clock.instant, asked at every change; no Clock handed over yet
+  updatedAt    the Clock service's instant, asked at every change; no Clock handed over yet
   margin       nothing, protected
 
   NOT CHANGED  Order.number, Order.customer, Order.shipTo, Order.payment
@@ -106,7 +106,7 @@ Changes.ORDER_LINE changes an OrderLine with a LineEdit
   id         finds the element: LineEdit.id; a LineEdit without one makes a new one
   sku        LineEdit.sku, for a new one only; another value for a held one is refused
   quantity   LineEdit.quantity, if sent
-  unitPrice  Prices.price, asked for a new one only; no Prices handed over yet
+  unitPrice  the Prices service's price, asked for a new one only; no Prices handed over yet
   discount   nothing, protected
 
   RUNS AS    generated code
@@ -119,7 +119,7 @@ Changes.ORDER_LINE changes an OrderLine with a LineEdit
 
 ```java
 assertThat(Mappers.RECEIPT.explain().generated()).isTrue(); // the processor compiled this mapper
-assertThat(Mappers.RECEIPT.explain().unread()).containsExactly("internalNote"); // or write mapAll, and the build asks
+assertThat(Mappers.RECEIPT.explain().unread()).containsExactly("internalNote"); // or write mapStrict, and the build asks
 ```
 
 Those two and `toString()` are all a report has. Keep the text in a file beside the mapper and compare it in a test, and

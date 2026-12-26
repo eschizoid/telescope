@@ -44,7 +44,7 @@ class ApplyOwnerVersionTest {
       .to(OrderLine.class)
       .matching(OrderLine::getId)
       .setOnce(OrderLine::getUnitPrice)
-      .using(Catalog::price);
+      .fromService(Catalog::price);
 
     static final Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
       .to(Order.class)

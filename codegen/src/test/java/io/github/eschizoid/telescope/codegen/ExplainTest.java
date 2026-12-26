@@ -23,10 +23,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * {@code explain()} of a mapper of {@code map} and {@code mapAll} and an updater of {@code apply},
- * compiled with the processor and without it, each table asserted whole on both paths: the same but
- * for how the mapper runs, what a lambda reads, and a text given to {@code to} or {@code orElse},
- * which only the generated code holds as the source writes it.
+ * {@code explain()} of a mapper of {@code map} and {@code mapStrict} and an updater of {@code
+ * apply}, compiled with the processor and without it, each table asserted whole on both paths: the
+ * same but for how the mapper runs, what a lambda reads, and a text given to {@code to} or {@code
+ * orElse}, which only the generated code holds as the source writes it.
  */
 class ExplainTest {
 
@@ -241,7 +241,7 @@ class ExplainTest {
         RUNS AS   generated code"""
     );
     bothPaths(
-      "Mapper<Cart2, Itm2> Y = map(Cart2.class).to(Itm2.class).set(Itm2::getPrice).using(Cat2::price);",
+      "Mapper<Cart2, Itm2> Y = map(Cart2.class).to(Itm2.class).set(Itm2::getPrice).fromService(Cat2::price);",
       types,
       "Y",
       """
@@ -249,7 +249,7 @@ class ExplainTest {
 
         FIELD     COMES FROM
         sku       Cart2.sku
-        price     Cat2.price, asked for each Cart2; no Cat2 handed over yet
+        price     the Cat2 service's price, asked for each Cart2; no Cat2 handed over yet
 
         NOT SEEN  Cart2.coupon, which Cat2.price may use
         RUNS AS   generated code"""
@@ -535,31 +535,31 @@ class ExplainTest {
   }
 
   @Test
-  @DisplayName("a mapAll says what its except names as not used on purpose")
-  void mapAll() throws IOException {
+  @DisplayName("a mapStrict says what its ignoring names as ignored")
+  void mapStrict() throws IOException {
     bothPaths(
-      "Mapper<Signup, Account> X = mapAll(Signup.class).to(Account.class).except(Signup::captcha);",
+      "Mapper<Signup, Account> X = mapStrict(Signup.class).to(Account.class).ignoring(Signup::captcha);",
       "record Signup(String email, String captcha) {}\nrecord Account(String email) {}",
       "X",
       """
       M.X makes an Account from a Signup
 
-        FIELD                 COMES FROM
-        email                 Signup.email
+        FIELD    COMES FROM
+        email    Signup.email
 
-        NOT USED, ON PURPOSE  Signup.captcha
-        RUNS AS               generated code"""
+        IGNORED  Signup.captcha
+        RUNS AS  generated code"""
     );
   }
 
   @Test
-  @DisplayName("a mapAll with a lambda says what its except names as not used on purpose, on both paths")
-  void mapAllWithALambda() throws IOException {
+  @DisplayName("a mapStrict with a lambda says what its ignoring names as ignored, on both paths")
+  void mapStrictWithALambda() throws IOException {
     final var mappers =
-      "Mapper<Order2, Order2View> X = mapAll(Order2.class).to(Order2View.class)" +
+      "Mapper<Order2, Order2View> X = mapStrict(Order2.class).to(Order2View.class)" +
       ".set(Order2View::mail).from(o -> o.billing().email())" +
       ".set(Order2View::ship).from(Order2::shipping, Person::email)" +
-      ".except(Person::name, Order2::note);";
+      ".ignoring(Person::name, Order2::note);";
     final var types =
       "record Person(String name, String email) {}\n" +
       "record Order2(Person billing, Person shipping, String note) {}\n" +
@@ -571,14 +571,14 @@ class ExplainTest {
       """
       M.X makes an Order2View from an Order2
 
-        FIELD                 COMES FROM
-        mail                  a lambda
-        ship                  Order2.shipping.email
+        FIELD    COMES FROM
+        mail     a lambda
+        ship     Order2.shipping.email
 
-        NOT USED, ON PURPOSE  Order2.billing.name, Order2.note, Order2.shipping.name
-        RUNS AS               generated code""",
-      "mail                  a lambda",
-      "mail                  a lambda, which cannot be seen into at run time"
+        IGNORED  Order2.billing.name, Order2.note, Order2.shipping.name
+        RUNS AS  generated code""",
+      "mail     a lambda",
+      "mail     a lambda, which cannot be seen into at run time"
     );
     for (final var processed : List.of(true, false)) {
       assertEquals(
@@ -594,7 +594,7 @@ class ExplainTest {
 
   private static final String SERVICE =
     "Mapper<Item, Priced> X = map(Item.class).to(Priced.class)" +
-    ".set(Priced::price).using(Catalog::price).orElse(BigDecimal.ZERO);\n" +
+    ".set(Priced::price).fromService(Catalog::price).orElse(BigDecimal.ZERO);\n" +
     "static Mapper<Item, Priced> bound() { return X.with(new Catalog()); }\n" +
     "static Mapper<Item, Priced> again() { return X.with(new Catalog()).with(new Catalog()); }";
 
@@ -606,7 +606,7 @@ class ExplainTest {
 
         FIELD    COMES FROM
         sku      Item.sku
-        price    Catalog.price, asked for each Item, or BigDecimal.ZERO if missing; no Catalog handed over yet
+        price    the Catalog service's price, asked for each Item, or BigDecimal.ZERO if missing; no Catalog handed over yet
 
         RUNS AS  generated code""";
     bothPaths(SERVICE, SERVICE_TYPES, "X", unbound, "or BigDecimal.ZERO if missing", "or 0 if missing");
@@ -648,13 +648,13 @@ class ExplainTest {
     "record OrderChanges(List<ItemChange> items, String note, Long version) {}";
 
   @Test
-  @DisplayName("an updater says its matching, protect, except, setOnce and what it never changes")
+  @DisplayName("an updater says its matching, protect, ignoring, setOnce and what it never changes")
   void updater() throws IOException {
     final var mappers =
       "Updater<ItemChange, Item> ITEM_CHANGE = apply(ItemChange.class).to(Item.class)\n" +
       "  .matching(Item::getSku)\n  .setOnce(Item::getPrice).to(BigDecimal.TEN);\n" +
       "Updater<OrderChanges, Order> X = apply(OrderChanges.class).to(Order.class)\n" +
-      "  .each(Order::getItems, ITEM_CHANGE)\n  .protect(Order::getMargin)\n  .except(OrderChanges::version);";
+      "  .each(Order::getItems, ITEM_CHANGE)\n  .protect(Order::getMargin)\n  .ignoring(OrderChanges::version);";
     bothPaths(
       mappers,
       UPDATER_TYPES,
@@ -662,14 +662,14 @@ class ExplainTest {
       """
       M.X changes an Order with an OrderChanges
 
-        FIELD                 CHANGED BY
-        items                 OrderChanges.items, each one by ITEM_CHANGE; items not sent stay on update
-        margin                nothing, protected
-        note                  OrderChanges.note, if sent
+        FIELD        CHANGED BY
+        items        OrderChanges.items, each one by ITEM_CHANGE; items not sent stay on update
+        margin       nothing, protected
+        note         OrderChanges.note, if sent
 
-        NOT USED, ON PURPOSE  OrderChanges.version
-        NOT CHANGED           Order.number, Order.customer
-        RUNS AS               generated code"""
+        IGNORED      OrderChanges.version
+        NOT CHANGED  Order.number, Order.customer
+        RUNS AS      generated code"""
     );
     bothPaths(
       mappers,
