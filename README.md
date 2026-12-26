@@ -100,8 +100,8 @@ public interface OrderMapper {
 Both stop the build when the receipt gains a field nothing fills, or a third kind of payment appears. They differ in
 what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one, telescope's `RECEIPT`
 only as a `mapAll`; telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one, MapStruct's do
-not, because a whole parameter used as `source` counts as read. Telescope checks with `telescope-codegen` on the
-annotation processor path.
+not, because a whole parameter used as `source` counts as read; a call written in an `expression` gets that check back.
+Telescope checks with `telescope-codegen` on the annotation processor path.
 
 - **Names.** MapStruct names a property or a parameter in a string, eight times here, and calls `order.total()` inside a
   ninth; telescope names each with a method reference.
@@ -113,8 +113,8 @@ annotation processor path.
 
 MapStruct still does things telescope does not: it needs no library at run time, maps the inverse direction, takes
 several sources, `@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream` and class hierarchies that are not sealed,
-matches an interface's properties by name, and leaves a field empty on purpose. Both run in one build, so you can move
-one mapper at a time ([migration guide](docs/mapstruct-migration.md)).
+and matches an interface's properties by name. Both run in one build, so you can move one mapper at a time
+([migration guide](docs/mapstruct-migration.md)).
 
 ## Everything a mapper can say
 

@@ -312,7 +312,8 @@ class SideBySideTest {
     assertThat(readme().replaceAll("\\s+", " ")).contains(
       "They differ in what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one," +
         " telescope's `RECEIPT` only as a `mapAll`; telescope's `ITEM` and `ORDER` stop when the cart item or the" +
-        " checkout gains one, MapStruct's do not, because a whole parameter used as `source` counts as read." +
+        " checkout gains one, MapStruct's do not, because a whole parameter used as `source` counts as read; a call" +
+        " written in an `expression` gets that check back." +
         " Telescope checks with `telescope-codegen` on the annotation processor path."
     );
     final UnaryOperator<String> note = order ->
@@ -356,6 +357,37 @@ class SideBySideTest {
   }
 
   @Test
+  @DisplayName("a call written in an expression gets MapStruct's check of a field nobody reads back")
+  void anExpressionGetsTheCheckBack() throws IOException {
+    final var expression = ProcessorHarness.source(
+      PACKAGE + ".OrderMapper",
+      """
+      package io.github.eschizoid.telescope.shop;
+      import org.mapstruct.*;
+      @Mapper(unmappedTargetPolicy = ReportingPolicy.ERROR, unmappedSourcePolicy = ReportingPolicy.ERROR)
+      public abstract class OrderMapper {
+        Catalog catalog = new Catalog();
+        Pricing pricing = new Pricing();
+        @Mapping(target = "price", expression = "java(catalog.price(item))")
+        abstract Item toItem(CartItem item);
+        @Mapping(target = "margin", expression = "java(pricing.margin(checkout))")
+        abstract Order toOrder(Checkout checkout);
+      }
+      """
+    );
+    assertThat(mapStructErrors(expression, Map.of(), List.of())).isEmpty();
+    final UnaryOperator<String> cartNote = item ->
+      replaceOnce(
+        item,
+        "record CartItem(String sku, int quantity)",
+        "record CartItem(String sku, int quantity, String note)"
+      );
+    assertThat(mapStructErrors(expression, Map.of("CartItem", cartNote), List.of())).containsExactly(
+      "Unmapped source property: \"note\"."
+    );
+  }
+
+  @Test
   @DisplayName(
     "the code MapStruct generates for the block imports nothing of MapStruct, which needs no library at run time"
   )
@@ -382,10 +414,8 @@ class SideBySideTest {
   @DisplayName("what MapStruct does and telescope does not is what the mapping guide says telescope cannot do yet")
   void whatTelescopeCannotDoYet() throws IOException {
     final var guide = Files.readString(ROOT.resolve("docs/mapping.md")).replaceAll("\\s+", " ");
-    assertThat(guide).contains("**Match an interface's properties by name.**", "**Leave a field empty on purpose.**");
-    assertThat(readme().replaceAll("\\s+", " ")).contains(
-      "matches an interface's properties by name, and leaves a field empty on purpose."
-    );
+    assertThat(guide).contains("**Match an interface's properties by name.**");
+    assertThat(readme().replaceAll("\\s+", " ")).contains("and matches an interface's properties by name.");
   }
 
   /** An instance of the shop's class {@code name} of {@code loader}, made of {@code args}. */
