@@ -36,6 +36,7 @@ import java.text.Format;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -1446,13 +1447,13 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
     final var twice = RULES.filledTwice(name, target, filled);
     if (twice != null) throw new IllegalStateException(twice);
-    final var checked = RULES.check(
+    final var checked = rules(name).check(
       name,
       source,
       target,
       keyed,
       (owner, property) -> Beans.noWriteMember((Class<?>) owner, property),
-      caseMappers()
+      classMappers(name)
     );
     if (checked.refusal() != null) throw new IllegalStateException(checked.refusal());
     refuseUnread(name, checked.byName());
@@ -1462,28 +1463,50 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
   }
 
   /**
-   * The other chains mapping a pair of cases of this chain's two sealed interfaces, as the shared
-   * check asks for them, each by its field and whether it has words: those of the chain's class, of
-   * the classes nested in it and of the interfaces it extends, which is what the running program
-   * can know of. Null where the chain's own pair is not two sealed interfaces: below any other pair
-   * the runtime path asks of no other chain.
+   * The shared rules as they check the chain {@code name}: in its class, whose field names a mapper
+   * the refusal proposes must not take, as the processor checks it.
    */
-  private BiFunction<Type, Type, List<ChainRules.Declared>> caseMappers() {
-    if (caller == null || !source.isSealed() || !target.isSealed()) return null;
+  private ChainRules<Type> rules(final String name) {
+    if (caller == null || name.indexOf('.') < 0) return RULES;
+    return RULES.namesTaken(RuntimePaths.fieldNames(caller)::contains).inClass(caller.getName());
+  }
+
+  /**
+   * The other chains the shared check refuses for a pair this chain converts by name and does not
+   * name, as the processor refuses them, of what the running program can know of: the chain's
+   * class, the classes nested in it and the interfaces it extends. Each is declared as a mapper of
+   * the pair it is asked for, named by its field, a field of the chain's own class declared after it
+   * by its class, as the chain's initializer has to name it, and says whether it has words. Read
+   * from the declarations, so a field its class has not set yet is a mapper all the same, taken to
+   * have words. Null for a chain no field holds.
+   */
+  private BiFunction<Type, Type, List<ChainRules.Declared>> classMappers(final String name) {
+    if (caller == null || name.indexOf('.') < 0) return null;
+    final var own = name.substring(name.indexOf('.') + 1);
     final var classes = new LinkedHashSet<Class<?>>();
     reachedFrom(caller, classes);
+    final var declared = new LinkedHashMap<Class<?>, List<RuntimePaths.DeclaredChain>>();
+    for (final var type : classes) declared.put(type, RuntimePaths.declaredChains(type));
+    final var ownChains = declared.get(caller);
+    var at = -1;
+    for (var i = 0; i < ownChains.size(); i++) if (ownChains.get(i).name().equals(own)) at = i;
+    final var ownAt = at;
     return (from, to) -> {
       final var found = new ArrayList<ChainRules.Declared>();
-      for (final var type : classes) {
-        for (final var entry : RuntimePaths.chainsOf(type).entrySet()) {
-          final var chain = entry.getValue();
-          if (chain == this || chain.source != from || chain.target != to) continue;
+      for (final var entry : declared.entrySet()) {
+        final var type = entry.getKey();
+        final var chains = entry.getValue();
+        for (var i = 0; i < chains.size(); i++) {
+          final var other = chains.get(i);
+          if (type == caller && other.name().equals(own)) continue;
+          if (other.source() != from || other.target() != to) continue;
+          final var label = type.getSimpleName() + "." + other.name();
           found.add(
             new ChainRules.Declared(
-              type.getSimpleName() + "." + entry.getKey(),
-              entry.getKey(),
+              label,
+              type == caller && ownAt >= 0 && i > ownAt ? label : other.name(),
               type.getName(),
-              chain.words.isEmpty()
+              other.chain() != null && other.chain().words.isEmpty()
             )
           );
         }
