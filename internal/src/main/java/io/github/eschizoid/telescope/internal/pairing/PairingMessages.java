@@ -2178,6 +2178,15 @@ public final class PairingMessages {
   }
 
   /**
+   * A container class whose constructor threw {@code thrown} when a conversion built one, which the
+   * exception carries as its cause: {@code com.acme.Bag could not be built: its constructor threw
+   * java.lang.IllegalStateException: full}.
+   */
+  public static String containerNotBuilt(final String container, final Throwable thrown) {
+    return container + " could not be built: its constructor threw " + thrown;
+  }
+
+  /**
    * A container class with no no-argument constructor that the code rebuilding it can call: none at
    * all, a private one, or a package-private or protected one declared in a package the rebuild is
    * not generated into.
