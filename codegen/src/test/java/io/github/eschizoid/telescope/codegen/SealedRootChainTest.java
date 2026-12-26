@@ -111,7 +111,7 @@ class SealedRootChainTest {
         runtime.contains(errors.get(0)),
         () -> "the processor refuses as the runtime path: " + errors + " / " + runtime
       );
-      return "REFUSED " + runtime;
+      return "REFUSED " + errors.get(0);
     }
     final var generated = ApplyColumns.loader(processed);
     assertEquals(
@@ -132,16 +132,16 @@ class SealedRootChainTest {
   void cases() {
     assertEquals(
       "CardView:CardView[number=4242, holder=ann] | CashView:cash 3 | GiftView:GiftView[code=g1] | " +
-        "PromoView:PromoView[label=p1, off=5] | null | CardView:CardView[number=4242, holder=ann]",
+        "PromoView:PromoView[code=p1, off=5] | null | CardView:CardView[number=4242, holder=ann]",
       both(
         model(
           MAPPER,
           PAYMENTS,
           "public record Card(String number, String holder) implements Payment {}",
           "public record Cash(int amount) implements Payment {}",
-          "public sealed interface Voucher extends Payment permits Gift, Promo {}",
+          "public sealed interface Voucher extends Payment permits Gift, Promo { String code(); }",
           "public record Gift(String code) implements Voucher {}",
-          "public record Promo(String label, int off) implements Voucher {}",
+          "public record Promo(String code, int off) implements Voucher {}",
           "public sealed interface PaymentView permits CardView, CashView, VoucherView {}",
           "public record CardView(String number, String holder) implements PaymentView {}",
           """
@@ -152,9 +152,9 @@ class SealedRootChainTest {
             @Override public String toString() { return "cash " + amount; }
           }
           """,
-          "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView {}",
+          "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView { String code(); }",
           "public record GiftView(String code) implements VoucherView {}",
-          "public record PromoView(String label, int off) implements VoucherView {}",
+          "public record PromoView(String code, int off) implements VoucherView {}",
           """
           public final class Samples {
             private Samples() {}
@@ -167,10 +167,13 @@ class SealedRootChainTest {
   }
 
   @Test
-  @DisplayName("an enum and a record among the permitted classes")
+  @DisplayName(
+    "an enum among the permitted classes has no property, so every case could become it, refused on both paths alike"
+  )
   void enumAndRecord() {
     assertEquals(
-      "CardView:CardView[number=4242, holder=ann] | NoneView:NONE | null | CardView:CardView[number=4242, holder=ann]",
+      "REFUSED Mappers.VIEW: Card of Payment could become CardView or NoneView of PaymentView," +
+        " since Card has every property of each\n  Give NoneView a property Card lacks, so Card becomes CardView",
       both(
         model(
           MAPPER,
