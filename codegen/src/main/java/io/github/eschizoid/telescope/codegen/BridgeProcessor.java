@@ -5481,7 +5481,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var targetOwn = fieldByName(targetFields, tgtName).type();
       final var mapper = processingEnv.getElementUtils().getTypeElement(entry.getValue());
       final var site = viaSite(field, source, target);
-      final var unfit = viaSideNeverFits(source, target, "source", field, mapper, "forward", sourceOwn, bridgePackage, true);
+      final var unfit = viaNeverFits(source, target, field, mapper, sourceOwn, bridgePackage);
       if (unfit != null) {
         errorOnProperty(source, field, unfit);
         return null;
@@ -5585,35 +5585,29 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The refusal of one side of a {@code via} row whose class's methods named {@code name} cannot
-   * take {@code property}, a value of {@code own}, or null, and null for a mapper with no such
-   * method; the parameters' type arguments are asked of only where the methods are {@code called}.
-   * A parameter's class is named as the reflective path names it, a primitive as
-   * its wrapper.
+   * The refusal of a {@code via} row whose class's {@code forward} methods cannot take {@code
+   * property}, a value of {@code own}, or null, and null for a mapper with no such method. A
+   * parameter's class is named as the reflective path names it, a primitive as its wrapper.
    */
-  private String viaSideNeverFits(
+  private String viaNeverFits(
     final TypeElement source,
     final TypeElement target,
-    final String side,
     final String property,
     final TypeElement mapper,
-    final String name,
     final TypeMirror own,
-    final PackageElement bridgePackage,
-    final boolean called
+    final PackageElement bridgePackage
   ) {
-    final var takes = viaCandidates(mapper, name, bridgePackage)
+    final var takes = viaCandidates(mapper, "forward", bridgePackage)
       .stream()
       .map(m -> m.getParameters().getFirst().asType())
       .toList();
     return rules.viaNeverFitsRefusal(
       source.getSimpleName().toString(),
       target.getSimpleName().toString(),
-      side,
+      "source",
       property,
       own,
       takes,
-      called,
       unfit -> simpleNameOf(boxedErasure(unfit))
     );
   }

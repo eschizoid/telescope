@@ -1329,18 +1329,9 @@ public final class PairingRules<T> {
    * #argumentsNeverFit}). Null when one of them can take some value, and when there are none.
    */
   public T viaParameterNeverFitting(final T property, final List<T> parameters) {
-    return viaParameterNeverFitting(property, parameters, true);
-  }
-
-  /**
-   * {@link #viaParameterNeverFitting(Object, List)}, asking of the type arguments only where {@code
-   * called}: the methods are called, as a forward-only mapper never calls {@code backward}. Their
-   * classes are asked of either way.
-   */
-  public T viaParameterNeverFitting(final T property, final List<T> parameters, final boolean called) {
     if (parameters.isEmpty()) return null;
     for (final var parameter : parameters) {
-      if (mayShareInstance(property, parameter) && !(called && argumentsNeverFit(property, parameter))) return null;
+      if (mayShareInstance(property, parameter) && !argumentsNeverFit(property, parameter)) return null;
     }
     return parameters.getFirst();
   }
@@ -1348,8 +1339,7 @@ public final class PairingRules<T> {
   /**
    * The refusal of a {@code via} row whose class's methods of one name are handed the {@code
    * side}'s {@code property}, of type {@code propertyType}, as it is, when {@link
-   * #viaParameterNeverFitting} finds none of {@code parameters} can take it, asking of their type
-   * arguments where {@code called}, or null. A parameter whose class no value of the property can
+   * #viaParameterNeverFitting} finds none of {@code parameters} can take it, or null. A parameter whose class no value of the property can
    * be an instance of is named by {@code simpleName}, as {@link PairingMessages#viaMapperNeverFits}
    * names it; one whose type arguments the property never has is named in full beside the
    * property's type, as {@link PairingMessages#viaMapperArgumentsNeverFit} names it.
@@ -1361,10 +1351,9 @@ public final class PairingRules<T> {
     final String property,
     final T propertyType,
     final List<T> parameters,
-    final boolean called,
     final Function<T, String> simpleName
   ) {
-    final var unfit = viaParameterNeverFitting(propertyType, parameters, called);
+    final var unfit = viaParameterNeverFitting(propertyType, parameters);
     if (unfit == null) return null;
     if (mayShareInstance(propertyType, unfit)) {
       return PairingMessages.viaMapperArgumentsNeverFit(

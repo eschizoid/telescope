@@ -9,8 +9,7 @@ import io.github.eschizoid.telescope.Telescope;
  * holds it, so the engine writes both rows through one path.
  *
  * <p>The row names no source property: it reads the whole source, so it claims none, and every
- * source property pairs by name as it would without the row. Backward and patch skip the target
- * property it fills, as they skip a {@link Compute} row's.
+ * source property pairs by name as it would without the row.
  *
  * <p>Internal: users build the row with {@code compute(...)} and never name this type.
  */

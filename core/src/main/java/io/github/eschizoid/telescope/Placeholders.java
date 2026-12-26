@@ -9,13 +9,12 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * Placeholder / default-value machinery for {@link DeepMap}'s permissive modes. When a target field
- * has no same-name source counterpart (telescope-row permissive mode, nested auto-recursed pairs,
- * lenient forward-only resolution) or a source field is dropped, the field's slot still needs an
- * {@link Iso} — this class supplies it, type-driven:
+ * Placeholder / default-value machinery for {@link DeepMap}. When a target field has no same-name
+ * source counterpart, the field's slot still needs an {@link Iso} — this class supplies it,
+ * type-driven:
  *
  * <ul>
- *   <li>{@link #NULLING_ISO} — null in both directions, the reference-typed default.
+ *   <li>{@link #NULLING_ISO} — null, the reference-typed default.
  *   <li>primitive targets — the JLS default (0 / false / etc.) so canonical-ctor reflection doesn't
  *       NPE unboxing a null Object.
  *   <li>record / allocatable-bean targets a constant, a computed value or a path of another shape
@@ -31,17 +30,13 @@ final class Placeholders {
 
   private Placeholders() {}
 
-  /**
-   * Placeholder Iso used by {@code Mapping.drop(srcAccessor)}'s backward pass — both directions
-   * return {@code null}. Only ever invoked on the backward pass for source-only fields that have no
-   * target counterpart; the forward direction skips the field entirely.
-   */
+  /** Placeholder Iso giving {@code null}, for a reference-typed target field nothing fills. */
   static final Iso<Object, Object> NULLING_ISO = Iso.of(__ -> null, __ -> null);
 
   /**
-   * Type-aware placeholder Iso for the permissive-mode block in {@code DeepMap}'s recursive
-   * resolver. Picks the right "missing source field" filler based on the target field's type and
-   * whether a telescope row claims the field as its first hop.
+   * Type-aware placeholder Iso for a target field with no source counterpart in {@code DeepMap}'s
+   * recursive resolver. Picks the filler based on the target field's type and whether a word
+   * writes through the field as its first hop.
    */
   static Iso<Object, Object> placeholderIsoFor(final Class<?> fieldType, final boolean claimedByTelescopeWrite) {
     if (fieldType == null) return NULLING_ISO;
@@ -56,9 +51,9 @@ final class Placeholders {
   }
 
   /**
-   * Forward-only iso that materialises a fresh default-tree instance of {@code type} on every
-   * forward call. Used as the placeholder for telescope-row-claimed target fields that have no
-   * same-name source counterpart — the post-fixup overlay descends into the allocated instance and
+   * Iso that materialises a fresh default-tree instance of {@code type} on every call. Used as the
+   * placeholder for target fields a word writes through that have no same-name source counterpart —
+   * the post-fixup overlay descends into the allocated instance and
    * writes the leaf, so a fully-flat source can be lifted into a deeply-nested target without
    * per-hop allocation glue.
    *

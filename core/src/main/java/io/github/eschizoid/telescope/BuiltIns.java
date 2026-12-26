@@ -51,8 +51,7 @@ final class BuiltIns {
 
   /**
    * The conversion between a property of {@code source}, the scalar {@code from}, and one of {@code
-   * target}, the scalar {@code to}. A pair the spec converts forward only, a widening, has a
-   * backward that refuses, which no forward-only mapper calls. {@code enumName} is the name in
+   * target}, the scalar {@code to}. {@code enumName} is the name in
    * source of the enum on either side, or null where neither is one. Where {@code nullStays}, a
    * null converts to null into a primitive too, for a chain, which refuses it where it is written.
    * Where {@code clientValues}, as in the mapper of a chain, a refusal of text says under it that
@@ -70,19 +69,12 @@ final class BuiltIns {
     final boolean clientValues,
     final boolean checks
   ) {
-    final var forward = direction(source, target, from, to, componentName, enumName, nullStays, clientValues, checks);
-    if (from != Scalar.STRING && to != Scalar.STRING) {
-      return Iso.of(forward, value -> {
-        throw new UnsupportedOperationException("a map(...).to(...) mapper converts forward only");
-      });
-    }
-    return Iso.of(
-      forward,
-      direction(target, source, to, from, componentName, enumName, nullStays, clientValues, checks)
+    return DeepMap.oneWay(
+      direction(source, target, from, to, componentName, enumName, nullStays, clientValues, checks)
     );
   }
 
-  /** One direction: from a value of {@code in}, the scalar {@code from}, to {@code out}'s. */
+  /** From a value of {@code in}, the scalar {@code from}, to {@code out}'s. */
   private static Function<Object, Object> direction(
     final Class<?> in,
     final Class<?> out,
