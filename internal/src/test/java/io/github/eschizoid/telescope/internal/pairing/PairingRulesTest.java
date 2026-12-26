@@ -540,16 +540,11 @@ class PairingRulesTest {
     }
 
     @Test
-    @DisplayName("a primitive against another scalar's wrapper it widens to converts forward only")
-    void primitiveVsWiderWrapperWidensForwardOnly() {
-      final var refused = assertInstanceOf(
-        PairDecision.Incompatible.class,
-        rules.decidePair(int.class, Long.class, "count")
-      );
-      assertEquals(PairingMessages.wideningOneWay("count", "int", "java.lang.Long"), refused.message());
+    @DisplayName("a primitive against another scalar's wrapper it widens to converts")
+    void primitiveVsWiderWrapperWidens() {
       final var widened = assertInstanceOf(
         PairDecision.BuiltIn.class,
-        rules.decidePair(int.class, Long.class, "count", true)
+        rules.decidePair(int.class, Long.class, "count")
       );
       assertEquals(Scalar.INT, widened.source());
       assertEquals(Scalar.LONG, widened.target());
@@ -558,7 +553,7 @@ class PairingRulesTest {
     @Test
     @DisplayName("a primitive against a scalar wrapper no conversion is built in for is Incompatible by shape")
     void primitiveVsForeignWrapperIsIncompatible() {
-      final var decision = rules.decidePair(boolean.class, Integer.class, "count", true);
+      final var decision = rules.decidePair(boolean.class, Integer.class, "count");
       final var incompatible = assertInstanceOf(PairDecision.Incompatible.class, decision);
       assertEquals(PairingMessages.incompatibleShapes("count", "boolean", "java.lang.Integer"), incompatible.message());
     }

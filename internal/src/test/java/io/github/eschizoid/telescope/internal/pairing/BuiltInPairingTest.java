@@ -41,15 +41,12 @@ class BuiltInPairingTest {
     }
   }
 
-  private PairDecision.BuiltIn<?> builtIn(final Type source, final Type target, final boolean forwardOnly) {
-    return assertInstanceOf(PairDecision.BuiltIn.class, rules.decidePair(source, target, "p", forwardOnly));
+  private PairDecision.BuiltIn<?> builtIn(final Type source, final Type target) {
+    return assertInstanceOf(PairDecision.BuiltIn.class, rules.decidePair(source, target, "p"));
   }
 
-  private String refusal(final Type source, final Type target, final boolean forwardOnly) {
-    return assertInstanceOf(
-      PairDecision.Incompatible.class,
-      rules.decidePair(source, target, "p", forwardOnly)
-    ).message();
+  private String refusal(final Type source, final Type target) {
+    return assertInstanceOf(PairDecision.Incompatible.class, rules.decidePair(source, target, "p")).message();
   }
 
   @Nested
@@ -98,10 +95,10 @@ class BuiltInPairingTest {
         Status.class,
         boolean.class
       )) {
-        final var forward = builtIn(String.class, other, false);
+        final var forward = builtIn(String.class, other);
         assertEquals(Scalar.STRING, forward.source());
         assertEquals(rules.scalarOf(other), forward.target());
-        final var backward = builtIn(other, String.class, false);
+        final var backward = builtIn(other, String.class);
         assertEquals(rules.scalarOf(other), backward.source());
         assertEquals(Scalar.STRING, backward.target());
       }
@@ -112,24 +109,21 @@ class BuiltInPairingTest {
     void charIsNotText() {
       assertEquals(
         PairingMessages.incompatibleShapes("p", "java.lang.String", "char"),
-        refusal(String.class, char.class, true)
+        refusal(String.class, char.class)
       );
     }
 
     @Test
-    @DisplayName("a String and a date or time are refused either way round, naming the rows that take a format")
+    @DisplayName("a String and a date or time are refused either way round, since text holds a date in no one format")
     void datesNeedAFormat() {
       assertEquals(
-        PairingMessages.textNeedsFormat("p", "java.lang.String", "java.time.Instant", false),
-        refusal(String.class, Instant.class, true)
+        PairingMessages.textNeedsFormat("p", "java.lang.String", "java.time.Instant"),
+        refusal(String.class, Instant.class)
       );
       assertEquals(
-        PairingMessages.textNeedsFormat("p", "java.time.LocalDate", "java.lang.String", true),
-        refusal(LocalDate.class, String.class, false)
+        PairingMessages.textNeedsFormat("p", "java.time.LocalDate", "java.lang.String"),
+        refusal(LocalDate.class, String.class)
       );
-      assertTrue(refusal(String.class, Instant.class, false).contains("to(source, target, forward, backward)"));
-      assertTrue(refusal(LocalDate.class, String.class, false).contains("toFormatted(source, target, pattern)"));
-      assertFalse(refusal(String.class, LocalDate.class, false).contains("toFormatted("));
     }
 
     @Test
@@ -137,7 +131,7 @@ class BuiltInPairingTest {
     void otherClassesAreShapes() {
       assertEquals(
         PairingMessages.incompatibleShapes("p", "java.lang.String", "java.util.UUID"),
-        refusal(String.class, UUID.class, true)
+        refusal(String.class, UUID.class)
       );
     }
   }
@@ -147,8 +141,8 @@ class BuiltInPairingTest {
   class Numbers {
 
     @Test
-    @DisplayName("a number widens forward only, and a two-way mapper is refused naming both remedies")
-    void wideningIsForwardOnly() {
+    @DisplayName("a number widens to a type that holds each of its values")
+    void wideningConverts() {
       for (final var pair : List.<Type[]>of(
         new Type[] { byte.class, short.class },
         new Type[] { short.class, Integer.class },
@@ -161,15 +155,14 @@ class BuiltInPairingTest {
         new Type[] { int.class, BigDecimal.class },
         new Type[] { BigInteger.class, BigDecimal.class }
       )) {
-        builtIn(pair[0], pair[1], true);
-        final var refused = refusal(pair[0], pair[1], false);
-        assertTrue(refused.contains("which converts forward only"), refused);
-        assertTrue(refused.contains("Telescope.mapperForward"), refused);
+        final var widened = builtIn(pair[0], pair[1]);
+        assertEquals(rules.scalarOf(pair[0]), widened.source());
+        assertEquals(rules.scalarOf(pair[1]), widened.target());
       }
     }
 
     @Test
-    @DisplayName("a number that would narrow is refused in either kind of mapper")
+    @DisplayName("a number that would narrow is refused")
     void narrowingIsRefused() {
       for (final var pair : List.<Type[]>of(
         new Type[] { long.class, int.class },
@@ -181,22 +174,20 @@ class BuiltInPairingTest {
         new Type[] { BigDecimal.class, BigInteger.class },
         new Type[] { BigInteger.class, long.class }
       )) {
-        for (final var forwardOnly : List.of(true, false)) {
-          assertEquals(
-            PairingMessages.narrowing("p", pair[0].getTypeName(), pair[1].getTypeName()),
-            refusal(pair[0], pair[1], forwardOnly)
-          );
-        }
+        assertEquals(
+          PairingMessages.narrowing("p", pair[0].getTypeName(), pair[1].getTypeName()),
+          refusal(pair[0], pair[1])
+        );
       }
     }
 
     @Test
     @DisplayName("a boolean and a number, or an enum and a number, are left to the shape refusal")
     void otherScalarsAreShapes() {
-      assertEquals(PairingMessages.incompatibleShapes("p", "boolean", "int"), refusal(boolean.class, int.class, true));
+      assertEquals(PairingMessages.incompatibleShapes("p", "boolean", "int"), refusal(boolean.class, int.class));
       assertEquals(
         PairingMessages.incompatibleShapes("p", Status.class.getTypeName(), "java.lang.Integer"),
-        refusal(Status.class, Integer.class, true)
+        refusal(Status.class, Integer.class)
       );
     }
 

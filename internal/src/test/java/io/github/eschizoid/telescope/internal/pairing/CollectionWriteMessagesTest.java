@@ -14,28 +14,6 @@ import org.junit.jupiter.api.Test;
 class CollectionWriteMessagesTest {
 
   @Test
-  @DisplayName("a container property nothing can write names the container it holds and what would fix it")
-  void anUnchangeableContainerWithNoSetter() {
-    assertEquals(
-      "Deep map Src → Tgt: into writes 'lines' of the Order it is given, which holds a java.util.ListN that cannot" +
-        " be changed, and Order has no setter for 'lines' to give it a new one, so into cannot update it. Give" +
-        " Order a setter for 'lines' or a modifiable container, or call forward(source) for a new Order.",
-      PairingMessages.intoUnwritable("into", "Src", "Tgt", "Order", "lines", "java.util.ListN")
-    );
-  }
-
-  @Test
-  @DisplayName("a container property with no container held and no setter says it holds none")
-  void noContainerAndNoSetter() {
-    assertEquals(
-      "Deep map Src → Tgt: into writes 'lines' of the Order it is given, which holds no container for it, and" +
-        " Order has no setter for 'lines' to give it a new one, so into cannot update it. Give Order a setter for" +
-        " 'lines' or a modifiable container, or call forward(source) for a new Order.",
-      PairingMessages.intoUnwritable("into", "Src", "Tgt", "Order", "lines", null)
-    );
-  }
-
-  @Test
   @DisplayName("an undecided adder names every candidate and the name that would settle it")
   void anUndecidedAdderNamesTheCandidates() {
     assertEquals(
@@ -121,17 +99,6 @@ class CollectionWriteMessagesTest {
     assertEquals(
       "Order.tags: refilled in place",
       PairingMessages.collectionWritten("Order", "tags", "String", null, null, null, null, null)
-    );
-  }
-
-  @Test
-  @DisplayName("a container write refused inside patchInto names patchInto")
-  void patchIntoNamesItself() {
-    assertEquals(
-      "Deep map Src → Tgt: patchInto writes 'lines' of the Order it is given, which holds no container for it, and" +
-        " Order has no setter for 'lines' to give it a new one, so patchInto cannot update it. Give Order a setter" +
-        " for 'lines' or a modifiable container, or call forward(source) for a new Order.",
-      PairingMessages.intoUnwritable("patchInto", "Src", "Tgt", "Order", "lines", null)
     );
   }
 }

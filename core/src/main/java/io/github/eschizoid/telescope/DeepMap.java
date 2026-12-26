@@ -38,19 +38,16 @@ import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.Served;
-import java.io.IOException;
 import java.io.Serial;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.GenericArrayType;
-import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.lang.reflect.WildcardType;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -151,19 +148,7 @@ public final class DeepMap {
       held != null && held.chain() && !held.apply() && held.sourceType() == source && held.targetType() == target
         ? held
         : null;
-    if (provider == null) {
-      if (!UNREAD_ROWS.get(caller).contains(source.getName() + " -> " + target.getName())) return Declaration.NONE;
-      return new Declaration(
-        null,
-        new OpticNode.Declared(
-          caller.getName(),
-          OpticNode.Runs.RUNTIME,
-          caller.getName() +
-            " was compiled without the javac tree API, so no code was generated for its mappers; compile it" +
-            " with javac to generate it"
-        )
-      );
-    }
+    if (provider == null) return Declaration.NONE;
     if (staleness(provider, kinds, accessors) != null) {
       // The factory that builds the runtime mapper warns on it, naming the field.
       return new Declaration(
@@ -210,25 +195,6 @@ public final class DeepMap {
       "rows naming the accessors " + provider.rowAccessors() + ", but the mapper is built from rows naming " + accessors
     );
   }
-
-  /**
-   * The pairs, as {@code source -> target} binary names, of the mapper fields the telescope
-   * processor recorded as read by nobody, because {@code type} was compiled without the javac tree
-   * API; empty when it recorded none. Read once per class.
-   */
-  private static final ClassValue<Set<String>> UNREAD_ROWS = new ClassValue<>() {
-    @Override
-    protected Set<String> computeValue(final Class<?> type) {
-      final var loader = type.getClassLoader() != null ? type.getClassLoader() : DeepMap.class.getClassLoader();
-      final var resource = loader.getResource(BridgeProvider.UNREAD_ROWS_PREFIX + type.getName());
-      if (resource == null) return Set.of();
-      try (final var in = resource.openStream()) {
-        return Set.copyOf(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::strip).toList());
-      } catch (final IOException e) {
-        return Set.of();
-      }
-    }
-  };
 
   private static final Logger LOGGER = System.getLogger(Telescope.class.getName());
 
@@ -490,7 +456,7 @@ public final class DeepMap {
     final var sealedCases = new SealedCases(caseRows);
     // A mapper between two sealed interfaces dispatches on the case; any other pair is walked by
     // property.
-    final var sealedRoot = PAIRING.decidePair(source, target, "", true) instanceof PairDecision.DispatchCases;
+    final var sealedRoot = PAIRING.decidePair(source, target, "") instanceof PairDecision.DispatchCases;
     if (sealedRoot) populateSealed(
       source,
       target,
@@ -698,28 +664,16 @@ public final class DeepMap {
   }
 
   /**
-   * Whether one object can be an instance of both {@code a} and {@code b}: one extends the other;
-   * one is sealed and one of its permitted cases can be such an instance, since every instance of a
-   * sealed type is an instance of one of its cases; or one is an interface and the other is a type
-   * a subclass can still extend to implement it.
+   * Whether one object can be an instance of both {@code a} and {@code b}: one extends the other,
+   * or one is sealed and one of its permitted cases can be such an instance, since every instance
+   * of a sealed type is an instance of one of its cases. A chain's own rules refuse any other pair,
+   * an interface against a class that does not implement it included, before the conversion is
+   * built.
    */
   static boolean mayBeInstance(final Class<?> a, final Class<?> b) {
     if (a.isAssignableFrom(b) || b.isAssignableFrom(a)) return true;
     if (a.isSealed()) return Arrays.stream(a.getPermittedSubclasses()).anyMatch(c -> mayBeInstance(c, b));
-    if (b.isSealed()) return Arrays.stream(b.getPermittedSubclasses()).anyMatch(c -> mayBeInstance(a, c));
-    if (a.isInterface()) return extendable(b);
-    return b.isInterface() && extendable(a);
-  }
-
-  /**
-   * Whether a type that is not sealed can gain a subclass that implements another interface. An
-   * interface or a non-final class can. A final class cannot, and a record is final, as is the
-   * anonymous class of an enum constant's body. Neither can an enum: one whose constants declare
-   * bodies is not marked final, but its only subclasses are those bodies, and a body cannot
-   * implement an interface its enum does not.
-   */
-  private static boolean extendable(final Class<?> type) {
-    return !Modifier.isFinal(type.getModifiers()) && !type.isEnum();
+    return b.isSealed() && Arrays.stream(b.getPermittedSubclasses()).anyMatch(c -> mayBeInstance(a, c));
   }
 
   /**
@@ -1553,7 +1507,7 @@ public final class DeepMap {
     // decision to its runtime Iso. Branch rationale (kind discriminators, scalar exclusions,
     // ordering) lives on PairingRules#decidePair, consumed identically by the processors so what
     // constructs here and what compiles there cannot drift.
-    final var decision = PAIRING.decidePair(srcType, tgtType, componentName, true);
+    final var decision = PAIRING.decidePair(srcType, tgtType, componentName);
 
     // (a) Same type, and not a container the allocation table rebuilds → identity Iso. A
     //     container of one declared type takes the copy in (a.2) instead.

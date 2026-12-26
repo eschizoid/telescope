@@ -32,9 +32,7 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.Enumeration;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -60,7 +58,6 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import javax.annotation.processing.Processor;
 import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.DisplayName;
@@ -251,21 +248,6 @@ class CrossPathCorpusTest {
   );
 
   /**
-   * Which paths converted the cell at all, so a recorded divergence pins its shape rather than its
-   * text.
-   */
-  private record Verdict(boolean generated, boolean reflective) {}
-
-  /**
-   * Cells whose two paths are known to differ, each recorded by what the two actually do.
-   *
-   * <p>An entry keeps a cell from failing and nothing else. A cell that starts differing without
-   * one fails, and an entry whose cell has stopped differing fails too, so the register cannot
-   * outlive what it describes.
-   */
-  private static final Map<String, Verdict> KNOWN_DIVERGENCES = Map.of();
-
-  /**
    * Cells both paths refuse, each with the reason.
    *
    * <p>Two paths that both refuse agree, so without a register a cell that stops converting goes
@@ -314,25 +296,6 @@ class CrossPathCorpusTest {
    * identical at any size.
    */
   static final List<String> VALUES = List.of("b", "a");
-
-  private static final int TWINNED_FLOOR = 460;
-  private static final int UNTWINNED_CEILING = 7;
-  private static final int RUN_BOTH_WAYS_FLOOR = 52;
-
-  private static final int FIELD_TWIN_CORPUS = 600;
-
-  /** As {@link #bridged}, with {@code generators} run before the bridge processor. */
-  private static ProcessorHarness.Compilation bridgedWith(
-    final List<Processor> generators,
-    final JavaFileObject... sources
-  ) {
-    final var processors = new ArrayList<>(generators);
-    processors.add(new BridgeProcessor());
-    final var processed = ProcessorHarness.compileFully(processors, List.of(), sources);
-    final var warnings = warningsInGenerated(processed);
-    assertTrue(warnings.isEmpty(), () -> "the generated code warns:\n  " + String.join("\n  ", warnings));
-    return processed;
-  }
 
   /** Every warning {@code compilation} reports in a source file a processor generated. */
   private static List<String> warningsInGenerated(final ProcessorHarness.Compilation compilation) {
@@ -392,37 +355,6 @@ class CrossPathCorpusTest {
    */
   private static List<String> ownBridgeNames(final String prefix) {
     return List.of(PACKAGE + "." + prefix + "SrcTo" + prefix + "TgtBridge", PACKAGE + "." + prefix + "SrcBridge");
-  }
-
-  /**
-   * Define every bridge the processor's compile added except the cell's own, so a runtime mapper
-   * built next finds each nested pair's own bridge as it would in a real build, and hand back their
-   * names for {@link #emitted(ProcessorHarness.Compilation, ProcessorHarness.Compilation, String,
-   * Set)} to pass over. A compile the processor refused added nothing. The cell's own bridge comes
-   * after the runtime mapper, so a mapper that would route through a bridge beside its source
-   * cannot be the generated path a second time.
-   */
-  private static Set<String> nestedBridgesFirst(
-    final ProcessorHarness.Compilation processed,
-    final ProcessorHarness.Compilation plain,
-    final String prefix
-  ) {
-    return processed.success() ? definedExceptOwn(processed, plain, prefix) : Set.of();
-  }
-
-  /**
-   * Define every class the processor's compile added over the plain one except the cell's own
-   * bridge and the classes nested in it, and hand back the names defined.
-   */
-  private static Set<String> definedExceptOwn(
-    final ProcessorHarness.Compilation processed,
-    final ProcessorHarness.Compilation plain,
-    final String prefix
-  ) {
-    final var own = ownBridgeNames(prefix);
-    return defineAdded(processed, plain, name ->
-      own.stream().noneMatch(bridge -> name.equals(bridge) || name.startsWith(bridge + "$"))
-    ).keySet();
   }
 
   /**
@@ -738,160 +670,6 @@ class CrossPathCorpusTest {
       "java.util.concurrent.ConcurrentMap<java.lang.String, %sLeafDto>",
       "java.util.concurrent.ConcurrentHashMap",
       "{k1=%sLeafDto[v=b], k2=%sLeafDto[v=a]}"
-    )
-  );
-
-  /**
-   * A sorted source set rebuilt backward from an unsorted target, so the rebuilt set orders its
-   * elements by their own {@code compareTo}: a comparator the source carried either orders the type
-   * converted away from, or never reaches a target that keeps no order.
-   *
-   * <p>{@code declarations} are the cell's own types beyond the pair, each a whole top-level
-   * declaration; {@code A} is the source element, and {@code B} the converted one where the
-   * elements change type. {@code srcItems} and {@code tgtItems} are the two field types, and {@code
-   * leaf} is the class the target's elements are built from. A target field whose type is a class
-   * is filled through its own no-argument constructor, and one whose type is an interface holds a
-   * {@code LinkedHashSet}. When {@code nested} is set, the pair holds the two containers one level
-   * down, in records named {@code Inner} and {@code InnerDto}. {@code owed} is what both paths
-   * throw, rendered by {@link #thrown}. {@code %s} is the cell's prefix in the declarations and
-   * field types, and its qualified prefix in {@code owed}.
-   */
-  private record SortedBackward(
-    String name,
-    List<String> declarations,
-    String srcItems,
-    String tgtItems,
-    String leaf,
-    boolean nested,
-    String owed
-  ) {}
-
-  /**
-   * The refusal a sorted container gives an element it cannot order, with the cast as its cause.
-   */
-  private static String unorderable(final String container, final String implementing) {
-    return (
-      "IllegalStateException: " +
-      container +
-      " keeps its elements in order, and %sA could not be ordered there, " +
-      implementing +
-      ". Supply an ordering these elements accept in a step, set(...).from(..., step), or declare the" +
-      " target as a set that keeps no order. The cause is the cast itself. <- ClassCastException"
-    );
-  }
-
-  private static final String NOT_COMPARABLE = "public record %sA(String v) {}";
-
-  /**
-   * An element whose {@code Comparable} declaration names its own kind only through a type variable
-   * its subclass binds, and whose {@code compareTo} raises a cast of its own.
-   */
-  private static final List<String> BOUND_THROUGH_A_VARIABLE = List.of(
-    "public abstract class %sCmp<T extends %sCmp<T>> implements Comparable<T> {\n" +
-      "  public int compareTo(final T o) { throw new ClassCastException(\"its own\"); }\n}",
-    "public final class %sA extends %sCmp<%sA> {\n" +
-      "  private String v;\n" +
-      "  public %sA() {}\n" +
-      "  public %sA(final String v) { this.v = v; }\n" +
-      "  public String getV() { return v; }\n" +
-      "  public void setV(final String v) { this.v = v; }\n}"
-  );
-
-  private static final List<SortedBackward> SORTED_BACKWARD = List.of(
-    new SortedBackward(
-      "an element that is not Comparable",
-      List.of(NOT_COMPARABLE),
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sB>",
-      "B",
-      false,
-      unorderable("java.util.SortedSet", "and its type does not implement Comparable")
-    ),
-    new SortedBackward(
-      "an element ordered against another type",
-      List.of(
-        "public record %sA(String v) implements Comparable<String> {\n" +
-          "  public int compareTo(final String o) { return v.compareTo(o); }\n}"
-      ),
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sB>",
-      "B",
-      false,
-      unorderable("java.util.SortedSet", "though its type implements Comparable")
-    ),
-    // An element ordered against its own kind has said it can be ordered,
-    // so a cast escaping its compareTo is its own and propagates as it is.
-    new SortedBackward(
-      "an element whose own compareTo casts",
-      List.of(
-        "public record %sA(String v) implements Comparable<%sA> {\n" +
-          "  public int compareTo(final %sA o) { throw new ClassCastException(\"its own\"); }\n}"
-      ),
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sB>",
-      "B",
-      false,
-      "ClassCastException: its own"
-    ),
-    new SortedBackward(
-      "an element ordered against its own kind through a type variable",
-      BOUND_THROUGH_A_VARIABLE,
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sB>",
-      "B",
-      false,
-      "ClassCastException: its own"
-    ),
-    new SortedBackward(
-      "an element copied unchanged that is not Comparable",
-      List.of(NOT_COMPARABLE),
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sA>",
-      "A",
-      false,
-      unorderable("java.util.SortedSet", "and its type does not implement Comparable")
-    ),
-    new SortedBackward(
-      "an element copied unchanged whose own compareTo casts",
-      BOUND_THROUGH_A_VARIABLE,
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sA>",
-      "A",
-      false,
-      "ClassCastException: its own"
-    ),
-    new SortedBackward(
-      "an element converted between sorted container subtypes",
-      List.of(
-        NOT_COMPARABLE,
-        "public record %sB(String v) implements Comparable<%sB> {\n" +
-          "  public int compareTo(final %sB o) { return v.compareTo(o.v()); }\n}",
-        "public class %sSorted extends java.util.TreeSet<%sA> {}",
-        "public class %sSortedDto extends java.util.TreeSet<%sB> {}"
-      ),
-      "%sSorted",
-      "%sSortedDto",
-      "B",
-      false,
-      unorderable("%sSorted", "and its type does not implement Comparable")
-    ),
-    new SortedBackward(
-      "an element converted one level down",
-      List.of(NOT_COMPARABLE),
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sB>",
-      "B",
-      true,
-      unorderable("java.util.SortedSet", "and its type does not implement Comparable")
-    ),
-    new SortedBackward(
-      "an element copied unchanged one level down",
-      List.of(NOT_COMPARABLE),
-      "java.util.SortedSet<%sA>",
-      "java.util.Set<%sA>",
-      "A",
-      true,
-      unorderable("java.util.SortedSet", "and its type does not implement Comparable")
     )
   );
 
@@ -1380,35 +1158,6 @@ class CrossPathCorpusTest {
       "%sTgt[items=[{}]] in java.util.ArrayList"
     )
   );
-
-  /**
-   * Pairs the generated path refuses and the runtime builds, each with the fragment the generated
-   * path refuses it with. A bridge is code in one package, so a constructor only another package
-   * can call is out of its reach; the runtime binds the same constructor through a lookup with
-   * private access to the class, which asks nothing of the caller's package.
-   *
-   * <p>An entry keeps its row from failing and nothing else: a row both paths start to agree on
-   * fails, so the register cannot outlive what it describes.
-   */
-  private static final Map<String, String> GENERATED_PATH_LIMITS = Map.of(
-    // Inherent: source outside a package cannot call a package-private constructor in it.
-    "a package-private constructor in another package",
-    "has no no-argument constructor a rebuild can call",
-    // Inherent: from another package only a subclass reaches a protected constructor,
-    // and that builds the subclass rather than the target.
-    "a protected constructor in another package",
-    "has no no-argument constructor a rebuild can call",
-    // Inherent: no code but the class's own calls a private constructor, which a SETTERS hint
-    // builds an object a path steps through with.
-    "a private no-argument constructor of an object a path builds through its setters",
-    "no no-argument constructor a rebuild can call"
-  );
-
-  /**
-   * One registered limit, as real files: the container and the target holding it in one package,
-   * the source in another, and what the runtime builds from a source holding {@code b, a}.
-   */
-  private record Limit(String name, List<String> fixtures, Callable<Object> reflective, String owed) {}
 
   /** A record of one string, ordered by it. */
   static String comparableRecord(final String name) {
@@ -2129,14 +1878,6 @@ class CrossPathCorpusTest {
     );
   }
 
-  /**
-   * Fixed-argument pairings the two paths are known to answer differently, each recorded by which
-   * path converts. An entry holds the converting path to the table's outcome and the other to its
-   * refusal, so a change on either side fails the pairing rather than passing silently, and an
-   * entry whose pairing stops diverging or leaves the table fails too.
-   */
-  private static final Map<String, Verdict> FIXED_KNOWN_DIVERGENCES = Map.of();
-
   static JavaFileObject[] fixedSources(final String prefix, final String srcField, final String tgtField) {
     final var head = "package " + PACKAGE + ";\n";
     final var files = new ArrayList<JavaFileObject>();
@@ -2347,22 +2088,6 @@ class CrossPathCorpusTest {
     )
   );
 
-  /**
-   * Constructions the two paths are known to answer differently, each recorded by which path builds
-   * the target. The runtime writer calls a private constructor through a private lookup; the
-   * generated bridge is ordinary source in another class and cannot, so it refuses with a
-   * diagnostic. Each entry holds the runtime to its build and the generated path to that
-   * diagnostic.
-   */
-  private static final Map<String, Verdict> CONSTRUCTION_KNOWN_DIVERGENCES = Map.of(
-    // Inherent: no class but the target itself can call its private constructor from source.
-    "private no-arg constructor, setters asked for",
-    new Verdict(false, true),
-    // Inherent: no class but the target itself can call its private constructor from source.
-    "private name-matched constructor, constructor asked for",
-    new Verdict(false, true)
-  );
-
   /** What building a target rendered as, or {@link #REFUSED} and why it was not built. */
   private static String built(final Attempt attempt) {
     try {
@@ -2557,11 +2282,6 @@ class CrossPathCorpusTest {
     public String toString() {
       return refusal == null ? value + " in " + allocated : "refused(" + refusal + ")";
     }
-  }
-
-  @SuppressWarnings("unchecked")
-  private static <T> Class<T> cast(final Class<?> type) {
-    return (Class<T>) type;
   }
 
   interface Attempt {
@@ -3395,14 +3115,6 @@ class CrossPathCorpusTest {
     "  public void setItems(final java.util.List<V> items) { this.items = items; }\n" +
     "}\n";
 
-  /** A bean declaring {@code %s}, with one {@code String} property. */
-  private static final String NAMED_BEAN =
-    "public class %s {\n" +
-    "  private String name;\n" +
-    "  public String getName() { return name; }\n" +
-    "  public void setName(final String name) { this.name = name; }\n" +
-    "}\n";
-
   /**
    * A fresh {@code type} holding {@code key}, {@code first} and a mutable copy of {@code items}.
    */
@@ -3581,14 +3293,6 @@ class CrossPathCorpusTest {
     "  public void setV(final V v) { this.v = v; }\n" +
     "}\n";
 
-  /** A bean superclass holding a list of its variable as {@code v}. {@code %s} is the prefix. */
-  private static final String LIST_VALUE_BASE =
-    "public class %sBase<V> {\n" +
-    "  private java.util.List<V> v;\n" +
-    "  public java.util.List<V> getV() { return v; }\n" +
-    "  public void setV(final java.util.List<V> v) { this.v = v; }\n" +
-    "}\n";
-
   /**
    * A bean superclass holding a list of values that fit its variable as {@code v}. {@code %s} is
    * the prefix.
@@ -3607,39 +3311,6 @@ class CrossPathCorpusTest {
     "  public V[] getV() { return v; }\n" +
     "  public void setV(final V[] v) { this.v = v; }\n" +
     "}\n";
-
-  /**
-   * A bean superclass holding as {@code v} an array of the type {@code %2$s} names, given its
-   * variable. {@code %1$s} is the prefix.
-   */
-  private static final String GENERIC_ARRAY_BASE =
-    "public class %1$sBase<V> {\n" +
-    "  private %2$s[] v;\n" +
-    "  public %2$s[] getV() { return v; }\n" +
-    "  public void setV(final %2$s[] v) { this.v = v; }\n" +
-    "}\n";
-
-  /**
-   * Why a lenient bridge over a pair is not refused with the diagnostic {@code strict}, the strict
-   * bridge over the same pair, gives, or null where it is. A lenient bridge leaves properties
-   * unmatched and checks the ones it pairs as a strict bridge does, in both directions.
-   */
-  private static String lenientNotRefusedAsStrict(
-    final ProcessorHarness.Compilation lenient,
-    final ProcessorHarness.Compilation strict
-  ) {
-    if (strict.success() || strict.errors().isEmpty()) return "the strict bridge should refuse it by name";
-    final var refusal = strict.errors().getFirst().getMessage(Locale.ROOT);
-    if (!refusal.startsWith("@Bridge ")) {
-      return "the strict bridge should refuse it by name; saw " + strict.errorMessages();
-    }
-    if (lenient.success() || !lenient.hasError(refusal)) {
-      return (
-        "a lenient bridge should refuse it as the strict one does, with " + refusal + "; saw " + lenient.errorMessages()
-      );
-    }
-    return null;
-  }
 
   /** What {@code attempt}'s result holds as {@code v}, or the refusal with its message. */
   static String valueHeld(final Attempt attempt) {
@@ -3675,97 +3346,8 @@ class CrossPathCorpusTest {
     return sample;
   }
 
-  /** A mutable bean holding one value of its variable as {@code b}. {@code %s} is the prefix. */
-  private static final String MUTABLE_BOX =
-    "public class %sBox<B> {\n" +
-    "  private B b;\n" +
-    "  public B getB() { return b; }\n" +
-    "  public void setB(final B b) { this.b = b; }\n" +
-    "}\n";
-
   /** A record holding a list of its variable as {@code items}. {@code %s} is the prefix. */
   static final String LIST_BOX = "public record %sBox<B>(java.util.List<B> items) {}\n";
-
-  /**
-   * A pair the base {@code base} declares, the source {@code src} handed into the target {@code
-   * tgt} with the classes in {@code others}, each with {@code %s} as the prefix, that both paths
-   * owe the refusal {@code owed}: forward too, by a forward-only mapper and a lenient bridge, where
-   * {@code forward}.
-   */
-  private record RefusedPair(
-    String prefix,
-    String base,
-    String src,
-    String tgt,
-    List<String> others,
-    boolean forward,
-    String owed
-  ) {}
-
-  /**
-   * A bean superclass holding as {@code v} a {@code container} of its variable. {@code %s} is the
-   * prefix.
-   */
-  private static String containerBase(final String container) {
-    return (
-      "public class %sBase<V> {\n" +
-      "  private " +
-      container +
-      "<V> v;\n" +
-      "  public " +
-      container +
-      "<V> getV() { return v; }\n" +
-      "  public void setV(final " +
-      container +
-      "<V> v) { this.v = v; }\n" +
-      "}\n"
-    );
-  }
-
-  /**
-   * A bean superclass holding as {@code v} a {@code map} from its first variable, declared {@code
-   * key}, to its second. {@code %s} is the prefix.
-   */
-  private static String mapBase(final String map, final String key) {
-    return (
-      "public class %sBase<" +
-      key +
-      ", V> {\n" +
-      "  private " +
-      map +
-      "<K, V> v;\n" +
-      "  public " +
-      map +
-      "<K, V> getV() { return v; }\n" +
-      "  public void setV(final " +
-      map +
-      "<K, V> v) { this.v = v; }\n" +
-      "}\n"
-    );
-  }
-
-  /** A {@code map} holding {@code key} to 1, its keys of {@code keyClass}. */
-  private static Map<Object, Object> mapOf(final String map, final Class<?> keyClass, final Object key) {
-    final Map<Object, Object> held = switch (map) {
-      case "java.util.TreeMap" -> new TreeMap<>();
-      case "java.util.EnumMap" -> enumMap(keyClass);
-      default -> new HashMap<>();
-    };
-    held.put(key, 1);
-    return held;
-  }
-
-  /** An empty {@code EnumMap} over the enum {@code keyClass}. */
-  @SuppressWarnings({ "unchecked", "rawtypes" })
-  private static Map<Object, Object> enumMap(final Class<?> keyClass) {
-    return new EnumMap(keyClass);
-  }
-
-  /** What {@code out} holds as {@code v}, and whether that is {@code input} or a fresh map. */
-  private static String mapHeld(final Object out, final Object input) throws ReflectiveOperationException {
-    final var v = out.getClass().getMethod("getV").invoke(out);
-    return "v=" + v + (v == input ? " in the input's own " : " in a fresh ") + v.getClass().getSimpleName();
-  }
 
   /** What {@code out} holds as {@code v}, and whether that is {@code input} itself. */
   static String sharedHeld(final Object out, final Object input) throws ReflectiveOperationException {
@@ -4655,35 +4237,6 @@ class CrossPathCorpusTest {
     );
   }
 
-  /** The errors {@code compilation} reports inside a source file a processor generated. */
-  private static List<String> errorsInGenerated(final ProcessorHarness.Compilation compilation) {
-    final var files = compilation
-      .generated()
-      .keySet()
-      .stream()
-      .map(name -> "/" + name.replace('.', '/') + ".java")
-      .collect(Collectors.toSet());
-    return compilation
-      .errors()
-      .stream()
-      .filter(d -> d.getSource() != null && files.contains(d.getSource().getName()))
-      .map(d -> d.getSource().getName() + ":" + d.getLineNumber() + ": " + d.getMessage(Locale.ROOT))
-      .toList();
-  }
-
-  /**
-   * Whether every error {@code compilation} reports is in a carrier, at the row that declares it.
-   */
-  private static boolean refusedAtTheRow(final ProcessorHarness.Compilation compilation) {
-    return (
-      !compilation.errors().isEmpty() &&
-      compilation
-        .errors()
-        .stream()
-        .allMatch(d -> d.getSource() != null && d.getSource().getName().endsWith("Carrier.java"))
-    );
-  }
-
   /** What {@code attempt} produced, or the refusal with its message. */
   static String outcomeOf(final Attempt attempt) {
     try {
@@ -4826,155 +4379,6 @@ class CrossPathCorpusTest {
     }
     return "#" + number + "(" + String.join(", ", parts) + ")";
   }
-
-  /**
-   * A patch whose partial changes nothing: the declarations, each with {@code %1$s} as the cell's
-   * prefix, and what both paths owe when {@code Tgt.blank()} is laid over {@code Src.sample()}. The
-   * owed text is the result's {@link #shape} followed by every place in it that holds an object
-   * {@code Src.sample()} also holds.
-   *
-   * <p>The root is always a new object. The rebuild is shallow, so a component the partial leaves
-   * null is handed across from the base as it is, and a nested partial is written whole.
-   */
-  private record Unchanged(String name, List<String> declarations, String owed) {}
-
-  private static final String SAMPLE_NAMED = """
-      public static %1$sSrc sample() {
-        final var s = new %1$sSrc();
-        s.setName("ann");
-        s.setEmail("ann@example.com");
-        return s;
-      }
-    """;
-
-  private static final String BLANK_BEAN = "  public static %1$sTgt blank() { return new %1$sTgt(); }\n";
-
-  private static final List<Unchanged> UNCHANGED = List.of(
-    new Unchanged(
-      "a record",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, String email) {\n" +
-          "  public static %1$sSrc sample() { return new %1$sSrc(\"ann\", \"ann@example.com\"); }\n" +
-          "}\n",
-        "public record %1$sTgt(String name, String email) {\n" +
-          "  public static %1$sTgt blank() { return new %1$sTgt(null, null); }\n" +
-          "}\n"
-      ),
-      "#0(name=\"ann\", email=\"ann@example.com\") sharing nothing"
-    ),
-    new Unchanged(
-      "a class built through its setters",
-      List.of(
-        BRIDGE_TO_TGT + bean("%1$sSrc", SAMPLE_NAMED, "String name", "String email"),
-        bean("%1$sTgt", BLANK_BEAN, "String name", "String email")
-      ),
-      "#0(email=\"ann@example.com\", name=\"ann\") sharing nothing"
-    ),
-    new Unchanged(
-      "a class built through its builder",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public class %1$sSrc {\n" +
-          "  private final String name;\n" +
-          "  private final String email;\n" +
-          "  private %1$sSrc(final String name, final String email) { this.name = name; this.email = email; }\n" +
-          "  public String getName() { return name; }\n" +
-          "  public String getEmail() { return email; }\n" +
-          "  public static Builder builder() { return new Builder(); }\n" +
-          "  public static %1$sSrc sample() { return builder().name(\"ann\").email(\"ann@example.com\").build(); }\n" +
-          "  public static final class Builder {\n" +
-          "    private String name;\n" +
-          "    private String email;\n" +
-          "    public Builder name(final String name) { this.name = name; return this; }\n" +
-          "    public Builder email(final String email) { this.email = email; return this; }\n" +
-          "    public %1$sSrc build() { return new %1$sSrc(name, email); }\n" +
-          "  }\n" +
-          "}\n",
-        bean("%1$sTgt", BLANK_BEAN, "String name", "String email")
-      ),
-      "#0(email=\"ann@example.com\", name=\"ann\") sharing nothing"
-    ),
-    new Unchanged(
-      "a record whose nested record the partial leaves null",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, %1$sHome home) {\n" +
-          "  public static %1$sSrc sample() { return new %1$sSrc(\"ann\", new %1$sHome(\"Lima\")); }\n" +
-          "}\n",
-        "public record %1$sHome(String city) {}\n",
-        "public record %1$sTgt(String name, %1$sHomeDto home) {\n" +
-          "  public static %1$sTgt blank() { return new %1$sTgt(null, null); }\n" +
-          "}\n",
-        "public record %1$sHomeDto(String city) {}\n"
-      ),
-      "#0(name=\"ann\", home=#1(city=\"Lima\")) sharing [root.home]"
-    ),
-    new Unchanged(
-      "a record whose nested partial has every field null",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, %1$sHome home) {\n" +
-          "  public static %1$sSrc sample() { return new %1$sSrc(\"ann\", new %1$sHome(\"Lima\")); }\n" +
-          "}\n",
-        "public record %1$sHome(String city) {}\n",
-        "public record %1$sTgt(String name, %1$sHomeDto home) {\n" +
-          "  public static %1$sTgt blank() { return new %1$sTgt(null, new %1$sHomeDto(null)); }\n" +
-          "}\n",
-        "public record %1$sHomeDto(String city) {}\n"
-      ),
-      "#0(name=\"ann\", home=#1(city=null)) sharing nothing"
-    ),
-    new Unchanged(
-      "a class whose nested class the partial leaves null",
-      List.of(
-        BRIDGE_TO_TGT +
-          bean(
-            "%1$sSrc",
-            "  public static %1$sSrc sample() {\n" +
-              "    final var s = new %1$sSrc();\n" +
-              "    final var home = new %1$sHome();\n" +
-              "    home.setCity(\"Lima\");\n" +
-              "    s.setName(\"ann\");\n" +
-              "    s.setHome(home);\n" +
-              "    return s;\n" +
-              "  }\n",
-            "String name",
-            "%1$sHome home"
-          ),
-        bean("%1$sHome", "", "String city"),
-        bean("%1$sTgt", BLANK_BEAN, "String name", "%1$sHomeDto home"),
-        bean("%1$sHomeDto", "", "String city")
-      ),
-      "#0(home=#1(city=\"Lima\"), name=\"ann\") sharing [root.home]"
-    ),
-    new Unchanged(
-      "a record whose same-typed list the partial leaves null",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, java.util.List<String> tags) {\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    return new %1$sSrc(\"ann\", new java.util.ArrayList<>(java.util.List.of(\"a\")));\n" +
-          "  }\n" +
-          "}\n",
-        "public record %1$sTgt(String name, java.util.List<String> tags) {\n" +
-          "  public static %1$sTgt blank() { return new %1$sTgt(null, null); }\n" +
-          "}\n"
-      ),
-      "#0(name=\"ann\", tags=[\"a\"]) sharing [root.tags]"
-    ),
-    new Unchanged(
-      "a record and a null partial",
-      List.of(
-        BRIDGE_TO_TGT +
-          "public record %1$sSrc(String name, int age) {\n" +
-          "  public static %1$sSrc sample() { return new %1$sSrc(\"ann\", 7); }\n" +
-          "}\n",
-        "public record %1$sTgt(String name, int age) {\n" + "  public static %1$sTgt blank() { return null; }\n" + "}\n"
-      ),
-      "#0(name=\"ann\", age=7) sharing nothing"
-    )
-  );
 
   /**
    * A conversion between two sealed interfaces, at the root or below it: each declaration with
@@ -6362,14 +5766,6 @@ class CrossPathCorpusTest {
       )
     );
   }
-
-  /**
-   * Enum cells where the runtime owes a refusal, by the words it has to contain, while the
-   * generated path owes the cell's shapes.
-   *
-   * <p>An entry no cell exercises fails the test, so the register cannot outlive its cell.
-   */
-  private static final Map<String, String> ENUM_RUNTIME_REFUSALS = Map.of();
 
   /** A record {@code %1$sSrc} with {@code components} and the {@code @Bridge} given, sampled. */
   private static String bridgedSrc(final String bridge, final String components, final String sample) {
@@ -9733,47 +9129,6 @@ class CrossPathCorpusTest {
     );
   }
 
-  /**
-   * A when(...) row whose predicate throws, and the failure both paths owe for {@code
-   * Src.sample()}.
-   */
-  private record ThrowingWhen(String name, List<String> declarations, String failure) {}
-
-  private static final List<ThrowingWhen> THROWING_WHEN = List.of(
-    new ThrowingWhen(
-      "a predicate throwing an exception of its own, gating a constant",
-      flatGated(false, gated("%1$sHelp::boom", "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::c, \"k\")")),
-      "IllegalStateException: Mapping.when(...) predicate threw — inner=Constant (sourceField=<telescope>)." +
-        " Predicate failure: IllegalArgumentException: no %1$sSrc[a=a, c=c] / IllegalArgumentException"
-    ),
-    new ThrowingWhen(
-      "a predicate unboxing a null result, gating a write through a target path",
-      List.of(
-        sampled("%1$sSrc", "String nick, int qty", "new %1$sSrc(\"n\", 3)"),
-        sampled("%1$sTgt", "%1$sDock ship, int qty", "new %1$sTgt(null, 1)"),
-        DOCK,
-        WHEN_HELP.replace("%1$sSrc s) { return s.a()", "Object s) { return s"),
-        typedField(false, gated("%1$sHelp::unknown", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")")),
-        runtimeMapper(false, "", gated("%1$sHelp::unknown", "to(%1$sSrc::nick, " + BOTH_TO_LABEL + ")"))
-      ),
-      "IllegalStateException: Mapping.when(...) predicate threw — inner=TelescopeTo (sourceField=nick)." +
-        " Predicate failure: NullPointerException / NullPointerException"
-    )
-  );
-
-  /**
-   * What {@code attempt} threw, as its class, its message and its cause's class, or what it gave.
-   */
-  private static String failureOf(final Attempt attempt) {
-    try {
-      return "gave " + attempt.get();
-    } catch (final InvocationTargetException e) {
-      return described(e.getCause());
-    } catch (final ReflectiveOperationException | RuntimeException e) {
-      return described(e);
-    }
-  }
-
   private static String described(final Throwable failure) {
     return (
       failure.getClass().getSimpleName() +
@@ -9906,11 +9261,10 @@ class CrossPathCorpusTest {
    * Rows of a {@code @Bridge} field and the runtime rows over the same pair that claim one source
    * property twice: written into two targets of a mapper that converts both ways, or both dropped
    * and written. The declarations each take {@code %1$s} as the row's prefix, the last of them the
-   * runtime row, which may give its rows in another order than the field does; {@code generated}
-   * and {@code runtime} are the refusals each path owes, the field's when the bridge is built and
-   * the runtime's when the mapper is.
+   * runtime row, which may give its rows in another order than the field does. The chain column
+   * reads each as the chain it translates to.
    */
-  record SourceClaimedTwice(String name, List<String> declarations, String generated, String runtime) {}
+  record SourceClaimedTwice(String name, List<String> declarations) {}
 
   static final List<SourceClaimedTwice> SOURCES_CLAIMED_TWICE = sourcesClaimedTwice();
 
@@ -9936,9 +9290,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
+        )
       ),
       new SourceClaimedTwice(
         "the same fan-out with the runtime rows given the other way round",
@@ -9956,9 +9308,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
+        )
       ),
       new SourceClaimedTwice(
         "a property written into three targets, with the runtime rows given the other way round",
@@ -9978,9 +9328,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b", "c")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("c", "b", "a"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out beside a target property no row writes, which the fan-out is refused before",
@@ -9998,9 +9346,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::b)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::a)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("b", "a"))
+        )
       ),
       new SourceClaimedTwice(
         "a property written into a renamed target and its namesake by a two-way mapper",
@@ -10018,9 +9364,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n"))
+        )
       ),
       new SourceClaimedTwice(
         "the same namesake fan-out with the runtime rows given the other way round",
@@ -10038,9 +9382,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("label", "n")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("n", "label"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out through one two-way conversion, with the runtime rows given the other way round",
@@ -10059,9 +9401,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::y, fn::forward, fn::backward)",
             "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::x, fn::forward, fn::backward)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("x", "y")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("y", "x"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out whose rows convert the property differently, by a two-way mapper",
@@ -10080,9 +9420,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, Integer>to(%1$sSrc::n, %1$sTgt::a)",
             "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::b, fn::forward, fn::backward)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a", "b"))
+        )
       ),
       new SourceClaimedTwice(
         "a fan-out through via rows, with the runtime rows given the other way round",
@@ -10103,9 +9441,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::y, via)",
             "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::x, via)"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("x", "y")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "a", List.of("y", "x"))
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and then written into its namesake",
@@ -10123,9 +9459,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a property written into its namesake and then dropped, with the runtime rows given the other way round",
@@ -10143,9 +9477,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)",
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and renamed, with the runtime rows given the other way round",
@@ -10163,9 +9495,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and written by a forward-only mapper, with the runtime rows given the other way round",
@@ -10183,9 +9513,7 @@ class CrossPathCorpusTest {
             "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::n)",
             "<%1$sSrc, %1$sTgt>drop(%1$sSrc::n)"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a source path written into two targets by a two-way mapper",
@@ -10195,9 +9523,7 @@ class CrossPathCorpusTest {
           typedField(false, "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)"),
           "public record %1$sTgt(String a, String b) {}\n",
           runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "to(" + TWO_STEP_NAME + ", %1$sTgt::b)")
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "customer.name", List.of("a", "b"))
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and read through by a source path, with the runtime rows given the other way round",
@@ -10207,9 +9533,7 @@ class CrossPathCorpusTest {
           typedField(false, "drop(%1$sSrc::customer)", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)"),
           "public record %1$sTgt(String a) {}\n",
           runtimeMapper(false, "", "to(" + TWO_STEP_NAME + ", %1$sTgt::a)", "drop(%1$sSrc::customer)")
-        ),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name"),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.name")
+        )
       ),
       new SourceClaimedTwice(
         "a property read through by a source path and dropped, by a forward-only mapper",
@@ -10220,9 +9544,7 @@ class CrossPathCorpusTest {
           typedField(true, "to(" + THREE_STEP_CITY + ", %1$sTgt::city)", "drop(%1$sSrc::customer)"),
           "public record %1$sTgt(String city) {}\n",
           runtimeMapper(true, "", "drop(%1$sSrc::customer)", "to(" + THREE_STEP_CITY + ", %1$sTgt::city)")
-        ),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city"),
-        PairingMessages.droppedAndReadThrough("%1$sSrc", "%1$sTgt", "customer", "customer.address.city")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a class no write strategy builds",
@@ -10239,9 +9561,7 @@ class CrossPathCorpusTest {
             "",
             "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::shape", "%1$sShape::getLabel") + ", %1$sTgt::label)"
           )
-        ),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
+        )
       ),
       new SourceClaimedTwice(
         "a source property written into two target paths by a two-way mapper",
@@ -10260,9 +9580,7 @@ class CrossPathCorpusTest {
             "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::a", "%1$sMid::name") + ")",
             "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::b", "%1$sMid::name") + ")"
           )
-        ),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name")),
-        PairingMessages.fanOutBothWays("%1$sSrc", "%1$sTgt", "n", List.of("a.name", "b.name"))
+        )
       ),
       new SourceClaimedTwice(
         "a property dropped and written into a target path of two steps",
@@ -10281,9 +9599,7 @@ class CrossPathCorpusTest {
             "drop(%1$sSrc::n)",
             "to(%1$sSrc::n, " + pathOf("of", "%1$sTgt", "%1$sTgt::m", "%1$sMid::name") + ")"
           )
-        ),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n"),
-        PairingMessages.droppedAndWritten("%1$sSrc", "%1$sTgt", "n")
+        )
       ),
       new SourceClaimedTwice(
         "a forward-only target path through a class no write strategy builds",
@@ -10300,9 +9616,7 @@ class CrossPathCorpusTest {
             "",
             "to(%1$sSrc::label, " + pathOf("of", "%1$sTgt", "%1$sTgt::shape", "%1$sShape::getLabel") + ")"
           )
-        ),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape"),
-        PairingMessages.pathIntermediateUnbuildable("%1$sSrc", "%1$sTgt", "shape.label", "%1$sShape")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a bean a writeBeans default does not build",
@@ -10328,9 +9642,7 @@ class CrossPathCorpusTest {
             MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::box", "%1$sBox::getS") + ", %1$sTgt::s)",
             SETTERS_FOR_EVERY_BEAN
           )
-        ),
-        PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS"),
-        PairingMessages.pathIntermediateUnbuiltBy("%1$sSrc", "%1$sTgt", "box.s", "%1$sBox", "SETTERS")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a bean with a private no-argument constructor that a writeBeans SETTERS default names",
@@ -10354,9 +9666,7 @@ class CrossPathCorpusTest {
             MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sHb::getCity") + ", %1$sTgt::city)",
             SETTERS_FOR_EVERY_BEAN
           )
-        ),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
+        )
       ),
       new SourceClaimedTwice(
         "the same bean named by a writeBean SETTERS hint keyed to it",
@@ -10382,9 +9692,7 @@ class CrossPathCorpusTest {
             "io.github.eschizoid.telescope.mapping.Mapping.writeBean(%1$sHb.class," +
               " io.github.eschizoid.telescope.mapping.WriteStrategy.SETTERS)"
           )
-        ),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS"),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sHb", "city", "SETTERS")
+        )
       ),
       new SourceClaimedTwice(
         "a two-way source path through a bean whose setters write no property the path writes",
@@ -10403,9 +9711,7 @@ class CrossPathCorpusTest {
             false,
             MAPPING + "to(" + pathOf("of", "%1$sSrc", "%1$sSrc::c", "%1$sRo::getCity") + ", %1$sTgt::city)"
           )
-        ),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null),
-        PairingMessages.pathIntermediateUnwritable("%1$sSrc", "%1$sTgt", "c.city", "%1$sRo", "city", null)
+        )
       )
     );
   }
@@ -10490,13 +9796,9 @@ class CrossPathCorpusTest {
   /**
    * A setters strategy a hint names for a bean side of a pair, with no setter for a property the
    * mapper writes there: the declarations, each taking {@code %1$s} as the row's prefix and the
-   * last of them the runtime row, and the refusal both paths owe, in the runtime's words.
+   * last of them the runtime row, which the chain column reads as the chain it translates to.
    */
-  record SettersDrop(String name, List<String> declarations, String thrown, String refusal) {
-    SettersDrop(final String name, final List<String> declarations, final String refusal) {
-      this(name, declarations, ILLEGAL_ARGUMENT, refusal);
-    }
-  }
+  record SettersDrop(String name, List<String> declarations) {}
 
   /**
    * A bean {@code %1$sTgt} with a public no-argument constructor, a getter and a setter for {@code
@@ -10520,8 +9822,7 @@ class CrossPathCorpusTest {
         plainField(false, settersFor("Tgt")),
         setterlessBean("Tgt", "private"),
         plainRuntime(false, settersFor("Tgt"))
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBean SETTERS hint keyed to the target, whose constructor is public",
@@ -10530,8 +9831,7 @@ class CrossPathCorpusTest {
         plainField(false, settersFor("Tgt")),
         setterlessBean("Tgt", "public"),
         plainRuntime(false, settersFor("Tgt"))
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBeans SETTERS default on a pair whose target has no setter for a property",
@@ -10540,8 +9840,7 @@ class CrossPathCorpusTest {
         plainField(false, SETTERS_FOR_EVERY_BEAN),
         setterlessBean("Tgt", "private"),
         plainRuntime(false, SETTERS_FOR_EVERY_BEAN)
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBean SETTERS hint keyed to the target of a nested pair",
@@ -10553,8 +9852,7 @@ class CrossPathCorpusTest {
         "public record %1$sTgt(%1$sOut in) {}\n",
         setterlessBean("Out", "private"),
         plainRuntime(false, settersFor("Out"))
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sIn", "%1$sOut", "%1$sOut", "value", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBean SETTERS hint keyed to the source of a two-way mapper, which backward writes",
@@ -10563,8 +9861,7 @@ class CrossPathCorpusTest {
         plainField(false, settersFor("Src")),
         "public record %1$sTgt(String value) {}\n",
         plainRuntime(false, settersFor("Src"))
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sSrc", "value", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a source path of a two-way mapper starting at a property a writeBean SETTERS hint has no setter for",
@@ -10574,8 +9871,7 @@ class CrossPathCorpusTest {
         plainField(false, settersFor("Src"), PATH_FROM_ROOT),
         "public record %1$sTgt(String id, String city) {}\n",
         plainRuntime(false, settersFor("Src"), PATH_FROM_ROOT)
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sSrc", "c", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a source path of a two-way mapper starting at a property a writeBeans SETTERS default has no setter for",
@@ -10585,8 +9881,7 @@ class CrossPathCorpusTest {
         plainField(false, SETTERS_FOR_EVERY_BEAN, PATH_FROM_ROOT),
         "public record %1$sTgt(String id, String city) {}\n",
         plainRuntime(false, SETTERS_FOR_EVERY_BEAN, PATH_FROM_ROOT)
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sSrc", "c", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a constant row filling a target property its writeBean SETTERS hint has no setter for",
@@ -10595,8 +9890,7 @@ class CrossPathCorpusTest {
         plainField(true, settersFor("Tgt"), MAPPING + "constant(%1$sTgt::getValue, \"k\")"),
         partlySettable(""),
         plainRuntime(true, settersFor("Tgt"), MAPPING + "constant(%1$sTgt::getValue, \"k\")")
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a compute row filling a target property its writeBeans SETTERS default has no setter for",
@@ -10606,8 +9900,7 @@ class CrossPathCorpusTest {
         plainField(true, SETTERS_FOR_EVERY_BEAN, MAPPING + "compute(%1$sTgt::getValue, %1$sHelp::k)"),
         partlySettable(""),
         plainRuntime(true, SETTERS_FOR_EVERY_BEAN, MAPPING + "compute(%1$sTgt::getValue, %1$sHelp::k)")
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBean SETTERS hint on a target whose setter takes another type than the property's",
@@ -10616,14 +9909,6 @@ class CrossPathCorpusTest {
         plainField(false, settersFor("Tgt")),
         partlySettable("  public void setValue(final Integer v) {}\n"),
         plainRuntime(false, settersFor("Tgt"))
-      ),
-      "java.lang.IllegalStateException",
-      PairingMessages.setterCannotTake(
-        "%1$sTgt",
-        "value",
-        "setValue(java.lang.Integer)",
-        "java.lang.String",
-        "java.lang.Integer"
       )
     )
   );
@@ -10797,8 +10082,7 @@ class CrossPathCorpusTest {
         plainField(false, SETTERS_FOR_EVERY_BEAN),
         builderOnlyBean("Tgt"),
         plainRuntime(false, SETTERS_FOR_EVERY_BEAN)
-      ),
-      PairingMessages.beanUnbuiltBy("%1$sSrc", "%1$sTgt", "%1$sTgt", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBeans SETTERS default on a target built only by a constructor taking its properties",
@@ -10807,8 +10091,7 @@ class CrossPathCorpusTest {
         plainField(true, SETTERS_FOR_EVERY_BEAN),
         constructorOnlyBean("Tgt"),
         plainRuntime(true, SETTERS_FOR_EVERY_BEAN)
-      ),
-      PairingMessages.beanUnbuiltBy("%1$sSrc", "%1$sTgt", "%1$sTgt", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBeans SETTERS default on the source of a two-way mapper, built only by its builder",
@@ -10817,8 +10100,7 @@ class CrossPathCorpusTest {
         plainField(false, SETTERS_FOR_EVERY_BEAN),
         "public record %1$sTgt(String value) {}\n",
         plainRuntime(false, SETTERS_FOR_EVERY_BEAN)
-      ),
-      PairingMessages.beanUnbuiltBy("%1$sSrc", "%1$sTgt", "%1$sSrc", "SETTERS")
+      )
     ),
     new SettersDrop(
       "a writeBeans BUILDER default on a target with no builder",
@@ -10827,8 +10109,7 @@ class CrossPathCorpusTest {
         plainField(true, everyBeanBy("BUILDER")),
         settersOnlyBean("Tgt"),
         plainRuntime(true, everyBeanBy("BUILDER"))
-      ),
-      PairingMessages.beanUnbuiltBy("%1$sSrc", "%1$sTgt", "%1$sTgt", "BUILDER")
+      )
     ),
     new SettersDrop(
       "a writeBeans CONSTRUCTOR default on a target with no constructor taking its properties",
@@ -10837,8 +10118,7 @@ class CrossPathCorpusTest {
         plainField(true, everyBeanBy("CONSTRUCTOR")),
         settersOnlyBean("Tgt"),
         plainRuntime(true, everyBeanBy("CONSTRUCTOR"))
-      ),
-      PairingMessages.beanUnbuiltBy("%1$sSrc", "%1$sTgt", "%1$sTgt", "CONSTRUCTOR")
+      )
     )
   );
 
@@ -10854,8 +10134,7 @@ class CrossPathCorpusTest {
         plainField(false),
         valueUnsettable("Tgt"),
         plainRuntime(false)
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", null)
+      )
     ),
     new SettersDrop(
       "an unhinted target of a forward-only mapper with no setter for a property paired by name",
@@ -10864,8 +10143,7 @@ class CrossPathCorpusTest {
         plainField(true),
         valueUnsettable("Tgt"),
         plainRuntime(true)
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", null)
+      )
     ),
     new SettersDrop(
       "an unhinted target with no setter for a property a constant row fills",
@@ -10874,8 +10152,7 @@ class CrossPathCorpusTest {
         plainField(true, MAPPING + "constant(%1$sTgt::getValue, \"k\")"),
         valueUnsettable("Tgt"),
         plainRuntime(true, MAPPING + "constant(%1$sTgt::getValue, \"k\")")
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value", null)
+      )
     ),
     new SettersDrop(
       "an unhinted source of a two-way mapper with no setter for a property backward writes",
@@ -10884,8 +10161,7 @@ class CrossPathCorpusTest {
         plainField(false),
         "public record %1$sTgt(String id, String value) {}\n",
         plainRuntime(false)
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sSrc", "value", null)
+      )
     ),
     new SettersDrop(
       "an unhinted target of a nested pair with no setter for a property paired by name",
@@ -10896,8 +10172,7 @@ class CrossPathCorpusTest {
         "public record %1$sTgt(%1$sOut in) {}\n",
         valueUnsettable("Out"),
         plainRuntime(true)
-      ),
-      PairingMessages.beanPropertyUnwritable("%1$sIn", "%1$sOut", "%1$sOut", "value", null)
+      )
     )
   );
 
@@ -11585,9 +10860,7 @@ class CrossPathCorpusTest {
         plainField(false),
         getterOnlyBuilderBean("Tgt"),
         plainRuntime(false)
-      ),
-      ILLEGAL_STATE,
-      PairingMessages.noSameNameSource("%1$sSrc", "%1$sTgt", "property", "field", "extra")
+      )
     ),
     new SettersDrop(
       "a target bean's getter-only property its constructor takes",
@@ -11596,9 +10869,7 @@ class CrossPathCorpusTest {
         plainField(false),
         getterOnlyConstructorBean("Tgt"),
         plainRuntime(false)
-      ),
-      ILLEGAL_STATE,
-      PairingMessages.noSameNameSource("%1$sSrc", "%1$sTgt", "property", "field", "extra")
+      )
     ),
     new SettersDrop(
       "a target bean's property with a setter",
@@ -11607,9 +10878,7 @@ class CrossPathCorpusTest {
         plainField(false),
         sampledBean("%1$sTgt", "return new %1$sTgt();", "String value", "String extra"),
         plainRuntime(false)
-      ),
-      ILLEGAL_STATE,
-      PairingMessages.noSameNameSource("%1$sSrc", "%1$sTgt", "property", "field", "extra")
+      )
     ),
     new SettersDrop(
       "a source bean's getter-only property its builder writes",
@@ -11618,9 +10887,7 @@ class CrossPathCorpusTest {
         plainField(false),
         sampled("%1$sTgt", "String value", "new %1$sTgt(\"x\")"),
         plainRuntime(false)
-      ),
-      ILLEGAL_STATE,
-      PairingMessages.noSameNameTarget("%1$sSrc", "%1$sTgt", "property", "field", "extra")
+      )
     ),
     new SettersDrop(
       "a source bean's property with a setter",
@@ -11629,1961 +10896,6 @@ class CrossPathCorpusTest {
         plainField(false),
         sampled("%1$sTgt", "String value", "new %1$sTgt(\"x\")"),
         plainRuntime(false)
-      ),
-      ILLEGAL_STATE,
-      PairingMessages.noSameNameTarget("%1$sSrc", "%1$sTgt", "property", "field", "extra")
-    )
-  );
-
-  /**
-   * A mapper's {@code into} handed {@code %1$sTgt.sample()} and {@code %1$sSrc.sample()}: the
-   * declarations, each taking {@code %1$s} as the row's prefix and the last of them the runtime
-   * row, what both paths owe, the target's {@link #shape} after the call or the message {@code
-   * into} refuses with, and whether the field's mapper writes through the bridge's own {@code
-   * into}.
-   */
-  private record IntoRow(String name, List<String> declarations, String owed, boolean generated) {}
-
-  /**
-   * A bean {@code %1$s<name>} built by a static builder with a member for {@code value}, with a
-   * getter and a public setter for it, whose {@code sample()} holds {@code "y"}.
-   */
-  private static String builderAndSetterBean(final String name) {
-    return (
-      "public class %1$s" +
-      name +
-      " {\n  private String value;\n  private %1$s" +
-      name +
-      "() {}\n" +
-      "  public String getValue() { return value; }\n  public void setValue(final String v) { value = v; }\n" +
-      "  public static Builder builder() { return new Builder(); }\n" +
-      "  public static final class Builder {\n    private String value;\n" +
-      "    public Builder value(final String v) { value = v; return this; }\n" +
-      "    public %1$s" +
-      name +
-      " build() { final var b = new %1$s" +
-      name +
-      "(); b.value = value; return b; }\n  }\n" +
-      "  public static %1$s" +
-      name +
-      " sample() { return builder().value(\"y\").build(); }\n}\n"
-    );
-  }
-
-  /**
-   * A bean {@code %1$s<name>} with one public constructor, taking {@code value}, and a getter and a
-   * public setter for it, whose {@code sample()} holds {@code "y"}.
-   */
-  private static String constructorAndSetterBean(final String name) {
-    return (
-      "public class %1$s" +
-      name +
-      " {\n  private String value;\n  public %1$s" +
-      name +
-      "(final String value) { this.value = value; }\n" +
-      "  public String getValue() { return value; }\n  public void setValue(final String v) { value = v; }\n" +
-      "  public static %1$s" +
-      name +
-      " sample() { return new %1$s" +
-      name +
-      "(\"y\"); }\n}\n"
-    );
-  }
-
-  /** What follows a refusal of {@code into}: the target's {@link #shape} after the call. */
-  private static final String LEFT = ", leaving ";
-
-  private static final String INTO_SOURCE =
-    "public record %1$sSrc(String value) {\n" + "  public static %1$sSrc sample() { return new %1$sSrc(\"x\"); }\n}\n";
-
-  /**
-   * A bean {@code %1$sTgtIn} with a getter and a setter for {@code x}, and a getter alone for
-   * {@code tag}, which a new instance holds as {@code "fresh"} and {@code mark()} sets to {@code
-   * "old"}: a property neither path writes, so its value tells a new nested object from the one the
-   * target held.
-   */
-  private static final String NESTED_TARGET =
-    "public class %1$sTgtIn {\n  private String x;\n  private String tag = \"fresh\";\n" +
-    "  public String getX() { return x; }\n  public void setX(final String v) { x = v; }\n" +
-    "  public String getTag() { return tag; }\n  public void mark() { tag = \"old\"; }\n}\n";
-
-  /** A bean {@code %1$sTgt} with a setter for {@code value} of each of two types. */
-  private static final String OVERLOADED_TARGET =
-    "public class %1$sTgt {\n  private String value;\n  public %1$sTgt() {}\n" +
-    "  public String getValue() { return value; }\n  public void setValue(final String v) { value = v; }\n" +
-    "  public void setValue(final Object v) { value = \"object \" + v; }\n" +
-    "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.setValue(\"y\"); return t; }\n}\n";
-
-  /**
-   * {@code rows}, each written in full, on the {@code @Bridge} field and the runtime mapper alike.
-   */
-  private static List<String> intoPair(final String source, final String target, final String... rows) {
-    return List.of(source, target, plainField(false, rows), plainRuntime(false, rows));
-  }
-
-  private static final List<IntoRow> INTO_ROWS = intoRows();
-
-  /** {@link #INTO_ROWS}, built here so the class initializer stays small enough to instrument. */
-  private static List<IntoRow> intoRows() {
-    return List.of(
-      new IntoRow(
-        "a target built by its builder, with no setter for a property the mapper writes",
-        List.of(INTO_SOURCE, plainField(false), builderOnlyBean("Tgt"), plainRuntime(false)),
-        REFUSED +
-          PairingMessages.intoPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value") +
-          LEFT +
-          "#0(value=\"y\")",
-        false
-      ),
-      new IntoRow(
-        "a target built by a constructor, with no setter for a property the mapper writes",
-        List.of(INTO_SOURCE, plainField(false), constructorOnlyBean("Tgt"), plainRuntime(false)),
-        REFUSED +
-          PairingMessages.intoPropertyUnwritable("%1$sSrc", "%1$sTgt", "%1$sTgt", "value") +
-          LEFT +
-          "#0(value=\"y\")",
-        false
-      ),
-      new IntoRow(
-        "a record target",
-        List.of(
-          INTO_SOURCE,
-          plainField(false),
-          sampled("%1$sTgt", "String value", "new %1$sTgt(\"y\")"),
-          plainRuntime(false)
-        ),
-        REFUSED + PairingMessages.intoRecordTarget("%1$sSrc", "%1$sTgt", "%1$sTgt") + LEFT + "#0(value=\"y\")",
-        false
-      ),
-      new IntoRow(
-        "a target built through its setters",
-        List.of(INTO_SOURCE, plainField(false), settersOnlyBean("Tgt"), plainRuntime(false)),
-        "#0(value=\"x\")",
-        true
-      ),
-      new IntoRow(
-        "a target built by its builder, with a setter for every property the mapper writes",
-        List.of(INTO_SOURCE, plainField(false), builderAndSetterBean("Tgt"), plainRuntime(false)),
-        "#0(value=\"x\")",
-        true
-      ),
-      new IntoRow(
-        "a target built by a constructor, with a setter for every property the mapper writes",
-        List.of(INTO_SOURCE, plainField(false), constructorAndSetterBean("Tgt"), plainRuntime(false)),
-        "#0(value=\"x\")",
-        true
-      ),
-      new IntoRow(
-        "a target with a derived getter nothing writes",
-        List.of(
-          sampled("%1$sSrc", "String first, String last", "new %1$sSrc(\"a\", \"b\")"),
-          plainField(false),
-          derivedBean("Tgt"),
-          plainRuntime(false)
-        ),
-        "#0(first=\"a\", full=\"a b\", last=\"b\")",
-        true
-      ),
-      new IntoRow(
-        "a target whose setter name has an overload of another type",
-        List.of(INTO_SOURCE, plainField(false), OVERLOADED_TARGET, plainRuntime(false)),
-        "#0(value=\"x\")",
-        true
-      ),
-      new IntoRow(
-        "a subclass of the target whose own setter takes the value more closely",
-        List.of(
-          sampled("%1$sSrc", "String id, String label", "new %1$sSrc(\"1\", \"x\")"),
-          "public class %1$sTgt {\n  private String id;\n  private String label;\n  public %1$sTgt() {}\n" +
-            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-            "  public String getLabel() { return label; }\n" +
-            "  public void setLabel(final CharSequence l) { label = \"base:\" + l; }\n" +
-            "  public static %1$sTgt sample() { return (%1$sTgt) (Object) new %1$sSub(); }\n}\n",
-          "public class %1$sSub extends %1$sTgt {\n  private String sub = \"untouched\";\n" +
-            "  @Override public String getLabel() { return sub; }\n" +
-            "  public void setLabel(final String l) { sub = \"sub:\" + l; }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(id=\"1\", label=\"sub:base:x\")",
-        true
-      ),
-      new IntoRow(
-        "a primitive property whose setter name has an overload for a wider primitive and one for its wrapper",
-        List.of(
-          sampled("%1$sSrc", "int qty", "new %1$sSrc(3)"),
-          "public class %1$sTgt {\n  private int qty;\n  private String how = \"none\";\n  public %1$sTgt() {}\n" +
-            "  public int getQty() { return qty; }\n" +
-            "  public void setQty(final long v) { qty = (int) v; how = \"long\"; }\n" +
-            "  public void setQty(final Integer v) { qty = v; how = \"Integer\"; }\n" +
-            "  public String getHow() { return how; }\n" +
-            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(how=\"long\", qty=3)",
-        true
-      ),
-      new IntoRow(
-        "a setter narrower than its getter, which takes the value only after a check of its class",
-        List.of(
-          sampled("%1$sSrc", "Object value", "new %1$sSrc(\"x\")"),
-          "public class %1$sTgt {\n  private Object value;\n  public %1$sTgt(final Object value) { this.value = value; }\n" +
-            "  public Object getValue() { return value; }\n  public void setValue(final String v) { value = v; }\n" +
-            "  public static %1$sTgt sample() { return new %1$sTgt(\"y\"); }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(value=\"x\")",
-        false
-      ),
-      new IntoRow(
-        "a variable-arity setter",
-        List.of(
-          INTO_SOURCE,
-          "public class %1$sTgt {\n  private String value;\n  public %1$sTgt() {}\n" +
-            "  public String getValue() { return value; }\n" +
-            "  public void setValue(final String... v) { value = String.join(\"+\", v) + \"!\"; }\n" +
-            "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.value = \"y\"; return t; }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(value=\"x!!\")",
-        true
-      ),
-      // A variable-arity setter of the property's own array type takes the array as it is, as a
-      // Java call passes it, not as the one element of a new array.
-      new IntoRow(
-        "an array property with a variable-arity setter of its own type",
-        List.of(
-          sampled("%1$sSrc", "String[] tags", "new %1$sSrc(new String[] {\"a\", \"b\"})"),
-          "public class %1$sTgt {\n  private String[] tags;\n  private String seen = \"none\";\n  public %1$sTgt() {}\n" +
-            "  public String[] getTags() { return tags; }\n" +
-            "  public void setTags(final String... v) { tags = v; seen = v.length + \":\" + String.join(\"+\", v); }\n" +
-            "  public String getSeen() { return seen; }\n" +
-            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(seen=\"2:a+b\", tags=#1())",
-        true
-      ),
-      new IntoRow(
-        "a value whose getter throws on the object forward built, read before any setter runs",
-        List.of(
-          sampled("%1$sSrc", "String a, String b", "new %1$sSrc(\"x\", \"boom\")"),
-          "public class %1$sTgt {\n  private String a;\n  private String b;\n  public %1$sTgt() {}\n" +
-            "  public String getA() { return a; }\n  public void setA(final String v) { a = v; }\n" +
-            "  public String getB() {\n    if (\"boom\".equals(b)) throw new IllegalStateException(\"unreadable b\");\n" +
-            "    return b;\n  }\n  public void setB(final String v) { b = v; }\n" +
-            "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.a = \"y\"; t.b = \"z\"; return t; }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        REFUSED + "unreadable b" + LEFT + "#0(a=\"y\", b=\"z\")",
-        true
-      ),
-      new IntoRow(
-        "a wrapper property written through a primitive setter, which a null leaves as the target had it",
-        List.of(
-          sampled("%1$sSrc", "Integer qty", "new %1$sSrc(null)"),
-          "public class %1$sTgt {\n  private Integer qty;\n  public %1$sTgt() {}\n" +
-            "  public Integer getQty() { return qty; }\n  public void setQty(final int v) { qty = v; }\n" +
-            "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.setQty(9); return t; }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(qty=9)",
-        true
-      ),
-      new IntoRow(
-        "a nested bean, written whole as a new object forward builds",
-        List.of(
-          sampled("%1$sSrc", "String id, %1$sSrcIn in", "new %1$sSrc(\"x\", new %1$sSrcIn(\"y\"))"),
-          "public record %1$sSrcIn(String x) {}\n",
-          sampledBean(
-            "%1$sTgt",
-            "final var n = new %1$sTgtIn(); n.setX(\"oldx\"); n.mark(); final var t = new %1$sTgt(); t.setId(\"old\");" +
-              " t.setIn(n); return t;",
-            "String id",
-            "%1$sTgtIn in"
-          ),
-          NESTED_TARGET,
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(id=\"x\", in=#1(tag=\"fresh\", x=\"y\"))",
-        true
-      ),
-      new IntoRow(
-        "a primitive written from a null wrapper takes the primitive's default",
-        List.of(
-          sampled("%1$sSrc", "Integer qty", "new %1$sSrc(null)"),
-          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setQty(9); return t;", "int qty = 5"),
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "#0(qty=0)",
-        true
-      ),
-      new IntoRow(
-        "a renaming to row",
-        intoPair(
-          sampled("%1$sSrc", "String name", "new %1$sSrc(\"x\")"),
-          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setLabel(\"y\"); return t;", "String label"),
-          MAPPING + "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::name, %1$sTgt::getLabel)"
-        ),
-        "#0(label=\"x\")",
-        true
-      ),
-      new IntoRow(
-        "a converting to row",
-        intoPair(
-          sampled("%1$sSrc", "String name", "new %1$sSrc(\"x\")"),
-          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setLabel(\"y\"); return t;", "String label"),
-          MAPPING +
-            "<%1$sSrc, %1$sTgt, String, String>to(%1$sSrc::name, %1$sTgt::getLabel, String::toUpperCase," +
-            " String::toLowerCase)"
-        ),
-        "#0(label=\"X\")",
-        true
-      ),
-      new IntoRow(
-        "a via row of two methods",
-        List.of(
-          sampled("%1$sSrc", "%1$sIn in", "new %1$sSrc(new %1$sIn(\"v\"))"),
-          "public record %1$sIn(String v) {}\n",
-          "public class %1$sHw {\n  public static String forward(final %1$sIn in) { return \"#\" + in.v(); }\n" +
-            "  public static %1$sIn backward(final String s) { return new %1$sIn(s.substring(1)); }\n}\n",
-          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setIn(\"y\"); return t;", "String in"),
-          plainField(
-            false,
-            MAPPING +
-              "<%1$sSrc, %1$sTgt, %1$sIn, String, String, %1$sIn>via(%1$sSrc::in, %1$sTgt::getIn, %1$sHw::forward," +
-              " %1$sHw::backward)"
-          ),
-          plainRuntime(
-            false,
-            MAPPING +
-              "<%1$sSrc, %1$sTgt, %1$sIn, String, String, %1$sIn>via(%1$sSrc::in, %1$sTgt::getIn, %1$sHw::forward," +
-              " %1$sHw::backward)"
-          )
-        ),
-        "#0(in=\"#v\")",
-        true
-      ),
-      new IntoRow(
-        "a compute row reading the source",
-        intoPair(
-          "public record %1$sSrc(String a, String b) {\n  public String joined() { return a + \"-\" + b; }\n" +
-            "  public static %1$sSrc sample() { return new %1$sSrc(\"a\", \"b\"); }\n}\n",
-          sampledBean(
-            "%1$sTgt",
-            "final var t = new %1$sTgt(); t.setA(\"y\"); t.setB(\"z\"); t.setJoined(\"q\"); return t;",
-            "String a",
-            "String b",
-            "String joined"
-          ),
-          MAPPING + "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::getJoined, %1$sSrc::joined)"
-        ),
-        "#0(a=\"a\", b=\"b\", joined=\"a-b\")",
-        true
-      ),
-      new IntoRow(
-        "a constant row",
-        intoPair(
-          INTO_SOURCE,
-          sampledBean(
-            "%1$sTgt",
-            "final var t = new %1$sTgt(); t.setValue(\"y\"); t.setLabel(\"z\"); return t;",
-            "String value",
-            "String label"
-          ),
-          MAPPING + "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::getLabel, \"k\")"
-        ),
-        "#0(label=\"k\", value=\"x\")",
-        true
-      ),
-      new IntoRow(
-        "a toOrElse row over a null source property",
-        intoPair(
-          sampled("%1$sSrc", "String value", "new %1$sSrc(null)"),
-          settersOnlyBean("Tgt"),
-          MAPPING + "<%1$sSrc, %1$sTgt, String>toOrElse(%1$sSrc::value, %1$sTgt::getValue, \"d\")"
-        ),
-        "#0(value=\"d\")",
-        true
-      ),
-      new IntoRow(
-        "a drop row",
-        intoPair(
-          sampled("%1$sSrc", "String value, String extra", "new %1$sSrc(\"x\", \"e\")"),
-          settersOnlyBean("Tgt"),
-          MAPPING + "<%1$sSrc, %1$sTgt>drop(%1$sSrc::extra)"
-        ),
-        "#0(value=\"x\")",
-        true
-      ),
-      new IntoRow(
-        "a to row reading through a source path",
-        List.of(
-          sampled("%1$sSrc", "%1$sCust customer", "new %1$sSrc(new %1$sCust(\"c\"))"),
-          "public record %1$sCust(String city) {}\n",
-          sampledBean("%1$sTgt", "final var t = new %1$sTgt(); t.setCity(\"y\"); return t;", "String city"),
-          plainField(
-            false,
-            MAPPING +
-              "<%1$sSrc, %1$sTgt, String>to(" +
-              pathOf("of", "%1$sSrc", "%1$sSrc::customer", "%1$sCust::city") +
-              ", %1$sTgt::getCity)"
-          ),
-          plainRuntime(
-            false,
-            MAPPING +
-              "<%1$sSrc, %1$sTgt, String>to(" +
-              pathOf("of", "%1$sSrc", "%1$sSrc::customer", "%1$sCust::city") +
-              ", %1$sTgt::getCity)"
-          )
-        ),
-        "#0(city=\"c\")",
-        true
-      ),
-      new IntoRow(
-        "a to row writing through a target path",
-        List.of(
-          sampled("%1$sSrc", "String city", "new %1$sSrc(\"c\")"),
-          "public class %1$sMid {\n  private String city;\n  private String tag = \"fresh\";\n  public %1$sMid() {}\n" +
-            "  public String getCity() { return city; }\n  public void setCity(final String v) { city = v; }\n" +
-            "  public String getTag() { return tag; }\n  public void mark() { tag = \"old\"; }\n}\n",
-          sampledBean(
-            "%1$sTgt",
-            "final var m = new %1$sMid(); m.setCity(\"old\"); m.mark(); final var t = new %1$sTgt(); t.setCustomer(m);" +
-              " return t;",
-            "%1$sMid customer"
-          ),
-          plainField(
-            false,
-            MAPPING +
-              "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::city, " +
-              pathOf("ofBean", "%1$sTgt", "%1$sTgt::getCustomer", "%1$sMid::getCity") +
-              ")"
-          ),
-          plainRuntime(
-            false,
-            MAPPING +
-              "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::city, " +
-              pathOf("ofBean", "%1$sTgt", "%1$sTgt::getCustomer", "%1$sMid::getCity") +
-              ")"
-          )
-        ),
-        "#0(customer=#1(city=\"c\", tag=\"fresh\"))",
-        true
-      )
-    );
-  }
-
-  /**
-   * A container property a mapper writes into an existing target, or a collection the adders
-   * strategy fills: the declarations, each taking {@code %1$s} as the row's prefix and the last of
-   * them the runtime row, the property, the call the row makes, and what both paths owe, as {@link
-   * #containerOutcome} gives it. An owed text starting with {@link #NOT_BUILT} is a refusal both
-   * paths make before anything converts: the processor as a compile error, the runtime when the
-   * mapper is built.
-   */
-  private record ContainerRow(String name, List<String> declarations, String property, Call call, String owed) {}
-
-  /** The call a {@link ContainerRow} makes. */
-  private enum Call {
-    /** {@code forward(Src.sample())}. */
-    FORWARD,
-    /** {@code into(Tgt.sample(), Src.sample())}. */
-    INTO,
-    /**
-     * {@code into(forward(Src.sample()), Src.sample())}: a second write into what forward built.
-     */
-    FORWARD_THEN_INTO,
-    /**
-     * {@code patch(Src.sample(), Tgt.sample())}: the property is the source's, and the result's
-     * container is compared with the one the base held.
-     */
-    PATCH,
-  }
-
-  /** What follows an into that left the property holding the container the target held. */
-  private static final String KEPT = ", the held container kept";
-
-  /** What follows an into that left the property holding another container than it held. */
-  private static final String REPLACED = ", the held container replaced";
-
-  /** What follows an into that wrote a container into a property that held none. */
-  private static final String SET = ", a container set where none was held";
-
-  /** What starts the owed text of a row both paths refuse before anything converts. */
-  private static final String NOT_BUILT = "not built: ";
-
-  /**
-   * The row building {@code %1$sTgt} through its setters, for a bean with no setter of its own,
-   * which the shared order passes over; its collections still go through their adders.
-   */
-  private static final String SETTERS_FOR_TGT =
-    "io.github.eschizoid.telescope.mapping.Mapping.writeBean(%1$sTgt.class," +
-    " io.github.eschizoid.telescope.mapping.Mapping.SETTERS)";
-
-  /** A record {@code %1$sSrc} with a name and a list of tags. */
-  private static String taggedSource(final String tags) {
-    return sampled("%1$sSrc", "String name, java.util.List<String> tags", "new %1$sSrc(\"n\", " + tags + ")");
-  }
-
-  /** A bean {@code %1$sTgt} with a name and a list of tags, whose sample holds {@code tags}. */
-  private static String taggedTarget(final String tags) {
-    return sampledBean(
-      "%1$sTgt",
-      "final var t = new %1$sTgt(); t.setName(\"old\"); t.setTags(" + tags + "); return t;",
-      "String name",
-      "java.util.List<String> tags"
-    );
-  }
-
-  /**
-   * A list {@code %1$sFixed} built on {@code AbstractList} with neither {@code add} nor {@code
-   * remove}, so it cannot be cleared or grown, and is no class the JDK names unmodifiable.
-   */
-  private static final String FIXED_LIST =
-    "public class %1$sFixed<E> extends java.util.AbstractList<E> {\n  private final java.util.List<E> items;\n" +
-    "  public %1$sFixed(final java.util.List<E> items) { this.items = new java.util.ArrayList<>(items); }\n" +
-    "  public E get(final int i) { return items.get(i); }\n  public int size() { return items.size(); }\n}\n";
-
-  /** A record {@code %1$sSrc} with an id and a list of {@code %1$sSrcLine}, and that record. */
-  private static final List<String> LINED_SOURCE = List.of(
-    sampled(
-      "%1$sSrc",
-      "String id, java.util.List<%1$sSrcLine> lines",
-      "new %1$sSrc(\"o\", java.util.List.of(new %1$sSrcLine(\"a\"), new %1$sSrcLine(\"b\")))"
-    ),
-    "public record %1$sSrcLine(String sku) {}\n"
-  );
-
-  /**
-   * A bean {@code %1$sTgtLine} with a sku and a getter alone for the order it belongs to, which
-   * only {@code attach} sets: the back-reference an adder wires.
-   */
-  private static final String TARGET_LINE =
-    "public class %1$sTgtLine {\n  private String sku;\n  private Object order;\n  public %1$sTgtLine() {}\n" +
-    "  public String getSku() { return sku; }\n  public void setSku(final String v) { sku = v; }\n" +
-    "  public Object getOrder() { return order; }\n  public void attach(final Object o) { order = o; }\n}\n";
-
-  /** An adder that wires each line's order. */
-  private static final String WIRING_ADDER = "line.attach(this); lines.add(line);";
-
-  /** An adder that marks each line's sku as well, so an adder run twice on a line shows. */
-  private static final String MARKING_ADDER = "line.setSku(line.getSku() + \"!\"); line.attach(this); lines.add(line);";
-
-  /** The start of an adder that rejects the line whose sku is {@code b}, before adding anything. */
-  private static final String REJECTING_ADDER =
-    "if (\"b\".equals(line.getSku())) { throw new IllegalArgumentException(\"rejected b\"); } ";
-
-  /**
-   * A bean {@code %1$sTgt} with an id and a {@code java.util.<collection>} of {@code %1$sTgtLine}
-   * held in a final field initialised to {@code held}, with a getter and an adder whose body is
-   * {@code adds} and no setter for it, whose sample holds {@code stale} lines, each a line with
-   * that sku.
-   */
-  private static String adderTarget(
-    final String collection,
-    final String held,
-    final String adds,
-    final String... stale
-  ) {
-    final var sample = new StringBuilder();
-    for (var i = 0; i < stale.length; i++) {
-      final var line = "s" + i;
-      sample.append("final var ").append(line).append(" = new %1$sTgtLine(); ").append(line);
-      sample.append(".setSku(\"").append(stale[i]).append("\"); t.addLine(").append(line).append("); ");
-    }
-    return (
-      "public class %1$sTgt {\n  private String id;\n" +
-      "  private final java.util." +
-      collection +
-      "<%1$sTgtLine> lines = " +
-      held +
-      ";\n  public %1$sTgt() {}\n" +
-      "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-      "  public java.util." +
-      collection +
-      "<%1$sTgtLine> getLines() { return lines; }\n" +
-      "  public void addLine(final %1$sTgtLine line) { " +
-      adds +
-      " }\n" +
-      "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n    " +
-      sample +
-      "return t;\n  }\n}\n"
-    );
-  }
-
-  /** The declarations of a lined pair whose target is {@code target}, built through its adders. */
-  private static List<String> addersPair(final String target, final String... more) {
-    final var all = new ArrayList<>(List.of(LINED_SOURCE.get(0), LINED_SOURCE.get(1), TARGET_LINE, target));
-    all.addAll(List.of(more));
-    all.add(plainField(false));
-    all.add(plainRuntime(false));
-    return all;
-  }
-
-  /**
-   * As {@link #addersPair}, with a mapper whose one row writes the target's id: a word beside the
-   * lines the adder fills.
-   */
-  private static List<String> wordedAddersPair(final String target) {
-    final var row = MAPPING + "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::getId, \"k\")";
-    return List.of(
-      LINED_SOURCE.get(0),
-      LINED_SOURCE.get(1),
-      TARGET_LINE,
-      target,
-      plainField(false, row),
-      plainRuntime(false, row)
-    );
-  }
-
-  /** A bean {@code %1$sTgtLine} with a sku and a setter for the {@code %1$sTgt} it belongs to. */
-  private static final String OWNER_TYPED_LINE = sampledBean(
-    "%1$sTgtLine",
-    "return new %1$sTgtLine();",
-    "String sku",
-    "%1$sTgt order"
-  );
-
-  /** As {@link #OWNER_TYPED_LINE}, with a second property of the {@code %1$sTgt} type. */
-  private static final String TWO_OWNER_TYPED_LINE = sampledBean(
-    "%1$sTgtLine",
-    "return new %1$sTgtLine();",
-    "String sku",
-    "%1$sTgt order",
-    "%1$sTgt previous"
-  );
-
-  /**
-   * A bean {@code %1$sTgt} with an id and a list of lines, with a setter and no adder, whose sample
-   * holds one stale line pointing back at it, which a getter of its own keeps in sight once the
-   * list no longer holds it.
-   */
-  private static final String STALE_TARGET =
-    "public class %1$sTgt {\n  private String id;\n" +
-    "  private java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n" +
-    "  private %1$sTgtLine stale;\n  public %1$sTgt() {}\n" +
-    "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-    "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-    "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
-    "  public %1$sTgtLine getStale() { return stale; }\n" +
-    "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
-    "    t.stale = new %1$sTgtLine(); t.stale.setSku(\"stale\"); t.stale.setOrder(t); t.lines.add(t.stale);\n" +
-    "    return t;\n  }\n}\n";
-
-  /** The row naming {@code order} as the back-reference of each {@code %1$sTgtLine}. */
-  private static final String BACK_TO_ORDER =
-    "io.github.eschizoid.telescope.mapping.Mapping.backReference(%1$sTgtLine::getOrder)";
-
-  /**
-   * The declarations of a lined pair whose target line is {@code line} and target {@code target},
-   * with {@code rows} on the field and the runtime mapper alike.
-   */
-  private static List<String> backPair(final String line, final String target, final String... rows) {
-    return List.of(
-      LINED_SOURCE.get(0),
-      LINED_SOURCE.get(1),
-      line,
-      target,
-      plainField(false, rows),
-      plainRuntime(false, rows)
-    );
-  }
-
-  private static final String WIRED = "#0(id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])";
-
-  /** As {@link #WIRED}, with the id a word writes. */
-  private static final String WIRED_WORDED = "#0(id=\"k\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])";
-
-  private static final List<ContainerRow> CONTAINER_ROWS = containerRows();
-
-  /**
-   * {@link #CONTAINER_ROWS}, built here so the class initializer stays small enough to instrument.
-   */
-  private static List<ContainerRow> containerRows() {
-    return List.of(
-      new ContainerRow(
-        "an unmodifiable view of the list the target holds, which the source hands across",
-        intoPair(
-          "public record %1$sSrc(String name, java.util.List<String> tags) {\n" +
-            "  static java.util.List<String> SHARED;\n" +
-            "  public static %1$sSrc sample() {\n" +
-            "    SHARED = new java.util.ArrayList<>(java.util.List.of(\"a\", \"b\"));\n" +
-            "    return new %1$sSrc(\"n\", java.util.Collections.unmodifiableList(SHARED));\n  }\n}\n",
-          taggedTarget("%1$sSrc.SHARED")
-        ),
-        "tags",
-        Call.INTO,
-        "#0(name=\"n\", tags=[\"a\", \"b\"])" + KEPT
-      ),
-      new ContainerRow(
-        "a list the target holds",
-        intoPair(
-          taggedSource("java.util.List.of(\"x\", \"y\")"),
-          taggedTarget("new java.util.ArrayList<>(java.util.List.of(\"stale\"))")
-        ),
-        "tags",
-        Call.INTO,
-        "#0(name=\"n\", tags=[\"x\", \"y\"])" + KEPT
-      ),
-      new ContainerRow(
-        "a set the target holds",
-        intoPair(
-          sampled("%1$sSrc", "java.util.Set<String> codes", "new %1$sSrc(java.util.Set.of(\"c\"))"),
-          sampledBean(
-            "%1$sTgt",
-            "final var t = new %1$sTgt(); t.setCodes(new java.util.LinkedHashSet<>(java.util.List.of(\"stale\")));" +
-              " return t;",
-            "java.util.Set<String> codes"
-          )
-        ),
-        "codes",
-        Call.INTO,
-        "#0(codes=[\"c\"])" + KEPT
-      ),
-      new ContainerRow(
-        "a map the target holds",
-        intoPair(
-          sampled("%1$sSrc", "java.util.Map<String,String> labels", "new %1$sSrc(java.util.Map.of(\"k\", \"v\"))"),
-          sampledBean(
-            "%1$sTgt",
-            "final var t = new %1$sTgt(); t.setLabels(new java.util.HashMap<>(java.util.Map.of(\"stale\", \"s\")));" +
-              " return t;",
-            "java.util.Map<String,String> labels"
-          )
-        ),
-        "labels",
-        Call.INTO,
-        "#0(labels={k=\"v\"})" + KEPT
-      ),
-      new ContainerRow(
-        "a list the target holds, of elements the mapper converts",
-        List.of(
-          LINED_SOURCE.get(0),
-          LINED_SOURCE.get(1),
-          TARGET_LINE,
-          sampledBean(
-            "%1$sTgt",
-            "final var t = new %1$sTgt(); t.setId(\"old\"); t.setLines(new java.util.ArrayList<>()); return t;",
-            "String id",
-            "java.util.List<%1$sTgtLine> lines"
-          ),
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "lines",
-        Call.INTO,
-        "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])" + KEPT
-      ),
-      new ContainerRow(
-        "a list the target holds none of",
-        intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("null")),
-        "tags",
-        Call.INTO,
-        "#0(name=\"n\", tags=[\"x\"])" + SET
-      ),
-      new ContainerRow(
-        "a null list from the source",
-        intoPair(taggedSource("null"), taggedTarget("new java.util.ArrayList<>(java.util.List.of(\"stale\"))")),
-        "tags",
-        Call.INTO,
-        "#0(name=\"n\", tags=null)" + REPLACED
-      ),
-      new ContainerRow(
-        "an unmodifiable JDK list the target holds, replaced through the setter",
-        intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("java.util.List.of(\"stale\")")),
-        "tags",
-        Call.INTO,
-        "#0(name=\"n\", tags=[\"x\"])" + REPLACED
-      ),
-      new ContainerRow(
-        "a fixed-size list from Arrays.asList the target holds, replaced through the setter",
-        intoPair(taggedSource("java.util.List.of(\"x\")"), taggedTarget("java.util.Arrays.asList(\"stale\")")),
-        "tags",
-        Call.INTO,
-        "#0(name=\"n\", tags=[\"x\"])" + REPLACED
-      ),
-      new ContainerRow(
-        "a list of a class with no add the target holds, replaced through the setter",
-        List.of(
-          taggedSource("java.util.List.of(\"x\")"),
-          taggedTarget("new %1$sFixed<>(java.util.List.of(\"stale\"))"),
-          FIXED_LIST,
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "tags",
-        Call.INTO,
-        "#0(name=\"n\", tags=[\"x\"])" + REPLACED
-      ),
-      new ContainerRow(
-        "a natural-order TreeSet the target holds, handed a null, replaced through the setter",
-        intoPair(
-          sampled(
-            "%1$sSrc",
-            "java.util.Set<String> codes",
-            "new %1$sSrc(new java.util.HashSet<>(java.util.Arrays.asList(\"x\", null)))"
-          ),
-          sampledBean(
-            "%1$sTgt",
-            "final var t = new %1$sTgt(); t.setCodes(new java.util.TreeSet<>(java.util.List.of(\"keep\"))); return t;",
-            "java.util.Set<String> codes"
-          )
-        ),
-        "codes",
-        Call.INTO,
-        "#0(codes=[null, \"x\"])" + REPLACED
-      ),
-      new ContainerRow(
-        "a ConcurrentHashMap the target holds, handed a null value, replaced through the setter",
-        intoPair(
-          sampled(
-            "%1$sSrc",
-            "java.util.Map<String,String> labels",
-            "new %1$sSrc(new java.util.HashMap<>(java.util.Collections.singletonMap(\"k\", null)))"
-          ),
-          sampledBean(
-            "%1$sTgt",
-            "final var t = new %1$sTgt();" +
-              " t.setLabels(new java.util.concurrent.ConcurrentHashMap<>(java.util.Map.of(\"keep\", \"v\"))); return t;",
-            "java.util.Map<String,String> labels"
-          )
-        ),
-        "labels",
-        Call.INTO,
-        "#0(labels={k=null})" + REPLACED
-      ),
-      new ContainerRow(
-        "a held set the setter replaces keeps its elements for another holder of it",
-        intoPair(
-          sampled(
-            "%1$sSrc",
-            "java.util.Set<String> codes",
-            "new %1$sSrc(new java.util.HashSet<>(java.util.Arrays.asList(\"x\", null)))"
-          ),
-          // The target keeps a second reference to the set it held, read through a getter
-          // no write
-          // member backs.
-          "public class %1$sTgt {\n  private java.util.Set<String> codes;\n  private java.util.Set<String> old;\n" +
-            "  public %1$sTgt() {}\n  public java.util.Set<String> getCodes() { return codes; }\n" +
-            "  public void setCodes(final java.util.Set<String> v) { codes = v; }\n" +
-            "  public java.util.Set<String> getOld() { return old; }\n" +
-            "  public static %1$sTgt sample() {\n" +
-            "    final var t = new %1$sTgt(); t.codes = new java.util.TreeSet<>(java.util.List.of(\"keep\"));" +
-            " t.old = t.codes; return t;\n  }\n}\n"
-        ),
-        "codes",
-        Call.INTO,
-        "#0(codes=[null, \"x\"], old=[\"keep\"])" + REPLACED
-      ),
-      new ContainerRow(
-        "a second into into what forward built from an unmodifiable source list",
-        intoPair(taggedSource("java.util.List.of(\"x\", \"y\")"), taggedTarget("null")),
-        "tags",
-        Call.FORWARD_THEN_INTO,
-        "#0(name=\"n\", tags=[\"x\", \"y\"])" + KEPT
-      ),
-      new ContainerRow(
-        "a list filled through its adder by forward",
-        addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
-        "lines",
-        Call.FORWARD,
-        WIRED
-      ),
-      new ContainerRow(
-        "a list filled through its adder by forward, beside a word filling another property",
-        wordedAddersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
-        "lines",
-        Call.FORWARD,
-        WIRED_WORDED
-      ),
-      new ContainerRow(
-        "a list filled through its adder and handed out as a view, by forward, beside a word filling another property",
-        wordedAddersPair(
-          adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale").replace(
-            "getLines() { return lines; }",
-            "getLines() { return java.util.Collections.unmodifiableList(lines); }"
-          )
-        ),
-        "lines",
-        Call.FORWARD,
-        WIRED_WORDED
-      ),
-      new ContainerRow(
-        "a list filled through its adder by into",
-        addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER, "stale")),
-        "lines",
-        Call.INTO,
-        WIRED + KEPT
-      ),
-      new ContainerRow(
-        "a set filled through its adder by into",
-        addersPair(adderTarget("Set", "new java.util.LinkedHashSet<>()", WIRING_ADDER, "stale")),
-        "lines",
-        Call.INTO,
-        WIRED + KEPT
-      ),
-      new ContainerRow(
-        "an adder that changes each line, by forward",
-        addersPair(adderTarget("List", "new java.util.ArrayList<>()", MARKING_ADDER)),
-        "lines",
-        Call.FORWARD,
-        "#0(id=\"o\", lines=[#1(order=@0, sku=\"a!\"), #2(order=@0, sku=\"b!\")])"
-      ),
-      new ContainerRow(
-        "an adder that changes each line, by into, which runs it once per line as forward does",
-        addersPair(adderTarget("List", "new java.util.ArrayList<>()", MARKING_ADDER)),
-        "lines",
-        Call.INTO,
-        "#0(id=\"o\", lines=[#1(order=@0, sku=\"a!\"), #2(order=@0, sku=\"b!\")])" + KEPT
-      ),
-      new ContainerRow(
-        "an unmodifiable JDK list with no setter, refused before anything is written",
-        addersPair(adderTarget("List", "java.util.List.of()", WIRING_ADDER)),
-        "lines",
-        Call.INTO,
-        REFUSED +
-          PairingMessages.intoUnwritable(
-            "into",
-            "%1$sSrc",
-            "%1$sTgt",
-            "%1$sTgt",
-            "lines",
-            List.of().getClass().getName()
-          ) +
-          LEFT +
-          "#0(id=\"old\", lines=[])"
-      ),
-      new ContainerRow(
-        "a list of a class that cannot clear, with no setter, refused before any other property is written",
-        addersPair(
-          adderTarget("List", "new %1$sFixed<>(java.util.List.of(new %1$sTgtLine()))", WIRING_ADDER),
-          FIXED_LIST
-        ),
-        "lines",
-        Call.INTO,
-        REFUSED +
-          PairingMessages.intoUnwritable("into", "%1$sSrc", "%1$sTgt", "%1$sTgt", "lines", PACKAGE + ".%1$sFixed") +
-          LEFT +
-          "#0(id=\"old\", lines=[#1(order=null, sku=null)])"
-      ),
-      new ContainerRow(
-        "a second collection nothing can write, refused before the first is refilled",
-        List.of(
-          sampled(
-            "%1$sSrc",
-            "String id, java.util.List<%1$sSrcLine> lines, java.util.List<String> notes",
-            "new %1$sSrc(\"o\", java.util.List.of(new %1$sSrcLine(\"a\")), java.util.List.of(\"n\"))"
-          ),
-          LINED_SOURCE.get(1),
-          TARGET_LINE,
-          "public class %1$sTgt {\n  private String id;\n" +
-            "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n" +
-            "  private final java.util.List<String> notes = java.util.List.of();\n  public %1$sTgt() {}\n" +
-            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-            "  public void addLine(final %1$sTgtLine line) { line.attach(this); lines.add(line); }\n" +
-            "  public java.util.List<String> getNotes() { return notes; }\n" +
-            "  public void addNote(final String note) { notes.add(note); }\n" +
-            "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
-            "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n",
-          plainField(false),
-          plainRuntime(false)
-        ),
-        "lines",
-        Call.INTO,
-        REFUSED +
-          PairingMessages.intoUnwritable(
-            "into",
-            "%1$sSrc",
-            "%1$sTgt",
-            "%1$sTgt",
-            "notes",
-            List.of().getClass().getName()
-          ) +
-          LEFT +
-          "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")], notes=[])"
-      ),
-      new ContainerRow(
-        "an adder that rejects an element, on a list with no setter, thrown on with the lines put back",
-        addersPair(adderTarget("List", "new java.util.ArrayList<>()", REJECTING_ADDER + WIRING_ADDER, "stale")),
-        "lines",
-        Call.INTO,
-        REFUSED + "rejected b" + LEFT + "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")])"
-      ),
-      new ContainerRow(
-        "an adder that rejects an element, on a list with a setter, thrown on with the lines put back",
-        addersPair(
-          "public class %1$sTgt {\n  private String id;\n" +
-            "  private java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-            "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
-            "  public void addLine(final %1$sTgtLine line) { " +
-            REJECTING_ADDER +
-            WIRING_ADDER +
-            " }\n" +
-            "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
-            "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n"
-        ),
-        "lines",
-        Call.INTO,
-        REFUSED + "rejected b" + LEFT + "#0(id=\"old\", lines=[#1(order=@0, sku=\"stale\")])"
-      ),
-      new ContainerRow(
-        "a collection with no adder, written through its setter",
-        addersPair(sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines")),
-        "lines",
-        Call.FORWARD,
-        "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])"
-      ),
-      new ContainerRow(
-        "an adder named for no collection, taken by the one element class it takes",
-        addersPair(adderTarget("List", "new java.util.ArrayList<>()", WIRING_ADDER).replace("addLine(", "addEntry(")),
-        "lines",
-        Call.FORWARD,
-        WIRED
-      ),
-      new ContainerRow(
-        "two adders taking a line, neither named for the lines, left unused and the lines set through the setter",
-        addersPair(
-          "public class %1$sTgt {\n  private String id;\n" +
-            "  private java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-            "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
-            "  public void addSample(final %1$sTgtLine line) { " +
-            WIRING_ADDER +
-            " }\n" +
-            "  public void addGift(final %1$sTgtLine line) { " +
-            WIRING_ADDER +
-            " }\n" +
-            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
-        ),
-        "lines",
-        Call.FORWARD,
-        "#0(id=\"o\", lines=[#1(order=null, sku=\"a\"), #2(order=null, sku=\"b\")])"
-      ),
-      new ContainerRow(
-        "two adders taking a line, neither named for the lines, on a list with no setter, refused by name",
-        addersPair(
-          "public class %1$sTgt {\n  private String id;\n" +
-            "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-            "  public void addSample(final %1$sTgtLine line) { lines.add(line); }\n" +
-            "  public void addGift(final %1$sTgtLine line) { lines.add(line); }\n" +
-            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
-        ),
-        "lines",
-        Call.FORWARD,
-        NOT_BUILT +
-          PairingMessages.collectionMemberUndecided(
-            "%1$sTgt",
-            "lines",
-            "%1$sTgtLine",
-            "adder",
-            List.of("addGift(%1$sTgtLine)", "addSample(%1$sTgtLine)"),
-            "addLine"
-          )
-      ),
-      new ContainerRow(
-        "into a held list with no adder, each new line pointed at the target the row names and the one taken out cleared",
-        backPair(OWNER_TYPED_LINE, STALE_TARGET, BACK_TO_ORDER),
-        "lines",
-        Call.INTO,
-        "#0(id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")], stale=#3(order=null, sku=\"stale\"))" +
-          KEPT
-      ),
-      new ContainerRow(
-        "into a held list whose owner has a remover, each line taken out going through it",
-        backPair(
-          OWNER_TYPED_LINE,
-          "public class %1$sTgt {\n  private String id;\n" +
-            "  private final java.util.List<%1$sTgtLine> lines = new java.util.ArrayList<>();\n" +
-            "  private final java.util.List<String> dropped = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-            "  public void addLine(final %1$sTgtLine line) { line.setOrder(this); lines.add(line); }\n" +
-            "  public void removeLine(final %1$sTgtLine line) { lines.remove(line); dropped.add(line.getSku()); }\n" +
-            "  public java.util.List<String> getDropped() { return dropped; }\n" +
-            "  public static %1$sTgt sample() {\n    final var t = new %1$sTgt(); t.setId(\"old\");\n" +
-            "    final var s = new %1$sTgtLine(); s.setSku(\"stale\"); t.addLine(s); return t;\n  }\n}\n"
-        ),
-        "lines",
-        Call.INTO,
-        "#0(dropped=[\"stale\"], id=\"o\", lines=[#1(order=@0, sku=\"a\"), #2(order=@0, sku=\"b\")])" + KEPT
-      ),
-      new ContainerRow(
-        "a backReference row naming one of two properties of the target's type",
-        backPair(
-          TWO_OWNER_TYPED_LINE,
-          sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines"),
-          BACK_TO_ORDER
-        ),
-        "lines",
-        Call.FORWARD,
-        "#0(id=\"o\", lines=[#1(order=@0, previous=null, sku=\"a\"), #2(order=@0, previous=null, sku=\"b\")])"
-      ),
-      new ContainerRow(
-        "mappedBy on the target's list naming one of two properties of the target's type",
-        backPair(
-          TWO_OWNER_TYPED_LINE,
-          "public class %1$sTgt {\n  private String id;\n" +
-            "  @jakarta.persistence.OneToMany(mappedBy = \"order\")\n" +
-            "  private java.util.List<%1$sTgtLine> lines;\n  public %1$sTgt() {}\n" +
-            "  public String getId() { return id; }\n  public void setId(final String v) { id = v; }\n" +
-            "  public java.util.List<%1$sTgtLine> getLines() { return lines; }\n" +
-            "  public void setLines(final java.util.List<%1$sTgtLine> v) { lines = v; }\n" +
-            "  public static %1$sTgt sample() { return new %1$sTgt(); }\n}\n"
-        ),
-        "lines",
-        Call.FORWARD,
-        "#0(id=\"o\", lines=[#1(order=@0, previous=null, sku=\"a\"), #2(order=@0, previous=null, sku=\"b\")])"
-      ),
-      new ContainerRow(
-        "a backReference row on an element of no collection the mapper converts, refused by name",
-        List.of(
-          LINED_SOURCE.get(0),
-          LINED_SOURCE.get(1),
-          OWNER_TYPED_LINE,
-          sampledBean("%1$sTgt", "return new %1$sTgt();", "String id", "java.util.List<%1$sTgtLine> lines"),
-          "public class %1$sOther {\n  private %1$sTgt order;\n" +
-            "  public %1$sTgt getOrder() { return order; }\n  public void setOrder(final %1$sTgt v) { order = v; }\n}\n",
-          plainField(false, "io.github.eschizoid.telescope.mapping.Mapping.backReference(%1$sOther::getOrder)"),
-          plainRuntime(false, "io.github.eschizoid.telescope.mapping.Mapping.backReference(%1$sOther::getOrder)")
-        ),
-        "lines",
-        Call.FORWARD,
-        NOT_BUILT + PairingMessages.backReferenceRowUnused("%1$sSrc", "%1$sTgt", "%1$sOther", "getOrder")
-      )
-    );
-  }
-
-  /** The name of the method that reads {@code row}'s property of {@code value}. */
-  private static String accessorOf(final Object value, final ContainerRow row) {
-    final var property = row.property();
-    return value.getClass().isRecord()
-      ? property
-      : "get" + Character.toUpperCase(property.charAt(0)) + property.substring(1);
-  }
-
-  /** A bean {@code %1$sSrc} with a name and a list of tags, whose sample holds {@code tags}. */
-  private static String taggedBeanSource(final String tags) {
-    return sampledBean(
-      "%1$sSrc",
-      "final var s = new %1$sSrc(); s.setName(\"old\"); s.setTags(" + tags + "); return s;",
-      "String name",
-      "java.util.List<String> tags"
-    );
-  }
-
-  /** A record {@code %1$sTgt} with a name and a list of tags, whose sample holds {@code tags}. */
-  private static String taggedPartial(final String tags) {
-    return sampled("%1$sTgt", "String name, java.util.List<String> tags", "new %1$sTgt(null, " + tags + ")");
-  }
-
-  private static final List<ContainerRow> PATCH_ROWS = List.of(
-    new ContainerRow(
-      "unmodifiable views of the list and map a bean base holds, which the partial supplies",
-      intoPair(
-        "public class %1$sSrc {\n" +
-          "  static java.util.List<String> TAGS;\n  static java.util.Map<String, Integer> COUNTS;\n" +
-          "  private String name;\n  private java.util.List<String> tags;\n" +
-          "  private java.util.Map<String, Integer> counts;\n  public %1$sSrc() {}\n" +
-          "  public String getName() { return name; }\n  public void setName(final String v) { name = v; }\n" +
-          "  public java.util.List<String> getTags() { return tags; }\n" +
-          "  public void setTags(final java.util.List<String> v) { tags = v; }\n" +
-          "  public java.util.Map<String, Integer> getCounts() { return counts; }\n" +
-          "  public void setCounts(final java.util.Map<String, Integer> v) { counts = v; }\n" +
-          "  public static %1$sSrc sample() {\n    final var s = new %1$sSrc(); s.setName(\"old\");\n" +
-          "    TAGS = new java.util.ArrayList<>(java.util.List.of(\"a\", \"b\")); s.setTags(TAGS);\n" +
-          "    COUNTS = new java.util.HashMap<>(java.util.Map.of(\"k\", 1)); s.setCounts(COUNTS);\n" +
-          "    return s;\n  }\n}\n",
-        sampled(
-          "%1$sTgt",
-          "String name, java.util.List<String> tags, java.util.Map<String, Integer> counts",
-          "new %1$sTgt(\"renamed\", java.util.Collections.unmodifiableList(%1$sSrc.TAGS)," +
-            " java.util.Collections.unmodifiableMap(%1$sSrc.COUNTS))"
-        )
-      ),
-      "tags",
-      Call.PATCH,
-      "#0(counts={k=1}, name=\"renamed\", tags=[\"a\", \"b\"])" +
-        REPLACED +
-        ", the base #0(counts={k=1}, name=\"old\", tags=[\"a\", \"b\"])"
-    ),
-    new ContainerRow(
-      "a list a bean base holds, which the partial supplies, where a setter the rebuild calls after the list's throws",
-      intoPair(
-        "public class %1$sSrc {\n" +
-          "  private java.util.List<String> tags = new java.util.ArrayList<>();\n  private String name;\n" +
-          "  public %1$sSrc() {}\n" +
-          "  public java.util.List<String> getTags() { return tags; }\n" +
-          "  public void setTags(final java.util.List<String> v) { tags = v; }\n" +
-          "  public String getName() { return name; }\n" +
-          "  public void setName(final String v) {\n" +
-          "    if (\"boom\".equals(v)) { throw new IllegalArgumentException(\"no boom\"); }\n    name = v;\n  }\n" +
-          "  public static %1$sSrc sample() {\n    final var s = new %1$sSrc(); s.setName(\"old\");\n" +
-          "    s.getTags().addAll(java.util.List.of(\"a\", \"b\"));\n    return s;\n  }\n}\n",
-        taggedPartial("java.util.List.of(\"x\")").replace("new %1$sTgt(null, ", "new %1$sTgt(\"boom\", ")
-      ),
-      "tags",
-      Call.PATCH,
-      REFUSED + "no boom" + LEFT + "#0(name=\"old\", tags=[\"a\", \"b\"])"
-    ),
-    new ContainerRow(
-      "a list a bean base holds, which the partial supplies",
-      intoPair(
-        taggedBeanSource("new java.util.ArrayList<>(java.util.List.of(\"stale\"))"),
-        taggedPartial("java.util.List.of(\"x\", \"y\")")
-      ),
-      "tags",
-      Call.PATCH,
-      "#0(name=\"old\", tags=[\"x\", \"y\"])" + REPLACED + ", the base #0(name=\"old\", tags=[\"stale\"])"
-    ),
-    new ContainerRow(
-      "a map a bean base holds, which the partial supplies",
-      intoPair(
-        sampledBean(
-          "%1$sSrc",
-          "final var s = new %1$sSrc(); s.setLabels(new java.util.HashMap<>(java.util.Map.of(\"stale\", \"s\")));" +
-            " return s;",
-          "java.util.Map<String,String> labels"
-        ),
-        sampled("%1$sTgt", "java.util.Map<String,String> labels", "new %1$sTgt(java.util.Map.of(\"k\", \"v\"))")
-      ),
-      "labels",
-      Call.PATCH,
-      "#0(labels={k=\"v\"})" + REPLACED + ", the base #0(labels={stale=\"s\"})"
-    ),
-    new ContainerRow(
-      "a list a bean base holds, which the partial leaves null",
-      intoPair(taggedBeanSource("new java.util.ArrayList<>(java.util.List.of(\"stale\"))"), taggedPartial("null")),
-      "tags",
-      Call.PATCH,
-      "#0(name=\"old\", tags=[\"stale\"])" + KEPT + ", the base #0(name=\"old\", tags=[\"stale\"])"
-    ),
-    new ContainerRow(
-      "an unmodifiable list a bean base holds",
-      intoPair(taggedBeanSource("java.util.List.of(\"stale\")"), taggedPartial("java.util.List.of(\"x\")")),
-      "tags",
-      Call.PATCH,
-      "#0(name=\"old\", tags=[\"x\"])" + REPLACED + ", the base #0(name=\"old\", tags=[\"stale\"])"
-    ),
-    new ContainerRow(
-      "a list a bean base rebuilt through its adders holds",
-      intoPair(
-        "public class %1$sSrc {\n  private final java.util.List<String> tags = new java.util.ArrayList<>();\n" +
-          "  public %1$sSrc() {}\n  public java.util.List<String> getTags() { return tags; }\n" +
-          "  public void addTag(final String tag) { tags.add(tag); }\n" +
-          "  public static %1$sSrc sample() { final var s = new %1$sSrc(); s.addTag(\"stale\"); return s; }\n}\n",
-        sampled("%1$sTgt", "java.util.List<String> tags", "new %1$sTgt(java.util.List.of(\"x\"))"),
-        SETTERS_FOR_TGT.replace("Tgt.class", "Src.class")
-      ),
-      "tags",
-      Call.PATCH,
-      "#0(tags=[\"x\"])" + REPLACED + ", the base #0(tags=[\"stale\"])"
-    ),
-    new ContainerRow(
-      "a list a record base holds",
-      intoPair(
-        sampled(
-          "%1$sSrc",
-          "String name, java.util.List<String> tags",
-          "new %1$sSrc(\"old\", new java.util.ArrayList<>(java.util.List.of(\"stale\")))"
-        ),
-        taggedPartial("java.util.List.of(\"x\")")
-      ),
-      "tags",
-      Call.PATCH,
-      "#0(name=\"old\", tags=[\"x\"])" + REPLACED + ", the base #0(name=\"old\", tags=[\"stale\"])"
-    )
-  );
-
-  /**
-   * A pair whose {@code into} runs adders where {@code forward} runs them too: the declarations,
-   * each taking {@code %1$s} as the row's prefix and the last of them the runtime row, and what
-   * both paths owe from {@code forward(Src.sample())} and from {@code into(Tgt.blank(),
-   * Src.sample())}, each the result's {@link #shape}.
-   */
-  private record AddersOnceRow(String name, List<String> declarations, String owed) {}
-
-  private static final String WRITE_BEAN = "io.github.eschizoid.telescope.mapping.Mapping.writeBean(";
-
-  /** The end of a row building a bean with no setter of its own through its setters and adders. */
-  private static final String ADDERS_HINT = ", io.github.eschizoid.telescope.mapping.Mapping.SETTERS)";
-
-  private static final List<AddersOnceRow> ADDERS_ONCE_ROWS = List.of(
-    new AddersOnceRow(
-      "a sealed pair whose case is filled through its adder",
-      List.of(
-        "public sealed interface %1$sSrc permits %1$sSrcA {\n" +
-          "  static %1$sSrc sample() { return new %1$sSrcA(java.util.List.of(\"a\")); }\n}\n",
-        "public record %1$sSrcA(java.util.List<String> lines) implements %1$sSrc {}\n",
-        fieldBridge("%1$sSrcA", "%1$sTgtA", WRITE_BEAN + "%1$sTgtA.class" + ADDERS_HINT),
-        "public sealed interface %1$sTgt permits %1$sTgtA {\n" +
-          "  static %1$sTgt blank() { return new %1$sTgtA(); }\n}\n",
-        "final public class %1$sTgtA implements %1$sTgt {\n" +
-          "  private final java.util.List<String> lines = new java.util.ArrayList<>();\n  public %1$sTgtA() {}\n" +
-          "  public java.util.List<String> getLines() { return lines; }\n" +
-          "  public void addLine(final String line) { lines.add(\"added:\" + line); }\n}\n",
-        plainField(false),
-        plainRuntime(
-          false,
-          "io.github.eschizoid.telescope.mapping.Cases.cases(%1$sSrcA.class, %1$sTgtA.class)",
-          WRITE_BEAN + "%1$sTgtA.class" + ADDERS_HINT
-        )
-      ),
-      "#0(lines=[\"added:a\"])"
-    ),
-    new AddersOnceRow(
-      "a forward to the target class run by another class's adder while into builds",
-      List.of(
-        "public record %1$sSrc(java.util.List<%1$sSrcBox> boxes, java.util.List<String> lines) {\n" +
-          "  public static %1$sSrc sample() {\n" +
-          "    return new %1$sSrc(java.util.List.of(new %1$sSrcBox(java.util.List.of(\"i\"))), java.util.List.of(\"o\"));\n" +
-          "  }\n}\n",
-        "public record %1$sSrcBox(java.util.List<String> items) {}\n",
-        fieldBridge("%1$sSrcBox", "%1$sTgtBox", WRITE_BEAN + "%1$sTgtBox.class" + ADDERS_HINT),
-        "public class %1$sTgt {\n" +
-          "  private final java.util.List<%1$sTgtBox> boxes = new java.util.ArrayList<>();\n" +
-          "  private final java.util.List<String> lines = new java.util.ArrayList<>();\n  public %1$sTgt() {}\n" +
-          "  public java.util.List<%1$sTgtBox> getBoxes() { return boxes; }\n" +
-          "  public void addBox(final %1$sTgtBox box) { boxes.add(box); }\n" +
-          "  public java.util.List<String> getLines() { return lines; }\n" +
-          "  public void addLine(final String line) { lines.add(line); }\n" +
-          "  public static %1$sTgt blank() { return new %1$sTgt(); }\n}\n",
-        // The adder converts a source of its own to the target class and records what
-        // that value
-        // holds the moment it comes back.
-        "public class %1$sTgtBox {\n" +
-          "  private final java.util.List<String> items = new java.util.ArrayList<>();\n" +
-          "  private String seen;\n  public %1$sTgtBox() {}\n" +
-          "  public java.util.List<String> getItems() { return items; }\n" +
-          "  public void addItem(final String item) {\n    items.add(item);\n" +
-          "    seen = %1$sInner.MAPPER.forward(new %1$sSrc(java.util.List.of(), java.util.List.of(\"inner\")))" +
-          ".getLines().toString();\n  }\n" +
-          "  public String getSeen() { return seen; }\n}\n",
-        "public class %1$sInner {\n" +
-          "  public static final io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt> MAPPER =\n" +
-          "    io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
-          "      " +
-          WRITE_BEAN +
-          "%1$sTgt.class" +
-          ADDERS_HINT +
-          ",\n      " +
-          WRITE_BEAN +
-          "%1$sTgtBox.class" +
-          ADDERS_HINT +
-          ");\n}\n",
-        plainField(false, WRITE_BEAN + "%1$sTgt.class" + ADDERS_HINT),
-        plainRuntime(false, WRITE_BEAN + "%1$sTgt.class" + ADDERS_HINT, WRITE_BEAN + "%1$sTgtBox.class" + ADDERS_HINT)
-      ),
-      "#0(boxes=[#1(items=[\"i\"], seen=\"[inner]\")], lines=[\"o\"])"
-    )
-  );
-
-  /** The row converting the merge cell's notes through a class written by hand. */
-  private static final String MERGE_NOTES_ROW = "via(%1$sSrc::notes, %1$sTgt::getNotes, %1$sNotes.class)";
-
-  /**
-   * A pair whose target holds collections of entities, written in place with telescope-jpa's
-   * container policy registered: the declarations, each taking {@code %1$s} as the row's prefix,
-   * the last of them the runtime row, and {@code %1$sDrive}, whose {@code run} writes a set of
-   * sources into targets it builds through the mapper it is handed and describes each outcome.
-   * {@code lines} and {@code tags} convert through nested pairs and are merged by identifier;
-   * {@code notes} convert through a {@code via} class, whose written properties are its own, and
-   * are cleared and refilled.
-   */
-  private static final List<String> MERGE_DECLARATIONS = List.of(
-    "public record %1$sSrc(String name, java.util.List<%1$sLineDto> lines, java.util.Set<%1$sTagDto> tags," +
-      " java.util.List<%1$sNoteDto> notes) {\n" +
-      "  public static %1$sSrc sample() {\n" +
-      "    return new %1$sSrc(\"s\", java.util.List.of(new %1$sLineDto(1L, \"a\", 1)),\n" +
-      "      java.util.Set.of(new %1$sTagDto(10L, \"red\")), java.util.List.of(new %1$sNoteDto(20L, \"n\")));\n" +
-      "  }\n}\n",
-    "public record %1$sLineDto(Long id, String sku, int quantity) {}\n",
-    "public record %1$sTagDto(Long id, String label) {}\n",
-    "public record %1$sNoteDto(Long id, String text) {}\n",
-    """
-    @jakarta.persistence.Entity
-    public class %1$sLine {
-      @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
-      private String sku;
-      private int quantity;
-      private String note = "kept";
-      public %1$sLine() {}
-      public Long getId() { return id; }
-      public void setId(final Long id) { this.id = id; }
-      public String getSku() { return sku; }
-      public void setSku(final String sku) { this.sku = sku; }
-      public int getQuantity() { return quantity; }
-      public void setQuantity(final int quantity) { this.quantity = quantity; }
-      public String note() { return note; }
-    }
-    """,
-    """
-    @jakarta.persistence.Entity
-    public class %1$sTag {
-      @jakarta.persistence.Id private Long id;
-      private String label;
-      public %1$sTag() {}
-      public Long getId() { return id; }
-      public void setId(final Long id) { this.id = id; }
-      public String getLabel() { return label; }
-      public void setLabel(final String label) { this.label = label; }
-      @Override public boolean equals(final Object other) {
-        return other instanceof %1$sTag tag && java.util.Objects.equals(label, tag.label);
-      }
-      @Override public int hashCode() { return java.util.Objects.hashCode(label); }
-    }
-    """,
-    """
-    @jakarta.persistence.Entity
-    public class %1$sNote {
-      @jakarta.persistence.Id @jakarta.persistence.GeneratedValue private Long id;
-      private String text;
-      public %1$sNote() {}
-      public Long getId() { return id; }
-      public void setId(final Long id) { this.id = id; }
-      public String getText() { return text; }
-      public void setText(final String text) { this.text = text; }
-    }
-    """,
-    """
-    public class %1$sNotes {
-      public static %1$sNote forward(final %1$sNoteDto dto) {
-        final var note = new %1$sNote();
-        note.setId(dto.id());
-        note.setText(dto.text());
-        return note;
-      }
-      public static %1$sNoteDto backward(final %1$sNote note) {
-        return new %1$sNoteDto(note.getId(), note.getText());
-      }
-    }
-    """,
-    """
-    public class %1$sTgt {
-      private String name;
-      private java.util.List<%1$sLine> lines = new java.util.ArrayList<>();
-      private java.util.Set<%1$sTag> tags = new java.util.HashSet<>();
-      private java.util.List<%1$sNote> notes = new java.util.ArrayList<>();
-      public %1$sTgt() {}
-      public String getName() { return name; }
-      public void setName(final String name) { this.name = name; }
-      public java.util.List<%1$sLine> getLines() { return lines; }
-      public void setLines(final java.util.List<%1$sLine> lines) { this.lines = lines; }
-      public java.util.Set<%1$sTag> getTags() { return tags; }
-      public void setTags(final java.util.Set<%1$sTag> tags) { this.tags = tags; }
-      public java.util.List<%1$sNote> getNotes() { return notes; }
-      public void setNotes(final java.util.List<%1$sNote> notes) { this.notes = notes; }
-      public static %1$sTgt sample() {
-        final var target = new %1$sTgt();
-        target.setName("t");
-        final var line = new %1$sLine();
-        line.setId(1L);
-        line.setSku("a");
-        line.setQuantity(1);
-        target.getLines().add(line);
-        final var tag = new %1$sTag();
-        tag.setId(10L);
-        tag.setLabel("red");
-        target.getTags().add(tag);
-        final var note = new %1$sNote();
-        note.setId(20L);
-        note.setText("n");
-        target.getNotes().add(note);
-        return target;
-      }
-    }
-    """,
-    fieldBridge("%1$sSrc", "%1$sTgt", MERGE_NOTES_ROW),
-    """
-    public class %1$sDrive {
-      @SuppressWarnings("unchecked")
-      public static String run(final Object given) {
-        final var mapper = (io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt>) given;
-        final var out = new java.util.ArrayList<String>();
-        var target = held();
-        var lines = java.util.List.copyOf(target.getLines());
-        mapper.into(target, source(target, lines(target)));
-        out.add("unchanged: " + same(lines, target.getLines()) + " " + notes(target));
-        target = held();
-        lines = java.util.List.copyOf(target.getLines());
-        var sent = lines(target);
-        sent.set(1, new %1$sLineDto(2L, "b", 9));
-        mapper.into(target, source(target, sent));
-        out.add("changed: " + same(lines, target.getLines()) + " " + target.getLines().get(1).getQuantity() + " " +
-          notes(target));
-        target = held();
-        lines = java.util.List.copyOf(target.getLines());
-        sent = lines(target);
-        sent.removeFirst();
-        sent.add(new %1$sLineDto(null, "d", 4));
-        mapper.into(target, source(target, sent));
-        out.add("dropped and added: " + skus(target) + " " + same(lines.subList(1, 3), target.getLines().subList(0, 2)));
-        target = held();
-        lines = java.util.List.copyOf(target.getLines());
-        mapper.into(target, source(target, new java.util.ArrayList<>(lines(target).reversed())));
-        out.add("reordered: " + skus(target) + " " + same(lines.reversed(), target.getLines()));
-        target = held();
-        sent = lines(target);
-        sent.add(new %1$sLineDto(99L, "x", 1));
-        out.add("unknown: " + refusal(mapper, target, sent) + " " + target.getName() + " " + skus(target));
-        target = held();
-        sent = lines(target);
-        sent.add(new %1$sLineDto(1L, "a", 5));
-        out.add("twice: " + refusal(mapper, target, sent) + " " + target.getName());
-        target = held();
-        final var red = target.getTags().stream().filter(tag -> tag.getId() == 10L).findFirst().orElseThrow();
-        final var tags = new java.util.LinkedHashSet<%1$sTagDto>();
-        tags.add(new %1$sTagDto(10L, "crimson"));
-        tags.add(new %1$sTagDto(11L, "green"));
-        tags.add(new %1$sTagDto(12L, "blue"));
-        mapper.into(target, new %1$sSrc("held", lines(target), tags, notesOf(target)));
-        out.add("tags: " + target.getTags().contains(red) + " " + red.getLabel() + " " + target.getTags().size() + " " +
-          target.getTags().stream().anyMatch(tag -> tag == red));
-        target = held();
-        final var note = target.getNotes().getFirst();
-        mapper.into(target, source(target, lines(target)));
-        out.add("notes: " + (target.getNotes().getFirst() == note) + " " + target.getNotes().getFirst().getText());
-        return String.join("\\n", out);
-      }
-
-      private static String refusal(
-        final io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt> mapper,
-        final %1$sTgt target,
-        final java.util.List<%1$sLineDto> sent
-      ) {
-        try {
-          mapper.into(target, new %1$sSrc("renamed", sent, tagsOf(target), notesOf(target)));
-          return "written";
-        } catch (final IllegalArgumentException refused) {
-          return refused.getMessage();
-        }
-      }
-
-      private static %1$sTgt held() {
-        final var target = new %1$sTgt();
-        target.setName("held");
-        for (var i = 0; i < 3; i++) {
-          final var line = new %1$sLine();
-          line.setId(i + 1L);
-          line.setSku(String.valueOf((char) ('a' + i)));
-          line.setQuantity(i + 1);
-          target.getLines().add(line);
-        }
-        final var red = new %1$sTag();
-        red.setId(10L);
-        red.setLabel("red");
-        final var green = new %1$sTag();
-        green.setId(11L);
-        green.setLabel("green");
-        target.getTags().add(red);
-        target.getTags().add(green);
-        final var note = new %1$sNote();
-        note.setId(20L);
-        note.setText("n");
-        target.getNotes().add(note);
-        return target;
-      }
-
-      private static %1$sSrc source(final %1$sTgt target, final java.util.List<%1$sLineDto> lines) {
-        return new %1$sSrc(target.getName(), lines, tagsOf(target), notesOf(target));
-      }
-
-      private static java.util.List<%1$sLineDto> lines(final %1$sTgt target) {
-        final var lines = new java.util.ArrayList<%1$sLineDto>();
-        for (final var line : target.getLines()) lines.add(new %1$sLineDto(line.getId(), line.getSku(), line.getQuantity()));
-        return lines;
-      }
-
-      private static java.util.Set<%1$sTagDto> tagsOf(final %1$sTgt target) {
-        final var tags = new java.util.LinkedHashSet<%1$sTagDto>();
-        for (final var tag : target.getTags()) tags.add(new %1$sTagDto(tag.getId(), tag.getLabel()));
-        return tags;
-      }
-
-      private static java.util.List<%1$sNoteDto> notesOf(final %1$sTgt target) {
-        final var notes = new java.util.ArrayList<%1$sNoteDto>();
-        for (final var note : target.getNotes()) notes.add(new %1$sNoteDto(note.getId(), note.getText()));
-        return notes;
-      }
-
-      private static String same(final java.util.List<%1$sLine> before, final java.util.List<%1$sLine> after) {
-        final var same = new java.util.ArrayList<Boolean>();
-        for (var i = 0; i < before.size(); i++) same.add(before.get(i) == after.get(i));
-        return same.toString();
-      }
-
-      private static String skus(final %1$sTgt target) {
-        return target.getLines().stream().map(%1$sLine::getSku).toList().toString();
-      }
-
-      private static String notes(final %1$sTgt target) {
-        return target.getLines().stream().map(%1$sLine::note).toList().toString();
-      }
-    }
-    """,
-    plainRuntime(false, MAPPING + MERGE_NOTES_ROW)
-  );
-
-  /**
-   * What both paths owe {@link #MERGE_DECLARATIONS}: an unchanged line and a changed one written in
-   * place, keeping what no form carries; a dropped line removed and a new one added after the kept
-   * ones; the converted order kept; an unknown generated identifier and an identifier sent twice
-   * refused by name before the name is written; a relabelled tag found again under its new hash
-   * beside a new one an assigned identifier names; and notes, converted by a class written by hand,
-   * refilled with new instances.
-   */
-  private static final String MERGE_OWED = String.join(
-    "\n",
-    "unchanged: [true, true, true] [kept, kept, kept]",
-    "changed: [true, true, true] 9 [kept, kept, kept]",
-    "dropped and added: [b, c, d] [true, true]",
-    "reordered: [c, b, a] [true, true, true]",
-    "unknown: Deep map %1$sSrc → %1$sTgt: into cannot write 'lines' of the %1$sTgt it is given. A converted element" +
-      " carries the identifier 99, which no element the collection holds has, and the identifier of %1$sLine is" +
-      " generated, so a new element cannot arrive with one. Send a new element without an identifier, or the" +
-      " identifier of an element the collection holds. held [a, b, c]",
-    "twice: Deep map %1$sSrc → %1$sTgt: into cannot write 'lines' of the %1$sTgt it is given. Two converted elements" +
-      " carry the identifier 1 of %1$sLine, and a held element can take the values of only one. Send each element" +
-      " once. held",
-    "tags: true crimson 3 true",
-    "notes: false n"
-  );
-
-  /**
-   * A loader of every class {@code compilation} produced, which also serves the resources its
-   * processors wrote, so a {@code @Bridge} field's mapper finds the provider registered for it.
-   */
-  private static final class ServicesLoader extends ClassLoader {
-
-    private final Map<String, byte[]> classes;
-    private final Map<String, String> resources;
-
-    ServicesLoader(final ProcessorHarness.Compilation compilation) {
-      super(CrossPathCorpusTest.class.getClassLoader());
-      this.classes = Map.copyOf(compilation.classes());
-      this.resources = Map.copyOf(compilation.resources());
-    }
-
-    // A class of the compilation is defined here before the parent is asked, since the classes the
-    // same sources compiled without the processor are defined in the parent under the same names.
-    @Override
-    protected Class<?> loadClass(final String name, final boolean resolve) throws ClassNotFoundException {
-      synchronized (getClassLoadingLock(name)) {
-        final var bytes = classes.get(name);
-        if (bytes == null) return super.loadClass(name, resolve);
-        final var loaded = findLoadedClass(name);
-        return loaded != null ? loaded : defineClass(name, bytes, 0, bytes.length);
-      }
-    }
-
-    @Override
-    protected URL findResource(final String name) {
-      final var text = resources.get(name);
-      if (text == null) return null;
-      final var bytes = text.getBytes(StandardCharsets.UTF_8);
-      try {
-        return URL.of(
-          URI.create("mem:/" + name),
-          new URLStreamHandler() {
-            @Override
-            protected URLConnection openConnection(final URL url) {
-              return new URLConnection(url) {
-                @Override
-                public void connect() {}
-
-                @Override
-                public InputStream getInputStream() {
-                  return new ByteArrayInputStream(bytes);
-                }
-              };
-            }
-          }
-        );
-      } catch (final MalformedURLException e) {
-        throw new IllegalStateException(e);
-      }
-    }
-
-    @Override
-    protected Enumeration<URL> findResources(final String name) {
-      final var url = findResource(name);
-      return url == null ? Collections.emptyEnumeration() : Collections.enumeration(List.of(url));
-    }
-  }
-
-  /**
-   * A two-way row converting an {@code int count} to {@code String text} through {@code num}, which
-   * takes any number, and back through {@code back}, which returns {@code type} from {@code body}:
-   * Java accepts it, since it types the row by what both functions take and give. The declarations
-   * take {@code %1$s} as the row's prefix, the last of them the runtime row; {@code forwardOnly}
-   * says whether the mapper is a forward one; and {@code forward} and {@code backward} are what
-   * both paths owe for {@code Src.sample()} forward and {@code Tgt.sample()} backward, both null
-   * where both refuse the row before converting anything.
-   */
-  private record BackwardCell(
-    String name,
-    boolean forwardOnly,
-    List<String> declarations,
-    String forward,
-    String backward
-  ) {}
-
-  /** {@link BackwardCell} for a {@code back} returning {@code type} from {@code body}. */
-  private static BackwardCell countCell(
-    final boolean forwardOnly,
-    final String type,
-    final String body,
-    final String forward,
-    final String backward
-  ) {
-    final var row = "to(%1$sSrc::count, %1$sTgt::text, %1$sConv::num, %1$sConv::back)";
-    return new BackwardCell(
-      (forwardOnly ? "a forward mapper's " : "") + type + " from " + body + " into an int",
-      forwardOnly,
-      List.of(
-        sampled("%1$sSrc", "int count", "new %1$sSrc(3)"),
-        sampled("%1$sTgt", "String text", "new %1$sTgt(\"4\")"),
-        "public class %1$sConv {\n" +
-          "  public static String num(final Number n) { return String.valueOf(n); }\n" +
-          "  public static " +
-          type +
-          " back(final String s) { return " +
-          body +
-          "; }\n}\n",
-        forwardOnly ? forwardFieldBridge("%1$sSrc", "%1$sTgt", row) : fieldBridge("%1$sSrc", "%1$sTgt", row),
-        runtimeMapper(forwardOnly, "", row)
-      ),
-      forward,
-      backward
-    );
-  }
-
-  private static final String WRITTEN_BACK = "#0(count=4)";
-
-  private static final String COUNT_TEXT = "#0(text=\"3\")";
-
-  private static final List<BackwardCell> BACKWARD_CELLS = backwardCells();
-
-  /**
-   * {@link #BACKWARD_CELLS}, built here so the class initializer stays small enough to instrument.
-   */
-  private static List<BackwardCell> backwardCells() {
-    return List.of(
-      countCell(false, "Long", "Long.valueOf(s)", null, null),
-      countCell(false, "long", "Long.parseLong(s)", null, null),
-      countCell(false, "Integer", "Integer.valueOf(s)", COUNT_TEXT, WRITTEN_BACK),
-      countCell(false, "int", "Integer.parseInt(s)", COUNT_TEXT, WRITTEN_BACK),
-      // A forward mapper never calls backward, so a backward no value of which the property holds
-      // is never asked to write one.
-      countCell(true, "Long", "Long.valueOf(s)", COUNT_TEXT, null)
-    );
-  }
-
-  /**
-   * A pair renaming one source property onto the target of another left under its own name, which
-   * then has nowhere to be written: the declarations, each with {@code %1$s} as the row's prefix
-   * and the last of them the runtime row, and the property both paths refuse by name. A strict pair
-   * refuses it whatever other rows it has, at whatever depth it is met; a kept property with a
-   * conversion of its own is a second write into the target, which a lenient pair refuses too.
-   */
-  private record KeptName(String name, String kept, List<String> declarations) {}
-
-  private static final List<KeptName> RENAMED_ONTO_A_KEPT_NAME = List.of(
-    new KeptName(
-      "a plain rename",
-      "label",
-      List.of(
-        "public record %1$sSrc(String n, String label) {}\n",
-        fieldBridge("%1$sSrc", "%1$sTgt", "to(%1$sSrc::n, %1$sTgt::label)"),
-        "public record %1$sTgt(String label) {}\n",
-        runtimeMapper(false, "", "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)")
-      )
-    ),
-    new KeptName(
-      "a rename through a transform",
-      "label",
-      List.of(
-        "public record %1$sSrc(Integer n, String label) {}\n",
-        fieldBridge("%1$sSrc", "%1$sTgt", "to(%1$sSrc::n, %1$sTgt::label, %1$sFn.class)"),
-        "public record %1$sTgt(String label) {}\n",
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          false,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, fn::forward, fn::backward)"
-        )
-      )
-    ),
-    new KeptName(
-      "a rename through a via row",
-      "b",
-      List.of(
-        "public record %1$sIn(String v) {}\n",
-        "public record %1$sOut(String v) {}\n",
-        VIA_IN_OUT,
-        "public record %1$sSrc(%1$sIn a, %1$sOut b) {}\n",
-        fieldBridge("%1$sSrc", "%1$sTgt", "via(%1$sSrc::a, %1$sTgt::b, %1$sVia.class)"),
-        "public record %1$sTgt(%1$sOut b) {}\n",
-        runtimeMapper(false, viaMapperOf("%1$sIn", "%1$sOut"), "<%1$sSrc, %1$sTgt>via(%1$sSrc::a, %1$sTgt::b, via)")
-      )
-    ),
-    new KeptName(
-      "a plain rename beside a value computed into another property",
-      "label",
-      List.of(
-        "public record %1$sSrc(String n, String label) {}\n",
-        fieldBridge("%1$sSrc", "%1$sTgt", "to(%1$sSrc::n, %1$sTgt::label)", "compute(%1$sTgt::z, %1$sMade.INSTANCE)"),
-        "public record %1$sTgt(String label, String z) {}\n",
-        MADE,
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::z, new %1$sMade())"
-        )
-      )
-    ),
-    new KeptName(
-      "a plain rename beside a constant on another property",
-      "label",
-      List.of(
-        "public record %1$sSrc(String n, String label) {}\n",
-        fieldBridge("%1$sSrc", "%1$sTgt", "to(%1$sSrc::n, %1$sTgt::label)", "constant(%1$sTgt::z, \"k\")"),
-        "public record %1$sTgt(String label, String z) {}\n",
-        runtimeMapper(
-          false,
-          "",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String>constant(%1$sTgt::z, \"k\")"
-        )
-      )
-    ),
-    new KeptName(
-      "a rename through a transform beside a value computed into another property",
-      "label",
-      List.of(
-        "public record %1$sSrc(Integer n, String label) {}\n",
-        fieldBridge(
-          "%1$sSrc",
-          "%1$sTgt",
-          "to(%1$sSrc::n, %1$sTgt::label, %1$sFn.class)",
-          "compute(%1$sTgt::z, %1$sMade.INSTANCE)"
-        ),
-        "public record %1$sTgt(String label, String z) {}\n",
-        MADE,
-        transformFn("Integer", "String", "\"#\" + a", "Integer.valueOf(b.substring(1))"),
-        runtimeMapper(
-          false,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, Integer, String>to(%1$sSrc::n, %1$sTgt::label, fn::forward, fn::backward)",
-          "<%1$sSrc, %1$sTgt, String>compute(%1$sTgt::z, new %1$sMade())"
-        )
-      )
-    ),
-    new KeptName(
-      "a kept property with a transform of its own",
-      "label",
-      List.of(
-        "public record %1$sSrc(String n, String label) {}\n",
-        fieldBridge(
-          "%1$sSrc",
-          "%1$sTgt",
-          "to(%1$sSrc::n, %1$sTgt::label)",
-          "to(%1$sSrc::label, %1$sTgt::label, %1$sFn.class)"
-        ),
-        "public record %1$sTgt(String label) {}\n",
-        transformFn("String", "String", "\"#\" + a", "b.substring(1)"),
-        runtimeMapper(
-          false,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String, String>to(%1$sSrc::label, %1$sTgt::label, fn::forward, fn::backward)"
-        )
-      )
-    ),
-    new KeptName(
-      "a lenient pair's kept property with a transform of its own",
-      "label",
-      List.of(
-        "public record %1$sSrc(String n, String label) {}\n",
-        forwardFieldBridge(
-          "%1$sSrc",
-          "%1$sTgt",
-          "to(%1$sSrc::n, %1$sTgt::label)",
-          "to(%1$sSrc::label, %1$sTgt::label, %1$sFn.class)"
-        ),
-        "public record %1$sTgt(String label) {}\n",
-        transformFn("String", "String", "\"#\" + a", "b.substring(1)"),
-        runtimeMapper(
-          true,
-          "    final var fn = new %1$sFn();\n",
-          "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::label)",
-          "<%1$sSrc, %1$sTgt, String, String>to(%1$sSrc::label, %1$sTgt::label, fn::forward, fn::backward)"
-        )
-      )
-    ),
-    new KeptName(
-      "a lenient pair's kept property with a via row of its own",
-      "b",
-      List.of(
-        "public record %1$sIn(String v) {}\n",
-        "public record %1$sOut(String v) {}\n",
-        VIA_IN_OUT,
-        "public record %1$sSrc(%1$sOut a, %1$sIn b) {}\n",
-        forwardFieldBridge(
-          "%1$sSrc",
-          "%1$sTgt",
-          "to(%1$sSrc::a, %1$sTgt::b)",
-          "via(%1$sSrc::b, %1$sTgt::b, %1$sVia.class)"
-        ),
-        "public record %1$sTgt(%1$sOut b) {}\n",
-        runtimeMapper(
-          true,
-          viaMapperOf("%1$sIn", "%1$sOut"),
-          "<%1$sSrc, %1$sTgt, %1$sOut>to(%1$sSrc::a, %1$sTgt::b)",
-          "<%1$sSrc, %1$sTgt>via(%1$sSrc::b, %1$sTgt::b, via)"
-        )
-      )
-    ),
-    new KeptName(
-      "a rename on a nested pair, below a pair with no rows",
-      "label",
-      List.of(
-        "@io.github.eschizoid.telescope.annotations.Bridge(%1$sTgt.class)\n" +
-          "public record %1$sSrc(String id, %1$sInner in) {}\n",
-        "public record %1$sTgt(String id, %1$sInnerDto in) {}\n",
-        "public record %1$sInner(String n, String label) {}\n",
-        fieldBridge("%1$sInner", "%1$sInnerDto", "to(%1$sInner::n, %1$sInnerDto::label)"),
-        "public record %1$sInnerDto(String label) {}\n",
-        "public class %1$sRuntime {\n" +
-          "  public static Object mapper() {\n" +
-          "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
-          "      io.github.eschizoid.telescope.mapping.Mapping.<%1$sInner, %1$sInnerDto, String>to(" +
-          "%1$sInner::n, %1$sInnerDto::label));\n  }\n}\n"
-      )
-    ),
-    new KeptName(
-      "a rename into a bean",
-      "value",
-      List.of(
-        "public record %1$sSrc(String n, String value) {}\n",
-        fieldBridge("%1$sSrc", "%1$sTgt", "to(%1$sSrc::n, %1$sTgt::getValue)"),
-        valueBean("%1$sTgt", "String", "\"q\""),
-        runtimeMapper(false, "", "<%1$sSrc, %1$sTgt, String>to(%1$sSrc::n, %1$sTgt::getValue)")
       )
     )
   );
@@ -13726,372 +11038,12 @@ class CrossPathCorpusTest {
     );
   }
 
-  /**
-   * A generic bean {@code %1$sBase<T bound>} whose one property, {@code value}, is declared {@code
-   * declared}, a type naming {@code T}; a source {@code %1$sSrc<X bound>} with a transform on it
-   * that passes its own variable through, on a field whose row reads it as the first of {@code
-   * converted} and writes it as the second, the types the conversion class declares; and a target
-   * {@code %1$sTgt} that fixes the variable to {@code fixed}. Each side's {@code sample()} holds
-   * the given value.
-   */
-  private static List<String> fixedByTarget(
-    final String bound,
-    final String declared,
-    final String fixed,
-    final String srcSample,
-    final String tgtSample,
-    final String converted
-  ) {
-    return List.of(
-      "public class %1$sBase<T" +
-        bound +
-        "> {\n" +
-        "  private " +
-        declared +
-        " value;\n" +
-        "  public " +
-        declared +
-        " getValue() { return value; }\n" +
-        "  public void setValue(final " +
-        declared +
-        " value) { this.value = value; }\n}\n",
-      "public class %1$sSrc<X" +
-        bound +
-        "> extends %1$sBase<X> {\n" +
-        "  public static %1$sSrc<" +
-        fixed +
-        "> sample() { final %1$sSrc<" +
-        fixed +
-        "> s = new %1$sSrc<>(); s.setValue(" +
-        srcSample +
-        "); return s; }\n}\n",
-      transformedField(false, "getValue", "%1$sSrc, %1$sTgt, " + converted),
-      "public class %1$sTgt extends %1$sBase<" +
-        fixed +
-        "> {\n" +
-        "  public static %1$sTgt sample() { final var t = new %1$sTgt(); t.setValue(" +
-        tgtSample +
-        "); return t; }\n}\n"
-    );
-  }
-
-  /**
-   * A converting row or a {@code via} row on {@code property} whose result a runtime row can be
-   * typed to return: the declarations, each with {@code %1$s} as the row's prefix and the last of
-   * them the runtime row. A row both paths convert, or refuse by the same name, is held to agree;
-   * one the processor still refuses while the runtime row runs is a registered divergence.
-   */
-  private record UncheckedConversion(String name, String property, List<String> declarations) {}
-
-  private static final List<UncheckedConversion> UNCHECKED_CONVERSIONS = List.of(
-    new UncheckedConversion(
-      "a target that fixes the variable to String, with a transform returning Object",
-      "value",
-      concat(
-        fixedByTarget("", "T", "String", "\"a\"", "\"q\"", "Object, Object"),
-        transformFn("Object", "Object", "\"<\" + a + \">\"", "b"),
-        witnessedRow(false, "getValue", "%1$sSrc, %1$sTgt, Object, Object")
-      )
-    ),
-    new UncheckedConversion(
-      "a target that fixes a variable bounded by Number to Integer, with a transform on Number",
-      "value",
-      concat(
-        fixedByTarget(" extends Number", "T", "Integer", "7", "41", "Number, Number"),
-        transformFn("Number", "Number", "a.intValue() + 1", "b.intValue() - 1"),
-        witnessedRow(false, "getValue", "%1$sSrc, %1$sTgt, Number, Number")
-      )
-    ),
-    new UncheckedConversion(
-      "a target that fixes the variable in a Map to String, with a transform on any Map",
-      "value",
-      concat(
-        fixedByTarget(
-          "",
-          "java.util.Map<String, T>",
-          "String",
-          "java.util.Map.of(\"k\", \"a\")",
-          "java.util.Map.of(\"k\", \"q\")",
-          "java.util.Map<?, ?>, java.util.Map<?, ?>"
-        ),
-        transformFn(
-          "java.util.Map<?, ?>",
-          "java.util.Map<?, ?>",
-          "java.util.Map.of(\"n\", String.valueOf(a.size()))",
-          "b"
-        ),
-        witnessedRow(false, "getValue", "%1$sSrc, %1$sTgt, java.util.Map, java.util.Map")
-      )
-    ),
-    new UncheckedConversion(
-      "a target that fixes the variable in an Optional to String, with a transform on any Optional",
-      "value",
-      concat(
-        fixedByTarget(
-          "",
-          "java.util.Optional<T>",
-          "String",
-          "java.util.Optional.of(\"a\")",
-          "java.util.Optional.of(\"q\")",
-          "java.util.Optional<?>, java.util.Optional<?>"
-        ),
-        transformFn("java.util.Optional<?>", "java.util.Optional<?>", "a.map(v -> \"<\" + v + \">\")", "b"),
-        witnessedRow(false, "getValue", "%1$sSrc, %1$sTgt, java.util.Optional, java.util.Optional")
-      )
-    ),
-    new UncheckedConversion(
-      "a target built through a generic builder its builder() fixes to String, with a transform returning Object",
-      "value",
-      List.of(
-        fixedByTarget("", "T", "String", "\"a\"", "\"q\"", "Object, Object").get(0),
-        fixedByTarget("", "T", "String", "\"a\"", "\"q\"", "Object, Object").get(1),
-        fixedByTarget("", "T", "String", "\"a\"", "\"q\"", "Object, Object").get(2),
-        "public class %1$sTgt {\n" +
-          "  private final String value;\n" +
-          "  %1$sTgt(final String value) { this.value = value; }\n" +
-          "  public String getValue() { return value; }\n" +
-          "  public static %1$sMaker<String> builder() { return new %1$sMaker<>(); }\n" +
-          "  public static %1$sTgt sample() { return new %1$sTgt(\"q\"); }\n}\n",
-        "public class %1$sMaker<T> {\n" +
-          "  private T value;\n" +
-          "  public %1$sMaker<T> value(final T value) { this.value = value; return this; }\n" +
-          "  public %1$sTgt build() { return new %1$sTgt((String) value); }\n}\n",
-        transformFn("Object", "Object", "\"<\" + a + \">\"", "b"),
-        witnessedRow(false, "getValue", "%1$sSrc, %1$sTgt, Object, Object")
-      )
-    ),
-    new UncheckedConversion(
-      "a row typed by both classes' arguments, with a transform on String",
-      "value",
-      List.of(
-        sampledGeneric("%1$sSrc<X>", "X value", "new %1$sSrc<>(\"a\")"),
-        transformedField(false, "value", "%1$sSrc<String>, %1$sTgt<String>, String, String"),
-        sampledGeneric("%1$sTgt<Y>", "Y value", "new %1$sTgt<>(\"q\")"),
-        transformFn("String", "String", "a + \"!\"", "b + \"?\""),
-        witnessedRow(false, "value", "%1$sSrc<String>, %1$sTgt<String>, String, String")
-      )
-    ),
-    new UncheckedConversion(
-      "a row typed by the source's argument under Number, with a transform on Integer",
-      "value",
-      List.of(
-        sampledGeneric("%1$sSrc<T extends Number>", "T value", "new %1$sSrc<>(7)"),
-        transformedField(false, "value", "%1$sSrc<Integer>, %1$sTgt, Integer, Integer"),
-        sampled("%1$sTgt", "Integer value", "new %1$sTgt(41)"),
-        transformFn("Integer", "Integer", "a + 1", "b - 1"),
-        witnessedRow(false, "value", "%1$sSrc<Integer>, %1$sTgt, Integer, Integer")
-      )
-    ),
-    new UncheckedConversion(
-      "a row typed by both classes' arguments, with a transform on String, given values of another class",
-      "value",
-      List.of(
-        sampledGeneric("%1$sSrc<X>", "X value", "new %1$sSrc<>(5)"),
-        transformedField(false, "value", "%1$sSrc<String>, %1$sTgt<String>, String, String"),
-        sampledGeneric("%1$sTgt<Y>", "Y value", "new %1$sTgt<>(6)"),
-        transformFn("String", "String", "a + \"!\"", "b + \"?\""),
-        witnessedRow(false, "value", "%1$sSrc<String>, %1$sTgt<String>, String, String")
-      )
-    ),
-    new UncheckedConversion(
-      "a row typed by the source's argument under Number, with a transform on Integer, given a Long",
-      "value",
-      List.of(
-        sampledGeneric("%1$sSrc<T extends Number>", "T value", "new %1$sSrc<>(7L)"),
-        transformedField(false, "value", "%1$sSrc<Integer>, %1$sTgt, Integer, Integer"),
-        sampled("%1$sTgt", "Integer value", "new %1$sTgt(41)"),
-        transformFn("Integer", "Integer", "a + 1", "b - 1"),
-        witnessedRow(false, "value", "%1$sSrc<Integer>, %1$sTgt, Integer, Integer")
-      )
-    ),
-    new UncheckedConversion(
-      "a row reading a variable bounded by Number as Object, with a backward returning Object",
-      "value",
-      List.of(
-        sampledGeneric("%1$sSrc<T extends Number>", "T value", "new %1$sSrc<>(7)"),
-        transformedField(false, "value", "%1$sSrc, %1$sTgt, Object, String"),
-        sampled("%1$sTgt", "String value", "new %1$sTgt(\"q\")"),
-        transformFn("Object", "String", "String.valueOf(a)", "b"),
-        witnessedRow(false, "value", "%1$sSrc, %1$sTgt, Object, String")
-      )
-    ),
-    new UncheckedConversion(
-      "a via row whose forward has an overload for Object besides the child, on a property both sides pass through",
-      "child",
-      List.of(
-        "public record %1$sCh(String name) {}\n",
-        "public record %1$sChDto(String name) {}\n",
-        "public class %1$sChMap {\n" +
-          "  public static %1$sChDto forward(final %1$sCh c) { return new %1$sChDto(\"f:\" + c.name()); }\n" +
-          "  public static %1$sChDto forward(final Object o) { return new %1$sChDto(\"o:\" + o); }\n" +
-          "  public static %1$sCh backward(final %1$sChDto d) { return new %1$sCh(d.name()); }\n}\n",
-        CHILD_BASE,
-        childBean("%1$sSrc<X>", "X", "%1$sSrc<%1$sCh>", "new %1$sCh(\"a\")"),
-        viaChild("getChild"),
-        childBean("%1$sTgt<Y>", "Y", "%1$sTgt<%1$sChDto>", "new %1$sChDto(\"q\")"),
-        "public class %1$sRuntime {\n" +
-          "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
-          "  public static Object mapper() {\n" +
-          "    final var child = io.github.eschizoid.telescope.Telescope.mapper(%1$sCh.class, %1$sChDto.class,\n" +
-          "      io.github.eschizoid.telescope.mapping.Mapping.to(%1$sCh::name, %1$sChDto::name, n -> \"f:\" + n, n -> n));\n" +
-          "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
-          "      io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sTgt>via(%1$sSrc::getChild, %1$sTgt::getChild," +
-          " child));\n  }\n}\n"
-      )
-    ),
-    new UncheckedConversion(
-      "a via row whose forward has an overload for String besides the child, on a property both sides pass through",
-      "child",
-      List.of(
-        "public record %1$sCh(String name) {}\n",
-        "public record %1$sChDto(String name) {}\n",
-        "public class %1$sChMap {\n" +
-          "  public static %1$sChDto forward(final %1$sCh c) { return new %1$sChDto(\"f:\" + c.name()); }\n" +
-          "  public static %1$sChDto forward(final String o) { return new %1$sChDto(\"s:\" + o); }\n" +
-          "  public static %1$sCh backward(final %1$sChDto d) { return new %1$sCh(d.name()); }\n}\n",
-        CHILD_BASE,
-        childBean("%1$sSrc<X>", "X", "%1$sSrc<%1$sCh>", "new %1$sCh(\"a\")"),
-        viaChild("getChild"),
-        childBean("%1$sTgt<Y>", "Y", "%1$sTgt<%1$sChDto>", "new %1$sChDto(\"q\")"),
-        "public class %1$sRuntime {\n" +
-          "  @SuppressWarnings({\"rawtypes\", \"unchecked\"})\n" +
-          "  public static Object mapper() {\n" +
-          "    final var child = io.github.eschizoid.telescope.Telescope.mapper(%1$sCh.class, %1$sChDto.class,\n" +
-          "      io.github.eschizoid.telescope.mapping.Mapping.to(%1$sCh::name, %1$sChDto::name, n -> \"f:\" + n, n -> n));\n" +
-          "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
-          "      io.github.eschizoid.telescope.mapping.Mapping.<%1$sSrc, %1$sTgt>via(%1$sSrc::getChild, %1$sTgt::getChild," +
-          " child));\n  }\n}\n"
-      )
-    )
-  );
-
-  /**
-   * What {@code attempt}'s result holds as {@code property}, read through its record accessor or
-   * its getter, inherited or not, with the value's class, each without the row's {@code prefix}; or
-   * the refusal.
-   */
-  private static String propertyHeld(final String prefix, final String property, final Attempt attempt) {
-    try {
-      final var out = attempt.get();
-      final var type = out.getClass();
-      final var getter = type.isRecord()
-        ? type.getMethod(property)
-        : type.getMethod("get" + Character.toUpperCase(property.charAt(0)) + property.substring(1));
-      final var value = getter.invoke(out);
-      final var held = property + "=" + value + ", a " + (value == null ? "null" : value.getClass().getSimpleName());
-      return held.replace(prefix, "");
-    } catch (final InvocationTargetException e) {
-      return REFUSED + (e.getCause() == null ? e : e.getCause()).getClass().getSimpleName();
-    } catch (final ReflectiveOperationException | RuntimeException e) {
-      return REFUSED + e.getClass().getSimpleName();
-    }
-  }
-
-  /** As {@link #propertyHeld}, with a refusal's message. */
-  private static String namedHeld(final String prefix, final String property, final Attempt attempt) {
-    try {
-      return heldOrThrow(prefix, property, attempt);
-    } catch (final InvocationTargetException e) {
-      final var cause = e.getCause() == null ? e : e.getCause();
-      return REFUSED + cause.getClass().getSimpleName() + ": " + cause.getMessage();
-    } catch (final ReflectiveOperationException | RuntimeException e) {
-      return REFUSED + e.getClass().getSimpleName() + ": " + e.getMessage();
-    }
-  }
-
-  /**
-   * What {@code attempt}'s result holds as {@code property}, as {@link #propertyHeld} renders it.
-   */
-  private static String heldOrThrow(final String prefix, final String property, final Attempt attempt)
-    throws ReflectiveOperationException {
-    final var out = attempt.get();
-    final var type = out.getClass();
-    final var getter = type.isRecord()
-      ? type.getMethod(property)
-      : type.getMethod("get" + Character.toUpperCase(property.charAt(0)) + property.substring(1));
-    final var value = getter.invoke(out);
-    final var held = property + "=" + value + ", a " + (value == null ? "null" : value.getClass().getSimpleName());
-    return held.replace(prefix, "");
-  }
-
-  /**
-   * The direction a converting row on {@code value} was refused in, and the member type the refusal
-   * names where it names one; the call and the reason a {@code via} row on {@code child} was
-   * refused for; or the compilation, where nothing refused the row.
-   */
-  private static String refusalOfConversion(final ProcessorHarness.Compilation processed) {
-    for (final var direction : List.of("forward", "backward")) {
-      for (final var reason : List.of("takes no value", "returns", "has several overloads")) {
-        if (processed.hasError("via(...) of 'child': ") && processed.hasError("'s " + direction + " " + reason)) {
-          return REFUSED + "via row " + direction + " " + reason;
-        }
-      }
-    }
-    for (final var direction : List.of("forward", "backward")) {
-      if (!processed.hasError("a converting row of 'value' does not fit " + direction)) continue;
-      final var member = Pattern.compile("the member it is written through takes (\\S+)").matcher(
-        processed.errorMessages()
-      );
-      return (
-        REFUSED + "does not fit " + direction + (member.find() ? ", through a member taking " + member.group(1) : "")
-      );
-    }
-    return describe(processed);
-  }
-
   /** {@code head} followed by {@code tail}. */
   static List<String> concat(final List<String> head, final String... tail) {
     final var all = new ArrayList<>(head);
     all.addAll(List.of(tail));
     return List.copyOf(all);
   }
-
-  /**
-   * Shapes the processor refuses by the property's name while a runtime row still runs, each with
-   * the generated path's refusal and then what the runtime gives forward and backward. The runtime
-   * row hands its functions, or a {@code via} row its mapper, whatever it reads, so a value that
-   * does not fit the type of the property it is read from is converted where it happens to fit, and
-   * otherwise throws a bare {@code ClassCastException} where the code it reaches checks its class.
-   *
-   * <p>An entry no row exercises, or whose row either path stops giving, fails the test.
-   */
-  private static final Map<String, List<String>> UNCHECKED_CONVERSION_DIVERGENCES = Map.ofEntries(
-    // Inherent, in this entry and the next: a runtime row's functions are typed by javac
-    // against the target accessor, so a result whose arguments do not fit reaches the
-    // property
-    // only through an unchecked cast in user code, which the runtime cannot tell from a
-    // checked
-    // one. The generated path reads the transform's declared type and refuses it by name.
-    Map.entry(
-      "a target that fixes the variable in a Map to String, with a transform on any Map",
-      List.of(REFUSED + "does not fit forward", "value={n=1}, a Map1", "value={k=q}, a Map1")
-    ),
-    Map.entry(
-      "a target that fixes the variable in an Optional to String, with a transform on any Optional",
-      List.of(REFUSED + "does not fit forward", "value=Optional[<a>], a Optional", "value=Optional[q], a Optional")
-    ),
-    // Inherent, in this entry and the next: a runtime row's conversion is bound where the
-    // row is written, so javac picks an overloaded method there from the property's real
-    // type. The bridge is compiled once against the erased variable and sees only Object,
-    // and no generated source can make that static choice. Dispatching on the value's class
-    // would pick by a different rule. The processor refuses by name.
-    Map.entry(
-      "a via row whose forward has an overload for Object besides the child, on a property both sides pass through",
-      List.of(
-        REFUSED + "via row forward has several overloads",
-        "child=ChDto[name=f:a], a ChDto",
-        "child=Ch[name=q], a Ch"
-      )
-    ),
-    Map.entry(
-      "a via row whose forward has an overload for String besides the child, on a property both sides pass through",
-      List.of(
-        REFUSED + "via row forward has several overloads",
-        "child=ChDto[name=f:a], a ChDto",
-        "child=Ch[name=q], a Ch"
-      )
-    )
-  );
 
   /**
    * A {@code via} row naming a class on a property typed by a type variable: the declarations other
@@ -15801,97 +12753,6 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * A {@code via} result written into a member: the type the mapper's method returns, the
-   * expression it returns for the {@code Integer} 5 it is handed, the member's type, a sample of
-   * it, and what both paths owe, the member's rendering or, where Java's assignment converts no
-   * value of the result into the member, the named refusal's result and member classes.
-   */
-  private record ResultFit(String result, String returned, String member, String sample, String owed) {}
-
-  private static final List<ResultFit> RESULT_FITS = List.of(
-    new ResultFit("int", "w + 1", "long", "0L", "6"),
-    new ResultFit("int", "w + 1", "float", "0f", "6.0"),
-    new ResultFit("int", "w + 1", "double", "0d", "6.0"),
-    new ResultFit("Integer", "w + 1", "long", "0L", "6"),
-    new ResultFit("short", "(short) (w + 1)", "int", "0", "6"),
-    new ResultFit("char", "(char) ('a' + w)", "int", "0", "102"),
-    new ResultFit("int", "w + 1", "Integer", "0", "6"),
-    new ResultFit("Integer", "w + 1", "int", "0", "6"),
-    new ResultFit("int", "w + 1", "Number", "0", "6"),
-    new ResultFit("int", "w + 1", "Object", "0", "6"),
-    new ResultFit("int", "w + 1", "short", "(short) 0", REFUSED + "Integer Short"),
-    new ResultFit("int", "w + 1", "Long", "0L", REFUSED + "Integer Long"),
-    new ResultFit("int", "w + 1", "Double", "0d", REFUSED + "Integer Double"),
-    new ResultFit("Integer", "w + 1", "Long", "0L", REFUSED + "Integer Long"),
-    new ResultFit("short", "(short) (w + 1)", "Integer", "0", REFUSED + "Short Integer"),
-    new ResultFit("long", "w + 1L", "int", "0", REFUSED + "Long Integer")
-  );
-
-  /**
-   * One cell of the grid below: its prefix, the fit, the member written, whether the result is
-   * written back into the source, and whether the row names the mapper's two methods rather than
-   * its class.
-   */
-  private record ResultCell(String prefix, ResultFit fit, ResultMember member, boolean backward, boolean methods) {
-    String side() {
-      return backward ? "source" : "target";
-    }
-  }
-
-  /**
-   * The declarations of {@code cell}: the side written holds {@code v} as the fit's member type,
-   * through the cell's member, and the other side is a record holding an {@code Integer}; the
-   * mapper returns the fit's result into the side written and an {@code Integer} out of it; a field
-   * declaring the row; and a class building the runtime mapper from the same row.
-   */
-  private static List<String> resultCellDeclarations(final ResultCell cell) {
-    final var fit = cell.fit();
-    final var written = cell
-      .member()
-      .declaration.formatted("%1$s" + (cell.backward() ? "Src" : "Tgt"), fit.member(), fit.sample());
-    final var other = ResultMember.RECORD.declaration.formatted(
-      "%1$s" + (cell.backward() ? "Tgt" : "Src"),
-      "Integer",
-      "5"
-    );
-    final var into = "  public static " + fit.result() + " %2$s(final Integer w) { return " + fit.returned() + "; }\n";
-    final var outOf = "  public static Integer %2$s(final " + fit.member() + " x) { return 0; }\n";
-    final var mapper =
-      "public class %1$sHw {\n" +
-      (cell.backward()
-        ? outOf.formatted("", "forward") + into.formatted("", "backward")
-        : into.formatted("", "forward") + outOf.formatted("", "backward")) +
-      "}\n";
-    final var srcAccessor = cell.backward() ? cell.member().accessor : "v";
-    final var tgtAccessor = cell.backward() ? "v" : cell.member().accessor;
-    final var row = cell.methods()
-      ? "via(%1$sSrc::" + srcAccessor + ", %1$sTgt::" + tgtAccessor + ", %1$sHw::forward, %1$sHw::backward)"
-      : "via(%1$sSrc::" + srcAccessor + ", %1$sTgt::" + tgtAccessor + ", %1$sHw.class)";
-    return List.of(
-      cell.backward() ? written : other,
-      cell.backward() ? other : written,
-      mapper,
-      fieldBridge("%1$sSrc", "%1$sTgt", row),
-      "public class %1$sRuntime {\n" +
-        "  public static io.github.eschizoid.telescope.conversion.TwoWayMapper<%1$sSrc, %1$sTgt> mapper() {\n" +
-        "    return io.github.eschizoid.telescope.Telescope.mapper(%1$sSrc.class, %1$sTgt.class,\n" +
-        "      io.github.eschizoid.telescope.mapping.Mapping." +
-        row +
-        ");\n  }\n}\n"
-    );
-  }
-
-  /** {@code declarations} of the cell with {@code prefix}, as sources of this test's package. */
-  private static List<JavaFileObject> cellSources(final String prefix, final List<String> declarations) {
-    final var head = "package " + PACKAGE + ";\n";
-    return declarations
-      .stream()
-      .map(declaration -> declaration.formatted(prefix))
-      .map(code -> source(declaredName(code), head + code))
-      .toList();
-  }
-
-  /**
    * A generic or raw {@code via} result: the mapper's forward as declared, the source's property
    * type and a sample of it, the target's property type, and what both paths owe, the target's
    * rendering or {@link #REFUSED} and a fragment of the refusal both paths name the row with.
@@ -16450,21 +13311,6 @@ class CrossPathCorpusTest {
   }
 
   /**
-   * The message of what {@code attempt} threw, or of what a method it called reflectively threw, or
-   * null when it threw nothing.
-   */
-  private static String refusalOf(final Attempt attempt) {
-    try {
-      attempt.get();
-      return null;
-    } catch (final InvocationTargetException e) {
-      return String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
-    } catch (final ReflectiveOperationException | RuntimeException e) {
-      return String.valueOf(e.getMessage());
-    }
-  }
-
-  /**
    * A formatted row on a {@code @Bridge} field, through both paths: the declarations, each with
    * {@code %1$s} as the cell's prefix, and what both paths owe forward, backward and in {@code
    * patch}. The field, {@code %1$sSrcCarrier.MAPPER}, is read once from the compilation the
@@ -16833,43 +13679,6 @@ class CrossPathCorpusTest {
         null
       )
     );
-  }
-
-  /**
-   * Formatted rows the generated path refuses and the runtime builds, each with the fragment the
-   * generated path refuses it with. The generated bridge holds the formatter as a constant built
-   * when its class loads, from a pattern the processor reads and checks while it compiles, so it
-   * needs the pattern's text and a field it can name for the zone or the locale; a value a call
-   * computes exists only once the mapper is built, which is when the runtime reads it.
-   *
-   * <p>An entry keeps its cell's generated side from failing and nothing else: the runtime side is
-   * held to the cell's owed shapes, and an entry no cell reaches fails.
-   */
-  private static final Map<String, String> FORMATTED_GENERATED_LIMITS = Map.of(
-    // Inherent: the processor needs the pattern's text, which a call computes only at run
-    // time.
-    "a pattern computed when the mapper is built",
-    "takes the pattern of a toFormatted row as a string constant",
-    // Inherent: the bridge's constant formatter names the zone as a field; a call has no
-    // name.
-    "a zone given as a call",
-    "takes the zone of a toFormattedOneWay row as a static final field",
-    // Inherent: the bridge's constant formatter names the locale as a field; a call has no
-    // name.
-    "a locale given as a call",
-    "takes the locale of a toFormattedNumberOneWay row as a static final field"
-  );
-
-  /** The message a field's initializer fails with, or null where it does not fail. */
-  private static String initializerFailure(final Attempt read) {
-    try {
-      read.get();
-      return null;
-    } catch (final ExceptionInInitializerError e) {
-      return String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
-    } catch (final ReflectiveOperationException | RuntimeException e) {
-      return String.valueOf(e.getMessage());
-    }
   }
 
   // ---------------------------------------------------------------- map(...).to(...) chains
@@ -18355,5 +15164,67 @@ class CrossPathCorpusTest {
       if (!fromRuntime.equals(cell.owed())) failures.add(cell.field() + " runtime gave " + fromRuntime);
     }
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  /**
+   * A loader of every class {@code compilation} produced, which also serves the resources its
+   * processors wrote, so a chain's field finds the provider registered for it.
+   */
+  private static final class ServicesLoader extends ClassLoader {
+
+    private final Map<String, byte[]> classes;
+    private final Map<String, String> resources;
+
+    ServicesLoader(final ProcessorHarness.Compilation compilation) {
+      super(CrossPathCorpusTest.class.getClassLoader());
+      this.classes = Map.copyOf(compilation.classes());
+      this.resources = Map.copyOf(compilation.resources());
+    }
+
+    // A class of the compilation is defined here before the parent is asked, since the classes the
+    // same sources compiled without the processor are defined in the parent under the same names.
+    @Override
+    protected Class<?> loadClass(final String name, final boolean resolve) throws ClassNotFoundException {
+      synchronized (getClassLoadingLock(name)) {
+        final var bytes = classes.get(name);
+        if (bytes == null) return super.loadClass(name, resolve);
+        final var loaded = findLoadedClass(name);
+        return loaded != null ? loaded : defineClass(name, bytes, 0, bytes.length);
+      }
+    }
+
+    @Override
+    protected URL findResource(final String name) {
+      final var text = resources.get(name);
+      if (text == null) return null;
+      final var bytes = text.getBytes(StandardCharsets.UTF_8);
+      try {
+        return URL.of(
+          URI.create("mem:/" + name),
+          new URLStreamHandler() {
+            @Override
+            protected URLConnection openConnection(final URL url) {
+              return new URLConnection(url) {
+                @Override
+                public void connect() {}
+
+                @Override
+                public InputStream getInputStream() {
+                  return new ByteArrayInputStream(bytes);
+                }
+              };
+            }
+          }
+        );
+      } catch (final MalformedURLException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+
+    @Override
+    protected Enumeration<URL> findResources(final String name) {
+      final var url = findResource(name);
+      return url == null ? Collections.emptyEnumeration() : Collections.enumeration(List.of(url));
+    }
   }
 }

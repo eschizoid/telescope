@@ -16,13 +16,6 @@ import java.util.List;
  */
 public interface BridgeProvider {
   /**
-   * The resource path, followed by a class's binary name, under which the processor lists the pairs
-   * of the class's mapper fields, one {@code source -> target} line each, when it compiled the
-   * class without the javac tree API and so compiled none of their words.
-   */
-  String UNREAD_ROWS_PREFIX = "META-INF/telescope/unread-bridge-fields/";
-
-  /**
    * Where the processor records, per class by its binary name, each chain it read and generated no
    * mapper for, as the field's name and why, which the runtime path's warning names.
    */
@@ -37,8 +30,7 @@ public interface BridgeProvider {
 
   /**
    * The resource under which the processor lists, one binary name per line, every class it wrote a
-   * record of under {@link #BRIDGE_FIELDS_PREFIX} or {@link #UNREAD_ROWS_PREFIX}, one list per
-   * compilation.
+   * record of under {@link #BRIDGE_FIELDS_PREFIX}, one list per compilation.
    */
   String BRIDGE_FIELD_CLASSES = "META-INF/telescope/bridge-field-classes";
 

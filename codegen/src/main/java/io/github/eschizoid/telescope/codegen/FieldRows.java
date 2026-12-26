@@ -1,7 +1,6 @@
 package io.github.eschizoid.telescope.codegen;
 
 import com.sun.source.tree.ArrayAccessTree;
-import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ConditionalExpressionTree;
 import com.sun.source.tree.ExpressionTree;
@@ -18,7 +17,6 @@ import com.sun.source.tree.TypeCastTree;
 import com.sun.source.tree.UnaryTree;
 import com.sun.source.tree.VariableTree;
 import com.sun.source.util.TreePath;
-import com.sun.source.util.TreePathScanner;
 import com.sun.source.util.TreeScanner;
 import com.sun.source.util.Trees;
 import io.github.eschizoid.telescope.internal.pairing.ChainRules;
@@ -45,7 +43,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiFunction;
-import java.util.function.Function;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
@@ -67,21 +64,21 @@ import javax.lang.model.util.ElementFilter;
 import javax.lang.model.util.Elements;
 
 /**
- * Reads the rows of a {@code @Bridge} field's {@code Telescope.mapper(...)} or {@code
- * Telescope.mapperForward(...)} initializer into the configuration the bridge emitter takes for a
- * pair. A row the generated bridge cannot express is refused by name, on the row.
+ * Reads the words of a {@code map(...).to(...)} or {@code mapAll(...).to(...)} chain a static final
+ * field holds into the configuration the emitter takes for its pair. A word the generated code
+ * cannot express is refused by name, on the word.
  *
- * <p>The rows are read during a processing round, when the bridge can still be written. The tree
- * API resolves a method reference there by attributing the expression on demand, so a row names the
- * accessor or method its reference resolves to rather than one guessed from its text. Every
- * initializer the reader accepts holds only class literals, method references, literals and other
- * fields, so nothing it attributes is a lambda or class body the compiler attributes again later.
+ * <p>The words are read during a processing round, when the class can still be written. The tree
+ * API resolves a method reference there by attributing the expression on demand, so a word names
+ * the accessor or method its reference resolves to rather than one guessed from its text. Every
+ * chain the reader accepts holds only class literals, method references, literals and other fields,
+ * so nothing it attributes is a lambda or class body the compiler attributes again later.
  *
  * <p>A converter, a supplier, a default and a constant are each compiled as a small class the
- * reader writes beside the bridge: a {@code BridgeFn} for a conversion, a {@code Supplier} for a
- * value the target is filled with. The bridge converts through such a class as it converts through
- * a class a row names, so every check the emitter makes on a conversion or a supplier applies to
- * the row unchanged.
+ * reader writes beside the generated class: a {@code BridgeFn} for a conversion, a {@code Supplier}
+ * for a value the target is filled with. The generated class converts through such a class as it
+ * converts through a class a word names, so every check the emitter makes on a conversion or a
+ * supplier applies to the word unchanged.
  */
 final class FieldRows {
 
@@ -89,10 +86,6 @@ final class FieldRows {
 
   /** The name of the source a generated bridge's {@code forward} is handed. */
   static final String SOURCE = "s";
-
-  private static final String MAPPING_FQN = "io.github.eschizoid.telescope.mapping.Mapping";
-  private static final String BRIDGE_FQN = "io.github.eschizoid.telescope.annotations.Bridge";
-  private static final Set<String> DISPATCHING = Set.of("mapper", "mapperForward");
 
   /** What the reader found for a field. */
   sealed interface Result permits Parsed, Refused {}
@@ -188,51 +181,6 @@ final class FieldRows {
   }
 
   /**
-   * A row writing the source property {@code source} into the target through a path: the properties
-   * the path steps through from the target, in order, and the method each is read by. {@code order}
-   * is the row's place among the field's rows.
-   */
-  record TargetPath(String source, List<String> properties, List<String> methods, int order) {
-    /** The properties the path steps through, joined with dots, as the shared spec names it. */
-    String name() {
-      return String.join(".", properties);
-    }
-  }
-
-  /**
-   * A row reading the source through one path and writing the value into the target through
-   * another: {@code read} steps through the source, with no target property, and {@code written}
-   * through the target, with no source property. Both carry the row's place among the field's rows.
-   */
-  record PathToPath(SourcePath read, TargetPath written) {}
-
-  /**
-   * The predicate a {@code when(...)} row gates its inner row on, and what a failure of it names:
-   * {@code predicate} is a {@code Predicate} written as Java, a {@code static final} field holding
-   * one when {@code held}, and otherwise a method reference that takes a cast to the type it tests;
-   * {@code inner} the class of the row the runtime builds for the inner row, and {@code
-   * sourceField} the method name of the source accessor it names, or null. A gated row's target
-   * property is the key of {@link Parsed#gatedTargets}, and a gated path's place among the rows the
-   * key of {@link Parsed#gatedPaths}.
-   */
-  record Gate(String predicate, boolean held, String inner, String sourceField, boolean served) {
-    Gate(final String predicate, final boolean held, final String inner, final String sourceField) {
-      this(predicate, held, inner, sourceField, false);
-    }
-
-    /** The Java expression testing {@code value}, of type {@code type}. */
-    String test(final String type, final String value) {
-      if (served) return "((java.lang.Boolean) " + predicate.replace(SERVED_VALUE, value) + ")";
-      return held
-        ? predicate + ".test(" + value + ")"
-        : "((java.util.function.Predicate<? super " + type + ">) " + predicate + ").test(" + value + ")";
-    }
-  }
-
-  /** Where the value a service predicate tests stands in its expression. */
-  private static final String SERVED_VALUE = "$value$";
-
-  /**
    * A row calling a service: the service's class and the row as it is written, as {@code
    * compute(OrderLine::getUnitPrice, service(Catalog::price))}, in the words the runtime path names
    * it by.
@@ -277,16 +225,6 @@ final class FieldRows {
     return name.contentEquals(SERVICE_CALL_FQN) || name.contentEquals(SERVICE_SUPPLIER_FQN);
   }
 
-  /** The rows a {@code when(...)} row gates, by the class the runtime builds for each. */
-  private static final Set<String> GATED = Set.of(
-    "TelescopeTo",
-    "FromTelescopeTo",
-    "TelescopeToTelescope",
-    "Constant",
-    "Compute",
-    "ComputeFromSource"
-  );
-
   /** A class the reader writes beside the bridge, by qualified name, with its source. */
   record GeneratedClass(String qualifiedName, String source, String service) {
     GeneratedClass(final String qualifiedName, final String source) {
@@ -326,15 +264,6 @@ final class FieldRows {
   }
 
   /**
-   * The simple name of the bridge a {@code @Bridge} field declares for {@code source} and {@code
-   * target}, written in the package of the field's class: named by the pair, which one declaration
-   * per pair keeps unique, so renaming or moving the field leaves it as it is.
-   */
-  static String bridgeSimpleName(final TypeElement source, final TypeElement target) {
-    return source.getSimpleName() + "To" + target.getSimpleName() + "Bridge";
-  }
-
-  /**
    * The constant a generated mapper holds naming the field it was written for, as {@code
    * shop.OrderMappers#ORDER}.
    */
@@ -358,61 +287,6 @@ final class FieldRows {
   /** The chain field {@code field} as {@code Carrier#FIELD}, the key of the pairs below it. */
   static String chainKey(final VariableElement field) {
     return ((TypeElement) field.getEnclosingElement()).getQualifiedName() + "#" + field.getSimpleName();
-  }
-
-  /**
-   * The simple name of the bridge {@code field} declares, read from the pair its {@code
-   * TwoWayMapper<A, B>} or {@code Mapper<A, B>} type names, else from the class literals of its
-   * initializer, or null when neither names the pair.
-   */
-  String bridgeSimpleName(final VariableElement field) {
-    if (field.asType() instanceof DeclaredType declared && declared.getTypeArguments().size() == 2) {
-      final var source = declared.getTypeArguments().get(0);
-      final var target = declared.getTypeArguments().get(1);
-      if (
-        source instanceof DeclaredType s &&
-        s.asElement() instanceof TypeElement sourceType &&
-        target instanceof DeclaredType t &&
-        t.asElement() instanceof TypeElement targetType
-      ) {
-        return bridgeSimpleName(sourceType, targetType);
-      }
-    }
-    final var call = initializerCall(field);
-    final var path = trees.getPath(field);
-    if (call == null || path == null) return null;
-    final var pair = literalPair(path.getCompilationUnit(), call, (TypeElement) field.getEnclosingElement());
-    return pair == null ? null : bridgeSimpleName(pair.get(0), pair.get(1));
-  }
-
-  /** Whether {@code field} is declared as a {@code Mapper}, or a chain, which converts one way. */
-  static boolean oneWayField(final VariableElement field) {
-    return (
-      field.asType() instanceof DeclaredType declared &&
-      declared.asElement() instanceof TypeElement type &&
-      (type.getQualifiedName().contentEquals("io.github.eschizoid.telescope.conversion.Mapper") ||
-        type.getQualifiedName().contentEquals("io.github.eschizoid.telescope.MapChain"))
-    );
-  }
-
-  /** {@code USER_DTO} as {@code UserDto}, and {@code userDto} as {@code UserDto}. */
-  static String camel(final String name) {
-    if (!name.equals(name.toUpperCase())) return Character.toUpperCase(name.charAt(0)) + name.substring(1);
-    final var out = new StringBuilder();
-    for (final var part : name.toLowerCase().split("_")) {
-      if (part.isEmpty()) continue;
-      out.append(Character.toUpperCase(part.charAt(0))).append(part.substring(1));
-    }
-    return out.toString();
-  }
-
-  /** Whether {@code element} carries {@code @Bridge}. */
-  static boolean annotatedBridge(final Element element) {
-    for (final var mirror : element.getAnnotationMirrors()) {
-      final var type = (TypeElement) mirror.getAnnotationType().asElement();
-      if (type.getQualifiedName().contentEquals(BRIDGE_FQN)) return true;
-    }
-    return false;
   }
 
   /** The class a class-literal argument names, or null when the argument is not one. */
@@ -501,12 +375,12 @@ final class FieldRows {
   }
 
   /**
-   * What keeps a {@code @Bridge} field or a chain from being read: a type the compilation does not
-   * have, which {@code declaring} names as a supertype, where {@code property} is null, or as the
-   * type of its property or method {@code property}. {@code awaited} where a source of this
-   * compilation names it: javac enters the sources again each round, so a later round may supply
-   * the type. A class file's missing type stays missing for the whole compilation once javac has
-   * read the class, whatever a later round writes.
+   * What keeps a chain from being read: a type the compilation does not have, which {@code
+   * declaring} names as a supertype, where {@code property} is null, or as the type of its property
+   * or method {@code property}. {@code awaited} where a source of this compilation names it: javac
+   * enters the sources again each round, so a later round may supply the type. A class file's
+   * missing type stays missing for the whole compilation once javac has read the class, whatever a
+   * later round writes.
    */
   record Unread(TypeElement declaring, String property, TypeMirror missing, boolean awaited) {}
 
@@ -518,11 +392,11 @@ final class FieldRows {
   }
 
   /**
-   * What keeps a {@code @Bridge} field, a {@code map} chain or an {@code apply} chain declared in
-   * {@code outermost}, a top-level class, or in a class nested in it, from being read ({@link
-   * #unread}), one a later round may supply first, or null where nothing does. Reading one field's
-   * rows can type the initializers of the others in its class, and javac keeps an error it reports
-   * then, so the fields of such a class are read together, once nothing they reach is missing.
+   * What keeps a {@code map} chain or an {@code apply} chain declared in {@code outermost}, a
+   * top-level class, or in a class nested in it, from being read ({@link #unread}), one a later
+   * round may supply first, or null where nothing does. Reading one field's rows can type the
+   * initializers of the others in its class, and javac keeps an error it reports then, so the
+   * fields of such a class are read together, once nothing they reach is missing.
    */
   Unread classUnread(final TypeElement outermost) {
     final var pending = new ArrayList<TypeElement>(List.of(outermost));
@@ -532,9 +406,7 @@ final class FieldRows {
       pending.addAll(ElementFilter.typesIn(type.getEnclosedElements()));
       for (final var declared : ElementFilter.fieldsIn(type.getEnclosedElements())) {
         if (!(trees.getTree(declared) instanceof VariableTree tree)) continue;
-        if (!bridgeAnnotated(tree) && chainSides(declared).isEmpty() && applySides(tree.getInitializer()) == null) {
-          continue;
-        }
+        if (chainSides(declared).isEmpty() && applySides(tree.getInitializer()) == null) continue;
         final var reached = unread(declared, initializerCall(declared));
         if (reached != null && reached.awaited()) return reached;
         if (lacking == null) lacking = reached;
@@ -680,7 +552,6 @@ final class FieldRows {
         source.asType(),
         target.asType(),
         List.of(),
-        false,
         new PairWalk.Decisions<>() {
           @Override
           public boolean ownBridge(
@@ -879,173 +750,6 @@ final class FieldRows {
     return scopedType(unit, literal.getExpression(), enclosing);
   }
 
-  /**
-   * The {@code Telescope.mapper} and {@code mapperForward} calls in {@code type}, a class that
-   * declares a {@code @Bridge} field, that the class may not make. The runtime hands a field's
-   * bridge to a call from the class's static initialiser for the field's pair, so the class makes
-   * only calls it can be read to make safely: each one the whole initializer of a static field,
-   * naming its classes as literals, for the pair of a {@code @Bridge} field when it is that field,
-   * and for a pair no {@code @Bridge} field of the class declares otherwise. Every other call is
-   * returned, whatever its arguments: one in a method, a lambda or a block, one passed through a
-   * helper, one nested in another call, one naming its classes by a variable. A nested class is its
-   * own caller, with a static initialiser of its own, and is left out.
-   *
-   * <p>The calls are matched by their names and their class literals resolved by name, so nothing
-   * outside a field's own initializer is attributed during the round: attributing a class body
-   * there, a lambda's or an anonymous class's, leaves state the compiler trips over when it
-   * attributes the body again.
-   */
-  List<MethodInvocationTree> unsanctionedCalls(final TypeElement type) {
-    final var path = trees.getPath(type);
-    if (path == null || !(path.getLeaf() instanceof ClassTree declaration)) return List.of();
-    final var unit = path.getCompilationUnit();
-    final var sanctioned = sanctionedCalls(type);
-    final var found = new ArrayList<MethodInvocationTree>();
-    final var scanner = new TreeScanner<Void, Void>() {
-      @Override
-      public Void visitMethodInvocation(final MethodInvocationTree node, final Void unused) {
-        if (namesFactory(unit, node) && !sanctioned.contains(node)) found.add(node);
-        return super.visitMethodInvocation(node, unused);
-      }
-
-      @Override
-      public Void visitClass(final ClassTree node, final Void unused) {
-        return null;
-      }
-    };
-    for (final var member : declaration.getMembers()) {
-      if (!(member instanceof ClassTree)) scanner.scan(member, null);
-    }
-    return found;
-  }
-
-  /**
-   * The mapper-factory calls {@code type} may make: each one the whole initializer of a static
-   * field, naming its classes as literals, for the pair of a {@code @Bridge} field when it is that
-   * field, and for a pair no {@code @Bridge} field of the class declares otherwise. A field of an
-   * interface is static whether or not it says so.
-   */
-  Set<Tree> sanctionedCalls(final TypeElement type) {
-    final var path = trees.getPath(type);
-    if (path == null || !(path.getLeaf() instanceof ClassTree declaration)) return Set.of();
-    final var unit = path.getCompilationUnit();
-    final var implicitlyStatic = type.getKind().isInterface();
-    final var declared = new LinkedHashSet<List<TypeElement>>();
-    for (final var member : declaration.getMembers()) {
-      if (
-        member instanceof VariableTree field &&
-        bridgeAnnotated(field) &&
-        field.getInitializer() instanceof MethodInvocationTree call
-      ) {
-        final var pair = literalPair(unit, call, type);
-        if (pair != null) declared.add(pair);
-      }
-    }
-    final var sanctioned = new HashSet<Tree>();
-    for (final var member : declaration.getMembers()) {
-      if (
-        !(member instanceof VariableTree field) ||
-        !(implicitlyStatic || field.getModifiers().getFlags().contains(Modifier.STATIC)) ||
-        !(field.getInitializer() instanceof MethodInvocationTree call) ||
-        !namesFactory(unit, call)
-      ) {
-        continue;
-      }
-      final var pair = literalPair(unit, call, type);
-      if (pair != null && (bridgeAnnotated(field) || !declared.contains(pair))) sanctioned.add(call);
-    }
-    return sanctioned;
-  }
-
-  /**
-   * The calls to {@code Telescope.mapper} or {@code mapperForward}, and the method references to
-   * either, in {@code type} outside {@link #sanctionedCalls}, found by the method each resolves to.
-   * Read once javac has attributed {@code type}, so each tree already carries its symbol and
-   * nothing is attributed again; this finds what {@link #unsanctionedCalls} cannot see by name: a
-   * factory reached through any receiver expression, or a reference to it called later.
-   */
-  List<Tree> unsanctionedResolved(final TypeElement type) {
-    final var path = trees.getPath(type);
-    if (path == null || !(path.getLeaf() instanceof ClassTree declaration)) return List.of();
-    final var sanctioned = sanctionedCalls(type);
-    final var found = new ArrayList<Tree>();
-    final var scanner = new TreePathScanner<Void, Void>() {
-      @Override
-      public Void visitMethodInvocation(final MethodInvocationTree node, final Void unused) {
-        if (!sanctioned.contains(node) && dispatching(trees.getElement(getCurrentPath()))) found.add(node);
-        return super.visitMethodInvocation(node, unused);
-      }
-
-      @Override
-      public Void visitMemberReference(final MemberReferenceTree node, final Void unused) {
-        if (dispatching(trees.getElement(getCurrentPath()))) found.add(node);
-        return super.visitMemberReference(node, unused);
-      }
-
-      @Override
-      public Void visitClass(final ClassTree node, final Void unused) {
-        return null;
-      }
-    };
-    for (final var member : declaration.getMembers()) {
-      if (!(member instanceof ClassTree)) scanner.scan(new TreePath(path, member), null);
-    }
-    return found;
-  }
-
-  /** Whether {@code element} is {@code Telescope.mapper} or {@code Telescope.mapperForward}. */
-  private static boolean dispatching(final Element element) {
-    return (
-      element instanceof ExecutableElement method &&
-      DISPATCHING.contains(method.getSimpleName().toString()) &&
-      method.getEnclosingElement() instanceof TypeElement owner &&
-      owner.getQualifiedName().contentEquals(TELESCOPE_FQN)
-    );
-  }
-
-  /** The two classes {@code call} names as class literals, resolved by name, or null. */
-  private List<TypeElement> literalPair(
-    final CompilationUnitTree unit,
-    final MethodInvocationTree call,
-    final TypeElement enclosing
-  ) {
-    if (call.getArguments().size() < 2) return null;
-    final var source = classLiteralByName(unit, call.getArguments().get(0), enclosing);
-    final var target = classLiteralByName(unit, call.getArguments().get(1), enclosing);
-    return source == null || target == null ? null : List.of(source, target);
-  }
-
-  /** Whether {@code field} carries {@code @Bridge}, read from its annotation's name. */
-  private static boolean bridgeAnnotated(final VariableTree field) {
-    for (final var annotation : field.getModifiers().getAnnotations()) {
-      final var name = annotation.getAnnotationType().toString();
-      if (name.equals("Bridge") || name.equals(BRIDGE_FQN)) return true;
-    }
-    return false;
-  }
-
-  /**
-   * Whether {@code call} is written as {@code Telescope.mapper(...)} or {@code mapperForward(...)}:
-   * qualified by {@code Telescope}, or by its simple name where the unit imports it statically.
-   */
-  private static boolean namesFactory(final CompilationUnitTree unit, final MethodInvocationTree call) {
-    final var select = call.getMethodSelect();
-    if (select instanceof MemberSelectTree member) {
-      final var qualifier = member.getExpression().toString();
-      return (
-        DISPATCHING.contains(member.getIdentifier().toString()) &&
-        (qualifier.equals("Telescope") || qualifier.equals(TELESCOPE_FQN))
-      );
-    }
-    if (!(select instanceof IdentifierTree name) || !DISPATCHING.contains(name.getName().toString())) return false;
-    for (final var imported : unit.getImports()) {
-      if (!imported.isStatic()) continue;
-      final var text = imported.getQualifiedIdentifier().toString();
-      if (text.equals(TELESCOPE_FQN + ".*") || text.equals(TELESCOPE_FQN + "." + name.getName())) return true;
-    }
-    return false;
-  }
-
   /** The initializer of {@code field} when it is a mapper-factory call, else null. */
   MethodInvocationTree initializerCall(final VariableElement field) {
     return trees.getTree(field) instanceof VariableTree variable &&
@@ -1080,39 +784,6 @@ final class FieldRows {
   }
 
   /**
-   * The first row of a mapper call initialising {@code variable} holding a mistake {@link
-   * RowMistakes} names, read before anything types the call: javac reports a call it cannot type
-   * when it first types it, and the row's own words would then come after its error. Every class
-   * the rows name is looked up as Java looks it up, and a name that lookup is not certain of leaves
-   * the row to javac.
-   */
-  private Refused definiteMistake(
-    final CompilationUnitTree unit,
-    final VariableTree variable,
-    final TypeElement enclosing
-  ) {
-    if (!(variable.getInitializer() instanceof MethodInvocationTree call)) return null;
-    if (!DISPATCHING.contains(selectedName(call)) || call.getArguments().size() < 2) return null;
-    final Function<ExpressionTree, TypeElement> classOf = name -> scopedType(unit, name, enclosing);
-    final var source =
-      call.getArguments().get(0) instanceof MemberSelectTree literal && literal.getIdentifier().contentEquals("class")
-        ? classOf.apply(literal.getExpression())
-        : null;
-    final var target =
-      call.getArguments().get(1) instanceof MemberSelectTree literal && literal.getIdentifier().contentEquals("class")
-        ? classOf.apply(literal.getExpression())
-        : null;
-    if (source == null || target == null) return null;
-    final var mistakes = new RowMistakes(env.getTypeUtils(), env.getElementUtils());
-    for (final var arg : call.getArguments().subList(2, call.getArguments().size())) {
-      if (!(arg instanceof MethodInvocationTree row)) continue;
-      final var mistake = mistakes.of(row, source, target, classOf);
-      if (mistake != null) return new Refused(mistake.at(), mistake.message());
-    }
-    return null;
-  }
-
-  /**
    * The class a type name written as {@code name} names in {@code unit} inside {@code enclosing},
    * looked up as Java looks it up, or null where that is not certain.
    */
@@ -1127,7 +798,6 @@ final class FieldRows {
   private static final Set<String> MAPPER_TYPES = Set.of(
     "io.github.eschizoid.telescope.conversion.Mapper",
     "io.github.eschizoid.telescope.conversion.Updater",
-    "io.github.eschizoid.telescope.conversion.TwoWayMapper",
     "io.github.eschizoid.telescope.MapChain"
   );
 
@@ -1400,11 +1070,10 @@ final class FieldRows {
   }
 
   /**
-   * The words of a chain, read into the configuration the bridge is emitted from, as the rows of
-   * {@code Telescope.mapperForward(...)} meaning the same are read: a {@code set} reading one
-   * property as a pass-through, a path as a source path, a method of the source as a computed
-   * value, a {@code using} as a service call and an {@code each} as the conversion of each element
-   * through the generated bridge of the field it names.
+   * The words of a chain, read into the configuration the class is emitted from: a {@code set}
+   * reading one property as a pass-through, a path as a source path, a method of the source as a
+   * computed value, a {@code using} as a service call and an {@code each} as the conversion of each
+   * element through the generated bridge of the field it names.
    */
   private Result readChain(
     final CompilationUnitTree unit,
@@ -2102,21 +1771,17 @@ final class FieldRows {
   Result read(final VariableElement field) {
     final var fieldTree = trees.getTree(field);
     if (!(fieldTree instanceof VariableTree variable)) {
-      return new Refused(null, "@Bridge field " + field.getSimpleName() + ": its source is not in this compilation");
+      return new Refused(
+        null,
+        field.getEnclosingElement().getSimpleName() +
+          "." +
+          field.getSimpleName() +
+          ": its source is not in this compilation"
+      );
     }
     final var unit = trees.getPath(field).getCompilationUnit();
     final var fieldName = field.getEnclosingElement().getSimpleName() + "." + field.getSimpleName();
     final var chain = chainOf(variable.getInitializer());
-    if (!field.getModifiers().contains(Modifier.STATIC) || !field.getModifiers().contains(Modifier.FINAL)) {
-      return new Refused(
-        variable,
-        "@Bridge field " +
-          fieldName +
-          " must be static final: the generated bridge stands for the one mapper the field holds"
-      );
-    }
-    final var definite = definiteMistake(unit, variable, (TypeElement) field.getEnclosingElement());
-    if (definite != null) return definite;
     if (chain != null) return readChain(unit, field, chain, fieldName);
     return new Refused(
       variable.getInitializer() == null ? variable : variable.getInitializer(),
@@ -2279,8 +1944,6 @@ final class FieldRows {
 
     /** The field the rows are read from, as {@code Carrier.FIELD}, which a refusal names. */
     private final String fieldName;
-
-    private final RowMistakes mistakes = new RowMistakes(env.getTypeUtils(), env.getElementUtils());
 
     Rows(
       final CompilationUnitTree unit,

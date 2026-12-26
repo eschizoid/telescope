@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import io.github.eschizoid.telescope.internal.pairing.PairingMessages;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -61,17 +60,6 @@ class ContainerCopyWriteTest {
     public boolean addAll(final Collection<? extends String> items) {
       throw new UnsupportedOperationException("addAll");
     }
-  }
-
-  private static String unwritable(final Object owner, final String property, final Object held) {
-    return PairingMessages.intoUnwritable(
-      "into",
-      "S",
-      "T",
-      PairingMessages.className(owner.getClass()),
-      property,
-      held == null ? null : held.getClass().getName()
-    );
   }
 
   /** A map whose first {@code putAll} refuses, after the clear before it has already emptied it. */

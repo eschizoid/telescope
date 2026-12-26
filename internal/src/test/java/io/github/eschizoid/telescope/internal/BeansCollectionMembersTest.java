@@ -320,12 +320,10 @@ class BeansCollectionMembersTest {
     @DisplayName("no single member takes an adder's collection whole, so nothing is checked against one")
     void anAdderPropertyHasNoWholeMember() {
       final var writer = throughAdders();
-      assertNull(Beans.writtenMemberClass(writer, Order.class, "lines"));
       assertNull(Beans.setterRefusal(writer, Order.class, "lines"));
       assertNull(Beans.setterAmbiguity(writer, Order.class, "lines"));
       assertFalse(Beans.writtenOnlyConverted(writer, Order.class, "lines"));
       assertEquals(Beans.memberPropertyType(Order.class, "lines"), Beans.conversionType(writer, Order.class, "lines"));
-      assertSame(String.class, Beans.writtenMemberClass(writer, Order.class, "id"));
     }
 
     @Test

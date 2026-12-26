@@ -213,20 +213,13 @@ public final class PairWalk<T> {
 
   /**
    * Walks the pairs a mapper from {@code source} to {@code target} visits, given the rows keyed to
-   * pairs, in the order they were given. {@code forwardOnly} holds for a mapper with no backward
-   * direction, which decides which enum pairs convert.
+   * pairs, in the order they were given.
    */
-  public Walk<T> walk(
-    final T source,
-    final T target,
-    final List<KeyedRow<T>> rows,
-    final boolean forwardOnly,
-    final Decisions<T> decisions
-  ) {
-    final var run = new Run(rows, forwardOnly, decisions);
+  public Walk<T> walk(final T source, final T target, final List<KeyedRow<T>> rows, final Decisions<T> decisions) {
+    final var run = new Run(rows, decisions);
     final var rootSource = props.rawType(source);
     final var rootTarget = props.rawType(target);
-    if (rules.decidePair(rootSource, rootTarget, "", forwardOnly) instanceof PairDecision.DispatchCases) {
+    if (rules.decidePair(rootSource, rootTarget, "") instanceof PairDecision.DispatchCases) {
       run.sealed(rootSource, rootTarget);
     } else run.pair(rootSource, rootTarget);
     if (run.open) return new Walk<>(
@@ -476,7 +469,6 @@ public final class PairWalk<T> {
   private final class Run {
 
     private final Map<Key, List<KeyedRow<T>>> rowsByPair;
-    private final boolean forwardOnly;
     private final Decisions<T> decisions;
     private final Map<Key, Pair<T>> visited = new LinkedHashMap<>();
     private final List<Pair<T>> dispatched = new ArrayList<>();
@@ -498,8 +490,7 @@ public final class PairWalk<T> {
     private final List<Pair<T>> inward = around.reversed();
     private boolean open;
 
-    Run(final List<KeyedRow<T>> rows, final boolean forwardOnly, final Decisions<T> decisions) {
-      this.forwardOnly = forwardOnly;
+    Run(final List<KeyedRow<T>> rows, final Decisions<T> decisions) {
       this.decisions = decisions;
       this.rowsByPair = HashMap.newHashMap(rows.size());
       for (final var row : rows) {
@@ -614,7 +605,7 @@ public final class PairWalk<T> {
 
     /** Follows the shared decision for one pair of types to the pairs it leads to. */
     private void types(final T source, final T target, final String componentName) {
-      switch (rules.decidePair(source, target, componentName, forwardOnly)) {
+      switch (rules.decidePair(source, target, componentName)) {
         case PairDecision.RecursePair<T> __ -> {
           final var sourceClass = props.rawType(source);
           final var targetClass = props.rawType(target);

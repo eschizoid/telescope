@@ -13,39 +13,6 @@ import org.junit.jupiter.api.Test;
 class WriteHintMessagesTest {
 
   @Test
-  @DisplayName("a writeBeans SETTERS default that builds no bean names the bean and the missing constructor")
-  void settersDefaultUnbuilt() {
-    assertEquals(
-      "Deep map Src → Tgt: the mapper builds Bean, and writeStrategy = SETTERS, which the mapper's writeBeans" +
-        " default names for it, finds no no-argument constructor a rebuild can call. Switch to AUTO, CONSTRUCTOR," +
-        " or BUILDER, or add a no-argument constructor the mapper's package can call.",
-      PairingMessages.beanUnbuiltBy("Src", "Tgt", "Bean", "SETTERS")
-    );
-  }
-
-  @Test
-  @DisplayName("a writeBeans BUILDER default that builds no bean names the missing builder")
-  void builderDefaultUnbuilt() {
-    assertEquals(
-      "Deep map Src → Tgt: the mapper builds Bean, and writeStrategy = BUILDER, which the mapper's writeBeans" +
-        " default names for it, finds no static builder() method returning a builder class. Switch to AUTO," +
-        " CONSTRUCTOR, or SETTERS, or add a builder().",
-      PairingMessages.beanUnbuiltBy("Src", "Tgt", "Bean", "BUILDER")
-    );
-  }
-
-  @Test
-  @DisplayName("a writeBeans CONSTRUCTOR default that builds no bean names the missing constructor")
-  void constructorDefaultUnbuilt() {
-    assertEquals(
-      "Deep map Src → Tgt: the mapper builds Bean, and writeStrategy = CONSTRUCTOR, which the mapper's" +
-        " writeBeans default names for it, finds no public constructor whose parameter names match its" +
-        " properties. Switch to AUTO, BUILDER, or SETTERS, or add a name-matched constructor.",
-      PairingMessages.beanUnbuiltBy("Src", "Tgt", "Bean", "CONSTRUCTOR")
-    );
-  }
-
-  @Test
   @DisplayName("an object a path builds that the named strategy cannot build names the path and the strategy")
   void pathObjectUnbuilt() {
     assertEquals(

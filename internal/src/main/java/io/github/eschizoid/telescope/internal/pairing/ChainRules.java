@@ -422,7 +422,6 @@ public final class ChainRules<T> {
       source,
       target,
       rows,
-      true,
       new PairWalk.Decisions<>() {
         @Override
         public boolean ownBridge(final T s, final T t, final List<PairWalk.Pair<T>> around) {
@@ -800,6 +799,28 @@ public final class ChainRules<T> {
     }
     final var fromView = rules.containerViewOf(paired.source());
     final var toView = rules.containerViewOf(paired.target());
+    // An enum into an Optional of another enum is wrapped, its constant converted by name as one
+    // already in an Optional is.
+    if (
+      fromView == null &&
+      toView != null &&
+      toView.kind() == ContainerView.Kind.OPTIONAL &&
+      toView.elementType() != null &&
+      differentEnums(paired.source(), toView.elementType())
+    ) {
+      return enumHeld(
+        field,
+        pair,
+        read.name(),
+        paired.source(),
+        toView.elementType(),
+        Held.OPTIONAL,
+        declaredBy,
+        below,
+        rootSource,
+        rootTarget
+      );
+    }
     if (fromView == null || toView == null) return null;
     if (
       fromView.kind() == ContainerView.Kind.MAP_VALUES &&
@@ -1712,7 +1733,7 @@ public final class ChainRules<T> {
 
   /** The decision of the pair, read for a value; {@code optionals} where an Optional converts. */
   private boolean converts(final T gives, final T holds, final String property, final boolean optionals) {
-    return switch (rules.decidePair(gives, holds, property, true)) {
+    return switch (rules.decidePair(gives, holds, property)) {
       case PairDecision.Identity<T> __ -> true;
       case PairDecision.PrimitiveWrapper<T> __ -> true;
       case PairDecision.BuiltIn<T> __ -> true;
@@ -1740,7 +1761,7 @@ public final class ChainRules<T> {
    * only through a mapper the word names.
    */
   public boolean convertsAsPair(final T gives, final T holds, final String property) {
-    return switch (rules.decidePair(gives, holds, property, true)) {
+    return switch (rules.decidePair(gives, holds, property)) {
       case PairDecision.OptionalToNullable<T> d -> convertsAsElement(d.elementSrc(), d.elementTgt(), property);
       case PairDecision.NullableToOptional<T> d -> convertsAsElement(d.elementSrc(), d.elementTgt(), property);
       case PairDecision.LiftContainer<T> d -> (d.src().keyType() == null ||
@@ -2237,7 +2258,7 @@ public final class ChainRules<T> {
       namesArguments(gives) &&
       rules.containerViewOf(gives) == null &&
       rules.containerViewOf(holds) == null &&
-      !(rules.decidePair(gives, holds, place, true) instanceof PairDecision.Incompatible<T>)
+      !(rules.decidePair(gives, holds, place) instanceof PairDecision.Incompatible<T>)
     ) {
       return null;
     }
