@@ -64,6 +64,7 @@ import io.github.eschizoid.telescope.mapping.ViaMethods;
 import io.github.eschizoid.telescope.mapping.WriteHint;
 import io.github.eschizoid.telescope.mapping.WriteStrategy;
 import java.io.IOException;
+import java.io.Serial;
 import java.io.Serializable;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
@@ -1680,9 +1681,25 @@ public final class DeepMap {
       final var written = writer == null ? null : Beans.writtenClass(writer, name);
       if (written != null && !written.isPrimitive()) return function;
     }
-    final var primitive = primitiveWrapperIso(MethodType.methodType(leaf).wrap().returnType(), leaf);
-    final var written = function.andThen(primitive::to);
-    return written::apply;
+    return new IntoPrimitive(function, Placeholders.primitiveDefault(leaf));
+  }
+
+  /**
+   * {@code function}, a null it gives written as {@code fallback}, the default of the primitive the
+   * property holds, as the primitive-wrapper iso writes it.
+   */
+  record IntoPrimitive(
+    Mapping.FromSource<Object, Object> function,
+    Object fallback
+  ) implements Mapping.FromSource<Object, Object> {
+    @Serial
+    private static final long serialVersionUID = 1L;
+
+    @Override
+    public Object apply(final Object source) {
+      final var value = function.apply(source);
+      return value == null ? fallback : value;
+    }
   }
 
   /**

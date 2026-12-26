@@ -25,6 +25,8 @@ final class WordHandles {
   private static final MethodHandle AT;
   // (Object) -> boolean  ==  value == null.
   private static final MethodHandle IS_NULL;
+  // (Object, Object) -> Object  ==  value == null ? fallback : value.
+  private static final MethodHandle OR;
   // follow1 to follow4: (Function..., Supplier, Function, Object) -> Object, indexed by steps.
   private static final MethodHandle[] FOLLOW = new MethodHandle[5];
 
@@ -43,6 +45,7 @@ final class WordHandles {
         MethodType.methodType(RuntimeException.class, RuntimeException.class, String.class)
       );
       IS_NULL = lookup.findStatic(Objects.class, "isNull", MethodType.methodType(boolean.class, Object.class));
+      OR = lookup.findStatic(WordHandles.class, "or", MethodType.methodType(Object.class, Object.class, Object.class));
       for (var steps = 1; steps < FOLLOW.length; steps++) {
         final var parameters = new Class<?>[steps + 3];
         for (var i = 0; i < steps; i++) parameters[i] = Function.class;
@@ -64,6 +67,10 @@ final class WordHandles {
 
   /** {@code function}, a word's function of the source, as a handle doing what it does. */
   static MethodHandle of(final Function<Object, Object> function) {
+    if (function instanceof DeepMap.IntoPrimitive into) return MethodHandles.filterReturnValue(
+      of(into.function()),
+      MethodHandles.insertArguments(OR, 1, into.fallback())
+    );
     if (!(function instanceof ChainWord.Placed placed)) return APPLY.bindTo(function);
     final var inner =
       placed.function() instanceof ChainWord.Steps steps ? steps(steps) : APPLY.bindTo(placed.function());
@@ -106,6 +113,10 @@ final class WordHandles {
       chain,
       MethodHandles.insertArguments(SETTLED, 1, steps.orElse(), steps.convert())
     );
+  }
+
+  private static Object or(final Object value, final Object fallback) {
+    return value == null ? fallback : value;
   }
 
   private static Object follow1(
