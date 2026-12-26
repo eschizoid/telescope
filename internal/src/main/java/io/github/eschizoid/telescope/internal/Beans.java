@@ -985,6 +985,7 @@ public final class Beans {
   }
 
   private static Map<String, Method> scanGetters(final Class<?> cls) {
+    NativeImage.requireRegistered(cls);
     final var map = new LinkedHashMap<String, Method>();
     for (final var m : cls.getMethods()) {
       if (m.getParameterCount() != 0 || m.getDeclaringClass() == Object.class) continue;

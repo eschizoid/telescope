@@ -86,19 +86,22 @@ final class ApplyEmitter {
    * @param readiness whether a field's chain is read in a round, by the classes it reaches
    * @param providers where the qualified names of the providers written are added, for the
    *     processor's {@code ServiceLoader} registration
+   * @param metadata where each chain read is recorded, for the native-image metadata
    */
   ApplyEmitter(
     final ProcessingEnvironment env,
     final Predicate<TypeElement> lombok,
     final Readiness readiness,
     final Set<String> providers,
-    final Recorder recorder
+    final Recorder recorder,
+    final ImageMetadata metadata
   ) {
     this.env = env;
     this.lombok = lombok;
     this.readiness = readiness;
     this.providers = providers;
     this.recorder = recorder;
+    this.metadata = metadata;
   }
 
   /**
@@ -112,6 +115,7 @@ final class ApplyEmitter {
   }
 
   private final Recorder recorder;
+  private final ImageMetadata metadata;
 
   /**
    * Whether the chain of a field is read in a round, the final one where {@code last}, by what the
@@ -289,6 +293,7 @@ final class ApplyEmitter {
       error(field, read.error());
       return;
     }
+    metadata.chain(field, read.sent().asType(), read.held().asType());
     if (read.runtime() != null) {
       warn(
         field,

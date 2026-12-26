@@ -58,11 +58,11 @@ a lazy property is mapped inside `@Transactional`, after a flush when it shows t
 [mapping an entity to a response](../jpa/README.md#mapping-an-entity-to-a-response) says where, and why.
 
 In any application the build registers telescope's service providers, which a Quarkus native image finds only when
-registered, and the classes holding the method references a mapper field's words name, so every mapper field runs its
-generated code there. A class of the application's own whose method references telescope reads at run time, such as one
-building a mapper in a method, is the application's to register: list it under `lambdaCapturingTypes` in a
-`META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a `types` array,
-`{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
+registered, and telescope-codegen writes the native-image metadata of every chain and updater it compiles, so every
+mapper field runs its generated code there, `check` included. A class of the application's own whose method references
+telescope reads at run time, such as one building a mapper in a method, is the application's to register: list it under
+`lambdaCapturingTypes` in a `META-INF/native-image/<group>/<artifact>/serialization-config.json` that also holds a
+`types` array, `{"types": [], "lambdaCapturingTypes": [{"name": "com.example.OrderMappers"}]}`. Quarkus 4 refuses
 `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which a
 reference in a static initializer does not have. Quarkus walks the nested records of a type it registers through its
 Jandex index, so the DTOs a resource method names, when they live in a module that carries no index, need it indexed,

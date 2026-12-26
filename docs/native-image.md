@@ -87,6 +87,24 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
 
 ## What ships where
 
+- **Chains and updaters the processor compiles — nothing to configure.** For every `map(...).to(...)` and
+  `apply(...).to(...)` field it reads, telescope-codegen writes a `reflect-config.json` and a
+  `serialization-config.json` under `META-INF/native-image/io.github.eschizoid/telescope-codegen/<hash>/`, where
+  `<hash>` comes from the names of the classes declaring the fields, so the files of two compilations packed into one
+  jar do not overwrite each other. They register, whole, every record, bean, enum and sealed case the two classes of
+  each field reach through fields, getters, setters, a static `builder()`, supertypes and permitted subclasses, and
+  every class a method reference or class literal of the chain names; a JDK class is not registered. They register each
+  declaring class for lambda serialization. So `map`, `update`, `check`, `trace` and `explain()` on such a field run in
+  an image with no registration of the application's own: `check`, `trace` and `explain()` read the classes reflectively
+  even where the conversion is generated.
+- **A chain the processor does not compile — the application registers what the processor would.** A chain built in a
+  method body, or in a class compiled without the processor, runs on the runtime path. Before it converts anything it
+  reads the properties of every record and bean below its pair, a list's elements included, even those a step converts
+  and the mapper never builds, so each needs an entry with its constructors, methods and fields; a class whose method a
+  step names needs the class alone; and the class whose code wrote the chain's method references needs registering for
+  lambda serialization. A record or bean that shows no member in an image is refused, naming it:
+  `Cannot read com.example.Line in a native image: ... Register com.example.Line for reflection`, never read as a class
+  with no properties.
 - **Build-time init — `telescope-core`'s own `native-image.properties`.** The `@Bridge` / `@FromMap` codegen constants
   (e.g. `AccountBridge.BRIDGE`, a `Telescope` built at the generated class's static init) land in the build-time image
   heap; native-image defaults every class to run-time init, and a heap object of a run-time-init type is a hard error.
@@ -109,12 +127,12 @@ codegen navigators are the `SerializedLambda`-free alternatives that need no suc
   through the binder in the image. `@FromJson` writes a binder at compile time that reads with no reflection.
 - **`--no-fallback`** — in the demo's native build: fail rather than silently emit a JVM-fallback image, so a
   reachability gap is a hard error, not a slow "native" binary that is really the JVM.
-- **App-level reachability metadata — the app's own types.** The runtime reflective mapper walks its source/target types
-  with `Class.getRecordComponents()` and unreflects their accessors / constructor / setters, so those DTO types need a
-  `reflect-config.json`; `.field(methodref)` needs the call-site class in a `serialization-config.json` (Wall A). Both
-  live under the app's `META-INF/native-image/...`, exactly as every GraalVM app ships for its own domain types — the
-  demo does this for its own types (including the builder-only bean and its `Builder`). Four ways to produce them, in
-  order of how often they fit — see below.
+- **App-level reachability metadata — the app's own types.** A runtime mapper the processor did not compile walks its
+  source/target types with `Class.getRecordComponents()` and unreflects their accessors / constructor / setters, so
+  those DTO types need a `reflect-config.json`; `.field(methodref)` needs the call-site class in a
+  `serialization-config.json` (Wall A). Both live under the app's `META-INF/native-image/...`, exactly as every GraalVM
+  app ships for its own domain types — the demo does this for its own types (including the builder-only bean and its
+  `Builder`). Four ways to produce them, in order of how often they fit — see below.
 - **`privateLookupIn`.** All records/beans here are public on the classpath, so `MethodHandles.privateLookupIn` succeeds
   without an `opens` directive. A downstream consumer with JPMS-closed packages still needs
   `opens ... to io.github.eschizoid.telescope.internal;` — a module-descriptor requirement, not a native-image one.
@@ -261,9 +279,9 @@ service beans from removal; the native demo, which has no container, binds its m
    metadata themselves; if you're on one, use its mechanism and skip the JSON entirely:
    - **Quarkus**: `@RegisterForReflection(targets = { User.class, UserView.class })` on any class in the app (or
      `classNames` for types you can't reference). Quarkus emits the config during the native build. The
-     `telescope-quarkus` extension registers telescope's own needs itself: its service providers, the method references
-     of `@Bridge` field rows, and the generated bridge holders of the application's classes. Any other class whose
-     method references telescope reads goes in a `serialization-config.json` of the application's own, under
+     `telescope-quarkus` extension registers telescope's service providers and the generated bridge holders of the
+     application's classes, and the processor's own files cover the chains it compiles. Any other class whose method
+     references telescope reads goes in a `serialization-config.json` of the application's own, under
      `lambdaCapturingTypes` beside a `types` array: Quarkus 4 refuses
      `@RegisterForReflection(lambdaCapturingTypes = ...)`, and its `@LambdaDescriptor` names one declaring method, which
      a reference in a static initializer does not have. Quarkus walks the nested records of a registered type through

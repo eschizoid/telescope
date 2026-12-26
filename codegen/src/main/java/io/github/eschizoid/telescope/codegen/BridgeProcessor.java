@@ -133,6 +133,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   @Override
   public synchronized void init(final ProcessingEnvironment processingEnv) {
     super.init(processingEnv);
+    imageMetadata = new ImageMetadata(processingEnv);
     final var props = new MirrorProps(processingEnv.getTypeUtils(), processingEnv.getElementUtils());
     rules = new PairingRules<>(props);
     allocation = new ContainerAllocation<>(props);
@@ -1605,6 +1606,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   /** Writes the code of the mappers declared by {@code apply(...).to(...)}. */
   private ApplyEmitter applyEmitter;
 
+  // The native-image metadata for every chain this compilation reads.
+  private ImageMetadata imageMetadata;
+
   private ApplyEmitter applyEmitter() {
     if (applyEmitter == null) applyEmitter = new ApplyEmitter(
       processingEnv,
@@ -1618,7 +1622,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           true
         ),
       bridgeProviders,
-      this::recordBridgeField
+      this::recordBridgeField,
+      imageMetadata
     );
     return applyEmitter;
   }
@@ -1972,6 +1977,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       return;
     }
     final var parsed = (FieldRows.Parsed) read;
+    if (parsed.source() != null && parsed.target() != null) {
+      imageMetadata.chain(field, parsed.source().asType(), parsed.target().asType());
+    }
     // The places of the source the chain reads nowhere, lambdas included, which explain() lists.
     Unread unread = null;
     if (parsed.chain() != null && parsed.constants() == null) {
@@ -11914,6 +11922,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     writeRecordedClasses();
     writeUnreadRows();
     writeBridgeFields();
+    imageMetadata.write();
     if (bridgeProviders.isEmpty()) return;
     final var service = "io.github.eschizoid.telescope.conversion.BridgeProvider";
     try {
