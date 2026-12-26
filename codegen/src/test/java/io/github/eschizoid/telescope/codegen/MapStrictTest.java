@@ -126,7 +126,7 @@ class MapStrictTest {
     );
     refusedAlike(
       said(BANK_MODEL, BANK, "ENTRY", BANK_LINE, "String purposeCode"),
-      "Job.ENTRY does not use purposeCode: mapStrict uses everything of StatementLine\n" +
+      "Job.ENTRY does not use purposeCode: mapStrict(...) uses everything of StatementLine\n" +
         "\n" +
         "    StatementLine.purposeCode  not used\n" +
         "\n" +
@@ -181,7 +181,7 @@ class MapStrictTest {
     ranAlike(said(CLINIC_MODEL, CLINIC, "EVENT", CLINIC_VISIT, null), EVENT_SEEN);
     refusedAlike(
       said(CLINIC_MODEL, CLINIC, "EVENT", CLINIC_VISIT, "String notes"),
-      "Job.EVENT does not use notes: mapStrict uses everything of Appointment\n" +
+      "Job.EVENT does not use notes: mapStrict(...) uses everything of Appointment\n" +
         "\n" +
         "    Appointment.notes  not used\n" +
         "\n" +
@@ -195,7 +195,7 @@ class MapStrictTest {
         CLINIC_VISIT.replace("/*P*/", ", null"),
         null
       ),
-      "Job.EVENT does not use phone: mapStrict uses everything of Appointment\n" +
+      "Job.EVENT does not use phone: mapStrict(...) uses everything of Appointment\n" +
         "\n" +
         "    Appointment.patient.phone  not used\n" +
         "\n" +
@@ -281,7 +281,7 @@ class MapStrictTest {
     );
     refusedAlike(
       said(EXPORT_MODEL, EXPORT, "EXPORT", CUSTOMER, "String phone"),
-      "Job.EXPORT does not use phone: mapStrict uses everything of Customer\n" +
+      "Job.EXPORT does not use phone: mapStrict(...) uses everything of Customer\n" +
         "\n" +
         "    Customer.phone  not used\n" +
         "\n" +
@@ -295,7 +295,7 @@ class MapStrictTest {
         CUSTOMER.replace("/*A*/", ", null"),
         null
       ),
-      "Job.EXPORT does not use country: mapStrict uses everything of Customer\n" +
+      "Job.EXPORT does not use country: mapStrict(...) uses everything of Customer\n" +
         "\n" +
         "    Customer.contact.address.country  not used\n" +
         "\n" +
@@ -335,7 +335,7 @@ class MapStrictTest {
     );
     refusedAlike(
       said(IMPORT_MODEL, IMPORT, "IMPORT", ROW, "String phone"),
-      "Job.IMPORT does not use phone: mapStrict uses everything of CustomerRow\n" +
+      "Job.IMPORT does not use phone: mapStrict(...) uses everything of CustomerRow\n" +
         "\n" +
         "    CustomerRow.phone  not used\n" +
         "\n" +
@@ -364,7 +364,7 @@ class MapStrictTest {
     ranAlike(said(EVENTS_MODEL, EVENTS, "FAILED", FAILURE, null), "FailedPayload[retry=true]");
     refusedAlike(
       said(EVENTS_MODEL, EVENTS, "FAILED", FAILURE, "String gateway"),
-      "Job.FAILED does not use gateway: mapStrict uses everything of PaymentFailed\n" +
+      "Job.FAILED does not use gateway: mapStrict(...) uses everything of PaymentFailed\n" +
         "\n" +
         "    PaymentFailed.gateway  not used\n" +
         "\n" +
@@ -388,13 +388,13 @@ class MapStrictTest {
         FAILURE,
         null
       ),
-      "Job.FAILED does not use attempt: mapStrict uses everything of PaymentFailed\n" +
+      "Job.FAILED does not use attempt: mapStrict(...) uses everything of PaymentFailed\n" +
         "\n" +
         "    PaymentFailed.attempt  not used\n" +
         "\n" +
         "    Write  .ignoring(PaymentFailed::attempt)  not used, on purpose\n" +
         "\n" +
-        "    Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties in words or name them in ignoring"
+        "    Whole.retry is handed the whole PaymentFailed, so telescope cannot see what it reads: read those properties, or name them in ignoring(...)"
     );
   }
 
@@ -410,7 +410,7 @@ class MapStrictTest {
       record Entry(String id, Card patient) {}
       """;
     final var refusal =
-      "Job.ENTRY does not use mrn: mapStrict uses everything of Visit\n" +
+      "Job.ENTRY does not use mrn: mapStrict(...) uses everything of Visit\n" +
       "\n" +
       "    Visit.patient.mrn  not used\n" +
       "\n" +
@@ -454,7 +454,7 @@ class MapStrictTest {
       null
     );
     assertEquals(
-      "error: Job.EVENT does not use phone: mapStrict uses everything of Appointment\n" +
+      "error: Job.EVENT does not use phone: mapStrict(...) uses everything of Appointment\n" +
         "\n" +
         "    Appointment.patient.phone  not used\n" +
         "\n" +
@@ -470,28 +470,28 @@ class MapStrictTest {
     final var cells = List.of(
       List.of(
         BANK.replace("mapStrict(", "map("),
-        "Job.ENTRY cannot use ignoring: it is a word of mapStrict(...)\n" +
+        "Job.ENTRY cannot write ignoring(...): only mapStrict(...) knows it, a map(...) never asks for unread fields\n" +
           "\n" +
           "    Write  mapStrict(...) in place of map(...)\n" +
-          "    or     take the ignoring out"
+          "    or     the chain without ignoring(...)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::bankRef"),
         "Job.ENTRY cannot leave out StatementLine::bankRef: set(JournalEntry::entryId) reads it\n" +
           "\n" +
-          "    Write  take StatementLine::bankRef out of ignoring\n" +
+          "    Write  take StatementLine::bankRef out of ignoring(...)\n" +
           "    or     take it out of set(JournalEntry::entryId)"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::bookingDate"),
         "Job.ENTRY cannot leave out StatementLine::bookingDate: its pair of one name reads it\n" +
           "\n" +
-          "    Write  take StatementLine::bookingDate out of ignoring\n" +
+          "    Write  take StatementLine::bookingDate out of ignoring(...)\n" +
           "    or     take it out of its pair of one name"
       ),
       List.of(
         BANK.replace("StatementLine::valueDate", "StatementLine::valueDate, StatementLine::valueDate"),
-        "Job.ENTRY cannot leave out StatementLine::valueDate twice: ignoring names it twice\n" +
+        "Job.ENTRY cannot leave out StatementLine::valueDate: ignoring(...) names StatementLine::valueDate twice\n" +
           "\n" +
           "    Write  one of the two"
       ),

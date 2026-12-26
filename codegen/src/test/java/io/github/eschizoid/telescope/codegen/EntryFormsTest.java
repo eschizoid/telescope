@@ -115,7 +115,7 @@ class EntryFormsTest {
       .toList();
     assertEquals(
       List.of(
-        "M.R does not use secret: mapStrict uses everything of S\n" +
+        "M.R does not use secret: mapStrict(...) uses everything of S\n" +
           "\n" +
           "    S.secret  not used\n" +
           "\n" +

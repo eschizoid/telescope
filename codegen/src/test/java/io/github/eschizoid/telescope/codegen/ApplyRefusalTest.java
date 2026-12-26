@@ -395,7 +395,7 @@ class ApplyRefusalTest {
       """
       Mappers.M cannot leave out OrderChanges::note: it is read by name into Order.note
 
-          Write  take OrderChanges::note out of ignoring
+          Write  take OrderChanges::note out of ignoring(...)
           or     take it out of what is sent""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
