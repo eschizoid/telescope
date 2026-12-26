@@ -1562,7 +1562,29 @@ public final class Beans {
     if (hasNoArgConstructor(cls) && !declaresConstructorWithParameters(cls)) {
       throw new IllegalStateException(onlyPrivateFieldsMessage(cls));
     }
+    // A builder() or a constructor taking every property that only its own package calls is no way
+    // in from here, which the refusal says, as the generated bridge says it.
+    for (final var method : cls.getDeclaredMethods()) {
+      if (method.getName().equals("builder") && method.getParameterCount() == 0 && packageOnly(method.getModifiers())) {
+        throw new IllegalStateException(PairingMessages.noReachableBuilder(cls.getName()));
+      }
+    }
+    for (final var constructor : cls.getDeclaredConstructors()) {
+      if (
+        props.length > 0 && constructor.getParameterCount() == props.length && packageOnly(constructor.getModifiers())
+      ) {
+        throw new IllegalStateException(PairingMessages.noReachableFieldsConstructor(cls.getName()));
+      }
+    }
     throw new IllegalStateException(PairingMessages.noNameBasedWriteStrategy(cls.getName(), props.length));
+  }
+
+  /**
+   * Whether {@code modifiers} are neither public nor private: only the member's own package calls
+   * it.
+   */
+  private static boolean packageOnly(final int modifiers) {
+    return !Modifier.isPublic(modifiers) && !Modifier.isPrivate(modifiers);
   }
 
   /** The JLS default of a primitive type, boxed: {@code 0}, {@code false} or {@code '\0'}. */

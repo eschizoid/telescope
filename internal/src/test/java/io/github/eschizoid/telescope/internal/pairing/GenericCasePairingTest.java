@@ -175,10 +175,7 @@ class GenericCasePairingTest {
         PairDecision.Incompatible.class,
         rules.decidePair(held(pair.get(0)), held(pair.get(1)), "b")
       );
-      assertTrue(
-        refused.message().contains("generic classes whose type arguments are not the same"),
-        refused.message()
-      );
+      assertTrue(argumentsRefused(refused.message()), refused.message());
     }
     // A variable a member uses, with no counterpart on a class declaring none, refuses the pair.
     assertInstanceOf(PairDecision.Incompatible.class, rules.decidePair(held("loose"), Fixed.class, "b"));
@@ -293,10 +290,7 @@ class GenericCasePairingTest {
         PairDecision.Incompatible.class,
         rules.decidePair(held(pair.get(0)), held(pair.get(1)), "r")
       );
-      assertTrue(
-        refused.message().contains("sealed interfaces whose type arguments are not the same"),
-        refused.message()
-      );
+      assertTrue(argumentsRefused(refused.message()), refused.message());
     }
   }
 
@@ -337,10 +331,7 @@ class GenericCasePairingTest {
       PairDecision.Incompatible.class,
       rules.decidePair(Num.class, held("integersDto"), "r")
     );
-    assertTrue(
-      refused.message().contains("sealed interfaces whose type arguments are not the same"),
-      refused.message()
-    );
+    assertTrue(argumentsRefused(refused.message()), refused.message());
     // A sealed interface against a type that is not one is no case dispatch.
     final var shapes = assertInstanceOf(
       PairDecision.Incompatible.class,
@@ -458,5 +449,17 @@ class GenericCasePairingTest {
     assertEquals(String.class, props.substitute(String.class, List.of(String.class), List.of(Integer.class)));
     final var variable = Gen.class.getTypeParameters()[0];
     assertEquals(variable, props.substitute(variable, List.of(variable), List.of()));
+  }
+
+  /**
+   * Whether {@code message} refuses a pair for its type arguments, in any of the words that say
+   * why: not the same, given to one side alone, or a wildcard among them.
+   */
+  private static boolean argumentsRefused(final String message) {
+    return (
+      message.contains("whose type arguments are not the same") ||
+      message.contains("is given no type arguments") ||
+      message.contains("a wildcard among their type arguments names no one type")
+    );
   }
 }

@@ -654,7 +654,18 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
 
   @Override
   public B map(final A value) {
-    return built().map(value);
+    final var mapper = built();
+    try {
+      return mapper.map(value);
+    } catch (final IllegalStateException refused) {
+      // A class a rebuild cannot call into is found when the first value is written, after the
+      // chain was built, so its refusal is led by the chain here, as the generated mapper's is.
+      final var message = refused.getMessage();
+      if (message == null || !message.startsWith("Deep map: ") || !message.contains(" a rebuild can call")) {
+        throw refused;
+      }
+      throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
+    }
   }
 
   /**
