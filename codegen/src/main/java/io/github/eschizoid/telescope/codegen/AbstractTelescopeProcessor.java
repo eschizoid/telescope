@@ -835,8 +835,8 @@ public abstract class AbstractTelescopeProcessor extends AbstractProcessor {
    * Lombok annotations that the {@code telescope-lombok} processor treats as bean-style triggers.
    * Kept here as bare strings (looked up reflectively via {@link
    * javax.lang.model.util.Elements#getTypeElement}) so this module — and its consumers — never gain
-   * a hard Lombok dependency. {@link #isNavigablePath} consults this set to recognise that a
-   * Lombok-annotated sub-component has its own generated Path.
+   * a hard Lombok dependency. {@link #carriesLombokBeanTrigger} consults this set to recognise a
+   * Lombok-annotated class that has its own generated navigator.
    */
   protected static final Set<String> LOMBOK_BEAN_ANNOTATIONS = Set.of("lombok.Data", "lombok.Value", "lombok.Builder");
 
