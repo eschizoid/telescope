@@ -24,13 +24,13 @@ Take a shop. A checkout comes in, the shop prices it and stores an order, and th
 interface OrderMappers {
 
   // a cart item becomes an order item, at the shop's price
-  Mapper<CartItem, Item> ITEM = mapAll(CartItem.class).to(Item.class)
-      .set(Item::getPrice).using(Catalog::price);
+  Mapper<CartItem, Item> ITEM = mapStrict(CartItem.class).to(Item.class)
+      .set(Item::getPrice).fromService(Catalog::price);
 
   // what comes in becomes what is stored
-  Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
+  Mapper<Checkout, Order> ORDER = mapStrict(Checkout.class).to(Order.class)
       .each(Order::getItems, ITEM)
-      .set(Order::getMargin).using(Pricing::margin);
+      .set(Order::getMargin).fromService(Pricing::margin);
 
   // what is stored becomes what the customer sees
   Mapper<Order, Receipt> RECEIPT = map(Order.class).to(Receipt.class)
@@ -51,13 +51,13 @@ receipt    SO-1001   walk-in       BAG-04 ×3 at 10.00     PEN-01 ×2 at 1.50   
 ```
 
 The number, the address, the items and the payment map themselves, because their names match: **a card becomes a
-`CardView`, a PayPal account a `PayPalView`, and you wrote nothing for either.** The client sends no price: `using` asks
-the shop's `Catalog`. The margin stays in the shop, because a receipt has no margin. A mapper never calls a method on
-null, so a checkout with no customer skips `getName`, and `orElse` fills the gap. A mapper is a constant, with no
-annotation on it; `map` is a static import from `Telescope`.
+`CardView`, a PayPal account a `PayPalView`, and you wrote nothing for either.** The client sends no price:
+`fromService` asks the shop's `Catalog`. The margin stays in the shop, because a receipt has no margin. A mapper never
+calls a method on null, so a checkout with no customer skips `getName`, and `orElse` fills the gap. A mapper is a
+constant, with no annotation on it; `map` is a static import from `Telescope`.
 
-`mapAll` is a `map` that leaves nothing unread: when a checkout gains a field that no mapper reads, the build stops and
-names it. `check` is `map` for what a client sent: it gives the order, or refuses with every problem at once, which
+`mapStrict` is a `map` that leaves nothing unread: when a checkout gains a field that no mapper reads, the build stops
+and names it. `check` is `map` for what a client sent: it gives the order, or refuses with every problem at once, which
 Spring and Quarkus answer with a 422 naming each field ([every problem at once](docs/checking.md)).
 
 ## The same three mappers in MapStruct
@@ -99,7 +99,7 @@ public interface OrderMapper {
 
 Both stop the build when the receipt gains a field nothing fills, or a third kind of payment appears. They differ in
 what they say about a field nobody reads: MapStruct's `toReceipt` stops when the order gains one, telescope's `RECEIPT`
-only as a `mapAll`; telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one, MapStruct's do
+only as a `mapStrict`; telescope's `ITEM` and `ORDER` stop when the cart item or the checkout gains one, MapStruct's do
 not, because a whole parameter used as `source` counts as read; a call written in an `expression` gets that check back.
 Telescope checks with `telescope-codegen` on the annotation processor path.
 
@@ -134,8 +134,8 @@ Mapper<Shipment, ShippingEmail> EMAIL = map(Shipment.class).to(ShippingEmail.cla
     .set(ShippingEmail::sender).to("orders@shop.example");                          // a fixed value
 ```
 
-A handful of words write any mapper: `map`, `to`, `set`, `from`, `using`, `each` and `orElse`. The first one runs it
-too: `RECEIPT.map(order)`. `with` hands it your objects. [The guide](docs/mapping.md) has each one in full.
+A handful of words write any mapper: `map`, `to`, `set`, `from`, `fromService`, `each` and `orElse`. The first one runs
+it too: `RECEIPT.map(order)`. `with` hands it your objects. [The guide](docs/mapping.md) has each one in full.
 
 ## Forget a field, and it doesn't compile
 
@@ -189,7 +189,7 @@ Mapper<Order, PickList> PICK_LIST = map(Order.class).to(PickList.class);
 ```
 
 - **A property of a class is named by its getter,** also when the mapper sets it: `set(Item::getPrice)`.
-- **`from` reads the source, `using` asks an object of yours.** `Catalog::price` takes the cart item, and
+- **`from` reads the source, `fromService` asks an object of yours.** `Catalog::price` takes the cart item, and
   `Pricing::margin` the checkout.
 - **Nested values map by their names unless you name a mapper for them.** `ORDER` names `ITEM`, because `ITEM` does more
   than match names. Leave `each(...)` out, and the build stops and shows you the line to write.

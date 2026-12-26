@@ -42,7 +42,7 @@ class ReferenceBeanTest {
   @Test
   @DisplayName("the injected updater is bound to the EntityManager and hands an order over with one UPDATE")
   void theInjectedMapperMakesTheReference() {
-    assertThat(transfer.needs()).containsExactly(EntityManager.class);
+    assertThat(transfer.services()).containsExactly(EntityManager.class);
     final var grace = customers.findByEmail("grace@example.com").orElseThrow().getId();
     final var statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
     final var wasEnabled = statistics.isStatisticsEnabled();

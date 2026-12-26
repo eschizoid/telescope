@@ -193,9 +193,9 @@ task of its own. See [Which path a mapper runs](../docs/codegen.md#which-path-a-
 
 ### Mappers that ask a bean
 
-A word can ask a bean of the application, `set(OrderLine::getUnitPrice).using(Catalog::price)`, while the mapper field
-stays a `static final` declaration. The bean of a mapper that asks beans, its own words or those of a mapper it names,
-holds the field's mapper bound to the context's bean of each.
+A word can ask a bean of the application, `set(OrderLine::getUnitPrice).fromService(Catalog::price)`, while the mapper
+field stays a `static final` declaration. The bean of a mapper that asks beans, its own words or those of a mapper it
+names, holds the field's mapper bound to the context's bean of each.
 
 - Each such bean of your application, a field of a class in the packages `@SpringBootApplication` scans, is built with
   the other singletons at startup. No bean of a class it asks for, or two with none `@Primary`, fails startup naming the

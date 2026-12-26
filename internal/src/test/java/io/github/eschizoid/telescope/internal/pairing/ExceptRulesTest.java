@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * What an {@code except} may name, decided once for a mapper that reads everything and an {@code
+ * What an {@code ignoring} may name, decided once for a mapper that reads everything and an {@code
  * apply} chain alike: a property of a class the source reaches, read by no word, named once.
  */
 class ExceptRulesTest {
@@ -60,17 +60,17 @@ class ExceptRulesTest {
     assertEquals(
       "M.VISIT cannot leave out Patient::ssn: it is no property of Patient\n" +
         "\n" +
-        "    Write  .except(Patient::…)  a record component or a getter",
+        "    Write  .ignoring(Patient::…)  a record component or a getter",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Patient.class, "ssn")), List.of())
     );
     assertEquals(
       "M.VISIT cannot leave out Elsewhere::code: Visit does not reach Elsewhere\n" +
         "\n" +
-        "    Write  .except(Visit::…)  a property of Visit or of a class it holds",
+        "    Write  .ignoring(Visit::…)  a property of Visit or of a class it holds",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Elsewhere.class, "code")), List.of())
     );
     assertEquals(
-      "M.VISIT cannot leave out Patient::mrn twice: except names it twice\n\n    Write  one of the two",
+      "M.VISIT cannot leave out Patient::mrn twice: ignoring names it twice\n\n    Write  one of the two",
       RULES.refusal(
         "M.VISIT",
         Visit.class,
@@ -81,7 +81,7 @@ class ExceptRulesTest {
     assertEquals(
       "M.VISIT cannot leave out Visit::id: set(Shown::id).from(Visit::id) reads it\n" +
         "\n" +
-        "    Write  take Visit::id out of except\n" +
+        "    Write  take Visit::id out of ignoring\n" +
         "    or     take it out of set(Shown::id).from(Visit::id)",
       RULES.refusal(
         "M.VISIT",

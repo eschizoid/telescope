@@ -42,7 +42,7 @@ class MapEntitiesTest {
     static final Mapper<NewLine, OrderLine> NEW_LINE = map(NewLine.class)
       .to(OrderLine.class)
       .set(OrderLine::getUnitPrice)
-      .using(Catalog::quote);
+      .fromService(Catalog::quote);
 
     static final Mapper<NewOrder, Order> NEW_ORDER = map(NewOrder.class)
       .to(Order.class)
@@ -51,7 +51,7 @@ class MapEntitiesTest {
     static final Mapper<LineEdit, OrderLine> COPIED_LINE = map(LineEdit.class)
       .to(OrderLine.class)
       .set(OrderLine::getUnitPrice)
-      .using(Catalog::price);
+      .fromService(Catalog::price);
   }
 
   private static final Catalog CATALOG = new Catalog();
@@ -187,9 +187,9 @@ class MapEntitiesTest {
 
   @Test
   @DisplayName("a mapper that makes a reference needs an EntityManager, before the services of the mappers it names")
-  void needsAnEntityManager() {
+  void servicesNameAnEntityManager() {
     for (final var path : paths().entrySet()) {
-      assertEquals(List.of(EntityManager.class, Catalog.class), path.getValue().needs(), path.getKey());
+      assertEquals(List.of(EntityManager.class, Catalog.class), path.getValue().services(), path.getKey());
     }
   }
 }

@@ -53,7 +53,7 @@ record OrderChanges(List<LineEdit> lines) {}
 Updater<LineEdit, OrderLine> ORDER_LINE = apply(LineEdit.class).to(OrderLine.class)
     .matching(OrderLine::getId)
     .setOnce(OrderLine::getSku).from(LineEdit::sku)             // a line keeps the product it was made for
-    .setOnce(OrderLine::getUnitPrice).using(Catalog::price);    // and that day's price
+    .setOnce(OrderLine::getUnitPrice).fromService(Catalog::price);    // and that day's price
 
 Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class).to(Order.class)
     .each(Order::getLines, ORDER_LINE);
@@ -94,7 +94,7 @@ OrderMappers.ORDER_LINE changes an OrderLine with a LineEdit
   id         finds the element: LineEdit.id; a LineEdit without one makes a new one
   sku        LineEdit.sku, for a new one only; another value for a held one is refused
   quantity   LineEdit.quantity, if sent
-  unitPrice  Catalog.price, asked for a new one only; no Catalog handed over yet
+  unitPrice  the Catalog service's price, asked for a new one only; no Catalog handed over yet
 
   RUNS AS    generated code
 ```
@@ -107,8 +107,8 @@ Where the price should follow every change, write `set` in place of `setOnce`:
 
 <!-- prettier-ignore -->
 ```java
-.setOnce(OrderLine::getUnitPrice).using(Catalog::price)   // only a line the change adds
-.set(OrderLine::getUnitPrice).using(Catalog::price)       // every line sent, held or new, on update and replace
+.setOnce(OrderLine::getUnitPrice).fromService(Catalog::price)   // only a line the change adds
+.set(OrderLine::getUnitPrice).fromService(Catalog::price)       // every line sent, held or new, on update and replace
 ```
 
 `setOnce` writes only an object a change makes: a new element of an `each`, a nested object made through an updater
@@ -126,8 +126,8 @@ OrderMappers.ORDER_LINE cannot make a new OrderLine: nothing gives it a unitPric
     LineEdit             has no unitPrice
     OrderLine.unitPrice  BigDecimal
 
-    Write  .setOnce(OrderLine::getUnitPrice).using(…)  a method of an object of yours, or .from(…), or .to(null)
-    or     .protect(OrderLine::getUnitPrice)           what new OrderLine() gives it
+    Write  .setOnce(OrderLine::getUnitPrice).fromService(…)  a method of an object of yours, or .from(…), or .to(null)
+    or     .protect(OrderLine::getUnitPrice)                 what new OrderLine() gives it
 ```
 
 An updater named after a step changes what the step gives, or each element where it gives several. Where the change
@@ -188,7 +188,7 @@ PlayerMappers.PLAYER cannot make a new Settings: nothing gives it a since
 
     SettingsChanges  has no since
 
-    Write  .setOnce(Settings::getSince).using(…)                              in SETTINGS, an updater of SettingsChanges into Settings, or .from(…), or .to(null)
+    Write  .setOnce(Settings::getSince).fromService(…)                        in SETTINGS, an updater of SettingsChanges into Settings, or .from(…), or .to(null)
     or     .protect(Settings::getSince)                                       in SETTINGS, what new Settings() gives it
     and    .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS)  naming SETTINGS here
 ```
@@ -198,7 +198,7 @@ Declare the updater, and name it for the settings:
 <!-- prettier-ignore -->
 ```java
 Updater<SettingsChanges, Settings> SETTINGS = apply(SettingsChanges.class).to(Settings.class)
-    .setOnce(Settings::getSince).using(Clock::instant);
+    .setOnce(Settings::getSince).fromService(Clock::instant);
 
 Updater<PlayerChanges, Player> PLAYER = apply(PlayerChanges.class).to(Player.class)
     .set(Player::getSettings).from(PlayerChanges::settings, SETTINGS);
@@ -236,7 +236,7 @@ itself. A trail of steps, each holding the next, gets its `madeAt` from the upda
 <!-- prettier-ignore -->
 ```java
 Updater<StepChanges, Step> STEP = apply(StepChanges.class).to(Step.class)
-    .setOnce(Step::getMadeAt).using(Clock::instant);
+    .setOnce(Step::getMadeAt).fromService(Clock::instant);
 ```
 
 A step held keeps its `madeAt`, and a `next` the change makes gets one. Without the word, the build stops:
@@ -244,12 +244,12 @@ A step held keeps its `madeAt`, and a `next` the change makes gets one. Without 
 ```text
 TrailMappers.STEP cannot make a new Step where next is made: nothing gives it a madeAt
 
-    Write  .setOnce(Step::getMadeAt).using(…)  in this updater, a method of an object of yours, or .from(…), or .to(null)
-    or     .protect(Step::getMadeAt)           what new Step() gives it
+    Write  .setOnce(Step::getMadeAt).fromService(…)  in this updater, a method of an object of yours, or .from(…), or .to(null)
+    or     .protect(Step::getMadeAt)                 what new Step() gives it
 ```
 
-Every word of the updater counts below it, not `setOnce` alone: a `set(Step::getSeenAt).using(Clock::instant)` writes
-each step held below on every change too. `.to(null)` leaves the property empty: null, or 0 for an `int`.
+Every word of the updater counts below it, not `setOnce` alone: a `set(Step::getSeenAt).fromService(Clock::instant)`
+writes each step held below on every change too. `.to(null)` leaves the property empty: null, or 0 for an `int`.
 
 ## What a change sends
 
@@ -285,23 +285,23 @@ place.
 
 ## What each word does
 
-| Word                              | `update` writes the property                                              | `replace`                                              |
-| --------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
-| (none)                            | where the sent property of its name is not null                           | always; a null writes null                             |
-| `set(H::x).from(S::y)`            | as a property `x` sent by name, merging; `orElse` only where nothing is   | as a property `x` sent by name                         |
-| `set(H::x).from(S::y, ...)`       | a value, replacing whole, where `S::y` gives one                          | always                                                 |
-| `set(H::x).using(Bean::method)`   | where the bean answers a value, or with its `orElse`                      | always                                                 |
-| `set(H::x).to(value)`             | always                                                                    | always                                                 |
-| `setOnce(H::x)` and its word      | of an object the change makes only                                        | the same                                               |
-| a property nothing names          | never                                                                     | never                                                  |
-| `protect(H::x, ...)`              | never; the build stops if the class sent names it                         | the same                                               |
-| a nested object                   | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it                             |
-| `set(H::x).from(S::y, UPDATER)`   | the object held, by the updater; made complete by it where none is        | the same; a null clears it                             |
-| `each(H::xs, UPDATER)`            | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
-| `set(H::xs).from(S::ys, UPDATER)` | as `each(H::xs, UPDATER)`, from the sent `ys`                             | the same                                               |
-| a map                             | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
-| `each(H::map, UPDATER)`           | by key: an object held under a key sent updated, a new key's made         | the keys sent alone                                    |
-| a list or set of values           | its contents replaced by the one sent, an empty one included              | the list sent is the list                              |
+| Word                                  | `update` writes the property                                              | `replace`                                              |
+| ------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------ |
+| (none)                                | where the sent property of its name is not null                           | always; a null writes null                             |
+| `set(H::x).from(S::y)`                | as a property `x` sent by name, merging; `orElse` only where nothing is   | as a property `x` sent by name                         |
+| `set(H::x).from(S::y, ...)`           | a value, replacing whole, where `S::y` gives one                          | always                                                 |
+| `set(H::x).fromService(Bean::method)` | where the bean answers a value, or with its `orElse`                      | always                                                 |
+| `set(H::x).to(value)`                 | always                                                                    | always                                                 |
+| `setOnce(H::x)` and its word          | of an object the change makes only                                        | the same                                               |
+| a property nothing names              | never                                                                     | never                                                  |
+| `protect(H::x, ...)`                  | never; the build stops if the class sent names it                         | the same                                               |
+| a nested object                       | in the one held, by these rules at every depth; built whole where none is | the same; a null clears it                             |
+| `set(H::x).from(S::y, UPDATER)`       | the object held, by the updater; made complete by it where none is        | the same; a null clears it                             |
+| `each(H::xs, UPDATER)`                | matched elements updated, new ones added, held ones not sent kept         | held ones not sent removed, the rest in the order sent |
+| `set(H::xs).from(S::ys, UPDATER)`     | as `each(H::xs, UPDATER)`, from the sent `ys`                             | the same                                               |
+| a map                                 | by key: an entry sent written, an object held under a key sent updated    | the map sent is the map                                |
+| `each(H::map, UPDATER)`               | by key: an object held under a key sent updated, a new key's made         | the keys sent alone                                    |
+| a list or set of values               | its contents replaced by the one sent, an empty one included              | the list sent is the list                              |
 
 One property read alone is a rename and merges, refused where the same property sent by name would be; a further step,
 or a method that is no property, gives a value and replaces whole. A getter that makes a new object counts as a property
@@ -362,8 +362,8 @@ A single one reads as above, with its `getField()`. An error in the program, as 
 it is where nothing was refused before it; after a refusal, the refusal is thrown, the error suppressed in it. Nothing
 is written either way.
 
-**What is sent and not read** stops the build. Every property sent is written or named in `except`. One your service
-reads on its own, as the version the client read, is named in `except(OrderChanges::version)`: sent, and not read here
+**What is sent and not read** stops the build. Every property sent is written or named in `ignoring`. One your service
+reads on its own, as the version the client read, is named in `ignoring(OrderChanges::version)`: sent, and not read here
 on purpose. Without the processor the updater throws the same words the first time it is used:
 
 ```text
@@ -373,7 +373,7 @@ OrderMappers.ORDER_CHANGES cannot use OrderChanges.giftNote: Order has no giftNo
     Order                  has no giftNote
 
     Write  String giftNote                    in Order, with its setter
-    or     .except(OrderChanges::giftNote)    read in your service
+    or     .ignoring(OrderChanges::giftNote)  read in your service
     or     take giftNote out of OrderChanges
 ```
 
@@ -406,7 +406,7 @@ change writes them. Managed entities are changed as plain beans are, with what a
 - a `@ManyToOne` sent by identifier, as `Long customer`, becomes a reference made with `getReference`, checked to exist
   before anything is written. The `EntityManager` is a bean the updater asks for, handed to it as any other.
 
-The version the client read travels with the change, named in `except(OrderChanges::version)` so the updater leaves it
+The version the client read travels with the change, named in `ignoring(OrderChanges::version)` so the updater leaves it
 to your service. The service compares it, and both starters answer `409`:
 
 ```java

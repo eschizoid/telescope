@@ -21,8 +21,8 @@ import org.junit.jupiter.api.Test;
  * has another name. Each scenario runs both forms on the runtime path and as generated code, and
  * holds the renamed one to what the same {@code each} gives once the property is renamed back: a
  * list with a null element, a null list, a list into a sorted set, a map's values, a bean filled
- * through its adder, a refused value named where it was sent, {@code mapAll}'s account, a bean the
- * element mapper asks for, and an updater's {@code update} and {@code replace} through {@code
+ * through its adder, a refused value named where it was sent, {@code mapStrict}'s account, a bean
+ * the element mapper asks for, and an updater's {@code update} and {@code replace} through {@code
  * matching}.
  */
 class RenamedEachTest {
@@ -34,7 +34,7 @@ class RenamedEachTest {
 
     import static io.github.eschizoid.telescope.Telescope.apply;
     import static io.github.eschizoid.telescope.Telescope.map;
-    import static io.github.eschizoid.telescope.Telescope.mapAll;
+    import static io.github.eschizoid.telescope.Telescope.mapStrict;
 
     import io.github.eschizoid.telescope.conversion.*;
     import java.math.BigDecimal;
@@ -141,10 +141,10 @@ class RenamedEachTest {
       source(
         "M",
         "public interface M {\n" +
-          "  Mapper<I, L> LINE = mapAll(I.class).to(L.class).except(I::note);\n" +
-          "  Mapper<SameS, T> SAME = mapAll(SameS.class).to(T.class)\n" +
+          "  Mapper<I, L> LINE = mapStrict(I.class).to(L.class).ignoring(I::note);\n" +
+          "  Mapper<SameS, T> SAME = mapStrict(SameS.class).to(T.class)\n" +
           "    .each(T::lines, LINE).each(T::sorted, LINE).each(T::byKey, LINE);\n" +
-          "  Mapper<NewS, T> RENAMED = mapAll(NewS.class).to(T.class)\n" +
+          "  Mapper<NewS, T> RENAMED = mapStrict(NewS.class).to(T.class)\n" +
           "    .set(T::number).from(NewS::number)\n" +
           "    .set(T::lines).from(NewS::items, LINE)\n" +
           "    .set(T::sorted).from(NewS::ranked, LINE)\n" +
@@ -154,7 +154,7 @@ class RenamedEachTest {
           "  Mapper<ON, O> OPTIONAL = map(ON.class).to(O.class)\n" +
           "    .set(O::first).from(ON::maybe, LINE)\n" +
           "    .set(O::lines).from(ON::items, LINE).orElse(List.of());\n" +
-          "  Mapper<I, P> PRICED = map(I.class).to(P.class).set(P::price).using(Prices::price);\n" +
+          "  Mapper<I, P> PRICED = map(I.class).to(P.class).set(P::price).fromService(Prices::price);\n" +
           "  Mapper<PS, PT> PRICED_SAME = map(PS.class).to(PT.class).each(PT::lines, PRICED);\n" +
           "  Mapper<PN, PT> PRICED_RENAMED = map(PN.class).to(PT.class).set(PT::lines).from(PN::items, PRICED);\n" +
           "  Updater<Edit, Line> EDIT = apply(Edit.class).to(Line.class).matching(Line::getId);\n" +

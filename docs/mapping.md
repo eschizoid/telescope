@@ -23,16 +23,16 @@ On this page:
 
 These fill a customer from one flat row of an import, `record CustomerRow(String firstName, String lastName, …)`:
 
-| How do I…                                  | Write                                                                              |
-| ------------------------------------------ | ---------------------------------------------------------------------------------- |
-| fill a property from several of the source | `.set(Customer::greeting).from(r -> "Dear " + r.firstName() + " " + r.lastName())` |
-| fall back to another property              | `.set(Contact::phone).from(r -> r.mobile() != null ? r.mobile() : r.home())`       |
-| keep a list filtered or sorted             | `.set(Customer::tags).from(r -> r.tags().stream().sorted().toList())`              |
-| fill a renamed property of another type    | `.set(Address::country).from(CustomerRow::countryCode)`                            |
-| make a nested object of a flat row         | `.set(Customer::name).from(NAME)`, `NAME` a mapper of the row                      |
-| fill a list of objects under another name  | `.set(Customer::cards).from(CustomerRow::wallet, CARD)`, `CARD` a mapper of one    |
-| read a value inside an object that is null | `.set(ExportRow::city).from(Customer::address, Address::city)`, steps              |
-| hear of a property the source gains        | `mapAll(CustomerRow.class).to(Customer.class)`, with `.except(CustomerRow::note)`  |
+| How do I…                                  | Write                                                                                  |
+| ------------------------------------------ | -------------------------------------------------------------------------------------- |
+| fill a property from several of the source | `.set(Customer::greeting).from(r -> "Dear " + r.firstName() + " " + r.lastName())`     |
+| fall back to another property              | `.set(Contact::phone).from(r -> r.mobile() != null ? r.mobile() : r.home())`           |
+| keep a list filtered or sorted             | `.set(Customer::tags).from(r -> r.tags().stream().sorted().toList())`                  |
+| fill a renamed property of another type    | `.set(Address::country).from(CustomerRow::countryCode)`                                |
+| make a nested object of a flat row         | `.set(Customer::name).from(NAME)`, `NAME` a mapper of the row                          |
+| fill a list of objects under another name  | `.set(Customer::cards).from(CustomerRow::wallet, CARD)`, `CARD` a mapper of one        |
+| read a value inside an object that is null | `.set(ExportRow::city).from(Customer::address, Address::city)`, steps                  |
+| hear of a property the source gains        | `mapStrict(CustomerRow.class).to(Customer.class)`, with `.ignoring(CustomerRow::note)` |
 
 **When a field needs a bit of logic, write it in place as a lambda, or as an ordinary Java method you name.** A `from`
 takes one or the other:
@@ -55,29 +55,29 @@ map's values or an `Optional` of objects. What converts by no such rule, a date 
 write. A step whose method reference does not say the type it gives, as `List::copyOf` does not, is refused too, since
 nothing can check what it hands the property.
 
-`mapAll` in place of `map` insists that every property of the source, at every place its words read through, is read by
-a word or named in `except`. A property the source gains stops the build, naming its place, as
-`CustomerRow.address.note`, until a word reads it or `except(Address::note)` says it is not read on purpose. An `except`
-names a property of a class, so it covers every place that class is reached. A lambda reads what it calls on its
-parameter, through a null check, `Objects.requireNonNull`, a cast, a pattern, and the stream and `Optional` methods
+`mapStrict` in place of `map` insists that every property of the source, at every place its words read through, is read
+by a word or named in `ignoring`. A property the source gains stops the build, naming its place, as
+`CustomerRow.address.note`, until a word reads it or `ignoring(Address::note)` says it is not read on purpose. An
+`ignoring` names a property of a class, so it covers every place that class is reached. A lambda reads what it calls on
+its parameter, through a null check, `Objects.requireNonNull`, a cast, a pattern, and the stream and `Optional` methods
 whose function takes an element; a step reads the property it names; a pair of one name reads its property, inside
 lists, maps and `Optional`s too. What is handed whole to a method or another mapper counts as read with everything below
 it, and the build says so in a note, as it does for a public field, a method of no getter's name and the keys of a map,
 which it does not ask about. The whole source handed to a method reads nothing, and a refusal names the method and the
-ways out: read those properties in words, name them in `except`, or, for a sealed source, hand each case to its mapper
+ways out: read those properties in words, name them in `ignoring`, or, for a sealed source, hand each case to its mapper
 in a `switch`. Without the annotation processor the mapper is checked when it is first used; where a lambda reads, it
-cannot see what, so it checks only what `except` names, and says so.
+cannot see what, so it checks only what `ignoring` names, and says so.
 
 To be asked about every property a class gains, map it into another class; a class mapped to itself copies what it
 gains. An anonymizer that hands partners a customer without what is private reads it into a class of its own,
 `record PartnerCustomer(String number, String name, Country country)`, with
-`mapAll(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").except(Customer::name, Customer::email, Customer::birthDate)`;
-`name` is named in `except` too, since `"***"` fills it and no word reads it. When `Customer` gains `phone`, the build
+`mapStrict(Customer.class).to(PartnerCustomer.class).set(PartnerCustomer::name).to("***").ignoring(Customer::name, Customer::email, Customer::birthDate)`;
+`name` is named in `ignoring` too, since `"***"` fills it and no word reads it. When `Customer` gains `phone`, the build
 stops:
-`CustomerMappers.PARTNER: mapAll reads every property of Customer and of what it reaches, and no word reads Customer.phone`.
-Mapped into itself, `mapAll(Customer.class).to(Customer.class)` copies every property by name, and the build notes once
-that it cannot notice one `Customer` gains. A value of one class handed across whole, as a `Money` or an `Address` both
-sides hold, is ordinary and gets no note.
+`CustomerMappers.PARTNER: mapStrict reads every property of Customer and of what it reaches, and no word reads Customer.phone`.
+Mapped into itself, `mapStrict(Customer.class).to(Customer.class)` copies every property by name, and the build notes
+once that it cannot notice one `Customer` gains. A value of one class handed across whole, as a `Money` or an `Address`
+both sides hold, is ordinary and gets no note.
 
 `from(NAME)` hands the whole source to another mapper, which makes the nested object; the generated code calls `NAME`'s
 own, and the beans `NAME` asks come along.
@@ -188,18 +188,18 @@ record ShippingEmail(String number, Receipt receipt, String shippedOn, String ca
 
 The carrier maps itself, and so do the parcels, an `int` written as text. Each word does one thing:
 
-| Word                            | What it does                                                                                  |
-| ------------------------------- | --------------------------------------------------------------------------------------------- |
-| `map(A.class).to(B.class)`      | a mapper from `A` to `B`, filling every field of `B` from the field of `A` with the same name |
-| `set(B::x).from(A::y)`          | fills `x` from a field of `A`, or from a method of `A`                                        |
-| `set(B::x).from(A::y, ...)`     | up to five steps, each a method taking what the step before gives                             |
-| `set(B::x).from(A::y, MAPPER)`  | fills `x` with what another mapper makes of `y`, or of each element where `y` holds several   |
-| `set(B::x).using(Bean::method)` | fills `x` from a method of one of your beans, taking the `A` or nothing                       |
-| `set(B::x).to(value)`           | fills `x` with the same value every time                                                      |
-| `set(B::x).to(null)`            | leaves `x` empty on purpose: null, or a primitive's default                                   |
-| `.orElse(value)`                | after a `from` or `using`: fills `x` with `value` wherever that word gave null                |
-| `each(B::xs, MAPPER)`           | fills the collection `xs` from the collection of `A` with the same name, through `MAPPER`     |
-| `set(B.X).from(A.Y, A.Z)`       | between two enums: `Y` and `Z` become `X`                                                     |
+| Word                                  | What it does                                                                                  |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `map(A.class).to(B.class)`            | a mapper from `A` to `B`, filling every field of `B` from the field of `A` with the same name |
+| `set(B::x).from(A::y)`                | fills `x` from a field of `A`, or from a method of `A`                                        |
+| `set(B::x).from(A::y, ...)`           | up to five steps, each a method taking what the step before gives                             |
+| `set(B::x).from(A::y, MAPPER)`        | fills `x` with what another mapper makes of `y`, or of each element where `y` holds several   |
+| `set(B::x).fromService(Bean::method)` | fills `x` from a method of one of your beans, taking the `A` or nothing                       |
+| `set(B::x).to(value)`                 | fills `x` with the same value every time                                                      |
+| `set(B::x).to(null)`                  | leaves `x` empty on purpose: null, or a primitive's default                                   |
+| `.orElse(value)`                      | after a `from` or `fromService`: fills `x` with `value` wherever that word gave null          |
+| `each(B::xs, MAPPER)`                 | fills the collection `xs` from the collection of `A` with the same name, through `MAPPER`     |
+| `set(B.X).from(A.Y, A.Z)`             | between two enums: `Y` and `Z` become `X`                                                     |
 
 `from` with one step reads a field, as `Shipment::tracking`, or calls a method, as `Order::total` on the receipt. With
 more steps, the first reads the source and each step after it takes what the one before gave: a field of it
@@ -212,8 +212,8 @@ declare the mapper, and so is a value you give `orElse`. A value that is not a l
 such as `new BigDecimal("0.50")`, is read by the generated code from the mapper's field, so that field cannot be
 `private`; a field of an interface never is.
 
-`using` and `each` appear in the README's checkout, under [one mapper using another](#one-mapper-using-another) and
-[beans](#beans-and-testing-without-a-container). `set(...).from(...)` between enums is the README's `STATUS`:
+`fromService` and `each` appear in the README's checkout, under [one mapper using another](#one-mapper-using-another)
+and [beans](#beans-and-testing-without-a-container). `set(...).from(...)` between enums is the README's `STATUS`:
 
 <!-- prettier-ignore -->
 ```java
@@ -231,9 +231,9 @@ A mapper never calls a method on null. Where a step gives null, the steps after 
 An order with no customer gives a receipt whose customer name is null, and `Customer::getName` is never called.
 
 `orElse` fills what would be null. On `RECEIPT`, an order with no customer gives a receipt for `walk-in`. On `EMAIL`, a
-shipment with no tracking number says `not tracked`. `orElse` comes last on a `from` or `using`, once, and its value has
-the type of the field `set` names. It fills the field wherever the word gave null, whichever step gave it. Give it a
-method reference to a method that takes nothing, and the method is called only when the value is missing.
+shipment with no tracking number says `not tracked`. `orElse` comes last on a `from` or `fromService`, once, and its
+value has the type of the field `set` names. It fills the field wherever the word gave null, whichever step gave it.
+Give it a method reference to a method that takes nothing, and the method is called only when the value is missing.
 
 Two more rules:
 
@@ -302,12 +302,12 @@ A mapper uses another mapper only where you name it. The README's order names th
 
 <!-- prettier-ignore -->
 ```java
-Mapper<CartItem, Item> ITEM = mapAll(CartItem.class).to(Item.class)
-    .set(Item::getPrice).using(Catalog::price);
+Mapper<CartItem, Item> ITEM = mapStrict(CartItem.class).to(Item.class)
+    .set(Item::getPrice).fromService(Catalog::price);
 
-Mapper<Checkout, Order> ORDER = mapAll(Checkout.class).to(Order.class)
+Mapper<Checkout, Order> ORDER = mapStrict(Checkout.class).to(Order.class)
     .each(Order::getItems, ITEM)
-    .set(Order::getMargin).using(Pricing::margin);
+    .set(Order::getMargin).fromService(Pricing::margin);
 ```
 
 `each(...)` names the mapper for a list or a set. For a single value, name it as the last step:
@@ -349,7 +349,8 @@ class or in a class it extends, and no other.
 
 ## Beans, and testing without a container
 
-`using` asks one of your beans. `Catalog` prices an item and `Pricing` works out the margin; both are plain classes:
+`fromService` asks one of your beans. `Catalog` prices an item and `Pricing` works out the margin; both are plain
+classes:
 
 ```java
 @Component
@@ -371,7 +372,7 @@ private final Mapper<Checkout, Order> toOrder; // OrderMappers.ORDER
 When the application has no bean of a class a mapper asks for, it does not start:
 
 ```text
-The mapper OrderMappers.ORDER needs a bean of Pricing, for set(Order::getMargin).using(Pricing::margin), and the application declares none. Declare a bean of com.example.shop.Pricing.
+The mapper OrderMappers.ORDER needs a bean of Pricing, for set(Order::getMargin).fromService(Pricing::margin), and the application declares none. Declare a bean of com.example.shop.Pricing.
 ```
 
 Without a container, as in a unit test, `with` hands a mapper its beans and gives back a new `Mapper` that has them:
@@ -387,7 +388,7 @@ The mapper in the field never changes, so a test cannot leak its beans into anot
 refuses before it reads anything:
 
 ```text
-OrderMappers.ITEM needs a bound Catalog for set(Item::getPrice).using(Catalog::price), and none is bound. Inject the Mapper<CartItem, Item> bean, or bind one with OrderMappers.ITEM.with(catalog).
+OrderMappers.ITEM needs a bound Catalog for set(Item::getPrice).fromService(Catalog::price), and none is bound. Inject the Mapper<CartItem, Item> bean, or bind one with OrderMappers.ITEM.with(catalog).
 ```
 
 ## A list of objects
@@ -552,7 +553,7 @@ OrderMappers.RECEIPT cannot map PayPal: no case of PaymentView takes it
 `CARD = map(Card.class).to(CardView.class).set(CardView::last4).from(Card::number, Masks::lastFour)` beside
 `PAYMENT = map(Payment.class).to(PaymentView.class)` would never run its words. The build refuses `PAYMENT`, naming both
 mappers: write a method of your own whose `switch` hands each case to its mapper, `case Card card -> CARD.map(card)`, or
-take the words off `CARD`. A mapper of the case with no words, or with an `except` alone, converts it as by name does,
+take the words off `CARD`. A mapper of the case with no words, or with an `ignoring` alone, converts it as by name does,
 and is no mistake. The processor finds such a mapper anywhere in the compilation; without it, the running program finds
 one in the mapper's class and the classes it extends, and none elsewhere, nested classes and interfaces included.
 
@@ -578,7 +579,7 @@ OrderMappers.RECEIPT cannot read the lambda for customerName: it has a block bod
     Write  .set(Receipt::customerName).from(…)  a method of yours holding the body, taking an Order
 ```
 
-`set`, `using` and `orElse` take method references only.
+`set`, `fromService` and `orElse` take method references only.
 
 **A method that is no field.** `set(Receipt::toString)`:
 
@@ -630,7 +631,7 @@ The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `
 - **Write into an object you already hold**, such as an order loaded from the database. That is what
   `apply(...).to(...)` does: [changing an object](changing-an-object.md).
 - **Read several sources.** A mapper reads one: a service that builds from two maps a record of both,
-  `.set(InvoiceDto::total).from(Billing::totals, Totals::total)`, or fills a property with `using(Service::method)`, a
-  method of a bean that takes the source and reads the other itself.
+  `.set(InvoiceDto::total).from(Billing::totals, Totals::total)`, or fills a property with
+  `fromService(Service::method)`, a method of a bean that takes the source and reads the other itself.
 - **`@Context`, `@BeforeMapping` and `@AfterMapping`, `Stream`, and class hierarchies that are not sealed.** The
   [migration guide](mapstruct-migration.md) says what to write for each.

@@ -9,7 +9,7 @@ import io.github.eschizoid.telescope.conversion.Mapper;
  * nothing; and a chain between two sealed interfaces.
  */
 public interface ChainMappers {
-  Mapper<Box, Crate> CRATE = map(Box.class).to(Crate.class).set(Crate::getPrice).using(Pricer::price);
+  Mapper<Box, Crate> CRATE = map(Box.class).to(Crate.class).set(Crate::getPrice).fromService(Pricer::price);
 
   Mapper<Box, Label> LABEL = map(Box.class).to(Label.class);
 

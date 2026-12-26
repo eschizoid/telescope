@@ -26,8 +26,8 @@ import java.util.function.Supplier;
  * <p>A mapper is immutable and holds nothing of a conversion, so a {@code static final} field holds
  * it and every thread shares it. {@link #explain()} says how it maps, {@link #trace} shows one
  * conversion property by property, {@link #andThen(Mapper)} runs another mapper on what it makes,
- * and {@link #with} hands it the objects its {@code using} words call, which {@link #needs()}
- * lists.
+ * and {@link #with} hands it the objects its {@code fromService} words call, which {@link
+ * #services()} lists.
  *
  * <p>{@link #map} is for objects you trust, and a value it cannot convert is a bug, thrown. {@link
  * #check} is for what someone sent, and a value it cannot convert is their mistake: it gives the
@@ -130,7 +130,7 @@ public class Mapper<A, B> implements Function<A, B> {
   /**
    * <b>Module-internal seam — NOT public API.</b> The mapper a chain declared by {@code
    * Telescope.map(...)} is: every method answers as {@code built} does, the mapper of the chain's
-   * words, built the first time a conversion, {@link #needs()} or {@link #with} needs it, and
+   * words, built the first time a conversion, {@link #services()} or {@link #with} needs it, and
    * refused then; {@link #explain()} answers what {@code explained} gives, and on a copy {@link
    * #with} binds what {@code explainedBound} gives.
    *
@@ -213,16 +213,16 @@ public class Mapper<A, B> implements Function<A, B> {
   }
 
   /**
-   * The classes of the objects this mapper calls, each named by a {@code using} word or a {@code
-   * service(...)} row, which {@link #with} hands it; empty where it calls none.
+   * The classes of the objects this mapper calls, each named by a {@code fromService} word or a
+   * {@code service(...)} row, which {@link #with} hands it; empty where it calls none.
    */
-  public final List<Class<?>> needs() {
-    if (chain != null) return chain.get().needs();
+  public final List<Class<?>> services() {
+    if (chain != null) return chain.get().services();
     return services == null ? List.of() : services.classes();
   }
 
   /**
-   * A copy of this mapper that calls {@code services}, one object of each class {@link #needs()}
+   * A copy of this mapper that calls {@code services}, one object of each class {@link #services()}
    * lists. On Spring and Quarkus the container binds a mapper field to its beans, so only code with
    * no container calls this.
    *
@@ -356,7 +356,7 @@ public class Mapper<A, B> implements Function<A, B> {
    *
    * @param input the value to convert
    * @return what each field got; {@link Traced#print()} writes it in colour
-   * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
+   * @throws IllegalStateException where the mapper calls an object of a class {@link #services()}
    *     lists and was handed none, naming the word that calls it
    */
   public final Traced trace(final A input) {
@@ -374,7 +374,7 @@ public class Mapper<A, B> implements Function<A, B> {
   /**
    * The {@code B} this mapper makes of {@code a}; null for null.
    *
-   * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
+   * @throws IllegalStateException where the mapper calls an object of a class {@link #services()}
    *     lists and was handed none, naming the word that calls it
    */
   public B map(final A a) {
@@ -403,9 +403,9 @@ public class Mapper<A, B> implements Function<A, B> {
    * java.time.DateTimeException} a step of {@code from} throws for the text it was handed, as
    * {@code LocalDate::parse} does; a {@code from} of one lambda, for a {@link
    * NumberFormatException} or a {@link java.time.format.DateTimeParseException}. Anything else is a
-   * bug, thrown as {@code map} throws it. Every word runs, so a bean a {@code using} asks is asked
-   * even where a word before it refused a value. A mapper that is not a chain is asked as {@code
-   * map} asks it, and the refusal it throws is the problems.
+   * bug, thrown as {@code map} throws it. Every word runs, so a bean a {@code fromService} asks is
+   * asked even where a word before it refused a value. A mapper that is not a chain is asked as
+   * {@code map} asks it, and the refusal it throws is the problems.
    *
    * <pre>{@code
    * switch (CUSTOMER.check(row)) {
@@ -415,7 +415,7 @@ public class Mapper<A, B> implements Function<A, B> {
    * }</pre>
    *
    * @return the object {@code map} makes, or every problem, in the order {@code map} meets them
-   * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
+   * @throws IllegalStateException where the mapper calls an object of a class {@link #services()}
    *     lists and was handed none, naming the word that calls it
    */
   public final Checked<B> check(final A a) {
@@ -430,7 +430,7 @@ public class Mapper<A, B> implements Function<A, B> {
    * field starting with the position of its source in the list, as {@code [16].birthDate}.
    *
    * @return the objects made, in order, or every problem
-   * @throws IllegalStateException where the mapper calls an object of a class {@link #needs()}
+   * @throws IllegalStateException where the mapper calls an object of a class {@link #services()}
    *     lists and was handed none, naming the word that calls it
    */
   public final Checked<List<B>> checkEach(final List<? extends A> sources) {

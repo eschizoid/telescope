@@ -34,7 +34,7 @@ class EntryFormsTest {
 
   static Stream<Arguments> chains() {
     final var arguments = Stream.<Arguments>builder();
-    for (final var entry : List.of("map", "mapAll")) {
+    for (final var entry : List.of("map", "mapStrict")) {
       for (final var form : forms(entry)) {
         arguments.add(
           Arguments.of(
@@ -81,8 +81,10 @@ class EntryFormsTest {
   }
 
   @Test
-  @DisplayName("a mapAll whose only static import is mapAll is checked, and refused where it leaves a property unread")
-  void mapAllAloneIsChecked() {
+  @DisplayName(
+    "a mapStrict whose only static import is mapStrict is checked, and refused where it leaves a property unread"
+  )
+  void mapStrictAloneIsChecked() {
     final var compiled = ProcessorHarness.compileFully(
       List.of(new BridgeProcessor()),
       List.of(),
@@ -91,7 +93,7 @@ class EntryFormsTest {
         """
         package x;
 
-        import static io.github.eschizoid.telescope.Telescope.mapAll;
+        import static io.github.eschizoid.telescope.Telescope.mapStrict;
 
         import io.github.eschizoid.telescope.conversion.Mapper;
 
@@ -100,7 +102,7 @@ class EntryFormsTest {
         record T(String id) {}
 
         interface M {
-          Mapper<S, T> R = mapAll(S.class).to(T.class);
+          Mapper<S, T> R = mapStrict(S.class).to(T.class);
         }
         """
       )
@@ -113,11 +115,11 @@ class EntryFormsTest {
       .toList();
     assertEquals(
       List.of(
-        "M.R does not use secret: mapAll uses everything of S\n" +
+        "M.R does not use secret: mapStrict uses everything of S\n" +
           "\n" +
           "    S.secret  not used\n" +
           "\n" +
-          "    Write  .except(S::secret)  not used, on purpose"
+          "    Write  .ignoring(S::secret)  not used, on purpose"
       ),
       errors
     );

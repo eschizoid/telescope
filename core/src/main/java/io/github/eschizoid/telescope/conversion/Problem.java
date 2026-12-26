@@ -9,7 +9,7 @@ import java.util.Objects;
  * <p>{@code field} is the path of the source property holding the value, the properties joined by a
  * dot and the position of an element written after what holds it, as {@code items[1].sku}, the way
  * {@link RefusedValueException#getField()} writes it. It is null where the value refused is the
- * whole object a {@code using} bean was handed and the bean named no property.
+ * whole object a {@code fromService} bean was handed and the bean named no property.
  *
  * <p>{@code reason} says what the value is not, worded by the type the property wanted: {@code not
  * a date}, {@code not a number}, {@code not one of DE, ES, US}; or the reason a {@link

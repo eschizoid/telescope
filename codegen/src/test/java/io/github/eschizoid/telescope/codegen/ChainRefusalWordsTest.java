@@ -71,7 +71,7 @@ class ChainRefusalWordsTest {
       List.of(),
       ChainRefusalWords.in(
         "map(Src.class).to(Tgt.class).set(Tgt::items).from(Src::items, step).set(Tgt::note).to(null)" +
-          " .orElse(\"k\") each(Tgt::lines, LINE) using(Catalog::price), throws, arrow, grows"
+          " .orElse(\"k\") each(Tgt::lines, LINE) fromService(Catalog::price), throws, arrow, grows"
       )
     );
   }
@@ -371,7 +371,7 @@ class ChainRefusalWordsTest {
           .get(q + "r.U")
           .getField("M")
           .get(null);
-        thrown = "accepted: " + updater.needs();
+        thrown = "accepted: " + updater.services();
       } catch (final IllegalStateException refused) {
         thrown = refused.getMessage();
       }

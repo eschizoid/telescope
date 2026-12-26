@@ -437,7 +437,7 @@ final class ApplyModels {
             Mapper<PlaceOrder, Order> NEW_ORDER = map(PlaceOrder.class)
               .to(Order.class)
               .set(Order::getNumber)
-              .using(Numbers::next)
+              .fromService(Numbers::next)
               .each(Order::getLines, ORDER_LINE);
 
             Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
@@ -540,7 +540,7 @@ final class ApplyModels {
           }
 
           private static final io.github.eschizoid.telescope.conversion.Updater<OrderChanges, Order> BOUND =
-            OrderMappers.ORDER_CHANGES.needs().isEmpty() ? OrderMappers.ORDER_CHANGES : OrderMappers.ORDER_CHANGES.with(CATALOG);
+            OrderMappers.ORDER_CHANGES.services().isEmpty() ? OrderMappers.ORDER_CHANGES : OrderMappers.ORDER_CHANGES.with(CATALOG);
 
           public static String keepsNoReference() throws InterruptedException {
             var order = order();
@@ -644,7 +644,7 @@ final class ApplyModels {
           }
 
           public static String services() {
-            return OrderMappers.ORDER_CHANGES.needs().toString();
+            return OrderMappers.ORDER_CHANGES.services().toString();
           }
 
           public static String runs() {

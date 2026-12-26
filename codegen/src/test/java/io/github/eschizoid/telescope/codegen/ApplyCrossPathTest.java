@@ -22,12 +22,12 @@ class ApplyCrossPathTest {
     game = new ApplyColumns(ApplyModels.game());
     shop = new ApplyColumns(
       ApplyModels.shop(
-        "    .matching(OrderLine::getId)\n    .setOnce(OrderLine::getUnitPrice)\n    .using(Catalog::price)\n"
+        "    .matching(OrderLine::getId)\n    .setOnce(OrderLine::getUnitPrice)\n    .fromService(Catalog::price)\n"
       )
     );
     priceEachTime = new ApplyColumns(
       ApplyModels.shop(
-        "    .matching(OrderLine::getId)\n    .set(OrderLine::getUnitPrice)\n    .using(Catalog::price)\n"
+        "    .matching(OrderLine::getId)\n    .set(OrderLine::getUnitPrice)\n    .fromService(Catalog::price)\n"
       )
     );
   }
@@ -117,8 +117,8 @@ class ApplyCrossPathTest {
   }
 
   @Test
-  @DisplayName("set(...).using(...) writes on every change: an update asks the bean again for a held line")
-  void setUsingRunsOnUpdate() {
+  @DisplayName("set(...).fromService(...) writes on every change: an update asks the bean again for a held line")
+  void setFromServiceRunsOnUpdate() {
     assertEquals(
       "same A-1 ada v3 1 Main St note=null [1:mugx1@1.00, 2:mugx2@4.50, 3:teax3@3.00]",
       both(priceEachTime, "shop.Scenarios", "updateLeavesUsingAlone")

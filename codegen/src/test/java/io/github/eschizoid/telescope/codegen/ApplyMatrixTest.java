@@ -668,7 +668,7 @@ class ApplyMatrixTest {
     "byName",
     "from",
     "fromStep",
-    "using",
+    "fromService",
     "to",
     "orElse",
     "setOnce",
@@ -740,9 +740,9 @@ class ApplyMatrixTest {
         if (update) yield ok(held);
         yield row.kind() == Kind.PRIMITIVE ? nullSent("w", row, held) : ok("null");
       }
-      // A using and a to write on every change, update and replace alike, but an update never
+      // A fromService and a to write on every change, update and replace alike, but an update never
       // writes a null, whoever gives it.
-      case "using" -> {
+      case "fromService" -> {
         if (sending) yield ok(row.word());
         if (update) yield ok(held);
         yield row.kind() == Kind.PRIMITIVE
@@ -979,7 +979,7 @@ class ApplyMatrixTest {
     final var sentType = byName ? row.byName() : row.boxed();
     final var sentValue = byName ? row.sentByName() : row.sentWord();
     final var property = byName ? "v" : "w";
-    final var bean = column.equals("using") || column.equals("setOnce");
+    final var bean = column.equals("fromService") || column.equals("setOnce");
     final var sends = !column.equals("to") && !bean;
     final var sentFields = "Long id" + (sends ? ", " + sentType + " " + property : "");
     final var made = sends
@@ -1075,8 +1075,8 @@ class ApplyMatrixTest {
       case "byName" -> row.kind() == Kind.MATCHED ? "\n      .each(" + name + ".H::getV, Elems.ELEM)" : "";
       case "from" -> "\n      .set(" + name + ".H::getV).from(" + name + ".S::w)";
       case "fromStep" -> "\n      .set(" + name + ".H::getV).from(" + name + ".S::w, " + name + "::same)";
-      case "using" -> "\n      .set(" + name + ".H::getV).using(" + name + ".B::v)";
-      case "setOnce" -> "\n      .setOnce(" + name + ".H::getV).using(" + name + ".B::v)";
+      case "fromService" -> "\n      .set(" + name + ".H::getV).fromService(" + name + ".B::v)";
+      case "setOnce" -> "\n      .setOnce(" + name + ".H::getV).fromService(" + name + ".B::v)";
       case "to" -> "\n      .set(" + name + ".H::getV).to(" + row.to() + ")";
       case "orElse" -> "\n      .set(" + name + ".H::getV).from(" + name + ".S::w).orElse(" + row.orElse() + ")";
       case "updater" -> row.kind() == Kind.NESTED
@@ -1543,9 +1543,9 @@ class ApplyMatrixTest {
       Updater<CopiedEdit, Copied> COPIED = apply(CopiedEdit.class).to(Copied.class);
       Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
         .matching(Line::getId)
-        .set(Line::getZulu).using(Bean::z)
-        .set(Line::getAlpha).using(Bean::a)
-        .set(Line::getMike).using(Bean::m);
+        .set(Line::getZulu).fromService(Bean::z)
+        .set(Line::getAlpha).fromService(Bean::a)
+        .set(Line::getMike).fromService(Bean::m);
       Updater<SheetEdit, Sheet> SHEET = apply(SheetEdit.class).to(Sheet.class).each(Sheet::getLines, LINE);
       Updater<TaggedEdit, Tagged> TAGGED = apply(TaggedEdit.class).to(Tagged.class);
       Updater<PersonEdit, Person> PERSON = apply(PersonEdit.class).to(Person.class);

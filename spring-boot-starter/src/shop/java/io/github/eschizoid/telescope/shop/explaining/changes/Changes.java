@@ -13,13 +13,13 @@ public interface Changes {
     .setOnce(OrderLine::getSku)
     .from(LineEdit::sku)
     .setOnce(OrderLine::getUnitPrice)
-    .using(Prices::price)
+    .fromService(Prices::price)
     .protect(OrderLine::getDiscount);
 
   Updater<OrderChanges, Order> ORDER_CHANGES = apply(OrderChanges.class)
     .to(Order.class)
     .each(Order::getLines, ORDER_LINE)
     .set(Order::getUpdatedAt)
-    .using(Clock::instant)
+    .fromService(Clock::instant)
     .protect(Order::getMargin);
 }

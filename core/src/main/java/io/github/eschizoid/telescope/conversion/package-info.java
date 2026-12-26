@@ -4,7 +4,7 @@
  * <ul>
  *   <li>{@link io.github.eschizoid.telescope.conversion.Mapper} — makes a {@code B} from an {@code
  *       A}, built by {@link io.github.eschizoid.telescope.Telescope#map(Class)
- *       Telescope.map(A.class).to(B.class)} or {@code mapAll}.
+ *       Telescope.map(A.class).to(B.class)} or {@code mapStrict}.
  *   <li>{@link io.github.eschizoid.telescope.conversion.Updater} — changes an object already held
  *       from what a change sends, built by {@link
  *       io.github.eschizoid.telescope.Telescope#apply(Class)

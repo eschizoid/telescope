@@ -26,15 +26,15 @@ import java.time.Clock;
  * the cross-path corpus.
  */
 interface ShopMappers {
-  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).using(Catalog::price);
+  Mapper<CartItem, Item> ITEM = map(CartItem.class).to(Item.class).set(Item::getPrice).fromService(Catalog::price);
 
   Mapper<Checkout, Order> ORDER = map(Checkout.class)
     .to(Order.class)
     .each(Order::getItems, ITEM)
     .set(Order::getMargin)
-    .using(Pricing::margin)
+    .fromService(Pricing::margin)
     .set(Order::getPlacedAt)
-    .using(Clock::instant);
+    .fromService(Clock::instant);
 
   Mapper<Order, Receipt> RECEIPT = map(Order.class)
     .to(Receipt.class)

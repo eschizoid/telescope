@@ -17,14 +17,16 @@ public final class ReferenceMappers {
 
   public static final Updater<BinChanges, Bin> BIN = apply(BinChanges.class).to(Bin.class);
 
-  public static final Updater<SpareChanges, Bin> SPARE = apply(SpareChanges.class).to(Bin.class).except(ProductRef::id);
+  public static final Updater<SpareChanges, Bin> SPARE = apply(SpareChanges.class)
+    .to(Bin.class)
+    .ignoring(ProductRef::id);
 
   public static final Updater<ItemLine, BasketItem> ITEM_LINE = apply(ItemLine.class)
     .to(BasketItem.class)
     .matching(BasketItem::getId)
     .set(BasketItem::getQuantity)
-    .using(Stock::take)
-    .except(ItemLine::quantity);
+    .fromService(Stock::take)
+    .ignoring(ItemLine::quantity);
 
   public static final Updater<BasketLines, Basket> BASKET = apply(BasketLines.class)
     .to(Basket.class)

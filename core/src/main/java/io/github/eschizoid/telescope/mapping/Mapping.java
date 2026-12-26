@@ -14,7 +14,7 @@ import java.util.function.Supplier;
  * reads it: a constant, a value supplied on every call, or a value computed from the source, each
  * through the target accessor it names. The chain builds these; the functional interfaces declared
  * here are the types its words take, such as {@link WithService} and {@link FromService} for {@code
- * set(...).using(...)}.
+ * set(...).fromService(...)}.
  *
  * <p><b>Type-pair keying.</b> Each row carries the receiver class of its accessor via {@code
  * SerializedLambda}, so it applies at the pair it names.
@@ -70,15 +70,15 @@ public sealed interface Mapping<A, B> extends MapStep permits Constant, Compute,
    * catalog.price(line)}, with {@code catalog} the {@code Catalog} the mapper is bound to and
    * {@code line} the value the row hands on. The service is the class the function takes first: the
    * class an instance method is applied to, as {@code Catalog} for {@code Catalog::price}, or the
-   * first parameter of a static method. A chain's {@code set(...).using(Catalog::price)} builds
-   * such a row.
+   * first parameter of a static method. A chain's {@code set(...).fromService(Catalog::price)}
+   * builds such a row.
    *
-   * <p>A mapper holding such a row lists the class in {@code needs()}, with those of the mappers it
-   * converts through, and runs only once it is bound: in an application on a telescope starter, the
-   * container registers each mapper field whose words name a service as a bean of the field's own
-   * type, bound to the container's bean of each service, and a class takes that bean by injection;
-   * elsewhere {@code with(service)} returns a copy bound to the service given. A call on a mapper
-   * that is not bound is refused before it reads anything, naming the word.
+   * <p>A mapper holding such a row lists the class in {@code services()}, with those of the mappers
+   * it converts through, and runs only once it is bound: in an application on a telescope starter,
+   * the container registers each mapper field whose words name a service as a bean of the field's
+   * own type, bound to the container's bean of each service, and a class takes that bean by
+   * injection; elsewhere {@code with(service)} returns a copy bound to the service given. A call on
+   * a mapper that is not bound is refused before it reads anything, naming the word.
    *
    * <p>A service whose name has a form for each of the two shapes, as {@code Catalog} declaring
    * both {@code price()} and {@code price(LineDto)}, is ambiguous to javac; hold the one meant in a

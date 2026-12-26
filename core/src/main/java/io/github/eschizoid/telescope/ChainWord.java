@@ -18,9 +18,9 @@ import java.util.function.Supplier;
 
 /**
  * One word of a chain after {@code to}, as {@link MapChain} and {@link ApplyChain} hold it. {@code
- * set}, {@code from}, {@code using}, {@code to} and {@code orElse} mean the same in both chains and
- * are held as the same records; {@code each} names a forward mapper in one and an edit mapper in
- * the other, and {@code matching} and {@code protect} are words of {@code apply} alone.
+ * set}, {@code from}, {@code fromService}, {@code to} and {@code orElse} mean the same in both
+ * chains and are held as the same records; {@code each} names a forward mapper in one and an edit
+ * mapper in the other, and {@code matching} and {@code protect} are words of {@code apply} alone.
  */
 sealed interface ChainWord {
   /** The target property the word fills, or null for a word naming none. */
@@ -30,8 +30,8 @@ sealed interface ChainWord {
   record FromSource(Accessor<?, ?> target, List<Accessor<?, ?>> steps, Default orElse) implements ChainWord {}
 
   /**
-   * {@code set(target).using(method)}, where {@code supplier} holds for a method taking nothing,
-   * with its {@code orElse} or null.
+   * {@code set(target).fromService(method)}, where {@code supplier} holds for a method taking
+   * nothing, with its {@code orElse} or null.
    */
   record Using(Accessor<?, ?> target, Serializable method, boolean supplier, Default orElse) implements ChainWord {}
 
@@ -91,8 +91,8 @@ sealed interface ChainWord {
   }
 
   /**
-   * {@code setOnce(target)} and the word after it, {@code word}: a {@code from}, a {@code using} or
-   * a {@code to} that writes only an object a change makes, never a held one.
+   * {@code setOnce(target)} and the word after it, {@code word}: a {@code from}, a {@code
+   * fromService} or a {@code to} that writes only an object a change makes, never a held one.
    */
   record Once(ChainWord word) implements ChainWord {
     @Override
@@ -110,7 +110,7 @@ sealed interface ChainWord {
   }
 
   /**
-   * {@code except(properties...)}: sent properties, of the sent class or a class it reaches, not
+   * {@code ignoring(properties...)}: sent properties, of the sent class or a class it reaches, not
    * read here on purpose.
    */
   record Except(List<Accessor<?, ?>> properties) implements ChainWord {

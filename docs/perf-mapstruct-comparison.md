@@ -123,9 +123,9 @@ The same run measured every other benchmark class. The figures that say most abo
 - **Words on the runtime path.** A chain with words costs far more on the runtime path than a chain mapping by name. The
   runtime path takes 39 times the generated chain's time for `to(value)` and `orElse(value)` (`FillBenchmark`, 88.4 ns
   against 2.28), 48 times for a `from` of three steps (`NestedPathBenchmark`, 130.7 ns against 2.73), 3.5 times for
-  `using(Bean::method)` (`ServiceBenchmark`), 4.3 times for three `Integer`s into `int`s (`NullIntoPrimitiveBenchmark`),
-  and 13 times for a list of 16 through a mapper `each` names (`NamedMapperBenchmark`, 888 ns against 67). The generated
-  rows of those classes run within 15 percent of the code written by hand, or faster.
+  `fromService(Bean::method)` (`ServiceBenchmark`), 4.3 times for three `Integer`s into `int`s
+  (`NullIntoPrimitiveBenchmark`), and 13 times for a list of 16 through a mapper `each` names (`NamedMapperBenchmark`,
+  888 ns against 67). The generated rows of those classes run within 15 percent of the code written by hand, or faster.
 - **A type that reaches itself.** The generated chain copies a chain of 8 employees in 7 times the time of a recursive
   copy by hand, and of 64 in 9 times, allocating 816 and 3,728 bytes against 192 and 1,536, since it tracks the objects
   it is converting. The runtime path takes 2 to 2.5 times the generated chain's time (`CycleGuardBenchmark`).

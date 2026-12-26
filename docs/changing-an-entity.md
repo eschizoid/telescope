@@ -68,11 +68,11 @@ public interface OrderMappers {
   Updater<LineChanges, OrderLine> LINE = apply(LineChanges.class).to(OrderLine.class)
     .matching(OrderLine::getId)                               // a line sent with an id changes the line of that id
     .setOnce(OrderLine::getSku).from(LineChanges::sku)        // a line keeps the product it was made for
-    .setOnce(OrderLine::getUnitPrice).using(Catalog::price);  // and that day's price, from the Catalog bean
+    .setOnce(OrderLine::getUnitPrice).fromService(Catalog::price);  // and that day's price, from the Catalog bean
 
   Updater<OrderChanges, Order> CHANGES = apply(OrderChanges.class).to(Order.class)
     .each(Order::getLines, LINE)
-    .except(OrderChanges::version)          // sent, and left to the service
+    .ignoring(OrderChanges::version)          // sent, and left to the service
     .protect(Order::getInternalNotes);      // the build stops if a change ever sends it
 ```
 
@@ -129,10 +129,10 @@ The mapper fields live in an interface of your own, here `OrderMappers`, which i
 
 - A property of the order that `OrderChanges` does not name, as the number or the customer, is left as it is and needs
   no word. `protect` is a guard: it names what no change may write, and the build stops if `OrderChanges` ever sends it.
-- The version travels with the change, named in `except` so the updater leaves it to the service. With `telescope-jpa`,
-  which both starters bring, the generated identifier and the version are never written by a change.
+- The version travels with the change, named in `ignoring` so the updater leaves it to the service. With
+  `telescope-jpa`, which both starters bring, the generated identifier and the version are never written by a change.
 - Telescope compares no version: where `OrderLine` has a `@Version` of its own, the service compares a line's version as
-  it compares the order's, and `LineChanges` names it in `except`.
+  it compares the order's, and `LineChanges` names it in `ignoring`.
 - A line sent with its `id` is changed in place, and a field it leaves out stays. A line sent without one is built
   whole. `update` never removes a line: remove one in the service, with `order.getLines().removeIf(...)`
   ([changing an object](changing-an-object.md#an-orders-items)).
@@ -215,7 +215,7 @@ take, and `PLACE` says how a new `Order` is built from the request:
 <!-- prettier-ignore -->
 ```java
   Mapper<LineRequest, OrderLine> NEW_LINE = map(LineRequest.class).to(OrderLine.class)
-    .set(OrderLine::getUnitPrice).using(Catalog::price);   // price(line) on the Catalog bean
+    .set(OrderLine::getUnitPrice).fromService(Catalog::price);   // price(line) on the Catalog bean
 
   Mapper<PlaceOrder, Order> PLACE = map(PlaceOrder.class).to(Order.class)
     .set(Order::getInternalNotes).to(null)                  // a new order has none
@@ -586,13 +586,13 @@ Each line written with `edits` has a line of its own now:
 | `keep(Order::getTrackingNumber)` on a mapper that creates the order                                                | `set(Order::getTrackingNumber).to(null)` in the `map` chain                                                                                                            |
 | `record OrderChanges(int quantity)`                                                                                | `record OrderChanges(Integer quantity)`: an updater refuses an `int` sent, which cannot say it was left out                                                            |
 | `changes.patch(order, sent)`, a copy                                                                               | none: copy the order yourself, then `update` the copy                                                                                                                  |
-| `drop(OrderChanges::note)`                                                                                         | `except(OrderChanges::note)`                                                                                                                                           |
-| `drop(PlaceOrder::note)` on a mapper that creates the order                                                        | nothing in a `map` chain, where a property no word reads needs none and `except` is refused; in a `mapAll` chain, `except(PlaceOrder::note)`                           |
+| `drop(OrderChanges::note)`                                                                                         | `ignoring(OrderChanges::note)`                                                                                                                                         |
+| `drop(PlaceOrder::note)` on a mapper that creates the order                                                        | nothing in a `map` chain, where a property no word reads needs none and `ignoring` is refused; in a `mapStrict` chain, `ignoring(PlaceOrder::note)`                    |
 | `to(LineChanges::code, OrderLine::getSku)`                                                                         | `set(OrderLine::getSku).from(LineChanges::code)`                                                                                                                       |
 | `constant(Order::getStatus, OPEN)`                                                                                 | `set(Order::getStatus).to(OPEN)`, or `setOnce` to write it only on a new line                                                                                          |
-| `compute(OrderLine::getUnitPrice, service(Catalog::price))`                                                        | `set(OrderLine::getUnitPrice).using(Catalog::price)`, which prices a held line again as 2.5.0 did; `setOnce` prices only a new line                                    |
+| `compute(OrderLine::getUnitPrice, service(Catalog::price))`                                                        | `set(OrderLine::getUnitPrice).fromService(Catalog::price)`, which prices a held line again as 2.5.0 did; `setOnce` prices only a new line                              |
 | `via(OrderChanges::lines, Order::getLines, LINE_EDITS)`                                                            | `each(Order::getLines, LINE)`, `LINE` an updater with `.matching(OrderLine::getId)`                                                                                    |
-| a `version` sent, compared by telescope, 409 on a stale one                                                        | `except(OrderChanges::version)`, and the service compares it and throws `StaleEditException`, still 409 on both starters                                               |
+| a `version` sent, compared by telescope, 409 on a stale one                                                        | `ignoring(OrderChanges::version)`, and the service compares it and throws `StaleEditException`, still 409 on both starters                                             |
 | `when(Checks::held, compute(...))`                                                                                 | a method that gives null where the condition does not hold                                                                                                             |
 | `backReference(OrderLine::getOrder)`                                                                               | `@OneToMany(mappedBy = "order")`, or set it in the service                                                                                                             |
 | a field bean `EditMapper<OrderChanges, Order>`                                                                     | a field bean `Updater<OrderChanges, Order>`                                                                                                                            |

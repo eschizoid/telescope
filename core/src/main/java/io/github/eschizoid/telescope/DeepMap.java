@@ -67,7 +67,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
- * Engine for {@link Telescope#map(Class)} and {@link Telescope#mapAll(Class)}. Walks the
+ * Engine for {@link Telescope#map(Class)} and {@link Telescope#mapStrict(Class)}. Walks the
  * source/target structure pair-by-pair and caches an {@link Iso} per {@code (sourceClass,
  * targetClass)} pair encountered — same-named scalar components identity-link via {@link
  * Iso#identity()}, nested records/beans recurse, and same-kind container components ({@code

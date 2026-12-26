@@ -98,7 +98,7 @@ final class LawsModel {
   /** {@code set(T::target).to(literal)}. */
   record Fixed(String target, String literal) implements Word {}
 
-  /** {@code set(T::target).using(Labels::label)}. */
+  /** {@code set(T::target).fromService(Labels::label)}. */
   record Using(String target) implements Word {}
 
   /** {@code set(T::target).from(s -> Fns.join(s.a(), s.b()))}. */
@@ -380,7 +380,7 @@ final class LawsModel {
       ")" +
       orElse(p.orElse());
       case Fixed f -> set + ".to(" + f.literal() + ")";
-      case Using u -> set + ".using(Labels::label)";
+      case Using u -> set + ".fromService(Labels::label)";
       case Lambda l -> set + ".from(s -> Fns.join(" + read(s, "s", l.a()) + ", " + read(s, "s", l.b()) + "))";
       case Named n -> set + ".from(" + ref(s, n.source()) + ", " + n.mapper() + ")";
       case Each e -> e.source().equals(e.target())
@@ -468,7 +468,7 @@ final class LawsModel {
       .append(").from(")
       .append(ref(x, m.sentOf(m.lines())))
       .append(", LINE)");
-    if (m.bean() != null) body.append("\n    .set(").append(ref(h, m.bean())).append(").using(Notes::note)");
+    if (m.bean() != null) body.append("\n    .set(").append(ref(h, m.bean())).append(").fromService(Notes::note)");
     if (m.self() != null && !m.self().equals("protect")) body
       .append("\n    .setOnce(")
       .append(ref(h, "id"))

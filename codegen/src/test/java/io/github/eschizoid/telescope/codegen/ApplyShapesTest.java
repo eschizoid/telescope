@@ -291,7 +291,7 @@ class ApplyShapesTest {
     interface NamedMappers {
       Updater<Sent, Held> NAMED = apply(Sent.class).to(Held.class)
         .matching(Held::getId)
-        .set(Held::getName).using(Catalog::mk);
+        .set(Held::getName).fromService(Catalog::mk);
     }
     """;
 
@@ -439,7 +439,7 @@ class ApplyShapesTest {
     interface KeysMappers {
       Updater<LineEdit, Line> LINE = apply(LineEdit.class).to(Line.class)
         .matching(Line::getId)
-        .set(Line::getId).using(Ids::next);
+        .set(Line::getId).fromService(Ids::next);
       Updater<OrderEdit, Order> ORDER = apply(OrderEdit.class).to(Order.class).each(Order::getLines, LINE);
       Updater<RowEdit, Row> ROW = apply(RowEdit.class).to(Row.class).matching(Row::getId);
       Updater<SheetEdit, Sheet> SHEET = apply(SheetEdit.class).to(Sheet.class).each(Sheet::getRows, ROW);

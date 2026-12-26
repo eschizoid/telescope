@@ -41,7 +41,7 @@ module, both take one decision about what the persistence mapping fills:
 
 ```java
 Mapper<NewLine, OrderLine> NEW_LINE = map(NewLine.class).to(OrderLine.class)
-  .set(OrderLine::getUnitPrice).using(Catalog::price);
+  .set(OrderLine::getUnitPrice).fromService(Catalog::price);
 
 Mapper<NewOrder, Order> NEW_ORDER = map(NewOrder.class).to(Order.class) // NewOrder(String number, Long customer, List<NewLine> lines)
   .each(Order::getLines, NEW_LINE);
@@ -64,7 +64,7 @@ orders.persist(NEW_ORDER.with(catalog, entityManager).map(sent));
   other: both starters bind the container's.
 - An element an owner's `each` names is the owner's to point back: a mapper or an updater named there that would write
   the back-reference from what is sent, `OrderLine.order` from `LineRequest.order`, is refused when the owner is put
-  together. Take `order` out of `LineRequest`, or, in an updater, name it in `except(LineRequest::order)`. Reached any
+  together. Take `order` out of `LineRequest`, or, in an updater, name it in `ignoring(LineRequest::order)`. Reached any
   other way, as a single `OrderLine` held on its own, the back-reference is an ordinary reference.
 
 Placing an order of two lines through `NEW_ORDER` issues, on both paths, the inserts of the order and its lines, and the
@@ -126,7 +126,7 @@ What it does not change:
 ## A version the client sends is compared by the service
 
 Optimistic locking needs the client to send back the version it read, and the write to refuse it when the row has
-changed since. An updater leaves the version to the service: name it in `except`, so the updater reads it nowhere, and
+changed since. An updater leaves the version to the service: name it in `ignoring`, so the updater reads it nowhere, and
 compare it before the update, throwing `StaleEditException`. The version itself is never written; the provider
 increments it.
 
@@ -135,7 +135,7 @@ public record LineChanges(Long version, Integer quantity) {} // {"version": 3, "
 
 static final Updater<LineChanges, OrderLine> LINE_CHANGES = apply(LineChanges.class)
   .to(OrderLine.class)
-  .except(LineChanges::version);
+  .ignoring(LineChanges::version);
 
 if (!line.getVersion().equals(changes.version())) {
   throw new StaleEditException(line, line.getVersion(), changes.version());
@@ -192,7 +192,7 @@ lines.update(line, new LineChanges(77L, null)); // the injected bean
 // One query checks the product exists; the flush issues one UPDATE of the line's product_id.
 ```
 
-The reference is made through an `EntityManager`, which the mapper needs as it needs a bean its words call: `needs()`
+The reference is made through an `EntityManager`, which the mapper needs as it needs a bean its words call: `services()`
 lists it, and on either starter the field's bean is injected bound to the container's `EntityManager`. With no
 container, bind it yourself: `LINE_CHANGES.with(entityManager).update(line, changes)`. A call with none bound is refused
 before anything is read or written, naming the reference. `explain()` reports

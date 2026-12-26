@@ -89,9 +89,9 @@ import javax.tools.StandardLocation;
 
 /**
  * Annotation processor for the mappers {@code static final} fields hold: for each field initialised
- * by a {@code map(A.class).to(B.class)} or {@code mapAll} chain, emits a class beside the field's
- * own, named after the field, that converts as the chain's words say, with a class for each pair
- * below it, and the provider registering it for the field.
+ * by a {@code map(A.class).to(B.class)} or {@code mapStrict} chain, emits a class beside the
+ * field's own, named after the field, that converts as the chain's words say, with a class for each
+ * pair below it, and the provider registering it for the field.
  *
  * <p>Both sides may be records or POJOs. The conversion reads the source's properties (a record
  * component {@code x()}, or a POJO getter {@code getX()} / {@code isX()}) and rebuilds the target
@@ -9206,7 +9206,7 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
   }
 
   /**
-   * The notes of what a mapAll counts read without seeing it, each printed once whatever the
+   * The notes of what a mapStrict counts read without seeing it, each printed once whatever the
    * rounds.
    */
   private final Set<String> notedReads = new HashSet<>();
@@ -9223,8 +9223,8 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The verdict on the chain {@code label}, as {@code parsed} reads it: for a plain {@code map},
-   * the refusal of an {@code except}; for a {@code mapAll}, {@link ReadsAll}'s, over what its words
-   * read and {@code byName}, what its pairs of one name read; null for a chain of neither.
+   * the refusal of an {@code ignoring}; for a {@code mapStrict}, {@link ReadsAll}'s, over what its
+   * words read and {@code byName}, what its pairs of one name read; null for a chain of neither.
    */
   private ReadsAll.Verdict mapAllVerdict(
     final String label,
@@ -9250,9 +9250,9 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
 
   /**
    * The places of its source the chain {@code label}, as {@code parsed} reads it, reads nowhere,
-   * each as {@code Order.internalNote}: for a {@code mapAll}, those its {@code except} names; for a
-   * plain {@code map}, every one no word and no pair of one name reads, a lambda's reads included,
-   * which the running program cannot see.
+   * each as {@code Order.internalNote}: for a {@code mapStrict}, those its {@code ignoring} names;
+   * for a plain {@code map}, every one no word and no pair of one name reads, a lambda's reads
+   * included, which the running program cannot see.
    */
   private Unread unreadPlaces(
     final String label,
