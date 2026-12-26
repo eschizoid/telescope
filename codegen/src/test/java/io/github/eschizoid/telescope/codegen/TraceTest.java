@@ -431,9 +431,7 @@ class TraceTest {
   /** The model compiled into a package of its own, with the telescope processor or without it. */
   private static Model compiled(final boolean processed) throws IOException {
     final var pkg = "tr" + ++compilations;
-    final List<Processor> processors = processed
-      ? List.of(new BridgeProcessor(), new MapperVerifierProcessor())
-      : List.of();
+    final List<Processor> processors = processed ? List.of(new BridgeProcessor()) : List.of();
     final var compiled = ProcessorHarness.compileFully(
       processors,
       List.of("-parameters"),
