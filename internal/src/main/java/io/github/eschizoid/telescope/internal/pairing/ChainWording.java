@@ -1484,10 +1484,13 @@ public final class ChainWording {
   public static String lambdaGiven(final String field, final String word, final String target, final String example) {
     final var cut = example.indexOf(", a ");
     final var line = cut < 0 ? example : example.substring(0, cut);
+    // fromService and ignoring read as code, with their brackets; from, to and orElse read as
+    // English too.
+    final var named = word.equals("fromService") || word.equals("ignoring") ? word + "(...)" : word;
     return RefusalLayout.of(
       field +
         " cannot use a lambda in " +
-        word +
+        named +
         " for " +
         target +
         ": the generated mapper and a native image take a" +
@@ -2120,14 +2123,14 @@ public final class ChainWording {
    */
   public static String exceptReadByName(final String field, final String written, final String into) {
     return RefusalLayout.of(field + " cannot leave out " + written + ": it is read by name into " + into)
-      .write("take " + written + " out of ignoring", "")
+      .write("take " + written + " out of ignoring(...)", "")
       .write("take it out of what is sent", "")
       .text();
   }
 
   /** An {@code ignoring} of the mapper {@code field} naming {@code written} twice. */
   public static String exceptTwice(final String field, final String written) {
-    return RefusalLayout.of(field + " cannot leave out " + written + " twice: ignoring names it twice")
+    return RefusalLayout.of(field + " cannot leave out " + written + ": ignoring(...) names " + written + " twice")
       .write("one of the two", "")
       .text();
   }
@@ -2138,7 +2141,7 @@ public final class ChainWording {
    */
   public static String exceptRead(final String field, final String written, final String word) {
     return RefusalLayout.of(field + " cannot leave out " + written + ": " + word + " reads it")
-      .write("take " + written + " out of ignoring", "")
+      .write("take " + written + " out of ignoring(...)", "")
       .write("take it out of " + word, "")
       .text();
   }
@@ -2162,7 +2165,7 @@ public final class ChainWording {
       names.addAll(unread);
     }
     final var layout = RefusalLayout.of(
-      field + " does not use " + listed(names) + ": mapStrict uses everything of " + source
+      field + " does not use " + listed(names) + ": mapStrict(...) uses everything of " + source
     );
     for (final var place : unread) layout.side(place, "not used");
     return layout.write("." + excepts(accessors), "not used, on purpose").text();
@@ -2424,9 +2427,9 @@ public final class ChainWording {
       source +
       ", so telescope cannot see what " +
       (methods.size() == 1 ? "it reads" : "they read") +
-      ": read those properties in words" +
-      (sealed ? ", hand each case to its mapper in a switch," : "") +
-      " or name them in ignoring"
+      ": read those properties" +
+      (sealed ? ", hand each case to its mapper in a switch," : ",") +
+      " or name them in ignoring(...)"
     );
   }
 
@@ -2566,9 +2569,11 @@ public final class ChainWording {
    * likes.
    */
   public static String exceptOffMapAll(final String field) {
-    return RefusalLayout.of(field + " cannot use ignoring: it is a word of mapStrict(...)")
+    return RefusalLayout.of(
+      field + " cannot write ignoring(...): only mapStrict(...) knows it, a map(...) never asks for unread fields"
+    )
       .write("mapStrict(...) in place of map(...)", "")
-      .write("take the ignoring out", "")
+      .write("the chain without ignoring(...)", "")
       .text();
   }
 }

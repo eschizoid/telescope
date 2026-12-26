@@ -70,7 +70,7 @@ class ExceptRulesTest {
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Elsewhere.class, "code")), List.of())
     );
     assertEquals(
-      "M.VISIT cannot leave out Patient::mrn twice: ignoring names it twice\n\n    Write  one of the two",
+      "M.VISIT cannot leave out Patient::mrn: ignoring(...) names Patient::mrn twice\n\n    Write  one of the two",
       RULES.refusal(
         "M.VISIT",
         Visit.class,
@@ -81,7 +81,7 @@ class ExceptRulesTest {
     assertEquals(
       "M.VISIT cannot leave out Visit::id: set(Shown::id).from(Visit::id) reads it\n" +
         "\n" +
-        "    Write  take Visit::id out of ignoring\n" +
+        "    Write  take Visit::id out of ignoring(...)\n" +
         "    or     take it out of set(Shown::id).from(Visit::id)",
       RULES.refusal(
         "M.VISIT",

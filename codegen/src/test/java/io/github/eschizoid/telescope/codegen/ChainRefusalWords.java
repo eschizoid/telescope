@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
  * way it can, so a remedy in those older words names something its reader cannot write. Nor does it
  * hold the older form's voice, {@code Deep map}, {@code component 'x'} or {@code field 'x'}, nor a
  * first line that is the mapper and a colon: a chain's refusal is led by the mapper and what it
- * cannot do.
+ * cannot do. Nor does it hold {@code mapStrict}, {@code fromService} or {@code ignoring} as a bare
+ * noun: in a sentence each is code, with its brackets, as {@code ignoring(...)}.
  */
 final class ChainRefusalWords {
 
@@ -23,7 +24,8 @@ final class ChainRefusalWords {
   private static final Pattern OLDER = Pattern.compile(
     "Mapping\\.\\w+|@Bridge|(?<![.\\w])(?:via|to|compute|constant|drop|keep|toOrElse|toOrElseGet|toOneWay|when|" +
       "zip|cases|writeBean|writeBeans|enumTo|backReference|extract)\\(|\\bmapperForward\\b|Telescope\\.mapper\\b|" +
-      "\\brows?\\b|\\bstrateg(?:y|ies)\\b|\\bDeep map\\b|\\bcomponent '|\\bfield '|\\bCannot write\\b"
+      "\\brows?\\b|\\bstrateg(?:y|ies)\\b|\\bDeep map\\b|\\bcomponent '|\\bfield '|\\bCannot write\\b|" +
+      "(?<![.\\w])(?:mapStrict|fromService|ignoring)\\b(?!\\()"
   );
 
   private ChainRefusalWords() {}

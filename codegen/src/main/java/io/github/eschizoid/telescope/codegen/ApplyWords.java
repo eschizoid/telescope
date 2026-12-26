@@ -673,7 +673,7 @@ final class ApplyWords {
                   label,
                   sent,
                   held,
-                  "fromService for " + written + " names no method of a bean"
+                  "fromService(...) for " + written + " names no method of a service"
                 );
               }
               final var service = (TypeElement) ((DeclaredType) types().erasure(qualifierType(unit, arg))).asElement();
@@ -756,7 +756,7 @@ final class ApplyWords {
                 field,
                 declaring,
                 label,
-                RefusalLayout.of(label + " cannot read set(...): from, fromService or to comes next")
+                RefusalLayout.of(label + " cannot read set(...): from(...), fromService(...) or to(...) comes next")
                   .write(
                     ".set(" + RefusalLayout.UNKNOWN + ").from(" + RefusalLayout.UNKNOWN + ")",
                     "or .fromService(…), or .to(…)"

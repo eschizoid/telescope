@@ -25,7 +25,10 @@ import org.junit.jupiter.api.Test;
 class ChainRefusalWordsTest {
 
   @Test
-  @DisplayName("the older form's voice, Deep map, a quoted component or field, and a mapper and a colon, are found")
+  @DisplayName(
+    "the older form's voice, Deep map, a quoted component or field, a mapper and a colon, and a bare chain word," +
+      " are found"
+  )
   void olderVoiceIsFound() {
     assertEquals(
       List.of("Deep map", "component '", "field '"),
@@ -44,6 +47,20 @@ class ChainRefusalWordsTest {
     assertEquals(
       List.of(),
       ChainRefusalWords.in("M.R cannot fill items: nothing turns an Item into a Line\n\n    A.items  List<Item>")
+    );
+    assertEquals(
+      List.of("ignoring", "mapStrict"),
+      ChainRefusalWords.in("M.R cannot leave out S::x: take it out of ignoring, mapStrict uses everything")
+        .stream()
+        .map(found -> found.substring(1, found.indexOf("' in")))
+        .toList()
+    );
+    assertEquals(
+      List.of(),
+      ChainRefusalWords.in(
+        "M.R cannot write ignoring(...): only mapStrict(...) knows it\n\n    Write  .ignoring(S::x)  read" +
+          " in your service\n    or     .set(T::p).fromService(…)"
+      )
     );
     assertEquals(
       List.of("Cannot write"),

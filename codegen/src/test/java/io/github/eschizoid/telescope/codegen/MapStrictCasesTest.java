@@ -347,11 +347,11 @@ class MapStrictCasesTest {
         "s2",
         "a method handed a whole sealed source",
         Said.REFUSED,
-        "Fn.payload is handed the whole E, so telescope cannot see what it reads: read those properties in words," +
-          " hand each case to its mapper in a switch, or name them in ignoring",
+        "Fn.payload is handed the whole E, so telescope cannot see what it reads: read those properties," +
+          " hand each case to its mapper in a switch, or name them in ignoring(...)",
         Said.REFUSED,
-        "Fn.payload is handed the whole E, so telescope cannot see what it reads: read those properties in words," +
-          " hand each case to its mapper in a switch, or name them in ignoring"
+        "Fn.payload is handed the whole E, so telescope cannot see what it reads: read those properties," +
+          " hand each case to its mapper in a switch, or name them in ignoring(...)"
       )
     );
   }
