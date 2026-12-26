@@ -90,7 +90,6 @@ final class FieldRows {
   /** The name of the source a generated bridge's {@code forward} is handed. */
   static final String SOURCE = "s";
 
-  private static final String MAPPING_FQN = "io.github.eschizoid.telescope.mapping.Mapping";
   private static final String BRIDGE_FQN = "io.github.eschizoid.telescope.annotations.Bridge";
   private static final Set<String> DISPATCHING = Set.of("mapper", "mapperForward");
 
@@ -188,25 +187,6 @@ final class FieldRows {
   }
 
   /**
-   * A row writing the source property {@code source} into the target through a path: the properties
-   * the path steps through from the target, in order, and the method each is read by. {@code order}
-   * is the row's place among the field's rows.
-   */
-  record TargetPath(String source, List<String> properties, List<String> methods, int order) {
-    /** The properties the path steps through, joined with dots, as the shared spec names it. */
-    String name() {
-      return String.join(".", properties);
-    }
-  }
-
-  /**
-   * A row reading the source through one path and writing the value into the target through
-   * another: {@code read} steps through the source, with no target property, and {@code written}
-   * through the target, with no source property. Both carry the row's place among the field's rows.
-   */
-  record PathToPath(SourcePath read, TargetPath written) {}
-
-  /**
    * A row calling a service: the service's class and the row as it is written, as {@code
    * compute(OrderLine::getUnitPrice, service(Catalog::price))}, in the words the runtime path names
    * it by.
@@ -250,16 +230,6 @@ final class FieldRows {
     final var name = ((TypeElement) type.asElement()).getQualifiedName();
     return name.contentEquals(SERVICE_CALL_FQN) || name.contentEquals(SERVICE_SUPPLIER_FQN);
   }
-
-  /** The rows a {@code when(...)} row gates, by the class the runtime builds for each. */
-  private static final Set<String> GATED = Set.of(
-    "TelescopeTo",
-    "FromTelescopeTo",
-    "TelescopeToTelescope",
-    "Constant",
-    "Compute",
-    "ComputeFromSource"
-  );
 
   /** A class the reader writes beside the bridge, by qualified name, with its source. */
   record GeneratedClass(String qualifiedName, String source, String service) {

@@ -42,12 +42,10 @@ import java.io.StringWriter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -691,12 +689,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
    * Empty otherwise.
    */
   private Map<String, PatchSplit> patchSplits = Map.of();
-
-  /** While {@code patch} is emitted, whether the source is rebuilt through its setters. */
-  private boolean patchSetters;
-
-  /** While {@code patch} is emitted, the source it rebuilds. */
-  private TypeElement patchOwner;
 
   /**
    * A setter write {@code patch} splits: {@code guard} is null where the partial slot is, and then
@@ -2285,14 +2277,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       pathRoots.add(path.properties().getFirst());
       pathFilled.add(path.target());
     }
-    for (final var path : List.<FieldRows.TargetPath>of()) {
-      pathRoots.add(path.source());
-      pathFilled.add(path.properties().getFirst());
-    }
-    for (final var path : List.<FieldRows.PathToPath>of()) {
-      pathRoots.add(path.read().properties().getFirst());
-      pathFilled.add(path.written().properties().getFirst());
-    }
     final var unwalked = Unwalked.of(pathRoots, transforms.keySet(), viaMappers.keySet(), pathFilled, renamedTo);
     final var unwalkedSource = unwalked.source();
     final var unwalkedTarget = unwalked.target();
@@ -2308,25 +2292,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       bridgePackage
     );
     if (sourcePaths == null) return;
-    // What each target path writes at every level, and how each object below the target is rebuilt
-    // when the value is written through it, which forward does on a strict and a lenient bridge.
-    final var targetPaths = planTargetPaths(source, target, List.of(), pathStrategyOf, bridgePackage);
-    if (targetPaths == null) return;
-    // A row with a path on each side reads its value through the one and writes it through the
-    // other: forward through the target path on every bridge, and backward through the source path
-    // on a strict one. Each side is planned as a path of its own side is, its write helpers named
-    // past those of the paths before it.
-    final var pathsToPaths = planPathsToPaths(
-      source,
-      target,
-      List.of(),
-      sourcePaths.size(),
-      targetPaths.size(),
-      pathStrategyOf,
-      bridgePackage
-    );
-    if (pathsToPaths == null) return;
-
     // Validate that each via row reads a property of the source. A rename on the same property
     // names the target slot the row's class writes, as it does for a transform.
     for (final var v : viaMappers.keySet()) {
@@ -2499,72 +2464,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     // which reads it as its accessor does, or when the target has no property of its name and no
     // other row reads it; the path then reads it, and a strict bridge rebuilds it backward from the
     // paths through it alone.
-    // A target path fills the target property it starts at alone when the source has no property of
-    // its name and no other row fills it; forward then builds that property from the paths through
-    // it. Its source property is read by the path alone when the target has no property of its name
-    // and no other row reads it.
-    final var targetPathRoots = new LinkedHashSet<String>();
-    final var targetPathSources = new LinkedHashSet<String>();
-    for (final var path : targetPaths) {
-      final var filled = path.row().properties().getFirst();
-      final var from = path.row().source();
-      if (!targetNames.contains(filled)) {
-        error(
-          source,
-          "a row writes the path '" +
-            path.row().name() +
-            "', whose first property is not one the bridge writes on " +
-            target.getSimpleName() +
-            "; its properties are " +
-            targetNames
-        );
-        return;
-      }
-      if (!sourceNamesForPaths.contains(from)) {
-        error(
-          source,
-          "a row writes '" +
-            from +
-            "' through a path, which is not a property the bridge reads on " +
-            source.getSimpleName() +
-            "; its properties are " +
-            sourceNamesForPaths
-        );
-        return;
-      }
-      if (
-        !sourceNamesForPaths.contains(filled) &&
-        !renameTargetNames.contains(filled) &&
-        !injectedTargetFields.contains(filled)
-      ) {
-        targetPathRoots.add(filled);
-      }
-      if (
-        !targetNames.contains(from) &&
-        !renames.containsKey(from) &&
-        !transforms.containsKey(from) &&
-        !viaMappers.containsKey(from)
-      ) {
-        targetPathSources.add(from);
-      }
-    }
-    // A row with a path on each side reads neither first property for itself: each pairs by name
-    // as it would without the row, the target's filled from the paths through it alone where the
-    // source has no property of its name and no other row fills it, and the source's read by the
-    // path alone where the target has no property of its name and no other row reads it. Each
-    // first property is one of its side's, since the rows' reader resolves every step of a path to
-    // a property of the class it reads.
-    for (final var path : pathsToPaths) {
-      final var filled = path.written().row().properties().getFirst();
-      if (
-        !sourceNamesForPaths.contains(filled) &&
-        !renameTargetNames.contains(filled) &&
-        !injectedTargetFields.contains(filled)
-      ) {
-        targetPathRoots.add(filled);
-      }
-    }
-    injectedTargetFields.addAll(targetPathRoots);
     final var pathConsumed = new LinkedHashSet<String>();
     for (final var path : sourcePaths) {
       final var root = path.row().properties().getFirst();
@@ -2573,32 +2472,14 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var claims = path.row().properties().size() == 1;
       if (claims || !targetNames.contains(root)) pathConsumed.add(root);
     }
-    for (final var path : pathsToPaths) {
-      final var root = path.read().row().properties().getFirst();
-      if (renames.containsKey(root) || transforms.containsKey(root) || viaMappers.containsKey(root)) continue;
-      if (!targetNames.contains(root)) pathConsumed.add(root);
-    }
 
-    // @Bridge(lenient = true): auto-fill the mismatch on both sides so the bijection check below
-    // passes naturally without forcing the user to declare a drop or constant for every unmatched
-    // field. Source fields with no target counterpart → drops. Target fields with no source
-    // counterpart → synthesized JLS-default constants. Same-name matches and declared renames pass
-    // through unchanged. Produces a partial-Iso: see @Bridge#lenient javadoc for the round-trip
-    // warning. Mutates `drops`, `parsedConstants`, and `injectedTargetFields` so the downstream
-    // generation code sees a strict-shape config and needs no further plumbing.
-    //
     // A source property left under its own name whose same-named target a rename of another
     // property fills has nowhere to be written. One with a conversion of its own declares a second
     // write into that target, which the runtime refuses as a duplicate row whether or not the
     // mapper is lenient.
     final var kept = new ArrayList<String>();
     for (final var sf : sourceFields) {
-      if (
-        !drops.contains(sf.name()) &&
-        !renames.containsKey(sf.name()) &&
-        !pathConsumed.contains(sf.name()) &&
-        !targetPathSources.contains(sf.name())
-      ) {
+      if (!drops.contains(sf.name()) && !renames.containsKey(sf.name()) && !pathConsumed.contains(sf.name())) {
         kept.add(sf.name());
       }
     }
@@ -2613,7 +2494,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     final var effectiveDrops = new LinkedHashSet<>(drops);
     effectiveDrops.addAll(pathConsumed);
-    effectiveDrops.addAll(targetPathSources);
     {
       final var targetFieldNames = targetFields.stream().map(Field::name).collect(Collectors.toSet());
       // The target properties a chain's words fill: each a computed value, and each a path of
@@ -2698,10 +2578,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     final var writesTarget = new HashSet<>(computed);
     for (final var path : sourcePaths) {
       writesTarget.add(path.row().target());
-    }
-    for (final var path : targetPaths) writesTarget.add(path.row().properties().getFirst());
-    for (final var path : pathsToPaths) {
-      writesTarget.add(path.written().row().properties().getFirst());
     }
     for (final var sf : sourceFields) {
       if (effectiveDrops.contains(sf.name())) continue;
@@ -2888,47 +2764,12 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       final var filled = computedFrom.get(targetName);
       return filled != null ? filled : readPaired.apply(targetName);
     };
-    // Each target path writes its value through the path, over the value of the target property it
-    // starts at, in the order the rows came: a source property's, or the value a source path reads
-    // for a row with a path on each side.
-    final var readThrough = new IdentityHashMap<TargetPathPlan, SourcePathPlan>();
-    final var writtenThrough = new IdentityHashMap<SourcePathPlan, TargetPathPlan>();
-    final var everyTargetPath = new ArrayList<>(targetPaths);
-    final var everySourcePath = new ArrayList<>(sourcePaths);
-    for (final var path : pathsToPaths) {
-      readThrough.put(path.written(), path.read());
-      writtenThrough.put(path.read(), path.written());
-      everyTargetPath.add(path.written());
-      everySourcePath.add(path.read());
-    }
-    everyTargetPath.sort(Comparator.comparingInt(path -> path.row().order()));
-    everySourcePath.sort(Comparator.comparingInt(path -> path.row().order()));
-    final var writtenTargets = new LinkedHashMap<String, List<TargetPathPlan>>();
-    for (final var path : everyTargetPath) {
-      writtenTargets.computeIfAbsent(path.row().properties().getFirst(), unused -> new ArrayList<>()).add(path);
-    }
     final var extras = chainExtras.get(thisPair);
     final var throughDefaults = extras == null ? Map.<String, String>of() : extras.throughDefaults();
     final Function<String, String> readForward = targetName -> {
-      final var paths = writtenTargets.get(targetName);
-      if (paths == null) {
-        final var read = readForwardPlain.apply(targetName);
-        final var helper = throughDefaults.get(targetName);
-        return helper == null ? read : helper + "(" + read + ")";
-      }
-      var written = targetPathRoots.contains(targetName)
-        ? defaultLiteralFor(fieldByName(targetFields, targetName).type())
-        : readForwardPlain.apply(targetName);
-      for (final var path : paths) {
-        final var from = readThrough.get(path);
-        final var value =
-          from != null
-            ? pathRead(from, forwardLocals, paired, sourceFields, source)
-            : rootRead(path.row().source(), forwardLocals, paired, sourceFields, source);
-        written =
-          path.row().properties().size() == 1 ? value : "__tw" + path.index() + "_1(" + written + ", " + value + ")";
-      }
-      return written;
+      final var read = readForwardPlain.apply(targetName);
+      final var helper = throughDefaults.get(targetName);
+      return helper == null ? read : helper + "(" + read + ")";
     };
     // Pass `source` as the annotation site so write-strategy errors land at the user's @Bridge
     // declaration rather than at `target` (which may be a third-party POJO with no annotation).
@@ -3165,22 +3006,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         forwardResults.put(filled.name(), read);
       }
     }
-    // The type of the value a target path writes, and of the one a source path writes back.
-    final Function<TargetPathPlan, TypeMirror> givenForward = path ->
-      readThrough.containsKey(path)
-        ? pathLeaf(readThrough.get(path))
-        : fieldByName(sourceFields, path.row().source()).type();
-    for (final var paths : writtenTargets.entrySet()) {
-      final var last = paths.getValue().getLast();
-      final var filled = fieldByName(targetFields, paths.getKey());
-      final var given = givenForward.apply(last);
-      if (
-        last.row().properties().size() == 1 && filled.type().getKind().isPrimitive() && !given.getKind().isPrimitive()
-      ) {
-        forwardWritten.add(filled.name());
-        forwardResults.put(filled.name(), given);
-      }
-    }
     // How each collection either direction writes is tied to its owner, decided once for the
     // rebuilds, into and patchInto, as the runtime mapper decides it.
     final var linked = pairLinks(
@@ -3220,23 +3045,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
     }
     if (builtForward == null) return;
     final var forwardBody = pointingBack(withPrelude(forwardLocals, builtForward), linked.forwardPointBack());
-
-    final var pathWriters = new ArrayList<String>();
-    for (final var path : everyTargetPath) {
-      final var written = writers(
-        "__tw" + path.index(),
-        path.row().properties(),
-        path.row().methods(),
-        path.levels(),
-        path.rebuilds(),
-        path.levelTypes(),
-        path.strategies(),
-        givenForward.apply(path),
-        source
-      );
-      if (written == null) return;
-      pathWriters.addAll(written);
-    }
 
     // Carrier-form bridges live in the carrier's package, unreachable by the source-keyed runtime
     // probe — register a ServiceLoader provider so mapperForward discovers them by (source,
@@ -3372,7 +3180,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
         for (final var declaration : linked.declarations()) out.println(declaration);
         if (!linked.declarations().isEmpty()) out.println();
         emitBridgeHandles(out, namesRaw, bridgeName, sourceFq, targetFq, linked.collections());
-        for (final var writer : pathWriters) out.print(writer);
         emitContainerHelpers(out, fieldPlans, paired.source(), paired.target(), renames, pkg);
         emitNestedElements(out, nested, pkg);
         if (elementsLocated) emitLocatedHelper(out);
@@ -3426,128 +3233,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
           planned.rebuilds(),
           planned.levelTypes(),
           planned.strategies()
-        )
-      );
-    }
-    return plans;
-  }
-
-  /**
-   * A row writing a source property into the target through a path, as the bridge writes and reads
-   * it: {@code levels} are the classes the path reads each property on, the target first; {@code
-   * reads} the type each property is read as there; and {@code rebuilds} how each object below the
-   * target is rebuilt when the value is written through the path, one per level after the first.
-   * {@code index} names the path's write helpers.
-   */
-  private record TargetPathPlan(
-    FieldRows.TargetPath row,
-    int index,
-    List<TypeElement> levels,
-    List<TypeMirror> reads,
-    List<Rebuild> rebuilds,
-    List<DeclaredType> levelTypes,
-    List<String> strategies
-  ) {}
-
-  /**
-   * The target paths of a pair, each with the classes it steps through, or null once a path is
-   * refused: one whose properties cannot be read as the rows named them, or one stepping through a
-   * class the bridge cannot build where it is null, which forward writes through on every bridge.
-   */
-  private List<TargetPathPlan> planTargetPaths(
-    final TypeElement source,
-    final TypeElement target,
-    final List<FieldRows.TargetPath> rows,
-    final Function<TypeElement, String> strategyOf,
-    final PackageElement bridgePackage
-  ) {
-    final var plans = new ArrayList<TargetPathPlan>();
-    for (var index = 0; index < rows.size(); index++) {
-      final var row = rows.get(index);
-      final var planned = steps(source, target, target, row.name(), row.methods(), true, strategyOf, bridgePackage);
-      if (planned == null) return null;
-      plans.add(
-        new TargetPathPlan(
-          row,
-          index,
-          planned.levels(),
-          planned.reads(),
-          planned.rebuilds(),
-          planned.levelTypes(),
-          planned.strategies()
-        )
-      );
-    }
-    return plans;
-  }
-
-  /**
-   * A row with a path on each side, as the bridge reads and writes it: {@code read} the source path
-   * forward reads the value through, and backward writes it back through on a strict bridge, and
-   * {@code written} the target path forward writes it through, and backward reads it from.
-   */
-  private record PathToPathPlan(SourcePathPlan read, TargetPathPlan written) {}
-
-  /**
-   * The rows of a pair with a path on each side, or null once a path is refused, as {@link
-   * #planSourcePaths} and {@link #planTargetPaths} refuse one. The source side of each is numbered
-   * after the {@code sourcePathsBefore} source paths, and the target side after the {@code
-   * targetPathsBefore} target paths, so their write helpers take names of their own.
-   */
-  private List<PathToPathPlan> planPathsToPaths(
-    final TypeElement source,
-    final TypeElement target,
-    final List<FieldRows.PathToPath> rows,
-    final int sourcePathsBefore,
-    final int targetPathsBefore,
-    final Function<TypeElement, String> strategyOf,
-    final PackageElement bridgePackage
-  ) {
-    final var plans = new ArrayList<PathToPathPlan>();
-    for (var index = 0; index < rows.size(); index++) {
-      final var row = rows.get(index);
-      final var read = steps(
-        source,
-        target,
-        source,
-        row.read().name(),
-        row.read().methods(),
-        false,
-        strategyOf,
-        bridgePackage
-      );
-      if (read == null) return null;
-      final var written = steps(
-        source,
-        target,
-        target,
-        row.written().name(),
-        row.written().methods(),
-        true,
-        strategyOf,
-        bridgePackage
-      );
-      if (written == null) return null;
-      plans.add(
-        new PathToPathPlan(
-          new SourcePathPlan(
-            row.read(),
-            sourcePathsBefore + index,
-            read.levels(),
-            read.reads(),
-            read.rebuilds(),
-            read.levelTypes(),
-            read.strategies()
-          ),
-          new TargetPathPlan(
-            row.written(),
-            targetPathsBefore + index,
-            written.levels(),
-            written.reads(),
-            written.rebuilds(),
-            written.levelTypes(),
-            written.strategies()
-          )
         )
       );
     }
@@ -3799,114 +3484,6 @@ public final class BridgeProcessor extends AbstractTelescopeProcessor {
       locals.putIfAbsent(rootLocal, declarable(sf.type()) + " " + rootLocal + " = " + readExpr(source, "s", sf) + ";");
     }
     return rootLocal;
-  }
-
-  /**
-   * The helpers named after {@code helper} that write a value of type {@code given} through the
-   * path of {@code properties}, read by {@code methods}, one per object below the path's root: each
-   * rebuilds its object of {@code levels} through the strategy of {@code rebuilds}, with the next
-   * one, or the value at the leaf, in place of the property the path steps through. An object that
-   * is null is built when the value is not null, with every other property at its null value, and
-   * left null when the value is null. Empty for a path of one step, which writes the property
-   * itself. Null once a rebuild is refused, reported on {@code source}.
-   */
-  private List<String> writers(
-    final String helper,
-    final List<String> properties,
-    final List<String> methods,
-    final List<TypeElement> levels,
-    final List<Rebuild> rebuilds,
-    final List<DeclaredType> levelTypes,
-    final List<String> strategies,
-    final TypeMirror given,
-    final TypeElement source
-  ) {
-    final var depth = properties.size();
-    if (depth == 1) return List.of();
-    final var writers = new ArrayList<String>();
-    for (var step = 1; step < depth; step++) {
-      final var level = levels.get(step);
-      // A class given type arguments is held as that type, and rebuilt through its raw class.
-      final var levelFq = declarable(levelTypes.get(step)).toString();
-      final var rebuild = rebuilds.get(step - 1);
-      final var levelFields = fieldsOf(level);
-      final var property = properties.get(step);
-      final var last = step == depth - 1;
-      // A setter takes no null for a primitive, so a property of an object built here is read as
-      // its wrapper and left unwritten where there is no object to read it from.
-      final var referenceValued = new HashSet<String>();
-      if (rebuild.kind() == Rebuild.Kind.SETTERS) {
-        for (final var f : levelFields) {
-          if (!f.name().equals(property) && f.type().getKind().isPrimitive()) referenceValued.add(f.name());
-        }
-      }
-      final var transformed = new HashSet<String>();
-      final var gives = new HashMap<String, TypeMirror>();
-      if (last && fieldByName(levelFields, property).type().getKind().isPrimitive() && !given.getKind().isPrimitive()) {
-        transformed.add(property);
-        gives.put(property, given);
-      }
-      final Function<String, String> read = name -> {
-        if (name.equals(property)) return last ? "v" : "__n";
-        final var f = fieldByName(levelFields, name);
-        final var value = readExpr(level, "cur", f);
-        if (!f.type().getKind().isPrimitive() || referenceValued.contains(name)) {
-          return "(cur == null ? null : " + value + ")";
-        }
-        return "(cur == null ? " + defaultLiteralFor(f.type()) + " : " + value + ")";
-      };
-      final var body = buildExpr(
-        level,
-        read,
-        levelFields,
-        strategies.get(step - 1),
-        source,
-        rebuild,
-        null,
-        transformed,
-        gives,
-        referenceValued,
-        null,
-        Set.of(property)
-      );
-      if (body == null) return null;
-      final var text = new StringWriter();
-      try (var out = new PrintWriter(text)) {
-        if (!level.getTypeParameters().isEmpty()) out.println("  @SuppressWarnings({\"rawtypes\", \"unchecked\"})");
-        out.println(
-          "  private static " +
-            levelFq +
-            " " +
-            helper +
-            "_" +
-            step +
-            "(final " +
-            levelFq +
-            " cur, final " +
-            declarable(given) +
-            " v) {"
-        );
-        if (!given.getKind().isPrimitive()) out.println("    if (cur == null && v == null) return null;");
-        if (!last) {
-          out.println(
-            "    final " +
-              declarable(levelTypes.get(step + 1)) +
-              " __n = " +
-              helper +
-              "_" +
-              (step + 1) +
-              "(cur == null ? null : cur." +
-              methods.get(step) +
-              "(), v);"
-          );
-        }
-        emitMethodBody(out, body);
-        out.println("  }");
-        out.println();
-      }
-      writers.add(text.toString());
-    }
-    return writers;
   }
 
   /**
