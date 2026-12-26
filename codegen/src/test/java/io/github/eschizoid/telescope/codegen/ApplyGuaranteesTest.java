@@ -579,8 +579,8 @@ class ApplyGuaranteesTest {
     assertEquals(
       """
       Mappers.M: H.n is an Integer and X.n a Boolean
-        Write a static method that takes a Boolean and gives an Integer, and add it as a step: \
-      set(H::getN).from(X::n, Conversions::toInteger), or take n out of X""",
+        Write .set(H::getN).from(X::n, …), a static method of yours that takes a Boolean and gives an Integer, or \
+      take n out of X""",
       refused(
         "Updater<X, H> M = apply(X.class).to(H.class);",
         held,
@@ -626,8 +626,9 @@ class ApplyGuaranteesTest {
     );
     assertEquals(
       """
-      Mappers.M: set(Cup::getVersion) writes Cup.version, the version the persistence provider writes
-        Take the word out: the provider gives a new object its first version""",
+      Mappers.M cannot write Cup.version: the persistence provider writes the version
+
+          Write  take .set(Cup::getVersion) out  the provider gives a new object its first version""",
       refused(
         "Mapper<CupSent, Cup> M = map(CupSent.class).to(Cup.class).set(Cup::getVersion).to(1L);",
         CUP,

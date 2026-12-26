@@ -474,8 +474,8 @@ class ApplyMatrixTest {
         "new Money(\"9\")"
       ),
       "MMismatchByName.U: H.v is an int and S.v a Money\n" +
-        "  Write a static method that takes a Money and gives an Integer, and add it as a step:" +
-        " set(H::getV).from(S::v, Conversions::toInteger), or take v out of S"
+        "  Write .set(H::getV).from(S::v, …), a static method of yours that takes a Money and gives an Integer, or" +
+        " take v out of S"
     ),
     refused(
       scalar(

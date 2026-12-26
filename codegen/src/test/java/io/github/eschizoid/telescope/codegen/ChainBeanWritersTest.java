@@ -191,7 +191,7 @@ class ChainBeanWritersTest {
       "public record S(String id, String missing) {}",
       "",
       new Object[] { "i", "m" },
-      REFUSED + "the mapper writes 'missing' into T"
+      REFUSED + "M.R cannot write missing: T has no setMissing"
     ),
     new Case(
       "a target written only through its private fields",

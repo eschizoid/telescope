@@ -137,9 +137,13 @@ final class ChainColumn {
     )
   );
 
+  /**
+   * The refusal of a pair below the chain's own another mapper maps: the chain, a mapper to move
+   * above it, the mapper to declare, and the words naming it in the chain.
+   */
   private static final Pattern BELOW = Pattern.compile(
-    "(\\w+)\\.(\\w+): [^\\n]*? which this mapper does not name(\\n\\s*Move \\w+ above \\w+)?\\n\\s*Declare above \\w+" +
-      "(?:, below \\w+)?: (Mapper<[^\\n]+?);(?:\\n\\s*Then write in \\w+: ([^\\n]+))?"
+    "(\\w+)\\.(\\w+) cannot choose how to [^\\n]*?(\\n\\s*\\w+ {2,}declared after \\w+[^\\n]*)?\\n\\s*Write +" +
+      "(Mapper<[^\\n]+?)(?: {2,}above [^\\n]*)?(?:\\n\\s*and +\\.([^\\n]+?)(?: {2,}in \\w+)?)?(?=\\n|$)"
   );
 
   /**
@@ -343,7 +347,10 @@ final class ChainColumn {
   private static final Pattern LEADS = Pattern.compile(LEAD);
 
   /** How a value telescope cannot convert is named: {@code 'paid' got "yes", not a boolean}. */
-  private static final Pattern VALUE_REFUSED = Pattern.compile("^'[^']+' got ");
+  private static final Pattern VALUE_REFUSED = Pattern.compile(
+    "^'[^']+' got |^property '[^']+' of \\S+ is fixed to |^\\S+ keeps its (?:elements|keys) in order, and |" +
+      "^\\S+ declares no public constructor taking a Comparator|^[\\w$.<>]+ → [\\w$.<>]+: "
+  );
 
   /** The exception class a refusal on conversion or on first use is led by. */
   private static final Pattern THROWN = Pattern.compile("^([A-Z][\\w$]*(?:Exception|Error|Refused)): ");
@@ -414,12 +421,14 @@ final class ChainColumn {
   private static boolean own(final String answer) {
     final var text = answer.substring(REFUSED.length());
     final var thrown = THROWN.matcher(text);
-    if (!thrown.find()) return FIELD_LED.matcher(text).find() || text.startsWith("Deep map");
+    if (!thrown.find()) {
+      return FIELD_LED.matcher(text).find() || text.startsWith("Deep map") || VALUE_REFUSED.matcher(text).find();
+    }
     final var kind = thrown.group(1);
     final var message = text.substring(thrown.end());
     if (!OWN_EXCEPTIONS.contains(kind)) return false;
     if (kind.equals("ValueRefused") || message.startsWith("Deep map")) return true;
-    if (kind.equals("ClassCastException")) return false;
+    if (kind.equals("ClassCastException")) return VALUE_REFUSED.matcher(message).find();
     return FIELD_LED.matcher(message).find() || VALUE_REFUSED.matcher(message).find();
   }
 

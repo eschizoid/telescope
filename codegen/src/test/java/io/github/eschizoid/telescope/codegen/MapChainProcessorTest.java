@@ -971,13 +971,13 @@ class MapChainProcessorTest {
     final var refusals = new TreeMap<String, String>();
     refusals.put(
       ".set(Receipt::customerName).from(Order::getCustomer, Customer::name, Texts.day::format)",
-      "OrderMappers.RECEIPT: from for Receipt::customerName calls Texts.day::format, a method of Texts.day, which is" +
-        " not a static final field, so the generated mapper cannot call it on the same object"
+      "OrderMappers.RECEIPT cannot call Texts.day::format for customerName: Texts.day is not a static final field," +
+        " so the generated mapper cannot call it on the same object"
     );
     refusals.put(
       ".set(Receipt::customerName).from(Order::getCustomer, Customer::name).orElse(Texts.later())",
-      "OrderMappers.RECEIPT: orElse(Texts.later()) for Receipt::customerName is given a supplier that is no method" +
-        " reference, and may be a lambda, which a native image cannot read"
+      "OrderMappers.RECEIPT cannot use orElse(Texts.later()) for customerName: it is no method reference, and may be" +
+        " a lambda"
     );
     for (final var refusal : refusals.entrySet()) {
       final var compiled = compile(
@@ -1013,9 +1013,10 @@ class MapChainProcessorTest {
     );
     assertEquals(
       List.of(
-        "OrderMappers.RECEIPT: to(new java.math.BigDecimal(\"1.00\")) for Receipt::total is made where the mapper is" +
-          " declared, and the generated mapper reads it from RECEIPT, which is private\n  Make RECEIPT" +
-          " package-private, or hold the value in a static final field and write to(VALUE)"
+        "OrderMappers.RECEIPT cannot read to(new java.math.BigDecimal(\"1.00\")) for total: RECEIPT is private\n" +
+          "\n" +
+          "    Write  RECEIPT without private\n" +
+          "    or     .to(…)                   a static final field holding the value"
       ),
       errors(hidden)
         .stream()
@@ -1190,20 +1191,14 @@ class MapChainProcessorTest {
           "    Pair.inner     Inner\n" +
           "    PairDto.inner  InnerDto\n" +
           "\n" +
-          "    Write  .set(PairDto::inner).from(Pair::inner, LibMappers.INNER)\n" +
-          "    or     .set(PairDto::inner).from(Pair::inner, INNER_DTO)                        a second mapper that only" +
-          " matches names\n" +
-          "    with   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)",
+          "    Write  .set(PairDto::inner).from(Pair::inner, LibMappers.INNER)",
         "M.PAIR cannot choose how to fill other: LibMappers.OTHER also maps Other to OtherDto, and PAIR does not" +
           " name it\n" +
           "\n" +
           "    Pair.other     Other\n" +
           "    PairDto.other  OtherDto\n" +
           "\n" +
-          "    Write  .set(PairDto::other).from(Pair::other, LibMappers.OTHER)\n" +
-          "    or     .set(PairDto::other).from(Pair::other, OTHER_DTO)                        a second mapper that only" +
-          " matches names\n" +
-          "    with   Mapper<Other, OtherDto> OTHER_DTO = map(Other.class).to(OtherDto.class)"
+          "    Write  .set(PairDto::other).from(Pair::other, LibMappers.OTHER)"
       ),
       errors(compiled)
         .stream()
@@ -1568,9 +1563,9 @@ class MapChainProcessorTest {
         "case PAID -> e.StatusView.PAID;",
         "case ARCHIVED -> e.StatusView.CLOSED;",
         "case DELETED -> e.StatusView.CLOSED;",
-        "default -> throw new IllegalArgumentException(\"OrderMappers.STATUS: Status.\" + s.name() + \" came after" +
-          " this mapper was generated, so nothing says what it becomes\\n  Compile OrderMappers again, so the build" +
-          " says what \" + s.name() + \" becomes\");",
+        "default -> throw new IllegalArgumentException(\"OrderMappers.STATUS cannot map Status.\" + s.name() + \": it" +
+          " came after the mapper was generated\\n\\n    Compile OrderMappers again, so the build says what \" +" +
+          " s.name() + \" becomes.\");",
         "};",
         "}"
       ),
@@ -1613,8 +1608,9 @@ class MapChainProcessorTest {
     );
     assertInstanceOf(IllegalArgumentException.class, refused.getCause());
     assertEquals(
-      "OrderMappers.STATUS: Status.REFUNDED came after this mapper was generated, so nothing says what it becomes\n" +
-        "  Compile OrderMappers again, so the build says what REFUNDED becomes",
+      "OrderMappers.STATUS cannot map Status.REFUNDED: it came after the mapper was generated\n" +
+        "\n" +
+        "    Compile OrderMappers again, so the build says what REFUNDED becomes.",
       refused.getCause().getMessage()
     );
   }
@@ -1634,10 +1630,13 @@ class MapChainProcessorTest {
               .set(StatusView.CLOSED).from(Status.ARCHIVED, Status.valueOf("DELETED"));
         """;
     final var owed = word.equals("set")
-      ? "OrderMappers.STATUS: set(CLOSING) names no constant of StatusView as written, so the generated switch" +
-        " cannot name it\n  Write the constant itself, as set(StatusView.NEW)"
-      : "OrderMappers.STATUS: from(Status.valueOf(\"DELETED\")) names no constant of Status as written, so the" +
-        " generated switch cannot name it\n  Write the constant itself, as from(Status.NEW)";
+      ? "OrderMappers.STATUS cannot switch on set(CLOSING): it names no constant of StatusView as written\n" +
+        "\n" +
+        "    Write  .set(StatusView.NEW)  the constant itself"
+      : "OrderMappers.STATUS cannot switch on from(Status.valueOf(\"DELETED\")): it names no constant of Status as" +
+        " written\n" +
+        "\n" +
+        "    Write  .from(Status.NEW)  the constant itself";
     assertEquals(
       List.of(owed),
       errors(enums(mappers))
@@ -1698,7 +1697,9 @@ class MapChainProcessorTest {
     assertTrue(
       refused
         .errorMessages()
-        .contains("OrderMappers.SAME: Same.status is copied as it is, though TIDY maps Status to Status"),
+        .contains(
+          "OrderMappers.SAME cannot choose how to fill Same.status: TIDY maps Status to Status, and it is copied"
+        ),
       refused::errorMessages
     );
     final var copied = enums(

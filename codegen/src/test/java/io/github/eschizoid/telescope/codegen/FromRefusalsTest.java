@@ -90,10 +90,12 @@ class FromRefusalsTest {
   void typeVariableRefused() {
     assertEquals(
       """
-      M.A: set(Tl::v).from(Row::li, List::copyOf) ends in a step whose method reference does not say the type it \
-      gives, so the mapper cannot check that the v property, a List<String>, takes it
-        Write a static method that takes a Row and gives the List<String>, and fill the property with it: \
-      set(Tl::v).from(Conversions::v)""",
+      M.A cannot check what fills v: List::copyOf does not say the type it gives, and v is a List<String>
+
+          .set(Tl::v).from(Row::li, List::copyOf)
+
+          Write  .set(Tl::v).from(…)       a static method of yours that takes a Row and gives the List<String>
+          or     .set(Tl::v).from(s -> …)  a lambda from the source""",
       refusal("  Mapper<Row, Tl> A = map(Row.class).to(Tl.class).set(Tl::v).from(Row::li, List::copyOf);")
     );
   }
@@ -117,11 +119,11 @@ class FromRefusalsTest {
     final var refused = refusal("  Mapper<Row, Ts> A = map(Row.class).to(Ts.class).set(Ts::v).from(Row::l);");
     assertEquals(
       """
-      M.A: set(Ts::v).from(Row::l) gives a Long, which the v property, a short, takes by no conversion a property of \
-      its name would
-        A Short holds only some of the values of a Long, and the JDK has no step that narrows it exactly, so a \
-      value can be lost: write the method that narrows it as you need, and add it as a step: \
-      set(Ts::v).from(Row::l, Conversions::toShort)""",
+      M.A cannot fill v: Row::l gives a Long, and v is a short
+
+          .set(Ts::v).from(Row::l)
+
+          Write  .set(Ts::v).from(Row::l, …)  a method of yours that narrows a Long into a Short as you need""",
       refused
     );
   }
@@ -131,7 +133,7 @@ class FromRefusalsTest {
   void exactStepProposed() {
     assertTrue(
       refusal("  Mapper<Row, Tu> A = map(Row.class).to(Tu.class).set(Tu::v).from(Row::s);").endsWith(
-        "\n  Add a step parsing it: set(Tu::v).from(Row::s, UUID::fromString)"
+        "\n    Write  .set(Tu::v).from(Row::s, UUID::fromString)  parses it"
       )
     );
   }
@@ -141,7 +143,7 @@ class FromRefusalsTest {
   void mapperAfterSeveralSteps() {
     assertTrue(
       refusal("  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(Same::in, In::s);").endsWith(
-        "\n  Declare a mapper of Row to Inner that makes it, and name it: set(Ti::v).from(MAPPER)"
+        "\n    Write  .set(Ti::v).from(…)  a mapper of Row to Inner that makes it"
       )
     );
   }
@@ -153,10 +155,7 @@ class FromRefusalsTest {
       refusal(
         "  Mapper<Row, Tn> A = map(Row.class).to(Tn.class).set(Tn::v)" +
           ".from(Same::in, Same::same, Same::same, Same::same, In::l);"
-      ).endsWith(
-        "\n  Write a static method that takes a Row and gives the Integer, and fill the property with it:" +
-          " set(Tn::v).from(Conversions::v)"
-      )
+      ).endsWith("\n    Write  .set(Tn::v).from(…)  a static method of yours that takes a Row and gives the Integer")
     );
   }
 
@@ -165,9 +164,11 @@ class FromRefusalsTest {
   void mapperDeclaredLater() {
     assertEquals(
       """
-      M.A: set(Ti::v).from(...) is handed null for its mapper, which a mapper field holds until its class has set \
-      it: one declared after M.A, M.A itself, or one of a class whose initialisation started M's
-        Declare the mapper it names above M.A, or in a class that does not use M""",
+      M.A cannot use the mapper set(Ti::v).from(...) names: it is still null
+
+          set(Ti::v).from(...)  names a mapper declared after this one, this one, or one of a class this one's started
+
+          Write  …  the mapper it names, declared above M.A or in a class that does not use M""",
       refusal(
         "  Mapper<Row, Ti> A = map(Row.class).to(Ti.class).set(Ti::v).from(M.LATER);\n" +
           "  Mapper<Row, Inner> LATER = map(Row.class).to(Inner.class);"
@@ -239,7 +240,9 @@ class FromRefusalsTest {
 
     final var warehouse = ProcessorHarness.source(
       "fr.Warehouse",
-      HEAD + "public interface Warehouse {\n  Mapper<Item, Line> LINE = map(Item.class).to(Line.class);\n}\n"
+      HEAD +
+        "public interface Warehouse {\n" +
+        "  Mapper<Item, Line> LINE = map(Item.class).to(Line.class).set(Line::s).from(Item::s, String::strip);\n}\n"
     );
     final var taken = ProcessorHarness.source(
       "fr.Shop",

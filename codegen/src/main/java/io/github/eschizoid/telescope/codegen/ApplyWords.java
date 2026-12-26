@@ -493,7 +493,7 @@ final class ApplyWords {
                       label,
                       "from",
                       written,
-                      "set(" + written + ").from(" + sent.getSimpleName() + "::getX, X::getY)"
+                      "set(" + written + ").from(" + sent.getSimpleName() + "::…, …)"
                     )
                   );
                   continue;
@@ -587,7 +587,7 @@ final class ApplyWords {
                       label,
                       "from",
                       written,
-                      "set(" + written + ").from(" + sent.getSimpleName() + "::getX, X::getY)"
+                      "set(" + written + ").from(" + sent.getSimpleName() + "::…, …)"
                     )
                   );
                   break;
@@ -643,9 +643,7 @@ final class ApplyWords {
             case "using" -> {
               final var arg = filler.getArguments().getFirst();
               if (arg instanceof LambdaExpressionTree) {
-                errors.add(
-                  ChainWording.lambdaGiven(label, "using", written, "set(" + written + ").using(Bean::method)")
-                );
+                errors.add(ChainWording.lambdaGiven(label, "using", written, "set(" + written + ").using(…)"));
                 continue;
               }
               final var method = method(unit, arg);
@@ -760,7 +758,7 @@ final class ApplyWords {
       keySent,
       List.copyOf(kinds),
       List.copyOf(givens),
-      errors.isEmpty() ? null : String.join("\n", errors),
+      errors.isEmpty() ? null : String.join("\n\n", errors),
       runtime
     );
   }
@@ -904,7 +902,7 @@ final class ApplyWords {
       return null;
     }
     if (arg instanceof LambdaExpressionTree) {
-      errors.add(ChainWording.lambdaGiven(label, "orElse", written, "orElse(Owner::method), a method taking nothing"));
+      errors.add(ChainWording.lambdaGiven(label, "orElse", written, "orElse(…), a method taking nothing"));
       return null;
     }
     if (arg instanceof MemberReferenceTree reference) {

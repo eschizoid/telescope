@@ -312,7 +312,7 @@ class FromAgainstByNameTest {
       final var pair = p.source() + " -> " + p.target();
       final var byName = ApplyColumns.run(runtime, "fx.MN" + i, "run");
       final var from = ApplyColumns.run(runtime, "fx.MF" + i, "run");
-      final var fromRefused = from.startsWith("IllegalStateException!MF" + i + ".M: ");
+      final var fromRefused = from.startsWith("IllegalStateException!MF" + i + ".M ");
       final var atCompile = refusedAtCompile.get("MF" + i);
       if (atCompile != null) {
         if (!fromRefused || !from.startsWith("IllegalStateException!" + atCompile + " ; ")) {

@@ -23,6 +23,29 @@ import org.junit.jupiter.api.Test;
 class ChainRefusalWordsTest {
 
   @Test
+  @DisplayName("the older form's voice, Deep map, a quoted component or field, and a mapper and a colon, are found")
+  void olderVoiceIsFound() {
+    assertEquals(
+      List.of("Deep map", "component '", "field '"),
+      ChainRefusalWords.in("Deep map A → B: component 'items' is a TreeSet; field 'lines': x")
+        .stream()
+        .map(found -> found.substring(1, found.indexOf("' in")))
+        .toList()
+    );
+    assertEquals(
+      List.of("M.R: ", "IllegalStateException: map(A.class).to(B.class): "),
+      ChainRefusalWords.in("M.R: nothing fills B.x from A\nIllegalStateException: map(A.class).to(B.class): y")
+        .stream()
+        .map(found -> found.substring(1, found.indexOf("' in")))
+        .toList()
+    );
+    assertEquals(
+      List.of(),
+      ChainRefusalWords.in("M.R cannot fill items: nothing turns an Item into a Line\n\n    A.items  List<Item>")
+    );
+  }
+
+  @Test
   @DisplayName("a row by name, Mapping., @Bridge, row and strategy are older words; a chain's words are not")
   void olderWordsAreFoundAndAChainsAreNot() {
     assertEquals(

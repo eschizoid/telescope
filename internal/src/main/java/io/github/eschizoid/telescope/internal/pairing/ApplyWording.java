@@ -14,28 +14,33 @@ public final class ApplyWording {
   /**
    * A sent property nothing reads. {@code path} names it from the mapper's sent class, {@code read}
    * is the {@code from} that reads it at the mapper's own pair, or null below it, {@code except}
-   * the accessor an {@code except} names it by, and {@code sent} the class sending it.
+   * the accessor an {@code except} names it by, and {@code sent} the class sending it. {@code type}
+   * is its declared type, {@code held} the class it is sent for, and {@code heldHas} whether that
+   * class has a property of its name.
    */
   public static String unread(
     final String field,
     final String path,
     final String read,
     final String except,
-    final String sent
+    final String sent,
+    final String type,
+    final String held,
+    final boolean heldHas
   ) {
-    return (
-      field +
-      ": " +
-      path +
-      " is sent, and nothing reads it" +
-      (read == null
-        ? "\n  Name it in except(" + except + ") and read it in your service, or take it out of " + sent
-        : "\n  Read it with set(...).from(" +
-          read +
-          "), or name it in except(" +
-          except +
-          ") and read it in your service")
+    final var name = path.substring(path.lastIndexOf('.') + 1);
+    final var layout = RefusalLayout.of(
+      field + " cannot use " + path + ": " + (heldHas ? "nothing reads it" : held + " has no " + name)
+    ).side(path, type);
+    if (!heldHas) layout.side(held, "has no " + name).write(type + " " + name, "in " + held + ", with its setter");
+    else if (read != null) layout.write(
+      ".set(" + held + "::" + RefusalLayout.UNKNOWN + ").from(" + read + ")",
+      "the property it changes"
     );
+    return layout
+      .write(".except(" + except + ")", "read in your service")
+      .write("take " + name + " out of " + sent, "")
+      .text();
   }
 
   /**
@@ -395,11 +400,11 @@ public final class ApplyWording {
   }
 
   /**
-   * A nested object of class {@code held}, made from a {@code sent} where none is held, which gets
-   * no {@code property}, whose accessor is {@code accessor}: nothing sent names it, and no word
-   * reaches it below the mapper's own pair. {@code naming} is the word naming an updater of the
-   * pair in its place, which says where the property comes from; {@code constructed} where a change
-   * builds a {@code held} by a constructor taking nothing, whose value it can keep.
+   * A property {@code property} of {@code held}, whose accessor is {@code accessor}, that a change
+   * making a {@code held} from a {@code sent} gives nowhere, since no updater of the pair is named
+   * where the mapper reaches it below the mapper's own pair. {@code naming} is the word naming an
+   * updater of the pair in its place, which says where the property comes from; {@code constructed}
+   * where a change builds a {@code held} by a constructor taking nothing, whose value it can keep.
    */
   public static String nestedGetsNone(
     final String field,
@@ -410,21 +415,17 @@ public final class ApplyWording {
     final boolean constructed,
     final String naming
   ) {
-    return (
-      field +
-      ": a new " +
-      held +
-      " gets no " +
-      property +
-      "\n  Declare an Updater<" +
-      sent +
-      ", " +
-      held +
-      "> with " +
-      ways(held, accessor, constructed) +
-      ", and name it: " +
-      naming
-    );
+    final var name = naming.substring(naming.lastIndexOf(", ") + 2, naming.lastIndexOf(')'));
+    final var layout = RefusalLayout.of(
+      field + " cannot make a new " + held + ": nothing gives it " + ChainWording.withArticle(property)
+    )
+      .side(sent, "has no " + property)
+      .write(
+        ".setOnce(" + accessor + ").using(" + RefusalLayout.UNKNOWN + ")",
+        "in " + name + ", an updater of " + sent + " into " + held + ", or .from(…), or .to(null)"
+      );
+    if (constructed) layout.write(".protect(" + accessor + ")", "in " + name + ", what new " + held + "() gives it");
+    return layout.and("." + naming, "naming " + name + " here").text();
   }
 
   /**
@@ -440,30 +441,21 @@ public final class ApplyWording {
     final String accessor,
     final boolean constructed
   ) {
-    return (
-      field +
-      ": a new " +
-      held +
-      " gets no " +
-      property +
-      " where " +
-      below +
-      " is made\n  Write " +
-      ways(held, accessor, constructed).replaceFirst("\\.using\\(\\.\\.\\.\\)", ".using(...) here")
-    );
-  }
-
-  /**
-   * The words giving a new {@code held} the property {@code accessor} reads, as a refusal lists
-   * them.
-   */
-  private static String ways(final String held, final String accessor, final boolean constructed) {
-    return (
-      "setOnce(" +
-      accessor +
-      ").using(...), or .to(null) to leave it empty" +
-      (constructed ? ", or protect(" + accessor + ") to keep what new " + held + "() gives it" : "")
-    );
+    return gets(
+      RefusalLayout.of(
+        field +
+          " cannot make a new " +
+          held +
+          " where " +
+          below +
+          " is made: nothing gives it " +
+          ChainWording.withArticle(property)
+      ),
+      held,
+      accessor,
+      constructed,
+      "in this updater, "
+    ).text();
   }
 
   /**
@@ -665,28 +657,51 @@ public final class ApplyWording {
   }
 
   /**
-   * A property {@code property} of {@code held}, whose accessor is {@code accessor}, that an
-   * updater able to make an element, one with a {@code matching}, gives a new one nowhere: nothing
-   * sent names it, no word writes it, and no {@code protect} names it.
+   * A property {@code property} of {@code held}, whose accessor is {@code accessor} and declared
+   * type {@code type}, that an updater able to make an element, one with a {@code matching}, gives
+   * a new one nowhere: {@code sent} names it not, no word writes it, and no {@code protect} names
+   * it. {@code constructed} where a new {@code held} is built by a constructor taking nothing.
    */
   public static String newGetsNone(
     final String field,
     final String held,
     final String property,
     final String accessor,
-    final boolean constructed
+    final boolean constructed,
+    final String sent,
+    final String type
   ) {
-    return (
-      field +
-      ": a new " +
-      held +
-      " gets no " +
-      property +
-      "\n  Write setOnce(" +
-      accessor +
-      ").using(...), or .to(null) to leave it empty" +
-      (constructed ? ", or protect(" + accessor + ") to keep what new " + held + "() gives it" : "")
+    return gets(
+      RefusalLayout.of(
+        field + " cannot make a new " + held + ": nothing gives it " + ChainWording.withArticle(property)
+      )
+        .side(sent, "has no " + property)
+        .side(held + "." + property, type),
+      held,
+      accessor,
+      constructed,
+      ""
+    ).text();
+  }
+
+  /**
+   * The lines giving a new {@code held} the property {@code accessor} reads, added to {@code
+   * layout}: {@code setOnce} where a change makes one, {@code where} saying where that is, and,
+   * where {@code constructed}, {@code protect} keeping what its constructor gives it.
+   */
+  private static RefusalLayout gets(
+    final RefusalLayout layout,
+    final String held,
+    final String accessor,
+    final boolean constructed,
+    final String where
+  ) {
+    layout.write(
+      ".setOnce(" + accessor + ").using(" + RefusalLayout.UNKNOWN + ")",
+      where + "a method of an object of yours, or .from(" + RefusalLayout.UNKNOWN + "), or .to(null)"
     );
+    if (constructed) layout.write(".protect(" + accessor + ")", "what new " + held + "() gives it");
+    return layout;
   }
 
   /**

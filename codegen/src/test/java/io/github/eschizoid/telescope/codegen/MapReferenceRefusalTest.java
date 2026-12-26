@@ -229,9 +229,12 @@ class MapReferenceRefusalTest {
       "public record Sent(java.util.List<SentLine> lines) {}\n---\npublic record SentLine(Long id, Long ord, Integer quantity) {}";
     assertEquals(
       """
-      Mappers.M: each(Ord::getLines, Mappers.LINE) points each Line at its Ord, and Mappers.LINE would write \
-      Line.ord from SentLine.ord
-        Take ord out of SentLine, or name it in except(SentLine::ord) in Mappers.LINE""",
+      Mappers.M cannot let Mappers.LINE write Line.ord: each(Ord::getLines, Mappers.LINE) points each Line at its Ord
+
+          SentLine.ord  sent
+
+          Write  take ord out of SentLine
+          or     .except(SentLine::ord)    in Mappers.LINE""",
       refused(
         "Updater<SentLine, Line> LINE = apply(SentLine.class).to(Line.class).matching(Line::getId);\n" +
           "  Updater<Sent, Ord> M = apply(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",
@@ -254,9 +257,11 @@ class MapReferenceRefusalTest {
   void mapperInEachWritingTheBackReferenceRefused() {
     assertEquals(
       """
-      Mappers.M: each(Ord::getLines, Mappers.LINE) points each Line at its Ord, and Mappers.LINE would write \
-      Line.ord from SentLine.ord
-        Take ord out of SentLine""",
+      Mappers.M cannot let Mappers.LINE write Line.ord: each(Ord::getLines, Mappers.LINE) points each Line at its Ord
+
+          SentLine.ord  sent
+
+          Write  take ord out of SentLine""",
       refused(
         "Mapper<SentLine, Line> LINE = map(SentLine.class).to(Line.class);\n" +
           "  Mapper<Sent, Ord> M = map(Sent.class).to(Ord.class).each(Ord::getLines, LINE);",

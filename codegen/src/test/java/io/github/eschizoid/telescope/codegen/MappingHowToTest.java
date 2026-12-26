@@ -209,9 +209,11 @@ class MappingHowToTest {
       .map(d -> d.getMessage(null).replace("\n  ", "\n"))
       .toList();
     final var birthDate =
-      "Birthdays.PERSON: set(Person::birthDate).from(Row::born) gives a String, which the birthDate property, a" +
-      " LocalDate, takes by no conversion a property of its name would\n" +
-      "  Add a step parsing it: set(Person::birthDate).from(Row::born, LocalDate::parse)";
+      "Birthdays.PERSON cannot fill birthDate: Row::born gives a String, and birthDate is a LocalDate\n" +
+      "\n" +
+      "    .set(Person::birthDate).from(Row::born)\n" +
+      "\n" +
+      "    Write  .set(Person::birthDate).from(Row::born, LocalDate::parse)  parses it";
     assertEquals(List.of(birthDate), errors);
     final var plain = ProcessorHarness.compileFully(List.of(), List.of(), birthday());
     assertTrue(plain.success(), () -> "compiles without the processor: " + plain.errorMessages());
@@ -249,14 +251,19 @@ class MappingHowToTest {
   )
   void sealedSourceIntoOneRecord() {
     final var refusal = """
-      Messages.MESSAGE: a mapper does not match the properties of an interface by name yet, so nothing fills \
-      Message.id and Message.count from Event
-        Write each of them:
-          set(Message::id).from(Event::id)
-          set(Message::count).from(Event::count)""";
+      Messages.MESSAGE cannot fill id and count: Event is an interface, whose properties are not matched by name
+
+          Write  .set(Message::id).from(Event::id)
+          and    .set(Message::count).from(Event::count)""";
     final var bare = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), events(""));
     assertFalse(bare.success());
-    assertTrue(bare.errorMessages().contains(refusal.replace("\n", "\n  ")), bare.errorMessages());
+    assertTrue(
+      bare
+        .errors()
+        .stream()
+        .anyMatch(d -> d.getMessage(null).replace("\n  ", "\n").equals(refusal)),
+      bare.errorMessages()
+    );
     final var bareRuntime = ProcessorHarness.compileFully(List.of(), List.of(), events(""));
     assertEquals(refusal, ApplyColumns.run(ApplyColumns.loader(bareRuntime), "howto.Messages", "run"));
 

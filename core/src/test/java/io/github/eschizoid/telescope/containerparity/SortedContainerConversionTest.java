@@ -224,7 +224,7 @@ class SortedContainerConversionTest {
       () -> "and what the element type is missing: " + thrown.getMessage()
     );
     assertTrue(
-      thrown.getMessage().contains(Renamed.class.getName()),
+      thrown.getMessage().contains(Renamed.class.getSimpleName()),
       () -> "and which element type is missing it: " + thrown.getMessage()
     );
   }

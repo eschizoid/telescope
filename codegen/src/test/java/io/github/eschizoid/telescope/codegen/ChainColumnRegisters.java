@@ -426,17 +426,17 @@ final class ChainColumnRegisters {
     Map.entry(
       "AUTO_DROPS: an unhinted target of a nested pair with no setter for a property paired by name",
       new Difference(
-        "refused: Deep map $In → $Out: the mapper writes 'value' into $Out, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Out a member that writes 'value', or make it in a step, set(...).from(..., step).",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: Deep map $In → $Out: the mapper writes 'value' into $Out, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Out a member that writes 'value', or make it in a step, set(...).from(..., step).",
-        "FIND: the processor refuses the nested pair in the engine's words, Deep map A → B, led by no chain, where the runtime path leads the same refusal with the chain's field"
+        "refused: $In → $Out: the mapper writes 'value' into $Out, and the way it is built writes no 'value' into it, so the value would be dropped. Give $Out a member that writes 'value', or make it in a step, set(...).from(..., step).",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot write value: $Out has no setValue",
+        "FIND: the processor refuses the nested pair in the engine's words, A → B, led by no chain, where the runtime path leads the same refusal with the chain's field"
       )
     ),
     Map.entry(
       "GENERIC_SEALED_REFUSALS: paired cases giving the interfaces their type arguments in another order",
       new Difference(
-        "refused: Deep map io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.",
-        "refused: IllegalStateException: $SrcChain.CHAIN: Deep map io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.",
-        "FIND: the processor refuses the nested pair in the engine's words, Deep map A → B, led by no chain, where the runtime path leads the same refusal with the chain's field"
+        "refused: io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.",
+        "refused: IllegalStateException: $SrcChain.CHAIN cannot be built: io.github.eschizoid.telescope.codegen.$Res → io.github.eschizoid.telescope.codegen.$ResDto: case io.github.eschizoid.telescope.codegen.$Ok gives io.github.eschizoid.telescope.codegen.$Res the type arguments <A, B>, and the case io.github.eschizoid.telescope.codegen.$OkDto it pairs with gives io.github.eschizoid.telescope.codegen.$ResDto <B, A>, with io.github.eschizoid.telescope.codegen.$OkDto's type variables read as io.github.eschizoid.telescope.codegen.$Ok's in the order each declares them. A value converted through the pair would not hold the type arguments its interface gives it. Pair io.github.eschizoid.telescope.codegen.$Ok with a case that gives the same type arguments.",
+        "FIND: the processor refuses the nested pair in the engine's words, A → B, led by no chain, where the runtime path leads the same refusal with the chain's field"
       )
     ),
     Map.entry(
@@ -586,8 +586,8 @@ final class ChainColumnRegisters {
     Map.entry(
       "CYCLES: a nested pair on the cycle whose own bridge renames the property leading back",
       new Difference(
-        "refused: $GroupCarrier.MAPPER: set($GroupDto::getChild).from($Group::getNode) gives a $Holder, which the child property, a $HolderDto, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $GroupCarrier.MAPPER: set($GroupDto::getChild).from($Group::getNode) gives a $Holder, which the child property, a $HolderDto, takes by no conversion a property of its name would",
+        "refused: $GroupCarrier.MAPPER cannot fill child: $Group::getNode gives a $Holder, and child is a $HolderDto",
+        "refused: IllegalStateException: $GroupCarrier.MAPPER cannot fill child: $Group::getNode gives a $Holder, and child is a $HolderDto",
         "GAP: a word giving an object of one class of the cell into a property of another converts it only through a mapper it names, where the older rename converted the nested pair by name; the chain needs a mapper of that pair declared and named"
       )
     ),
@@ -595,7 +595,7 @@ final class ChainColumnRegisters {
       "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
       new Difference(
         "#0(a=#1(m=#2(back=null, label=\"M\")))",
-        "refused: IllegalStateException: $MidCarrier.MAPPER: set($MidDto::getBack).from($Mid::getBack, ...) is handed null for its mapper, which a mapper field holds until its class has set it: one declared after $MidCarrier.MAPPER, $MidCarrier.MAPPER itself, or one of a class whose initialisation started $MidCarrier's",
+        "refused: IllegalStateException: $MidCarrier.MAPPER cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
         "DEFECT: the refusal of the pair on the cycle says to leave its way back empty in the mapper of the walked pair, which fills that property with a word of its own; named by each other, the two mappers of two classes convert in generated code, and on the runtime path one holds the other while it is still null"
       )
     ),
@@ -690,232 +690,232 @@ final class ChainColumnRegisters {
     Map.entry(
       "GENERIC_RESULTS: <T extends CharSequence> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? super String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T extends Number> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into Comparable<Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<Integer>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<Integer>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends Integer>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends Integer>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T, U extends T> java.util.List<U> forward(final T a) { return java.util.List.of(); } from String into java.util.List<Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> %1$sChMap.RawSub<T> forward(final T a) { return new %1$sChMap.RawSub<T>(a); }   @SuppressWarnings({\"rawtypes\", \"unchecked\"}) public static final class RawSub<E> extends java.util.ArrayList { public RawSub(final Object e) { add(e); } } from String into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> T forward(final T a) { return a; } from java.util.List into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<? extends String> into Comparable<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Comparable<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Comparable<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> T forward(final java.util.List<T> a) { return a.get(0); } from java.util.List<Integer> into long",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Long, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Long, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Long",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Long",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<? extends T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<? extends CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends CharSequence>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends CharSequence>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return java.util.List.of(a); } from String into java.util.List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final T a) { return new java.util.ArrayList<>(java.util.List.of(a)); } from String into java.util.List<? super Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super Integer>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super Integer>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Comparable<?>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Comparable<?>>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Comparable<?>>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<Enum<?>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Enum<?>>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Enum<?>>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Enum<?>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Enum<?>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<java.io.Serializable>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Serializable>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Serializable>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Serializable>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Serializable>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class EnumList<E extends Enum<E>> extends java.util.ArrayList<E> { public EnumList(final java.util.List<E> e) { super(e); } } from %1$sChMap.EnumList<?> into java.util.List<java.lang.constant.Constable>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Constable>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Constable>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Constable>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Constable>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class KvList<K, V extends K> extends java.util.ArrayList<V> { public KvList(final java.util.List<V> v) { super(v); } } from %1$sChMap.KvList<String, ?> into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); }   public static final class NodeList<N extends Comparable<N>> extends java.util.ArrayList<N> { public NodeList(final java.util.List<N> n) { super(n); } } from %1$sChMap.NodeList<?> into java.util.List<Comparable<?>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Comparable<?>>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Comparable<?>>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Comparable<?>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends T> a) { return java.util.List.copyOf(a); } from java.util.List<? extends Integer> into java.util.List<Integer>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<Integer>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<Integer>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.List<T>> a) { return a.get(0); } from java.util.List<? extends java.util.List<String>> into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? extends java.util.Optional<T>> a) { return java.util.List.of(); } from java.util.List<? extends java.util.Optional<String>> into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<? super T> a) { return java.util.List.of(); } from java.util.List<Integer> into java.util.List<? extends Number>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends Number>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends Number>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Number>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends Number>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T> forward(final java.util.List<T> a) { return a; } from java.util.List into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? extends CharSequence[]>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends CharSequence[]>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? extends CharSequence[]>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence[]>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? extends CharSequence[]>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<? super Integer[]>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super Integer[]>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<? super Integer[]>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer[]>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<? super Integer[]>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<T[]> forward(final T a) { return java.util.List.of(); } from String into java.util.List<String[]>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String[]>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String[]>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String[]>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String[]>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.List<java.util.List<? extends T>> forward(final T a) { return java.util.List.of(); } from String into java.util.List<java.util.List<? extends CharSequence>>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends CharSequence>>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<List<? extends CharSequence>>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<List<? extends CharSequence>>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<List<? extends CharSequence>>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.Map<T, T> forward(final T a) { return java.util.Map.of(a, a); } from String into java.util.Map<String, ? extends CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends CharSequence>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Map<String, ? extends CharSequence>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, ? extends CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Map<String, ? extends CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "GENERIC_RESULTS: <T> java.util.Optional<T> forward(final T a) { return java.util.Optional.of(a); } from int into java.util.Optional<? extends Number>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<? extends Number>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an Optional<? extends Number>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an Optional<? extends Number>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an Optional<? extends Number>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
@@ -930,280 +930,280 @@ final class ChainColumnRegisters {
     Map.entry(
       "GENERIC_RESULTS: java.util.List forward(final java.util.List<String> a) { return a; } from java.util.List<String> into java.util.List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) gives a List, which the child property, a List<String>, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::child).from($Src::child, $ChMap::forward) gives a List, which the child property, a List<String>, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill child: $ChMap::forward gives a List, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill child: $ChMap::forward gives a List, and child is a List<String>",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RENAMED_CONVERSIONS: a fan-out through a transform giving a wider type, into a record",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::x).from($Src::n, $Fn::forward) gives an Object, which the x property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::x).from($Src::n, $Fn::forward) gives an Object, which the x property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill x: $Fn::forward gives an Object, and x is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill x: $Fn::forward gives an Object, and x is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RENAMED_CONVERSIONS: a fan-out through a via row giving a wider type, into a record",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::x).from($Src::a, $Via::forward) gives an Object, which the x property, a $Out, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::x).from($Src::a, $Via::forward) gives an Object, which the x property, a $Out, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill x: $Via::forward gives an Object, and x is a $Out",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill x: $Via::forward gives an Object, and x is a $Out",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RENAMED_CONVERSIONS: a renamed property through a transform giving a wider type, into a bean whose one setter takes the property's type",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RENAMED_CONVERSIONS: a renamed property through a transform giving a wider type, into a bean whose setters are overloaded",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RENAMED_CONVERSIONS: a renamed property through a transform, into a bean whose setter is wider than its getter",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives a CharSequence, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::n, $Fn::forward) gives a CharSequence, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a CharSequence, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a CharSequence, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a CharSequence property a builder writes, with an overload for String that sorts after it",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a CharSequence, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a CharSequence, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a CharSequence",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a CharSequence",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a CharSequence property, a transform returning Object that holds a String",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a CharSequence, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a CharSequence, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a CharSequence",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a CharSequence",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a String property a builder writes, with an overload for Object, a transform returning Object",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a String property passed to a constructor, a transform returning Object that holds a String",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a String property with a variable-arity overload, a transform returning Object that holds a String",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a String property with one setter, a transform returning Object that holds a String",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a record's int component, a transform returning Number that holds an Integer",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a record's int component, a transform returning Number that is null",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::value).from($Src::value, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by CharSequence, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward infers a list of a variable bounded by an interface, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns Object holding the child's class, into setters for it and for Object",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) gives an Object, which the child property, a $ChDto, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) gives an Object, which the child property, a $ChDto, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill child: $ChMap::forward gives an Object, and child is a $ChDto",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill child: $ChMap::forward gives an Object, and child is a $ChDto",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a list of its own variable, handed a String, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of a wildcard, into a List<String> property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a Collection<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Collection<CharSequence>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a Collection<CharSequence>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Collection<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a Collection<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into a List<CharSequence>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<CharSequence>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<CharSequence>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by a list of the argument's, into an ArrayList<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an ArrayList<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, an ArrayList<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an ArrayList<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is an ArrayList<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns a variable bounded by the final class String, into a String property",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a String, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a String, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a String",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose forward returns its own variable and whose backward a variable bounded by CharSequence",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a CharSequence, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a CharSequence, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a CharSequence",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a CharSequence",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row whose overloaded forward infers a list of a variable bounded by CharSequence, into a List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: a via row with two forwards inferring from the argument, the one with the narrower bound into a List<String>",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::child, $ChMap::forward) ends in a step whose method reference does not say the type it gives, so the mapper cannot check that the child property, a List<String>, takes it",
+        "refused: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot check what fills child: $ChMap::forward does not say the type it gives, and child is a List<String>",
         "RIGHT: a step whose method returns a type variable says no type the chain can hold against the property, where the older row inferred it from the argument"
       )
     ),
     Map.entry(
       "RESULT_ROWS: an int property, a transform returning Number that holds an Integer",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: an int property, a transform returning Number that is null",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a Number, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a Number, and value is an int",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "RESULT_ROWS: an int property, a transform returning Object that holds an Integer",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an int, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, an int, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is an int",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is an int",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "SEALED_CELLS: a cycle through a case of a sealed field held by a nested pair with its own bridge",
       new Difference(
-        "refused: $X.MAPPER: set($XDto::getShape).from($X::getS) gives a $Shape, which the shape property, a $ShapeDto, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $X.MAPPER: set($XDto::getShape).from($X::getS) gives a $Shape, which the shape property, a $ShapeDto, takes by no conversion a property of its name would",
+        "refused: $X.MAPPER cannot fill shape: $X::getS gives a $Shape, and shape is a $ShapeDto",
+        "refused: IllegalStateException: $X.MAPPER cannot fill shape: $X::getS gives a $Shape, and shape is a $ShapeDto",
         "GAP: a word giving an object of one class of the cell into a property of another converts it only through a mapper it names, where the older rename converted the nested pair by name; the chain needs a mapper of that pair declared and named"
       )
     ),
     Map.entry(
       "SEALED_CELLS: two sealed roots, one case renaming a property through its own bridge",
       new Difference(
-        "refused: $SrcChain.CHAIN: no case of $Tgt can take $Bank of $Src, since each has a property $Bank lacks",
-        "refused: IllegalStateException: $SrcChain.CHAIN: no case of $Tgt can take $Bank of $Src, since each has a property $Bank lacks",
+        "refused: $SrcChain.CHAIN cannot map $Bank: no case of $Tgt takes it",
+        "refused: IllegalStateException: $SrcChain.CHAIN cannot map $Bank: no case of $Tgt takes it",
         "GAP: a case of a sealed source whose own bridge renamed its properties pairs with no case, since a chain pairs cases by their property names and no word names a mapper for a case"
       )
     ),
     Map.entry(
       "SEALED_CELLS: two sealed roots, one case renaming a property through the bridge it declares beside one to another target",
       new Difference(
-        "refused: $SrcChain.CHAIN: no case of $Tgt can take $Bank of $Src, since each has a property $Bank lacks",
-        "refused: IllegalStateException: $SrcChain.CHAIN: no case of $Tgt can take $Bank of $Src, since each has a property $Bank lacks",
+        "refused: $SrcChain.CHAIN cannot map $Bank: no case of $Tgt takes it",
+        "refused: IllegalStateException: $SrcChain.CHAIN cannot map $Bank: no case of $Tgt takes it",
         "GAP: a case of a sealed source whose own bridge renamed its properties pairs with no case, since a chain pairs cases by their property names and no word names a mapper for a case"
       )
     ),
     Map.entry(
       "SETTER_TRANSFORMS: a forward result wider than the property's type, into a generic target whose setter is inherited",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a CharSequence, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives a CharSequence, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a CharSequence, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives a CharSequence, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
     Map.entry(
       "SETTER_TRANSFORMS: a forward result wider than the target property's type",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getValue).from($Src::getValue, $Fn::forward) gives an Object, which the value property, a String, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill value: $Fn::forward gives an Object, and value is a String",
         "RIGHT: set fixes the property's type, and a step declared to give a wider type is refused when the chain is built, where the older row cast the value at run time"
       )
     ),
@@ -1474,8 +1474,8 @@ final class ChainColumnRegisters {
     Map.entry(
       "VIA_VARIABLES: a property both sides fix, to a mapper returning an interface the target's class implements",
       new Difference(
-        "refused: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $Named, which the child property, a $Label, takes by no conversion a property of its name would",
-        "refused: IllegalStateException: $SrcCarrier.MAPPER: set($Tgt::getChild).from($Src::getChild, $ChMap::forward) gives a $Named, which the child property, a $Label, takes by no conversion a property of its name would",
+        "refused: $SrcCarrier.MAPPER cannot fill child: $ChMap::forward gives a $Named, and child is a $Label",
+        "refused: IllegalStateException: $SrcCarrier.MAPPER cannot fill child: $ChMap::forward gives a $Named, and child is a $Label",
         "GAP: a word giving an object of one class of the cell into a property of another converts it only through a mapper it names, where the older rename converted the nested pair by name; the chain needs a mapper of that pair declared and named"
       )
     ),
@@ -1520,12 +1520,8 @@ final class ChainColumnRegisters {
   static final Map<String, Difference> IMAGE_DIFFERENCES = Map.of(
     "CYCLES: a nested pair whose own bridge transforms a property, on a cycle closing at a walked pair around it",
     new Difference(
-      "#0(a=#1(m=#2(back=null, label=\"M\")))",
-      "refused: IllegalStateException: map($Src.class).to($Tgt.class): map($A.class).to($ADto.class):" +
-        " map($Mid.class).to($MidDto.class): set($MidDto::getBack).from($Mid::getBack, ...) is handed null for" +
-        " its mapper, which a mapper field holds until its class has set it: one declared after" +
-        " map($Mid.class).to($MidDto.class), map($Mid.class).to($MidDto.class) itself, or one of a class whose" +
-        " initialisation started the initialisation of the class declaring it",
+        "#0(a=#1(m=#2(back=null, label=\"M\")))",
+        "refused: IllegalStateException: map($Src.class).to($Tgt.class) cannot be built: map($A.class).to($ADto.class) cannot be built: map($Mid.class).to($MidDto.class) cannot use the mapper set($MidDto::getBack).from($Mid::getBack, ...) names: it is still null",
       "GAP: the two classes holding the mappers of the cycle name each other's fields, so the word reads its" +
         " mapper as null where the other class's initialisation has not finished, which depends on the class a" +
         " run touches first and not on the substrate: run alone, the cell is refused on the JVM as well. The" +

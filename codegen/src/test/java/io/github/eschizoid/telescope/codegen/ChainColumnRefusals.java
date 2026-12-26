@@ -60,11 +60,16 @@ final class ChainColumnRefusals {
     return text.replace("\\", "\\\\").replace("\n", "\\n");
   }
 
-  /** The keys of {@code family} pinned in the file that no cell of the run was held to. */
+  /**
+   * The keys of {@code family} pinned in the file that no cell of the run was held to. A cell whose
+   * outcome is a registered difference meets its pin on the substrate where its outcome reads
+   * otherwise than registered, and on that one alone.
+   */
   static List<String> unreached(final String family) {
     if (WRITE_TO != null) return List.of();
     final var out = new ArrayList<String>();
     for (final var key : PINNED.keySet()) {
+      if (ChainColumnRegisters.DIFFERENCES.containsKey(key)) continue;
       if (key.startsWith(family + ": ") && !MET.containsKey(key)) out.add(
         key + ": a text is pinned, and no cell refuses"
       );

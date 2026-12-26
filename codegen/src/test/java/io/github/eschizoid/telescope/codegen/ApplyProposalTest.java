@@ -124,8 +124,14 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", new NE(\"x\", \"y\"))"
       ),
-      "M.U: S.n.c is sent, and nothing reads it\n  Name it in except(NE::c) and read it in your service, or take it" +
-        " out of NE"
+      "M.U cannot use S.n.c: N has no c\n" +
+        "\n" +
+        "    S.n.c  String\n" +
+        "    N      has no c\n" +
+        "\n" +
+        "    Write  String c          in N, with its setter\n" +
+        "    or     .except(NE::c)    read in your service\n" +
+        "    or     take c out of NE"
     );
     works(
       program(
@@ -379,8 +385,8 @@ class ApplyProposalTest {
         "new H()",
         "new S(\"new\", LocalDate.of(2026, 1, 2))"
       ),
-      "M.U: H.count is an int and S.count a LocalDate\n  Write a static method that takes a LocalDate and gives an Integer," +
-        " and add it as a step: set(H::getCount).from(S::count, Conversions::toInteger), or take count out of S"
+      "M.U: H.count is an int and S.count a LocalDate\n  Write .set(H::getCount).from(S::count, …), a static method" +
+        " of yours that takes a LocalDate and gives an Integer, or take count out of S"
     );
     works(
       program(

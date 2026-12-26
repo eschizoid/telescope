@@ -106,9 +106,14 @@ class ApplyRefusalTest {
   void strictOnWhatIsSent() {
     assertEquals(
       """
-      Mappers.M: OrderChanges.version is sent, and nothing reads it
-        Read it with set(...).from(OrderChanges::version), or name it in except(OrderChanges::version) and read \
-      it in your service""",
+      Mappers.M cannot use OrderChanges.version: Order has no version
+
+          OrderChanges.version  Long
+          Order                 has no version
+
+          Write  Long version                      in Order, with its setter
+          or     .except(OrderChanges::version)    read in your service
+          or     take version out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
         ORDER,
@@ -239,8 +244,13 @@ class ApplyRefusalTest {
   void aNewElementGetsEveryProperty() {
     assertEquals(
       """
-      Mappers.M: a new Order gets no giftNote
-        Write setOnce(Order::getGiftNote).using(...), or .to(null) to leave it empty, or protect(Order::getGiftNote) to keep what new Order() gives it""",
+      Mappers.M cannot make a new Order: nothing gives it a giftNote
+
+          OrderChanges    has no giftNote
+          Order.giftNote  String
+
+          Write  .setOnce(Order::getGiftNote).using(…)  a method of an object of yours, or .from(…), or .to(null)
+          or     .protect(Order::getGiftNote)           what new Order() gives it""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER,
@@ -267,8 +277,12 @@ class ApplyRefusalTest {
     );
     assertEquals(
       """
-      Mappers.M: a new Order gets no giftNote
-        Write setOnce(Order::getGiftNote).using(...), or .to(null) to leave it empty""",
+      Mappers.M cannot make a new Order: nothing gives it a giftNote
+
+          OrderChanges    has no giftNote
+          Order.giftNote  String
+
+          Write  .setOnce(Order::getGiftNote).using(…)  a method of an object of yours, or .from(…), or .to(null)""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).matching(Order::getId);",
         ORDER.replace("private Long id;", "private Long id; public Order(Long id) { this.id = id; }"),
@@ -324,9 +338,15 @@ class ApplyRefusalTest {
       """
       Mappers.M: OrderChanges.count is an int, so a change cannot leave it out
         Make it an Integer
-      Mappers.M: OrderChanges.count is sent, and nothing reads it
-        Read it with set(...).from(OrderChanges::count), or name it in except(OrderChanges::count) and read it \
-      in your service""",
+
+      Mappers.M cannot use OrderChanges.count: Order has no count
+
+          OrderChanges.count  int
+          Order               has no count
+
+          Write  int count                       in Order, with its setter
+          or     .except(OrderChanges::count)    read in your service
+          or     take count out of OrderChanges""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class).protect(Order::getId);",
         ORDER,
@@ -354,8 +374,10 @@ class ApplyRefusalTest {
   void exceptRefusals() {
     assertEquals(
       """
-      Mappers.M: except(OrderChanges::note) names a property the mapper reads by name, into Order.note
-        Take it out of except, or out of what is sent""",
+      Mappers.M cannot leave out OrderChanges::note: it is read by name into Order.note
+
+          Write  take OrderChanges::note out of except
+          or     take it out of what is sent""",
       refused(
         "Updater<OrderChanges, Order> M = apply(OrderChanges.class).to(Order.class)" +
           ".protect(Order::getId, Order::getGiftNote).except(OrderChanges::note);",

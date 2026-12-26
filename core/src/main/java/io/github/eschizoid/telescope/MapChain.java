@@ -666,7 +666,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       // A class a rebuild cannot call into is found when the first value is written, after the
       // chain was built, so its refusal is led by the chain here, as the generated mapper's is.
       final var message = refused.getMessage();
-      if (message == null || !message.startsWith("Deep map: ") || !message.contains(" a rebuild can call")) {
+      if (message == null || !message.contains(" a rebuild can call")) {
         throw refused;
       }
       throw new IllegalStateException(ChainWording.inChainWords(label(), message), refused);
@@ -1352,6 +1352,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     final var rows = new ArrayList<MapStep>(words.size());
     final var keyed = new ArrayList<PairWalk.KeyedRow<Type>>(words.size());
     final var filled = new ArrayList<String>(words.size());
+    final var kinds = new ArrayList<String>(words.size());
     for (final var word : words) {
       // A constant word on a chain whose sides are not both enums was refused by constants(...).
       if (word instanceof ChainWord.Constants) continue;
@@ -1360,6 +1361,14 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       refuseUnheld(name, word);
       final var written = property(word.target(), target);
       filled.add(written);
+      kinds.add(
+        switch (word) {
+          case ChainWord.Using __ -> "using";
+          case ChainWord.Fixed __ -> "to";
+          case ChainWord.EachOf __ -> "each";
+          default -> "from";
+        }
+      );
       final var tgt = LambdaIntrospection.methodNameOf(word.target());
       switch (word) {
         case ChainWord.FromSource from -> {
@@ -1433,7 +1442,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
         default -> throw new IllegalStateException("a word of apply(...) in a map(...) chain");
       }
     }
-    final var twice = RULES.filledTwice(name, target, filled);
+    final var twice = RULES.filledTwice(name, target, filled, kinds);
     if (twice != null) throw new IllegalStateException(twice);
     final var checked = rules(name).check(
       name,
@@ -1751,6 +1760,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     if (holds == null) return null;
     final var names = new ArrayList<String>(from.steps().size());
     Type receiver = source;
+    // The first step of those since which the type of the value is not known.
+    String unknown = null;
     for (final var step : from.steps()) {
       final var each = LambdaIntrospection.givesOf(step);
       if (each == null) return null;
@@ -1759,6 +1770,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       if (gives != null && each.unbound()) gives =
         receiver == null ? null : PROPS.memberOfReceiver(gives, each.declaring(), receiver);
       receiver = gives == null || PROPS.mentionsTypeVariable(gives) ? null : gives;
+      unknown = receiver != null ? null : unknown != null ? unknown : each.name();
     }
     final var word =
       "set(" +
@@ -1768,7 +1780,17 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       ").from(" +
       String.join(", ", names) +
       ")";
-    final var decided = RULES.fromValue(name, word, source, from.steps().size(), receiver, holds, target, written);
+    final var decided = RULES.fromValue(
+      name,
+      word,
+      source,
+      from.steps().size(),
+      receiver,
+      holds,
+      target,
+      written,
+      unknown
+    );
     return switch (decided) {
       case ChainRules.Fits __ -> null;
       case ChainRules.Converts __ -> checks
@@ -1963,8 +1985,8 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
       final var shown = using
         ? "Bean::method"
         : word instanceof ChainWord.Through
-          ? source.getSimpleName() + "::getX, MAPPER"
-          : source.getSimpleName() + "::getX, X::getY";
+          ? source.getSimpleName() + "::…, …"
+          : source.getSimpleName() + "::…, …";
       throw new IllegalStateException(
         ChainWording.lambdaGiven(
           name,
@@ -1976,7 +1998,7 @@ public sealed class MapChain<A, B> extends Mapper<A, B> permits MapChain.Sourced
     }
     if (given != null && given.supplier() != null && LambdaIntrospection.isLambda(given.supplier())) {
       throw new IllegalStateException(
-        ChainWording.lambdaGiven(name, "orElse", written, "orElse(Owner::method), a method taking nothing")
+        ChainWording.lambdaGiven(name, "orElse", written, "orElse(…), a method taking nothing")
       );
     }
   }

@@ -184,8 +184,8 @@ class ChainProposalsCompileTest {
 
   private static final Pattern REFUSED = Pattern.compile("^(\\w+)\\.(\\w+)(?:: | (?:cannot|fills|does not) )");
   private static final Pattern MOVE = Pattern.compile("\\n\\s*Move (\\w+) above (\\w+)");
-  private static final Pattern DECLARE = Pattern.compile("\\n\\s*Declare above (\\w+)(?:, below \\w+)?: ([^\\n]+)");
-  private static final Pattern THEN = Pattern.compile("\\n\\s*Then write in (\\w+): ([^\\n]+)");
+  private static final Pattern DECLARE = Pattern.compile("\\n\\s*Write +(Mapper<[^\\n]+?) {2,}above (\\w+)");
+  private static final Pattern THEN = Pattern.compile("\\n\\s*and +\\.([^\\n]+?) {2,}in (\\w+)");
   private static final Pattern WRITE = Pattern.compile("\\n\\s*Write +\\.([^\\n]+?)(?: {2,}[^\\n]*)?(?=\\n|$)");
   private static final Pattern WAY_BACK = Pattern.compile(
     "\\n\\s*Write +\\.([^\\n]+?)(?: {2,}[^\\n]*)?\\n\\s*with +\\.([^\\n]+?) {2,}in (?:\\w+\\.)?(\\w+), so it leads back"
@@ -244,9 +244,9 @@ class ChainProposalsCompileTest {
         fields.add(lineOf(fields, move.group(2)), moved);
       }
       if (declare.find()) {
-        fields.add(lineOf(fields, declare.group(1)), "  " + declare.group(2));
+        fields.add(lineOf(fields, declare.group(2)), "  " + declare.group(1) + ";");
         final var then = THEN.matcher(message);
-        if (then.find()) append(fields, then.group(1), then.group(2));
+        if (then.find()) append(fields, then.group(2), then.group(1));
       } else if (wayBack.find()) {
         append(fields, wayBack.group(3), wayBack.group(2));
         append(fields, refused.group(2), wayBack.group(1));

@@ -58,17 +58,19 @@ class ExceptRulesTest {
   )
   void refusesTheThreeMistakes() {
     assertEquals(
-      "M.VISIT: except(Patient::ssn) names no property of Patient\n  Name a property of Patient: a record" +
-        " component, or a getter",
+      "M.VISIT cannot leave out Patient::ssn: it is no property of Patient\n" +
+        "\n" +
+        "    Write  .except(Patient::…)  a record component or a getter",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Patient.class, "ssn")), List.of())
     );
     assertEquals(
-      "M.VISIT: except(Elsewhere::code) names a property of Elsewhere, a class Visit does not reach through its" +
-        " properties\n  Name a property of Visit, or of a class one of its properties holds",
+      "M.VISIT cannot leave out Elsewhere::code: Visit does not reach Elsewhere\n" +
+        "\n" +
+        "    Write  .except(Visit::…)  a property of Visit or of a class it holds",
       RULES.refusal("M.VISIT", Visit.class, List.of(named(Elsewhere.class, "code")), List.of())
     );
     assertEquals(
-      "M.VISIT: except names Patient::mrn twice\n  Name it once",
+      "M.VISIT cannot leave out Patient::mrn twice: except names it twice\n\n    Write  one of the two",
       RULES.refusal(
         "M.VISIT",
         Visit.class,
@@ -77,8 +79,10 @@ class ExceptRulesTest {
       )
     );
     assertEquals(
-      "M.VISIT: except(Visit::id) names a property the mapper reads, at set(Shown::id).from(Visit::id)\n  Take it" +
-        " out of except, or out of that word",
+      "M.VISIT cannot leave out Visit::id: set(Shown::id).from(Visit::id) reads it\n" +
+        "\n" +
+        "    Write  take Visit::id out of except\n" +
+        "    or     take it out of set(Shown::id).from(Visit::id)",
       RULES.refusal(
         "M.VISIT",
         Visit.class,
