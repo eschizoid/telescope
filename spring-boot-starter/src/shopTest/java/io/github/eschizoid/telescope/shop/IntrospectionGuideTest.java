@@ -7,9 +7,13 @@ import static io.github.eschizoid.telescope.shop.ReadmeTest.TESTS;
 import static io.github.eschizoid.telescope.shop.ReadmeTest.squashed;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.eschizoid.telescope.shop.explaining.Line;
 import io.github.eschizoid.telescope.shop.explaining.Mappers;
+import io.github.eschizoid.telescope.shop.explaining.Order;
+import io.github.eschizoid.telescope.shop.explaining.changes.Changes;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -32,28 +36,28 @@ class IntrospectionGuideTest {
     return explanation.toString().replace("io.github.eschizoid.telescope.shop.", "shop.");
   }
 
-  /** {@code code} with a lambda's one parameter written without parentheses. */
-  private static String lambdas(final String code) {
-    return code.replaceAll("\\((\\w+)\\)->", "$1->");
-  }
-
   @Test
   @DisplayName("the receipt's mappers are the shop's, and the guide prints what explain() says of the receipt")
   void receipt() throws IOException {
     final var page = page();
     final var java = fences(page, "java");
-    // The page's formatter writes a lambda's one parameter in parentheses, which the source's
-    // leaves out.
-    assertThat(lambdas(squashed(Files.readString(SHOP.resolve("explaining/Mappers.java"))))).contains(
-      lambdas(squashed(java.getFirst()))
-    );
+    assertThat(squashed(Files.readString(SHOP.resolve("explaining/Mappers.java")))).contains(squashed(java.getFirst()));
     assertThat(fences(page, "text").getFirst()).isEqualTo(shown(Mappers.RECEIPT.explain()));
   }
 
   @Test
-  @DisplayName("the guide prints what explain() says of the shop's order changes")
-  void updater() throws IOException {
-    assertThat(fences(page(), "text").get(1)).isEqualTo(shown(OrderMappers.ORDER_CHANGES.explain()));
+  @DisplayName("the guide prints what trace(value) says of an order with no customer, placed soon")
+  void trace() throws IOException {
+    final var order = new Order("SO-1001", null, "soon", List.of(new Line("PEN-01", 2)), "for the shop alone");
+    assertThat(fences(page(), "text").get(1)).isEqualTo(shown(Mappers.RECEIPT.trace(order)));
+  }
+
+  @Test
+  @DisplayName("the guide prints what explain() says of the two updaters a client changes an order through")
+  void updaters() throws IOException {
+    final var texts = fences(page(), "text");
+    assertThat(texts.get(2)).isEqualTo(shown(Changes.ORDER_CHANGES.explain()));
+    assertThat(texts.get(3)).isEqualTo(shown(Changes.ORDER_LINE.explain()));
   }
 
   @Test

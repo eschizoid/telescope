@@ -139,8 +139,8 @@ class MapStructVsTelescopeTest {
     // The field's mapper says which code runs it: the class generated for the field.
     final var declared = TelescopeMappings.CUSTOMER_MAPPER.explain();
     assertTrue(declared.generated(), () -> "the field does not run its generated class:\n" + declared);
-    assertTrue(declared.toString().contains("TelescopeMappings_CUSTOMER_MAPPER"), declared::toString);
-    log("Act 3 — CUSTOMER_MAPPER.explain() (which code runs the field, and the word for each property):", declared);
+    assertTrue(declared.toString().endsWith("RUNS AS       generated code"), declared::toString);
+    log("Act 3 — CUSTOMER_MAPPER.explain() (where each field comes from, and which code runs the field):", declared);
 
     // The same words with no generated code, as a chain no static field holds, say the same of
     // each property, as data rather than as a string inside generated
@@ -152,7 +152,7 @@ class MapStructVsTelescopeTest {
     final var report = customer.explain();
     assertFalse(report.generated(), () -> "a chain no field holds runs no generated code:\n" + report);
     assertTrue(
-      report.toString().contains("Customer::email"),
+      report.toString().contains("contactEmail  Customer.email"),
       () -> "the email -> contactEmail rename is a line of the explanation:\n" + report
     );
     log("Act 3 — the same words at run time, explain() (structure as data; MapStruct has no equivalent):", report);

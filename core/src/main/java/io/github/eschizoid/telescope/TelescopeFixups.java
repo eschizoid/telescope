@@ -1,5 +1,6 @@
 package io.github.eschizoid.telescope;
 
+import io.github.eschizoid.telescope.conversion.Checks;
 import io.github.eschizoid.telescope.conversion.RefusedValueException;
 import io.github.eschizoid.telescope.internal.Beans;
 import io.github.eschizoid.telescope.internal.Reflective;
@@ -189,12 +190,21 @@ final class TelescopeFixups {
   ) {
     final var values = new Object[fixups.size()];
     var refused = initial == CheckPlaces.REFUSED;
+    final var checking = Checks.current();
     for (var i = 0; i < fixups.size(); i++) {
       final var fx = fixups.get(i);
       if (
         fx instanceof Constant<?, ?, ?> || fx instanceof Compute<?, ?, ?> || fx instanceof ComputeFromSource<?, ?, ?>
       ) {
-        values[i] = wordValue(fx, s);
+        // A trace records what each word gave, by the name of the property it fills.
+        final var property = checking.tracing() ? plans.tgtRefl().normalize(wordTarget(fx).firstHopName()) : null;
+        if (property != null) checking.enterTarget(property);
+        try {
+          values[i] = wordValue(fx, s);
+          if (property != null) checking.gave(false, null, values[i], values[i] == CheckPlaces.REFUSED);
+        } finally {
+          if (property != null) checking.leaveTarget();
+        }
         refused |= values[i] == CheckPlaces.REFUSED;
       }
     }

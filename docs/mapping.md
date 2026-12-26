@@ -580,8 +580,6 @@ The rest are above: [a mapper you did not name](#one-mapper-using-another), [a `
 
 - **Map in both directions.** A mapper goes one way. For a second direction, declare a second mapper; one test line,
   `assertEquals(card, CARD.map(CUSTOMER.map(card)))`, says that the two agree.
-- **Leave a field empty on purpose.** Every field of the result is filled, and `to(null)` stops the build. Remove the
-  field from the result, or fill it.
 - **Write into an object you already hold**, such as an order loaded from the database. That is what
   `apply(...).to(...)` does: [changing an object](changing-an-object.md).
 - **Read several sources.** A mapper reads one: a service that builds from two maps a record of both,

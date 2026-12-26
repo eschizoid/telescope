@@ -103,7 +103,7 @@ class LoadedContainersTest {
         return null;
       });
       assertTrue(
-        AuthorMappers.VIEW.explain().toString().contains("AuthorMappers_VIEW"),
+        AuthorMappers.VIEW.explain().generated(),
         () -> "the field runs its generated code: " + AuthorMappers.VIEW.explain()
       );
     }

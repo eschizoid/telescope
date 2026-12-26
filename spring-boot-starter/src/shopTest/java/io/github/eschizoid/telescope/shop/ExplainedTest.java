@@ -8,70 +8,93 @@ import org.junit.jupiter.api.Test;
 /** What the shop's mappers say of themselves, each on the generated code the processor wrote. */
 class ExplainedTest {
 
-  private static final String SHOP = "io.github.eschizoid.telescope.shop.";
-
   @Test
-  @DisplayName("the receipt says each word, what maps by name below it, and what the customer never sees")
+  @DisplayName(
+    "the receipt says where each field comes from, opens what maps by name, and what the customer never sees"
+  )
   void receipt() {
     assertThat(OrderMappers.RECEIPT.explain().toString()).isEqualTo(
       """
-      OrderMappers.RECEIPT  Order → Receipt  generated code, %sOrderMappers_RECEIPT
-        number        by name
-        customerName  set(Receipt::customerName).from(Order::getCustomer, Customer::getName).orElse("walk-in")
-        shipTo        by name, Address → AddressView
-                        street  by name
-                        city    by name
-        items         by name, List<Item> → List<ItemView>
-                        sku       by name
-                        quantity  by name
-                        price     by name
-        payment       by name, Payment → PaymentView
-                        Card → CardView
-                          last4  by name
-                        PayPal → PayPalView
-                          email  by name
-        total         set(Receipt::total).from(Order::total)
-        not read      Order.customer.email, Order.margin""".formatted(SHOP)
+      OrderMappers.RECEIPT makes a Receipt from an Order
+
+        FIELD         COMES FROM
+        number        Order.number
+        customerName  Order.customer.name, or "walk-in" if missing
+        shipTo        Order.shipTo, field by field
+          street      Address.street
+          city        Address.city
+        items         Order.items, each one field by field
+          sku         Item.sku
+          quantity    Item.quantity
+          price       Item.price
+        payment       Order.payment, case by case
+          CardView    a Card, field by field
+            last4     Card.last4
+          PayPalView  a PayPal, field by field
+            email     PayPal.email
+        total         Order.total()
+
+        NOT USED      Order.customer.email, Order.margin
+        RUNS AS       generated code"""
     );
     assertThat(OrderMappers.RECEIPT.explain().unread()).containsExactly("customer.email", "margin");
     assertThat(OrderMappers.RECEIPT.explain().generated()).isTrue();
   }
 
   @Test
-  @DisplayName("a change says what it matches by, what it protects and what it never writes")
+  @DisplayName("a change says what changes each field, what it protects and what it never changes")
   void orderChanges() {
     assertThat(OrderMappers.ORDER_CHANGES.explain().toString()).isEqualTo(
       """
-      OrderMappers.ORDER_CHANGES  OrderChanges → Order  generated code, %1$sOrderMappers_ORDER_CHANGES
-        items          each(Order::getItems, OrderMappers.ITEM_CHANGE)
-                         OrderMappers.ITEM_CHANGE  ItemChange → Item  generated code, %1$sOrderMappers_ITEM_CHANGE
-                           sku       matching(Item::getSku)
-                           quantity  by name
-                           price     protect(Item::getPrice)
-        margin         protect(Order::getMargin)
-        never written  number, customer, shipTo, payment""".formatted(SHOP)
+      OrderMappers.ORDER_CHANGES changes an Order with an OrderChanges
+
+        FIELD        CHANGED BY
+        items        OrderChanges.items, each one by ITEM_CHANGE; items not sent stay on update
+        margin       nothing, protected
+
+        NOT CHANGED  Order.number, Order.customer, Order.shipTo, Order.payment
+        RUNS AS      generated code"""
+    );
+    assertThat(OrderMappers.ITEM_CHANGE.explain().toString()).isEqualTo(
+      """
+      OrderMappers.ITEM_CHANGE changes an Item with an ItemChange
+
+        FIELD     CHANGED BY
+        sku       finds the element: ItemChange.sku; an ItemChange without one makes a new one
+        quantity  ItemChange.quantity, if sent
+        price     nothing, protected
+
+        RUNS AS   generated code"""
     );
   }
 
   @Test
-  @DisplayName("a mapper calling a bean names it as written, and the status mapper each constant it makes")
+  @DisplayName("a mapper calling a bean names it and whether one is handed over, and the status mapper each constant")
   void beansAndConstants() {
     assertThat(OrderMappers.ITEM.explain().toString()).isEqualTo(
       """
-      OrderMappers.ITEM  CartItem → Item  generated code, %sOrderMappers_ITEM
-        sku       by name
-        quantity  by name
-        price     set(Item::getPrice).using(Catalog::price), no Catalog bound""".formatted(SHOP)
+      OrderMappers.ITEM makes an Item from a CartItem
+
+        FIELD     COMES FROM
+        sku       CartItem.sku
+        quantity  CartItem.quantity
+        price     Catalog.price, asked for each CartItem; no Catalog handed over yet
+
+        RUNS AS   generated code"""
     );
     assertThat(OrderMappers.ITEM.with(new Catalog()).explain().toString()).isEqualTo(
-      OrderMappers.ITEM.explain().toString().replace("no Catalog bound", "Catalog bound")
+      OrderMappers.ITEM.explain().toString().replace("; no Catalog handed over yet", "")
     );
     assertThat(OrderMappers.STATUS.explain().toString()).isEqualTo(
       """
-      OrderMappers.STATUS  Status → StatusView  generated code, %sOrderMappers_STATUS
-        NEW     by name
-        PAID    by name
-        CLOSED  set(StatusView.CLOSED).from(Status.ARCHIVED, Status.DELETED)""".formatted(SHOP)
+      OrderMappers.STATUS makes a StatusView from a Status
+
+        CONSTANT  COMES FROM
+        NEW       Status.NEW
+        PAID      Status.PAID
+        CLOSED    Status.ARCHIVED and Status.DELETED
+
+        RUNS AS   generated code"""
     );
     assertThat(OrderMappers.STATUS.explain().unread()).isEmpty();
   }

@@ -107,7 +107,7 @@ final class CheckPlaces {
       }
       case Optional<?> optional -> {
         if (optional.isEmpty()) return lifted.to(optional);
-        final var made = unnamed(element, optional.get());
+        final var made = unnamed(element, optional.get(), -1);
         return made == REFUSED ? REFUSED : lifted.to(Optional.ofNullable(made));
       }
       case Map<?, ?> map -> {
@@ -129,7 +129,8 @@ final class CheckPlaces {
         var refused = false;
         var index = 0;
         for (final var each : collection) {
-          final var one = indexed ? placeAt(element, each, index++) : unnamed(element, each);
+          final var one = indexed ? placeAt(element, each, index) : unnamed(element, each, index);
+          index++;
           refused |= one == REFUSED;
           made.add(one);
         }
@@ -171,15 +172,19 @@ final class CheckPlaces {
     final var checks = Checks.current();
     final var mark = checks.count();
     checks.enterPosition(position);
+    checks.enterTargetPosition(position);
     // Where the references a call makes are checked together, each is named by its element too.
     final var references = ContainerCopy.referencesOpen();
     if (references != null) references.enter(position);
     try {
-      return iso.to(value);
+      final var made = iso.to(value);
+      checks.gave(true, value, made, made == REFUSED);
+      return made;
     } catch (final RuntimeException failure) {
       return recorded(checks, failure, mark, null);
     } finally {
       if (references != null) references.leave();
+      checks.leaveTarget();
       checks.leave();
     }
   }
@@ -205,17 +210,23 @@ final class CheckPlaces {
 
   /**
    * An element with no position, of a set or an {@code Optional}, as a place: named by what holds
-   * it, and a value refused in two of them is two problems.
+   * it, and a value refused in two of them is two problems. A trace names an element of a set by
+   * its count among them, {@code index}, and the value of an {@code Optional}, where {@code index}
+   * is negative, by what holds it.
    */
-  private static Object unnamed(final Iso<Object, Object> iso, final Object value) {
+  private static Object unnamed(final Iso<Object, Object> iso, final Object value, final int index) {
     final var checks = Checks.current();
     final var mark = checks.count();
     checks.enterUnnamed();
+    if (index >= 0) checks.enterTargetPosition(index);
     try {
-      return iso.to(value);
+      final var made = iso.to(value);
+      if (index >= 0) checks.gave(true, value, made, made == REFUSED);
+      return made;
     } catch (final RuntimeException failure) {
       return recorded(checks, failure, mark, null);
     } finally {
+      if (index >= 0) checks.leaveTarget();
       checks.leave();
     }
   }
@@ -270,6 +281,8 @@ final class CheckPlaces {
       checks.suppress(failure);
       return REFUSED;
     }
+    // A trace shows a bug at its place, and goes on.
+    if (checks.keepsBug(failure)) return REFUSED;
     throw checks.bug(failure);
   }
 
@@ -309,6 +322,12 @@ final class CheckPlaces {
       read = name;
     }
     return read == null ? property : read;
+  }
+
+  /** {@code step} as a trace names what threw: {@code Owner::method}, or {@code a lambda}. */
+  private static String stepText(final Accessor<?, ?> step) {
+    if (LambdaIntrospection.isLambda(step)) return "a lambda";
+    return LambdaIntrospection.receiverClassOf(step).getSimpleName() + "::" + LambdaIntrospection.methodNameOf(step);
   }
 
   /**
@@ -433,6 +452,7 @@ final class CheckPlaces {
         convert = null;
       }
       Object at = value;
+      var nullAt = -1;
       for (var k = 0; k < steps.size(); k++) {
         if (at == null) break;
         final var handed = at;
@@ -441,7 +461,9 @@ final class CheckPlaces {
         } catch (final RuntimeException failure) {
           return failed(checks, failure, mark, steps, k, handed);
         }
+        if (at == null) nullAt = k;
       }
+      if (nullAt >= 0) checks.gaveNull(nullAt, orElse != null);
       final var given = at;
       final var refused = new boolean[1];
       // The value converts as a property of its name would, named by the source property the steps
@@ -489,6 +511,10 @@ final class CheckPlaces {
       final Object handed
     ) {
       if (checks.isBug(failure)) throw failure;
+      if (!ours(failure)) {
+        checks.failed(true, handed, failure, false);
+        if (k < steps.size()) checks.threw(stepText(steps.get(k)), k);
+      }
       if (failure instanceof RefusedValueException refused) {
         checks.refused(refused, read(steps, Math.max(k, 1)));
         return REFUSED;
@@ -521,6 +547,11 @@ final class CheckPlaces {
       // telescope's own check of what it built, handed the mark of a refusal, is that refusal's
       // doing.
       if (ours(failure)) return REFUSED;
+      if (checks.tracing()) {
+        // A trace shows a bug at its place, with the value it was handed, and goes on.
+        checks.failed(true, handed, failure, true);
+        return REFUSED;
+      }
       final var noted = MappedAt.at(failure, placed.place());
       if (checks.count() > 0) {
         checks.suppress(noted);
