@@ -494,4 +494,38 @@ class ChainColumnEdgesTest {
     final var owed = "ND[name=root, left=" + leaf + ", right=" + leaf + ", kids=[" + leaf + ", " + leaf + "]]";
     assertEquals(List.of(owed, owed), answers);
   }
+
+  @Test
+  @DisplayName(
+    "one object converted into two classes on one path is converted into each, and cut only where its own pair" +
+      " leads back"
+  )
+  void oneObjectIntoTwoClassesOnOnePath() throws ReflectiveOperationException {
+    final var files = join(
+      new String[] {
+        "$.Node",
+        "public class Node {\n" +
+        "  private final String n;\n" +
+        "  private Node next;\n" +
+        "  public Node(String n) { this.n = n; }\n" +
+        "  public String getN() { return n; }\n" +
+        "  public Node getNext() { return next; }\n" +
+        "  public void setNext(Node next) { this.next = next; }\n" +
+        "}",
+        "$.V1",
+        "public record V1(String n, V2 next) {}",
+        "$.V2",
+        "public record V2(String n, V1 next) {}",
+      },
+      holder("M", "  Mapper<Node, V1> V = map(Node.class).to(V1.class);\n")
+    );
+    final var answers = bothColumns(PACKAGE + ".ceap", files, (classes, q) -> {
+      final var node = classes.get(q + ".Node");
+      final var self = node.getConstructor(String.class).newInstance("x");
+      node.getMethod("setNext", node).invoke(self, self);
+      return answer(classes, q + ".M", "V", self);
+    });
+    final var owed = "V1[n=x, next=V2[n=x, next=null]]";
+    assertEquals(List.of(owed, owed), answers);
+  }
 }

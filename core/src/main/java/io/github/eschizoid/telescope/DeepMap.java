@@ -1112,9 +1112,7 @@ public final class DeepMap {
         }
       }
       if (trailOut != null) for (final var name : srcNames) {
-        if (!claimedSrc.contains(name) && !Beans.noWriteMember(source, name)) {
-          trailOut.add(new OpticNode.UnusedSource(name));
-        }
+        if (!claimedSrc.contains(name)) trailOut.add(new OpticNode.UnusedSource(name));
       }
 
       // The target is refused here when the strategy it is built through cannot build it, or would
