@@ -1072,8 +1072,13 @@ class MapChainProcessorTest {
     final var refused = compile(withoutEach);
     assertEquals(
       List.of(
-        "OrderMappers.ORDER: Checkout.items maps CartItem to Item by name, and OrderMappers.ITEM maps them too, which" +
-          " this mapper does not name\n  Write each(Order::getItems, ITEM) to convert it through OrderMappers.ITEM"
+        "OrderMappers.ORDER cannot choose how to fill items: OrderMappers.ITEM also maps CartItem to Item, and ORDER" +
+          " does not name it\n" +
+          "\n" +
+          "    Checkout.items  List<CartItem>\n" +
+          "    Order.items     List<Item>\n" +
+          "\n" +
+          "    Write  .each(Order::getItems, ITEM)"
       ),
       errors(refused)
         .stream()
@@ -1091,10 +1096,15 @@ class MapChainProcessorTest {
     final var compiled = compileNested("  Mapper<Src, T> PLAIN = map(Src.class).to(T.class);\n");
     assertEquals(
       List.of(
-        "M.PLAIN: Src.single maps Inner to InnerDto by name, and M.INNER maps them too, which this mapper does not" +
-          " name\n  Write set(T::single).from(Src::single, INNER) to convert it through M.INNER" +
-          "\n  To map it by name here, declare Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)" +
-          "\n  and name it in set(T::single).from(Src::single, INNER_DTO)"
+        "M.PLAIN cannot choose how to fill single: M.INNER also maps Inner to InnerDto, and PLAIN does not name it\n" +
+          "\n" +
+          "    Src.single  Inner\n" +
+          "    T.single    InnerDto\n" +
+          "\n" +
+          "    Write  .set(T::single).from(Src::single, INNER)\n" +
+          "    or     .set(T::single).from(Src::single, INNER_DTO)                             a second mapper that only" +
+          " matches names\n" +
+          "    with   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)"
       ),
       errors(compiled)
         .stream()
@@ -1106,10 +1116,15 @@ class MapChainProcessorTest {
     );
     assertEquals(
       List.of(
-        "M.PLAIN: Src.many maps Inner to InnerDto by name, and M.INNER maps them too, which this mapper does not" +
-          " name\n  Write each(T::many, INNER) to convert it through M.INNER" +
-          "\n  To map it by name here, declare Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)" +
-          "\n  and name it in each(T::many, INNER_DTO)"
+        "M.PLAIN cannot choose how to fill many: M.INNER also maps Inner to InnerDto, and PLAIN does not name it\n" +
+          "\n" +
+          "    Src.many  List<Inner>\n" +
+          "    T.many    List<InnerDto>\n" +
+          "\n" +
+          "    Write  .each(T::many, INNER)\n" +
+          "    or     .each(T::many, INNER_DTO)                                                a second mapper that only" +
+          " matches names\n" +
+          "    with   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)"
       ),
       errors(collection)
         .stream()
@@ -1169,16 +1184,26 @@ class MapChainProcessorTest {
     );
     assertEquals(
       List.of(
-        "M.PAIR: Pair.inner maps Inner to InnerDto by name, and LibMappers.INNER maps them too, which this mapper" +
-          " does not name\n  Write set(PairDto::inner).from(Pair::inner, LibMappers.INNER) to convert it through" +
-          " LibMappers.INNER" +
-          "\n  To map it by name here, declare Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)" +
-          "\n  and name it in set(PairDto::inner).from(Pair::inner, INNER_DTO)",
-        "M.PAIR: Pair.other maps Other to OtherDto by name, and LibMappers.OTHER maps them too, which this mapper" +
-          " does not name\n  Write set(PairDto::other).from(Pair::other, LibMappers.OTHER) to convert it through" +
-          " LibMappers.OTHER" +
-          "\n  To map it by name here, declare Mapper<Other, OtherDto> OTHER_DTO = map(Other.class).to(OtherDto.class)" +
-          "\n  and name it in set(PairDto::other).from(Pair::other, OTHER_DTO)"
+        "M.PAIR cannot choose how to fill inner: LibMappers.INNER also maps Inner to InnerDto, and PAIR does not" +
+          " name it\n" +
+          "\n" +
+          "    Pair.inner     Inner\n" +
+          "    PairDto.inner  InnerDto\n" +
+          "\n" +
+          "    Write  .set(PairDto::inner).from(Pair::inner, LibMappers.INNER)\n" +
+          "    or     .set(PairDto::inner).from(Pair::inner, INNER_DTO)                        a second mapper that only" +
+          " matches names\n" +
+          "    with   Mapper<Inner, InnerDto> INNER_DTO = map(Inner.class).to(InnerDto.class)",
+        "M.PAIR cannot choose how to fill other: LibMappers.OTHER also maps Other to OtherDto, and PAIR does not" +
+          " name it\n" +
+          "\n" +
+          "    Pair.other     Other\n" +
+          "    PairDto.other  OtherDto\n" +
+          "\n" +
+          "    Write  .set(PairDto::other).from(Pair::other, LibMappers.OTHER)\n" +
+          "    or     .set(PairDto::other).from(Pair::other, OTHER_DTO)                        a second mapper that only" +
+          " matches names\n" +
+          "    with   Mapper<Other, OtherDto> OTHER_DTO = map(Other.class).to(OtherDto.class)"
       ),
       errors(compiled)
         .stream()
@@ -1642,9 +1667,13 @@ class MapChainProcessorTest {
     final var compiled = enums(STATUS + "Mapper<Order, OrderView> VIEW = map(Order.class).to(OrderView.class);\n");
     assertEquals(
       List.of(
-        "OrderMappers.VIEW: Order.status maps Status to StatusView by name, and OrderMappers.STATUS maps them too," +
-          " which this mapper does not name\n  Write set(OrderView::status).from(Order::status, STATUS) to convert it" +
-          " through OrderMappers.STATUS"
+        "OrderMappers.VIEW cannot choose how to fill status: OrderMappers.STATUS also maps Status to StatusView, and" +
+          " VIEW does not name it\n" +
+          "\n" +
+          "    Order.status      Status\n" +
+          "    OrderView.status  StatusView\n" +
+          "\n" +
+          "    Write  .set(OrderView::status).from(Order::status, STATUS)"
       ),
       errors(compiled)
         .stream()

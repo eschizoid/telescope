@@ -133,14 +133,14 @@ ENUM_CELLS: a source enum with a constant the target lacks, both ways
     
         Write  .set($Tgt::status).from($Src::status, $_EA)
         with   Mapper<$Ea, $Eb> $_EA = map($Ea.class).to($Eb.class).set($Eb.…).from($Ea.B)  the constant it becomes
-        or     B                                                                                                                      in $Eb
+        or     add B to $Eb
 ENUM_CELLS: a source enum with a constant the target lacks, in an Optional, forward only
     $SrcChain.CHAIN cannot map $Ea.B and $Ea.C: $Eb has no B or C
     
         $Ea.B, $Ea.C  in an Optional
         $Eb                 A
     
-        Write  B, C  in $Eb
+        Write  add B and C to $Eb
 ENUM_CELLS: enums in an EnumSet, which no rebuild can build
     $SrcChain.CHAIN: field 'items': Deep map: java.util.EnumSet has no instance of its own, and the class a rebuild builds in its place, java.util.LinkedHashSet, is not a java.util.EnumSet. Declare the field as a concrete container, or build it in a step, set(...).from(..., step).
 FIXED_PAIRINGS: LeafList -> raw Gen
@@ -300,14 +300,26 @@ GENERIC_SEALED_REFUSALS: a generic record field given a generic record pair as i
 GENERIC_SEALED_REFUSALS: a generic record passing its variable into a record declaring none
     $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$FixedDto, and io.github.eschizoid.telescope.codegen.$FixedDto is given no type arguments. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
 GENERIC_SEALED_REFUSALS: a generic record whose component the other fills with its variable
-    $SrcChain.CHAIN: v is an Integer in the source and a T in the target, and no rule turns one into the other
-      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+    $SrcChain.CHAIN cannot fill v: nothing turns an Integer into a T
+    
+        $Box.v     Integer
+        $BoxDto.v  T
+    
+        Write  Integer v  in $BoxDto
 GENERIC_SEALED_REFUSALS: a generic record whose components hold the other's variables swapped
-    $SrcChain.CHAIN: a is an A in the source and a B in the target, and no rule turns one into the other
-      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+    $SrcChain.CHAIN cannot fill a: nothing turns an A into a B
+    
+        $Pair.a     A
+        $PairDto.a  B
+    
+        Write  A a  in $PairDto
 GENERIC_SEALED_REFUSALS: a generic record whose variables the other declares in the other order
-    $SrcChain.CHAIN: a is an A in the source and a B in the target, and no rule turns one into the other
-      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+    $SrcChain.CHAIN cannot fill a: nothing turns an A into a B
+    
+        $Pair.a     A
+        $PairDto.a  A
+    
+        Write  A a  in $PairDto
 GENERIC_SEALED_REFUSALS: a record declaring no variables against a generic record passing its variable across
     $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$IntBox with io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.Integer>, and io.github.eschizoid.telescope.codegen.$IntBox is given no type arguments. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
 GENERIC_SEALED_REFUSALS: a sealed field used raw against one given type arguments
@@ -315,13 +327,21 @@ GENERIC_SEALED_REFUSALS: a sealed field used raw against one given type argument
 GENERIC_SEALED_REFUSALS: generic beans passing their variable to a superclass's property, given different type arguments
     $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.String>, generic classes whose type arguments are not the same, one by one. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
 GENERIC_SEALED_REFUSALS: generic beans whose property two different generic superclasses declare
-    $SrcChain.CHAIN: item is a T in the source and a U in the target, and no rule turns one into the other
-      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+    $SrcChain.CHAIN cannot fill item: nothing turns a T into a U
+    
+        $Box.item     T
+        $BoxDto.item  U
+    
+        Write  T item  in $BoxDto
 GENERIC_SEALED_REFUSALS: generic record fields passing their variable across, given different type arguments
     $SrcChain.CHAIN: component 'b' pairs io.github.eschizoid.telescope.codegen.$Box<java.lang.Integer> with io.github.eschizoid.telescope.codegen.$BoxDto<java.lang.String>, generic classes whose type arguments are not the same, one by one. A generic class converts as it pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'b', set(...).from(..., step).
 GENERIC_SEALED_REFUSALS: generic records bounding their variable differently
-    $SrcChain.CHAIN: v is a T in the source and a T in the target, and no rule turns one into the other
-      Fill the property with set(...).from(...) or set(...).using(...), or give both sides one type
+    $SrcChain.CHAIN cannot fill v: nothing turns a T into a T
+    
+        $Box.v     T
+        $BoxDto.v  T
+    
+        Write  T v  in $BoxDto
 GENERIC_SEALED_REFUSALS: sealed fields given a wildcard
     $SrcChain.CHAIN: component 'r' pairs io.github.eschizoid.telescope.codegen.$Res<? extends java.lang.Number> with io.github.eschizoid.telescope.codegen.$ResDto<? extends java.lang.Number>, and a wildcard among their type arguments names no one type. A case converts as its class pairs with the other side's, passing each type variable across unchanged, so it converts only between arguments that are the same type. Give both sides the same type arguments, or convert it with a step on 'r', set(...).from(..., step).
 GENERIC_SEALED_REFUSALS: sealed fields given different type arguments
