@@ -217,8 +217,11 @@ named this way gives a new object every property, with a `matching` or without, 
 object is found by its place:
 
 ```text
-PlayerMappers.PLAYER: set(Player::getSettings).from(..., PlayerMappers.SETTINGS) names PlayerMappers.SETTINGS, which has a matching, and a nested object has no key
-  Take the matching out of PlayerMappers.SETTINGS
+PlayerMappers.PLAYER cannot change a nested object through PlayerMappers.SETTINGS: it has a matching
+
+    .set(Player::getSettings).from(..., PlayerMappers.SETTINGS)
+
+    Write  take .matching(...) out  in PlayerMappers.SETTINGS; a nested object is found by its place
 ```
 
 The objects of a map are written the same way, the key finding the one held: `each(Player::getPets, PET)` changes the

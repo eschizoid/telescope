@@ -2074,6 +2074,11 @@ public final class ChainRules<T> {
     );
     final var filled = propertyOf(target, written);
     final var targetView = filled == null ? null : rules.containerViewOf(filled.member());
+    // A container read into a property holding one of what the mapper makes is no misfit of the
+    // mapper: the property holds no container.
+    if (targetView == null && filled != null && fits(props.boxed(mapperTarget), props.boxed(filled.member()))) {
+      return severalIntoOne(field, source, target, read, written, sent, sourceView.kind(), filled, mapperTarget);
+    }
     if (targetView == null || !fits(mapperTarget, targetView.elementType())) return ChainWording.eachMisfit(
       field,
       word,
@@ -2120,6 +2125,55 @@ public final class ChainRules<T> {
       mapperSource,
       mapperTarget,
       null
+    );
+  }
+
+  /**
+   * The refusal of a container {@code sent}, of {@code kind}, read into {@code filled}, a property
+   * holding one {@code made}: a lambda picks the one value, or the target holds the container's
+   * kind.
+   */
+  private String severalIntoOne(
+    final String field,
+    final T source,
+    final T target,
+    final String read,
+    final String written,
+    final Property<T> sent,
+    final ContainerView.Kind kind,
+    final Property<T> filled,
+    final T made
+  ) {
+    final var set =
+      ".set(" +
+      props.simpleName(target) +
+      "::" +
+      ChainWording.accessor(written, props.isRecordType(target), false) +
+      ").from(";
+    final var line =
+      kind == ContainerView.Kind.OPTIONAL
+        ? set +
+          "s -> s." +
+          ChainWording.accessor(read, props.isRecordType(source), false) +
+          "().map(" +
+          ChainWording.UNKNOWN +
+          "::map).orElse(null))"
+        : set + "s -> " + ChainWording.UNKNOWN + ")";
+    final var container =
+      kind == ContainerView.Kind.MAP_VALUES || kind == ContainerView.Kind.COLLECTION
+        ? null
+        : props.simpleName(props.erasure(sent.declared())) + "<" + props.simpleName(made) + "> " + written;
+    return ChainWording.severalIntoOne(
+      field,
+      props.simpleName(source) + "." + read,
+      shown(sent.declared()),
+      props.simpleName(target) + "." + written,
+      written,
+      shown(filled.declared()),
+      kind == ContainerView.Kind.OPTIONAL,
+      line,
+      container,
+      props.simpleName(target)
     );
   }
 

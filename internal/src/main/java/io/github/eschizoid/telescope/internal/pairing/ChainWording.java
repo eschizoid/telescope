@@ -434,6 +434,22 @@ public final class ChainWording {
     );
     final var container = containerRefusal(field, unled, at);
     if (container != null) return container;
+    final var unbuilt = BUILDER_CANNOT_CARRY.matcher(unled);
+    if (unbuilt.lookingAt()) return builderCannotCarry(
+      field,
+      simple(unbuilt.group(1)),
+      simple(unbuilt.group(2)),
+      List.of(unbuilt.group(3).split(", "))
+    );
+    final var privateOnly = ONLY_PRIVATE_FIELDS.matcher(unled);
+    if (privateOnly.lookingAt()) {
+      final var bean = simple(privateOnly.group(1));
+      return RefusalLayout.of(field + " cannot build " + bean + ": telescope writes no private field")
+        .side(bean, "a constructor taking nothing, and no setter, builder() or constructor of its properties")
+        .write("public void set" + UNKNOWN + "(" + UNKNOWN + ")", "in " + bean + ", for each property")
+        .write("public static " + UNKNOWN + " builder()", "in " + bean)
+        .text();
+    }
     final var abstractTarget = ABSTRACT_TARGET.matcher(unled);
     if (abstractTarget.lookingAt()) return cannotMake(field, simple(abstractTarget.group(1)), "abstract");
     final var interfaceTarget = INTERFACE_TARGET.matcher(unled);
@@ -714,6 +730,37 @@ public final class ChainWording {
     "component '([^']+)' is a (.+?), and its case (\\S+) gives the interface the type arguments (.+?), which are" +
       " not the component's"
   );
+
+  /** {@link PairingMessages#builderCannotCarry}: the class, its builder and what it cannot take. */
+  private static final Pattern BUILDER_CANNOT_CARRY = Pattern.compile(
+    "(?:field '[^']+': )?Cannot write (\\S+): its builder (\\S+) has no member that takes \\[([^\\]]*)\\]"
+  );
+
+  /** {@link PairingMessages#onlyPrivateFields}: the class. */
+  private static final Pattern ONLY_PRIVATE_FIELDS = Pattern.compile(
+    "(?:field '[^']+': )?Cannot write (\\S+): it has a no-arg constructor but no public setters"
+  );
+
+  /**
+   * A class {@code bean} built through its builder, {@code builder}, which has no member taking the
+   * properties {@code missing}, with no constructor or setters to write them instead.
+   */
+  static String builderCannotCarry(
+    final String field,
+    final String bean,
+    final String builder,
+    final List<String> missing
+  ) {
+    final var layout = RefusalLayout.of(
+      field + " cannot build " + bean + ": its builder has no method for " + String.join(" and ", missing)
+    ).side(builder, "has no " + String.join(", ", missing));
+    for (final var property : missing) {
+      final var line = "public " + builder + " " + property + "(" + UNKNOWN + " " + property + ")";
+      if (property.equals(missing.getFirst())) layout.write(line, "in " + builder);
+      else layout.and(line, "in " + builder);
+    }
+    return layout.write(UNKNOWN, "a constructor of every property of " + bean + ", or setters").text();
+  }
 
   /** {@link PairingMessages#beanPropertyUnwritable}, built the one way a chain builds it. */
   private static final Pattern UNWRITABLE = Pattern.compile(
@@ -1169,6 +1216,44 @@ public final class ChainWording {
         ? layout.write(UNKNOWN, "the same type arguments on both sides, or a mapper of a class that is not generic")
         : layout.write("." + step, "a lambda, whose result Java checks against the property")
     ).text();
+  }
+
+  /**
+   * A container {@code read}, of {@code gives}, read into {@code place}, the property {@code
+   * property} of {@code target}, holding one {@code holds}; {@code optional} where the container is
+   * an {@code Optional}. {@code line} is the lambda that picks the one value, and {@code container}
+   * the property declared as the container's kind, or null where there is none to propose.
+   */
+  public static String severalIntoOne(
+    final String field,
+    final String read,
+    final String gives,
+    final String place,
+    final String property,
+    final String holds,
+    final boolean optional,
+    final String line,
+    final String container,
+    final String target
+  ) {
+    final var layout = RefusalLayout.of(
+      field +
+        " cannot fill " +
+        property +
+        ": " +
+        read +
+        " is " +
+        ApplyWording.article(gives) +
+        ", and " +
+        property +
+        " holds one " +
+        holds
+    )
+      .side(read, gives)
+      .side(place, holds)
+      .write(line, optional ? "the mapper of the value, null where it is empty" : "a lambda that picks the one value");
+    if (container != null) layout.write(container, "in " + target);
+    return layout.text();
   }
 
   /**

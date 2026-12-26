@@ -23,7 +23,7 @@ final class ChainRefusalWords {
   private static final Pattern OLDER = Pattern.compile(
     "Mapping\\.\\w+|@Bridge|(?<![.\\w])(?:via|to|compute|constant|drop|keep|toOrElse|toOrElseGet|toOneWay|when|" +
       "zip|cases|writeBean|writeBeans|enumTo|backReference|extract)\\(|\\bmapperForward\\b|Telescope\\.mapper\\b|" +
-      "\\brows?\\b|\\bstrateg(?:y|ies)\\b|\\bDeep map\\b|\\bcomponent '|\\bfield '"
+      "\\brows?\\b|\\bstrateg(?:y|ies)\\b|\\bDeep map\\b|\\bcomponent '|\\bfield '|\\bCannot write\\b"
   );
 
   private ChainRefusalWords() {}

@@ -9,6 +9,7 @@ import io.github.eschizoid.telescope.conversion.Updater;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import javax.tools.JavaFileObject;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -660,6 +661,42 @@ class RenamedEachTest {
     );
   }
 
+  @Test
+  @DisplayName("an Optional read into a property holding one value is refused as such, and the lambda it offers maps")
+  void anOptionalIntoOneValueIsRefusedWithALambdaThatMaps() throws ReflectiveOperationException {
+    final var owed =
+      "W.WRONG cannot fill line: G.gift is an Optional<I>, and line holds one L\n" +
+      "\n" +
+      "    G.gift  Optional<I>\n" +
+      "    U.line  L\n" +
+      "\n" +
+      "    Write  .set(U::line).from(s -> s.gift().map(…::map).orElse(null))  the mapper of the value, null where it is empty\n" +
+      "    or     Optional<L> line                                            in U";
+    final var line = "  Mapper<I, L> LINE = map(I.class).to(L.class);\n";
+    assertEquals(
+      List.of(owed, owed),
+      refusals("reo", line + "  Mapper<G, U> WRONG = map(G.class).to(U.class).set(U::line).from(G::gift, LINE);\n", "G")
+    );
+    final var lambda = "s -> s.gift().map(LINE::map).orElse(null)";
+    final var fixed =
+      "  Mapper<G, U> FIXED = map(G.class).to(U.class).set(U::line).from(" +
+      lambda +
+      ");\n" +
+      "  static String run() {\n" +
+      "    return FIXED.map(new G(java.util.Optional.of(new I(\"a\")))) + \" \" +" +
+      " FIXED.map(new G(java.util.Optional.empty()));\n" +
+      "  }\n";
+    final var q = CrossPathCorpusTest.PACKAGE + ".reof";
+    final var sources = CrossPathCorpusTest.sourcesOf(q, files(line + fixed));
+    final var processed = ProcessorHarness.compileFully(List.of(new BridgeProcessor()), List.of(), sources);
+    assertTrue(processed.success(), processed::errorMessages);
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), sources);
+    assertTrue(plain.success(), plain::errorMessages);
+    final var owedMapped = "U[line=L[sku=a]] U[line=null]";
+    assertEquals(owedMapped, ApplyColumns.run(ApplyColumns.loader(processed), q + ".W", "run"));
+    assertEquals(owedMapped, ApplyColumns.run(ApplyColumns.loader(plain), q + ".W", "run"));
+  }
+
   /**
    * The refusal of the field {@code WRONG} declared among {@code fields}, as the processor reports
    * it, without the indent javac adds to each line after the first, and as the runtime path throws
@@ -675,9 +712,34 @@ class RenamedEachTest {
    */
   private static List<String> refusals(final String name, final String fields, final String input)
     throws ReflectiveOperationException {
-    final var files = new String[] {
+    final var files = files(fields);
+    final var q = CrossPathCorpusTest.PACKAGE + "." + name;
+    final var processed = ProcessorHarness.compileFully(
+      List.of(new BridgeProcessor()),
+      List.of(),
+      CrossPathCorpusTest.sourcesOf(q, files)
+    );
+    assertFalse(processed.success(), "the processor refuses the mapper");
+    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
+    assertTrue(plain.success(), plain::errorMessages);
+    final var classes = CrossPathCorpusTest.loadedApart(plain);
+    return List.of(
+      processed.errors().getFirst().getMessage(Locale.ROOT).replace("\n  ", "\n"),
+      thrown(classes, q, input)
+    );
+  }
+
+  /**
+   * The classes the refusals are read over, and the interface {@code W} declaring {@code fields}.
+   */
+  private static String[] files(final String fields) {
+    return new String[] {
       "$.R",
       "@SuppressWarnings(\"rawtypes\") public record R(java.util.List items) {}",
+      "$.G",
+      "public record G(java.util.Optional<I> gift) {}",
+      "$.U",
+      "public record U(L line) {}",
       "$.I",
       "public record I(String sku) {}",
       "$.Other",
@@ -695,20 +757,6 @@ class RenamedEachTest {
       fields +
       "}\n",
     };
-    final var q = CrossPathCorpusTest.PACKAGE + "." + name;
-    final var processed = ProcessorHarness.compileFully(
-      List.of(new BridgeProcessor()),
-      List.of(),
-      CrossPathCorpusTest.sourcesOf(q, files)
-    );
-    assertFalse(processed.success(), "the processor refuses the mapper");
-    final var plain = ProcessorHarness.compileFully(List.of(), List.of(), CrossPathCorpusTest.sourcesOf(q, files));
-    assertTrue(plain.success(), plain::errorMessages);
-    final var classes = CrossPathCorpusTest.loadedApart(plain);
-    return List.of(
-      processed.errors().getFirst().getMessage(Locale.ROOT).replace("\n  ", "\n"),
-      thrown(classes, q, input)
-    );
   }
 
   private static String firstTwo(final String message) {
@@ -721,7 +769,9 @@ class RenamedEachTest {
     throws ReflectiveOperationException {
     final var mapper = (Mapper<Object, Object>) classes.get(q + ".W").getField("WRONG").get(null);
     try {
-      mapper.map(classes.get(q + "." + input).getConstructors()[0].newInstance(List.of()));
+      final var constructor = classes.get(q + "." + input).getConstructors()[0];
+      final var empty = constructor.getParameterTypes()[0] == Optional.class ? Optional.empty() : List.of();
+      mapper.map(constructor.newInstance(empty));
       return "accepted";
     } catch (final IllegalStateException refused) {
       return refused.getMessage();

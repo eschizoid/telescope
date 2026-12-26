@@ -8,9 +8,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.eschizoid.telescope.conversion.Mapper;
+import io.github.eschizoid.telescope.conversion.Updater;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,13 @@ class ChainRefusalWordsTest {
     assertEquals(
       List.of(),
       ChainRefusalWords.in("M.R cannot fill items: nothing turns an Item into a Line\n\n    A.items  List<Item>")
+    );
+    assertEquals(
+      List.of("Cannot write"),
+      ChainRefusalWords.in("M.R cannot be built: Cannot write a.T: its builder a.T$B has no member that takes [n]")
+        .stream()
+        .map(found -> found.substring(1, found.indexOf("' in")))
+        .toList()
     );
   }
 
@@ -113,6 +122,21 @@ class ChainRefusalWordsTest {
           "public class T { private final Integer n; T(Integer n) { this.n = n; } public Integer getN() { return n; }" +
           " public static B builder() { return new B(); } public static class B { Integer n;" +
           " public B n(int v) { n = v; return this; } public T build() { return new T(n); } } }",
+        },
+        holder("M", "  Mapper<S, T> R = map(S.class).to(T.class);\n")
+      ),
+      (classes, column) -> record(classes, column + ".S", 1)
+    ),
+    new Case(
+      "a builder with no method for a property at all",
+      join(
+        new String[] {
+          "$.S",
+          "public record S(Integer n) {}",
+          "$.T",
+          "public class T { private final Integer n; T(Integer n) { this.n = n; } public Integer getN() { return n; }" +
+          " public static B builder() { return new B(); } public static class B {" +
+          " public T build() { return new T(null); } } }",
         },
         holder("M", "  Mapper<S, T> R = map(S.class).to(T.class);\n")
       ),
@@ -208,6 +232,89 @@ class ChainRefusalWordsTest {
       final var runtime = answers.get(1);
       final var older = ChainRefusalWords.in(runtime);
       if (!runtime.startsWith("refused: ") || !older.isEmpty()) failures.add(c.name() + ": " + runtime + " " + older);
+    }
+    assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
+  }
+
+  /** The classes an updater {@code U.M} is refused over: a bean held, and a record sent. */
+  private static final String[] UPDATED = {
+    "$.S",
+    "public record S(Long id, String name) {}",
+    "$.H",
+    "public class H { private Long id; private String name; public Long getId() { return id; }" +
+    " public void setId(Long v) { id = v; } public String getName() { return name; }" +
+    " public void setName(String v) { name = v; } }",
+    "$.R",
+    "public record R(Long id, String name) {}",
+  };
+
+  /** Updaters each refused for one mistake, by the words that follow {@code apply(S.class)}. */
+  private static final Map<String, String> UPDATERS = Map.of(
+    "matching written twice",
+    ".to(H.class).matching(H::getId).matching(H::getId)",
+    "a property written twice",
+    ".to(H.class).set(H::getName).from(S::name).set(H::getName).from(S::name)",
+    "a matching naming a key the sent class lacks",
+    ".to(H.class).matching(H::getName).from(S::id)",
+    "a protect naming no property",
+    ".to(H.class).protect(H::toString)",
+    "a property cleared on every change",
+    ".to(H.class).set(H::getName).to(null)",
+    "a record held",
+    ".to(R.class)"
+  );
+
+  @Test
+  @DisplayName("an updater's refusals name what a chain writes, on both paths")
+  void updaterRefusalsSpeakAChainsWords() throws ReflectiveOperationException {
+    final var failures = new ArrayList<String>();
+    var index = 0;
+    for (final var mistake : UPDATERS.entrySet()) {
+      final var q = PACKAGE + ".cru" + index++;
+      final var held = mistake.getValue().substring(4, mistake.getValue().indexOf(".class"));
+      final var files = join(
+        UPDATED,
+        new String[] {
+          "$.U",
+          "import static io.github.eschizoid.telescope.Telescope.apply;\n" +
+          "import io.github.eschizoid.telescope.conversion.Updater;\n" +
+          "public interface U {\n" +
+          "  Updater<S, " +
+          held +
+          "> M = apply(S.class)" +
+          mistake.getValue() +
+          ";\n}\n",
+        }
+      );
+      final var processed = ProcessorHarness.compileFully(
+        List.of(new BridgeProcessor()),
+        List.of(),
+        CrossPathCorpusTest.sourcesOf(q, files)
+      );
+      if (processed.success()) failures.add(mistake.getKey() + ": the processor accepts it");
+      for (final var error : processed.errors()) {
+        final var message = error.getMessage(Locale.ROOT);
+        if (!ChainRefusalWords.in(message).isEmpty()) failures.add(mistake.getKey() + ": " + message);
+      }
+      final var plain = ProcessorHarness.compileFully(
+        List.of(),
+        List.of(),
+        CrossPathCorpusTest.sourcesOf(q + "r", files)
+      );
+      assertTrue(plain.success(), plain::errorMessages);
+      String thrown;
+      try {
+        final var updater = (Updater<?, ?>) CrossPathCorpusTest.loadedApart(plain)
+          .get(q + "r.U")
+          .getField("M")
+          .get(null);
+        thrown = "accepted: " + updater.needs();
+      } catch (final IllegalStateException refused) {
+        thrown = refused.getMessage();
+      }
+      if (thrown.startsWith("accepted: ") || !ChainRefusalWords.in(thrown).isEmpty()) {
+        failures.add(mistake.getKey() + ": " + thrown);
+      }
     }
     assertTrue(failures.isEmpty(), () -> String.join("\n  ", failures));
   }
