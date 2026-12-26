@@ -38,7 +38,6 @@ import io.github.eschizoid.telescope.mapping.Each;
 import io.github.eschizoid.telescope.mapping.MapStep;
 import io.github.eschizoid.telescope.mapping.Mapping;
 import io.github.eschizoid.telescope.mapping.Served;
-import java.io.IOException;
 import java.io.Serial;
 import java.lang.System.Logger;
 import java.lang.System.Logger.Level;
@@ -50,7 +49,6 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.lang.reflect.TypeVariable;
 import java.lang.reflect.WildcardType;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -151,19 +149,7 @@ public final class DeepMap {
       held != null && held.chain() && !held.apply() && held.sourceType() == source && held.targetType() == target
         ? held
         : null;
-    if (provider == null) {
-      if (!UNREAD_ROWS.get(caller).contains(source.getName() + " -> " + target.getName())) return Declaration.NONE;
-      return new Declaration(
-        null,
-        new OpticNode.Declared(
-          caller.getName(),
-          OpticNode.Runs.RUNTIME,
-          caller.getName() +
-            " was compiled without the javac tree API, so no code was generated for its mappers; compile it" +
-            " with javac to generate it"
-        )
-      );
-    }
+    if (provider == null) return Declaration.NONE;
     if (staleness(provider, kinds, accessors) != null) {
       // The factory that builds the runtime mapper warns on it, naming the field.
       return new Declaration(
@@ -210,25 +196,6 @@ public final class DeepMap {
       "rows naming the accessors " + provider.rowAccessors() + ", but the mapper is built from rows naming " + accessors
     );
   }
-
-  /**
-   * The pairs, as {@code source -> target} binary names, of the mapper fields the telescope
-   * processor recorded as read by nobody, because {@code type} was compiled without the javac tree
-   * API; empty when it recorded none. Read once per class.
-   */
-  private static final ClassValue<Set<String>> UNREAD_ROWS = new ClassValue<>() {
-    @Override
-    protected Set<String> computeValue(final Class<?> type) {
-      final var loader = type.getClassLoader() != null ? type.getClassLoader() : DeepMap.class.getClassLoader();
-      final var resource = loader.getResource(BridgeProvider.UNREAD_ROWS_PREFIX + type.getName());
-      if (resource == null) return Set.of();
-      try (final var in = resource.openStream()) {
-        return Set.copyOf(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::strip).toList());
-      } catch (final IOException e) {
-        return Set.of();
-      }
-    }
-  };
 
   private static final Logger LOGGER = System.getLogger(Telescope.class.getName());
 
