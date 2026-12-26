@@ -131,19 +131,19 @@ class SealedRootChainTest {
   @DisplayName("records, a bean and a case of a case, each converted as its own pair, null as null")
   void cases() {
     assertEquals(
-      "CardView:CardView[number=4242, amount=7] | CashView:cash 3 | GiftView:GiftView[code=g1] | " +
-        "PromoView:PromoView[code=p1, off=5] | null | CardView:CardView[number=4242, amount=7]",
+      "CardView:CardView[number=4242, holder=ann] | CashView:cash 3 | GiftView:GiftView[code=g1] | " +
+        "PromoView:PromoView[label=p1, off=5] | null | CardView:CardView[number=4242, holder=ann]",
       both(
         model(
           MAPPER,
           PAYMENTS,
-          "public record Card(String number, int amount) implements Payment {}",
+          "public record Card(String number, String holder) implements Payment {}",
           "public record Cash(int amount) implements Payment {}",
           "public sealed interface Voucher extends Payment permits Gift, Promo {}",
           "public record Gift(String code) implements Voucher {}",
-          "public record Promo(String code, int off) implements Voucher {}",
+          "public record Promo(String label, int off) implements Voucher {}",
           "public sealed interface PaymentView permits CardView, CashView, VoucherView {}",
-          "public record CardView(String number, int amount) implements PaymentView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
           """
           public final class CashView implements PaymentView {
             private int amount;
@@ -154,11 +154,11 @@ class SealedRootChainTest {
           """,
           "public sealed interface VoucherView extends PaymentView permits GiftView, PromoView {}",
           "public record GiftView(String code) implements VoucherView {}",
-          "public record PromoView(String code, int off) implements VoucherView {}",
+          "public record PromoView(String label, int off) implements VoucherView {}",
           """
           public final class Samples {
             private Samples() {}
-            static final List<Payment> SENT = List.of(new Card("4242", 7), new Cash(3), new Gift("g1"), new Promo("p1", 5));
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3), new Gift("g1"), new Promo("p1", 5));
           }
           """
         )
@@ -170,20 +170,20 @@ class SealedRootChainTest {
   @DisplayName("an enum and a record among the permitted classes")
   void enumAndRecord() {
     assertEquals(
-      "CardView:CardView[number=4242, amount=7] | NoneView:NONE | null | CardView:CardView[number=4242, amount=7]",
+      "CardView:CardView[number=4242, holder=ann] | NoneView:NONE | null | CardView:CardView[number=4242, holder=ann]",
       both(
         model(
           MAPPER,
           "public sealed interface Payment permits Card, None {}",
-          "public record Card(String number, int amount) implements Payment {}",
+          "public record Card(String number, String holder) implements Payment {}",
           "public enum None implements Payment { NONE }",
           "public sealed interface PaymentView permits CardView, NoneView {}",
-          "public record CardView(String number, int amount) implements PaymentView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
           "public enum NoneView implements PaymentView { NONE }",
           """
           public final class Samples {
             private Samples() {}
-            static final List<Payment> SENT = List.of(new Card("4242", 7), None.NONE);
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), None.NONE);
           }
           """
         )
@@ -198,14 +198,14 @@ class SealedRootChainTest {
       model(
         MAPPER,
         "public sealed interface Payment permits Card, Cash {}",
-        "public record Card(String number, int amount) implements Payment {}",
+        "public record Card(String number, String holder) implements Payment {}",
         "public record Cash(int amount, String till) implements Payment {}",
         "public sealed interface PaymentView permits CardView {}",
-        "public record CardView(String number, int amount) implements PaymentView {}",
+        "public record CardView(String number, String holder) implements PaymentView {}",
         """
         public final class Samples {
           private Samples() {}
-          static final List<Payment> SENT = List.of(new Card("4242", 7));
+          static final List<Payment> SENT = List.of(new Card("4242", "ann"));
         }
         """
       )
@@ -220,13 +220,13 @@ class SealedRootChainTest {
       model(
         "  static final Mapper<Payment, PaymentView> VIEW = mapAll(Payment.class).to(PaymentView.class);",
         "public sealed interface Payment permits Card {}",
-        "public record Card(String number, int amount, String holder) implements Payment {}",
+        "public record Card(String number, String holder, String note) implements Payment {}",
         "public sealed interface PaymentView permits CardView {}",
-        "public record CardView(String number, int amount) implements PaymentView {}",
+        "public record CardView(String number, String holder) implements PaymentView {}",
         """
         public final class Samples {
           private Samples() {}
-          static final List<Payment> SENT = List.of(new Card("4242", 7, "ann"));
+          static final List<Payment> SENT = List.of(new Card("4242", "ann", "n"));
         }
         """
       )
@@ -238,21 +238,21 @@ class SealedRootChainTest {
   @DisplayName("a sealed root mapped through a mapper another field declares for a case runs its generated class")
   void caseNamedByAMapper() {
     assertEquals(
-      "CardView:CardView[number=4242, amount=7] | CashView:CashView[amount=3] | null | " +
-        "CardView:CardView[number=4242, amount=7]",
+      "CardView:CardView[number=4242, holder=ann] | CashView:CashView[amount=3] | null | " +
+        "CardView:CardView[number=4242, holder=ann]",
       both(
         model(
           "  static final Mapper<Card, CardView> CARD = map(Card.class).to(CardView.class);\n" + MAPPER,
           "public sealed interface Payment permits Card, Cash {}",
-          "public record Card(String number, int amount) implements Payment {}",
+          "public record Card(String number, String holder) implements Payment {}",
           "public record Cash(int amount) implements Payment {}",
           "public sealed interface PaymentView permits CardView, CashView {}",
-          "public record CardView(String number, int amount) implements PaymentView {}",
+          "public record CardView(String number, String holder) implements PaymentView {}",
           "public record CashView(int amount) implements PaymentView {}",
           """
           public final class Samples {
             private Samples() {}
-            static final List<Payment> SENT = List.of(new Card("4242", 7), new Cash(3));
+            static final List<Payment> SENT = List.of(new Card("4242", "ann"), new Cash(3));
           }
           """
         )

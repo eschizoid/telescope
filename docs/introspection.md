@@ -54,8 +54,7 @@ Mappers.RECEIPT  Order → Receipt  generated code, shop.explaining.Mappers_RECE
 - **A `using` word says whether its bean is bound:** `no Catalog bound` on the field, `Catalog bound` on the bean a
   container injects or `with` makes.
 - **The first line says how it runs.** Without the processor it ends `at run time: telescope-codegen did not compile`
-  and the class. A mapper whose own pair is two sealed interfaces runs at run time with the processor too, and its first
-  line says so. Below the first line both paths print the same but for what the running program does not hold. A
+  and the class. Below the first line both paths print the same but for what the running program does not hold. A
   lambda's text: its line reads `from(a lambda)`. What a lambda of a `map` reads: its places go on `not seen`. And what
   a `to` or an `orElse` was given: the generated code shows a literal as it stands in the source and a constant by its
   name, and the running program shows only its class, `to(a String)`; a value the program holds is never shown, a
